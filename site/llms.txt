@@ -1,0 +1,49 @@
+# WrtPulse
+
+> WrtPulse is a free, open-source Android app for managing OpenWrt routers over SSH. Nothing is installed on the router, no cloud service sits in between, and LuCI is not needed.
+
+Facts, checked on 1 December 2026 against version 1.10:
+
+- What it is: an Android app. It is not a web dashboard and not a package that runs on the router.
+- How it works: the app opens an SSH session from the phone and runs the router's own tools (ubus, uci, iwinfo, logread, apk or opkg, sysupgrade), then reads the output.
+- Phone: Android 9 or newer. There is no iOS version.
+- Router: OpenWrt with SSH enabled. OpenWrt 21.02 or newer is recommended. LuCI does not have to be installed.
+- Packages: apk on OpenWrt 25.12 and newer, opkg on earlier releases.
+- Installed only on request: nlbwmon for per-client usage, etherwake for Wake-on-LAN, wpad-mesh for an 802.11s wireless mesh, and a small script run as a service for the LED connectivity watch. The app shows each command before it runs. Nothing else is added to the router.
+- Price: free. No ads, no in-app purchases, no account.
+- Licence: MIT. Source code: https://github.com/iamvivekkaushik/WrtPulse
+- Android package name: com.vivekkaushik.wrtpulse
+- Data: the app collects nothing. It has no analytics and no server of its own. Its only network traffic is the SSH session to routers the user adds. Passwords and private keys are encrypted with an Android Keystore key and stay on the phone.
+- Not affiliated with the OpenWrt project.
+
+What it manages:
+
+- Dashboard: CPU, RAM, flash, load, uptime and live throughput; reboot, a speed test, one-tap guest and IoT Wi-Fi networks.
+- Clients: every wireless and wired device with signal, lease and per-client usage; rename, block, Wake-on-LAN, DHCP reservations.
+- Network: LAN subnet, DHCP, static leases and switch VLANs; WAN uplinks with a connection test and failover order by route metric; radios, access points and station links; firewall port forwards, traffic rules, zones and DMZ; static routes.
+- Mesh: 802.11r/k/v hand-off, and other OpenWrt routers joined as nodes over a cable or 802.11s.
+- Terminal: an SSH shell with scrollback, selection and several tabs on one connection.
+- System: live logs, packages, services, LEDs, firmware upgrades, backup and restore, regulatory domain, SSH keys, factory reset.
+
+How it treats changes:
+
+- Every action shows the exact shell command before it runs.
+- Where the router offers a dry run (apk add --simulate, opkg --noaction, sysupgrade -T, a uci diff), the app runs it first and shows the answer.
+- Edits are staged, shown as a diff, and applied in one uci batch. A change that carries the connection itself is applied with a rollback armed on the router.
+- Flashing firmware, restoring a backup and a factory reset each need their own screen and a three-second hold.
+- After every write the app reads the router again and reports what the router says.
+
+## Pages
+
+- [Home](https://wrtpulse.vivekkaushik.com/): features, the four rules, screenshots, security, and common questions
+- [Privacy policy](https://wrtpulse.vivekkaushik.com/privacy.html): what the app stores on the phone and what leaves it
+
+## Get the app
+
+- [Google Play](https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse): the store listing
+- [GitHub releases](https://github.com/iamvivekkaushik/WrtPulse/releases): the APK and release notes for every version
+
+## Source and support
+
+- [README](https://github.com/iamvivekkaushik/WrtPulse/blob/master/README.md): each screen in detail, the architecture, the security model, and what has not been run on live hardware yet
+- [Issues](https://github.com/iamvivekkaushik/WrtPulse/issues): bug reports and questions

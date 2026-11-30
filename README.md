@@ -11,6 +11,14 @@ you would type yourself — `ubus`, `uci`, `iwinfo`, `logread`, `apk`/`opkg`, `s
 then parses the output. If the router can do it from a shell, the app can do it; if it
 cannot, the app does not pretend otherwise.
 
+## Requirements
+
+- **Phone** — Android 9 or newer.
+- **Router** — OpenWrt with SSH enabled; 21.02 or newer recommended. LuCI does not have to be
+  installed. Packages are handled with `apk` on 25.12 and newer and with `opkg` before it.
+
+Free, MIT-licensed, no ads, no account, no analytics.
+
 ## What it does
 
 | | |
@@ -252,7 +260,11 @@ generated commit list underneath.
 `.github/workflows/pages.yml` on every push that touches it — at
 <https://wrtpulse.vivekkaushik.com/> and
 <https://wrtpulse.vivekkaushik.com/privacy.html>, which is the URL the Play listing
-needs. `robots.txt` and `sitemap.xml` sit beside them; a new page needs a line in the sitemap. The store images are copied in from `fastlane/metadata/android/en-US/images` at deploy
+needs. `robots.txt` and `sitemap.xml` sit beside them; a new page needs a line in the sitemap.
+`llms.txt` states the same facts as plain text for AI assistants. Three lines carry a date by
+hand and want changing together when the facts on the page change: "Answers checked on …" under
+the homepage's Questions, the "Facts, checked on …" line in `llms.txt`, and the homepage's
+`lastmod` in the sitemap. The store images are copied in from `fastlane/metadata/android/en-US/images` at deploy
 time rather than committed twice; to preview locally, run the same copy:
 
 ```bash
@@ -263,7 +275,8 @@ Pages has to be set to **GitHub Actions** as its source once, under Settings ›
 
 ## Not done yet
 
-Scheduled tasks is a placeholder on the System screen. Factory reset is drawn but inert. On
+Scheduled tasks (cron) is not built; its row on the System screen stays hidden until it does
+something. On
 the LAN screen the reads and the subnet move are verified against a real router — a router was
 moved from 192.168.1.1 to 192.168.0.1 through it, taking the session with it as designed, and
 the saved entry followed. The VLAN port matrix is built and gated but has not been applied to
