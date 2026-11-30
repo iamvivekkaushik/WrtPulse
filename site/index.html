@@ -6,6 +6,8 @@
 <title>WrtPulse — Android app to manage OpenWrt routers over SSH</title>
 <meta name="description" content="An Android app for managing OpenWrt routers over SSH. No agent on the router, no cloud in the middle — the app runs the same commands you would type yourself.">
 <link rel="canonical" href="https://wrtpulse.vivekkaushik.com/">
+<!-- Proves ownership of the site to Bing Webmaster Tools. Removing it ends the verification. -->
+<meta name="msvalidate.01" content="0797F367AB3FA23497917DDDFE5F5B8C">
 <meta property="og:title" content="WrtPulse — Android app to manage OpenWrt routers over SSH">
 <meta property="og:description" content="Manage OpenWrt routers over SSH — Wi-Fi, clients, WAN, firewall, firmware. Nothing installed on the router, no cloud, no account.">
 <meta property="og:url" content="https://wrtpulse.vivekkaushik.com/">
@@ -18,15 +20,26 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "WrtPulse",
-  "operatingSystem": "Android",
+  "operatingSystem": "Android 9 or newer",
   "applicationCategory": "UtilitiesApplication",
-  "description": "An Android app for managing OpenWrt routers over SSH.",
+  "description": "A free, open-source Android app for managing OpenWrt routers over SSH. Nothing is installed on the router and LuCI is not needed.",
+  "softwareRequirements": "An OpenWrt router with SSH enabled. OpenWrt 21.02 or newer recommended.",
   "url": "https://wrtpulse.vivekkaushik.com/",
   "installUrl": "https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse",
+  "downloadUrl": "https://github.com/iamvivekkaushik/WrtPulse/releases/latest",
   "image": "https://wrtpulse.vivekkaushik.com/assets/icon.png",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/license/mit",
+  "author": { "@type": "Person", "name": "Vivek Kumar Kaushik", "url": "https://vivekkaushik.com/" },
+  "sameAs": [
+    "https://github.com/iamvivekkaushik/WrtPulse",
+    "https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse"
+  ],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
+<!-- The same facts as plain text, for assistants that read a page as text. -->
+<link rel="alternate" type="text/plain" href="llms.txt" title="WrtPulse in plain text">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -73,7 +86,9 @@
   /* the box carries the width so the screenshot's space is held before the image arrives */
   .hero-shot { position: relative; justify-self: end; width: 100%; max-width: 380px; }
   .hero-shot img { width: 100%; height: auto; border-radius: 22px; border: 1px solid var(--border); box-shadow: 0 30px 80px rgba(0,0,0,.55); display: block; }
-  .cmd { font-family: var(--mono); font-size: 12.5px; color: var(--dim); margin-top: 22px; }
+  /* price and requirements as words, where they are read before the badge is tapped */
+  .facts { font-size: 13.5px; color: var(--text-2); margin: 18px 0 0; max-width: 520px; }
+  .cmd { font-family: var(--mono); font-size: 12.5px; color: var(--dim); margin-top: 14px; }
   .cmd b { color: var(--accent); font-weight: 600; }
 
   /* sections */
@@ -103,6 +118,12 @@
   .sec li { color: var(--text-2); margin: 8px 0; }
   .sec li b { color: var(--text); font-weight: 600; }
 
+  /* questions: plain rows, no cards — two columns where there is room, so eight make four even rows */
+  .faq { display: grid; gap: 26px 44px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .faq h3 { margin: 0 0 6px; font-size: 15.5px; }
+  .faq p { margin: 0; color: var(--text-2); font-size: 14.5px; }
+  .checked { color: var(--text-2); font-size: 13px; margin: 30px 0 0; }
+
   footer { border-top: 1px solid var(--hair); padding: 28px 0 44px; color: var(--dim); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
   footer a { color: var(--text-2); } footer a:hover { color: var(--text); }
   footer .sp { flex: 1; }
@@ -112,6 +133,7 @@
     .hero { grid-template-columns: 1fr; padding-top: 30px; }
     .hero-shot { justify-self: center; }
     nav .links { gap: 6px 16px; }
+    .faq { grid-template-columns: 1fr; }
   }
   @media (max-width: 560px) {
     /* phone: links take their own full row below the name */
@@ -129,11 +151,13 @@
       <a href="#features">Features</a>
       <a href="#rules">How it works</a>
       <a href="#screens">Screens</a>
+      <a href="#faq">Questions</a>
       <a href="privacy.html">Privacy</a>
       <a href="https://github.com/iamvivekkaushik/WrtPulse">GitHub</a>
     </div>
   </nav>
 
+  <main>
   <header class="hero">
     <div>
       <div class="eyebrow">Android app · OpenWrt · SSH</div>
@@ -143,6 +167,7 @@
         <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="646" height="250" alt="Get it on Google Play"></a>
         <a class="btn" href="https://github.com/iamvivekkaushik/WrtPulse/releases/latest">Download APK</a>
       </div>
+      <p class="facts">Free and open source, MIT licence. Android 9 or newer. OpenWrt 21.02 or newer recommended. LuCI is not needed.</p>
       <div class="cmd"><b>$</b> ubus · uci · iwinfo · logread · apk · sysupgrade</div>
     </div>
     <div class="hero-shot">
@@ -156,9 +181,9 @@
     <div class="grid">
       <div class="card"><span class="k">Dashboard</span><h3>Live, one command a second</h3><p>CPU, RAM, flash, load, uptime and throughput from one batched SSH call. The upstream card follows whichever interface actually holds the default route — cable or Wi-Fi client. Reboot, speed test and a one-tap isolated guest network.</p></div>
       <div class="card"><span class="k">Clients</span><h3>Every device, named</h3><p>Wireless and wired, with signal, lease and per-client usage when <span class="mono">nlbwmon</span> is installed. Rename, block, wake-on-LAN, and DHCP reservations from the row.</p></div>
-      <div class="card"><span class="k">Network</span><h3>LAN, WAN, wireless, firewall</h3><p>Subnet, DHCP and static leases, switch VLANs. Every uplink with its port, VLAN tag, protocol and IPv6 — and a connection test bound to the uplink you are looking at. APs and station links, channel scans. Port forwards, scheduled rules, the zone matrix, DMZ, DoS defaults.</p></div>
+      <div class="card"><span class="k">Network</span><h3>LAN, WAN, wireless, firewall, mesh</h3><p>Subnet, DHCP and static leases, switch VLANs. Every uplink with its port, VLAN tag, protocol and IPv6 — and a connection test bound to the uplink you are looking at. APs and station links, channel scans. Port forwards, scheduled rules, the zone matrix, DMZ, DoS defaults. Mesh: 802.11r/k/v hand-off, and your other OpenWrt routers as nodes over a cable or 802.11s.</p></div>
       <div class="card"><span class="k">Terminal</span><h3>A real shell</h3><p>A VT screen model with cursor addressing, scrollback, selection and paste. Multiple tabs on one connection.</p></div>
-      <div class="card"><span class="k">System</span><h3>The dangerous parts, done carefully</h3><p>Live logs, packages (<span class="mono">apk</span> and <span class="mono">opkg</span>), services, firmware upgrades through five gates, backup &amp; restore, regulatory domain, SSH keys, factory reset.</p></div>
+      <div class="card"><span class="k">System</span><h3>The dangerous parts, done carefully</h3><p>Live logs, packages (<span class="mono">apk</span> and <span class="mono">opkg</span>), services, LEDs, firmware upgrades through five gates, backup &amp; restore, regulatory domain, SSH keys, factory reset.</p></div>
       <div class="card"><span class="k">Changes</span><h3>Staged, diffed, applied once</h3><p>Every edit is staged and shown as a diff before it lands in one <span class="mono">uci batch</span>. A change that carries the connection itself is applied with the router's own rollback armed, so a mistake undoes itself.</p></div>
     </div>
   </section>
@@ -201,12 +226,55 @@
     <p style="color:var(--text-2)">Full details in the <a href="privacy.html">privacy policy</a>.</p>
   </section>
 
+  <!-- The attributes mark each question and its answer for search engines, so the text is written once. -->
+  <section id="faq" itemscope itemtype="https://schema.org/FAQPage">
+    <h2>Questions</h2>
+    <p class="sub">The ones people ask before they hand an app the keys to their router.</p>
+    <div class="faq">
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">What is WrtPulse?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">WrtPulse is a free, open-source Android app for managing OpenWrt routers over SSH. It opens an SSH session from your phone and runs the router's own tools — ubus, uci, iwinfo, logread, apk or opkg, sysupgrade — then shows the result as screens for Wi-Fi, clients, WAN, firewall, mesh, packages and firmware.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Does WrtPulse need LuCI or anything installed on the router?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">No. WrtPulse needs only SSH access to the router, and LuCI does not have to be installed. Four features add something when you ask for them: per-client usage installs nlbwmon, Wake-on-LAN installs etherwake, a wireless mesh swaps in wpad-mesh, and the LED connectivity watch installs a small script as a service. Each shows its command first.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Which OpenWrt and Android versions does WrtPulse support?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">The phone needs Android 9 or newer; there is no iOS version. The router needs OpenWrt with SSH enabled, and OpenWrt 21.02 or newer is recommended. Packages are handled with apk on OpenWrt 25.12 and newer, and with opkg on earlier releases. Both DSA and swconfig switches are read.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Is WrtPulse free and open source?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. WrtPulse is free on Google Play, with no ads, no in-app purchases and no account. The source code is on GitHub under the MIT licence, and the APK of every release is published there too.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Why use WrtPulse instead of LuCI in a browser?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">LuCI can do more, and WrtPulse does not replace it. The app is quicker to use on a phone, and it works on routers too small to run LuCI. Every change is staged, shown as a diff with the exact command, and applied in one batch.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Can WrtPulse manage more than one router, or a mesh?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Saved routers can be filed into groups such as Home or Office. Network › Mesh turns on 802.11r/k/v hand-off and joins your other OpenWrt routers as nodes, over a cable or an 802.11s wireless link. A backup is saved first, and leaving the mesh restores it.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">What data does WrtPulse collect?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">None. WrtPulse has no account, no analytics, no ads and no server of its own. Its only network traffic is the SSH session between your phone and the routers you add. Passwords and private keys are encrypted with an Android Keystore key and stay on the phone.</p></div>
+      </div>
+      <div itemprop="mainEntity" itemscope itemtype="https://schema.org/Question">
+        <h3 itemprop="name">Where can I download WrtPulse?</h3>
+        <div itemprop="acceptedAnswer" itemscope itemtype="https://schema.org/Answer"><p itemprop="text">The official builds are on Google Play, under the package name com.vivekkaushik.wrtpulse, and on the releases page of the iamvivekkaushik/WrtPulse repository on GitHub, where each version's APK is attached to its release notes.</p></div>
+      </div>
+    </div>
+    <p class="checked">Answers checked on 1 December 2026 against version 1.10.</p>
+  </section>
+  </main>
+
   <footer>
     <span>WrtPulse</span>
     <a href="privacy.html">Privacy policy</a>
     <a href="https://github.com/iamvivekkaushik/WrtPulse">Source</a>
     <a href="https://github.com/iamvivekkaushik/WrtPulse/releases">Releases</a>
     <a href="https://github.com/iamvivekkaushik/WrtPulse/issues">Issues</a>
+    <a href="llms.txt">llms.txt</a>
     <span class="sp"></span>
     <span>Not affiliated with the OpenWrt project.</span>
     <span class="legal">Google Play and the Google Play logo are trademarks of Google LLC.</span>
