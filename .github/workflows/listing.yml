@@ -1,0 +1,63 @@
+name: Listing
+
+# Sends the Play Store listing text — title, short description, full description, from
+# fastlane/metadata/android — to Google Play without a build or a release. A tagged release
+# already carries the listing up with it (release.yml); this is for a wording change that
+# should not wait for one.
+#
+# Run by hand: Actions › Listing › Run workflow. It starts as a dry run, where Play checks the
+# edit and nothing is published. Untick the box to publish. Play then reviews the change
+# before it shows on the store.
+#
+# Secret (Settings › Secrets and variables › Actions):
+#   PLAY_JSON_KEY_BASE64   Play Console service-account JSON, `base64 -i key.json`
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: Play checks the listing, nothing is published"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: listing
+  cancel-in-progress: false
+
+jobs:
+  listing:
+    name: Play listing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAY_JSON_KEY_BASE64: ${{ secrets.PLAY_JSON_KEY_BASE64 }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Restore Play service account
+        run: |
+          if [[ -z "$PLAY_JSON_KEY_BASE64" ]]; then
+            echo "::error::PLAY_JSON_KEY_BASE64 is not set, so there is nothing to sign in to Play with."
+            exit 1
+          fi
+          echo "$PLAY_JSON_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/play.json"
+
+      - name: Send the listing to Play
+        env:
+          PLAY_JSON_KEY_FILE: ${{ runner.temp }}/play.json
+        run: bundle exec fastlane android listing validate_only:${{ inputs.dry_run }}
+
+      - name: Scrub secrets from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/play.json"
