@@ -6,6 +6,7 @@
 #   bundle exec fastlane android debug     # debug APK
 #   bundle exec fastlane android release   # signed AAB + APK — needs the signing env below
 #   bundle exec fastlane android production  # release, then Play production track
+#   bundle exec fastlane android listing   # Play listing text only — needs PLAY_JSON_KEY_FILE
 
 default_platform(:android)
 
@@ -83,6 +84,31 @@ platform :android do
       # <versionCode>.txt first and falls back to default.txt, which is the one kept here.
       # Play rejects a note over 500 characters, so keep default.txt under it.
       skip_upload_changelogs: false,
+    )
+  end
+
+  desc "Store listing text only — no build, no release. validate_only:true is the dry run."
+  lane :listing do |options|
+    UI.user_error!("PLAY_JSON_KEY_FILE is unset — see README › Releasing.") \
+      if ENV["PLAY_JSON_KEY_FILE"].to_s.strip == ""
+
+    upload_to_play_store(
+      json_key: ENV["PLAY_JSON_KEY_FILE"],
+      # supply looks up the live release beside the listing even when it only sends text, and
+      # refuses if the track holds none or more than one. Nothing is written to that release:
+      # no binary goes up and its release notes stay as they are.
+      track: "production",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      # Title, short description and full description, from fastlane/metadata/android.
+      skip_upload_metadata: false,
+      # The icon, feature graphic and screenshots travel with a release (`production`), so a
+      # wording change does not replace art that has not changed.
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      # Dry run: Play checks the edit and it is then dropped, so nothing is published.
+      validate_only: options[:validate_only] == true,
     )
   end
 end

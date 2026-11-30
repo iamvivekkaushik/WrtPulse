@@ -254,6 +254,14 @@ its own file), commit, and tag `v<versionName>`. The one file then goes to both 
 uploads it as the Play "What's new", and the GitHub Release uses it as its body, with GitHub's
 generated commit list underneath.
 
+**Changing the Play listing without a release.** The listing text is
+`fastlane/metadata/android/en-US/{title,short_description,full_description}.txt` (30, 80 and
+4000 characters at most). A release carries it up, and so does the `listing` lane on its own:
+Actions › Listing › Run workflow, which is `.github/workflows/listing.yml`. It starts as a dry
+run — Play checks the edit and publishes nothing — and publishes once the box is unticked.
+Play reviews a listing change before it shows on the store. The lane leaves the icon, feature
+graphic, screenshots and release notes alone.
+
 ## Website & privacy policy
 
 `site/` is the landing page and the privacy policy, published to GitHub Pages by
