@@ -60,6 +60,17 @@ class TermEngine(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Told each command Enter sends from the shell's prompt — the session's recent list. */
+    var onCommand: ((String) -> Unit)? = null
+
+    /**
+     * The command line as Enter found it, until the shell's next newline settles it. The
+     * echo of a key typed just before Enter may still be on its way, and the router echoes in
+     * order, so anything still to come lands on the line before that newline. The command is
+     * noted only if the line is unchanged by then.
+     */
+    private var submitted: String? = null
+
     private var shell: SshShell? = null
 
     private val scrollback = mutableListOf<AnnotatedString>()
@@ -138,12 +149,35 @@ class TermEngine(
     }
 
     suspend fun send(text: String) {
+        // Enter on its own: the line the shell is about to run, read off the grid — the keys
+        // that built it (backspace, arrows, history, completion) don't add up to it.
+        if (text == "\r" || text == "\n") submitted = promptLine()?.command?.takeIf { it.isNotEmpty() }
         try {
             shell?.write(text)
         } catch (e: SshException) {
             error = e.message
             connected = false
         }
+    }
+
+    /**
+     * The prompt line the cursor is on, or null when the shell is not at its prompt. Read
+     * from the live grid, so it is current even partway through a chunk of output.
+     */
+    fun promptLine(): ShellPrompt.Line? =
+        ShellPrompt.lineAt(scrollback.map { it.text } + grid.map { it.toString() }, scrollback.size + r, cols)
+
+    /**
+     * The shell's first newline since Enter. The command goes to [onCommand] only if the
+     * line still reads as it did when Enter went out: a late echo changed it, and then the
+     * command is left out rather than kept missing its last keys. A command that ended
+     * exactly at the edge is left out too — busybox sends no newline for it, so the first
+     * one comes after its output, which by then shares the line.
+     */
+    private fun settleSubmitted() {
+        val sent = submitted ?: return
+        submitted = null
+        if (promptLine()?.command == sent) onCommand?.invoke(sent)
     }
 
     internal fun feed(chunk: String) {
@@ -199,7 +233,7 @@ class TermEngine(
         when (ch) {
             '' -> { state = Parse.ESC; seq.setLength(0) }
             '\r' -> { c = 0; wrapPending = false }
-            '\n' -> { lineFeed(); wrapPending = false }
+            '\n' -> { settleSubmitted(); lineFeed(); wrapPending = false }
             '\b' -> { if (c > 0) c--; wrapPending = false }
             '', '' -> Unit // bell, stray DEL
             '\t' -> {

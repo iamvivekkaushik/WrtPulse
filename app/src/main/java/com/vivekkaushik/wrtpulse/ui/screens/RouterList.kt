@@ -185,6 +185,8 @@ fun RouterListScreen(
     onOpenRouter: (Router) -> Unit,
     onOpenSaved: (RouterEntity) -> Unit,
     onAdd: () -> Unit,
+    /** Terminal snippets kept for one router alone, by its identity — they go when it is forgotten. */
+    snippetCounts: Map<String, Int> = emptyMap(),
     onDelete: (RouterEntity) -> Unit = {},
     /** Name, address and group together: all live on the same card and all are local-only edits. */
     onEdit: (RouterEntity, String, String, Int, String?) -> Unit = { _, _, _, _, _ -> },
@@ -362,6 +364,7 @@ fun RouterListScreen(
             ForgetRouterDialog(
                 entity = entity,
                 connectedIdentity = connectedIdentity,
+                snippets = snippetCounts[entity.identity] ?: 0,
                 onDismiss = { confirmDelete = null },
                 onConfirm = { onDelete(entity); confirmDelete = null },
             )
@@ -497,7 +500,12 @@ internal fun routerAddressNotes(
  * the ones the app cannot undo for you: a key it installed stays installed, and a live
  * session outlives its entry.
  */
-internal fun forgetRouterNotes(entity: RouterEntity, connectedIdentity: String?): List<String> = buildList {
+internal fun forgetRouterNotes(
+    entity: RouterEntity,
+    connectedIdentity: String?,
+    /** Terminal snippets kept only for this router. */
+    snippets: Int = 0,
+): List<String> = buildList {
     if (entity.isMeshNode) {
         add(
             "This router is a mesh node. Its pre-mesh backup is filed under this entry; delete the " +
@@ -514,7 +522,15 @@ internal fun forgetRouterNotes(entity: RouterEntity, connectedIdentity: String?)
     if (connectedIdentity != null && connectedIdentity == entity.identity) {
         add("You are connected to this router now. The session stays open, but the saved entry goes.")
     }
-    add("Its saved password or key and its pinned host key are deleted from this phone. Nothing changes on the router.")
+    add(
+        when (snippets) {
+            0 -> "Its saved password or key and its pinned host key are deleted from this phone."
+            1 -> "Its saved password or key, its pinned host key and the terminal snippet kept for it " +
+                "are deleted from this phone."
+            else -> "Its saved password or key, its pinned host key and the $snippets terminal snippets " +
+                "kept for it are deleted from this phone."
+        } + " Nothing changes on the router."
+    )
 }
 
 @Composable
@@ -772,6 +788,7 @@ internal fun DialogField(value: String, onChange: (String) -> Unit) {
 private fun ForgetRouterDialog(
     entity: RouterEntity,
     connectedIdentity: String?,
+    snippets: Int,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -794,7 +811,7 @@ private fun ForgetRouterDialog(
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 3.dp),
             )
-            forgetRouterNotes(entity, connectedIdentity).forEach {
+            forgetRouterNotes(entity, connectedIdentity, snippets).forEach {
                 Text(it, style = sans(10.5f, 500, Wrt.AmberText), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(16.dp))

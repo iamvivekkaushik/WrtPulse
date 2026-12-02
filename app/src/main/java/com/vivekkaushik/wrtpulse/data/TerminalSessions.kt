@@ -31,6 +31,13 @@ class TerminalSessions(
 
     val current: TermEngine? get() = tabs.getOrNull(selected)
 
+    /**
+     * Commands run at the shell's prompt in any tab, newest first — the drawer's "Recent ·
+     * this session". Held here and nowhere else, so they end with the router's session: never
+     * saved, never sent anywhere.
+     */
+    val recents = mutableStateListOf<String>()
+
     /** Opens the first shell the moment the terminal is first shown. */
     fun openIfEmpty() {
         if (tabs.isEmpty()) open()
@@ -38,9 +45,38 @@ class TerminalSessions(
 
     fun open() {
         val engine = TermEngine(session, cols, rows)
+        engine.onCommand = { RecentCommands.add(recents, it) }
         tabs.add(engine)
         selected = tabs.lastIndex
         jobs[engine] = scope.launch { engine.run() }
+    }
+
+    /**
+     * A tap on a snippet: its text at the cursor of the shell in view, the way the keyboard
+     * types, and never an Enter. False when there is no shell or nothing to type.
+     */
+    fun insert(command: String): Boolean {
+        val engine = current ?: return false
+        val keys = SnippetKeys.insert(command) ?: return false
+        scope.launch { engine.send(keys) }
+        return true
+    }
+
+    /**
+     * A hold on a snippet: clear the line, type it, press Enter — only while the shell in view
+     * sits at its prompt. At a password prompt, inside a running program, under a prompt this
+     * can't read or in a tab whose shell has gone (its last prompt is still drawn), nothing is
+     * sent and this returns false.
+     */
+    fun run(command: String): Boolean {
+        val engine = current ?: return false
+        if (!engine.connected || engine.promptLine() == null) return false
+        val keys = SnippetKeys.run(command) ?: return false
+        // The grid still shows the line the clear is about to kill, so the command is noted
+        // from the snippet rather than read back.
+        RecentCommands.add(recents, command)
+        scope.launch { engine.send(keys) }
+        return true
     }
 
     /** The output pane changed shape — every shell gets the new pty size. */

@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,18 +25,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,30 +53,55 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.vivekkaushik.wrtpulse.data.Demo
+import com.vivekkaushik.wrtpulse.data.RecentCommands
+import com.vivekkaushik.wrtpulse.data.SnippetDraft
+import com.vivekkaushik.wrtpulse.data.SnippetSearch
+import com.vivekkaushik.wrtpulse.data.SnippetText
 import com.vivekkaushik.wrtpulse.data.TermEngine
 import com.vivekkaushik.wrtpulse.data.TerminalSessions
+import com.vivekkaushik.wrtpulse.db.SnippetEntity
 import com.vivekkaushik.wrtpulse.ui.BlinkingCaret
+import com.vivekkaushik.wrtpulse.ui.GhostButton
+import com.vivekkaushik.wrtpulse.ui.HorizontalHairline
 import com.vivekkaushik.wrtpulse.ui.MonoTag
+import com.vivekkaushik.wrtpulse.ui.PrimaryButton
+import com.vivekkaushik.wrtpulse.ui.RevealAction
+import com.vivekkaushik.wrtpulse.ui.SectionLabel
+import com.vivekkaushik.wrtpulse.ui.SwipeToReveal
+import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.dashedBorder
 import com.vivekkaushik.wrtpulse.ui.mono
@@ -307,6 +339,14 @@ fun TerminalScreen(
     snippetsOpen: Boolean,
     onToggleSnippets: (Boolean) -> Unit,
     onInsertSnippet: (String) -> Unit,
+    /** A hold: true once it ran, false when the shell was not at its prompt and nothing went. */
+    onRunSnippet: (String) -> Boolean,
+    /** The user's own snippets offered on this router: its own, and the ones for every router. */
+    snippets: List<SnippetEntity> = emptyList(),
+    /** What "Only for" keeps a snippet to — the router in hand. Null hides the switch. */
+    snippetScope: String? = null,
+    onSaveSnippet: (SnippetDraft) -> Unit = {},
+    onDeleteSnippet: (SnippetEntity) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val engine = sessions?.current
@@ -551,78 +591,476 @@ fun TerminalScreen(
             enter = slideInHorizontally(tween(220)) { it },
             exit = slideOutHorizontally(tween(180)) { it },
         ) {
-            SnippetsDrawer(onInsertSnippet)
+            SnippetsDrawer(
+                routerName = routerName,
+                yours = snippets,
+                recents = sessions?.recents.orEmpty(),
+                scope = snippetScope,
+                onInsert = onInsertSnippet,
+                onRun = onRunSnippet,
+                onClose = { onToggleSnippets(false) },
+                onSave = onSaveSnippet,
+                onDelete = onDeleteSnippet,
+            )
         }
     }
 }
 
+/** How long a held snippet stays lit before the drawer slides away onto the shell running it. */
+private const val RAN_CLOSE_MS = 260L
+
+/** How long a refused hold says why. */
+private const val REFUSED_NOTE_MS = 3_500L
+
+/**
+ * The drawer, design 15: search, the user's own snippets, New snippet, this session's
+ * recent commands, then the built-in OpenWrt pack. Everything in it inserts on a tap and
+ * runs on a hold.
+ */
 @Composable
-private fun SnippetsDrawer(onInsert: (String) -> Unit) {
+private fun SnippetsDrawer(
+    routerName: String,
+    yours: List<SnippetEntity>,
+    recents: List<String>,
+    scope: String?,
+    onInsert: (String) -> Unit,
+    onRun: (String) -> Boolean,
+    onClose: () -> Unit,
+    onSave: (SnippetDraft) -> Unit,
+    onDelete: (SnippetEntity) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    /** The New or Edit dialog's starting point, while it is open. */
+    var editing by remember { mutableStateOf<SnippetDraft?>(null) }
+    val closer = rememberCoroutineScope()
+    // A hold that ran lights its row, then the drawer gets out of the way of the output.
+    val run: (String) -> Boolean = { command ->
+        onRun(command).also { ran ->
+            if (ran) closer.launch { delay(RAN_CLOSE_MS); onClose() }
+        }
+    }
+    val shownYours = yours.filter { SnippetSearch.matches(query, it.title, it.command) }
+    val shownRecents = RecentCommands.offered(recents, yours, query)
+    val shownPack = Demo.snippets.filter { SnippetSearch.matches(query, it.title, it.command) }
     Column(
         Modifier
             .width(272.dp)
             .fillMaxHeight()
             .background(Wrt.BgBar)
             .border(1.dp, Wrt.BorderCard)
+            .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Snippets", style = sans(15f, 650))
-            MonoTag("OPENWRT PACK", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f), size = 8f)
-        }
-        Text("Tap inserts at the prompt", style = sans(10.5f, 400, Wrt.TextDim))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(9.dp))
-                .background(Wrt.BgDeep, RoundedCornerShape(9.dp))
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Icon(WrtIcons.Search, null, Modifier.size(13.dp), tint = Wrt.TextDim)
-            Text("Search snippets", style = sans(11f, 400, Wrt.TextDim))
-        }
-        Demo.snippets.forEach { s ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (s.highlighted) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard,
-                        RoundedCornerShape(11.dp),
-                    )
-                    .background(
-                        if (s.highlighted) Wrt.Accent.copy(alpha = 0.05f) else Wrt.BgCard,
-                        RoundedCornerShape(11.dp),
-                    )
-                    .clickable { onInsert(s.command) }
-                    .padding(horizontal = 12.dp, vertical = 11.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(s.title, style = sans(12.5f, 650))
-                    Spacer(Modifier.weight(1f))
-                    if (s.highlighted) Icon(WrtIcons.PlayFilled, "run", Modifier.size(13.dp), tint = Wrt.Accent)
+        Text("Snippets", style = sans(15f, 650))
+        Text("Tap inserts at the prompt. Hold runs it.", style = sans(10.5f, 400, Wrt.TextDim))
+        SnippetSearchField(query) { query = it }
+        if (shownYours.isNotEmpty()) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel("YOURS", size = 9.5f)
+                shownYours.forEach { s ->
+                    // Keyed, so a delete or a search can't hand one card's hold state to the next.
+                    key(s.id) {
+                        SwipeToReveal(
+                            actions = listOf(
+                                RevealAction("Edit", WrtIcons.Pencil, Wrt.Accent) {
+                                    editing = SnippetDraft(s.id, s.title, s.command, s.routerIdentity)
+                                },
+                                RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { onDelete(s) },
+                            ),
+                            resetKey = s.id,
+                            revealWidth = 54.dp,
+                            corner = 11.dp,
+                            base = Wrt.BgBar,
+                        ) { swipe ->
+                            SnippetCard(
+                                title = s.title,
+                                command = s.command,
+                                tag = if (s.routerIdentity != null) routerTag(routerName) else null,
+                                modifier = swipe,
+                                onInsert = { onInsert(s.command) },
+                                onRun = { run(s.command) },
+                            )
+                        }
+                    }
                 }
-                Text(s.command, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .dashedBorder(Wrt.BorderInput, 11.dp)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Spacer(Modifier.weight(1f))
-            Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.TextTertiary)
-            Text("New snippet", style = sans(12f, 600, Wrt.TextTertiary))
-            Spacer(Modifier.weight(1f))
+        NewSnippetButton { editing = SnippetDraft(title = "", command = "") }
+        if (shownRecents.isNotEmpty()) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel("RECENT · THIS SESSION", size = 9.5f)
+                RecentCommandsCard(
+                    commands = shownRecents,
+                    onInsert = onInsert,
+                    onRun = run,
+                    onSave = { command -> editing = SnippetDraft(title = "", command = command) },
+                )
+            }
+        }
+        if (shownPack.isNotEmpty()) {
+            SectionLabel("OPENWRT PACK", size = 9.5f, modifier = Modifier.padding(top = 4.dp))
+            shownPack.forEach { s ->
+                key(s.title) {
+                    SnippetCard(
+                        title = s.title,
+                        command = s.command,
+                        highlighted = s.highlighted,
+                        onInsert = { onInsert(s.command) },
+                        onRun = { run(s.command) },
+                    )
+                }
+            }
+        }
+        if (shownYours.isEmpty() && shownRecents.isEmpty() && shownPack.isEmpty()) {
+            Text(
+                "Nothing matches \u201c${query.trim()}\u201d",
+                style = mono(10.5f, 500, Wrt.TextDim),
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
+    editing?.let { draft ->
+        SnippetDialog(
+            draft = draft,
+            routerName = routerName,
+            scope = scope,
+            onDismiss = { editing = null },
+            onSave = { saved -> onSave(saved); editing = null },
+        )
+    }
+}
+
+/** The router tag on a snippet kept for this router alone; a long name is cut short. */
+private fun routerTag(routerName: String): String =
+    routerName.uppercase().let { if (it.length > 14) it.take(13) + "…" else it }
+
+@Composable
+private fun SnippetSearchField(query: String, onQuery: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(9.dp))
+            .background(Wrt.BgDeep, RoundedCornerShape(9.dp))
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(WrtIcons.Search, null, Modifier.size(13.dp), tint = Wrt.TextDim)
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) Text("Search snippets", style = sans(11f, 400, Wrt.TextDim))
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = sans(11f, 400, Wrt.TextPrimary),
+                cursorBrush = SolidColor(Wrt.Accent),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Icon(
+                WrtIcons.Close, "clear search",
+                Modifier.size(12.dp).clickable { onQuery("") },
+                tint = Wrt.TextDim,
+            )
+        }
+    }
+}
+
+/** Whether a hold just ran its snippet, or was turned away. */
+@Stable
+private class HoldState {
+    var ran by mutableStateOf(false)
+    var refused by mutableStateOf(false)
+}
+
+/**
+ * Tap inserts, hold runs. The hold answers in the hand as well as on screen: a confirm tick
+ * when the command went out, a reject buzz when the shell was not at its prompt.
+ */
+@Composable
+private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: () -> Boolean): Modifier {
+    val haptics = LocalHapticFeedback.current
+    if (state.refused) LaunchedEffect(state) { delay(REFUSED_NOTE_MS); state.refused = false }
+    return combinedClickable(
+        onClickLabel = "insert",
+        onLongClickLabel = "run",
+        // The long-press buzz would land before we know whether it ran; ours says which.
+        hapticFeedbackEnabled = false,
+        onLongClick = {
+            if (onRun()) {
+                state.ran = true
+                state.refused = false
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            } else {
+                state.refused = true
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            }
+        },
+        onClick = onInsert,
+    )
+}
+
+@Composable
+private fun RefusedNote() {
+    Text(
+        "Not at the shell prompt, so nothing ran.",
+        style = sans(10.5f, 500, Wrt.AmberText),
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun SnippetCard(
+    title: String,
+    command: String,
+    modifier: Modifier = Modifier,
+    tag: String? = null,
+    highlighted: Boolean = false,
+    onInsert: () -> Unit,
+    onRun: () -> Boolean,
+) {
+    val hold = remember { HoldState() }
+    val glow = strikeGlow(hold.ran)
+    // Opaque even when lit: a Yours card sits on top of its Edit and Delete panel. The pack's
+    // highlighted card keeps its 5% accent wash over the drawer, composited here.
+    val restBorder = if (highlighted) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard
+    val restFill = if (highlighted) lerp(Wrt.BgBar, Wrt.Accent, 0.05f) else Wrt.BgCard
+    Column(
+        modifier
+            .fillMaxWidth()
+            .border(1.dp, lerp(restBorder, Wrt.Accent, glow), RoundedCornerShape(11.dp))
+            .background(lerp(restFill, Wrt.Accent, 0.25f * glow), RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(11.dp))
+            .insertOrRun(hold, onInsert, onRun)
+            .padding(horizontal = 12.dp, vertical = 11.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                title,
+                style = sans(12.5f, 650),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (tag != null) MonoTag(tag, size = 8f)
+            if (highlighted || hold.ran) Icon(WrtIcons.PlayFilled, "run", Modifier.size(13.dp), tint = Wrt.Accent)
+        }
+        Text(command, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
+        if (hold.refused) RefusedNote()
+    }
+}
+
+/** The dashed row at the end of Yours. */
+@Composable
+private fun NewSnippetButton(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .dashedBorder(Wrt.BorderInput, 11.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.TextTertiary)
+        Text("New snippet", style = sans(12f, 600, Wrt.TextTertiary))
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/** Recent · this session: one row per command, Save on each. Rows insert and run like cards. */
+@Composable
+private fun RecentCommandsCard(
+    commands: List<String>,
+    onInsert: (String) -> Unit,
+    onRun: (String) -> Boolean,
+    onSave: (String) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(11.dp))
+            .background(Wrt.BgCard, RoundedCornerShape(11.dp))
+            .padding(horizontal = 12.dp)
+    ) {
+        commands.forEachIndexed { i, command ->
+            if (i > 0) HorizontalHairline()
+            // Keyed on the command: the list reorders as commands are run again.
+            key(command) {
+                val hold = remember { HoldState() }
+                Column(Modifier.padding(vertical = 7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            command,
+                            style = mono(10.5f, 500, if (hold.ran) Wrt.Accent else Wrt.TextSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .insertOrRun(hold, { onInsert(command) }, { onRun(command) })
+                                .padding(vertical = 4.dp),
+                        )
+                        Box(
+                            Modifier
+                                .border(1.dp, Wrt.BorderInput, RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onSave(command) }
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text("Save", style = sans(10.5f, 600, Wrt.TextSecondary))
+                        }
+                    }
+                    if (hold.refused) RefusedNote()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * New snippet, design 15 screen 2 — and Edit, the same dialog filled in. Title and command,
+ * prefilled when it comes from Save on a recent command, and "Only for" the router in hand.
+ * The command is held to one line as it is typed or pasted: a line break would be an Enter.
+ */
+@Composable
+private fun SnippetDialog(
+    draft: SnippetDraft,
+    routerName: String,
+    scope: String?,
+    onDismiss: () -> Unit,
+    onSave: (SnippetDraft) -> Unit,
+) {
+    var title by remember { mutableStateOf(draft.title) }
+    var command by remember { mutableStateOf(SnippetText.oneLine(draft.command)) }
+    var onlyHere by remember { mutableStateOf(draft.routerIdentity != null) }
+    val problem = SnippetText.problem(title, command)
+    val tooLong = command.trim().length > SnippetText.MAX_COMMAND
+    val titleFocus = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss) {
+        LaunchedEffect(Unit) { titleFocus.requestFocus() }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(16.dp))
+                .background(Wrt.BgBar, RoundedCornerShape(16.dp))
+                .padding(18.dp)
+        ) {
+            Text(if (draft.id == 0L) "New snippet" else "Edit snippet", style = sans(15f, 650))
+            Spacer(Modifier.height(14.dp))
+            SectionLabel("TITLE")
+            SnippetField(
+                value = title,
+                onValue = { title = SnippetText.oneLine(it) },
+                singleLine = true,
+                keyboard = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next,
+                ),
+                modifier = Modifier.focusRequester(titleFocus),
+            )
+            Spacer(Modifier.height(12.dp))
+            SectionLabel("COMMAND")
+            SnippetField(
+                value = command,
+                onValue = { command = SnippetText.oneLine(it) },
+                singleLine = false,
+                keyboard = KeyboardOptions(
+                    keyboardType = KeyboardType.Ascii,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+            Text(
+                if (tooLong) problem.orEmpty() else "Kept on this phone, not on the router.",
+                style = sans(10.5f, 400, if (tooLong) Wrt.Red else Wrt.TextDim),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (scope != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Only for $routerName",
+                            style = sans(13f, 600),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (onlyHere) "On: offered only on $routerName" else "Off: offered on every router",
+                            style = sans(10.5f, 400, Wrt.TextDim),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    WToggle(onlyHere) { onlyHere = !onlyHere }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Save", enabled = problem == null) {
+                onSave(
+                    draft.copy(
+                        title = title,
+                        command = command,
+                        routerIdentity = if (onlyHere) scope else null,
+                    )
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            GhostButton("Cancel", onClick = onDismiss)
+        }
+    }
+}
+
+/** A dialog field that lights up while it has focus, as in the design. */
+@Composable
+private fun SnippetField(
+    value: String,
+    onValue: (String) -> Unit,
+    singleLine: Boolean,
+    keyboard: KeyboardOptions,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = value,
+        onValueChange = onValue,
+        textStyle = mono(13f, 500),
+        singleLine = singleLine,
+        maxLines = if (singleLine) 1 else 4,
+        cursorBrush = SolidColor(Wrt.Accent),
+        keyboardOptions = keyboard,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .border(
+                        1.dp,
+                        if (focused) Wrt.Accent.copy(alpha = 0.6f) else Wrt.BorderInput,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .background(Wrt.BgDeep, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { inner() }
+        },
+    )
 }
 
 @Composable
