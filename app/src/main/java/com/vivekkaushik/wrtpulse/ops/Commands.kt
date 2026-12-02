@@ -2230,11 +2230,24 @@ object Commands {
     // -----------------------------------------------------------------------
 
     /**
+     * The firewall's sections that matter to the clock, as `uci show` lines: each rule, redirect
+     * and nat section's type line, and the `name`, `src_mac` and time options of any section. The
+     * app's pauses come out of it as well as anyone's schedules ([FirewallTime.timedRules]).
+     */
+    const val FIREWALL_TIMES =
+        "uci -q show firewall | grep -E '^firewall\\.[^.=]+=(rule|redirect|nat)\$|" +
+            "^firewall\\.[^.=]+\\.(name|src_mac|start_date|stop_date|start_time|stop_time|weekdays|monthdays)=' || true"
+
+    /** When the firewall last loaded: fw4 deletes and rewrites its state file on every start and reload. */
+    const val FW4_STAMP = "stat -c %Y /var/run/fw4.state 2>/dev/null || true"
+
+    /**
      * Everything else System › Time shows, in one read, changing nothing: the zone as uci holds
      * it and as the C library reads it (/tmp/TZ, or /tmp/localtime when a zoneinfo package had
      * the zone); NTP as uci, the init script and procd have it, plus a count of every ntpd
-     * process so a second one is never started beside it; and the app's pause rules, whose ends
-     * are router-local times that a new zone moves.
+     * process so a second one is never started beside it; the firewall's sections that match on
+     * time, the app's pauses among them, with their live ends from nft (listed only when there
+     * is a pause to look for) and when the firewall last loaded.
      *
      * The clock itself is [ROUTER_DATE], run on its own just before this: it is held against the
      * round trip it took, and one short command's round trip is a far tighter bound than this
@@ -2249,7 +2262,10 @@ object Commands {
             "ntpinit" to "[ -x /etc/init.d/sysntpd ] && { echo present; /etc/init.d/sysntpd enabled && echo enabled; }; true",
             "ntpd" to "ubus call service list '{\"name\":\"sysntpd\"}' 2>/dev/null || true",
             "ntppids" to "pidof ntpd 2>/dev/null || true",
-            "paused" to "uci -q show firewall | grep -E '^firewall\\.${PAUSE_PREFIX}[0-9a-f]+\\.(src_mac|stop_date)=' || true",
+            "firewall" to FIREWALL_TIMES,
+            "fwlive" to "uci -q show firewall | grep -q '^firewall\\.${PAUSE_PREFIX}' && " +
+                "nft list table inet fw4 2>/dev/null | grep -F 'wrtpulse-pause-'; true",
+            "fwstamp" to FW4_STAMP,
         )
     )
 
@@ -2275,17 +2291,26 @@ object Commands {
     /**
      * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
      * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
-     * for a zone, [NTP_ENABLE] when NTP comes on with sysntpd off at boot, [NTP_RELOAD] for any
-     * NTP change.
+     * for a zone; [FIREWALL_RELOAD] after it when [firewall] says rules match on time, so nft
+     * turns their times into UTC in the new zone (it reads /tmp/TZ as it loads); [NTP_ENABLE]
+     * when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for any NTP change. `firewall` is
+     * committed too when the batch writes into it — the pauses' ends, carried into the new zone.
      *
-     * Only the commit gates them. Each reload runs whatever the one before it exited with — an
-     * init script's exit code says little, and a zone reload that returned 1 must not keep NTP's
-     * from running — and none of them is trusted: the re-read after decides. Their output is
-     * left in, because "validation failed" is how they say no.
+     * Only the commit gates the reloads. Each runs whatever the one before it exited with — an
+     * init script's exit code says little, and a zone reload that returned 1 must not keep the
+     * firewall's from running — and none of them is trusted: the re-read after decides. Their
+     * output is left in, because "validation failed" is how they say no.
      */
-    fun timeApply(operations: List<String>, zone: Boolean, ntp: Boolean, enableAtBoot: Boolean): String {
+    fun timeApply(
+        operations: List<String>,
+        zone: Boolean,
+        ntp: Boolean,
+        enableAtBoot: Boolean,
+        firewall: Boolean = false,
+    ): String {
         val reloads = buildList {
             if (zone) add(SYSTEM_RELOAD)
+            if (zone && firewall) add(FIREWALL_RELOAD)
             if (enableAtBoot) add(NTP_ENABLE)
             if (ntp) add(NTP_RELOAD)
         }
@@ -2294,7 +2319,8 @@ object Commands {
             1 -> reloads.single()
             else -> reloads.joinToString("; ", prefix = "{ ", postfix = "; }")
         }
-        return uciBatch(operations, "system", after)
+        val packages = listOf("system") + if (operations.any { it.startsWith("set firewall.") }) listOf("firewall") else emptyList()
+        return uciBatch(operations, packages, after)
     }
 
     /**

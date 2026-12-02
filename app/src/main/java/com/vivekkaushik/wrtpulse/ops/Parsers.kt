@@ -3210,6 +3210,51 @@ object Parsers {
         )
     }
 
+    /**
+     * `uci show firewall` lines → the rule, redirect and nat sections that set a time option, in
+     * file order. Takes [Commands.FIREWALL_TIMES]' filtered lines or the whole package; a
+     * section is known by its type line (`firewall.@rule[2]=rule` or `firewall.name=rule`).
+     */
+    fun timedRules(text: String): List<TimedRule> {
+        val types = linkedMapOf<String, String>()
+        val names = mutableMapOf<String, String>()
+        val times = mutableMapOf<String, MutableMap<String, String>>()
+        text.lineSequence().forEach { line ->
+            val eq = line.indexOf('=')
+            if (eq <= 0 || !line.startsWith("firewall.")) return@forEach
+            val key = line.substring("firewall.".length, eq)
+            val value = line.substring(eq + 1).trim().removeSurrounding("'")
+            val dot = key.indexOf('.')
+            if (dot < 0) {
+                if (value in FirewallTime.TYPES) types[key] = value
+                return@forEach
+            }
+            val section = key.substring(0, dot)
+            val option = key.substring(dot + 1)
+            when {
+                option == "name" -> names[section] = value
+                option in FirewallTime.OPTIONS && value.isNotEmpty() -> times.getOrPut(section) { linkedMapOf() }[option] = value
+            }
+        }
+        return types.mapNotNull { (section, type) ->
+            val options = times[section]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            TimedRule(section, type, names[section], options)
+        }
+    }
+
+    private val LIVE_PAUSE = Regex("""wrtpulse-pause-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b""")
+    private val LIVE_END = Regex("""meta time <= "([^"]+)"""")
+
+    /**
+     * `nft list table inet fw4` lines → MAC → the end each pause rule carries live, as nft
+     * prints it: `2026-12-02 22:00:00`, in the zone of the process that listed it.
+     */
+    fun livePauseEnds(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
+        val mac = LIVE_PAUSE.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+        val end = LIVE_END.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+        mac to end
+    }.toMap()
+
     /** [Commands.TIME_STATE]'s NTP sections → [NtpState]. */
     fun ntpState(s: Map<String, String>): NtpState {
         val init = s["ntpinit"].orEmpty().lines().map { it.trim() }

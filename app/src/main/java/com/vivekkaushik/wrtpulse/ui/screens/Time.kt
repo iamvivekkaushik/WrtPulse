@@ -364,6 +364,20 @@ private fun ZoneCard(store: TimeStore, t: RouterTime, onPick: () -> Unit) {
             style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(top = 9.dp),
         )
+        // What else a zone change touches: rules that match on the clock reload with it, and the
+        // pauses' ends are carried into the new zone.
+        if (t.hasTimeMatches) {
+            val schedules = t.timedRules.count { !it.pause }
+            val pauses = t.timedRules.count { it.pause }
+            Text(
+                "firewall · " + listOfNotNull(
+                    schedules.takeIf { it > 0 }?.let { "$it schedule${if (it == 1) "" else "s"}" },
+                    pauses.takeIf { it > 0 }?.let { "$it pause${if (it == 1) "" else "s"}" },
+                ).joinToString(" · ") + " on the clock · a zone change reloads it",
+                style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 5.dp),
+            )
+        }
         if (t.zone.notLive) {
             Text(
                 "The clock still follows ${t.zone.tmpTz?.let { "'$it' in /tmp/TZ" } ?: t.zone.localtime}: the saved zone " +
@@ -607,6 +621,13 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             store.diffLines().forEach { (line, added) ->
                 Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
             }
+            val firewallLines = store.firewallDiffLines()
+            if (firewallLines.isNotEmpty()) {
+                Text("# firewall", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), modifier = Modifier.padding(top = 6.dp))
+                firewallLines.forEach { (line, added) ->
+                    Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
+                }
+            }
             Text(store.commitLine(), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
         }
         if (zone != null) {
@@ -634,19 +655,36 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             if (store.dryRunDisagrees()) {
                 NoteCardTop("The router reads this string as ${store.dryRun?.date?.offset}, which is not the offset this phone's tz database has for $zone now.")
             }
-            store.pauseShift()?.let { p ->
-                val clients = if (p.count == 1) "1 client is" else "${p.count} clients are"
+            val pauses = store.pauseLines()
+            if (pauses.isNotEmpty()) {
+                // A pause ends at a router-local time; each is rewritten so it ends when it did.
+                SectionLabel("PAUSES · SAME MOMENT, NEW ZONE", size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp))
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pauses.forEach { Text(it, style = mono(10.5f, 500, Wrt.TextSecondary, lineHeight = 16.sp)) }
+                    store.zoneShift()?.let {
+                        Text("Converted with the ${it.label}.", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+                    }
+                }
+            }
+            val timed = store.time?.timedRules.orEmpty()
+            if (store.reloadsFirewall) {
+                val schedules = timed.filterNot { it.pause }
                 NoteCardTop(
-                    "$clients paused until a router-local time. In the new zone those ends come " +
-                        "${TimeText.span(kotlin.math.abs(p.sooner).toLong())} ${if (p.sooner > 0) "sooner" else "later"}" +
-                        (if (p.endingAtOnce > 0) ", and ${if (p.endingAtOnce == 1) "1 has" else "${p.endingAtOnce} have"} less than that left, so ${if (p.endingAtOnce == 1) "it ends" else "they end"} at once." else "."),
+                    "The firewall reloads after the zone: " +
+                        listOfNotNull(
+                            schedules.size.takeIf { it > 0 }?.let { n ->
+                                "$n rule${if (n == 1) "" else "s"} with a schedule (" +
+                                    schedules.take(3).joinToString(", ") { it.name ?: it.section } +
+                                    (if (n > 3) ", …" else "") + ")"
+                            },
+                            timed.count { it.pause }.takeIf { it > 0 }?.let { n -> "$n pause${if (n == 1) "" else "s"}" },
+                        ).joinToString(" and ") +
+                        " match on time, and nft turns those times into UTC as it loads. Without it they " +
+                        "would keep the old zone until the next reload.",
                 )
             }
-            NoteCardTop(
-                "Firewall rules with a time in them were turned into UTC when the firewall last loaded, " +
-                    "so they keep the old zone until it next reloads.",
-            )
         }
+        store.problems().forEach { ProblemCard(it, top = 8.dp) }
         store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
         store.outcome?.takeIf { !it.ok }?.let { o ->
             o.lines.forEach { ProblemCard(it, top = 8.dp) }
@@ -657,7 +695,7 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             store.pendingCount == 1 -> "Apply 1 change"
             else -> "Apply ${store.pendingCount} changes"
         }
-        PrimaryButton(label, enabled = !store.applying && store.pendingCount > 0, onClick = onApply)
+        PrimaryButton(label, enabled = !store.applying && store.pendingCount > 0 && store.problems().isEmpty(), onClick = onApply)
         Box(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onDiscard),
             contentAlignment = Alignment.Center,

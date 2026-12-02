@@ -236,9 +236,12 @@ class TimeTest {
             """\bntpd -""",
             """>\s*/(?!dev/null)""",
         ).forEach { assertFalse("the read matches `$it`", Regex(it).containsMatchIn(read)) }
-        listOf("zone", "system", "ntp", "tz", "localtime", "ntpinit", "ntpd", "ntppids", "paused").forEach {
+        listOf("zone", "system", "ntp", "tz", "localtime", "ntpinit", "ntpd", "ntppids", "firewall", "fwlive", "fwstamp").forEach {
             assertTrue(it, read.contains("echo ${Commands.SECTION} $it;"))
         }
+        // nft is listed only when there is a pause to look for.
+        assertTrue(read.contains("uci -q show firewall | grep -q '^firewall\\.wrtpulse_pause_' && nft list table inet fw4 2>/dev/null | grep -F 'wrtpulse-pause-'; true"))
+        assertTrue(read.contains("echo ${Commands.SECTION} firewall; ${Commands.FIREWALL_TIMES};"))
         // The clock is not in it: it is read on its own, so its round trip is one command's.
         assertFalse(read.contains("date '"))
         assertEquals("date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.ROUTER_DATE)
@@ -275,6 +278,20 @@ class TimeTest {
         )
         assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = false, ntp = true, enableAtBoot = false)
             .endsWith("\nuci commit system && /etc/init.d/sysntpd reload"))
+        // A zone change with rules on time: firewall committed with system when the batch writes
+        // into it, and reloaded after the zone, so nft reads the new /tmp/TZ as it loads.
+        val firewall = Commands.timeApply(
+            listOf("set system.@system[0].timezone='IST-5:30'", "set firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date='2026-12-02T22:00:00'"),
+            zone = true, ntp = false, enableAtBoot = false, firewall = true,
+        )
+        assertTrue(firewall.endsWith("\nuci commit system && uci commit firewall && { /etc/init.d/system reload; /etc/init.d/firewall reload; }"))
+        assertTrue(firewall.indexOf("/etc/init.d/system reload") < firewall.indexOf("/etc/init.d/firewall reload"))
+        // Rules on time but nothing written into firewall: reloaded, not committed.
+        assertTrue(Commands.timeApply(listOf("set system.@system[0].timezone='IST-5:30'"), zone = true, ntp = false, enableAtBoot = false, firewall = true)
+            .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/firewall reload; }"))
+        // No zone change, no firewall reload, whatever the rules.
+        assertFalse(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = false, ntp = true, enableAtBoot = false, firewall = true)
+            .contains("firewall"))
         // Only the commit gates the reloads: each runs whatever the one before exited with.
         assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = true, ntp = true, enableAtBoot = true)
             .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/sysntpd enable; /etc/init.d/sysntpd reload; }"))
@@ -388,6 +405,59 @@ class TimeTest {
         assertTrue(Parsers.ntpState(mapOf("ntpd" to running, "ntppids" to "2051 3001")).foreign)
         // A garbled answer is nothing running, not a crash.
         assertFalse(Parsers.ntpState(mapOf("ntpd" to "Command failed: Not found")).running)
+    }
+
+    /**
+     * The helper bedtime schedules reuse: which rule, redirect and nat sections match on the
+     * clock, named or anonymous, the app's pauses among them.
+     */
+    @Test
+    fun `timed rules are the sections with a time option`() {
+        val text = """
+            firewall.@defaults[0]=defaults
+            firewall.@zone[0]=zone
+            firewall.@zone[0].name='lan'
+            firewall.@rule[0]=rule
+            firewall.@rule[0].name='Allow-DHCP-Renew'
+            firewall.@rule[1]=rule
+            firewall.@rule[1].name='Kids bedtime'
+            firewall.@rule[1].start_time='22:00:00'
+            firewall.@rule[1].stop_time='07:00:00'
+            firewall.@rule[1].weekdays='Mon Tue Wed Thu Fri'
+            firewall.wrtpulse_pause_aabbccddeeff=rule
+            firewall.wrtpulse_pause_aabbccddeeff.name='wrtpulse-pause-aa:bb:cc:dd:ee:ff'
+            firewall.wrtpulse_pause_aabbccddeeff.src_mac='aa:bb:cc:dd:ee:ff'
+            firewall.wrtpulse_pause_aabbccddeeff.stop_date='2026-12-02T22:00:00'
+            firewall.@redirect[0]=redirect
+            firewall.@redirect[0].name='Game server, evenings'
+            firewall.@redirect[0].start_time='18:00'
+            firewall.office=nat
+            firewall.office.monthdays='1 15'
+            firewall.@include[0]=include
+            firewall.@include[0].start_time='08:00'
+        """.trimIndent()
+        val rules = FirewallTime.timedRules(text)
+        assertEquals(listOf("@rule[1]", "wrtpulse_pause_aabbccddeeff", "@redirect[0]", "office"), rules.map { it.section })
+        assertEquals(listOf("rule", "rule", "redirect", "nat"), rules.map { it.type })
+        assertEquals("Kids bedtime", rules[0].name)
+        assertEquals(mapOf("start_time" to "22:00:00", "stop_time" to "07:00:00", "weekdays" to "Mon Tue Wed Thu Fri"), rules[0].options)
+        assertEquals(listOf(false, true, false, false), rules.map { it.pause })
+        assertTrue(FirewallTime.hasTimeMatches(text))
+        assertFalse(FirewallTime.hasTimeMatches("firewall.@rule[0]=rule\nfirewall.@rule[0].name='Allow-Ping'"))
+        assertFalse(FirewallTime.hasTimeMatches(""))
+    }
+
+    @Test
+    fun `each pause's live end is read from the ruleset`() {
+        val nft = """
+            		ether saddr aa:bb:cc:dd:ee:ff meta time <= "2026-12-02 22:00:00" counter packets 0 bytes 0 reject comment "!fw4: wrtpulse-pause-aa:bb:cc:dd:ee:ff"
+            		meta time <= "2026-12-03 06:30:00" ether saddr 11:22:33:44:55:66 counter reject comment "!fw4: wrtpulse-pause-11:22:33:44:55:66"
+            		ether saddr 99:99:99:99:99:99 counter reject comment "!fw4: wrtpulse-pause-99:99:99:99:99:99"
+        """.trimIndent()
+        assertEquals(
+            mapOf("aa:bb:cc:dd:ee:ff" to "2026-12-02 22:00:00", "11:22:33:44:55:66" to "2026-12-03 06:30:00"),
+            Parsers.livePauseEnds(nft),
+        )
     }
 
     /** sysntpd reads `enabled` as a uci bool: every word for on is on, anything else is off. */

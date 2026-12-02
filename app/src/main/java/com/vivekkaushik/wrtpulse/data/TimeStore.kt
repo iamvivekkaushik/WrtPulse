@@ -14,6 +14,8 @@ import com.vivekkaushik.wrtpulse.ops.RouterDate
 import com.vivekkaushik.wrtpulse.ops.TargetCheck
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
 
 /** What an apply or a sync found when it read the router back: what to say, and whether it is good news. */
 data class TimeOutcome(val ok: Boolean, val lines: List<String>)
@@ -21,24 +23,16 @@ data class TimeOutcome(val ok: Boolean, val lines: List<String>)
 /** The zone's dry run: the router's clock read through a POSIX string, before anything is written. */
 data class ZoneDryRun(val posix: String, val command: String, val date: RouterDate?, val output: String)
 
-/** What a new zone does to the pauses running now, whose ends are router-local times. */
-data class PauseShift(
-    /** Pauses still running. */
-    val count: Int,
-    /** How far their ends move, in seconds: positive when they come sooner. */
-    val sooner: Int,
-    /** How many of them have less than that left, and so end as soon as the zone changes. */
-    val endingAtOnce: Int,
-)
-
 /**
  * System › Time: the router's clock against this phone's, its zone, and NTP.
  *
  * The same shape as the other staging stores — one read, staged edits over it, a diff, one
- * batch — with two things of its own. The zone is two options written together, the name and
- * its POSIX string from [TimeZones], and the batch is followed by the reload that makes it
- * live and a re-read of uci, /tmp/TZ and `date` to see that it did. And Sync now is not a uci
- * write at all: it runs at once, on whatever NTP the router has now.
+ * batch — with things of its own. The zone is two options written together, the name and its
+ * POSIX string from [TimeZones]. A zone change also carries every pause's end into the new
+ * zone in the same batch, and reloads the firewall when any rule matches on time. The batch is
+ * followed by the reloads that make it live and a re-read of uci, /tmp/TZ, `date` and the live
+ * ruleset to see that it did. And Sync now is not a uci write at all: it runs at once, on
+ * whatever NTP the router has now.
  */
 class TimeStore(private val session: RouterSession, private val clocks: Clocks = DeviceClocks) : Refreshable {
 
@@ -61,6 +55,12 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
 
     /** Told how each apply ended: true when the router took it, false when it did not. */
     var afterApply: ((kept: Boolean) -> Unit)? = null
+
+    /** A client's name by MAC, for the pauses Review lists; null leaves the MAC. */
+    var clientName: (String) -> String? = { null }
+
+    /** When the last apply that changed the zone ended, on [Clocks.elapsedMs]; null before one. */
+    private var zoneAppliedAtMs: Long? = null
 
     // ---- staging ----
 
@@ -222,6 +222,10 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
         stagedZone?.let { zone ->
             zoneChanges(zone).forEach { (option, value) -> add("set $SYSTEM.$option='${Commands.escapeValue(value)}'") }
         }
+        // In the same batch as the zone, so no reload ever sees one without the other. A pause
+        // that ended and was deleted meanwhile is not brought back: `uci batch` reports the
+        // missing section and carries on.
+        pauseRewrites().forEach { add("set firewall.${it.section}.stop_date='${it.to}'") }
         if (newNtpSection) add("set system.ntp=timeserver")
         stagedNtpOn?.let { add("set system.ntp.enabled='${if (it) "1" else "0"}'") }
         serversToWrite?.let { list ->
@@ -230,8 +234,10 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
         }
     }
 
-    /** The whole script Apply runs: the batch, its commit, and each reload the change needs. */
-    fun applyScript(): String = Commands.timeApply(ops(), zone = zoneChanging, ntp = ntpChanging, enableAtBoot = enableAtBoot)
+    /** The whole script Apply runs: the batch, its commits, and each reload the change needs. */
+    fun applyScript(): String = Commands.timeApply(
+        ops(), zone = zoneChanging, ntp = ntpChanging, enableAtBoot = enableAtBoot, firewall = reloadsFirewall,
+    )
 
     /** The line after the batch, as the review shows it. */
     fun commitLine(): String = "$ " + applyScript().lines().last()
@@ -253,6 +259,32 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
         serversToWrite?.let { list ->
             t.ntp.servers.filter { it !in list }.forEach { add("- system.ntp.server='$it'" to false) }
             list.filter { it !in t.ntp.servers }.forEach { add("+ system.ntp.server='$it'" to true) }
+        }
+    }
+
+    /** The batch's `firewall` half, as the review shows it under its own heading. */
+    fun firewallDiffLines(): List<Pair<String, Boolean>> = pauseRewrites().flatMap {
+        listOf(
+            "- firewall.${it.section}.stop_date='${it.from}'" to false,
+            "+ firewall.${it.section}.stop_date='${it.to}'" to true,
+        )
+    }
+
+    /** `OnePlus pause: ends 22:00 IST, rewritten 16:30 → 22:00` — one line per rewritten pause. */
+    fun pauseLines(): List<String> {
+        val shift = zoneShift() ?: return emptyList()
+        val zone = stagedZone ?: return emptyList()
+        val today = time?.clock?.at(clocks.elapsedMs())?.let { shift.carry(it) } ?: return emptyList()
+        return pauseRewrites().map { rw ->
+            val from = Pause.parse(rw.from)!!
+            val to = Pause.parse(rw.to)!!
+            val offset = when (shift) {
+                is ZoneShift.ByZone -> shift.to.rules.getOffset(to.atZone(shift.to).toInstant()).totalSeconds
+                is ZoneShift.ByOffset -> shift.toSec
+            }
+            val abbreviation = TimeZones.abbreviationAt(zone, offset)?.let { " $it" }.orEmpty()
+            val name = clientName(rw.mac) ?: rw.mac
+            "$name pause: ends ${TimeText.clockOn(to, today)}$abbreviation, rewritten ${Pause.clock(from)} → ${TimeText.clockOn(to, from)}"
         }
     }
 
@@ -303,20 +335,65 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
     }
 
     /**
-     * What the staged zone does to running pauses. Their ends are router-local times, read
-     * against the router's local clock: when that clock jumps forward by the change in offset,
-     * every end comes that much sooner, and one with less than that left is over at once.
+     * How the pauses' ends are carried into the staged zone. The tz database when it can say what
+     * the router's clock follows now — the zonename resolves, its string is the one the clock
+     * reads, and its offset now is what `date +%z` printed — and when it knows the new zone.
+     * Otherwise the offsets in force now: `date +%z`, and the dry run's (this phone's tz database
+     * for the new zone until the dry run has run). A reload-only apply always takes the offsets:
+     * the clock follows something other than what uci names.
      */
-    fun pauseShift(): PauseShift? {
+    fun zoneShift(): ZoneShift? {
         val t = time ?: return null
-        if (t.pauses.isEmpty() || !zoneChanging) return null
-        val sooner = (stagedOffsetSec() ?: return null) - (t.offsetSec ?: return null)
-        if (sooner == 0) return null
-        val now = Pause.stamp(t.clock.at(clocks.elapsedMs()))
-        val left = t.pauses.values.mapNotNull { Pause.secondsLeft(it, now) }.filter { it > 0 }
-        if (left.isEmpty()) return null
-        return PauseShift(left.size, sooner, if (sooner > 0) left.count { it <= sooner } else 0)
+        val zone = stagedZone ?: return null
+        val routerOffset = t.offsetSec ?: return null
+        val now = Instant.ofEpochSecond(t.clock.epochSec ?: nowEpochSec())
+        val old = savedZone
+        val from = old?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+        val to = runCatching { ZoneId.of(zone) }.getOrNull()
+        if (from != null && to != null && !reloadOnly(zone) &&
+            TimeZones.sameRules(TimeZones.posix(old), t.zone.effective) &&
+            from.rules.getOffset(now).totalSeconds == routerOffset
+        ) return ZoneShift.ByZone(from, to)
+        val posix = TimeZones.posix(zone)
+        val dry = dryRun?.takeIf { it.posix == posix }?.date?.let { TimeZones.parseNumericOffset(it.offset) }
+        val toOffset = dry ?: stagedOffsetSec() ?: return null
+        return ZoneShift.ByOffset(routerOffset, toOffset, if (dry != null) "the router's dry run" else "this phone's tz database")
     }
+
+    /**
+     * Every pause's end, rewritten into the staged zone so it ends at the same instant. Ends that
+     * have passed are carried too: left alone, a clock moving back would bring them round again.
+     */
+    fun pauseRewrites(): List<PauseRewrite> {
+        val t = time ?: return emptyList()
+        if (!zoneChanging || t.pauses.isEmpty()) return emptyList()
+        val shift = zoneShift() ?: return emptyList()
+        return t.pauses.entries.sortedBy { it.key }.mapNotNull { (mac, stop) ->
+            val end = Pause.parse(stop) ?: return@mapNotNull null
+            val moved = Pause.stamp(shift.carry(end))
+            if (moved == stop) null else PauseRewrite(mac, stop, moved)
+        }
+    }
+
+    /** The zone change reloads the firewall: some rule — a pause, a schedule — matches on time. */
+    val reloadsFirewall: Boolean get() = zoneChanging && time?.hasTimeMatches == true
+
+    /** What stops the batch: pauses that cannot be carried into the new zone. */
+    fun problems(): List<String> = buildList {
+        val t = time ?: return@buildList
+        if (zoneChanging && t.pauses.isNotEmpty() && zoneShift() == null) {
+            add("The pauses' ends cannot be carried into the new zone: the router's offset now is unknown.")
+        }
+    }
+
+    /**
+     * The Clients screen deletes pauses whose end has passed by the router's clock. Between this
+     * batch and the zone reload, and for a read that straddled it, it would read new ends
+     * against the old clock — and a clock moving back makes a short pause look over. It holds
+     * that cleanup while an apply runs and for [PAUSE_HOLD_MS] after one that changed the zone.
+     */
+    fun pauseCleanupHeld(): Boolean =
+        applying || zoneAppliedAtMs?.let { clocks.elapsedMs() - it < PAUSE_HOLD_MS } == true
 
     // ---- applying ----
 
@@ -327,7 +404,8 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
      */
     suspend fun apply(): Boolean {
         if (pendingCount == 0 || applying) return true
-        if (time == null) return false
+        val before = time ?: return false
+        problems().firstOrNull()?.let { error = it; return false }
         applying = true
         error = null
         outcome = null
@@ -337,7 +415,10 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
         val ntp = ntpChanging
         val wantOn = ntpOn
         val wantServers = serversToWrite ?: time?.ntp?.servers.orEmpty()
+        val rewrites = pauseRewrites()
+        val firewall = reloadsFirewall
         val script = applyScript()
+        val zoneApply = zone != null
         return try {
             beforeApply?.invoke()
             val result = session.exec(script, timeoutMs = 30_000)
@@ -350,16 +431,22 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
             read?.let { time = it }
             // The re-read is the verdict, not the exit code: an init script can return non-zero
             // having done its job, or zero having printed why it would not.
+            val names = rewrites.associate { it.mac to (clientName(it.mac) ?: it.mac) }
             val problems = buildList {
                 if (read == null) add("Couldn't read the router back to check it.")
                 else {
                     if (zone != null && posix != null) addAll(TimeCheck.zone(zone, posix, read, offset))
+                    if (firewall) addAll(TimeCheck.firewallReload(before.firewallLoadedAt, read.firewallLoadedAt))
+                    addAll(TimeCheck.pauses(rewrites, read, names))
                     if (ntp) addAll(TimeCheck.ntp(wantOn, wantServers, read.ntp))
                 }
                 if (isNotEmpty()) answer(result)?.let { add("The router said: $it") }
             }
             val ok = problems.isEmpty()
-            outcome = TimeOutcome(ok, if (ok) TimeCheck.applied(read!!, zone != null, ntp) else problems)
+            outcome = TimeOutcome(
+                ok,
+                if (ok) TimeCheck.applied(read!!, zone != null, ntp, firewall, rewrites.count { it.mac in read.pauses }) else problems,
+            )
             if (ok) revert() else prune()
             afterApply?.invoke(ok)
             ok
@@ -368,6 +455,7 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
             afterApply?.invoke(false)
             false
         } finally {
+            if (zoneApply) zoneAppliedAtMs = clocks.elapsedMs()
             applying = false
         }
     }
@@ -435,6 +523,12 @@ class TimeStore(private val session: RouterSession, private val clocks: Clocks =
 
         const val NTP_SETTLE_MS = 1_500L
 
+        /**
+         * How long the Clients screen's pause cleanup waits after a zone apply: past its 10 s
+         * read timeout, so no read that straddled the change is acted on.
+         */
+        const val PAUSE_HOLD_MS = 15_000L
+
         /** What the router printed, a few lines of it; with nothing printed, a non-zero exit; else null. */
         private fun answer(result: ExecResult): String? =
             (result.stderr + "\n" + result.stdout).lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -474,12 +568,49 @@ object TimeCheck {
         }
     }
 
+    /**
+     * Each rewritten pause where it was put: its new end in uci, and the same end in the live
+     * ruleset, which is what actually lets the device back on. A pause gone from uci has ended
+     * (the Clients screen deletes them) and is not a failure.
+     */
+    fun pauses(rewrites: List<PauseRewrite>, read: RouterTime, names: Map<String, String> = emptyMap()): List<String> = buildList {
+        rewrites.forEach { rw ->
+            val who = names[rw.mac] ?: rw.mac
+            val held = read.pauses[rw.mac] ?: return@forEach
+            when {
+                held != rw.to -> add("$who's pause: uci holds stop_date '$held', not '${rw.to}'.")
+                read.livePauseEnds[rw.mac] == null -> add("$who's pause is not in the live firewall: fw4 loaded no rule for it.")
+                read.livePauseEnds[rw.mac] != rw.liveEnd ->
+                    add("$who's pause: the live firewall ends it ${read.livePauseEnds[rw.mac]}, not ${rw.liveEnd}.")
+            }
+        }
+    }
+
+    /**
+     * The firewall loaded again: fw4 rewrites /var/run/fw4.state on every reload. Without its
+     * time, nothing can be said either way, and nothing is claimed.
+     */
+    fun firewallReload(beforeAt: Long?, afterAt: Long?): List<String> =
+        if (beforeAt != null && afterAt != null && afterAt <= beforeAt) {
+            listOf("The firewall did not reload: its rules that match on time still run in the old zone.")
+        } else emptyList()
+
     /** What the screen says after an apply that read back clean. */
-    fun applied(read: RouterTime, zone: Boolean, ntp: Boolean): List<String> = buildList {
+    fun applied(read: RouterTime, zone: Boolean, ntp: Boolean, firewall: Boolean = false, pauses: Int = 0): List<String> = buildList {
         if (zone) {
             val c = read.clock
             val where = read.zone.tmpTz?.let { "/tmp/TZ holds $it" } ?: "/tmp/localtime → ${read.zone.localtime}"
             add("Applied — the router reads ${Pause.clock(c.now)} ${c.abbreviation.orEmpty()} (${c.offset}); $where.".replace("  ", " "))
+        }
+        if (firewall) {
+            val schedules = read.timedRules.count { !it.pause }
+            add(
+                "Firewall reloaded" + (if (read.firewallLoadedAt == null) "" else " (fw4.state rewritten)") + ": " +
+                    listOfNotNull(
+                        schedules.takeIf { it > 0 }?.let { n -> "$n schedule${if (n == 1) " now follows" else "s now follow"} the new zone" },
+                        pauses.takeIf { it > 0 }?.let { n -> "$n pause${if (n == 1) " ends" else "s end"} at the same moment as before" },
+                    ).joinToString(", and ").ifEmpty { "its rules on time follow the new zone" } + "."
+            )
         }
         if (ntp) {
             val n = read.ntp

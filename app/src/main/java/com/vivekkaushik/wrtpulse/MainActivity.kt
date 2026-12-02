@@ -321,6 +321,12 @@ private fun WrtPulseApp() {
     // A day spent on a router counts toward the ask, once per calendar day.
     LaunchedEffect(session) { if (session?.isConnected == true) rate.connected() }
     // A change the router kept arms the ask; one that failed or was rolled back disarms it.
+    // A zone change rewrites every pause's end: the client list names them in Review, and its
+    // expired-pause cleanup stands back while the change lands.
+    LaunchedEffect(timeStore, inventory) {
+        timeStore?.clientName = { mac -> inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name }
+        inventory?.holdPauseCleanup = { timeStore?.pauseCleanupHeld() == true }
+    }
     LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook

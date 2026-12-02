@@ -48,6 +48,13 @@ class Inventory(private val session: RouterSession) {
     /** Expired rules already asked to go, so a delete that fails is not retried every tick. */
     private val clearedPauses = mutableSetOf<Pair<String, String>>()
 
+    /**
+     * True while expired pauses must be left alone: System › Time is changing the zone, which
+     * rewrites every pause's end, and a read taken across that compares new ends against the
+     * old clock ([TimeStore.pauseCleanupHeld]).
+     */
+    var holdPauseCleanup: () -> Boolean = { false }
+
     private var lastSections: Map<String, String>? = null
 
     // Sliding window of nlbw counter samples. nlbwmon folds long-lived flows into its
@@ -183,6 +190,7 @@ class Inventory(private val session: RouterSession) {
 
     /** Deletes pause rules whose end has passed, once per rule; the next tick shows the result. */
     private suspend fun clearExpiredPauses() {
+        if (holdPauseCleanup()) return
         val due = expiredPauses.filter { (mac, stop) -> (mac to stop) !in clearedPauses }
         if (due.isEmpty()) return
         clearedPauses += due.map { it.key to it.value }

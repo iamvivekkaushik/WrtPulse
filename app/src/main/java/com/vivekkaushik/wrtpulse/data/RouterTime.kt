@@ -5,10 +5,14 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.NtpState
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.TimedRule
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.ZoneSettings
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import kotlin.math.abs
 
 /**
@@ -39,6 +43,12 @@ data class RouterTime(
     val ntp: NtpState,
     /** The app's pause rules, MAC → `stop_date`: ends written in router-local time. */
     val pauses: Map<String, String> = emptyMap(),
+    /** Every firewall section that matches on the clock, the pauses among them. */
+    val timedRules: List<TimedRule> = emptyList(),
+    /** MAC → the end each pause carries in the live ruleset, as nft prints it (`2026-12-02 22:00:00`). */
+    val livePauseEnds: Map<String, String> = emptyMap(),
+    /** When the firewall last loaded, by the router's clock (fw4's state file); null when unknown. */
+    val firewallLoadedAt: Long? = null,
     /** Router minus phone at the read, in ms: positive when the router is ahead. */
     val skewMs: Long? = null,
     /** How far [skewMs] can be out: `date` prints whole seconds, and the reply took a round trip. */
@@ -49,6 +59,9 @@ data class RouterTime(
 
     /** How the two clocks compare, whatever zones they show; null when the router's epoch was not read. */
     val agreement: ClockAgreement? get() = skewMs?.let { ClockAgreement.of(it, skewErrorMs) }
+
+    /** Some firewall rule depends on the zone: a zone change has to reload the firewall. */
+    val hasTimeMatches: Boolean get() = timedRules.isNotEmpty()
 }
 
 /** The router's clock against this phone's. */
@@ -124,11 +137,16 @@ object RouterTimes {
     fun parse(sections: Map<String, String>, readAtMs: Long, phoneBeforeMs: Long, phoneAfterMs: Long): RouterTime? {
         val clock = RouterClock.from(sections, readAtMs) ?: return null
         val skew = clock.epochSec?.let { it * 1000 + 500 - (phoneBeforeMs + phoneAfterMs) / 2 }
+        val firewall = sections["firewall"].orEmpty()
         return RouterTime(
             clock = clock,
             zone = Parsers.zoneSettings(sections),
             ntp = Parsers.ntpState(sections),
-            pauses = Parsers.pauses(sections["paused"].orEmpty()),
+            // Only the app's own sections: another rule can carry a MAC and an end too.
+            pauses = Parsers.pauses(firewall.lines().filter { it.startsWith("firewall.${Commands.PAUSE_PREFIX}") }.joinToString("\n")),
+            timedRules = Parsers.timedRules(firewall),
+            livePauseEnds = Parsers.livePauseEnds(sections["fwlive"].orEmpty()),
+            firewallLoadedAt = sections["fwstamp"]?.trim()?.toLongOrNull(),
             skewMs = skew,
             skewErrorMs = 500 + (phoneAfterMs - phoneBeforeMs).coerceAtLeast(0) / 2,
         )
@@ -152,6 +170,52 @@ object RouterTimes {
     }
 }
 
+/**
+ * How a pause's end is carried from the router's old zone into its new one, so the pause keeps
+ * ending at the same instant. A pause's `stop_date` is router-local wall time: left as it was,
+ * a zone change would move its end by the change in offset, and the Clients screen, which reads
+ * it against the router's local clock, would delete the pause early or keep it late.
+ */
+sealed interface ZoneShift {
+
+    /** What the screen says was used. */
+    val label: String
+
+    /** [end] read in the old zone → the same instant, read in the new one. */
+    fun carry(end: LocalDateTime): LocalDateTime
+
+    /**
+     * With the tz database for both zones: right across a daylight-saving change between now
+     * and the end. An end inside a skipped hour is read as the moment after the gap, one in a
+     * repeated hour as its first pass — java.time's reading of a wall time that is not one instant.
+     */
+    data class ByZone(val from: ZoneId, val to: ZoneId) : ZoneShift {
+        override val label: String get() = "tz database, ${from.id} → ${to.id}"
+        override fun carry(end: LocalDateTime): LocalDateTime =
+            ZonedDateTime.ofLocal(end, from, null).withZoneSameInstant(to).toLocalDateTime()
+    }
+
+    /**
+     * With the offsets in force now: the router's own `date +%z` and the dry run's. Right unless
+     * a daylight-saving change in either zone falls before the end — used only when the tz
+     * database cannot say what the router's clock follows.
+     */
+    data class ByOffset(val fromSec: Int, val toSec: Int, val source: String) : ZoneShift {
+        override val label: String
+            get() = "offsets now, ${TimeZones.numericOffset(fromSec)} → ${TimeZones.numericOffset(toSec)} ($source)"
+        override fun carry(end: LocalDateTime): LocalDateTime =
+            LocalDateTime.ofEpochSecond(end.toEpochSecond(ZoneOffset.ofTotalSeconds(fromSec)), 0, ZoneOffset.ofTotalSeconds(toSec))
+    }
+}
+
+/** One pause's end as uci holds it, and as the zone change rewrites it (both `YYYY-MM-DDTHH:MM:SS`). */
+data class PauseRewrite(val mac: String, val from: String, val to: String) {
+    val section: String get() = Commands.pauseSection(mac)
+
+    /** How nft prints the new end back, once the firewall has loaded it in the new zone. */
+    val liveEnd: String get() = to.replace('T', ' ')
+}
+
 /** Durations the way the time screen says them. */
 object TimeText {
 
@@ -169,6 +233,12 @@ object TimeText {
             else -> "$rest s"
         }
     }
+
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
+
+    /** `22:00` on [reference]'s date, `05:00 Thu 3 Dec` on another. */
+    fun clockOn(t: LocalDateTime, reference: LocalDateTime): String =
+        Pause.clock(t) + if (t.toLocalDate() == reference.toLocalDate()) "" else " " + t.format(DAY)
 
     private val NUMBERED = Regex("""^(\d+)\.(.+)$""")
 

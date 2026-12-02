@@ -90,3 +90,43 @@ data class NtpState(
         val DEFAULT_SERVERS = (0..3).map { "$it.openwrt.pool.ntp.org" }
     }
 }
+
+/**
+ * A firewall section that matches on the router's local clock: a `rule`, `redirect` or `nat`
+ * with any of [FirewallTime.OPTIONS]. The app's own pauses are rules like this (`stop_date`).
+ */
+data class TimedRule(
+    /** `wrtpulse_pause_…`, `@rule[3]`, a named section. */
+    val section: String,
+    /** `rule`, `redirect` or `nat`. */
+    val type: String,
+    val name: String?,
+    /** The time options it sets, by name. */
+    val options: Map<String, String>,
+) {
+    /** One of the app's own pauses. */
+    val pause: Boolean get() = section.startsWith(Commands.PAUSE_PREFIX)
+}
+
+/**
+ * Which firewall rules depend on the router's zone — for System › Time, which reloads the
+ * firewall after a zone change when any do, and for anything that schedules by the clock.
+ *
+ * fw4 renders `start_date`/`stop_date` as `meta time`, `start_time`/`stop_time` as `meta hour`
+ * and `weekdays` as `meta day`, on rules, redirects and nat alike. nft turns the first two
+ * into UTC when the ruleset loads, in the zone the router has then, so they keep the old zone
+ * until the firewall loads again. `monthdays` is counted too, though fw4 warns and skips it;
+ * `utc_time` is parsed by fw4 but never rendered, so it changes nothing here.
+ */
+object FirewallTime {
+
+    val OPTIONS = listOf("start_date", "stop_date", "start_time", "stop_time", "weekdays", "monthdays")
+
+    val TYPES = listOf("rule", "redirect", "nat")
+
+    /** The sections in [text] — [Commands.FIREWALL_TIMES]' lines, or a whole `uci show firewall` — that match on time. */
+    fun timedRules(text: String): List<TimedRule> = Parsers.timedRules(text)
+
+    /** Whether any section in [text] matches on time: what decides a firewall reload after a zone change. */
+    fun hasTimeMatches(text: String): Boolean = timedRules(text).isNotEmpty()
+}
