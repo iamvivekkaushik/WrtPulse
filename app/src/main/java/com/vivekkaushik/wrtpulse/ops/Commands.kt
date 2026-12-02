@@ -144,17 +144,46 @@ object Commands {
         "else opkg update >/dev/null 2>&1; opkg install etherwake >/dev/null 2>&1; fi; " +
         "command -v etherwake"
 
-    /** Cuts a client's WAN access with a named REJECT rule; reversed by [unblockClient]. */
+    /**
+     * Drops the open connections of every address `ip neigh` holds for [mac], v4 and v6.
+     * OpenWrt's kernel takes an address written to /proc/net/nf_conntrack and deletes each
+     * connection to or from it. A write with neither `.` nor `:` in it, a bare newline
+     * included, deletes every connection on the router instead, so only a word holding one
+     * of them is ever written; a malformed address that has one is refused with EINVAL.
+     * The loop never runs on empty output, and a kernel without the write support only
+     * makes the echo fail quietly.
+     */
+    internal fun dropConnections(mac: String): String {
+        val m = mac.lowercase()
+        return "for a in \$(ip neigh show 2>/dev/null | awk 'tolower(\$5)==\"$m\" {print \$1}'); do " +
+            "case \"\$a\" in *[.:]*) echo \"\$a\" 2>/dev/null > /proc/net/nf_conntrack || : ;; esac; done"
+    }
+
+    /**
+     * Cuts a client's WAN access with a named REJECT rule; reversed by [unblockClient].
+     *
+     * The source is any zone, not just `lan`: a device on an IoT or guest network enters
+     * from its own zone, and a lan-only rule would load and never match it. Both firewalls
+     * put a `src '*'` rule with a dest zone in the main forward chain ahead of the zone
+     * jumps, and reject only what is headed for wan, so the LAN stays reachable: fw4 jumps
+     * to `reject_to_wan`, fw3 (21.02) to `zone_wan_dest_REJECT`. Rules written before this
+     * with `src='lan'` keep their name, so [unblockClient] still removes them.
+     *
+     * Both firewalls accept established flows before any rule, and flow offloading skips
+     * the rules entirely, so after the reload the device's open connections are dropped
+     * ([dropConnections]); otherwise a stream already running would carry on.
+     */
     fun blockClient(mac: String): String = listOf(
         "uci add firewall rule >/dev/null",
         "uci set firewall.@rule[-1].name='wrtpulse-block-$mac'",
-        "uci set firewall.@rule[-1].src='lan'",
+        "uci set firewall.@rule[-1].src='*'",
         "uci set firewall.@rule[-1].dest='wan'",
         "uci set firewall.@rule[-1].src_mac='$mac'",
         "uci set firewall.@rule[-1].proto='all'",
         "uci set firewall.@rule[-1].target='REJECT'",
         "uci commit firewall",
         "/etc/init.d/firewall reload >/dev/null 2>&1",
+        dropConnections(mac),
     ).joinToString(" && ")
 
     fun unblockClient(mac: String): String =
@@ -182,10 +211,10 @@ object Commands {
      * Cuts a client's internet until [until] (router-local `YYYY-MM-DDTHH:MM:SS`) with a
      * REJECT rule for its MAC towards wan, ended by the rule itself.
      *
-     * The source is any zone, not `lan` as [blockClient] has it: a device on an IoT or guest
-     * network enters from its own zone, and a lan-only rule would load, pass every check, and
-     * never match it. fw4 puts a `src '*'` rule in the main forward chain ahead of the zone
-     * jumps, rejecting only what is headed for wan, so the LAN stays reachable.
+     * The source is any zone, as [blockClient]'s is: a device on an IoT or guest network
+     * enters from its own zone, and a lan-only rule would load, pass every check, and never
+     * match it. fw4 puts a `src '*'` rule in the main forward chain ahead of the zone jumps,
+     * rejecting only what is headed for wan, so the LAN stays reachable.
      *
      * The end is one option, `stop_date` with its time. fw4 renders it as `meta time <=
      * "date time"`. The split form (`stop_date` the day, `stop_time` the hour) renders as two
@@ -196,8 +225,7 @@ object Commands {
      * One named section per MAC, so pausing again or changing the time overwrites it. fw4's
      * own dry run comes first; then the live ruleset is the proof, because fw4 drops a rule it
      * cannot parse with only a warning and `fw4 check` still passes. Last, the device's open
-     * connections are dropped by every address `ip neigh` holds for the MAC (OpenWrt's kernel
-     * takes an address written to /proc/net/nf_conntrack); without it, a stream already
+     * connections are dropped ([dropConnections]); without it, a stream already
      * running would carry on through the pause, since fw4 accepts established flows before
      * any rule, and with flow offloading on they never reach the rules at all.
      *
@@ -229,7 +257,7 @@ object Commands {
             # confirm: the live ruleset carries the rule, ending when it should
             nft list table inet fw4 | grep -F 'wrtpulse-pause-$m' | grep -F 'meta time <= "$liveEnd"' || { set +e; uci -q delete ${'$'}S; uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1; echo 'fw4 loaded no rule ending at that time, so it was taken out again' >&2; exit 1; }
             # drop the device's open connections so a running stream stops too
-            for a in ${'$'}(ip neigh show | awk 'tolower(${'$'}5)=="$m" {print ${'$'}1}'); do echo "${'$'}a" 2>/dev/null > /proc/net/nf_conntrack || :; done
+            ${dropConnections(m)}
         """.trimIndent()
     }
 
