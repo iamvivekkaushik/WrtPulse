@@ -260,7 +260,8 @@ generated commit list underneath.
 Actions › Listing › Run workflow, which is `.github/workflows/listing.yml`. It starts as a dry
 run — Play checks the edit and publishes nothing — and publishes once the box is unticked.
 Play reviews a listing change before it shows on the store. The lane leaves the icon, feature
-graphic, screenshots and release notes alone.
+graphic, screenshots and release notes alone. The phone screenshots are rendered from
+`fastlane/frames/` (captions in `shots.json`, masked screens, `frame.py`); see its README.
 
 ## Website & privacy policy
 
