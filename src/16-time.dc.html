@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Router time and zone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Time</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+<div class="card pad">
+<div class="r">
+<div class="grow"><div class="lbl sm">ROUTER</div><div class="m f18 w6 mt4">15:11:06</div><div class="m f10 dim mt2">UTC · GMT0</div></div>
+<div class="grow"><div class="lbl sm">THIS PHONE</div><div class="m f18 w6 mt4">20:41:08</div><div class="m f10 dim mt2">Asia/Kolkata · IST</div></div>
+</div>
+<div class="well mt10"><div class="r g8"><span class="dot s6 gr"></span><span class="m f10 c3">clocks agree to 2 s</span></div><div class="r g8 mt4"><span class="dot s6 am"></span><span class="m f10 am">local time 5 h 30 min apart</span></div></div>
+</div>
+
+<div class="note">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L1.8 20.2h20.4L12 3z"></path><path d="M12 10v4.5"></path><path d="M12 17.5v.5"></path></svg>
+<div class="grow">
+<p>The router keeps local time in UTC, so schedules and log times run 5 h 30 min off.</p>
+<div class="r g8 mt8"><button class="btn sm line r g6" style="border-color: rgba(var(--accent-rgb), .5); color: var(--accent-ink)"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M4.5 12.5l5 5 10-11"></path></svg>Use this phone's zone</button><span class="m f95 dim">staged below</span></div>
+</div>
+</div>
+
+<div class="lbl wide">TIMEZONE</div>
+<div class="card on pad">
+<button class="fld sel" style="width: 100%; margin-top: 0"><span class="grow" style="text-align: left">Asia/Kolkata</span><span class="f10 dim">IST-5:30</span><svg class="ic s12 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div class="m f95 dim lh15" style="margin-top: 9px">→ zonename 'Asia/Kolkata' · timezone 'IST-5:30'<br>&nbsp;&nbsp;was 'UTC' · 'GMT0'</div>
+</div>
+
+<div class="lbl wide">NTP</div>
+<div class="card pad">
+<div class="r g12"><div class="t"><b>Sync with time servers</b><span class="m">0–3.openwrt.pool.ntp.org</span></div><span class="tg on"></span></div>
+<div class="code mt10">$ ntpd -n -q -p 0.openwrt.pool.ntp.org</div>
+<div class="r g6 mt8"><span class="dot s6 gr"></span><span class="m f10 dim grow">sysntpd running</span><button class="btn sm r9">Sync now</button></div>
+</div>
+</div>
+
+<div class="pend">
+<span class="n">±2</span><span class="l">Unsaved timezone</span><span class="sp"></span>
+<button class="x">Cancel</button><button class="go">Review &amp; Apply</button>
+</div>
+</div>
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

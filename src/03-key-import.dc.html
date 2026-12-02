@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SSH keys: use a private key you already have</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">SSH keys</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight" style="gap: 0">
+<div class="card pad">
+<div class="r"><span class="lbl sm wide">WHO CAN LOG IN</span><span class="sp"></span><span class="tag acc">2 KEYS</span></div>
+<div class="f125 w6 mt8">WrtPulse signs in with its own key</div>
+<div class="m f10 dim mt4">/etc/dropbear/authorized_keys · -rw-------</div>
+</div>
+<button class="btn ghost mt10" style="border-color: var(--text3)">Add a key</button>
+
+<div class="card pad new" style="margin-top: 9px">
+<div class="r"><span class="f13 w6 grow">Use a key you already have</span><button class="f115 w6 c2">Cancel</button></div>
+<p class="f105 dim" style="margin-top: 2px">WrtPulse signs in to home-gw with it, in place of its own.</p>
+
+<div class="r mt12"><span class="lbl">PRIVATE KEY</span><span class="sp"></span>
+<button class="btn sm line r g5"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"></path></svg>Choose file</button></div>
+<div class="fld area"><span class="grow">-----BEGIN OPENSSH PRIVATE KEY-----<br><span class="dim">•••••••••••••••••••••• 464 B, hidden</span></span>
+<button aria-label="Paste"><svg class="ic s15 dim" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9Z"></path><path d="M15 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"></path><path d="M9 13h6"></path><path d="M9 16h4"></path></svg></button></div>
+
+<div class="r g8 mt10"><span class="lbl">PASSPHRASE</span><span class="tag">ENCRYPTED</span><span class="sp"></span><span class="m f95 dim">used once, not kept</span></div>
+<div class="fld"><span class="grow">••••••••••••••</span>
+<button aria-label="Show passphrase"><svg class="ic s16 dim" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"></path><path d="M12 9.4 A2.6 2.6 0 1 1 11.99 9.4 Z"></path></svg></button></div>
+
+<div class="well mt10">
+<div class="r g8"><span class="tag">ED25519</span><span class="m f95 c3 el grow">SHA256:7hQ2vLm9XcR4tYp0aKdW1sZe8uFbN3jGoI6xTqB5MwA</span></div>
+<div class="r g6 f115 w5 gr" style="margin-top: 7px"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M4.5 12.5l5 5 10-11"></path></svg>already on this router as laptop@vivek</div>
+</div>
+
+<div class="r g7 mt10 f105 dim"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"></path><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>Sealed with the Android Keystore. Never leaves this phone.</span></div>
+
+<button class="btn pri mt10">Use this key</button>
+<p class="f105 dim lh15 ctr" style="margin-top: 7px">Proved with a fresh login first. Then the app's own key, wrtpulse, comes off this router.</p>
+</div>
+
+<div class="lbl wide" style="margin-top: 11px">AUTHORIZED KEYS</div>
+<div class="r g10" style="margin-top: 6px; border: 1px solid var(--row-b); background: var(--card-dim); border-radius: 10px; padding: 11px 12px">
+<span class="dot s7 t3"></span>
+<div class="grow">
+<div class="r g6"><span class="f125 w6 el">laptop@vivek</span><svg class="ic s12 dim" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M4 20l4-1L20 7l-3-3L5 16l-1 4z"></path></svg><span class="tag">ED25519</span></div>
+<div class="m f95 dim el mt3">SHA256:7hQ2vLm9XcR4tYp0aKdW1sZe8uFbN3jGoI6xTqB5MwA</div>
+</div>
+<button class="f115 w65 rd">Remove</button>
+</div>
+<div class="r g10" style="margin-top: 6px; border: 1px solid rgba(var(--accent-rgb), .45); background: var(--card-dim); border-radius: 10px; padding: 11px 12px">
+<span class="dot s7"></span>
+<div class="grow">
+<div class="r g6"><span class="f125 w6 el">wrtpulse</span><svg class="ic s12 dim" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M4 20l4-1L20 7l-3-3L5 16l-1 4z"></path></svg><span class="tag">ED25519</span><span class="tag acc">THIS APP</span></div>
+<div class="m f95 dim el mt3">SHA256:Kp4dT0zVb7mYq2Wc9eXhJ5uRs1LfA8nGiO3xN6tBwQE</div>
+</div>
+<svg class="ic s14 dim" viewBox="0 0 24 24" role="img" aria-label="Protected" style="stroke-width:1.4"><path d="M12 2l8 3.5v5.5c0 5-3.4 8.6-8 10.5-4.6-1.9-8-5.5-8-10.5V5.5L12 2z"></path><path d="M12 8v4.5"></path><path d="M12 15.8v.4"></path></svg>
+</div>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

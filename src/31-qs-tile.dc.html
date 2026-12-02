@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick Settings: Guest Wi-Fi tile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px; background: #0B0C0E">
+<div class="col" style="padding: 22px 16px 16px; gap: 14px; background: #1B1C20; border-radius: 0 0 28px 28px; font-family: system-ui, sans-serif; color: #E3E3E8">
+<div class="r"><span style="font-size: 14px; font-weight: 500">Wed, 2 Dec</span><span class="sp"></span>
+<svg class="ic s20" viewBox="0 0 24 24" role="img" aria-label="Edit" style="color: #C4C6D0"><path d="M4 20l4-1L20 7l-3-3L5 16l-1 4z"></path></svg></div>
+<div style="height: 48px; border-radius: 24px; background: #2E3035; overflow: hidden"><div class="r" style="width: 58%; height: 48px; border-radius: 24px; background: #A8C7FA; padding-left: 16px; color: #0A1F3D"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8 A4 4 0 1 1 11.99 8 Z"></path><path d="M12 2.8v2"></path><path d="M12 19.2v2"></path><path d="M2.8 12h2"></path><path d="M19.2 12h2"></path><path d="M5.5 5.5l1.4 1.4"></path><path d="M17.1 17.1l1.4 1.4"></path><path d="M5.5 18.5l1.4-1.4"></path><path d="M17.1 6.9l1.4-1.4"></path></svg></div></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #A8C7FA; color: #0A1F3D; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.9"><path d="M12 20.5L1.5 8.5a15.5 15.5 0 0 1 21 0z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Internet</b><span style="font-size: 12px">home</span></span></button>
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"></path><path d="M8 7h8"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Flashlight</b><span style="font-size: 12px; color: #C4C6D0">Off</span></span></button>
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M8 12h8"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Do not disturb</b><span style="font-size: 12px; color: #C4C6D0">Off</span></span></button>
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5h5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 17.5v-11A1.5 1.5 0 0 1 9.5 5Z"></path><path d="M3.5 10a8.5 8.5 0 0 1 2.5-5"></path><path d="M20.5 14a8.5 8.5 0 0 1-2.5 5"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Auto-rotate</b><span style="font-size: 12px; color: #C4C6D0">Off</span></span></button>
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"></path><path d="M10 3.5h4"></path><path d="M12 10.5v6"></path><path d="M9 13.5h6"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Battery saver</b><span style="font-size: 12px; color: #C4C6D0">Off</span></span></button>
+<button class="r g10" style="height: 64px; padding: 0 14px; border-radius: 20px; background: #A8C7FA; color: #0A1F3D; text-align: left"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Guest Wi-Fi</b><span style="font-size: 12px">home-guest</span></span></button>
+</div>
+<div class="r" style="justify-content: center; gap: 6px"><span style="width: 16px; height: 4px; border-radius: 2px; background: #C4C6D0"></span><span style="width: 4px; height: 4px; border-radius: 2px; background: #5E6066"></span></div>
+</div>
+
+<div class="col" style="padding: 22px 16px 0; gap: 10px">
+<div class="lbl wide">STATES</div>
+<div class="r g12">
+<span class="r g10" style="width: 160px; height: 64px; padding: 0 14px; border-radius: 20px; background: #A8C7FA; color: #0A1F3D; font-family: system-ui, sans-serif"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Guest Wi-Fi</b><span style="font-size: 12px">home-guest</span></span></span>
+<div class="grow"><b class="f12 w6">On</b><div class="f105 c2 lh15 mt2">Guest SSID broadcasting.</div><div class="m f10 dim mt2">read back: enabled</div></div>
+</div>
+<div class="r g12">
+<span class="r g10" style="width: 160px; height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; color: #E3E3E8; font-family: system-ui, sans-serif"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Guest Wi-Fi</b><span style="font-size: 12px; color: #C4C6D0">Off</span></span></span>
+<div class="grow"><b class="f12 w6">Off</b><div class="f105 c2 lh15 mt2">Tap turns it on over SSH.</div><div class="m f10 dim mt2">read back: disabled</div></div>
+</div>
+<div class="r g12">
+<span class="r g10" style="width: 160px; height: 64px; padding: 0 14px; border-radius: 20px; background: #2E3035; color: #E3E3E8; font-family: system-ui, sans-serif"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Guest Wi-Fi</b><span style="font-size: 12px; color: #C4C6D0">Turning on…</span></span></span>
+<div class="grow"><b class="f12 w6">Waiting</b><div class="f105 c2 lh15 mt2">While the SSH call runs.</div><div class="f105 c2 lh15">Tiles have no spinner.</div></div>
+</div>
+<div class="r g12">
+<span class="r g10" style="width: 160px; height: 64px; padding: 0 14px; border-radius: 20px; background: #1F2024; color: rgba(227,227,232,.38); font-family: system-ui, sans-serif"><svg class="ic s20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><span><b style="display: block; font-size: 14px; font-weight: 500">Guest Wi-Fi</b><span style="font-size: 12px">Unavailable</span></span></span>
+<div class="grow"><b class="f12 w6">Unavailable</b><div class="f105 c2 lh15 mt2">router not reachable</div><div class="f105 c2 lh15">Taps are ignored.</div></div>
+</div>
+<div class="hr mt6"></div>
+<div class="f11 c2 lh17">The tile acts on home-gw, the router picked when it was added, and shows what the router reads back after each tap. Long-press opens the Guest Wi-Fi sheet in WrtPulse.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

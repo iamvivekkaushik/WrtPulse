@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts for home-gw</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Alerts</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+<div class="note"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M12 11v5.5"></path><path d="M12 7.8v.2"></path></svg><span>Every 15 minutes the phone opens a short SSH session to home-gw and reads a few kB. Turn every alert off and nothing runs in the background.</span></div>
+
+<div class="lbl wide mt4">ALERT ME ABOUT HOME-GW</div>
+<div class="card list">
+<div class="row v10"><div class="t"><b>Router not answering</b><span>No SSH answer, or a changed host key</span></div><span class="tg on"></span></div>
+<div class="row v10"><div class="t"><b>New device joins</b><span>A MAC address home-gw has not seen before</span></div><span class="tg on"></span></div>
+<div class="row v10"><div class="t"><b>Flash nearly full</b><span>Overlay use, from df /overlay</span></div><span class="v">90%</span><span class="tg on"></span></div>
+<div class="row v10"><div class="t"><b>Firmware update available</b><span>Asks owut on the router, once a day</span></div><span class="tg"></span></div>
+</div>
+
+<div class="lbl wide mt4">CHECK ONLY ON THESE WI-FI NETWORKS</div>
+<div class="card list">
+<div class="row v10"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg><div class="t"><b>home</b><span>Connected now</span></div><svg class="ic s16" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2; color: var(--accent-ink)"><path d="M4.5 12.5l5 5 10-11"></path></svg></div>
+<div class="row v10"><div class="t"><b>Any network</b><span>Only for a router you reach over a VPN</span></div><span class="tg"></span></div>
+</div>
+<div class="hint s" style="margin-top: 0; line-height: 15px">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background.</div>
+
+<div class="card list mt4">
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M12 7v5l3.5 2"></path></svg><div class="t"><b>Last check</b><span>home-gw answered · 3.1 kB · next about 21:45</span></div><span class="v">21:30</span></div>
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg><div class="t"><b>Android notifications</b><span>Permission for WrtPulse</span></div><span class="v" style="color: var(--green)">allowed</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+</div>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

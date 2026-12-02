@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snippets drawer: yours, recent, pack</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main" style="background: #000">
+<div class="r g6" style="height: 43px; padding: 0 10px; background: #050505; border-bottom: 1px solid #161616">
+<span class="r g7 m f11 w4" style="border: 1px solid rgba(var(--accent-rgb), .35); background: #141D1A; border-radius: 8px; padding: 6px 6px 6px 10px">home-gw<span class="dim f12" style="padding: 0 4px">×</span></span>
+<span class="m f11 w4 dim" style="border: 1px solid #1E1E1E; border-radius: 8px; padding: 6px 9px">+</span>
+</div>
+<div class="m grow" style="padding: 12px; font-size: 11.5px; font-weight: 400; line-height: 17px; color: #D7E4DE; white-space: pre; overflow: hidden">root@home-gw:~# ifstatus wan | head -n5
+{
+        "up": true,
+        "pending": false,
+        "available": true,
+        "autostart": true,
+root@home-gw:~# logread -e dropbear | grep -i 'b
+ad password'
+Wed Dec  2 20:51:07 2026 authpriv.warn dropbear[
+8812]: Bad password attempt for 'root' from 192.
+168.1.21:51234
+root@home-gw:~# <span style="display: inline-block; width: 7px; height: 14px; background: var(--accent); vertical-align: -2px"></span></div>
+<div class="r" style="gap: 5px; padding: 6px 8px; background: #0A0A0A; border-top: 1px solid #1C1C1C; border-bottom: 1px solid #1C1C1C; font: 400 10.5px var(--mono); color: #C3D2CC">
+<span class="r" style="width: 31px; height: 32px; justify-content: center; border: 1px solid #242424; background: #151515; border-radius: 6px">Esc</span>
+<span class="r" style="width: 31px; height: 32px; justify-content: center; border: 1px solid #242424; background: #151515; border-radius: 6px">Tab</span>
+<span class="r" style="width: 34px; height: 32px; justify-content: center; border: 1px solid #242424; background: #151515; border-radius: 6px">Ctrl</span>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,.55)"></div>
+<div class="col g10" style="position: absolute; top: 0; right: 0; bottom: 0; width: 272px; background: var(--bar); border: 1px solid var(--card-b); padding: 14px; overflow: hidden">
+<span class="f15 w65">Snippets</span>
+<span class="f105 dim">Tap inserts at the prompt. Hold runs it.</span>
+<div class="r g7" style="height: 34px; flex: none; padding: 0 10px; border: 1px solid var(--card-b); background: var(--deep); border-radius: 9px; color: var(--dim)"><svg class="ic s13" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 A7 7 0 1 1 10.99 4 Z"></path><path d="M20 20l-3.2-3.2"></path></svg><span class="f11">Search snippets</span></div>
+
+<div class="col g6 new mt4">
+<span class="lbl sm">YOURS</span>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left"><div class="r g7"><b class="f125 w65">Wi-Fi clients</b><span class="sp"></span><span class="tag" style="font-size: 8px">HOME-GW</span></div><div class="m f10 dim mt4">iwinfo phy1-ap0 assoclist</div></button>
+<div style="position: relative; border-radius: 11px; overflow: hidden; background: var(--card-dim)">
+<div class="r" style="position: absolute; top: 0; right: 0; bottom: 0">
+<button class="col g3" style="width: 54px; height: 100%; justify-content: center; align-items: center; background: rgba(var(--accent-rgb), .2); color: var(--accent-ink); font-size: 9px; font-weight: 600"><svg class="ic s15" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M4 20l4-1L20 7l-3-3L5 16l-1 4z"></path></svg>Edit</button>
+<button class="col g3" style="width: 54px; height: 100%; justify-content: center; align-items: center; background: rgba(var(--red-rgb), .2); color: var(--red); font-size: 9px; font-weight: 600"><svg class="ic s15" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 13h10l1-13"></path><path d="M10 11v5"></path><path d="M14 11v5"></path></svg>Delete</button>
+</div>
+<div class="card" style="position: relative; left: -108px; border-radius: 11px; padding: 11px 12px"><b class="f125 w65 nw">Follow the dnsmasq log</b><div class="m f10 dim mt4">logread -f -e dnsmasq</div></div>
+</div>
+</div>
+<button class="dash" style="border-radius: 11px; padding: 11px 12px; font-size: 12px"><svg class="ic s13" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>New snippet</button>
+
+<div class="col g6 new mt4">
+<span class="lbl sm">RECENT · THIS SESSION</span>
+<div class="card" style="border-radius: 11px; padding: 0 12px">
+<div class="r g8" style="padding: 7px 0; border-bottom: 1px solid var(--hair)"><span class="m f105 c2 el grow">logread -e dropbear | grep -i 'bad password'</span><button class="btn sm line" style="font-size: 10.5px; padding: 3px 9px">Save</button></div>
+<div class="r g8" style="padding: 7px 0"><span class="m f105 c2 el grow">ifstatus wan | head -n5</span><button class="btn sm line" style="font-size: 10.5px; padding: 3px 9px">Save</button></div>
+</div>
+</div>
+
+<span class="lbl sm mt4">OPENWRT PACK</span>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left; border-color: rgba(var(--accent-rgb), .4); background: rgba(var(--accent-rgb), .05)"><div class="r"><b class="f125 w65">Restart Wi-Fi</b><span class="sp"></span><svg class="ic fill s13 acc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5-12-7.5z"></path></svg></div><div class="m f10 dim mt4">wifi reload</div></button>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left"><b class="f125 w65">Show DHCP leases</b><div class="m f10 dim mt4">cat /tmp/dhcp.leases</div></button>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left"><b class="f125 w65">Live conntrack</b><div class="m f10 dim mt4">watch -n1 'wc -l /proc/net/nf_conntrack'</div></button>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left"><b class="f125 w65">Restart dnsmasq</b><div class="m f10 dim mt4">/etc/init.d/dnsmasq restart</div></button>
+<button class="card" style="border-radius: 11px; padding: 11px 12px; text-align: left"><b class="f125 w65">Free space</b><div class="m f10 dim mt4">df -h /overlay</div></button>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

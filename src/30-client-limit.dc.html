@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Limit a client's bandwidth</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="top">
+<span class="dot ring"></span><span class="name">home-gw</span>
+<svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg>
+<span class="sp"></span><span class="lat">4 ms</span>
+</div>
+<div class="r" style="gap: 9px; padding: 12px 16px 4px">
+<span class="f16 w65">Clients</span><span class="m f115 acc">14</span><span class="sp"></span>
+<svg class="ic s18 c3" viewBox="0 0 24 24" role="img" aria-label="Search"><path d="M11 4 A7 7 0 1 1 10.99 4 Z"></path><path d="M20 20l-3.2-3.2"></path></svg>
+</div>
+<div class="chips" style="padding: 8px 14px 10px">
+<button class="chip on">All 14</button><button class="chip">Wireless 9</button><button class="chip">Wired 3</button><button class="chip">Paused 1</button><button class="chip">Blocked 1</button>
+</div>
+<div class="crow new in">
+<svg class="ic s16 gr" viewBox="0 0 24 24" role="img" aria-label="Wired" style="stroke-width:1.6"><path d="M4.3 8.6h15.4a1.4 1.4 0 0 1 1.4 1.4v5a1.4 1.4 0 0 1-1.4 1.4H4.3a1.4 1.4 0 0 1-1.4-1.4V10a1.4 1.4 0 0 1 1.4-1.4Z"></path><path d="M10.1 8.6V6.4h3.8v2.2"></path><path d="M7.2 16.4v-2.6"></path><path d="M12 16.4v-2.6"></path><path d="M16.8 16.4v-2.6"></path></svg>
+<div class="grow"><div class="nm">xbox-series-s</div><div class="sub">192.168.1.52 · 7c:ed:8d:21:b4:9e</div></div>
+<div class="col" style="align-items: flex-end"><span class="tag am">10 MBIT</span><span class="m f95 am mt4 nw">↓ 9.8 Mb/s</span></div>
+</div>
+
+<div class="scrim"></div>
+<div class="sheet">
+<div class="r"><span class="h">Limit kids-tablet</span><span class="sp"></span><span class="m f105 dim">192.168.1.34</span></div>
+<p class="p">Policed per IP with nftables: cruder than shaping.</p>
+
+<div class="r g6 mt12"><span class="lbl nw" style="width: 50px">↓ DOWN</span>
+<button class="chip">5 Mbit</button><button class="chip on">10 Mbit</button><button class="chip">25 Mbit</button><button class="chip">Custom</button></div>
+<div class="r g6 mt8"><span class="lbl nw" style="width: 50px">↑ UP</span>
+<button class="chip on">5 Mbit</button><button class="chip">10 Mbit</button><button class="chip">25 Mbit</button><button class="chip">Custom</button></div>
+
+<div class="well r g10 mt12">
+<div class="grow"><div class="f12 w6">Reserve 192.168.1.34 too</div><div class="f10 dim mt2">The rule matches the IP; a lease can move it.</div></div>
+<span class="tg on"></span>
+</div>
+
+<div class="code mt10" style="white-space: pre-wrap; line-height: 14px"><span class="cm"># /etc/nftables.d/wrtpulse-limit.nft</span>
+ip daddr 192.168.1.34
+  limit rate over 1250 kbytes/second drop
+ip saddr 192.168.1.34
+  limit rate over 625 kbytes/second drop
+$ fw4 reload</div>
+
+<div class="note mt10">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M12 11v5.5"></path><path d="M12 7.8v.2"></path></svg>
+<span>Light on CPU: one rule check per packet of this device. Needs flow offloading off; read back: off.</span>
+</div>
+
+<button class="btn pri mt12">Apply limit</button>
+<button class="btn ghost mt6">Cancel</button>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

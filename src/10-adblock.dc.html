@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DNS ad-blocking: state, counts and the allow list</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">DNS ad-blocking</span><span class="lat">4 ms</span>
+</div>
+<div class="body">
+
+<div class="card pad">
+<div class="r g8">
+<span class="dot s7 gr"></span><span class="f135 w65">Blocking on</span><span class="tag">ADBLOCK</span><span class="m f95 dim">4.2.2</span>
+<span class="sp"></span><button class="tg on" aria-label="Blocking"></button>
+</div>
+<div class="m f10 dim mt6">read back: enabled · 76,412 names · dnsmasq</div>
+<div class="r g8" style="margin-top: 11px">
+<div class="well grow" style="padding: 8px 10px"><div class="m f9 dim">BLOCKED TODAY</div><div class="m f115 w6 mt3">4,812</div></div>
+<div class="well grow" style="padding: 8px 10px"><div class="m f9 dim">QUERIES</div><div class="m f115 w6 mt3">31,460</div></div>
+<div class="well grow" style="padding: 8px 10px"><div class="m f9 dim">SHARE BLOCKED</div><div class="m f115 w6 acc mt3">15.3%</div></div>
+</div>
+<div class="m f95 dim mt8">report window 00:04–21:40 · tcpdump on br-lan</div>
+<div class="hr" style="margin: 10px 0 9px"></div>
+<p class="f105 dim lh15">Off is adblock's suspend: it lasts until the next reload or reboot, and /etc/config/adblock is not touched.</p>
+</div>
+
+<div class="card pad">
+<div class="r"><span class="lbl sm">TOP BLOCKED DOMAINS</span><span class="sp"></span><span class="m f9 dim">LOOKUPS</span></div>
+<div class="m f105 mt6">
+<div class="r" style="padding: 4px 0"><span class="grow el c2">app-measurement.com</span><span class="c3">742</span></div>
+<div class="r" style="padding: 4px 0"><span class="grow el c2">googleads.g.doubleclick.net</span><span class="c3">611</span></div>
+<div class="r" style="padding: 4px 0"><span class="grow el c2">an.facebook.com</span><span class="c3">498</span></div>
+<div class="r" style="padding: 4px 0"><span class="grow el c2">mobile.pipe.aria.microsoft.com</span><span class="c3">377</span></div>
+<div class="r" style="padding: 4px 0"><span class="grow el c2">device-metrics-us.amazon.com</span><span class="c3">290</span></div>
+</div>
+<div class="f105 dim mt6">Tap a name to put it in the field below.</div>
+</div>
+
+<div class="card pad">
+<div class="f13 w6">Allow a domain</div>
+<div class="f105 dim mt2">Stops blocking one name. Takes a reload, about 20 s.</div>
+<div class="r g8">
+<div class="fld focus grow">s.youtube.com<span class="caret" style="margin-left: -9px"></span></div>
+<button class="btn sm r9" style="margin-top: 6px">Allow</button>
+</div>
+<div class="code mt8">$ echo 's.youtube.com' \<br>&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt; /etc/adblock/adblock.allowlist<br>$ /etc/init.d/adblock reload</div>
+</div>
+
+<div class="code"><span class="cm"># this screen reads</span><br>$ /etc/init.d/adblock status<br>$ /etc/init.d/adblock report json</div>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

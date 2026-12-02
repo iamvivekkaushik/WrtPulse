@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Root password: the nudge on the Dashboard</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="top">
+<span class="dot ring"></span><span class="name">home-gw</span>
+<svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg>
+<span class="sp"></span><span class="lat">4 ms</span>
+</div>
+<div class="body">
+<div class="r g8">
+<div class="stat"><div class="lbl sm">UPTIME</div><div class="val">0d 00:24</div></div>
+<div class="stat"><div class="lbl sm">LOAD 1M</div><div class="val">0.42<small>0.38 0.31</small></div></div>
+</div>
+<div class="r g8">
+<div class="stat"><div class="lbl sm">CPU</div><div class="val g">7<small>%</small></div><svg class="spark" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,11 10,9 20,12 30,7 40,10 50,8 60,11 70,4 80,9 90,8 100,9"></polyline></svg></div>
+<div class="stat"><div class="lbl sm">RAM</div><div class="val g">41<small>%</small></div><svg class="spark t3" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,8 10,8 20,7 30,8 40,7 50,7 60,8 70,7 80,7 90,6 100,7"></polyline></svg></div>
+<div class="stat"><div class="lbl sm">FLASH</div><div class="val g">34<small>%</small></div><div class="bar"><i style="width: 34%"></i></div></div>
+</div>
+
+<div class="offer am new" style="align-items: flex-start">
+<div class="tile s30" style="color: var(--amber); border-color: rgba(var(--amber-rgb), .4); background: none"><svg class="ic s15" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"></path><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></div>
+<div class="grow">
+<b>root has no password</b>
+<span class="amt">Anyone on your network can log in to this router. Set one before anything else.</span>
+<button class="btn sm" style="margin-top: 9px">Set a password</button>
+</div>
+</div>
+
+<div class="card" style="padding: 12px 13px 10px">
+<div class="r g8"><span class="lbl sm">UPSTREAM · WAN</span><span class="sp"></span><span class="dot s5"></span><span class="m f9 w6 acc" style="letter-spacing: .14em">LIVE</span></div>
+<div class="r g8 mt8">
+<span class="m f16 w6">82.44.19.7</span>
+<svg class="ic s14 dim" viewBox="0 0 24 24" role="img" aria-label="Copy"><path d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"></path><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+<span class="sp"></span><span class="m f125 w6 acc">↓ 42.6</span><span class="m f125 w6 bl">↑ 3.1</span><span class="m f95 dim">Mbps</span>
+</div>
+<svg viewBox="0 0 306 82" preserveAspectRatio="none" aria-hidden="true" style="display: block; width: 100%; height: 76px; margin-top: 6px">
+<path d="M0 20.5h306M0 41h306M0 61.5h306" style="stroke: var(--grid); stroke-width: 1; fill: none"></path>
+<path d="M0 54L26 50 51 57 77 34 102 43 128 24 153 38 179 29 204 46 230 20 255 31 281 27 306 34V82H0Z" style="fill: rgba(var(--accent-rgb), .13)"></path>
+<path d="M0 54L26 50 51 57 77 34 102 43 128 24 153 38 179 29 204 46 230 20 255 31 281 27 306 34" style="stroke: var(--accent-ink); stroke-width: 1.6; fill: none"></path>
+<path d="M0 73L26 71 51 72 77 69 102 71 128 66 153 70 179 69 204 71 230 65 255 69 281 68 306 69" style="stroke: var(--blue); stroke-width: 1.2; fill: none; opacity: .85"></path>
+</svg>
+<div class="m f10 dim mt4">pppoe-wan · pppoe</div>
+<div class="r mt6"><span class="m f10 dim">60 s window</span><span class="sp"></span><span class="m f10 dim">since boot · ↓ 345 MB · ↑ 309 MB</span></div>
+</div>
+
+<div class="card" style="padding: 4px 13px">
+<div class="r g10" style="padding: 10px 0; border-bottom: 1px solid var(--hair)"><div class="r g7 grow"><span class="f135 w65">home</span><span class="tag">2.4G</span><span class="tag">5G</span></div><span class="m f115 c3">9<span class="dim"> cl</span></span><span class="tg on"></span></div>
+<div class="r g10" style="padding: 10px 0"><div class="r g7 grow"><span class="f135 w65">home-guest</span><span class="tag">5G</span></div><span class="m f115 c3">2<span class="dim"> cl</span></span><span class="tg on"></span></div>
+</div>
+
+<div class="r g8">
+<button class="qa"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v9"></path><path d="M17.6 5.2a8 8 0 11-11.2 0"></path></svg>Reboot</button>
+<button class="qa"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0116 0"></path><path d="M7 13a8 8 0 0110 0"></path><path d="M10 16.5a4 4 0 014 0"></path><path d="M12 18.3 A1.1 1.1 0 1 1 11.99 18.3 Z"></path></svg>Guest Wi-Fi</button>
+<button class="qa"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"></path><path d="M9.5 19h5"></path><path d="M10.5 21.5h3"></path></svg>IoT Wi-Fi</button>
+<button class="qa"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0116 0"></path><path d="M12 14l4-4.5"></path><path d="M12 12.6 A1.4 1.4 0 1 1 11.99 12.6 Z"></path></svg>Speedtest</button>
+</div>
+</div>
+</div>
+
+<div class="nav">
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

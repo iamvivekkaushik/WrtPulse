@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home-screen widgets: two routers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px; background: radial-gradient(ellipse 120% 70% at 15% 0%, #26344A 0%, rgba(38,52,74,0) 60%), radial-gradient(ellipse 90% 60% at 100% 75%, #3A2C4A 0%, rgba(58,44,74,0) 65%), linear-gradient(180deg, #171C26 0%, #101318 100%)">
+
+<div style="position: absolute; left: 24px; top: 34px; font: 500 15px system-ui, sans-serif; color: #E6EAF0">Wed, 2 Dec</div>
+
+<button class="card col" aria-label="home-gw dashboard" style="position: absolute; left: 20px; top: 84px; width: 320px; height: 172px; border-radius: 22px; padding: 14px 16px; justify-content: space-between; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.35)">
+<div class="r g8" style="width: 100%; padding-right: 30px">
+<span class="dot ring"></span><span class="f145 w65">home-gw</span><span class="sp"></span>
+<span class="m f10 dim">updated 21:07</span>
+</div>
+<div class="r" style="gap: 10px; align-items: baseline">
+<span class="m w6 acc" style="font-size: 24px">↓ 42.6</span><span class="m w6 bl" style="font-size: 24px">↑ 3.1</span><span class="m f105 dim">Mbps</span>
+</div>
+<div class="r g8" style="width: 100%">
+<div class="well grow"><div class="lbl sm">CLIENTS</div><div class="m f15 w6 mt3">14</div></div>
+<div class="well grow"><div class="lbl sm">UPTIME</div><div class="m f15 w6 mt3">18d 4h</div></div>
+</div>
+</button>
+<button aria-label="Refresh home-gw" style="position: absolute; left: 300px; top: 90px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text3)"><svg class="ic s16" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.9"><path d="M20 12.5a8 8 0 1 1-1.1-4.5"></path><path d="M19.5 3.5v4.5H15"></path></svg></button>
+
+<button class="card col" aria-label="cabin-ap dashboard" style="position: absolute; left: 20px; top: 266px; width: 156px; height: 172px; border-radius: 22px; padding: 14px 14px 12px; justify-content: space-between; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.35)">
+<div class="r g7"><span class="dot am"></span><span class="f135 w65">cabin-ap</span></div>
+<div style="opacity: .45">
+<div class="m w6 acc" style="font-size: 19px">↓ 8.4</div>
+<div class="m f13 w6 bl mt2">↑ 1.2 <span class="f10 w5 dim">Mbps</span></div>
+<div class="m f11 c3 mt6">3 clients</div>
+</div>
+<div class="r g5"><svg class="ic s11 am" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M12 7v5l3.5 2"></path></svg><span class="m f105 w6 am">5 min ago</span></div>
+</button>
+<button aria-label="Refresh cabin-ap" style="position: absolute; left: 136px; top: 402px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text3)"><svg class="ic s16" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.9"><path d="M20 12.5a8 8 0 1 1-1.1-4.5"></path><path d="M19.5 3.5v4.5H15"></path></svg></button>
+
+<span style="position: absolute; left: 199px; top: 285px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #4E5C74, #36405A)"></span>
+<span style="position: absolute; left: 281px; top: 285px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #6A5A48, #4A3E32)"></span>
+<span style="position: absolute; left: 199px; top: 376px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #4A6058, #33463F)"></span>
+<span style="position: absolute; left: 281px; top: 376px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #5E4C66, #423548)"></span>
+
+<span style="position: absolute; left: 35px; top: 467px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #4C5A6E, #353F52)"></span>
+<span style="position: absolute; left: 117px; top: 467px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #6B5148, #4B3933)"></span>
+<span style="position: absolute; left: 199px; top: 467px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #4F5E70, #384456)"></span>
+<div style="position: absolute; left: 12px; right: 12px; top: 652px; height: 76px; border-radius: 26px; background: rgba(255,255,255,.07); display: grid; grid-template-columns: repeat(4, 82px); justify-items: center; align-items: center; padding: 0 8px">
+<span style="width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #5B6B80, #3E4A5C)"></span>
+<span style="width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #557064, #3A4F46)"></span>
+<span style="width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #6E6250, #4C4337)"></span>
+<span style="width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(160deg, #64587A, #463D58)"></span>
+</div>
+<span style="position: absolute; left: 144px; top: 764px; width: 72px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.55)"></span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

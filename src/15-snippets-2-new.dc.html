@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New snippet from a recent command</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main" style="background: #000">
+<div class="r g6" style="height: 43px; padding: 0 10px; background: #050505; border-bottom: 1px solid #161616">
+<span class="r g7 m f11 w4" style="border: 1px solid rgba(var(--accent-rgb), .35); background: #141D1A; border-radius: 8px; padding: 6px 6px 6px 10px">home-gw<span class="dim f12" style="padding: 0 4px">×</span></span>
+<span class="m f11 w4 dim" style="border: 1px solid #1E1E1E; border-radius: 8px; padding: 6px 9px">+</span>
+<span class="sp"></span>
+<svg class="ic s17 c3" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9Z"></path><path d="M15 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"></path><path d="M9 13h6"></path><path d="M9 16h4"></path></svg>
+<svg class="ic s17 c3" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6; margin-left: 8px"><path d="M13 2L4.5 13.5h6L10 22l8.5-11.5h-6L13 2z"></path></svg>
+</div>
+<div class="m grow" style="padding: 12px; font-size: 11.5px; font-weight: 400; line-height: 17px; color: #D7E4DE; white-space: pre; overflow: hidden">root@home-gw:~# ifstatus wan | head -n5
+{
+        "up": true,
+        "pending": false,
+        "available": true,
+        "autostart": true,
+root@home-gw:~# logread -e dropbear | grep -i 'b
+ad password'
+Wed Dec  2 20:51:07 2026 authpriv.warn dropbear[
+8812]: Bad password attempt for 'root' from 192.
+168.1.21:51234
+root@home-gw:~# <span style="display: inline-block; width: 7px; height: 14px; background: var(--accent); vertical-align: -2px"></span></div>
+<div class="r" style="gap: 5px; padding: 6px 8px; background: #0A0A0A; border-top: 1px solid #1C1C1C; border-bottom: 1px solid #1C1C1C; font: 400 10.5px var(--mono); color: #C3D2CC; --k: 1px solid #242424">
+<span class="r" style="flex: 1.3; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">Esc</span>
+<span class="r" style="flex: 1.3; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">Tab</span>
+<span class="r" style="flex: 1.4; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">Ctrl</span>
+<span class="r" style="flex: 1.2; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">Alt</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">|</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">/</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">-</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">↑</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">↓</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">←</span>
+<span class="r" style="flex: 1; height: 32px; justify-content: center; border: var(--k); background: #151515; border-radius: 6px">→</span>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+
+<div class="dscrim">
+<div class="dlg">
+<span class="h">New snippet</span>
+<div class="lbl mt14">TITLE</div>
+<div class="fld focus">SSH bad passwords<span class="caret" style="margin-left: -9px"></span></div>
+<div class="lbl mt12">COMMAND</div>
+<div class="fld area">logread -e dropbear | grep -i 'bad password'</div>
+<div class="hint s">Kept on this phone, not on the router.</div>
+<div class="r g12 mt14"><div class="t"><b>Only for home-gw</b><span>Off: offered on every router</span></div><span class="tg"></span></div>
+<button class="btn pri mt16">Save</button>
+<button class="btn ghost mt6">Cancel</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

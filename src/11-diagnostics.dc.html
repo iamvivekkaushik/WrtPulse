@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diagnostics: a ping mid-run</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Diagnostics</span><span class="lat">4 ms</span>
+</div>
+<div class="chips" style="padding: 10px 14px 2px">
+<button class="chip on">Ping</button><button class="chip">Traceroute</button><button class="chip">DNS lookup</button>
+</div>
+<div class="body tight" style="flex: none; gap: 10px">
+<div>
+<div class="lbl">TARGET</div>
+<div class="fld"><span class="grow">openwrt.org</span></div>
+<div class="r g6 mt8"><span class="lbl sm" style="margin-right: 2px">RECENT</span><button class="chip m">1.1.1.1</button><button class="chip m">192.168.1.60</button><button class="chip m">kids-tablet</button></div>
+</div>
+<div>
+<div class="lbl">SOURCE INTERFACE</div>
+<button class="fld sel" style="width: 100%"><span class="grow" style="text-align: left">pppoe-wan</span><span class="f10 dim">wan · 82.44.19.7</span><svg class="ic s12 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+<div class="card pad">
+<div class="code">$ ping -c 5 -I pppoe-wan openwrt.org</div>
+<div class="r g6" style="margin-top: 9px"><span class="dot s6 ring"></span><span class="m f10 acc" style="margin-left: 2px">running</span><span class="m f10 dim grow">· 3 of 5 answered · 2.4 s</span>
+<button class="btn sm r9 line r g6" style="border-color: rgba(var(--accent-rgb), .5); color: var(--accent-ink); padding: 6px 12px"><svg class="ic fill s9" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"></path></svg>Stop</button></div>
+</div>
+</div>
+
+<div class="logs grow" style="min-height: 0; overflow: hidden; padding: 9px 13px">
+<div class="r g14" style="font-family: var(--sans)"><span class="lbl sm">OUTPUT</span><span class="sp"></span><button class="link">Copy</button><button class="link">Share</button></div>
+<div class="c2" style="white-space: pre; font-size: 9.5px; line-height: 15px; margin-top: 7px">PING openwrt.org (64.226.122.113): 56 data bytes
+64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms
+64 bytes from 64.226.122.113: seq=1 ttl=52 time=17.936 ms
+64 bytes from 64.226.122.113: seq=2 ttl=52 time=19.104 ms
+<span class="caret" style="height: 11px; width: 6px; vertical-align: -2px; opacity: .8"></span></div>
+</div>
+
+<div style="padding: 9px 14px 11px; border-top: 1px solid var(--row-b)">
+<div class="lbl sm">SO FAR · 3 REPLIES</div>
+<div class="r g7 mt6">
+<div class="stat" style="padding: 8px 10px"><div class="lbl sm">MIN</div><div class="val">17.9<small>ms</small></div></div>
+<div class="stat" style="padding: 8px 10px"><div class="lbl sm">AVG</div><div class="val">18.5<small>ms</small></div></div>
+<div class="stat" style="padding: 8px 10px"><div class="lbl sm">MAX</div><div class="val">19.1<small>ms</small></div></div>
+<div class="stat" style="padding: 8px 10px"><div class="lbl sm">LOSS</div><div class="val gr" style="gap: 1px">0<small>%</small></div></div>
+</div>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

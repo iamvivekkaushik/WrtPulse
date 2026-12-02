@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WireGuard status: the interface and its peers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">VPN · WireGuard</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+
+<div class="card pad">
+<div class="r g8"><span class="lbl sm">WG0 · WIREGUARD</span><span class="sp"></span><span class="ichip gr"><span class="dot s5 gr"></span>Up</span></div>
+<div class="rt mt10">
+<div class="grow"><div class="lbl f9">ADDRESS</div><div class="m f125 w6 mt4">10.8.0.1/24</div></div>
+<div class="grow"><div class="lbl f9">LISTEN PORT</div><div class="m f125 w6 mt4">51820 <span class="dim w5">udp</span></div></div>
+</div>
+<div class="r g8 mt10">
+<div class="grow"><div class="lbl f9">PUBLIC KEY</div><div class="m f125 w6 mt4">hG7fQ2xkV1pR…Kq4TzAM=</div></div>
+<button aria-label="Copy the public key"><svg class="ic s15 dim" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"></path><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg></button>
+</div>
+<div class="hr" style="margin: 12px 0 11px"></div>
+<div class="r g8">
+<div class="grow"><div class="f13 w6">Restart or stop</div><div class="m f10 dim mt3">ifup wg0 · ifdown wg0</div></div>
+<button class="btn sm r9">Restart</button>
+<button class="btn sm r9" style="background: none; border: 1px solid rgba(var(--red-rgb), .5); color: var(--red); padding: 6px 11px">Stop</button>
+</div>
+<p class="f105 dim mt8" style="line-height: 16px">Stop is ifdown: both peers drop until Start. This phone is on the LAN, so the app keeps working.</p>
+</div>
+
+<div class="lbl wide" style="margin-top: 4px">PEERS · 2</div>
+
+<div class="card pad">
+<div class="r g8"><span class="dot s7 gr"></span><span class="f135 w6 grow">pixel-8</span><span class="m f10 dim">kP3vXw2n…d9xQ=</span></div>
+<div class="rt mt10">
+<div class="grow"><div class="lbl f9">ENDPOINT</div><div class="m f11 mt4">94.197.121.38:38412</div></div>
+<div style="width: 118px"><div class="lbl f9">ALLOWED IPS</div><div class="m f11 mt4">10.8.0.2/32</div></div>
+</div>
+<div class="rt mt8">
+<div class="grow"><div class="lbl f9">LATEST HANDSHAKE</div><div class="m f11 w6 gr mt4">42 s ago</div></div>
+<div style="width: 118px"><div class="lbl f9">TRANSFER</div><div class="m f11 w6 mt4"><span class="acc">↓ 1.2 GB</span> <span class="bl">↑ 148 MB</span></div></div>
+</div>
+</div>
+
+<div class="card pad">
+<div class="r g8"><span class="dot s7 off"></span><span class="f135 w6 grow">old-thinkpad</span><span class="m f10 dim">Zt81LmQe…7fKc=</span></div>
+<div class="rt mt10">
+<div class="grow"><div class="lbl f9">ENDPOINT</div><div class="m f11 c3 mt4">86.12.204.117:53310</div></div>
+<div style="width: 118px"><div class="lbl f9">ALLOWED IPS</div><div class="m f11 mt4">10.8.0.4/32</div></div>
+</div>
+<div class="rt mt8">
+<div class="grow"><div class="lbl f9">LATEST HANDSHAKE</div><div class="m f11 w6 c3 mt4">6 d ago</div></div>
+<div style="width: 118px"><div class="lbl f9">TRANSFER</div><div class="m f11 w6 mt4"><span class="acc">↓ 3.4 GB</span> <span class="bl">↑ 212 MB</span></div></div>
+</div>
+</div>
+
+<button class="dash"><svg class="ic s15" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add peer</button>
+
+<div class="code">$ wg show all dump</div>
+<p class="f105 dim" style="line-height: 15px; margin-top: -2px">Re-read every 5 s while open; ages use the router's clock. Names and addresses are from uci network; keys in the dump are dropped.</p>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

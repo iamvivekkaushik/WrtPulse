@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest Wi-Fi: share as a QR code</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="top">
+<span class="dot ring"></span><span class="name">home-gw</span>
+<svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg>
+<span class="sp"></span><span class="lat">4 ms</span>
+</div>
+<div class="body">
+<div class="r g8" style="align-items: stretch">
+<div class="stat"><div class="lbl sm">UPTIME</div><div class="val">18d 04:12</div></div>
+<div class="stat"><div class="lbl sm">LOAD 1M</div><div class="val">0.42<small>0.38 0.31</small></div></div>
+</div>
+<div class="r g8" style="align-items: stretch">
+<div class="stat"><div class="lbl sm">CPU</div><div class="val g">12<small>%</small></div></div>
+<div class="stat"><div class="lbl sm">RAM</div><div class="val g">41<small>%</small></div></div>
+<div class="stat"><div class="lbl sm">FLASH</div><div class="val g">34<small>%</small></div></div>
+</div>
+</div>
+
+<div class="scrim"></div>
+<div class="sheet">
+<div class="r g8">
+<svg class="ic s18 acc" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M4 4h7v7H4Z"></path><path d="M13 4h7v7h-7Z"></path><path d="M4 13h7v7H4Z"></path><path d="M13 13h3v3h-3z"></path><path d="M17 17h3v3h-3z"></path></svg>
+<span class="h">Share home-guest</span>
+</div>
+<div class="r" style="justify-content: center; margin-top: 12px">
+<img src="qr-guest.png" alt="QR code for home-guest" width="208" height="208" style="border-radius: 12px">
+</div>
+<div class="r g8" style="justify-content: center; margin-top: 10px">
+<span class="f15 w65">home-guest</span><span class="tag">WPA2</span>
+</div>
+<div class="f11 gr ctr mt3">on the air · 5G, 2.4G</div>
+<div class="lbl mt10">PASSWORD</div>
+<div class="fld">
+<span class="grow">onyx-juniper-granite-harbor</span>
+<button aria-label="Copy the password"><svg class="ic s16 c3" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"></path><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg></button>
+</div>
+<p class="f11 c2 lh17 mt8">Point a phone camera at the code to join. Nothing is typed.</p>
+<p class="f11 c2 lh17">The shared image carries the password in plain text.</p>
+<button class="btn pri" style="margin-top: 12px">Share as image</button>
+<button class="btn ghost" style="margin-top: 6px">Done</button>
+</div>
+</div>
+
+<div class="nav">
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

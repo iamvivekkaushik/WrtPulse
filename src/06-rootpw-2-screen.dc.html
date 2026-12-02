@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Root password: set or change it</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Root password</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+<div class="note">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L1.8 20.2h20.4L12 3z"></path><path d="M12 10v4.5"></path><path d="M12 17.5v.5"></path></svg>
+<span>root has no password. SSH on this router lets in anyone who can reach it on the LAN.</span>
+</div>
+
+<div style="margin-top: 6px">
+<div class="lbl">NEW PASSWORD</div>
+<div class="fld focus"><span class="grow">••••••••••••••••<span class="caret" style="vertical-align: -3px; margin-left: 1px"></span></span>
+<button aria-label="Show password"><svg class="ic s16 dim" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"></path><path d="M12 9.4 A2.6 2.6 0 1 1 11.99 9.4 Z"></path></svg></button></div>
+<div class="r g8" style="margin-top: 8px">
+<div class="r g3" style="width: 96px"><i style="flex: 1; height: 3px; border-radius: 2px; background: var(--accent-ink)"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: var(--accent-ink)"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: var(--accent-ink)"></i><i style="flex: 1; height: 3px; border-radius: 2px; background: var(--prog)"></i></div>
+<span class="m f10 dim">16 characters · hard to guess</span>
+</div>
+</div>
+
+<div>
+<div class="lbl">REPEAT IT</div>
+<div class="fld"><span class="grow">••••••••••••••••</span><svg class="ic s15 gr" viewBox="0 0 24 24" role="img" aria-label="Matches" style="stroke-width:2.2"><path d="M4.5 12.5l5 5 10-11"></path></svg></div>
+<div class="hint">Both entries match.</div>
+</div>
+
+<div class="lbl" style="margin-top: 4px">WHAT RUNS</div>
+<div class="code box">$ passwd root
+  <span class="cm">stdin</span>  •••••••••••••••• ↵ •••••••••••••••• ↵
+<span class="cm"># typed into the SSH channel: never on a command
+# line, never in the journal or a log</span></div>
+
+<div class="well r11">
+<div class="plan"><span>This app signs in with</span><b>its own key</b></div>
+<div class="plan"><span>Saved login for home-gw</span><b>unchanged</b></div>
+<div class="plan hl"><span>Checked by</span><b>a fresh login as root</b></div>
+</div>
+
+<button class="btn pri" style="margin-top: 6px">Set root password</button>
+<p class="f105 dim lh15 ctr">Takes effect at once; no reboot. Anything else that logs in as root with a password needs the new one.</p>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journal entry</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Change journal</span><span class="lat">4 ms</span>
+</div>
+<div class="chips" style="padding: 10px 14px 2px">
+<button class="chip on">All</button><button class="chip">Wireless</button><button class="chip">Firewall</button><button class="chip">Clients</button><button class="chip">System</button>
+</div>
+<div class="body tight">
+<div class="m f10 dim">home-gw · on this phone · last 500 · secrets masked</div>
+<div class="lbl sm" style="margin-top: 4px">TODAY · 2 DEC</div>
+<div class="card list">
+<div class="row v10" style="display: block"><div class="r g8"><b class="f13 w6 grow el">Pause kids-tablet until 21:40</b><span class="badge">KEPT</span></div><div class="r g6 mt4"><span class="m f10 c3">20:40</span><span class="tag dim">CLIENTS</span><span class="m f95 dim el">1 rule · exit 0</span></div></div>
+<div class="row v10" style="display: block"><div class="r g8"><b class="f13 w6 grow el">Block hp-envy-printer from wan</b><span class="badge">KEPT</span></div><div class="r g6 mt4"><span class="m f10 c3">20:12</span><span class="tag dim">FIREWALL</span><span class="m f95 dim el">6 ops · exit 0</span></div></div>
+<div class="row v10" style="display: block"><div class="r g8"><b class="f13 w6 grow el">Zone lan input ACCEPT → REJECT</b><span class="badge am">ROLLED BACK</span></div><div class="r g6 mt4"><span class="m f10 c3">19:58</span><span class="tag dim">FIREWALL</span><span class="m f95 am el">no reply in 15 s · put back</span></div></div>
+<div class="row v10" style="display: block"><div class="r g8"><b class="f13 w6 grow el">Channel 6 → 11 on radio0</b><span class="badge">KEPT</span></div><div class="r g6 mt4"><span class="m f10 c3">19:31</span><span class="tag dim">WIRELESS</span><span class="m f95 dim el">1 op · exit 0</span></div></div>
+</div>
+</div>
+
+<div class="scrim"></div>
+<div class="sheet">
+<div class="r g8"><span class="h grow el">Block hp-envy-printer from wan</span><span class="badge">KEPT</span></div>
+<p class="p">Today 20:12:04 · from Network › Firewall › Rules</p>
+<div class="code diff mt12"><span class="cm"># firewall</span>
+<span class="add">+ @rule[12]=rule
++ @rule[12].name='block-printer-wan'
++ @rule[12].src='lan'
++ @rule[12].src_ip='192.168.1.60'
++ @rule[12].dest='wan'
++ @rule[12].target='REJECT'</span>
+<span class="cm">$ uci commit firewall
+$ /etc/init.d/firewall reload</span></div>
+<div class="well r11 mt10">
+<div class="plan"><span>Exit code</span><b style="color: var(--green)">0</b></div>
+<div class="plan"><span>Read back</span><b>rule present · REJECT</b></div>
+<div class="plan"><span>Rollback</span><b>armed 15 s · disarmed</b></div>
+</div>
+<div class="r g8 mt12">
+<button class="btn act"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"></path><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>Copy</button>
+<button class="btn act"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5"></path></svg>Share</button>
+</div>
+<button class="btn txt mt6"><svg class="ic s15" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M8 5L4 9l4 4"></path><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H9"></path></svg>Revert this change…</button>
+<div class="hint ctr" style="margin-top: 0">Stages the inverse; nothing runs until you apply.</div>
+</div>
+</div>
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

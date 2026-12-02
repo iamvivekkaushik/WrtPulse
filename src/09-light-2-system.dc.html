@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light theme proposal: System tab with the Theme row</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr light" style="width: 360px; height: 780px">
+<div class="main">
+<div class="top">
+<span class="dot ring"></span><span class="name">home-gw</span>
+<svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg>
+<span class="sp"></span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+<div class="lbl wide" style="margin-top: -64px">MAINTENANCE</div>
+<div class="card list">
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M4.5 4h15a1.5 1.5 0 0 1 1.5 1.5V7.5A1.5 1.5 0 0 1 19.5 9h-15A1.5 1.5 0 0 1 3 7.5V5.5A1.5 1.5 0 0 1 4.5 4Z"></path><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9"></path><path d="M10 13h4"></path></svg><div class="t"><b>Backup &amp; restore</b><span>Last backup 6 d ago</span></div><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"></path><path d="M9 2v3"></path><path d="M15 2v3"></path><path d="M9 19v3"></path><path d="M15 19v3"></path><path d="M2 9h3"></path><path d="M2 15h3"></path><path d="M19 9h3"></path><path d="M19 15h3"></path></svg><div class="t"><b>Firmware</b><span>OpenWrt 24.10.2 · mediatek/filogic</span></div><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M12 9 A3 3 0 1 1 11.99 9 Z"></path><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="M4.9 4.9l2.1 2.1"></path><path d="M17 17l2.1 2.1"></path><path d="M19.1 4.9L17 7"></path><path d="M7 17l-2.1 2.1"></path></svg><div class="t"><b>Services</b><span>31 running · 2 stopped</span></div><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg><div class="t"><b>Packages</b><div class="r g8 mt4"><div class="bar" style="width: 74px; margin-top: 0"><i style="width: 62%"></i></div><span class="m f10 am">38.2 MB free · 2 updates</span></div></div><span class="dot s6 am"></span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"></path><path d="M8 9h8"></path><path d="M8 12.5h8"></path><path d="M8 16h5"></path></svg><div class="t"><b>Live logs</b><span>logread -f · streaming</span></div><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+</div>
+
+<div class="lbl wide">ROUTER · APP</div>
+<div class="card list">
+<div class="row v10"><div class="t"><b>Hostname · uptime</b><span>The router's own name — tap to change it</span></div><span class="v">home-gw · 18d 4h</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row v10 new" style="display: block">
+<div class="r g12"><div class="t"><b>Theme</b><span>Follows the phone. The terminal stays dark.</span></div></div>
+<div class="seg" style="margin-top: 9px"><button class="on" style="height: 32px">SYSTEM</button><button style="height: 32px">LIGHT</button><button style="height: 32px">DARK</button></div>
+</div>
+<div class="row v10"><div class="t"><b>Biometric lock</b><span>Screen lock gates saved credentials on launch</span></div><span class="tg on"></span></div>
+<div class="row v10"><div class="t"><b>SSH keys</b></div><span class="v">app key in use</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+<div class="row v10"><div class="t"><b>About WrtPulse</b><span>Version, links, open-source libraries</span></div><span class="v">v1.9</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M9 6l6 6-6 6"></path></svg></div>
+</div>
+
+<div class="lbl wide rd">DANGER ZONE</div>
+<div class="card danger list">
+<div class="row"><svg class="ic s18 rd" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L1.8 20.2h20.4L12 3z"></path><path d="M12 10v4.5"></path><path d="M12 17.5v.5"></path></svg><div class="t"><b class="rd">Factory reset</b><span style="color: var(--danger-sub)">Erases all settings · firstboot -y &amp;&amp; reboot</span></div><svg class="ic s13" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2; color: var(--danger-sub)"><path d="M9 6l6 6-6 6"></path></svg></div>
+</div>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

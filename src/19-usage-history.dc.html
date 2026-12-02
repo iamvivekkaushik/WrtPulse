@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Usage history by period</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Usage</span><span class="lat">4 ms</span>
+</div>
+<div class="chips" style="padding: 10px 14px 2px">
+<button class="chip">Today</button><button class="chip">This period</button><button class="chip on">Last period</button>
+</div>
+<div class="body tight">
+<div class="card pad">
+<div class="r"><span class="lbl sm">1 – 30 NOV · 30 DAYS</span><span class="sp"></span><span class="m f95 dim">peak 17.8 GB · 14 Nov</span></div>
+<div class="r g14 mt8"><span class="m f18 w6 acc nw">↓ 315 GB</span><span class="m f18 w6 bl nw">↑ 31.6 GB</span></div>
+<div style="display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; align-items: end; height: 56px; margin-top: 12px; opacity: .8">
+<i class="dot" style="height: 46px; border-radius: 2px"></i><i class="dot" style="height: 28px; border-radius: 2px"></i><i class="dot" style="height: 25px; border-radius: 2px"></i><i class="dot" style="height: 30px; border-radius: 2px"></i><i class="dot" style="height: 27px; border-radius: 2px"></i><i class="dot" style="height: 35px; border-radius: 2px"></i><i class="dot" style="height: 50px; border-radius: 2px"></i><i class="dot" style="height: 48px; border-radius: 2px"></i><i class="dot" style="height: 26px; border-radius: 2px"></i><i class="dot" style="height: 28px; border-radius: 2px"></i><i class="dot" style="height: 24px; border-radius: 2px"></i><i class="dot" style="height: 29px; border-radius: 2px"></i><i class="dot" style="height: 37px; border-radius: 2px"></i><i class="dot" style="height: 54px; border-radius: 2px"></i><i class="dot" style="height: 49px; border-radius: 2px"></i><i class="dot" style="height: 27px; border-radius: 2px"></i><i class="dot" style="height: 25px; border-radius: 2px"></i><i class="dot" style="height: 29px; border-radius: 2px"></i><i class="dot" style="height: 27px; border-radius: 2px"></i><i class="dot" style="height: 36px; border-radius: 2px"></i><i class="dot" style="height: 48px; border-radius: 2px"></i><i class="dot" style="height: 45px; border-radius: 2px"></i><i class="dot" style="height: 28px; border-radius: 2px"></i><i class="dot" style="height: 26px; border-radius: 2px"></i><i class="dot" style="height: 29px; border-radius: 2px"></i><i class="dot" style="height: 32px; border-radius: 2px"></i><i class="dot" style="height: 39px; border-radius: 2px"></i><i class="dot" style="height: 51px; border-radius: 2px"></i><i class="dot" style="height: 46px; border-radius: 2px"></i><i class="dot" style="height: 27px; border-radius: 2px"></i>
+</div>
+<div class="r m f9 dim mt4"><span>1 Nov</span><span class="sp"></span><span>15</span><span class="sp"></span><span>30 Nov</span></div>
+</div>
+
+<div class="lbl wide" style="margin-top: 4px">BY DEVICE · 14</div>
+<div class="card pad">
+<div class="r"><span class="f125 w6 grow">living-room-tv</span><span class="m f11 w6">148 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 100%"></i></div>
+<div class="r mt10"><span class="f125 w6 grow">xbox-series-s</span><span class="m f11 w6">64.2 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 43%"></i></div>
+<div class="r mt10"><span class="f125 w6 grow">pixel-8</span><span class="m f11 w6">41.8 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 28%"></i></div>
+<div class="r mt10"><span class="f125 w6 grow">kids-tablet</span><span class="m f11 w6">30.5 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 21%"></i></div>
+<div class="r mt10"><span class="f125 w6 grow c2">old-thinkpad</span><span class="tag dim">OFFLINE</span><span class="m f11 w6" style="margin-left: 8px">10.3 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 7%"></i></div>
+<div class="r mt10"><span class="f125 w6 grow">hp-envy-printer</span><span class="m f11 w6">0.4 GB</span></div>
+<div class="bar acc" style="margin-top: 6px"><i style="width: 1%"></i></div>
+<div class="r mt10"><span class="f115 dim grow">8 more</span><span class="m f11 dim">51.4 GB</span></div>
+</div>
+
+<div class="card list">
+<div class="row"><div class="t"><b>Keep across reboots</b><span>Moves the database to /etc/nlbwmon on flash</span></div><span class="tg"></span></div>
+</div>
+
+<div class="code">$ nlbw -c csv -g mac -t 2026-11-01<span class="cm">  # one read per day</span></div>
+<p class="f105 dim lh15">Days are nlbwmon periods of one day, 62 kept. nlbwmon writes every 24&nbsp;h to /var/lib/nlbwmon, which is RAM: a reboot loses all of it. On flash, at most the last day.</p>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

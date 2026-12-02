@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WireGuard peer config as a QR code</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Scan into WireGuard</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+<div>
+<div class="r g8"><span class="dot s7 off"></span><span class="f135 w65">vivek-phone</span><span class="tag gr">ADDED</span><span class="sp"></span><span class="m f10 c3">10.8.0.3/32</span></div>
+<div class="m f95 dim mt4">read back: wg0 has 3 peers · no handshake yet</div>
+</div>
+
+<div class="card pad r" style="justify-content: center">
+<img src="qr-wg.png" alt="QR code with the peer config" style="width: 228px; height: 228px; border-radius: 10px">
+</div>
+<p class="f105 dim ctr" style="margin-top: -2px">In the WireGuard app: + then Scan from QR code</p>
+
+<div class="code box"><span class="hl">[Interface]</span>
+PrivateKey = ••••••••••••••••••••••••••••
+Address = 10.8.0.3/32
+DNS = 192.168.1.1
+<span class="hl">[Peer]</span>
+PublicKey = hG7fQ2xkV1pR…Kq4TzAM=
+Endpoint = home-gw.duckdns.org:51820
+AllowedIPs = 0.0.0.0/0, ::/0</div>
+
+<div class="note">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12 A3.75 3.75 0 1 1 7.99 12 Z"></path><path d="M10.7 13.1L19.5 4.3"></path><path d="M15.8 8l2.4 2.4"></path><path d="M18.3 5.5l1.7 1.7"></path></svg>
+<span>This is the only time the private key is shown. It is not kept on this phone; the router deleted its copy.</span>
+</div>
+
+<button class="btn pri"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M12 3v12"></path><path d="M8 7l4-4 4 4"></path><path d="M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5"></path></svg>Share .conf</button>
+<button class="btn ghost" style="margin-top: -2px">Done</button>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

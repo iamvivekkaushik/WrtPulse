@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pause a client: the action on the client card</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="top">
+<span class="dot ring"></span><span class="name">home-gw</span>
+<svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg>
+<span class="sp"></span><span class="lat">4 ms</span>
+</div>
+<div class="r" style="gap: 9px; padding: 12px 16px 4px">
+<span class="f16 w65">Clients</span><span class="m f115 acc">14</span><span class="sp"></span>
+<svg class="ic s18 c3" viewBox="0 0 24 24" role="img" aria-label="Search"><path d="M11 4 A7 7 0 1 1 10.99 4 Z"></path><path d="M20 20l-3.2-3.2"></path></svg>
+</div>
+<div class="chips" style="padding: 8px 14px 10px">
+<button class="chip on">All 14</button><button class="chip">Wireless 9</button><button class="chip">Wired 3</button><button class="chip new">Paused 1</button><button class="chip">Blocked 1</button><button class="chip">Offline 1</button>
+</div>
+
+<div class="ccard">
+<div class="r g11">
+<span class="sig"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+<div class="grow">
+<div class="r g5"><span class="nm">kids-tablet</span><svg class="ic s11 dim" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.8"><path d="M4 20l4-1L20 7l-3-3L5 16l-1 4z"></path></svg></div>
+<div class="sub">192.168.1.34 · aa:5c:1e:88:04:2b</div>
+</div>
+<span class="tag">5G</span>
+</div>
+<div class="well r g10" style="margin-top: 11px">
+<span class="m f11 w6 acc nw">↓ 3.2 Mb/s</span><span class="m f11 w6 bl nw">↑ 0.4 Mb/s</span><span class="sp"></span>
+<span class="m f10 c3 nw">-58 dBm</span><span class="m f10 dim nw">lease 11 h</span>
+</div>
+<div class="r g7 mt10">
+<button class="btn act acc new"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M8.5 5.5v13"></path><path d="M15.5 5.5v13"></path></svg>Pause</button>
+<button class="btn act rd">Block</button>
+</div>
+<div class="r g7" style="margin-top: 7px">
+<button class="btn act">Static IP</button><button class="btn act">WoL</button><button class="btn act">Rename</button>
+</div>
+</div>
+
+<div class="crow new in">
+<svg class="ic s15 am" viewBox="0 0 24 24" role="img" aria-label="Paused" style="stroke-width:2.2"><path d="M8.5 5.5v13"></path><path d="M15.5 5.5v13"></path></svg>
+<div class="grow"><div class="nm">xbox-series-s</div><div class="sub">192.168.1.52 · 7c:ed:8d:21:b4:9e</div></div>
+<div class="col" style="align-items: flex-end"><span class="tag am">PAUSED</span><span class="m f95 am mt4 nw">52 min left</span></div>
+</div>
+<div class="crow">
+<span class="sig"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+<div class="grow"><div class="nm">pixel-8</div><div class="sub">192.168.1.21 · 3e:91:0c:5d:a7:10</div></div>
+<div class="col" style="align-items: flex-end"><span class="tag">5G</span><span class="m f95 dim mt4 nw">2.1 GB</span></div>
+</div>
+<div class="crow">
+<svg class="ic s16 gr" viewBox="0 0 24 24" role="img" aria-label="Wired" style="stroke-width:1.6"><path d="M4.3 8.6h15.4a1.4 1.4 0 0 1 1.4 1.4v5a1.4 1.4 0 0 1-1.4 1.4H4.3a1.4 1.4 0 0 1-1.4-1.4V10a1.4 1.4 0 0 1 1.4-1.4Z"></path><path d="M10.1 8.6V6.4h3.8v2.2"></path><path d="M7.2 16.4v-2.6"></path><path d="M12 16.4v-2.6"></path><path d="M16.8 16.4v-2.6"></path></svg>
+<div class="grow"><div class="nm">living-room-tv</div><div class="sub">192.168.1.40 · 64:16:66:9a:2f:c1</div></div>
+<div class="col" style="align-items: flex-end"><span class="tag">LAN</span><span class="m f95 dim mt4 nw">18.4 GB</span></div>
+</div>
+<div class="crow">
+<span class="sig am"><i class="on"></i><i class="on"></i><i></i><i></i></span>
+<div class="grow"><div class="nm">hp-envy-printer</div><div class="sub">192.168.1.60 · 10:e7:c6:4b:0d:77</div></div>
+<div class="col" style="align-items: flex-end"><span class="tag">2.4G</span><span class="m f85 w6 bl mt4">STATIC</span></div>
+</div>
+<div class="crow off">
+<svg class="ic s15 rd" viewBox="0 0 24 24" role="img" aria-label="Blocked"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M6 6l12 12"></path></svg>
+<div class="grow"><div class="nm">unknown-a4f2</div><div class="sub">192.168.1.143 · f2:0a:91:d3:a4:f2</div></div>
+<span class="tag rd">BLOCKED</span>
+</div>
+<div class="crow off">
+<svg class="ic s15 c3" viewBox="0 0 24 24" role="img" aria-label="Offline"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>
+<div class="grow"><div class="nm">old-thinkpad</div><div class="sub">— · 54:ee:75:1c:88:3b</div></div>
+<span class="tag dim">OFFLINE</span>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

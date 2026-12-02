@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a WireGuard peer</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Add peer · wg0</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+
+<div>
+<div class="lbl">NAME</div>
+<div class="fld focus"><span>vivek-phone</span><span class="caret"></span></div>
+</div>
+
+<div>
+<div class="lbl">ADDRESS</div>
+<div class="fld"><span class="grow">10.8.0.3/32</span><span class="tag acc">NEXT FREE</span></div>
+<div class="hint">in 10.8.0.0/24 · .2 pixel-8 · .4 old-thinkpad</div>
+</div>
+
+<div class="card list">
+<div class="row"><div class="t"><b>Route all traffic through home</b><span>Off: the phone sends only 192.168.1.0/24 here</span></div><span class="tg on"></span></div>
+</div>
+
+<div>
+<div class="lbl">ENDPOINT</div>
+<button class="fld sel" style="width: 100%">home-gw.duckdns.org:51820<span class="sp"></span><span class="f10 dim">DDNS</span><svg class="ic s12 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg></button>
+<div class="hint s">The name, so the phone still finds home when 82.44.19.7 changes.</div>
+</div>
+
+<div>
+<div class="lbl">DNS</div>
+<div class="fld">192.168.1.1</div>
+</div>
+
+<p class="f105 dim lh15">The keys were made on the router, in /tmp, when this form opened: <span class="m nw">wg genkey | wg pubkey</span>. Only the public key goes into uci; the private one is shown once, as the QR, then deleted.</p>
+
+<div class="code box"><span class="cm"># wg0 learns the peer; the phone gets the rest</span>
+$ uci add network wireguard_wg0
+  description='vivek-phone'
+  public_key='Rw4tNc8y…mE2sQ='
+  allowed_ips='10.8.0.3/32'
+$ uci commit network &amp;&amp; ifup wg0</div>
+</div>
+
+<div class="pend">
+<span class="n">±4</span><span class="l">Unsaved peer</span><span class="sp"></span>
+<button class="x">Cancel</button><button class="go">Review &amp; Apply</button>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

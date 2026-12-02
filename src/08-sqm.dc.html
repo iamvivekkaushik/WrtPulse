@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart queue (SQM): limits sized from a speed test</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop">
+<button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="ttl">Smart queue (SQM)</span><span class="lat">4 ms</span>
+</div>
+<div class="body tight">
+
+<div class="card list on">
+<div class="row"><div class="t"><b>Shape this uplink</b><span>Read back: off. Applying restarts sqm; no reboot.</span></div><span class="tg on"></span></div>
+</div>
+
+<div>
+<div class="r g10">
+<div class="grow"><div class="lbl">INTERFACE</div><button class="fld sel" style="width: 100%">pppoe-wan<span class="sp"></span><svg class="ic s12 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="grow"><div class="lbl">QUEUE DISCIPLINE</div><button class="fld sel" style="width: 100%">cake<span class="sp"></span><svg class="ic s12 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+</div>
+<div class="hint">wan · holds the default route · piece_of_cake.qos</div>
+</div>
+
+<div class="r g10">
+<div class="grow"><div class="r g6"><span class="lbl">DOWNLOAD · KBIT/S</span><span class="dot s5"></span></div><div class="fld"><span class="grow">84800</span><span class="f85 dim">84.8 Mbps</span></div></div>
+<div class="grow"><div class="r g6"><span class="lbl">UPLOAD · KBIT/S</span><span class="dot s5"></span></div><div class="fld"><span class="grow">16800</span><span class="f85 dim">16.8 Mbps</span></div></div>
+</div>
+
+<div class="card pad">
+<div class="r g10">
+<div class="grow"><div class="f13 w6">Size from a speed test</div><div class="m f10 dim mt3">router-side · up to 100 MB each way</div></div>
+<button class="btn sm line">Run again</button>
+</div>
+<div class="well mt10">
+<div class="plan"><span>Measured, no queue</span><b><span class="acc">↓ 94.2</span> <span class="bl">↑ 18.7</span> <span class="f10 dim">Mbps</span></b></div>
+<div class="plan hl"><span>About 90% of that</span><b><span class="acc">↓ 84.8</span> <span class="bl">↑ 16.8</span> <span class="f10 dim w5">Mbps</span></b></div>
+</div>
+<div class="r g10 mt8"><span class="m f10 dim grow">router CPU during the test · 58%</span><button class="btn sm">Use these</button></div>
+<div class="lbl sm" style="margin-top: 11px">LATENCY · PING 1.1.1.1 VIA PPPOE-WAN</div>
+<div class="r g7 mt6">
+<div class="well grow" style="padding: 8px"><div class="m f9 dim">idle</div><div class="m f115 w6 gr mt3">11 ms · 0%</div></div>
+<div class="well grow" style="padding: 8px"><div class="m f9 dim">under load</div><div class="m f115 w6 am mt3">186 ms · 2%</div></div>
+<div class="well grow" style="padding: 8px"><div class="m f9 dim">with the queue</div><div class="m f115 w6 dim mt3">after apply</div></div>
+</div>
+<div class="m f95 dim" style="margin-top: 7px">pinged while the download leg ran</div>
+</div>
+
+<p class="f105 dim lh15">cake works on every packet, on the CPU. If a test with the queue on pins it at 100%, lower the limits.</p>
+
+<div class="code">$ uci set sqm.wan.download='84800'<br><span class="cm"># on apply: uci commit sqm &amp;&amp; /etc/init.d/sqm restart</span></div>
+</div>
+
+<div class="pend">
+<span class="n">±3</span><span class="l">Unsaved queue</span><span class="sp"></span>
+<button class="x">Cancel</button><button class="go">Review &amp; Apply</button>
+</div>
+</div>
+
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
