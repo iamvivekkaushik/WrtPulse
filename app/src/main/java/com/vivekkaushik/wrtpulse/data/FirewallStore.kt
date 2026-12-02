@@ -16,6 +16,9 @@ import com.vivekkaushik.wrtpulse.ops.Parsers.FwEngine
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwForward
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwRule
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwZone
+import com.vivekkaushik.wrtpulse.ops.ClientSchedule
+import com.vivekkaushik.wrtpulse.ops.SchedWindow
+import com.vivekkaushik.wrtpulse.ops.Schedules
 
 /** A port forward being written, before it has a section. */
 data class ForwardDraft(
@@ -47,6 +50,12 @@ data class RuleDraft(
     val startTime: String,
     val stopTime: String,
 )
+
+/**
+ * What an Apply of a schedule found when it read the router back: what to say, whether it is good
+ * news, and the clients whose schedules it carried.
+ */
+data class ScheduleOutcome(val ok: Boolean, val lines: List<String>, val macs: Set<String> = emptySet())
 
 /** The exposed host, as the DMZ tab edits it. */
 data class DmzDraft(
@@ -104,6 +113,22 @@ class FirewallStore(private val session: RouterSession) {
     /** The DMZ as staged; null means untouched since the last load. */
     var dmzDraft by mutableStateOf<DmzDraft?>(null); private set
 
+    /** Each client's bedtime windows as uci holds them, by MAC ([Parsers.schedules]). */
+    var schedules by mutableStateOf<Map<String, ClientSchedule>>(emptyMap()); private set
+
+    /** Every `wrtpulse_sched_*` rule section uci holds, read as a window or not: what an edit sweeps. */
+    private var schedSections: Set<String> = emptySet()
+
+    /**
+     * Each client's windows as staged, by MAC: the whole list as it is to be. A client is here
+     * only while its list differs from uci's. While it is, the list owns that client's sections:
+     * an edit or delete of one of them staged in Firewall › Rules is left out of the batch.
+     */
+    val scheduleDrafts = mutableStateMapOf<String, List<SchedWindow>>()
+
+    /** What the last Apply of a schedule found when it read the router back; null before one. */
+    var scheduleOutcome by mutableStateOf<ScheduleOutcome?>(null); private set
+
     /**
      * The counter behind `wrtpulse_fwd_N` / `wrtpulse_rule_N`. Seeded past whatever the router
      * already carries on every read — see [seedNextId] — because it used to start at 1 in each
@@ -132,8 +157,8 @@ class FirewallStore(private val session: RouterSession) {
     }
 
     val pendingCount: Int
-        get() = staged.size + deletions.size + forwardDrafts.size + ruleDrafts.size +
-            forwardingDrafts.size + (if (dmzChanged) 1 else 0)
+        get() = staged.keys.count { !owned(it) } + deletions.count { !owned(it) } + forwardDrafts.size + ruleDrafts.size +
+            forwardingDrafts.size + (if (dmzChanged) 1 else 0) + scheduleDrafts.keys.sumOf { schedulePending(it) }
 
     // ---- reading ----
 
@@ -155,7 +180,16 @@ class FirewallStore(private val session: RouterSession) {
 
     /** The parsed sections of [Commands.FIREWALL_STATE] — split out so tests can feed them in. */
     internal fun ingest(parts: Map<String, String>) {
-        config = Parsers.firewallConfig(Parsers.uciShow(parts["firewall"].orEmpty()))
+        val uci = Parsers.uciShow(parts["firewall"].orEmpty())
+        config = Parsers.firewallConfig(uci)
+        schedules = Parsers.schedules(uci)
+        schedSections = uci.entries
+            .filter { it.key.startsWith("firewall.${Schedules.PREFIX}") && it.key.count { c -> c == '.' } == 1 }
+            .map { it.key.removePrefix("firewall.") }
+            .filter { Schedules.parseSection(it) != null }
+            .toSet()
+        // A draft the router now holds anyway (applied from elsewhere) is no longer a change.
+        scheduleDrafts.keys.toList().forEach { mac -> if (scheduleDrafts[mac] == savedSchedule(mac)) scheduleDrafts.remove(mac) }
         seedNextId()
         engine = Parsers.firewallEngine(parts)
         leases = Parsers.leases(parts["leases"].orEmpty())
@@ -428,6 +462,115 @@ class FirewallStore(private val session: RouterSession) {
         if (dmzDraft == savedDmz()) dmzDraft = null
     }
 
+    // ---- bedtime schedules ----
+
+    /** A client's name by MAC, for what an Apply of its schedule reports; null leaves the MAC. */
+    var clientName: (String) -> String? = { null }
+
+    fun savedSchedule(mac: String): List<SchedWindow> = schedules[mac.lowercase()]?.windows.orEmpty()
+
+    /** [mac]'s windows as they will be: the staged list, else uci's. */
+    fun schedule(mac: String): List<SchedWindow> = scheduleDrafts[mac.lowercase()] ?: savedSchedule(mac)
+
+    /** Stages [windows] as [mac]'s whole schedule. A list equal to uci's unstages it. */
+    fun stageSchedule(mac: String, windows: List<SchedWindow>) {
+        val m = mac.lowercase()
+        val list = windows.sortedBy { it.n }
+        if (list == savedSchedule(m)) scheduleDrafts.remove(m) else scheduleDrafts[m] = list
+    }
+
+    /** Drops [mac]'s staged schedule, and nothing else that is staged. */
+    fun revertSchedule(mac: String) {
+        scheduleDrafts.remove(mac.lowercase())
+    }
+
+    /**
+     * A window number [mac] has nowhere: not among uci's sections — read as a window or not — nor
+     * among those staged. A reused number would rewrite another window's rules (see [seedNextId]).
+     */
+    fun nextWindowNumber(mac: String): Int {
+        val m12 = Schedules.mac12(mac)
+        val used = schedSections.mapNotNull { Schedules.parseSection(it) }.filter { Schedules.mac12(it.first) == m12 }.map { it.second } +
+            savedSchedule(mac).map { it.n } + scheduleDrafts[mac.lowercase()].orEmpty().map { it.n }
+        return (used.maxOrNull() ?: 0) + 1
+    }
+
+    /** Every section uci holds for [mac]'s window [n]: both halves, whether or not they read as its. */
+    private fun windowSections(mac: String, n: Int): List<String> {
+        val m12 = Schedules.mac12(mac)
+        return schedSections.filter { s ->
+            Schedules.parseSection(s)?.let { Schedules.mac12(it.first) == m12 && it.second == n } == true
+        }.sorted()
+    }
+
+    /** A section of a client whose schedule is staged: the staged list decides it, not an edit from elsewhere. */
+    private fun owned(path: String): Boolean {
+        val section = path.removePrefix("firewall.").substringBefore('.')
+        val mac = Schedules.parseSection(section)?.first ?: return false
+        return scheduleDrafts.containsKey(mac)
+    }
+
+    /** One client's part of the batch: switches flipped (path → saved to staged), sections removed and added. */
+    private class SchedBatch(
+        val switches: List<Pair<String, Pair<String, String>>> = emptyList(),
+        val removals: List<String> = emptyList(),
+        val additions: List<Triple<String, String, List<Pair<String, String>>>> = emptyList(),
+    ) {
+        /** The sections it touches, each once: a rewritten section is one change. */
+        val sections: Set<String>
+            get() = (switches.map { it.first.removePrefix("firewall.").substringBefore('.') } +
+                removals.map { it.removePrefix("firewall.") } + additions.map { it.first }).toSet()
+    }
+
+    /**
+     * Window by window against uci: a window gone takes every section of its number; one whose
+     * switch alone moved flips `enabled` on its own sections and nothing else; any other change
+     * sweeps its sections and writes them afresh; one that is the same is left alone.
+     */
+    private fun scheduleBatch(mac: String): SchedBatch {
+        val desired = scheduleDrafts[mac] ?: return SchedBatch()
+        val saved = savedSchedule(mac).associateBy { it.n }
+        val wanted = desired.associateBy { it.n }
+        val onRouter = schedules[mac]?.rules.orEmpty()
+        val switches = mutableListOf<Pair<String, Pair<String, String>>>()
+        val removals = mutableListOf<String>()
+        val additions = mutableListOf<Triple<String, String, List<Pair<String, String>>>>()
+        (saved.keys + wanted.keys).sorted().forEach { n ->
+            val s = saved[n]
+            val d = wanted[n]
+            when {
+                d == null -> removals += windowSections(mac, n).map { "firewall.$it" }
+                s == d -> Unit
+                s != null && s.copy(enabled = d.enabled) == d -> onRouter.filter { it.n == n }.forEach { r ->
+                    val want = if (d.enabled) "1" else "0"
+                    val was = if (r.enabled) "1" else "0"
+                    if (want != was) switches += "firewall.${r.section}.enabled" to (was to want)
+                }
+                else -> {
+                    removals += windowSections(mac, n).map { "firewall.$it" }
+                    Schedules.rules(mac, d).forEach { r -> additions += Triple(r.section, "rule", Schedules.options(mac, d, r)) }
+                }
+            }
+        }
+        return SchedBatch(switches, removals, additions)
+    }
+
+    /**
+     * How many sections [mac]'s staged schedule touches: what its pending bar counts. A window
+     * that cannot be written yet counts too, so its problem is what stops Apply rather than a
+     * batch with nothing in it.
+     */
+    fun schedulePending(mac: String): Int {
+        val m = mac.lowercase()
+        return scheduleBatch(m).sections.size + scheduleDrafts[m].orEmpty().count { Schedules.problem(it) != null }
+    }
+
+    /** The batch writes bedtime rules, so it gets fw4's dry run and a read of the live ruleset after. */
+    val checksSchedules: Boolean get() = scheduleDrafts.keys.any { schedulePending(it) > 0 }
+
+    private fun scheduleSwitches(): List<Pair<String, Pair<String, String>>> =
+        scheduleDrafts.keys.sorted().flatMap { scheduleBatch(it).switches }
+
     fun revert() {
         staged.clear()
         deletions.clear()
@@ -435,6 +578,7 @@ class FirewallStore(private val session: RouterSession) {
         ruleDrafts.clear()
         forwardingDrafts.clear()
         dmzDraft = null
+        scheduleDrafts.clear()
         error = null
     }
 
@@ -494,6 +638,11 @@ class FirewallStore(private val session: RouterSession) {
     fun problems(): List<String> = buildList {
         val d = dmzDraft
         if (d != null && d.enabled && IpMath.parse(d.targetIp) == null) add("The DMZ host is not an IPv4 address.")
+        scheduleDrafts.entries.sortedBy { it.key }.forEach { (mac, windows) ->
+            windows.forEach { w ->
+                Schedules.problem(w)?.let { add("${clientName(mac) ?: mac} · ${w.label.ifEmpty { "window ${w.n}" }}: $it") }
+            }
+        }
     }
 
     // ---- the batch ----
@@ -537,6 +686,11 @@ class FirewallStore(private val session: RouterSession) {
 
     /** New sections as (section, type, options), so ops and the diff agree by construction. */
     private fun additions(): List<Triple<String, String, List<Pair<String, String>>>> = buildList {
+        addAll(baseAdditions())
+        scheduleDrafts.keys.sorted().forEach { addAll(scheduleBatch(it).additions) }
+    }
+
+    private fun baseAdditions(): List<Triple<String, String, List<Pair<String, String>>>> = buildList {
         forwardDrafts.forEach { d -> add(Triple(writtenSection(d), "redirect", forwardOptions(d))) }
         ruleDrafts.forEach { d -> add(Triple("wrtpulse_rule_${d.id}", "rule", ruleOptions(d))) }
         forwardingDrafts.forEach { (src, dest) ->
@@ -570,15 +724,16 @@ class FirewallStore(private val session: RouterSession) {
      */
     private fun removals(): List<String> = Commands.uciDeleteOrder(
         buildList {
-            addAll(deletions)
+            addAll(deletions.filterNot { owned(it) })
             forwardDrafts.mapNotNull { it.replaces }.forEach { add("firewall.$it") }
             if (dmzDraft != null) config.forwards.filter { it.isDmz }.forEach { add("firewall.${it.section}") }
+            scheduleDrafts.keys.sorted().forEach { addAll(scheduleBatch(it).removals) }
         }
     )
 
     /** Staged scalar edits that still apply: an edit of a section the batch removes goes with it. */
     private fun liveEdits(gone: List<String>): List<Map.Entry<String, Pair<String, String>>> = staged.entries
-        .filter { e -> gone.none { e.key.startsWith("$it.") } }
+        .filter { e -> gone.none { e.key.startsWith("$it.") } && !owned(e.key) }
         .sortedBy { it.key }
 
     fun ops(): List<String> {
@@ -586,7 +741,7 @@ class FirewallStore(private val session: RouterSession) {
         val scalars = liveEdits(gone).map { (path, change) ->
             if (change.second.isEmpty()) "delete $path"
             else "set $path='${Commands.escapeValue(change.second)}'"
-        }
+        } + scheduleSwitches().map { (path, change) -> "set $path='${change.second}'" }
         val adds = additions().flatMap { (name, type, options) ->
             listOf("set firewall.$name=$type") + options.map { (k, v) ->
                 "set firewall.$name.$k='${Commands.escapeValue(v)}'"
@@ -605,6 +760,10 @@ class FirewallStore(private val session: RouterSession) {
         liveEdits(gone).forEach { (path, change) ->
             add("- $path='${change.first}'" to false)
             if (change.second.isNotEmpty()) add("+ $path='${change.second}'" to true)
+        }
+        scheduleSwitches().forEach { (path, change) ->
+            add("- $path='${change.first}'" to false)
+            add("+ $path='${change.second}'" to true)
         }
         gone.forEach { add("- $it" to false) }
         additions().forEach { (name, type, options) ->
@@ -625,6 +784,17 @@ class FirewallStore(private val session: RouterSession) {
         if (deletions.any { path -> config.forwardings.any { "firewall.${it.section}" == path && it.src == "lan" && it.dest == "wan" } }) {
             add("Blocking lan → wan cuts every LAN client off the internet.")
         }
+        if (checksSchedules) {
+            val d = defaults()
+            add(
+                "A window does not cut a connection already open when it starts: fw4 lets established " +
+                    "connections through ahead of every rule" +
+                    // fw4 builds no flow table while flow_offloading is off; the hardware switch rides on it.
+                    (if (d.flowOffloading) ", and offloaded flows skip the rules altogether" else "") +
+                    ". A stream started before a window carries on until it ends. Apply drops a device's open " +
+                    "connections only when one of its windows is in effect as it lands, as a pause does."
+            )
+        }
     }
 
     // ---- applying ----
@@ -641,11 +811,58 @@ class FirewallStore(private val session: RouterSession) {
         error = null
         notice = null
         rolledBack = false
-        val script = Commands.firewallApply(ops(), seconds)
+        // The schedules this batch writes, as the router has to read them back afterwards.
+        val expected = scheduleDrafts.filterKeys { schedulePending(it) > 0 }.toMap()
+        val checked = expected.isNotEmpty()
+        if (checked) scheduleOutcome = null
+        val script = Commands.firewallApply(ops(), seconds, check = checked)
+        val name: (String) -> String = { mac -> clientName(mac) ?: mac }
         return try {
-            session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
+            val result = session.exec(script, timeoutMs = 60_000)
+            if (checked && !result.ok) {
+                // fw4's dry run refused the batch: it was taken back out of uci, nothing was
+                // committed, and no watcher was armed.
+                val said = (result.stderr + "\n" + result.stdout).lines().map { it.trim() }.filter { it.isNotEmpty() }
+                error = said.lastOrNull() ?: "The dry run failed (exit ${result.exitCode})."
+                scheduleOutcome = ScheduleOutcome(false, said.take(8).ifEmpty { listOf("fw4 check failed (exit ${result.exitCode}).") }, expected.keys)
+                afterApply?.invoke(false)
+                return false
+            }
+            result.requireOk("uci batch")
             load()
+            var inWindow = emptyList<String>()
+            if (checked) {
+                // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
+                // that is on, with its hours and days. Anything else puts the old file back now.
+                val back = Parsers.sections(session.exec(Commands.SCHED_READBACK, timeoutMs = 15_000).stdout)
+                val problems = Schedules.verify(expected, schedules, Parsers.liveSchedules(back["live"].orEmpty()), name)
+                if (problems.isNotEmpty()) {
+                    session.exec(Commands.FIREWALL_ROLLBACK_NOW, timeoutMs = 30_000)
+                    load()
+                    // The read after the commit found uci holding the drafts and let them go;
+                    // with the old file back they are changes again, and stay staged to retry.
+                    expected.forEach { (mac, windows) -> stageSchedule(mac, windows) }
+                    error = problems.first()
+                    scheduleOutcome = ScheduleOutcome(false, problems + "The router put the old firewall back, so nothing changed.", expected.keys)
+                    afterApply?.invoke(false)
+                    return false
+                }
+                val now = Pause.parse(back["clock"].orEmpty())
+                inWindow = expected.filter { (mac, windows) ->
+                    Schedules.state(windows, Schedules.routerRules(mac, windows), now).active
+                }.keys.sorted()
+            }
             session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
+            // As a pause does once its rule is loaded: a device in a window now loses the
+            // connections it already has, which fw4 would otherwise let carry on.
+            val dropped = if (inWindow.isEmpty()) emptyList() else try {
+                session.exec(inWindow.joinToString("; ") { Commands.dropConnections(it) }, timeoutMs = 15_000)
+                inWindow
+            } catch (_: SshException) {
+                // The schedule is in and confirmed; only the drop did not get there.
+                emptyList()
+            }
+            if (checked) scheduleOutcome = ScheduleOutcome(true, Schedules.appliedLines(expected, dropped, name), expected.keys)
             revert()
             notice = "Applied — rollback disarmed"
             afterApply?.invoke(true)

@@ -1,0 +1,531 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.HostKey
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshClient
+import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.SchedWindow
+import com.vivekkaushik.wrtpulse.ops.Schedules
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val KIDS = "aa:5c:1e:88:04:2b"
+private const val SWITCH = "98:b6:e9:3f:12:d0"
+
+private val SCHOOL_NIGHTS = SchedWindow(1, "School nights", setOf("Sun", "Mon", "Tue", "Wed", "Thu"), "21:00", "07:00")
+private val WEEKEND = SchedWindow(2, "Weekend", setOf("Fri", "Sat"), "23:00", "08:00")
+private val WEEKNIGHTS = SchedWindow(1, "Bedtime", setOf("Mon", "Tue", "Wed", "Thu", "Fri"), "21:00", "07:00")
+
+/** [windows] of [mac] as the sections a batch leaves in uci. */
+private fun sectionsOf(mac: String, windows: List<SchedWindow>): List<FakeUci.Section> = windows.flatMap { w ->
+    Schedules.rules(mac, w).map { r -> FakeUci.Section(r.section, "rule", r.section, Schedules.options(mac, w, r).toMap()) }
+}
+
+/** A router with the stock ping rule, a pause on the switch, and [schedule] for the kids' tablet. */
+private fun firewallWith(
+    schedule: List<SchedWindow> = emptyList(),
+    extra: List<FakeUci.Section> = emptyList(),
+    defaults: Map<String, String> = emptyMap(),
+) = listOf(
+    FakeUci.Section("defaults", "defaults", options = mapOf("input" to "REJECT", "output" to "ACCEPT", "forward" to "REJECT") + defaults),
+    FakeUci.Section("lanZone", "zone", options = mapOf("name" to "lan", "network" to "lan", "input" to "ACCEPT", "output" to "ACCEPT", "forward" to "ACCEPT")),
+    FakeUci.Section("wanZone", "zone", options = mapOf("name" to "wan", "network" to "wan", "input" to "REJECT", "output" to "ACCEPT", "forward" to "REJECT", "masq" to "1")),
+    FakeUci.Section("ping", "rule", options = mapOf("name" to "Allow-Ping", "src" to "wan", "proto" to "icmp", "target" to "ACCEPT")),
+    FakeUci.Section(
+        "wrtpulse_pause_98b6e93f12d0", "rule", "wrtpulse_pause_98b6e93f12d0",
+        mapOf("name" to "wrtpulse-pause-$SWITCH", "src" to "*", "dest" to "wan", "src_mac" to SWITCH, "proto" to "all", "target" to "REJECT", "stop_date" to "2026-12-07T23:00:00"),
+    ),
+    FakeUci.Section("ha", "redirect", options = mapOf("name" to "Home Assistant", "src" to "wan", "src_dport" to "8123", "dest" to "lan", "dest_ip" to "192.168.1.10", "proto" to "tcp", "target" to "DNAT")),
+) + sectionsOf(KIDS, schedule) + extra
+
+/**
+ * The firewall as far as a schedule goes. uci takes a batch as `uci batch` would; the checked
+ * Apply runs fw4's dry run first (which can be made to refuse), keeps the copy the watcher
+ * would restore, commits and reloads. Reloading is fw4 rendering every enabled schedule rule
+ * into the live ruleset the way nft prints it back — with hours in nft's form and day sets in
+ * its order — unless told to skip a rule, or to drop its day match. Every command is recorded.
+ */
+private class FirewallRouter(override val target: SshTarget, sections: List<FakeUci.Section>) : SshConnection {
+    val execs = mutableListOf<String>()
+    var uci = FakeUci("firewall", sections)
+    private var before: FakeUci? = null
+    var live: String = ""
+    var clock = "2026-12-07T20:41:00"
+    var checkFails = false
+
+    /** Tokens fw4 leaves out of the ruleset, as it does with a section it skips. */
+    var skip = setOf<String>()
+
+    init {
+        reload()
+    }
+
+    override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
+    override var isConnected = true
+
+    override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+        if (!isConnected) throw SshException.Disconnected()
+        execs += command
+        return when {
+            command.startsWith(Commands.FIREWALL_STATE) -> ExecResult(state(), "", 0)
+            command.startsWith("uci batch <<'WRTPULSE_EOF'\n") -> {
+                // The checked Apply: batch, dry run, copy, watcher, commit and reload.
+                if (checkFails) {
+                    return ExecResult("", "Error: Could not process rule: No such file or directory\nfw4 check refused it, so nothing was committed", 1)
+                }
+                commit(command)
+            }
+            command.startsWith("mkdir -p ${Commands.FIREWALL_ROLLBACK_DIR} && cp") -> commit(command)
+            command == Commands.SCHED_READBACK ->
+                ExecResult("${Commands.SECTION} clock\n$clock\n${Commands.SECTION} live\n$live\n", "", 0)
+            command == Commands.FIREWALL_CONFIRM -> ExecResult("confirmed\n", "", 0)
+            command == Commands.FIREWALL_ROLLBACK_NOW -> {
+                before?.let { uci = it }
+                reload()
+                ExecResult("rolled-back\n", "", 0)
+            }
+            command == Commands.FIREWALL_LAST -> ExecResult("", "", 0)
+            command.contains("> /proc/net/nf_conntrack") -> ExecResult("", "", 0)
+            else -> ExecResult("", "unexpected: $command", 127)
+        }
+    }
+
+    private fun commit(command: String): ExecResult {
+        val ops = command.substringAfter("<<'WRTPULSE_EOF'\n").substringBefore("\nWRTPULSE_EOF").lines()
+        before = FakeUci("firewall", uci.sections)
+        uci.run(ops)
+        reload()
+        return ExecResult("applied\n", "", 0)
+    }
+
+    /** fw4 reload: every enabled schedule rule into the ruleset, as nft lists it. */
+    private fun reload() {
+        live = uci.sections.filter { it.type == "rule" && Schedules.parseSection(it.id) != null }.mapNotNull { s ->
+            val o = s.options
+            if (o["enabled"] == "0") return@mapNotNull null
+            val name = o["name"].orEmpty()
+            val token = name.substringBefore(' ')
+            if (token in skip) return@mapNotNull null
+            val days = o["weekdays"].orEmpty().split(' ').mapNotNull { Schedules.day(it) }.toSet()
+            // nft prints a set of days by value, Sunday first; one day bare.
+            val names = listOf("Sun" to "Sunday", "Mon" to "Monday", "Tue" to "Tuesday", "Wed" to "Wednesday", "Thu" to "Thursday", "Fri" to "Friday", "Sat" to "Saturday")
+                .filter { it.first in days }.map { "\"${it.second}\"" }
+            val day = if (names.size == 1) names.single() else names.joinToString(", ", "{ ", " }")
+            "\t\tether saddr ${o["src_mac"]} meta hour \"${nft(o.getValue("start_time"))}\"-\"${nft(o.getValue("stop_time"))}\" " +
+                "meta day $day counter packets 0 bytes 0 jump reject_to_wan comment \"!fw4: $name\""
+        }.joinToString("\n")
+    }
+
+    private fun nft(t: String): String {
+        val s = Schedules.seconds(t)!!
+        return if (s % 60 == 0) "%02d:%02d".format(s / 3600, s % 3600 / 60) else "%02d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60)
+    }
+
+    fun state(): String = listOf(
+        "${Commands.SECTION} firewall", uci.show(),
+        "${Commands.SECTION} service", "{}",
+        "${Commands.SECTION} engine", "fw4",
+        "${Commands.SECTION} active", "active",
+        "${Commands.SECTION} listen", "0.0.0.0:22",
+        "${Commands.SECTION} last", "",
+    ).joinToString("\n")
+
+    override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = ExecResult("", "", 0)
+    override suspend fun ping(): Long = 1
+    override fun stream(command: String): Flow<String> = emptyFlow()
+    override suspend fun openShell(cols: Int, rows: Int): SshShell = error("unused")
+    override fun close() {
+        isConnected = false
+    }
+}
+
+class ScheduleStoreTest {
+
+    private val target = SshTarget("192.168.1.1", identity = "home")
+
+    private fun setup(
+        schedule: List<SchedWindow> = emptyList(),
+        extra: List<FakeUci.Section> = emptyList(),
+        defaults: Map<String, String> = emptyMap(),
+    ): Pair<FirewallStore, FirewallRouter> {
+        val router = FirewallRouter(target, firewallWith(schedule, extra, defaults))
+        val session = RouterSession(
+            target,
+            object : SshClient {
+                override suspend fun probeHostKey(target: SshTarget) = router.hostKey
+                override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection = router
+            },
+            credentials = { SshAuth.Password("x".toCharArray()) },
+            maxAttempts = 1,
+        )
+        val store = FirewallStore(session)
+        store.ingest(Parsers.sections(router.state()))
+        store.clientName = { mac -> if (mac == KIDS) "kids-tablet" else null }
+        return store to router
+    }
+
+    private val FirewallRouter.applies get() = execs.filter { it.startsWith("uci batch") || it.startsWith("mkdir -p") }
+
+    // ---- reading ----
+
+    @Test
+    fun `the firewall read gives each client's windows, and pauses are not among them`() {
+        val (s, _) = setup(listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule("AA:5C:1E:88:04:2B"))
+        assertEquals(emptyList<SchedWindow>(), s.savedSchedule(SWITCH))
+        assertEquals(0, s.pendingCount)
+    }
+
+    // ---- staging ----
+
+    @Test
+    fun `a Mon to Fri 21 to 07 window is staged as its two rules and nothing else`() {
+        val (s, router) = setup()
+        s.stageSchedule(KIDS, listOf(WEEKNIGHTS))
+        val a = "firewall.wrtpulse_sched_aa5c1e88042b_1a"
+        val b = "firewall.wrtpulse_sched_aa5c1e88042b_1b"
+        assertEquals(
+            listOf(
+                "set $a=rule",
+                "set $a.name='wrtpulse-sched-$KIDS-1a Bedtime'",
+                "set $a.src='*'",
+                "set $a.dest='wan'",
+                "set $a.src_mac='$KIDS'",
+                "set $a.proto='all'",
+                "set $a.target='REJECT'",
+                "set $a.weekdays='Mon Tue Wed Thu Fri'",
+                "set $a.start_time='21:00'",
+                "set $a.stop_time='23:59:59'",
+                "set $a.enabled='1'",
+                "set $b=rule",
+                "set $b.name='wrtpulse-sched-$KIDS-1b Bedtime'",
+                "set $b.src='*'",
+                "set $b.dest='wan'",
+                "set $b.src_mac='$KIDS'",
+                "set $b.proto='all'",
+                "set $b.target='REJECT'",
+                "set $b.weekdays='Tue Wed Thu Fri Sat'",
+                "set $b.start_time='00:00'",
+                "set $b.stop_time='07:00'",
+                "set $b.enabled='1'",
+            ),
+            s.ops(),
+        )
+        assertEquals(2, s.pendingCount)
+        assertEquals(2, s.schedulePending(KIDS))
+        assertTrue(s.checksSchedules)
+        assertEquals("+ $a=rule" to true, s.diffLines().first())
+        // Run as uci would: the window reads back, and the pause and everything else are as they were.
+        val uci = FakeUci("firewall", router.uci.sections).run(s.ops())
+        assertEquals(listOf(WEEKNIGHTS), Parsers.schedules(Parsers.uciShow(uci.show())).getValue(KIDS).windows)
+        assertEquals(emptySet<String>(), uci.deleted)
+        assertEquals(router.uci.options("wrtpulse_pause_98b6e93f12d0"), uci.options("wrtpulse_pause_98b6e93f12d0"))
+    }
+
+    @Test
+    fun `switching a window off flips enabled on its own two rules and nothing else`() {
+        val (s, _) = setup(listOf(SCHOOL_NIGHTS, WEEKEND))
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND.copy(enabled = false)))
+        assertEquals(
+            listOf(
+                "set firewall.wrtpulse_sched_aa5c1e88042b_2a.enabled='0'",
+                "set firewall.wrtpulse_sched_aa5c1e88042b_2b.enabled='0'",
+            ),
+            s.ops(),
+        )
+        assertEquals(
+            listOf(
+                "- firewall.wrtpulse_sched_aa5c1e88042b_2a.enabled='1'" to false,
+                "+ firewall.wrtpulse_sched_aa5c1e88042b_2a.enabled='0'" to true,
+                "- firewall.wrtpulse_sched_aa5c1e88042b_2b.enabled='1'" to false,
+                "+ firewall.wrtpulse_sched_aa5c1e88042b_2b.enabled='0'" to true,
+            ),
+            s.diffLines(),
+        )
+        assertEquals(2, s.schedulePending(KIDS))
+        // Back on is no change at all.
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertEquals(0, s.pendingCount)
+        assertTrue(s.scheduleDrafts.isEmpty())
+    }
+
+    @Test
+    fun `deleting a window takes only its sections`() {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS, WEEKEND))
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS))
+        assertEquals(listOf("delete firewall.wrtpulse_sched_aa5c1e88042b_2a", "delete firewall.wrtpulse_sched_aa5c1e88042b_2b"), s.ops())
+        val uci = FakeUci("firewall", router.uci.sections).run(s.ops())
+        assertEquals(setOf("wrtpulse_sched_aa5c1e88042b_2a", "wrtpulse_sched_aa5c1e88042b_2b"), uci.deleted)
+    }
+
+    @Test
+    fun `changing a window's time rewrites only its rules, and the other window is untouched`() {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS, WEEKEND))
+        val earlier = SCHOOL_NIGHTS.copy(to = "06:30")
+        s.stageSchedule(KIDS, listOf(earlier, WEEKEND))
+        val ops = s.ops()
+        assertEquals(listOf("delete firewall.wrtpulse_sched_aa5c1e88042b_1a", "delete firewall.wrtpulse_sched_aa5c1e88042b_1b"), ops.take(2))
+        assertTrue(ops.none { "_2a" in it || "_2b" in it || "pause" in it })
+        assertEquals(2, s.schedulePending(KIDS))
+        val uci = FakeUci("firewall", router.uci.sections).run(ops)
+        assertEquals(listOf(earlier, WEEKEND), Parsers.schedules(Parsers.uciShow(uci.show())).getValue(KIDS).windows)
+        assertEquals(router.uci.options("wrtpulse_sched_aa5c1e88042b_2a"), uci.options("wrtpulse_sched_aa5c1e88042b_2a"))
+    }
+
+    @Test
+    fun `a window brought back within one day loses its morning rule, and one ending at midnight has none`() {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS.copy(from = "19:00", to = "20:30")))
+        val uci = FakeUci("firewall", router.uci.sections).run(s.ops())
+        assertTrue("wrtpulse_sched_aa5c1e88042b_1b" in uci.deleted)
+        assertNull(uci.options("wrtpulse_sched_aa5c1e88042b_1b"))
+        assertEquals("20:30", uci.options("wrtpulse_sched_aa5c1e88042b_1a")!!["stop_time"])
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS.copy(to = "00:00")))
+        val midnight = FakeUci("firewall", router.uci.sections).run(s.ops())
+        assertNull(midnight.options("wrtpulse_sched_aa5c1e88042b_1b"))
+        assertEquals("23:59:59", midnight.options("wrtpulse_sched_aa5c1e88042b_1a")!!["stop_time"])
+    }
+
+    @Test
+    fun `while a schedule is staged it owns its sections, and a Firewall Rules edit of one is left out`() {
+        val (s, _) = setup(listOf(SCHOOL_NIGHTS, WEEKEND))
+        s.toggleRule("wrtpulse_sched_aa5c1e88042b_1a")
+        s.deleteSection("wrtpulse_sched_aa5c1e88042b_2b")
+        assertEquals(2, s.pendingCount)
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND.copy(enabled = false)))
+        assertEquals(
+            listOf("set firewall.wrtpulse_sched_aa5c1e88042b_2a.enabled='0'", "set firewall.wrtpulse_sched_aa5c1e88042b_2b.enabled='0'"),
+            s.ops(),
+        )
+        assertEquals(2, s.pendingCount)
+        // Unstaged, the Rules tab's edits are back.
+        s.revertSchedule(KIDS)
+        assertEquals(listOf("set firewall.wrtpulse_sched_aa5c1e88042b_1a.enabled='0'", "delete firewall.wrtpulse_sched_aa5c1e88042b_2b"), s.ops())
+    }
+
+    @Test
+    fun `a stray half is swept with its window, and a new window takes a number nothing has`() {
+        val stray = FakeUci.Section("wrtpulse_sched_aa5c1e88042b_3b", "rule", "wrtpulse_sched_aa5c1e88042b_3b", mapOf("src_mac" to "98:b6:e9:3f:12:d0", "start_time" to "00:00", "stop_time" to "01:00"))
+        val (s, _) = setup(listOf(SCHOOL_NIGHTS), listOf(stray))
+        // The stray names another MAC, so it is not one of this client's windows…
+        assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
+        // …and its number is not reused.
+        assertEquals(4, s.nextWindowNumber(KIDS))
+        // A window put down at that number anyway sweeps it.
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND.copy(n = 3)))
+        assertEquals("delete firewall.wrtpulse_sched_aa5c1e88042b_3b", s.ops().first())
+    }
+
+    @Test
+    fun `two clients' schedules stage side by side and keep clear of the pause`() {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        s.stageSchedule(SWITCH, listOf(WEEKNIGHTS))
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertEquals(4, s.pendingCount)
+        val uci = FakeUci("firewall", router.uci.sections).run(s.ops())
+        val read = Parsers.schedules(Parsers.uciShow(uci.show()))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), read.getValue(KIDS).windows)
+        assertEquals(listOf(WEEKNIGHTS), read.getValue(SWITCH).windows)
+        assertEquals(router.uci.options("wrtpulse_pause_98b6e93f12d0"), uci.options("wrtpulse_pause_98b6e93f12d0"))
+        assertEquals(Parsers.pauses(router.uci.show()), Parsers.pauses(uci.show()))
+    }
+
+    @Test
+    fun `revertSchedule drops only that client's schedule, revert drops everything`() {
+        val (s, _) = setup(listOf(SCHOOL_NIGHTS))
+        s.toggleForward("@redirect[0]")
+        s.stageSchedule(KIDS, emptyList())
+        assertEquals(3, s.pendingCount)
+        s.revertSchedule(KIDS)
+        assertEquals(listOf("set firewall.@redirect[0].enabled='0'"), s.ops())
+        s.stageSchedule(KIDS, emptyList())
+        s.revert()
+        assertEquals(0, s.pendingCount)
+        assertTrue(s.scheduleDrafts.isEmpty())
+    }
+
+    @Test
+    fun `a window that cannot be written stops the batch before anything runs`() = runTest {
+        val (s, router) = setup()
+        s.stageSchedule(KIDS, listOf(WEEKNIGHTS.copy(to = "21:00")))
+        assertEquals(listOf("kids-tablet · Bedtime: From and to are the same time."), s.problems())
+        assertFalse(s.apply())
+        assertTrue(router.execs.isEmpty())
+    }
+
+    @Test
+    fun `the review says an open connection outlives a window starting, and names offloading only when it is on`() {
+        val (plain, _) = setup()
+        assertTrue(plain.warnings().isEmpty())
+        plain.stageSchedule(KIDS, listOf(WEEKNIGHTS))
+        val note = plain.warnings().single()
+        assertTrue(note, note.startsWith("A window does not cut a connection already open when it starts"))
+        assertFalse(note, note.contains("offloaded"))
+        // The hardware switch alone builds no flow table in fw4: nothing is offloaded.
+        val (hwOnly, _) = setup(defaults = mapOf("flow_offloading_hw" to "1"))
+        hwOnly.stageSchedule(KIDS, listOf(WEEKNIGHTS))
+        assertFalse(hwOnly.warnings().single().contains("offloaded"))
+        val (offload, _) = setup(defaults = mapOf("flow_offloading" to "1", "flow_offloading_hw" to "1"))
+        offload.stageSchedule(KIDS, listOf(WEEKNIGHTS))
+        assertTrue(offload.warnings().single().contains("offloaded flows skip the rules altogether"))
+    }
+
+    // ---- Apply ----
+
+    @Test
+    fun `Apply runs fw4's dry run, reads the live ruleset back, then confirms`() = runTest {
+        val (s, router) = setup()
+        val kept = mutableListOf<Boolean>()
+        s.afterApply = { kept += it }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        val script = Commands.firewallApply(s.ops(), FirewallStore.ROLLBACK_SECONDS, check = true)
+        assertTrue(s.apply())
+        assertEquals(script, router.execs[0])
+        assertTrue(router.execs[1].startsWith(Commands.FIREWALL_STATE))
+        assertEquals(listOf(Commands.SCHED_READBACK, Commands.FIREWALL_CONFIRM), router.execs.drop(2))
+        assertEquals(listOf(true), kept)
+        assertTrue(s.scheduleDrafts.isEmpty())
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
+        assertEquals(
+            listOf("Applied, and read back: fw4 has loaded 4 rules for kids-tablet (School nights, Weekend)."),
+            s.scheduleOutcome!!.lines,
+        )
+        assertTrue(s.scheduleOutcome!!.ok)
+    }
+
+    @Test
+    fun `a device in a window as Apply lands loses its open connections, after the confirm`() = runTest {
+        val (s, router) = setup()
+        // Monday 22:30: inside the weeknight window.
+        router.clock = "2026-12-07T22:30:00"
+        s.stageSchedule(KIDS, listOf(WEEKNIGHTS))
+        assertTrue(s.apply())
+        assertEquals(Commands.FIREWALL_CONFIRM, router.execs[router.execs.size - 2])
+        assertEquals(Commands.dropConnections(KIDS), router.execs.last())
+        assertTrue(s.scheduleOutcome!!.lines.last().contains("open connections were dropped"))
+    }
+
+    @Test
+    fun `turning a schedule off drops nothing, and its rules are expected gone from the live ruleset`() = runTest {
+        val (s, router) = setup(listOf(WEEKNIGHTS))
+        router.clock = "2026-12-07T22:30:00"
+        s.stageSchedule(KIDS, listOf(WEEKNIGHTS.copy(enabled = false)))
+        assertTrue(s.apply())
+        assertEquals(Commands.FIREWALL_CONFIRM, router.execs.last())
+        assertEquals("", router.live)
+        assertEquals(
+            listOf("Applied. Every window of kids-tablet's is off; uci keeps them, and fw4 has none loaded."),
+            s.scheduleOutcome!!.lines,
+        )
+    }
+
+    @Test
+    fun `a rule fw4 did not load puts the old firewall back at once, and keeps the draft`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val kept = mutableListOf<Boolean>()
+        s.afterApply = { kept += it }
+        val before = router.uci.show()
+        router.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        assertTrue(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
+        assertFalse(Commands.FIREWALL_CONFIRM in router.execs)
+        assertEquals(before, router.uci.show())
+        assertEquals(listOf(false), kept)
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
+        assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
+        val outcome = s.scheduleOutcome!!
+        assertFalse(outcome.ok)
+        assertEquals(
+            listOf(
+                "kids-tablet · Weekend (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$KIDS-2b).",
+                "The router put the old firewall back, so nothing changed.",
+            ),
+            outcome.lines,
+        )
+        assertEquals(outcome.lines.first(), s.error)
+    }
+
+    @Test
+    fun `a dry run that fails changes nothing and reads nothing back`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.checkFails = true
+        val before = router.uci.show()
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        assertEquals(1, router.execs.size)
+        assertTrue(router.execs.single().contains("fw4 check"))
+        assertEquals(before, router.uci.show())
+        assertEquals("fw4 check refused it, so nothing was committed", s.error)
+        assertTrue(s.scheduleOutcome!!.lines.first().startsWith("Error: Could not process rule"))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
+    }
+
+    @Test
+    fun `a batch without a schedule is applied as before, with no dry run and no read-back`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        s.toggleForward("@redirect[0]")
+        assertFalse(s.checksSchedules)
+        assertTrue(s.apply())
+        assertEquals(Commands.firewallApply(listOf("set firewall.@redirect[0].enabled='0'"), FirewallStore.ROLLBACK_SECONDS), router.applies.single())
+        assertFalse(Commands.SCHED_READBACK in router.execs)
+        assertNull(s.scheduleOutcome)
+    }
+
+    // ---- the Clients list ----
+
+    private val unusedClient = object : SshClient {
+        override suspend fun probeHostKey(target: SshTarget) = error("unused")
+        override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection = error("unused")
+    }
+
+    private fun tick(clock: String, schedule: List<SchedWindow>) = mapOf(
+        "leases" to "2000000000 $KIDS 192.168.1.34 kids-tablet *\n2000000000 $SWITCH 192.168.1.47 nintendo-switch *",
+        "neigh" to "192.168.1.34 dev br-lan lladdr $KIDS REACHABLE\n192.168.1.47 dev br-lan lladdr $SWITCH REACHABLE",
+        "assoc" to "",
+        "wifi" to "{}",
+        "blocked" to "",
+        "paused" to "",
+        "sched" to sectionsOf(KIDS, schedule).joinToString("") { s ->
+            "firewall.${s.id}=rule\n" + s.options.entries.joinToString("") { (k, v) -> "firewall.${s.id}.$k='$v'\n" }
+        },
+        "clock" to clock,
+    )
+
+    @Test
+    fun `the Clients list reads each device's windows against the router's clock`() {
+        val inv = Inventory(RouterSession(SshTarget("t"), unusedClient, { error("unused") }))
+        inv.ingest(tick("2026-12-07T22:30:00", listOf(SCHOOL_NIGHTS, WEEKEND)), 1_000_000L)
+        val kids = inv.clients.first { it.mac == KIDS }
+        assertTrue(kids.bedtime)
+        assertEquals(LocalDateTimeOf("2026-12-08T07:00"), kids.schedule!!.until)
+        assertEquals(SCHOOL_NIGHTS, kids.schedule!!.focus)
+        assertNull(inv.clients.first { it.mac == SWITCH }.schedule)
+        // Before the window, the row says when the device goes to sleep.
+        inv.ingest(tick("2026-12-07T20:41:00", listOf(SCHOOL_NIGHTS, WEEKEND)), 1_000_000L)
+        val early = inv.clients.first { it.mac == KIDS }
+        assertFalse(early.bedtime)
+        assertEquals("sleeps 21:00", Schedules.sleepsLabel(early.schedule!!))
+        // With no clock nothing is in effect, but the windows still show.
+        inv.ingest(tick("", listOf(SCHOOL_NIGHTS)), 1_000_000L)
+        val blind = inv.clients.first { it.mac == KIDS }
+        assertFalse(blind.bedtime)
+        assertEquals(listOf(SCHOOL_NIGHTS), blind.schedule!!.windows)
+    }
+
+    private fun LocalDateTimeOf(s: String) = java.time.LocalDateTime.parse(s)
+}

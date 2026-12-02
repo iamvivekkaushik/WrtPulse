@@ -3265,6 +3265,100 @@ object Parsers {
         mac to end
     }.toMap()
 
+    // -----------------------------------------------------------------------
+    // Bedtime schedules (Clients › Schedule)
+    // -----------------------------------------------------------------------
+
+    /**
+     * `uci show firewall` lines → each client's bedtime windows and rules, by MAC. A section is
+     * one of the app's when its name says so ([Schedules.parseSection]) and its `src_mac`, if
+     * set, is the MAC the name carries; the label is read from `name`, never the identity. A
+     * window reads from its `a` rule, its end from `b` when there is one. A `b` left without its
+     * `a` (one half deleted in Firewall › Rules) still reads, as a window of its own, so it can
+     * be seen and edited away.
+     */
+    fun schedules(uci: Map<String, String>): Map<String, ClientSchedule> {
+        val found = uci.entries
+            .filter { it.key.startsWith("firewall.${Schedules.PREFIX}") && it.key.count { c -> c == '.' } == 1 && it.value == "rule" }
+            .mapNotNull { (key, _) ->
+                val section = key.removePrefix("firewall.")
+                val (mac, n, part) = Schedules.parseSection(section) ?: return@mapNotNull null
+                fun opt(name: String) = uci["firewall.$section.$name"]
+                val srcMac = opt("src_mac")?.trim()?.lowercase()
+                if (srcMac != null && srcMac != mac) return@mapNotNull null
+                val days = uciList(opt("weekdays").orEmpty())
+                    .flatMap { it.split(' ', '\t') }
+                    .mapNotNull { Schedules.day(it) }
+                    .toSet()
+                    // No weekdays is every day to fw4.
+                    .ifEmpty { Schedules.DAYS.toSet() }
+                Triple(
+                    mac,
+                    opt("name").orEmpty(),
+                    RouterSchedRule(
+                        section = section,
+                        n = n,
+                        part = part,
+                        days = days,
+                        start = opt("start_time").orEmpty().trim(),
+                        stop = opt("stop_time").orEmpty().trim(),
+                        enabled = opt("enabled")?.let { it.trim().lowercase() in NtpState.UCI_TRUE } ?: true,
+                    ),
+                )
+            }
+        return found.groupBy { it.first }.mapValues { (mac, entries) ->
+            val windows = entries.groupBy { it.third.n }.map { (n, parts) ->
+                val a = parts.firstOrNull { it.third.part == 'a' }
+                val b = parts.firstOrNull { it.third.part == 'b' }
+                val base = a ?: b!!
+                val r = base.third
+                val token = Schedules.token(mac, n, r.part)
+                val label = when {
+                    base.second == token -> ""
+                    base.second.startsWith("$token ") -> Schedules.cleanLabel(base.second.removePrefix("$token "))
+                    // Renamed elsewhere: the whole name is the label.
+                    else -> Schedules.cleanLabel(base.second)
+                }
+                val evening = Schedules.seconds(Schedules.EVENING_END)
+                val to = when {
+                    a != null && b != null -> Schedules.hm(b.third.stop) ?: Schedules.MIDNIGHT
+                    r.stop.isEmpty() || Schedules.seconds(r.stop) == evening -> Schedules.MIDNIGHT
+                    else -> Schedules.hm(r.stop) ?: Schedules.MIDNIGHT
+                }
+                SchedWindow(n, label, r.days, Schedules.hm(r.start) ?: Schedules.MIDNIGHT, to, r.enabled)
+            }.sortedBy { it.n }
+            ClientSchedule(mac, windows, entries.map { it.third }.sortedBy { it.section })
+        }
+    }
+
+    private val LIVE_SCHED = Regex("""comment "!fw4: (wrtpulse-sched-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})-(\d{1,3})([ab]))(?: [^"]*)?"""")
+    private val LIVE_HOUR = Regex("""meta hour "(\d{1,2}:\d{2}(?::\d{2})?)"-"(\d{1,2}:\d{2}(?::\d{2})?)"""")
+    private val LIVE_DAY = Regex("""meta day (?:!= )?(\{[^}]*\}|"[A-Za-z]+")""")
+    private val LIVE_SADDR = Regex("""ether saddr ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b""")
+
+    /**
+     * `nft list table inet fw4` lines → the schedule rules loaded, by token. nft prints an hour
+     * without its seconds when they are 0 (`"21:00"-"23:59:59"`), in the zone it lists in, and a
+     * day set in its own order (`{ "Sunday", "Saturday" }`), so both are read as values. The
+     * hours and days are read from ahead of the comment, which holds the label.
+     */
+    fun liveSchedules(text: String): Map<String, LiveSchedRule> = text.lineSequence().mapNotNull { line ->
+        val t = LIVE_SCHED.find(line) ?: return@mapNotNull null
+        val body = line.substring(0, t.range.first)
+        val hour = LIVE_HOUR.find(body)
+        val days = LIVE_DAY.find(body)?.groupValues?.get(1)?.let { set ->
+            Regex("\"([A-Za-z]+)\"").findAll(set).mapNotNull { Schedules.day(it.groupValues[1]) }.toSet()
+        }
+        LiveSchedRule(
+            token = t.groupValues[1],
+            mac = t.groupValues[2],
+            saddr = LIVE_SADDR.find(body)?.groupValues?.get(1),
+            fromSec = hour?.groupValues?.get(1)?.let { Schedules.seconds(it) },
+            toSec = hour?.groupValues?.get(2)?.let { Schedules.seconds(it) },
+            days = days,
+        )
+    }.associateBy { it.token }
+
     /** [Commands.TIME_STATE]'s NTP sections → [NtpState]. */
     fun ntpState(s: Map<String, String>): NtpState {
         val init = s["ntpinit"].orEmpty().lines().map { it.trim() }
