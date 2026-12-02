@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.ops
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /** `ubus call system board`. */
 data class BoardInfo(
@@ -3595,6 +3596,144 @@ object Parsers {
             running = (kv["pid"]?.toIntOrNull() ?: 0) > 0,
             address = kv["http"]?.takeIf { it.isNotEmpty() && it.length <= 64 },
         )
+    }
+
+    // -----------------------------------------------------------------------
+    // Smart queue (Internet & WAN › Smart queue)
+    // -----------------------------------------------------------------------
+
+    /** [Commands.SQM_STATE] → the page's whole state, and the hub row's. */
+    fun sqmState(output: String): SqmState {
+        val s = sections(output)
+        val dump = s["dump"].orEmpty().ifBlank { "{}" }
+        val fw = uciShow(s["fw"].orEmpty())
+        val zones = firewallZones(fw)
+        val defaults = firewallConfig(fw).defaults
+        return SqmState(
+            installed = s["sqm"].orEmpty().trim() == "present",
+            bootEnabled = s["boot"].orEmpty().trim() == "enabled",
+            hotplug = s["hotplug"].orEmpty().trim() == "present",
+            queues = sqmQueues(uciShow(s["uci"].orEmpty())),
+            uncommitted = s["changes"].orEmpty().lines().count { it.isNotBlank() },
+            running = s["running"].orEmpty().lines().map { it.trim() }.filter { Sqm.safeDevice(it) }.toSet(),
+            uplinks = upstreams(dump),
+            links = wanLinks(dump),
+            wanZone = zones.filter { it.name == "wan" }.flatMap { it.networks }.toSet(),
+            // fw4's live flow table when there is nft; uci's defaults on fw3, where the hardware flag
+            // too counts only alongside flow_offloading.
+            hwOffload = when (s["offload"].orEmpty().trim()) {
+                "hw" -> true
+                "none" -> false
+                else -> defaults.flowOffloading && defaults.flowOffloadingHw
+            },
+            tc = sqmTc(s["tc"].orEmpty()),
+            cpus = s["cpus"].orEmpty().trim().toIntOrNull()?.takeIf { it > 0 },
+        )
+    }
+
+    /** `uci show sqm` lines → its `queue` sections, in the order uci keeps them. */
+    fun sqmQueues(uci: Map<String, String>): List<SqmQueue> =
+        uci.mapNotNull { (key, value) ->
+            if (value != "queue" || !key.startsWith("sqm.") || key.count { it == '.' } != 1) return@mapNotNull null
+            val section = key.removePrefix("sqm.")
+            fun opt(option: String): String? = uci["sqm.$section.$option"]
+            SqmQueue(
+                section = section,
+                enabled = opt("enabled"),
+                device = opt("interface"),
+                download = opt("download"),
+                upload = opt("upload"),
+                qdisc = opt("qdisc"),
+                script = opt("script"),
+            )
+        }
+
+    private const val SQM_DEV_MARK = "wrtpulse-dev "
+    private const val SQM_IFB_MARK = "wrtpulse-ifb "
+
+    /**
+     * The `tc` section of [Commands.SQM_STATE]: per device sqm names, a `wrtpulse-dev <device>
+     * present|missing` line, then `tc -s qdisc show` and any HTB class lines for the device, then
+     * `wrtpulse-ifb <ifb>` and the same for the ifb. tc's own lines never start with those words.
+     */
+    fun sqmTc(text: String): Map<String, SqmTc> {
+        val out = linkedMapOf<String, SqmTc>()
+        var device: String? = null
+        var present = false
+        var ifb: String? = null
+        val devLines = mutableListOf<String>()
+        val ifbLines = mutableListOf<String>()
+        fun flush() {
+            val d = device ?: return
+            val dev = tcShaper(devLines)
+            val inb = tcShaper(ifbLines)
+            out[d] = SqmTc(
+                device = d,
+                present = present,
+                rootKind = dev.first,
+                shaperBits = dev.second,
+                ingress = devLines.any { it.trim().startsWith("qdisc ingress ffff:") },
+                ifb = ifb,
+                ifbRootKind = inb.first,
+                ifbShaperBits = inb.second,
+            )
+        }
+        text.lines().forEach { line ->
+            when {
+                line.startsWith(SQM_DEV_MARK) -> {
+                    flush()
+                    val f = line.removePrefix(SQM_DEV_MARK).trim().split(Regex("\\s+"))
+                    device = f.firstOrNull()?.takeIf { Sqm.safeDevice(it) }
+                    present = f.getOrNull(1) == "present"
+                    ifb = null
+                    devLines.clear()
+                    ifbLines.clear()
+                }
+                line.startsWith(SQM_IFB_MARK) -> ifb = line.removePrefix(SQM_IFB_MARK).trim().takeIf { Sqm.safeDevice(it) }
+                device == null -> Unit
+                ifb == null -> devLines += line
+                else -> ifbLines += line
+            }
+        }
+        flush()
+        return out
+    }
+
+    /**
+     * One device's tc lines → its root qdisc's kind, and its shaper's rate in bit/s: cake's
+     * `bandwidth` (at the root, or under a cake_mq root), else HTB class 1:1's `rate`, which is
+     * where simple.qos and simplest.qos put the line's rate.
+     */
+    fun tcShaper(lines: List<String>): Pair<String?, Long?> {
+        val qdiscs = lines.map { it.trim() }.filter { it.startsWith("qdisc ") }.map { it.split(Regex("\\s+")) }
+        val root = qdiscs.firstOrNull { "root" in it }?.getOrNull(1)
+        val cake = qdiscs.filter { it.getOrNull(1) == "cake" }
+            .firstNotNullOfOrNull { f -> f.indexOf("bandwidth").takeIf { it >= 0 }?.let { tcRateBits(f.getOrNull(it + 1).orEmpty()) } }
+        val htb = lines.map { it.trim().split(Regex("\\s+")) }
+            .firstOrNull { it.getOrNull(0) == "class" && it.getOrNull(1) == "htb" && it.getOrNull(2) == "1:1" }
+            ?.let { f -> f.indexOf("rate").takeIf { it >= 0 }?.let { tcRateBits(f.getOrNull(it + 1).orEmpty()) } }
+        return root to (cake ?: htb)
+    }
+
+    private val TC_RATE = Regex("^([0-9]+(?:\\.[0-9]+)?)([KMGT]?)(i?)bit$")
+
+    /**
+     * A rate as tc prints it → bit/s. tc divides by 1000 only while the result stays whole (or is
+     * past a million), so 85000 kbit/s prints as `85Mbit` and 84800 as `84800Kbit`. `unlimited`,
+     * or anything else, is null.
+     */
+    fun tcRateBits(text: String): Long? {
+        val m = TC_RATE.matchEntire(text.trim()) ?: return null
+        val base = if (m.groupValues[3] == "i") 1024.0 else 1000.0
+        val scale = when (m.groupValues[2]) {
+            "" -> 1.0
+            "K" -> base
+            "M" -> base * base
+            "G" -> base * base * base
+            else -> base * base * base * base
+        }
+        val bits = m.groupValues[1].toDoubleOrNull()?.times(scale) ?: return null
+        return bits.roundToLong()
     }
 }
 

@@ -2063,6 +2063,7 @@ fun WifiSection(
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
     upnp: com.vivekkaushik.wrtpulse.data.UpnpStore? = null,
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
+    sqm: com.vivekkaushik.wrtpulse.data.SqmStore? = null,
     live: com.vivekkaushik.wrtpulse.data.Telemetry?,
     liveLatencyMs: Int?,
     routerName: String,
@@ -2259,6 +2260,7 @@ fun WifiSection(
             onBack = { pop() },
             // The WAN editor pages take the whole screen; the hub does not.
             onFullScreen = onFullScreen,
+            sqm = sqm,
         )
         is WifiRoute.Lan -> LanScreen(
             store = lan,
