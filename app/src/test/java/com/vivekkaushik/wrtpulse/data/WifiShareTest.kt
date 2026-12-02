@@ -1,0 +1,245 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.HostKey
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshClient
+import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.WifiNetwork
+import com.vivekkaushik.wrtpulse.ops.WifiQrPlan
+import com.vivekkaushik.wrtpulse.ops.WifiRadio
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A router that answers every command with the same `uci show` sections and records what it
+ * was asked, so a test can say nothing was written.
+ */
+private class UciRouter(private val wireless: String, private val network: String = "", private val firewall: String = "") :
+    SshClient {
+    val commands = mutableListOf<String>()
+
+    override suspend fun probeHostKey(target: SshTarget): HostKey = error("unused")
+
+    override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
+        val t = target
+        return object : SshConnection {
+            override val target: SshTarget = t
+            override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
+            override val isConnected = true
+
+            override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+                commands += command
+                val m = Commands.SECTION
+                return ExecResult("$m wireless\n$wireless\n$m network\n$network\n$m firewall\n$firewall\n", "", 0)
+            }
+
+            override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long): ExecResult {
+                commands += command
+                return ExecResult("", "", 0)
+            }
+
+            override suspend fun ping(): Long = 1
+            override fun stream(command: String): Flow<String> = emptyFlow()
+            override suspend fun openShell(cols: Int, rows: Int): SshShell = error("unused")
+            override fun close() {}
+        }
+    }
+}
+
+class WifiShareTest {
+
+    private val unusedClient = object : SshClient {
+        override suspend fun probeHostKey(target: SshTarget) = error("unused")
+        override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection =
+            error("unused")
+    }
+
+    private fun session(client: SshClient) = RouterSession(SshTarget("t"), client, { SshAuth.PrivateKey(byteArrayOf(1)) })
+
+    private val radio0 = WifiRadio("radio0", "2.4G", "6", "HE20", disabled = false)
+    private val radio1 = WifiRadio("radio1", "5G", "36", "HE80", disabled = false)
+
+    private fun ap(
+        section: String,
+        device: String,
+        ssid: String = "Casa",
+        encryption: String = "psk2",
+        key: String = "password1",
+        disabled: Boolean = false,
+        hidden: Boolean = false,
+        mode: String = "ap",
+    ) = WifiNetwork(section, device, ssid, encryption, key, disabled, mode = mode, hidden = hidden)
+
+    private fun wifi(radios: List<WifiRadio>, vararg nets: WifiNetwork) =
+        WifiStore(session(unusedClient)).apply {
+            this.radios.addAll(radios)
+            networks.addAll(nets)
+        }
+
+    @Test
+    fun `one SSID on two radios is one code, on both bands`() {
+        val s = wifi(listOf(radio0, radio1), ap("casa_5", "radio1"), ap("casa_2", "radio0"), ap("other", "radio0", ssid = "Other"))
+        val share = s.share("casa_2")!!
+        assertEquals("WIFI:T:WPA;S:Casa;P:password1;;", share.code!!.payload)
+        assertEquals(listOf("5G", "2.4G"), share.bands)
+        assertTrue(share.onAir)
+        assertFalse(share.pendingChanges)
+    }
+
+    @Test
+    fun `the same name with another password, security or hidden flag is another network`() {
+        val s = wifi(
+            listOf(radio0, radio1),
+            ap("a", "radio0"),
+            ap("b", "radio1", key = "different1"),
+            ap("c", "radio1", encryption = "sae"),
+            ap("d", "radio1", hidden = true),
+        )
+        assertEquals(listOf("2.4G"), s.share("a")!!.bands)
+    }
+
+    @Test
+    fun `on the air needs the AP and its radio both switched on, as the router has them saved`() {
+        val off = radio1.copy(disabled = true)
+        assertFalse(wifi(listOf(radio0, off), ap("a", "radio1")).share("a")!!.onAir)
+        assertFalse(wifi(listOf(radio0, radio1), ap("a", "radio1", disabled = true)).share("a")!!.onAir)
+        // One live copy is enough: phones find it on that band.
+        assertTrue(wifi(listOf(radio0, off), ap("a", "radio1"), ap("b", "radio0")).share("a")!!.onAir)
+        // A radio switched off but not yet applied is still on the air.
+        val staged = wifi(listOf(radio0, radio1), ap("a", "radio1"))
+        staged.stage("radio1", "disabled", "0", "1")
+        assertTrue(staged.share("a")!!.onAir)
+    }
+
+    @Test
+    fun `staged edits are flagged, and the code stays the network the router runs`() {
+        val s = wifi(listOf(radio0, radio1), ap("a", "radio0"), ap("b", "radio1"))
+        s.stage("b", "key", "password1", "newpassword9")
+        val share = s.share("a")!!
+        assertTrue(share.pendingChanges)
+        assertEquals("password1", share.code!!.key)
+
+        val deleting = wifi(listOf(radio0), ap("a", "radio0"))
+        deleting.stageDelete("a")
+        assertTrue(deleting.share("a")!!.pendingChanges)
+    }
+
+    @Test
+    fun `only a saved access point has anything to share`() {
+        val s = wifi(
+            listOf(radio0, radio1),
+            ap("up", "radio0", ssid = "Upstream", mode = "sta"),
+            ap("mesh0", "radio1", ssid = "", mode = "mesh"),
+        )
+        assertNull(s.share("up"))
+        assertNull(s.share("mesh0"))
+        assertNull(s.share("nope"))
+        assertFalse(s.canShare("up"))
+        s.addDraft(listOf("radio0"), "ap", "Drafted", "psk2", "password1")
+        assertNull(s.share(s.drafts.single().sections.getValue("radio0")))
+    }
+
+    @Test
+    fun `an OWE or enterprise AP gets the reason instead of Share`() {
+        val s = wifi(listOf(radio0), ap("owe", "radio0", encryption = "owe", key = ""), ap("eap", "radio0", ssid = "Work", encryption = "wpa2"))
+        assertTrue((s.share("owe")!!.plan as WifiQrPlan.NoCode).reason.contains("OWE"))
+        assertTrue((s.share("eap")!!.plan as WifiQrPlan.NoCode).reason.contains("Enterprise"))
+        assertFalse(s.canShare("owe"))
+        assertFalse(s.canShare("eap"))
+    }
+
+    @Test
+    fun `the guest network shares its first AP's code, real security and bands, reading only`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.radio1=wifi-device
+            wireless.radio1.band='5g'
+            wireless.wrtpulse_guest_radio1=wifi-iface
+            wireless.wrtpulse_guest_radio1.device='radio1'
+            wireless.wrtpulse_guest_radio1.mode='ap'
+            wireless.wrtpulse_guest_radio1.ssid='Casa-Guest'
+            wireless.wrtpulse_guest_radio1.network='wrtpulse_guest'
+            wireless.wrtpulse_guest_radio1.encryption='sae'
+            wireless.wrtpulse_guest_radio1.key='guest;pass'
+            wireless.wrtpulse_guest_radio1.hidden='1'
+            wireless.wrtpulse_guest_radio0=wifi-iface
+            wireless.wrtpulse_guest_radio0.device='radio0'
+            wireless.wrtpulse_guest_radio0.mode='ap'
+            wireless.wrtpulse_guest_radio0.ssid='Casa-Guest'
+            wireless.wrtpulse_guest_radio0.network='wrtpulse_guest'
+            wireless.wrtpulse_guest_radio0.encryption='sae'
+            wireless.wrtpulse_guest_radio0.key='guest;pass'
+            wireless.wrtpulse_guest_radio0.hidden='1'
+        """.trimIndent()
+        val router = UciRouter(wireless)
+        val store = GuestStore(session(router))
+        assertNull(store.share())
+        store.load()
+        val share = store.share()!!
+        assertEquals("WIFI:T:WPA;R:1;S:Casa-Guest;H:true;P:guest\\;pass;;", share.code!!.payload)
+        assertEquals("WPA3", share.code!!.label)
+        assertEquals(listOf("5G", "2.4G"), share.bands)
+        assertTrue(share.onAir)
+        assertTrue(router.commands.isNotEmpty())
+        assertTrue(router.commands.none { "batch" in it || "commit" in it || "uci set" in it })
+    }
+
+    @Test
+    fun `an IoT network that is switched off shares, and says it is off`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.wrtpulse_iot=wifi-iface
+            wireless.wrtpulse_iot.device='radio0'
+            wireless.wrtpulse_iot.mode='ap'
+            wireless.wrtpulse_iot.ssid='Casa-IoT'
+            wireless.wrtpulse_iot.network='wrtpulse_iot'
+            wireless.wrtpulse_iot.encryption='psk2'
+            wireless.wrtpulse_iot.key='bulbs-and-plugs'
+            wireless.wrtpulse_iot.disabled='1'
+        """.trimIndent()
+        val store = GuestStore(session(UciRouter(wireless)), NetworkKind.IOT)
+        store.load()
+        val share = store.share()!!
+        assertEquals("WIFI:T:WPA;S:Casa-IoT;P:bulbs-and-plugs;;", share.code!!.payload)
+        assertFalse(share.onAir)
+        assertEquals(listOf("2.4G"), share.bands)
+    }
+
+    @Test
+    fun `a guest network made in LuCI keeps its own security, so OWE gets the reason and no code`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.@wifi-iface[0]=wifi-iface
+            wireless.@wifi-iface[0].device='radio0'
+            wireless.@wifi-iface[0].mode='ap'
+            wireless.@wifi-iface[0].ssid='Visitors'
+            wireless.@wifi-iface[0].network='guest'
+            wireless.@wifi-iface[0].encryption='owe'
+        """.trimIndent()
+        val firewall = """
+            firewall.@zone[0]=zone
+            firewall.@zone[0].name='guest'
+            firewall.@zone[0].network='guest'
+        """.trimIndent()
+        val store = GuestStore(session(UciRouter(wireless, firewall = firewall)))
+        store.load()
+        assertEquals("owe", store.existing!!.ap!!.encryption)
+        val share = store.share()!!
+        assertNull(share.code)
+        assertTrue((share.plan as WifiQrPlan.NoCode).reason.contains("Enhanced Open (OWE)"))
+    }
+}

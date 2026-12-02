@@ -9,7 +9,9 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.IpMath
 import com.vivekkaushik.wrtpulse.ops.MeshOps
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
+import com.vivekkaushik.wrtpulse.ops.WifiShare
 
 /** A guest network the router already has — enough to show it, toggle it, or take it down. */
 data class GuestNetwork(
@@ -27,6 +29,8 @@ data class GuestNetwork(
     val zoneSection: String?,
     val zoneName: String?,
     val address: String?,
+    /** The first AP as uci has it: its encryption, hidden flag and key are what a QR code carries. */
+    val ap: WifiNetwork? = null,
 )
 
 /** A mesh node's copy of the primary's guest or IoT SSID — read-only from here. */
@@ -175,6 +179,22 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         } finally {
             loading = false
         }
+    }
+
+    /**
+     * The network as the share sheet shows it: the code for its first AP, which every AP of it
+     * shares, on the bands it broadcasts on. Null when there is no network to share.
+     */
+    fun share(): WifiShare? {
+        val net = existing ?: return null
+        val plan = net.ap?.let { WifiQr.plan(it) }
+            ?: WifiQr.plan(net.ssid, if (net.open) "none" else "psk2", net.key)
+        return WifiShare(
+            ssid = net.ssid,
+            plan = plan,
+            onAir = net.enabled,
+            bands = net.bands.map { device -> radios.firstOrNull { it.section == device }?.band ?: device },
+        )
     }
 
     /** A sensible starting point for the create sheet, computed from what the router has. */
@@ -495,6 +515,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 zoneSection = zone?.section,
                 zoneName = zone?.name,
                 address = null,
+                ap = first,
             )
         }
     }

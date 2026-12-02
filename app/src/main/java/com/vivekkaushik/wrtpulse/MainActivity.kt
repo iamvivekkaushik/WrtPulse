@@ -107,7 +107,9 @@ import com.vivekkaushik.wrtpulse.ui.screens.WifiSection
 import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import android.graphics.Color as AndroidColor
 
@@ -140,6 +142,13 @@ private fun WrtPulseApp() {
         OnboardingFlow(scope, WrtRuntime.client, WrtRuntime.hostKeys)
     }
     LaunchedEffect(Unit) { flow.gateway = WrtRuntime.defaultGateway(context) }
+    // A shared Wi-Fi QR image carries a password; one left from an earlier run goes now,
+    // not at the next share, which may never come.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            com.vivekkaushik.wrtpulse.ops.WifiQrImages.sweep(context.cacheDir, System.currentTimeMillis())
+        }
+    }
 
     var dest by remember { mutableStateOf(Dest.Boot) }
     // The wireless add/edit steps take the whole screen, tab bar included.

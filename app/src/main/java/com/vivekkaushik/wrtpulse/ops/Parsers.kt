@@ -392,6 +392,11 @@ data class WifiNetwork(
     val mobilityDomain: String = "",
     /** An 802.11s point's mesh id; the SSID field is empty on such a section. */
     val meshId: String = "",
+    /**
+     * `key1`..`key4` by number. Only WEP reads them: its `key` is usually the index of the one
+     * in use, and the QR code has to carry that key rather than the index.
+     */
+    val wepKeys: Map<Int, String> = emptyMap(),
 ) {
     val isClient: Boolean get() = mode == "sta"
     val isMesh: Boolean get() = mode == "mesh"
@@ -1947,6 +1952,8 @@ object Parsers {
                         ieee80211r = opt(section, "ieee80211r") == "1",
                         mobilityDomain = opt(section, "mobility_domain").orEmpty(),
                         meshId = opt(section, "mesh_id").orEmpty(),
+                        wepKeys = (1..4).mapNotNull { i -> opt(section, "key$i")?.takeIf { it.isNotEmpty() }?.let { i to it } }
+                            .toMap(),
                     )
                 }
             }

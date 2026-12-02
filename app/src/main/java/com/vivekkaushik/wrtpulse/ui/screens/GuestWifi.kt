@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import com.vivekkaushik.wrtpulse.ui.HoldButton
 import androidx.compose.foundation.border
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.data.GuestConfig
 import com.vivekkaushik.wrtpulse.data.GuestStore
+import com.vivekkaushik.wrtpulse.ops.WifiQrPlan
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
@@ -61,6 +63,15 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
     if (store == null) return
     val kind = store.kind
     LaunchedEffect(store) { if (!store.loaded) store.load() }
+    // Share swaps this sheet for the QR one, as design 12 draws it over the Dashboard. Back
+    // steps out of it to the network again; Done closes the sheet altogether.
+    var sharing by remember(store) { mutableStateOf(false) }
+    val share = if (sharing) store.share()?.takeIf { it.code != null } else null
+    if (share != null) {
+        BackHandler { sharing = false }
+        WifiShareSheet(share, onDone = onDismiss)
+        return
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -76,7 +87,7 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
         when {
             !store.loaded && store.error == null ->
                 Text("Reading the router…", style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 20.dp))
-            store.existing != null -> ManageGuest(store, onDismiss)
+            store.existing != null -> ManageGuest(store, onDismiss, onShare = { sharing = true })
             // A node carries the primary's copy, or nothing until the primary has one to push.
             store.mirrored != null || node != null -> MirroredGuest(store, node)
             else -> CreateGuest(store, hostname, onDismiss)
@@ -129,7 +140,7 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
                 tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
             )
             Icon(
-                WrtIcons.ShareUp, "generate",
+                WrtIcons.Refresh, "new password",
                 Modifier.size(17.dp).clickable { key = GuestStore.passphrase(); reveal = true },
                 tint = Wrt.TextTertiary,
             )
@@ -244,7 +255,7 @@ private fun MirroredGuest(store: GuestStore, node: NodeOf?) {
 }
 
 @Composable
-private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit) {
+private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: () -> Unit) {
     val scope = rememberCoroutineScope()
     val net = store.existing ?: return
     val kind = store.kind
@@ -290,6 +301,19 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit) {
             )
         }
         if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.Accent), modifier = Modifier.padding(top = 5.dp))
+    }
+
+    when (val plan = store.share()?.plan) {
+        is WifiQrPlan.Code -> {
+            Spacer(Modifier.height(12.dp))
+            ShareQrButton(onShare)
+        }
+        is WifiQrPlan.NoCode -> Text(
+            plan.reason,
+            style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        null -> {}
     }
 
     store.notice?.let { Text(it, style = sans(11f, 400, Wrt.Accent, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
