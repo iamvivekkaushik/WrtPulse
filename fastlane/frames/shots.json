@@ -1,0 +1,52 @@
+{
+  "shots": [
+    {
+      "file": "01_commands.png",
+      "screen": "screens/01_commands.png",
+      "title": "See every command before it runs",
+      "subtitle": "nothing reaches the router until you apply"
+    },
+    {
+      "file": "02_dashboard.png",
+      "screen": "screens/02_dashboard.png",
+      "title": "Nothing to install on the router",
+      "subtitle": "no LuCI, no agent, no cloud: just SSH"
+    },
+    {
+      "file": "03_pause.png",
+      "screen": "screens/03_pause.png",
+      "title": "Pause any device",
+      "subtitle": "until a time you pick, ended by the router itself"
+    },
+    {
+      "file": "04_zones.png",
+      "screen": "screens/04_zones.png",
+      "title": "Keep IoT off your LAN",
+      "subtitle": "allow or block between zones with a tap"
+    },
+    {
+      "file": "05_guest_wifi.png",
+      "screen": "screens/05_guest_wifi.png",
+      "title": "Guest Wi-Fi in one tap",
+      "subtitle": "own subnet, own DHCP, internet only"
+    },
+    {
+      "file": "06_wan_test.png",
+      "screen": "screens/06_wan_test.png",
+      "title": "Test each internet uplink",
+      "subtitle": "pings bound to the interface, not the default route"
+    },
+    {
+      "file": "07_firmware.png",
+      "screen": "screens/07_firmware.png",
+      "title": "Upgrade firmware safely",
+      "subtitle": "backup · check · download · verify · flash"
+    },
+    {
+      "file": "08_flash_confirm.png",
+      "screen": "screens/08_flash_confirm.png",
+      "title": "No surprises when you flash",
+      "subtitle": "every risk named, then a 3-second hold"
+    }
+  ]
+}
