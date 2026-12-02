@@ -263,6 +263,15 @@ object WrtIcons {
         "M4.9 4.9l2.1 2.1", "M17 17l2.1 2.1", "M19.1 4.9L17 7", "M7 17l-2.1 2.1",
     )
     val ArrowRight = stroked("arrowRight", 2f, "M5 12h14", "M13 6l6 6-6 6")
+
+    /** VPN · WireGuard on the Network tab: a key, ring low and to the left. */
+    val Key = stroked(
+        "key", 1.7f,
+        "M8 12 A3.75 3.75 0 1 1 7.99 12 Z",
+        "M10.7 13.1L19.5 4.3",
+        "M15.8 8l2.4 2.4",
+        "M18.3 5.5l1.7 1.7",
+    )
     val Info = stroked("info", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 11v5.5", "M12 7.8v.2")
 
     // Logs
