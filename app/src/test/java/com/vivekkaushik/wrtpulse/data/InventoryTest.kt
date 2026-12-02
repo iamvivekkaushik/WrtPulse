@@ -140,7 +140,7 @@ class InventoryTest {
         assertTrue(block.contains("name='wrtpulse-block-aa:bb:cc:dd:ee:ff'"))
         assertTrue(block.contains("src_mac='aa:bb:cc:dd:ee:ff'"))
         assertTrue(block.contains("target='REJECT'"))
-        assertTrue(block.endsWith("/etc/init.d/firewall reload >/dev/null 2>&1"))
+        assertTrue(block.contains("/etc/init.d/firewall reload >/dev/null 2>&1"))
 
         val unblock = com.vivekkaushik.wrtpulse.ops.Commands.unblockClient("aa:bb:cc:dd:ee:ff")
         assertTrue(unblock.contains("grep \"wrtpulse-block-aa:bb:cc:dd:ee:ff\""))

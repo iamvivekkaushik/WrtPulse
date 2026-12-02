@@ -139,17 +139,46 @@ object Commands {
         "else opkg update >/dev/null 2>&1; opkg install etherwake >/dev/null 2>&1; fi; " +
         "command -v etherwake"
 
-    /** Cuts a client's WAN access with a named REJECT rule; reversed by [unblockClient]. */
+    /**
+     * Drops the open connections of every address `ip neigh` holds for [mac], v4 and v6.
+     * OpenWrt's kernel takes an address written to /proc/net/nf_conntrack and deletes each
+     * connection to or from it. A write with neither `.` nor `:` in it, a bare newline
+     * included, deletes every connection on the router instead, so only a word holding one
+     * of them is ever written; a malformed address that has one is refused with EINVAL.
+     * The loop never runs on empty output, and a kernel without the write support only
+     * makes the echo fail quietly.
+     */
+    internal fun dropConnections(mac: String): String {
+        val m = mac.lowercase()
+        return "for a in \$(ip neigh show 2>/dev/null | awk 'tolower(\$5)==\"$m\" {print \$1}'); do " +
+            "case \"\$a\" in *[.:]*) echo \"\$a\" 2>/dev/null > /proc/net/nf_conntrack || : ;; esac; done"
+    }
+
+    /**
+     * Cuts a client's WAN access with a named REJECT rule; reversed by [unblockClient].
+     *
+     * The source is any zone, not just `lan`: a device on an IoT or guest network enters
+     * from its own zone, and a lan-only rule would load and never match it. Both firewalls
+     * put a `src '*'` rule with a dest zone in the main forward chain ahead of the zone
+     * jumps, and reject only what is headed for wan, so the LAN stays reachable: fw4 jumps
+     * to `reject_to_wan`, fw3 (21.02) to `zone_wan_dest_REJECT`. Rules written before this
+     * with `src='lan'` keep their name, so [unblockClient] still removes them.
+     *
+     * Both firewalls accept established flows before any rule, and flow offloading skips
+     * the rules entirely, so after the reload the device's open connections are dropped
+     * ([dropConnections]); otherwise a stream already running would carry on.
+     */
     fun blockClient(mac: String): String = listOf(
         "uci add firewall rule >/dev/null",
         "uci set firewall.@rule[-1].name='wrtpulse-block-$mac'",
-        "uci set firewall.@rule[-1].src='lan'",
+        "uci set firewall.@rule[-1].src='*'",
         "uci set firewall.@rule[-1].dest='wan'",
         "uci set firewall.@rule[-1].src_mac='$mac'",
         "uci set firewall.@rule[-1].proto='all'",
         "uci set firewall.@rule[-1].target='REJECT'",
         "uci commit firewall",
         "/etc/init.d/firewall reload >/dev/null 2>&1",
+        dropConnections(mac),
     ).joinToString(" && ")
 
     fun unblockClient(mac: String): String =
