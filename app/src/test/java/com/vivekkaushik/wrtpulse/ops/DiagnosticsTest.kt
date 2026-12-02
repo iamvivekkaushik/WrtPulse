@@ -1,0 +1,287 @@
+package com.vivekkaushik.wrtpulse.ops
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class DiagnosticsTest {
+
+    private fun ok(text: String): TargetCheck.Ok {
+        val check = DiagTarget.check(text)
+        if (check !is TargetCheck.Ok) fail("expected $text to pass, got $check")
+        return check as TargetCheck.Ok
+    }
+
+    private fun bad(text: String) {
+        val check = DiagTarget.check(text)
+        assertTrue("expected ${text.take(40)} to be refused, got $check", check is TargetCheck.Bad)
+    }
+
+    // ---------------------------------------------------------------- target validation
+
+    @Test
+    fun `hostnames, IPv4 and IPv6 addresses pass, each as what it is`() {
+        assertEquals(TargetKind.HOSTNAME, ok("openwrt.org").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("kids-tablet").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("openwrt.org.").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("xn--mller-kva.de").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("_sip._udp.example.com").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("host1.lan").kind)
+        assertEquals(TargetKind.IPV4, ok("1.1.1.1").kind)
+        assertEquals(TargetKind.IPV4, ok("192.168.1.60").kind)
+        assertEquals(TargetKind.IPV6, ok("2606:4700:4700::1111").kind)
+        assertEquals(TargetKind.IPV6, ok("::1").kind)
+        assertEquals(TargetKind.IPV6, ok("::").kind)
+        assertEquals(TargetKind.IPV6, ok("fe80::1").kind)
+        assertEquals(TargetKind.IPV6, ok("1:2:3:4:5:6:7:8").kind)
+        assertEquals(TargetKind.IPV6, ok("1:2:3:4:5:6:7::").kind)
+        assertEquals(TargetKind.IPV6, ok("::ffff:192.0.2.1").kind)
+        assertEquals(TargetKind.IPV6, ok("2001:DB8::A").kind)
+    }
+
+    @Test
+    fun `whitespace around a pasted target is trimmed, never passed on`() {
+        assertEquals("1.1.1.1", ok("  1.1.1.1\n").target)
+        assertEquals("openwrt.org", ok("\topenwrt.org ").target)
+    }
+
+    /** Anything the tool could read as an option, the shell as syntax, or that splits into two words. */
+    @Test
+    fun `options, shell syntax and spaces are refused`() {
+        listOf(
+            "-f", "--help", "-c 1000 1.1.1.1", "-w", "-", "--",
+            ";reboot", "1.1.1.1;reboot", "\$(x)", "\$(reboot)", "`id`", "\${IFS}",
+            "a b", "openwrt.org reboot", "a\tb", "a\nb",
+            "a'b", "a\"b", "a|b", "a&b", "a>b", "a<b", "a\\b", "a*", "a?", "~root", "a=b", "a,b", "a/b", "#",
+            "", "   ",
+        ).forEach(::bad)
+    }
+
+    @Test
+    fun `an over-long name or label is refused`() {
+        val label63 = "a".repeat(63)
+        // 63 + 1 + 63 + 1 + 63 + 1 + 61 = 253: the longest name there is.
+        val longest = listOf(label63, label63, label63, "a".repeat(61)).joinToString(".")
+        assertEquals(253, longest.length)
+        ok(longest)
+        ok("$longest.")
+        bad(longest + "a")
+        bad("a".repeat(64) + ".org")
+        bad("x".repeat(10_000))
+    }
+
+    @Test
+    fun `a malformed hostname is refused`() {
+        listOf("-host.example", "host-.example", "a..b", ".a", "müller.de", "例え.jp", "[::1]").forEach(::bad)
+    }
+
+    /** inet_aton would quietly read these as some other address. */
+    @Test
+    fun `a name ending in digits has to be a whole IPv4 address`() {
+        listOf("999.1.1.1", "010.1.1.1", "10.1", "1.2.3", "0x7f.1", "1.1.1.1.1", "256.0.0.1", "foo.123").forEach(::bad)
+    }
+
+    @Test
+    fun `a malformed IPv6 address is refused`() {
+        listOf(
+            "1::2::3", ":::", "12345::", "1:", ":1", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7:8::",
+            "fe80::1%br-lan", "1.2.3.4::", "::1.2.3", "::ffff:1.2.3.4:5", "g::1", "::1/64",
+        ).forEach(::bad)
+    }
+
+    @Test
+    fun `interface names are what Linux allows and nothing that starts an option`() {
+        listOf("br-lan", "pppoe-wan", "eth0.2", "phy0-ap0", "wg0", "6in4-wan6", "lan1").forEach {
+            assertTrue(it, DiagTarget.validDevice(it))
+        }
+        listOf("-I", "a b", "a'b", "", "x".repeat(16), "\$(id)", "br-lan;reboot").forEach {
+            assertFalse(it, DiagTarget.validDevice(it))
+        }
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    @Test
+    fun `each tool's command is bounded and quotes its target`() {
+        assertEquals("ping -c 5 'openwrt.org'", Commands.diagCommand(DiagTool.PING, "openwrt.org", null))
+        assertEquals("ping6 -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagTool.PING6, "2606:4700:4700::1111", null))
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 '1.1.1.1'", Commands.diagCommand(DiagTool.TRACEROUTE, "1.1.1.1", null))
+        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 'openwrt.org'", Commands.diagCommand(DiagTool.TRACEROUTE6, "openwrt.org", null))
+        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagTool.NSLOOKUP, "openwrt.org", null))
+    }
+
+    /** busybox traceroute reads `-I` as "probe with ICMP"; its interface option is `-i`. */
+    @Test
+    fun `the source interface uses each tool's own letter, and nslookup takes none`() {
+        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", Commands.diagCommand(DiagTool.PING, "openwrt.org", "pppoe-wan"))
+        assertEquals("ping6 -c 5 -I 'pppoe-wan' '::1'", Commands.diagCommand(DiagTool.PING6, "::1", "pppoe-wan"))
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'br-lan' '1.1.1.1'", Commands.diagCommand(DiagTool.TRACEROUTE, "1.1.1.1", "br-lan"))
+        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 -i 'br-lan' '::1'", Commands.diagCommand(DiagTool.TRACEROUTE6, "::1", "br-lan"))
+        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagTool.NSLOOKUP, "openwrt.org", "pppoe-wan"))
+        assertEquals("ping -c 5 '1.1.1.1'", Commands.diagCommand(DiagTool.PING, "1.1.1.1", " "))
+    }
+
+    @Test
+    fun `the builder refuses a target or interface the validator would`() {
+        listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300)).forEach { target ->
+            try {
+                Commands.diagCommand(DiagTool.PING, target, null)
+                fail("built a command for $target")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        listOf("-x", "a b", "br-lan;reboot").forEach { device ->
+            try {
+                Commands.diagCommand(DiagTool.PING, "1.1.1.1", device)
+                fail("built a command with interface $device")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+
+    @Test
+    fun `a run prints its PID, then becomes the tool, with stderr joined`() {
+        val cmd = Commands.diagCommand(DiagTool.PING, "openwrt.org", "pppoe-wan")
+        assertEquals(
+            "echo '___wrt___ pid' \$\$; exec ping -c 5 -I 'pppoe-wan' 'openwrt.org' 2>&1",
+            Commands.diagRun(cmd),
+        )
+        // What the screen shows is in the line verbatim.
+        assertTrue(Commands.diagRun(cmd).contains(cmd))
+    }
+
+    @Test
+    fun `stop signals exactly that PID, only while it is still the tool, and looks again`() {
+        assertEquals(
+            "p=4242; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ping ]; }; " +
+                "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
+                "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
+                "if ours; then echo running; else echo gone; fi",
+            Commands.diagStop(4242, DiagTool.PING),
+        )
+        assertTrue(Commands.diagStop(77, DiagTool.TRACEROUTE6).contains("= traceroute6 ]"))
+        listOf(0, 1, -5).forEach { pid ->
+            try {
+                Commands.diagStop(pid, DiagTool.PING)
+                fail("signalled pid $pid")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+
+    @Test
+    fun `the probe asks for every tool, the v6 default route and the interfaces`() {
+        val probe = Commands.DIAG_PROBE
+        assertTrue(probe.contains("for t in ping traceroute nslookup ping6 traceroute6; do command -v \$t"))
+        assertTrue(probe.contains("ip -6 route show default"))
+        assertTrue(probe.contains("ubus call network.interface dump"))
+    }
+
+    // ---------------------------------------------------------------- parsers
+
+    @Test
+    fun `the probe reads tools, IPv6 and interfaces`() {
+        val out = listOf(
+            "___wrt___ tools", "ping", "traceroute", "nslookup", "ping6",
+            "___wrt___ v6", "default from 2a02:8071:b3c::/56 via fe80::1 dev pppoe-wan proto static metric 512",
+            "___wrt___ dump", WAN_DUMP,
+        ).joinToString("\n")
+        val p = Parsers.diagProbe(out)
+        assertEquals(setOf("ping", "traceroute", "nslookup", "ping6"), p.tools)
+        assertTrue(p.ipv6Up)
+        assertEquals(listOf("lan", "wan", "wan6", "wwan"), p.links.map { it.name })
+
+        val noV6 = Parsers.diagProbe("___wrt___ tools\nping\n___wrt___ v6\n___wrt___ dump\n{}")
+        assertFalse(noV6.ipv6Up)
+        assertTrue(noV6.links.isEmpty())
+        assertFalse(Parsers.diagProbe("").ipv6Up)
+    }
+
+    @Test
+    fun `busybox and iputils replies are read, v4 and v6`() {
+        assertEquals(PingReply(0, 18.412, false), Parsers.pingReply("64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms"))
+        assertEquals(
+            PingReply(3, 12.345, false),
+            Parsers.pingReply("64 bytes from 2606:4700:4700::1111: seq=3 ttl=57 time=12.345 ms"),
+        )
+        // iputils counts from 1.
+        assertEquals(PingReply(0, 11.1, false), Parsers.pingReply("64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=11.1 ms"))
+        assertEquals(PingReply(2, 19.104, true), Parsers.pingReply("64 bytes from 1.1.1.1: seq=2 ttl=52 time=19.104 ms (DUP!)"))
+        assertNull(Parsers.pingReply("PING openwrt.org (64.226.122.113): 56 data bytes"))
+        assertNull(Parsers.pingReply("5 packets transmitted, 5 packets received, 0% packet loss"))
+        assertNull(Parsers.pingReply("round-trip min/avg/max = 17.936/18.484/19.104 ms"))
+        assertNull(Parsers.pingReply("ping: bad address 'nope.invalid'"))
+    }
+
+    @Test
+    fun `the summary line is read from busybox and iputils`() {
+        assertEquals(PingSummary(5, 4, 20), Parsers.pingSummary("5 packets transmitted, 4 packets received, 20% packet loss"))
+        assertEquals(PingSummary(5, 5, 0), Parsers.pingSummary("5 packets transmitted, 5 packets received, 2 duplicates, 0% packet loss"))
+        assertEquals(PingSummary(5, 5, 0), Parsers.pingSummary("5 packets transmitted, 5 received, 0% packet loss, time 4005ms"))
+        assertEquals(PingSummary(3, 0, 100), Parsers.pingSummary("3 packets transmitted, 0 packets received, 100% packet loss"))
+        assertNull(Parsers.pingSummary("--- 1.1.1.1 ping statistics ---"))
+    }
+
+    @Test
+    fun `only the run's own PID line is taken as one`() {
+        assertEquals(4242, Parsers.diagPid("___wrt___ pid 4242"))
+        assertEquals(31712, Parsers.diagPid("___wrt___ pid 31712 "))
+        assertNull(Parsers.diagPid("___wrt___ pid 12a"))
+        assertNull(Parsers.diagPid("___wrt___ pid "))
+        assertNull(Parsers.diagPid("___wrt___ pid 1"))
+        assertNull(Parsers.diagPid("___wrt___ pid -1"))
+        assertNull(Parsers.diagPid("___wrt___ pid 99999999999"))
+        assertNull(Parsers.diagPid("pid 4242"))
+        assertNull(Parsers.diagPid("64 bytes from 1.1.1.1: seq=0 ttl=52 time=1 ms"))
+    }
+
+    // ---------------------------------------------------------------- live ping numbers
+
+    @Test
+    fun `min, avg, max and loss fill in as replies land`() {
+        var s = PingStats()
+        assertNull(s.lossPct)
+        assertNull(s.avgMs)
+        s = s.add("PING openwrt.org (64.226.122.113): 56 data bytes")
+        s = s.add("64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms")
+        s = s.add("64 bytes from 64.226.122.113: seq=1 ttl=52 time=17.936 ms")
+        s = s.add("64 bytes from 64.226.122.113: seq=2 ttl=52 time=19.104 ms")
+        assertEquals(3, s.replies)
+        assertEquals(17.936, s.minMs!!, 1e-9)
+        assertEquals(19.104, s.maxMs!!, 1e-9)
+        assertEquals((18.412 + 17.936 + 19.104) / 3, s.avgMs!!, 1e-9)
+        assertEquals(0, s.lossPct)
+    }
+
+    /** busybox prints nothing for a request that timed out; the gap in seq numbers is the loss. */
+    @Test
+    fun `loss so far is counted from gaps, a duplicate is not a reply, and the summary has the last word`() {
+        var s = PingStats()
+        s = s.add("64 bytes from 1.1.1.1: seq=0 ttl=52 time=10.000 ms")
+        s = s.add("64 bytes from 1.1.1.1: seq=0 ttl=52 time=40.000 ms (DUP!)")
+        s = s.add("64 bytes from 1.1.1.1: seq=3 ttl=52 time=20.000 ms")
+        assertEquals(2, s.replies)
+        assertEquals(50, s.lossPct) // 4 sent (0..3), 2 back
+        assertEquals(20.0, s.maxMs!!, 1e-9)
+        s = s.add("")
+        s = s.add("--- 1.1.1.1 ping statistics ---")
+        s = s.add("5 packets transmitted, 2 packets received, 1 duplicates, 60% packet loss")
+        assertEquals(60, s.lossPct)
+        assertEquals(5, s.summary!!.transmitted)
+        assertEquals(2, s.replies)
+    }
+
+    @Test
+    fun `a ping with no reply at all reads as total loss once it says so`() {
+        var s = PingStats()
+        s = s.add("PING 192.0.2.1 (192.0.2.1): 56 data bytes")
+        assertNull(s.lossPct)
+        s = s.add("5 packets transmitted, 0 packets received, 100% packet loss")
+        assertEquals(100, s.lossPct)
+        assertEquals(0, s.replies)
+        assertNull(s.minMs)
+    }
+}

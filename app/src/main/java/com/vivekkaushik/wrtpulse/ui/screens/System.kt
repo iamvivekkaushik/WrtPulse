@@ -70,6 +70,7 @@ fun SystemScreen(
     routerName: String,
     onRouterTap: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
     onOpenPackages: () -> Unit = {},
     onOpenServices: () -> Unit = {},
     onOpenLeds: () -> Unit = {},
@@ -197,6 +198,10 @@ fun SystemScreen(
                             )
                         }
                     },
+                )
+                SystemRow(
+                    WrtIcons.Diagnostics, "Diagnostics", "ping · traceroute · nslookup, from the router",
+                    onClick = if (isLive) onOpenDiagnostics else null,
                 )
                 // Scheduled tasks (cron) is hidden until it does something: a row that only
                 // ever said "Coming soon" is a promise the screen cannot keep yet.

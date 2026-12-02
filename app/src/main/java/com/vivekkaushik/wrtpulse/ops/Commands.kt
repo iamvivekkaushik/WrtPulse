@@ -2141,4 +2141,78 @@ object Commands {
         "sed -i '/wrtpulse-ledwatch/d' $SYSUPGRADE_CONF 2>/dev/null; " +
         (restore + "/etc/init.d/led restart >/dev/null 2>&1" + "echo removed").joinToString("; ")
 
+    // -----------------------------------------------------------------------
+    // Diagnostics — System › Diagnostics
+    // -----------------------------------------------------------------------
+
+    /**
+     * What the screen reads when it opens: which of the tools exist, whether IPv6 routes
+     * anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces a run
+     * can be sent out of.
+     */
+    val DIAG_PROBE = listOf(
+        "echo $SECTION tools" to
+            "for t in ${DiagTool.entries.joinToString(" ") { it.binary }}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+        "echo $SECTION v6" to "ip -6 route show default 2>/dev/null | head -n 3",
+        "echo $SECTION dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
+    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
+
+    /** Five echo requests, as LuCI sends; then busybox waits at most 10 s for the last reply. */
+    const val DIAG_PING_COUNT = 5
+
+    /**
+     * traceroute's bound: [DIAG_TRACE_HOPS] hops (its own default; openwrt.org was 20 away from the
+     * test router's home line), one probe each, [DIAG_TRACE_WAIT] s per probe — at worst a minute.
+     * Numeric (`-n`), because a reverse lookup per hop is up to another five seconds each when
+     * DNS is the thing that is broken.
+     */
+    const val DIAG_TRACE_HOPS = 30
+    const val DIAG_TRACE_WAIT = 2
+
+    /**
+     * The tool's own command line: what the screen shows, and what [diagRun] runs verbatim.
+     * [target] must already have passed [DiagTarget.check]; it is quoted all the same.
+     * [device] null or blank leaves the route to the routing table.
+     */
+    fun diagCommand(tool: DiagTool, target: String, device: String?): String {
+        require(DiagTarget.check(target) is TargetCheck.Ok) { "not a diagnostics target: $target" }
+        val dev = device?.takeIf { it.isNotBlank() && tool.interfaceFlag != null }
+        require(dev == null || DiagTarget.validDevice(dev)) { "not an interface name: $dev" }
+        return buildString {
+            append(tool.binary)
+            when (tool) {
+                DiagTool.PING, DiagTool.PING6 -> append(" -c $DIAG_PING_COUNT")
+                DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> append(" -n -q 1 -w $DIAG_TRACE_WAIT -m $DIAG_TRACE_HOPS")
+                DiagTool.NSLOOKUP -> Unit
+            }
+            if (dev != null) append(" ${tool.interfaceFlag} '${escapeValue(dev)}'")
+            append(" '${escapeValue(target)}'")
+        }
+    }
+
+    /**
+     * Runs a [diagCommand] so that Stop can end it on the router. Cancelling the read is not
+     * enough: it sits blocked until the tool prints its next line — for a silent target that can
+     * be its last — and closing an SSH channel is no signal to the command behind it.
+     *
+     * The shell prints its PID, then `exec`s the tool in its own place — same PID, so the number
+     * printed is the tool's. stderr joins stdout because "bad address" and "Network unreachable"
+     * are the answers people run these for.
+     */
+    fun diagRun(command: String): String = "echo '$SECTION pid' \$\$; exec $command 2>&1"
+
+    /**
+     * Ends a [diagRun] on the router, then looks again and prints `gone` or `running`.
+     *
+     * SIGINT first, as Ctrl-C would: ping prints its summary on it. SIGKILL a second later if
+     * the process is still there. Each step first checks that [pid] is still [tool] — a PID the
+     * kernel has since handed to something else is left alone.
+     */
+    fun diagStop(pid: Int, tool: DiagTool): String {
+        require(pid > 1) { "not a PID to signal: $pid" }
+        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${tool.binary} ]; }; " +
+            "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
+            "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
+            "if ours; then echo running; else echo gone; fi"
+    }
 }

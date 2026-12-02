@@ -3118,4 +3118,72 @@ object Parsers {
         val value = line.substring(idx + 1).trim().removeSurrounding("'")
         key to value
     }.toMap()
+
+    // -----------------------------------------------------------------------
+    // Diagnostics (System › Diagnostics)
+    // -----------------------------------------------------------------------
+
+    /** [Commands.DIAG_PROBE] → which tools the router has, whether IPv6 routes out, its interfaces. */
+    fun diagProbe(output: String): DiagProbe {
+        val s = sections(output)
+        return DiagProbe(
+            tools = s["tools"].orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+            // A default route is what "IPv6 is up" means here: an address alone reaches nothing.
+            ipv6Up = s["v6"].orEmpty().lineSequence().any { it.trim().startsWith("default") },
+            links = wanLinks(s["dump"].orEmpty().ifBlank { "{}" }),
+        )
+    }
+
+    private val PING_SEQ = Regex("""\b(icmp_)?seq=(\d+)""")
+    private val PING_TIME = Regex("""\btime[=<]([0-9]+(?:\.[0-9]+)?) ?ms""")
+
+    /**
+     * One echo reply: `64 bytes from 1.1.1.1: seq=0 ttl=57 time=12.345 ms` from busybox, or
+     * `... icmp_seq=1 ttl=57 time=12.3 ms` from iputils, which counts from 1 — normalised to 0
+     * here so loss is counted the same way for both.
+     */
+    fun pingReply(line: String): PingReply? {
+        if (!line.contains(" from ")) return null
+        val seq = PING_SEQ.find(line) ?: return null
+        val time = PING_TIME.find(line) ?: return null
+        val base = if (seq.groupValues[1].isNotEmpty()) 1 else 0
+        val n = seq.groupValues[2].toIntOrNull() ?: return null
+        return PingReply(
+            seq = (n - base).coerceAtLeast(0),
+            timeMs = time.groupValues[1].toDoubleOrNull() ?: return null,
+            duplicate = line.contains("DUP!"),
+        )
+    }
+
+    private val PING_COUNTS = Regex("""(\d+) packets transmitted, (\d+) (?:packets )?received""")
+    private val PING_LOSS = Regex("""(\d+)(?:\.\d+)?% packet loss""")
+
+    /** `5 packets transmitted, 4 packets received, 20% packet loss` (iputils drops the second "packets"). */
+    fun pingSummary(line: String): PingSummary? {
+        val counts = PING_COUNTS.find(line) ?: return null
+        val loss = PING_LOSS.find(line) ?: return null
+        return PingSummary(
+            transmitted = counts.groupValues[1].toInt(),
+            received = counts.groupValues[2].toInt(),
+            lossPct = loss.groupValues[1].toInt(),
+        )
+    }
+
+    /** The PID line [Commands.diagRun] prints before the tool starts. Digits only, or nothing. */
+    fun diagPid(line: String): Int? {
+        val prefix = "${Commands.SECTION} pid "
+        if (!line.startsWith(prefix)) return null
+        val digits = line.removePrefix(prefix).trim()
+        if (digits.isEmpty() || digits.length > 9 || digits.any { it !in '0'..'9' }) return null
+        return digits.toInt().takeIf { it > 1 }
+    }
 }
+
+/** What System › Diagnostics reads when it opens. */
+data class DiagProbe(
+    /** Which of the five tools `command -v` found. */
+    val tools: Set<String>,
+    /** The kernel holds an IPv6 default route. */
+    val ipv6Up: Boolean,
+    val links: List<WanLink>,
+)

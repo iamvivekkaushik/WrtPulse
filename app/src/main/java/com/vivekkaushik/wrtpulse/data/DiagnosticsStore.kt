@@ -1,0 +1,331 @@
+package com.vivekkaushik.wrtpulse.data
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagProbe
+import com.vivekkaushik.wrtpulse.ops.DiagTarget
+import com.vivekkaushik.wrtpulse.ops.DiagTool
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.PingStats
+import com.vivekkaushik.wrtpulse.ops.TargetCheck
+import com.vivekkaushik.wrtpulse.ops.WanLink
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+enum class DiagPhase { IDLE, RUNNING, STOPPING, DONE, STOPPED, FAILED }
+
+/** What the router said when a Stop looked for the process again afterwards. */
+enum class StopCheck { GONE, STILL_RUNNING, UNCONFIRMED }
+
+/** One interface a run can be sent out of: its device, the logical interfaces on it, its v4 address. */
+data class DiagSource(val device: String, val names: List<String>, val address: String)
+
+/**
+ * System › Diagnostics: ping, traceroute and nslookup run on the router, their output streamed
+ * back line by line.
+ *
+ * Runs are launched in [scope] — the app's, not the screen's — because Stop has to reach the
+ * router after the screen that asked for it is gone: leaving mid-run stops the run too.
+ */
+class DiagnosticsStore(
+    private val session: RouterSession,
+    private val scope: CoroutineScope,
+    recents: List<String> = emptyList(),
+    /** Where the recent-targets list is kept: on the phone, per router. */
+    private val onRecents: (List<String>) -> Unit = {},
+    private val now: () -> Long = { System.currentTimeMillis() },
+) {
+    var loaded by mutableStateOf(false)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+
+    /** The tools offered. ping6 and traceroute6 only when IPv6 routes out and the router has them. */
+    var tools by mutableStateOf(BASE_TOOLS)
+        private set
+
+    /** IPv6 is up, but these are not on this router's busybox. */
+    var missingV6 by mutableStateOf(emptyList<DiagTool>())
+        private set
+    var sources by mutableStateOf(emptyList<DiagSource>())
+        private set
+
+    var tool by mutableStateOf(DiagTool.PING)
+
+    var target by mutableStateOf("")
+
+    /** The source interface; null leaves it to the routing table. */
+    var device by mutableStateOf<String?>(null)
+
+    var recents by mutableStateOf(recents)
+        private set
+
+    val output = mutableStateListOf<String>()
+    var stats by mutableStateOf(PingStats())
+        private set
+    var phase by mutableStateOf(DiagPhase.IDLE)
+        private set
+
+    /** The tool and command of the current or last run. */
+    var runTool by mutableStateOf<DiagTool?>(null)
+        private set
+    var command by mutableStateOf<String?>(null)
+        private set
+    var pid by mutableStateOf<Int?>(null)
+        private set
+    var stopCommand by mutableStateOf<String?>(null)
+        private set
+    var stopCheck by mutableStateOf<StopCheck?>(null)
+        private set
+
+    /** The app stopped the run because it outlasted [DiagTool.watchdogMs]. */
+    var timedOut by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    /** Why the interface and tool probe failed; runs still work without it. */
+    var loadError by mutableStateOf<String?>(null)
+        private set
+    var startedAt by mutableLongStateOf(0L)
+        private set
+    var endedAt by mutableStateOf<Long?>(null)
+        private set
+
+    val running: Boolean get() = phase == DiagPhase.RUNNING || phase == DiagPhase.STOPPING
+
+    /** The command a Run would start right now, or null while the target is not one. */
+    val preview: String?
+        get() = (DiagTarget.check(target) as? TargetCheck.Ok)?.let { Commands.diagCommand(tool, it.target, device) }
+
+    private var runId = 0
+    private var job: Job? = null
+    private var watchdog: Job? = null
+    private var announced = CompletableDeferred<Int?>()
+
+    suspend fun load() {
+        if (loading) return
+        loading = true
+        try {
+            apply(Parsers.diagProbe(session.exec(Commands.DIAG_PROBE, timeoutMs = 15_000).stdout))
+            loaded = true
+            loadError = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadError = e.message ?: "no answer"
+        } finally {
+            loading = false
+        }
+    }
+
+    internal fun apply(probe: DiagProbe) {
+        tools = BASE_TOOLS + DiagTool.entries.filter { it.v6 && probe.ipv6Up && it.binary in probe.tools }
+        missingV6 = if (probe.ipv6Up) DiagTool.entries.filter { it.v6 && it.binary !in probe.tools } else emptyList()
+        sources = sourcesOf(probe.links)
+        if (tool !in tools) tool = DiagTool.PING
+        if (device != null && sources.none { it.device == device }) device = null
+    }
+
+    fun pick(next: DiagTool) {
+        if (next in tools) tool = next
+    }
+
+    /**
+     * Starts a run against [target]. Returns false, with [error] saying why, when the target is
+     * not a hostname or an address — nothing reaches the router in that case.
+     */
+    fun start(): Boolean {
+        if (running) return false
+        val check = when (val c = DiagTarget.check(target)) {
+            is TargetCheck.Ok -> c
+            is TargetCheck.Bad -> {
+                error = c.reason
+                return false
+            }
+        }
+        val t = tool
+        val cmd = Commands.diagCommand(t, check.target, device)
+        val id = ++runId
+        output.clear()
+        stats = PingStats()
+        pid = null
+        stopCommand = null
+        stopCheck = null
+        timedOut = false
+        error = null
+        runTool = t
+        command = cmd
+        phase = DiagPhase.RUNNING
+        startedAt = now()
+        endedAt = null
+        target = check.target
+        remember(check.target)
+
+        val pidLine = CompletableDeferred<Int?>()
+        announced = pidLine
+        job = scope.launch {
+            var failure: String? = null
+            try {
+                session.streamLines(Commands.diagRun(cmd)).collect { line ->
+                    if (runId != id) return@collect
+                    val p = if (pid == null) Parsers.diagPid(line) else null
+                    if (p != null) {
+                        pid = p
+                        pidLine.complete(p)
+                    } else {
+                        append(line)
+                        if (t.isPing) stats = stats.add(line)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e.message ?: "The connection dropped."
+            } finally {
+                pidLine.complete(null)
+                if (runId == id) {
+                    watchdog?.cancel()
+                    if (phase == DiagPhase.RUNNING) {
+                        if (failure != null) error = failure
+                        phase = if (failure != null) DiagPhase.FAILED else DiagPhase.DONE
+                        endedAt = now()
+                    }
+                }
+            }
+        }
+        watchdog = scope.launch {
+            delay(t.watchdogMs)
+            if (runId == id && phase == DiagPhase.RUNNING) {
+                timedOut = true
+                stop()
+            }
+        }
+        return true
+    }
+
+    /**
+     * Ends the run on the router, not just the reading of it: the PID the run announced is
+     * signalled, then looked for again (see [Commands.diagRun] for why a cancel is not enough).
+     * Called by Stop, by leaving the screen, and by the watchdog.
+     */
+    fun stop() {
+        if (phase != DiagPhase.RUNNING) return
+        phase = DiagPhase.STOPPING
+        val id = runId
+        val t = runTool ?: return
+        val pidLine = announced
+        val reading = job
+        scope.launch {
+            // Stop can come before the PID line has; it is the first thing the run prints.
+            val p = withTimeoutOrNull(PID_WAIT_MS) { pidLine.await() }
+            var check = StopCheck.UNCONFIRMED
+            if (p != null) {
+                val cmd = Commands.diagStop(p, t)
+                if (runId == id) stopCommand = cmd
+                val out = try {
+                    session.exec(cmd, timeoutMs = 15_000).stdout
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                check = when (out?.lineSequence()?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }) {
+                    "gone" -> StopCheck.GONE
+                    "running" -> StopCheck.STILL_RUNNING
+                    else -> StopCheck.UNCONFIRMED
+                }
+            }
+            // With the process gone the stream ends by itself, after the summary ping prints on
+            // SIGINT. This is for one that has not noticed.
+            withTimeoutOrNull(DRAIN_MS) { reading?.join() }
+            reading?.cancel()
+            if (runId == id) {
+                watchdog?.cancel()
+                stopCheck = check
+                phase = DiagPhase.STOPPED
+                endedAt = now()
+            }
+        }
+    }
+
+    /** The run as text, command first — what Copy and Share hand over. */
+    fun transcript(): String = buildString {
+        command?.let { append("$ ").append(it).append('\n') }
+        output.forEach { append(it).append('\n') }
+    }.trimEnd()
+
+    private fun append(line: String) {
+        output.add(line)
+        if (output.size > MAX_LINES) output.removeRange(0, output.size - MAX_LINES)
+    }
+
+    private fun remember(target: String) {
+        val next = RecentTargets.push(recents, target)
+        if (next == recents) return
+        recents = next
+        onRecents(next)
+    }
+
+    companion object {
+        val BASE_TOOLS = listOf(DiagTool.PING, DiagTool.TRACEROUTE, DiagTool.NSLOOKUP)
+
+        /** How long a Stop waits for a PID line that has not arrived yet. */
+        const val PID_WAIT_MS = 5_000L
+
+        /** How long a Stop waits for the stream to end on its own once the process is gone. */
+        const val DRAIN_MS = 3_000L
+
+        const val MAX_LINES = 1_000
+
+        /**
+         * Every interface that is up, one entry per device (`wan` and `wan6` share one), the
+         * ones holding a default route first — those are what a "the internet is down" run is
+         * usually about.
+         */
+        fun sourcesOf(links: List<WanLink>): List<DiagSource> = links
+            .filter { it.up && DiagTarget.validDevice(it.device) }
+            .sortedBy { !it.hasDefaultRoute }
+            .groupBy { it.device }
+            .map { (device, on) ->
+                DiagSource(
+                    device = device,
+                    names = on.map { it.name },
+                    address = on.firstNotNullOfOrNull { it.address.ifEmpty { null } }.orEmpty(),
+                )
+            }
+    }
+}
+
+/**
+ * The targets last run against one router, newest first. Kept on the phone, never sent
+ * anywhere; anything read back that is not a valid target any more is dropped, since these go
+ * onto a command line.
+ */
+object RecentTargets {
+    const val MAX = 6
+
+    fun key(router: String) = "diag_recent:$router"
+
+    fun push(list: List<String>, target: String): List<String> =
+        (listOf(target) + list.filterNot { it.equals(target, ignoreCase = true) }).take(MAX)
+
+    fun decode(raw: String?): List<String> = raw.orEmpty().lineSequence()
+        .map { it.trim() }
+        .filter { DiagTarget.check(it) is TargetCheck.Ok }
+        .distinctBy { it.lowercase() }
+        .take(MAX)
+        .toList()
+
+    fun encode(list: List<String>): String = list.joinToString("\n")
+}

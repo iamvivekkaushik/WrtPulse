@@ -260,6 +260,13 @@ object WrtIcons {
     val Info = stroked("info", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 11v5.5", "M12 7.8v.2")
 
     // Logs
+    /** A target in the cross-hairs: ping, traceroute and lookups aimed at a host. */
+    val Diagnostics = stroked(
+        "diagnostics", 1.6f,
+        "M12 5 A7 7 0 1 1 11.99 5 Z",
+        "M12 9.6 A2.4 2.4 0 1 1 11.99 9.6 Z",
+        "M12 2.5v3", "M12 18.5v3", "M2.5 12h3", "M18.5 12h3",
+    )
     val LiveLogs = stroked(
         "liveLogs", 1.6f,
         "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z",

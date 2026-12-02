@@ -1,0 +1,369 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.HostKey
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshClient
+import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagProbe
+import com.vivekkaushik.wrtpulse.ops.DiagTool
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.WAN_DUMP
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A router that runs diagnostics: each run is a stream the test feeds line by line, and a Stop
+ * ends it the way the real one does — ping prints its summary on SIGINT, then the stream closes.
+ */
+private class DiagRouter(override val target: SshTarget) : SshConnection {
+    val execs = mutableListOf<String>()
+    val streams = mutableListOf<String>()
+    var lines = Channel<String>(Channel.UNLIMITED)
+
+    /** What the stop command's re-read finds: `gone`, or `running` for a process that survived. */
+    var afterStop = "gone"
+
+    /** The stream fails to open, as a dropped link would. */
+    var streamFails = false
+
+    override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
+    override val isConnected = true
+
+    override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+        execs += command
+        if (command.startsWith("p=")) {
+            if (afterStop == "gone") {
+                lines.trySend("--- 1.1.1.1 ping statistics ---")
+                lines.trySend("2 packets transmitted, 2 packets received, 0% packet loss")
+                lines.close()
+            }
+            return ExecResult("$afterStop\n", "", 0)
+        }
+        return ExecResult("", "", 0)
+    }
+
+    override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = ExecResult("", "", 0)
+    override suspend fun ping(): Long = 1
+    override fun stream(command: String): Flow<String> {
+        streams += command
+        if (streamFails) return flow { throw SshException.Disconnected() }
+        return lines.consumeAsFlow()
+    }
+
+    override suspend fun openShell(cols: Int, rows: Int): SshShell = error("unused")
+    override fun close() {}
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DiagnosticsStoreTest {
+
+    private val target = SshTarget("192.168.1.1", identity = "home")
+    private val router = DiagRouter(target)
+    private val session = RouterSession(
+        target,
+        object : SshClient {
+            override suspend fun probeHostKey(target: SshTarget) = router.hostKey
+            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection = router
+        },
+        { SshAuth.Password(CharArray(0)) },
+    )
+    private val saved = mutableListOf<List<String>>()
+
+    /**
+     * The store gets a scope of its own on the test's scheduler, as it gets the app's scope rather
+     * than a screen's: not a child of the test, so a stream left open does not hold the test up.
+     */
+    private fun TestScope.store(recents: List<String> = emptyList()) = DiagnosticsStore(
+        session,
+        CoroutineScope(coroutineContext + Job()),
+        recents,
+        onRecents = { saved += it },
+        now = { testScheduler.currentTime },
+    )
+
+    @Test
+    fun `a target that is not one never reaches the router`() = runTest {
+        val s = store()
+        listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300), "").forEach { bad ->
+            s.target = bad
+            assertNull(s.preview)
+            assertFalse(s.start())
+            assertTrue(s.error != null)
+            assertEquals(DiagPhase.IDLE, s.phase)
+        }
+        runCurrent()
+        assertTrue(router.streams.isEmpty())
+        assertTrue(router.execs.isEmpty())
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun `a run streams its output without the PID line, and ping's numbers fill in`() = runTest {
+        val s = store(recents = listOf("192.168.1.60"))
+        s.target = " openwrt.org "
+        assertEquals("ping -c 5 'openwrt.org'", s.preview)
+        assertTrue(s.start())
+        assertEquals("openwrt.org", s.target)
+        assertEquals(listOf("openwrt.org", "192.168.1.60"), s.recents)
+        assertEquals(listOf(listOf("openwrt.org", "192.168.1.60")), saved)
+        runCurrent()
+        assertEquals(listOf(Commands.diagRun("ping -c 5 'openwrt.org'")), router.streams)
+
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("PING openwrt.org (64.226.122.113): 56 data bytes")
+        router.lines.send("64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms")
+        router.lines.send("64 bytes from 64.226.122.113: seq=1 ttl=52 time=17.936 ms")
+        runCurrent()
+        assertEquals(DiagPhase.RUNNING, s.phase)
+        assertEquals(4242, s.pid)
+        assertEquals(3, s.output.size)
+        assertFalse(s.output.any { it.contains("___wrt___") })
+        assertEquals(2, s.stats.replies)
+
+        router.lines.send("5 packets transmitted, 5 packets received, 0% packet loss")
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertEquals(0, s.stats.lossPct)
+        // A run that ended on its own needs no kill.
+        assertTrue(router.execs.isEmpty())
+        assertEquals(
+            "$ ping -c 5 'openwrt.org'\nPING openwrt.org (64.226.122.113): 56 data bytes\n" +
+                "64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms\n" +
+                "64 bytes from 64.226.122.113: seq=1 ttl=52 time=17.936 ms\n" +
+                "5 packets transmitted, 5 packets received, 0% packet loss",
+            s.transcript(),
+        )
+    }
+
+    @Test
+    fun `stop signals exactly the announced PID on the router and confirms it is gone`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("64 bytes from 1.1.1.1: seq=0 ttl=58 time=2.498 ms")
+        runCurrent()
+
+        s.stop()
+        assertEquals(DiagPhase.STOPPING, s.phase)
+        runCurrent()
+        assertEquals(listOf(Commands.diagStop(4242, DiagTool.PING)), router.execs)
+        assertEquals(Commands.diagStop(4242, DiagTool.PING), s.stopCommand)
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.GONE, s.stopCheck)
+        // What ping printed on SIGINT still arrives.
+        assertEquals(
+            listOf(
+                "64 bytes from 1.1.1.1: seq=0 ttl=58 time=2.498 ms",
+                "--- 1.1.1.1 ping statistics ---",
+                "2 packets transmitted, 2 packets received, 0% packet loss",
+            ),
+            s.output.toList(),
+        )
+        assertEquals(2, s.stats.summary!!.transmitted)
+    }
+
+    @Test
+    fun `stop pressed before the PID line waits for it`() = runTest {
+        val s = store()
+        s.target = "openwrt.org"
+        s.tool = DiagTool.TRACEROUTE
+        s.start()
+        runCurrent()
+        s.stop()
+        runCurrent()
+        assertTrue(router.execs.isEmpty())
+        router.lines.send("___wrt___ pid 31712")
+        runCurrent()
+        assertEquals(listOf(Commands.diagStop(31712, DiagTool.TRACEROUTE)), router.execs)
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+    }
+
+    /** Leaving the screen calls stop on a store that outlives it; the kill runs in the app's scope. */
+    @Test
+    fun `stopping from a scope that outlives the screen still reaches the router`() = runTest {
+        val s = store()
+        s.target = "192.0.2.1"
+        s.tool = DiagTool.TRACEROUTE
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 900")
+        runCurrent()
+        s.stop() // what the screen's onDispose does
+        advanceUntilIdle()
+        assertEquals(listOf(Commands.diagStop(900, DiagTool.TRACEROUTE)), router.execs)
+        assertEquals(StopCheck.GONE, s.stopCheck)
+    }
+
+    @Test
+    fun `a process still there after the kill is said so, not hidden`() = runTest {
+        router.afterStop = "running"
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        runCurrent()
+        s.stop()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.STILL_RUNNING, s.stopCheck)
+    }
+
+    @Test
+    fun `stop with no run going, or after it ended, sends nothing`() = runTest {
+        val s = store()
+        s.stop()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        s.stop()
+        advanceUntilIdle()
+        assertTrue(router.execs.isEmpty())
+    }
+
+    @Test
+    fun `the watchdog stops a run that outlasts its bound`() = runTest {
+        val s = store()
+        s.target = "nope.example"
+        s.tool = DiagTool.NSLOOKUP
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 555")
+        runCurrent()
+        advanceTimeBy(DiagTool.NSLOOKUP.watchdogMs - 1)
+        assertTrue(router.execs.isEmpty())
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(listOf(Commands.diagStop(555, DiagTool.NSLOOKUP)), router.execs)
+        advanceUntilIdle()
+        assertTrue(s.timedOut)
+        assertEquals(DiagPhase.STOPPED, s.phase)
+    }
+
+    @Test
+    fun `a run that cannot start says why`() = runTest {
+        router.streamFails = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost", s.error)
+        // A new run can follow.
+        router.streamFails = false
+        assertTrue(s.start())
+    }
+
+    @Test
+    fun `the source interface goes into ping and traceroute, never nslookup`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe("___wrt___ tools\nping\ntraceroute\nnslookup\n___wrt___ v6\n___wrt___ dump\n$WAN_DUMP"))
+        s.device = "pppoe-wan"
+        s.target = "openwrt.org"
+        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
+        s.tool = DiagTool.TRACEROUTE
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'pppoe-wan' 'openwrt.org'", s.preview)
+        s.tool = DiagTool.NSLOOKUP
+        assertEquals("nslookup 'openwrt.org'", s.preview)
+        s.start()
+        runCurrent()
+        assertEquals(Commands.diagRun("nslookup 'openwrt.org'"), router.streams.single())
+    }
+
+    @Test
+    fun `ping6 and traceroute6 are offered only when IPv6 routes out and the router has them`() = runTest {
+        val s = store()
+        val all = setOf("ping", "traceroute", "nslookup", "ping6", "traceroute6")
+        s.apply(DiagProbe(all, ipv6Up = false, links = emptyList()))
+        assertEquals(DiagnosticsStore.BASE_TOOLS, s.tools)
+        assertTrue(s.missingV6.isEmpty())
+
+        s.apply(DiagProbe(all, ipv6Up = true, links = emptyList()))
+        assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.PING6 + DiagTool.TRACEROUTE6, s.tools)
+
+        s.pick(DiagTool.TRACEROUTE6)
+        assertEquals(DiagTool.TRACEROUTE6, s.tool)
+        s.apply(DiagProbe(setOf("ping", "traceroute", "nslookup", "ping6"), ipv6Up = true, links = emptyList()))
+        assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.PING6, s.tools)
+        assertEquals(listOf(DiagTool.TRACEROUTE6), s.missingV6)
+        // The tool it had picked is gone, so it falls back rather than offering a dead chip.
+        assertEquals(DiagTool.PING, s.tool)
+        s.pick(DiagTool.TRACEROUTE6)
+        assertEquals(DiagTool.PING, s.tool)
+    }
+
+    @Test
+    fun `interfaces are listed once per device, uplinks first, down ones left out`() {
+        val sources = DiagnosticsStore.sourcesOf(Parsers.wanLinks(WAN_DUMP))
+        assertEquals(
+            listOf(
+                DiagSource("pppoe-wan", listOf("wan", "wan6"), "82.44.19.7"),
+                DiagSource("br-lan", listOf("lan"), "192.168.1.1"),
+            ),
+            sources,
+        )
+    }
+
+    @Test
+    fun `an interface that disappears is dropped back to the default route`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe("___wrt___ dump\n$WAN_DUMP"))
+        s.device = "pppoe-wan"
+        s.apply(Parsers.diagProbe("___wrt___ dump\n{}"))
+        assertNull(s.device)
+    }
+
+    @Test
+    fun `recent targets are newest first, without repeats, capped, per router`() {
+        var list = emptyList<String>()
+        listOf("1.1.1.1", "openwrt.org", "kids-tablet", "OpenWrt.org").forEach { list = RecentTargets.push(list, it) }
+        assertEquals(listOf("OpenWrt.org", "kids-tablet", "1.1.1.1"), list)
+        repeat(10) { list = RecentTargets.push(list, "host$it") }
+        assertEquals(RecentTargets.MAX, list.size)
+        assertEquals("host9", list.first())
+
+        assertEquals(list, RecentTargets.decode(RecentTargets.encode(list)))
+        assertTrue(RecentTargets.key("home") != RecentTargets.key("office"))
+    }
+
+    /** They go back onto a command line, so a stored entry gets the same gate as a typed one. */
+    @Test
+    fun `a stored target that is not one any more is dropped on read`() {
+        assertEquals(
+            listOf("1.1.1.1", "openwrt.org"),
+            RecentTargets.decode("1.1.1.1\n-f\n\$(reboot)\nopenwrt.org\na b\n1.1.1.1"),
+        )
+        assertTrue(RecentTargets.decode(null).isEmpty())
+        assertTrue(RecentTargets.decode("").isEmpty())
+    }
+}
