@@ -46,6 +46,18 @@ import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.data.Pause
+import com.vivekkaushik.wrtpulse.data.PauseChoice
+import com.vivekkaushik.wrtpulse.data.PauseState
+import com.vivekkaushik.wrtpulse.data.RouterClock
+import com.vivekkaushik.wrtpulse.ops.Commands
+import java.time.Duration
+import java.time.LocalDateTime
+import kotlin.math.abs
 import com.vivekkaushik.wrtpulse.data.Client
 import com.vivekkaushik.wrtpulse.data.Demo
 import androidx.compose.runtime.LaunchedEffect
@@ -87,100 +99,152 @@ fun ClientsScreen(
 
     val wireless = all.filter { it.bars > 0 }
     val wired = all.filter { it.bars == -1 && !it.offline && !it.blocked }
+    // A block outranks a pause: the device is cut off either way, and Block is the one that
+    // stays, so it is listed where Unblock is.
+    val paused = all.filter { it.paused && !it.blocked }
     val blocked = all.filter { it.blocked }
     val offline = all.filter { it.offline }
     val shown = when (filter) {
         1 -> wireless
         2 -> wired
-        3 -> blocked
-        4 -> offline
+        3 -> paused
+        4 -> blocked
+        5 -> offline
         else -> all
     }
+    // The pause sheet's client and where its result goes. Closing only hides the sheet, so it
+    // keeps its content while it slides away.
+    var pauseFor by remember { mutableStateOf<Pair<Client, (String) -> Unit>?>(null) }
+    var pauseOpen by remember { mutableStateOf(false) }
+    var pauseOpenings by remember { mutableIntStateOf(0) }
     val defaultExpand = shown.firstOrNull { !it.blocked && !it.offline }?.mac
     // The open card is the one the user tapped, or the first online client until they tap
     // one. Either way it is pinned, so a refresh that changes who comes first cannot fold it.
     val expandKey = expandedMac?.takeIf { mac -> shown.any { it.mac == mac } } ?: defaultExpand
     LaunchedEffect(expandKey) { if (expandKey != null) expandedMac = expandKey }
 
-    Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        ConnectionTopBar(
-            routerName = routerName,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onRouterTap = onRouterTap,
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Text("Clients", style = sans(16f, 650))
-            Text("${all.size}", style = mono(11.5f, 500, Wrt.Accent))
-            FlexSpacer()
-            Icon(WrtIcons.Search, "search", Modifier.size(18.dp), tint = Wrt.TextTertiary)
-        }
-        Row(
-            Modifier
-                .horizontalScroll(rememberHScrollState())
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            listOf(
-                "All ${all.size}",
-                "Wireless ${wireless.size}",
-                "Wired ${wired.size}",
-                "Blocked ${blocked.size}",
-                "Offline ${offline.size}",
-            ).forEachIndexed { i, label ->
-                FilterChip(label, selected = i == filter, size = 11.5f, padH = 11.dp, padV = 5.dp, onClick = { filter = i })
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+            ConnectionTopBar(
+                routerName = routerName,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onRouterTap = onRouterTap,
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Text("Clients", style = sans(16f, 650))
+                Text("${all.size}", style = mono(11.5f, 500, Wrt.Accent))
+                FlexSpacer()
+                Icon(WrtIcons.Search, "search", Modifier.size(18.dp), tint = Wrt.TextTertiary)
             }
-        }
-        var nlbwDialogOpen by remember { mutableStateOf(false) }
-        if (nlbwDialogOpen && live != null) {
-            PackageInstallDialog(
-                title = "Install nlbwmon?",
-                blurb = "Adds a small bandwidth accounting service to the router.",
-                plan = live::planNlbwInstall,
-                install = live::installNlbw,
-                onDismiss = { nlbwDialogOpen = false },
-            )
-        }
-        if (live != null && live.nlbwPresent == false) {
-            NlbwOfferBanner(onSetUp = { nlbwDialogOpen = true })
-        } else if (hasUsage) {
-            UsageSummaryStrip(
-                clients = all,
-                sortedByUsage = byUsage,
-                onToggleSort = { byUsage = !byUsage; held = emptyList() },
-            )
-        }
-        PullToRefresh(
-            Modifier.weight(1f),
-            enabled = live != null,
-            onRefresh = { live?.tickOnce(); held = emptyList() },
-        ) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                shown.forEach { client ->
-                    // Keyed by MAC so a card's state, an open dialog included, follows its
-                    // client if a row does move — a device joining or leaving above it.
-                    key(client.mac) {
-                        val expandable = live != null || (!client.blocked && !client.offline)
-                        if (client.mac == expandKey && expandable) {
-                            ExpandedClientCard(client, ticker, live, onRename)
-                        } else {
-                            ClientRow(client, onClick = { if (expandable) expandedMac = client.mac })
+            Row(
+                Modifier
+                    .horizontalScroll(rememberHScrollState())
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(
+                    "All ${all.size}",
+                    "Wireless ${wireless.size}",
+                    "Wired ${wired.size}",
+                    "Paused ${paused.size}",
+                    "Blocked ${blocked.size}",
+                    "Offline ${offline.size}",
+                ).forEachIndexed { i, label ->
+                    FilterChip(label, selected = i == filter, size = 11.5f, padH = 11.dp, padV = 5.dp, onClick = { filter = i })
+                }
+            }
+            var nlbwDialogOpen by remember { mutableStateOf(false) }
+            if (nlbwDialogOpen && live != null) {
+                PackageInstallDialog(
+                    title = "Install nlbwmon?",
+                    blurb = "Adds a small bandwidth accounting service to the router.",
+                    plan = live::planNlbwInstall,
+                    install = live::installNlbw,
+                    onDismiss = { nlbwDialogOpen = false },
+                )
+            }
+            if (live != null && live.nlbwPresent == false) {
+                NlbwOfferBanner(onSetUp = { nlbwDialogOpen = true })
+            } else if (hasUsage) {
+                UsageSummaryStrip(
+                    clients = all,
+                    sortedByUsage = byUsage,
+                    onToggleSort = { byUsage = !byUsage; held = emptyList() },
+                )
+            }
+            PullToRefresh(
+                Modifier.weight(1f),
+                enabled = live != null,
+                onRefresh = { live?.tickOnce(); held = emptyList() },
+            ) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    shown.forEach { client ->
+                        // Keyed by MAC so a card's state, an open dialog included, follows its
+                        // client if a row does move — a device joining or leaving above it.
+                        key(client.mac) {
+                            val expandable = live != null || (!client.blocked && !client.offline)
+                            if (client.mac == expandKey && expandable) {
+                                ExpandedClientCard(
+                                    client, ticker, live, onRename,
+                                    onPause = { c, report -> pauseFor = c to report; pauseOpenings++; pauseOpen = true },
+                                )
+                            } else {
+                                ClientRow(client, onClick = { if (expandable) expandedMac = client.mac })
+                            }
                         }
                     }
+                    if (live != null && shown.isEmpty()) {
+                        Text(
+                            if (live.stale) "Waiting for the router…" else "Nothing here",
+                            style = mono(11f, 500, Wrt.TextDim),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                        )
+                    }
+                    if (filter == 3 && shown.isNotEmpty()) PausesEndOnTheirOwnNote()
+                    Spacer(Modifier.height(12.dp))
                 }
-                if (live != null && shown.isEmpty()) {
-                    Text(
-                        if (live.stale) "Waiting for the router…" else "Nothing here",
-                        style = mono(11f, 500, Wrt.TextDim),
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
+        SheetHost(visible = pauseOpen, onDismiss = { pauseOpen = false }) {
+            val target = pauseFor
+            if (target != null && live != null) {
+                // Each opening starts from its own clock read; closing keeps the content as it is.
+                key(pauseOpenings) {
+                    PauseSheet(
+                        client = target.first,
+                        live = live,
+                        active = pauseOpen,
+                        onDone = { msg -> target.second(msg); pauseOpen = false },
+                        onCancel = { pauseOpen = false },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Under the Paused filter: why nothing on this phone has to stay on for a pause to end. */
+@Composable
+private fun PausesEndOnTheirOwnNote() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp)
+            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Accent)
+        Text(
+            "Each pause ends on the router at its own time, with or without this phone. " +
+                "An expired rule is cleared the next time the app connects.",
+            style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
+        )
     }
 }
 
@@ -418,6 +482,7 @@ private fun ExpandedClientCard(
     ticker: LiveTicker,
     live: Inventory?,
     onRename: (mac: String, name: String) -> Unit,
+    onPause: (Client, report: (String) -> Unit) -> Unit = { _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     var actionMsg by remember(client.mac) { mutableStateOf<String?>(null) }
@@ -425,6 +490,8 @@ private fun ExpandedClientCard(
     var renameOpen by remember(client.mac) { mutableStateOf(false) }
     var reserveOpen by remember(client.mac) { mutableStateOf(false) }
     var wolSetupOpen by remember(client.mac) { mutableStateOf(false) }
+    // A block outranks a pause: the card offers Unblock, not Resume.
+    val pause = client.pause?.takeIf { !client.blocked }
 
     fun runAction(block: suspend () -> String) {
         if (live == null || actionBusy) return
@@ -479,7 +546,7 @@ private fun ExpandedClientCard(
         Modifier
             .padding(horizontal = 10.dp)
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+            .border(1.dp, (if (pause != null) Wrt.Amber else Wrt.Accent).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .background(Wrt.BgCard, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
@@ -499,6 +566,9 @@ private fun ExpandedClientCard(
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
+            if (pause != null) {
+                MonoTag("PAUSED", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+            }
             if (client.staticIp != null) {
                 MonoTag("STATIC", color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
             }
@@ -514,7 +584,9 @@ private fun ExpandedClientCard(
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
-        Row(
+        if (pause != null) {
+            PausedPanel(client, pause)
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 11.dp)
@@ -592,16 +664,44 @@ private fun ExpandedClientCard(
                 }
             }
         }
+        // Access first (whether the device gets out at all), then what is done to the device.
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            if (client.blocked) {
-                ClientAction(Modifier.weight(1f), "Unblock", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
+            when {
+                client.blocked -> ClientAction(Modifier.weight(1f), "Unblock", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
                     runAction { live!!.setBlocked(client.mac, false) }
                 }
-            } else {
-                ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
-                    runAction { live!!.setBlocked(client.mac, true) }
+                pause != null -> {
+                    ClientAction(Modifier.weight(1f), "Resume now", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
+                        runAction { live!!.resume(client.mac) }
+                    }
+                    ClientAction(Modifier.weight(1f), "Change time", Wrt.TextSecondary, Wrt.BorderInput) {
+                        if (live != null && !actionBusy) onPause(client) { actionMsg = it }
+                    }
+                    ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
+                        runAction { live!!.setBlocked(client.mac, true) }
+                    }
+                }
+                else -> {
+                    ClientAction(
+                        Modifier.weight(1f), "Pause", Wrt.Accent, Wrt.Accent.copy(alpha = 0.45f),
+                        icon = WrtIcons.Pause,
+                    ) {
+                        when {
+                            live == null || actionBusy -> Unit
+                            // fw3 has no rule that ends by itself; a pause that needs this
+                            // phone to end it is the thing this feature exists to avoid.
+                            live.pauseSupported == false ->
+                                actionMsg = "Failed: a pause needs firewall4 (OpenWrt 22.03 or newer) to end by itself; this router runs fw3"
+                            else -> onPause(client) { actionMsg = it }
+                        }
+                    }
+                    ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
+                        runAction { live!!.setBlocked(client.mac, true) }
+                    }
                 }
             }
+        }
+        Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (client.staticIp != null) {
                 ClientAction(Modifier.weight(1f), "Un-static", Wrt.Blue, Wrt.Blue.copy(alpha = 0.45f)) {
                     runAction { live!!.release(client.mac) }
@@ -620,13 +720,68 @@ private fun ExpandedClientCard(
                 if (live != null) renameOpen = true
             }
         }
-        if (actionMsg != null) {
+        val msg = actionMsg
+        if (msg != null) {
             Text(
-                actionMsg!!,
-                style = mono(10f, 500, if (actionMsg!!.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                msg,
+                style = mono(10f, 500, if (msg.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else if (pause != null) {
+            Text(
+                "Paused until ${pauseEndLabel(pause)} — read back from the router",
+                style = mono(10f, 500, Wrt.Accent),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/** "21:40", or "07:00 tomorrow" when the end is not today on the router's clock. */
+private fun pauseEndLabel(pause: PauseState): String {
+    val stop = Pause.parse(pause.until) ?: return pause.until
+    val label = Pause.whenLabel(stop, stop.minusSeconds(pause.leftSec))
+    return label.removeSuffix(" today")
+}
+
+/**
+ * The status panel while paused: what the device has lost and when it gets it back, from the
+ * rule the router holds. No progress bar — the rule carries only its end, and a start bound
+ * written just to draw one would make the pause fail open if the router's clock stepped back.
+ */
+@Composable
+private fun PausedPanel(client: Client, pause: PauseState) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 11.dp)
+            .border(1.dp, Wrt.BorderHair, RoundedCornerShape(9.dp))
+            .background(Wrt.BgDeep, RoundedCornerShape(9.dp))
+            .padding(horizontal = 11.dp, vertical = 9.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "no internet · ${Pause.leftLabel(pause.leftSec)}",
+                style = mono(11f, 600, Wrt.Amber),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text("resumes ${pauseEndLabel(pause)}", style = mono(10f, 500, Wrt.TextTertiary), maxLines = 1, softWrap = false)
+        }
+        Text(
+            when {
+                client.offline -> "offline now · the pause holds if it comes back"
+                client.wired -> "still on the cable · LAN reachable"
+                else -> listOfNotNull("still on Wi-Fi", client.signalDbm?.let { "$it dBm" }, "LAN reachable").joinToString(" · ")
+            },
+            style = mono(10f, 500, Wrt.TextDim),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
@@ -686,16 +841,22 @@ private fun ClientAction(
     label: String,
     textColor: Color,
     border: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit = {},
 ) {
-    Box(
+    Row(
         modifier
             .height(33.dp)
             .border(1.dp, border, RoundedCornerShape(9.dp))
             .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = sans(11.5f, 600, textColor))
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(13.dp), tint = textColor)
+            Spacer(Modifier.size(6.dp))
+        }
+        Text(label, style = sans(11.5f, 600, textColor), maxLines = 1, softWrap = false)
     }
 }
 
@@ -711,6 +872,7 @@ private fun ClientAction(
 private fun ClientLinkIcon(client: Client) {
     when {
         client.blocked -> Icon(WrtIcons.Blocked, "blocked", Modifier.size(15.dp), tint = Wrt.Red)
+        client.paused -> Icon(WrtIcons.Pause, "paused", Modifier.size(15.dp), tint = Wrt.Amber)
         // The row already carries alpha 0.65 for offline; dimming the tint as well made the
         // glyph almost invisible rather than merely inactive.
         client.offline -> Icon(WrtIcons.Clients, "offline", Modifier.size(15.dp), tint = Wrt.TextTertiary)
@@ -743,8 +905,19 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
+                val pause = client.pause
                 when {
                     client.blocked -> MonoTag("BLOCKED", color = Wrt.Red, border = Wrt.Red.copy(alpha = 0.45f), size = 9f)
+                    pause != null -> {
+                        MonoTag("PAUSED", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                        Text(
+                            Pause.leftLabel(pause.leftSec),
+                            style = mono(9.5f, 500, Wrt.Amber),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     client.offline -> MonoTag("OFFLINE", color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
                     client.network.isNotEmpty() -> MonoTag(client.network, size = 9f)
                 }
@@ -769,5 +942,266 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
             }
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Wrt.BorderRow))
+    }
+}
+
+/**
+ * Choose how long, against the router's own clock, and see the exact script before it runs.
+ *
+ * The clock is read when the sheet opens and once a minute after, and carried forward between
+ * reads on the phone's monotonic clock, so the end shown, the command shown and the command
+ * run are the same text. The phone's wall clock is shown beside it only to point out a
+ * router whose time disagrees; the pause follows the router.
+ */
+@Composable
+private fun PauseSheet(
+    client: Client,
+    live: Inventory,
+    active: Boolean,
+    onDone: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var clock by remember { mutableStateOf<RouterClock?>(null) }
+    var clockError by remember { mutableStateOf<String?>(null) }
+    var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var choiceIndex by remember { mutableIntStateOf(1) }
+    var custom by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(active) {
+        var lastRead = 0L
+        while (active) {
+            val now = SystemClock.elapsedRealtime()
+            if (clock == null || now - lastRead >= 60_000) {
+                lastRead = now
+                live.routerClock()
+                    .onSuccess { clock = it; clockError = null }
+                    .onFailure { if (clock == null) clockError = it.message ?: "The router did not answer" }
+            }
+            elapsed = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+
+    val c = clock
+    val routerNow = c?.at(elapsed)
+    val choices = listOf("15 MIN", "1 HOUR", "UNTIL ${Pause.MORNING}", "CUSTOM")
+    val choice: PauseChoice? = when (choiceIndex) {
+        0 -> PauseChoice.For(15)
+        1 -> PauseChoice.For(60)
+        2 -> PauseChoice.Until(Pause.MORNING)
+        else -> Pause.parseCustom(custom)
+    }
+    val stop = if (routerNow != null && choice != null) Pause.stopFor(choice, routerNow) else null
+    val command = stop?.let { Commands.pauseClient(client.mac, Pause.stamp(it)) }
+
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            // The name takes all the room the address leaves; a FlexSpacer beside it would
+            // claim half and cut "OnePlus-7-Pro" to "OnePlu…".
+            Text(
+                (if (client.paused) "Change pause for " else "Pause ") + client.name,
+                style = sans(16f, 650),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                client.ip,
+                style = mono(11f, 500, Wrt.TextDim),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 10.dp, top = 4.dp),
+            )
+        }
+        Text(
+            "No internet for this device until the time you pick. It stays on " +
+                (if (client.wired) "the network" else "Wi-Fi") + " and can still reach the LAN.",
+            style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        client.pause?.let { p ->
+            Text(
+                "Paused until ${pauseEndLabel(p)} now; this replaces it.",
+                style = mono(10f, 500, Wrt.Amber),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        SectionLabel("FOR")
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.forEachIndexed { i, label ->
+                val selected = i == choiceIndex
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .let {
+                            if (selected) it.background(Wrt.Accent, RoundedCornerShape(9.dp))
+                            else it.border(1.dp, Wrt.BorderInput, RoundedCornerShape(9.dp))
+                        }
+                        .clickable(enabled = !busy) { choiceIndex = i; error = null },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = mono(10f, if (selected) 650 else 500, if (selected) Wrt.OnAccent else Wrt.TextTertiary),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+        if (choiceIndex == 3) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(42.dp)
+                    .border(1.dp, Wrt.BorderInput, RoundedCornerShape(10.dp))
+                    .background(Wrt.BgDeep, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (custom.isEmpty()) {
+                        Text("a time like 21:30, or minutes like 45", style = mono(12f, 500, Wrt.TextFaint))
+                    }
+                    BasicTextField(
+                        value = custom,
+                        onValueChange = { custom = it.take(8); error = null },
+                        textStyle = mono(13f, 500),
+                        singleLine = true,
+                        cursorBrush = SolidColor(Wrt.Accent),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (custom.isNotBlank() && choice == null) {
+                Text(
+                    "Type a time like 21:30, or a number of minutes up to ${Pause.MAX_MINUTES / 60 / 24} days",
+                    style = mono(10f, 500, Wrt.Red),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
+                .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
+                .padding(horizontal = 13.dp, vertical = 10.dp)
+        ) {
+            PlanRow(
+                "Resumes",
+                when {
+                    stop != null && routerNow != null -> Pause.whenLabel(stop, routerNow)
+                    c == null -> "…"
+                    else -> "—"
+                },
+                highlight = true,
+            )
+            PlanRow("Router clock now", routerNow?.let { "${Pause.clock(it)} · ${c.zoneLabel}" } ?: "…")
+            val phoneNow = LocalDateTime.now()
+            val apart = routerNow?.let { abs(Duration.between(it, phoneNow).toMinutes()) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("This phone", style = mono(10.5f, 500, Wrt.TextDim))
+                FlexSpacer()
+                Text(
+                    Pause.clock(phoneNow),
+                    style = mono(12f, 500, if (apart != null && apart >= 2) Wrt.Amber else Wrt.TextTertiary),
+                )
+            }
+            if (apart != null && apart >= 2) {
+                // Usually a router left on UTC (#16 sets its zone). Say when that is here, so
+                // "until 07:00" on a UTC router is not mistaken for seven this morning.
+                val here = if (stop != null) {
+                    " It ends at ${Pause.clock(phoneNow.plus(Duration.between(routerNow, stop)))} by this phone."
+                } else ""
+                Text(
+                    "The router's clock and this phone's disagree. The pause follows the router's.$here",
+                    style = sans(11f, 400, Wrt.AmberText, lineHeight = 16.sp),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+
+        when {
+            clockError != null -> Text(
+                "Failed: $clockError",
+                style = mono(10.5f, 500, Wrt.Red),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            c != null && !c.fw4 -> Text(
+                "This router runs fw3. A pause needs firewall4 (OpenWrt 22.03 or newer), whose rules can end at a set time.",
+                style = sans(12f, 400, Wrt.Red, lineHeight = 17.sp),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            command != null -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
+                        .background(Wrt.BgCode, RoundedCornerShape(11.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    command.lines().forEach { line ->
+                        Text(
+                            line,
+                            style = mono(
+                                10f,
+                                if (line.contains("stop_date")) 650 else 500,
+                                when {
+                                    line.startsWith("#") -> Wrt.TextDim
+                                    line.contains("stop_date") -> Wrt.TextPrimary
+                                    else -> Wrt.TextSecondary
+                                },
+                                lineHeight = 15.sp,
+                            ),
+                        )
+                    }
+                }
+                Text(
+                    "The end time is part of the rule, so the router lifts it by itself: after a reboot, " +
+                        "with this phone off, or with the app uninstalled.",
+                    style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        error?.let {
+            Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 10.dp))
+        }
+
+        Spacer(Modifier.height(14.dp))
+        if (c == null || c.fw4) {
+            PrimaryButton(
+                when {
+                    busy -> "Pausing…"
+                    choice != null && stop != null -> Pause.buttonLabel(choice, stop)
+                    else -> "Pause"
+                },
+                enabled = command != null && !busy,
+                onClick = {
+                    val until = stop?.let { Pause.stamp(it) } ?: return@PrimaryButton
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val msg = live.pause(client.mac, until)
+                        busy = false
+                        if (msg.startsWith("Failed")) error = msg else onDone(msg)
+                    }
+                },
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        GhostButton(if (c != null && !c.fw4) "Close" else "Cancel", enabled = !busy, onClick = onCancel)
     }
 }

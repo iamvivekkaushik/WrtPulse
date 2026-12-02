@@ -103,6 +103,11 @@ object Commands {
         "echo $SECTION wifi" to "ubus call network.wireless status",
         "echo $SECTION assoc" to ASSOC_COUNTS,
         "echo $SECTION blocked" to "uci show firewall 2>/dev/null | grep wrtpulse-block- || true",
+        // Pauses are read back from the rules themselves, with the router's own clock beside
+        // them, so the time left on a row never comes from this phone's clock.
+        "echo $SECTION paused" to "uci show firewall 2>/dev/null | grep -E '^firewall\\.${PAUSE_PREFIX}[0-9a-f]+\\.(src_mac|stop_date)=' || true",
+        "echo $SECTION clock" to ROUTER_NOW,
+        "echo $SECTION fw4" to "command -v fw4 2>/dev/null || true",
         "echo $SECTION resv" to "uci show dhcp 2>/dev/null | grep -i host || true",
         "echo $SECTION nlbwbin" to "command -v nlbw 2>/dev/null || true",
         "echo $SECTION nlbw" to "nlbw -c json 2>/dev/null || true",
@@ -156,6 +161,95 @@ object Commands {
         "s=\$(uci show firewall | grep \"wrtpulse-block-$mac\" | cut -d. -f2); " +
         "[ -n \"\$s\" ] && uci delete firewall.\$s && uci commit firewall && " +
         "/etc/init.d/firewall reload >/dev/null 2>&1; :"
+
+    /** The router's wall clock in the form fw4 takes for `stop_date`. */
+    const val ROUTER_NOW = "date '+%Y-%m-%dT%H:%M:%S'"
+
+    /** Section names of the app's pause rules: `wrtpulse_pause_` and the MAC without colons. */
+    const val PAUSE_PREFIX = "wrtpulse_pause_"
+
+    fun pauseSection(mac: String): String = PAUSE_PREFIX + mac.lowercase().replace(":", "")
+
+    /** What the pause sheet needs before it can offer a time: the router's clock and zone, and fw4. */
+    val PAUSE_CLOCK: String = listOf(
+        "echo $SECTION now" to ROUTER_NOW,
+        "echo $SECTION offset" to "date +%z",
+        "echo $SECTION zone" to "uci -q get system.@system[0].zonename || true",
+        "echo $SECTION fw4" to "command -v fw4 2>/dev/null || true",
+    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
+
+    /**
+     * Cuts a client's internet until [until] (router-local `YYYY-MM-DDTHH:MM:SS`) with a
+     * REJECT rule for its MAC towards wan, ended by the rule itself.
+     *
+     * The source is any zone, not `lan` as [blockClient] has it: a device on an IoT or guest
+     * network enters from its own zone, and a lan-only rule would load, pass every check, and
+     * never match it. fw4 puts a `src '*'` rule in the main forward chain ahead of the zone
+     * jumps, rejecting only what is headed for wan, so the LAN stays reachable.
+     *
+     * The end is one option, `stop_date` with its time. fw4 renders it as `meta time <=
+     * "date time"`. The split form (`stop_date` the day, `stop_time` the hour) renders as two
+     * separate matches, a date at midnight and an hour of every day, which is already false
+     * on the day itself and wrong across midnight. nft reads the string in the router's own
+     * zone (OpenWrt's musl falls back to /etc/TZ), the same zone `date` prints here.
+     *
+     * One named section per MAC, so pausing again or changing the time overwrites it. fw4's
+     * own dry run comes first; then the live ruleset is the proof, because fw4 drops a rule it
+     * cannot parse with only a warning and `fw4 check` still passes. Last, the device's open
+     * connections are dropped by every address `ip neigh` holds for the MAC (OpenWrt's kernel
+     * takes an address written to /proc/net/nf_conntrack); without it, a stream already
+     * running would carry on through the pause, since fw4 accepts established flows before
+     * any rule, and with flow offloading on they never reach the rules at all.
+     *
+     * The text is run exactly as the pause sheet shows it.
+     */
+    fun pauseClient(mac: String, until: String): String {
+        val m = mac.lowercase()
+        val s = "firewall.${pauseSection(m)}"
+        // How nft prints the end back: the date and time with a space, in the router's zone.
+        // Matching it exactly, not just any `meta time`, means a fw4 that rendered the end
+        // some other way cannot pass with a rule that never lets go.
+        val liveEnd = until.replace('T', ' ')
+        return """
+            set -e
+            S=$s
+            uci -q delete ${'$'}S || :
+            uci set ${'$'}S=rule
+            uci set ${'$'}S.name='wrtpulse-pause-$m'
+            uci set ${'$'}S.src='*'
+            uci set ${'$'}S.dest='wan'
+            uci set ${'$'}S.src_mac='$m'
+            uci set ${'$'}S.proto='all'
+            uci set ${'$'}S.target='REJECT'
+            uci set ${'$'}S.stop_date='$until'
+            # dry run: fw4 builds the ruleset with this rule staged and nft checks it
+            out=${'$'}(fw4 check 2>&1) || { set +e; uci revert ${'$'}S; echo "${'$'}out" >&2; exit 1; }
+            uci commit firewall
+            /etc/init.d/firewall reload >/dev/null 2>&1 || :
+            # confirm: the live ruleset carries the rule, ending when it should
+            nft list table inet fw4 | grep -F 'wrtpulse-pause-$m' | grep -F 'meta time <= "$liveEnd"' || { set +e; uci -q delete ${'$'}S; uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1; echo 'fw4 loaded no rule ending at that time, so it was taken out again' >&2; exit 1; }
+            # drop the device's open connections so a running stream stops too
+            for a in ${'$'}(ip neigh show | awk 'tolower(${'$'}5)=="$m" {print ${'$'}1}'); do echo "${'$'}a" 2>/dev/null > /proc/net/nf_conntrack || :; done
+        """.trimIndent()
+    }
+
+    /** Ends a pause early: the rule goes, and the live ruleset is read back to show it went. */
+    fun resumeClient(mac: String): String {
+        val m = mac.lowercase()
+        return "uci -q delete firewall.${pauseSection(m)} && uci commit firewall && " +
+            "/etc/init.d/firewall reload >/dev/null 2>&1; " +
+            "if nft list table inet fw4 2>/dev/null | grep -qF 'wrtpulse-pause-$m'; then echo 'the rule is still loaded' >&2; exit 1; fi"
+    }
+
+    /**
+     * Deletes pause rules whose end has passed. Each goes only if its `stop_date` still
+     * reads [expired]'s value, so a pause set again from another phone in between survives.
+     */
+    fun clearPauses(expired: Map<String, String>): String =
+        expired.entries.joinToString("; ", prefix = "n=0; ", postfix = "; ") { (mac, stop) ->
+            val s = "firewall.${pauseSection(mac)}"
+            "[ \"\$(uci -q get $s.stop_date)\" = '$stop' ] && uci delete $s && n=1"
+        } + "[ \$n = 1 ] && uci commit firewall && /etc/init.d/firewall reload >/dev/null 2>&1; :"
 
     /** Busybox ships the applet as ether-wake; standalone installs name it etherwake. */
     fun wake(mac: String): String =

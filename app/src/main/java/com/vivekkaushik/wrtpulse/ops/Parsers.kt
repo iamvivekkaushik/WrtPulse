@@ -1743,6 +1743,26 @@ object Parsers {
     fun blockedMacs(text: String): Set<String> =
         BLOCKED_MAC.findAll(text).map { it.groupValues[1].lowercase() }.toSet()
 
+    /**
+     * The app's pause rules, MAC → `stop_date` as written (`YYYY-MM-DDTHH:MM:SS`, router-local),
+     * from `src_mac` and `stop_date` lines of `wrtpulse_pause_*` sections. A section missing
+     * either is not a pause the app can time, so it is left out.
+     */
+    fun pauses(text: String): Map<String, String> {
+        val uci = uciShow(text)
+        return uci.keys
+            .filter { it.endsWith(".src_mac") }
+            .mapNotNull { key ->
+                val section = key.removeSuffix(".src_mac")
+                val mac = uci[key]?.lowercase()?.takeIf { MAC.matches(it) } ?: return@mapNotNull null
+                val stop = uci["$section.stop_date"]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                mac to stop
+            }
+            .toMap()
+    }
+
+    private val MAC = Regex("""^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$""")
+
     /** `uci show network` → the interface section names already in use. */
     /** `uci show network` → every `config route` and `config route6`, in file order. */
     fun staticRoutes(uci: Map<String, String>): List<StaticRoute> = uci.entries

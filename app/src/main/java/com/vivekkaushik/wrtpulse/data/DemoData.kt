@@ -38,8 +38,12 @@ data class Client(
     val apps: List<Pair<String, Long>> = emptyList(),
     /** Address reserved for this MAC in dnsmasq, when one is set. */
     val staticIp: String? = null,
+    /** The pause rule's end and the time left, read back from the router; null when not paused. */
+    val pause: PauseState? = null,
 ) {
     val usageTotal: Long get() = (usageDown ?: 0) + (usageUp ?: 0)
+
+    val paused: Boolean get() = pause != null
 
     /**
      * On the LAN cable right now. Wired and offline clients both carry `bars = -1`, so the

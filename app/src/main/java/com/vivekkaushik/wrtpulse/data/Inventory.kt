@@ -38,6 +38,16 @@ class Inventory(private val session: RouterSession) {
     var wolPresent by mutableStateOf<Boolean?>(null)
         private set
 
+    /** fw4 is on the router, so a pause can end by itself; null until the first tick answers. */
+    var pauseSupported by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** Pause rules whose end has passed, MAC → `stop_date`, waiting to be deleted. */
+    private var expiredPauses: Map<String, String> = emptyMap()
+
+    /** Expired rules already asked to go, so a delete that fails is not retried every tick. */
+    private val clearedPauses = mutableSetOf<Pair<String, String>>()
+
     private var lastSections: Map<String, String>? = null
 
     // Sliding window of nlbw counter samples. nlbwmon folds long-lived flows into its
@@ -62,6 +72,7 @@ class Inventory(private val session: RouterSession) {
             val result = session.exec(Commands.CLIENTS, timeoutMs = 10_000)
             ingest(Parsers.sections(result.stdout), System.currentTimeMillis() / 1000)
             stale = false
+            clearExpiredPauses()
         } catch (e: SshException) {
             stale = true
             if (e is SshException.HostKeyChanged) throw kotlinx.coroutines.CancellationException("blocked")
@@ -146,6 +157,62 @@ class Inventory(private val session: RouterSession) {
         if (blocked) "Blocked — firewall reloaded" else "Unblocked — firewall reloaded",
     )
 
+    /** The router's clock, zone, and firewall engine, for the pause sheet. */
+    suspend fun routerClock(): Result<RouterClock> = try {
+        val out = session.exec(Commands.PAUSE_CLOCK, timeoutMs = 10_000)
+        val readAt = android.os.SystemClock.elapsedRealtime()
+        val s = Parsers.sections(out.stdout)
+        val now = Pause.parse(s["now"].orEmpty())
+        if (now == null) {
+            Result.failure(IllegalStateException("The router's clock did not answer"))
+        } else {
+            Result.success(
+                RouterClock(
+                    now = now,
+                    readAtMs = readAt,
+                    offset = s["offset"].orEmpty().trim(),
+                    zone = s["zone"]?.trim()?.takeIf { it.isNotEmpty() },
+                    fw4 = s["fw4"].orEmpty().isNotBlank(),
+                )
+            )
+        }
+    } catch (e: SshException) {
+        Result.failure(e)
+    }
+
+    /**
+     * Writes the pause [Commands.pauseClient] builds and reports the end as the live ruleset
+     * holds it — the line nft printed, not the time the app asked for.
+     */
+    suspend fun pause(mac: String, until: String): String = try {
+        val result = session.exec(Commands.pauseClient(mac, until), timeoutMs = 45_000)
+        if (result.exitCode == 0) {
+            tickOnce()
+            val live = LIVE_END.find(result.stdout)?.groupValues?.get(1)
+            if (live != null) "Paused — the live rule ends $live" else "Paused — firewall reloaded"
+        } else {
+            "Failed: " + result.stderr.trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
+                .ifEmpty { "exit ${result.exitCode}" }
+        }
+    } catch (e: SshException) {
+        "Failed: ${e.message}"
+    }
+
+    suspend fun resume(mac: String): String =
+        action(Commands.resumeClient(mac), "Resumed — the rule is gone from the live firewall")
+
+    /** Deletes pause rules whose end has passed, once per rule; the next tick shows the result. */
+    private suspend fun clearExpiredPauses() {
+        val due = expiredPauses.filter { (mac, stop) -> (mac to stop) !in clearedPauses }
+        if (due.isEmpty()) return
+        clearedPauses += due.map { it.key to it.value }
+        try {
+            session.exec(Commands.clearPauses(due), timeoutMs = 20_000)
+        } catch (_: SshException) {
+            // Nothing lost: an expired rule matches no packet, and the next connect tries again.
+        }
+    }
+
     suspend fun wake(mac: String): String =
         action(Commands.wake(mac), "Magic packet sent")
 
@@ -163,9 +230,15 @@ class Inventory(private val session: RouterSession) {
         val wifi = Parsers.wirelessStatus(sections["wifi"].orEmpty())
         val blocked = Parsers.blockedMacs(sections["blocked"].orEmpty())
         val reservations = Parsers.dhcpReservations(Parsers.uciShow(sections["resv"].orEmpty()))
+        val (paused, expired) = pauseStates(
+            Parsers.pauses(sections["paused"].orEmpty()),
+            sections["clock"].orEmpty(),
+        )
+        expiredPauses = expired
 
         sections["nlbwbin"]?.let { nlbwPresent = it.isNotBlank() }
         sections["wakebin"]?.let { wolPresent = it.isNotBlank() }
+        sections["fw4"]?.let { pauseSupported = it.isNotBlank() }
         val hosts = Parsers.nlbwHosts(sections["nlbw"].orEmpty())
         // Cumulative counters need no sampling — they are whatever the router reports now.
         if (sections.containsKey("nlbw")) totals = hosts.associateBy { it.mac }
@@ -175,7 +248,7 @@ class Inventory(private val session: RouterSession) {
         val usage = if (nlbwPresent == true) lastUsage else null
 
         val merged =
-            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, totals, reservations)
+            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, totals, reservations, paused)
         clients.clear(); clients.addAll(merged)
 
         val bySsid = wifi.groupBy { it.ssid }
@@ -197,6 +270,28 @@ class Inventory(private val session: RouterSession) {
 
         /** 8 samples x 5 s ticks ≈ a 40 s window — longer than nlbwmon's 30 s refresh. */
         const val MAX_NLBW_SAMPLES = 8
+
+        /** The end nft printed for a pause rule: `meta time <= "2026-12-02 21:40:00"`. */
+        private val LIVE_END = Regex("""meta time <= "([^"]+)"""")
+
+        /**
+         * Splits the router's pause rules into the running ones, with the time left on the
+         * router's own [clock], and the expired ones (MAC → `stop_date`) to delete. A rule
+         * whose end has come is not a pause, whether or not it has been deleted yet. With no
+         * readable clock nothing can be timed, so nothing is shown as paused or deleted.
+         */
+        fun pauseStates(
+            pauses: Map<String, String>,
+            clock: String,
+        ): Pair<Map<String, PauseState>, Map<String, String>> {
+            val running = mutableMapOf<String, PauseState>()
+            val expired = mutableMapOf<String, String>()
+            for ((mac, stop) in pauses) {
+                val left = Pause.secondsLeft(stop, clock) ?: continue
+                if (left > 0) running[mac] = PauseState(stop, left) else expired[mac] = stop
+            }
+            return running to expired
+        }
 
         /** iwinfo signal → the 4-bar meter the design uses. */
         fun barsFor(dbm: Int): Int = when {
@@ -230,6 +325,7 @@ class Inventory(private val session: RouterSession) {
             usage: Map<String, Pair<Float, Float>>? = null,
             totals: Map<String, NlbwHost> = emptyMap(),
             reservations: Map<String, String> = emptyMap(),
+            paused: Map<String, PauseState> = emptyMap(),
         ): List<Client> {
             val leaseByMac = leases.associateBy { it.mac }
             val ifaceInfo = wifi.associateBy { it.ifname }
@@ -266,6 +362,7 @@ class Inventory(private val session: RouterSession) {
                     usageUp = totals[st.mac]?.upBytes,
                     apps = totals[st.mac]?.topApps.orEmpty(),
                     staticIp = reservations[st.mac],
+                    pause = paused[st.mac],
                 )
             }
             val wirelessMacs = wireless.map { it.mac }.toSet()
@@ -288,6 +385,7 @@ class Inventory(private val session: RouterSession) {
                         usageUp = totals[n.mac]?.upBytes,
                         apps = totals[n.mac]?.topApps.orEmpty(),
                         staticIp = reservations[n.mac],
+                        pause = paused[n.mac],
                     )
                 }
             val onlineMacs = wirelessMacs + wired.map { it.mac }
@@ -308,6 +406,7 @@ class Inventory(private val session: RouterSession) {
                         usageUp = totals[l.mac]?.upBytes,
                         apps = totals[l.mac]?.topApps.orEmpty(),
                         staticIp = reservations[l.mac],
+                        pause = paused[l.mac],
                     )
                 }
 
