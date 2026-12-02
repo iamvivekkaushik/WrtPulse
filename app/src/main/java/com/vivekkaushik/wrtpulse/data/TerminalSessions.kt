@@ -63,6 +63,16 @@ class TerminalSessions(
     }
 
     /**
+     * Whether a hold may run now: the shell in view is connected and sits at its prompt. The
+     * drawer asks this before it puts a question to the user, so a hold that couldn't run
+     * anyway is turned away at once rather than after Run.
+     */
+    fun canRun(): Boolean {
+        val engine = current ?: return false
+        return engine.connected && engine.promptLine() != null
+    }
+
+    /**
      * A hold on a snippet: clear the line, type it, press Enter — only while the shell in view
      * sits at its prompt. At a password prompt, inside a running program, under a prompt this
      * can't read or in a tab whose shell has gone (its last prompt is still drawn), nothing is
@@ -70,7 +80,7 @@ class TerminalSessions(
      */
     fun run(command: String): Boolean {
         val engine = current ?: return false
-        if (!engine.connected || engine.promptLine() == null) return false
+        if (!canRun()) return false
         val keys = SnippetKeys.run(command) ?: return false
         // The grid still shows the line the clear is about to kill, so the command is noted
         // from the snippet rather than read back.

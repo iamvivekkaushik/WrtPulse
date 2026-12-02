@@ -169,6 +169,29 @@ class TerminalSnippetsTest {
         assertTrue(shell.written.isEmpty())
     }
 
+    /** The drawer asks this before it puts a question to the user; it sends nothing itself. */
+    @Test
+    fun `a hold may run at the prompt, not at a password prompt`() = runTest {
+        val (sessions, shell) = openTerminal()
+        shell.print(prompt)
+        runCurrent()
+        assertTrue(sessions.canRun())
+        shell.print("passwd\r\nChanging password for root\r\nNew password: ")
+        runCurrent()
+        assertFalse(sessions.canRun())
+        assertTrue(shell.written.isEmpty())
+    }
+
+    @Test
+    fun `no hold may run once the shell has gone`() = runTest {
+        val (sessions, shell) = openTerminal()
+        shell.print(prompt)
+        runCurrent()
+        shell.close()
+        runCurrent()
+        assertFalse(sessions.canRun())
+    }
+
     @Test
     fun `enter at the prompt adds the command to the session's recents`() = runTest {
         val (sessions, shell) = openTerminal()

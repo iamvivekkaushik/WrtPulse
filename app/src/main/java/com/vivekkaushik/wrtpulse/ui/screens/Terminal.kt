@@ -88,6 +88,7 @@ import androidx.compose.ui.window.Dialog
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.RecentCommands
 import com.vivekkaushik.wrtpulse.data.SnippetDraft
+import com.vivekkaushik.wrtpulse.data.SnippetSafety
 import com.vivekkaushik.wrtpulse.data.SnippetSearch
 import com.vivekkaushik.wrtpulse.data.SnippetText
 import com.vivekkaushik.wrtpulse.data.TermEngine
@@ -341,6 +342,8 @@ fun TerminalScreen(
     onInsertSnippet: (String) -> Unit,
     /** A hold: true once it ran, false when the shell was not at its prompt and nothing went. */
     onRunSnippet: (String) -> Boolean,
+    /** Whether a hold could run now; asked before a hold puts its question to the user. */
+    canRunSnippet: () -> Boolean = { true },
     /** The user's own snippets offered on this router: its own, and the ones for every router. */
     snippets: List<SnippetEntity> = emptyList(),
     /** What "Only for" keeps a snippet to — the router in hand. Null hides the switch. */
@@ -598,6 +601,7 @@ fun TerminalScreen(
                 scope = snippetScope,
                 onInsert = onInsertSnippet,
                 onRun = onRunSnippet,
+                canRun = canRunSnippet,
                 onClose = { onToggleSnippets(false) },
                 onSave = onSaveSnippet,
                 onDelete = onDeleteSnippet,
@@ -625,6 +629,7 @@ private fun SnippetsDrawer(
     scope: String?,
     onInsert: (String) -> Unit,
     onRun: (String) -> Boolean,
+    canRun: () -> Boolean,
     onClose: () -> Unit,
     onSave: (SnippetDraft) -> Unit,
     onDelete: (SnippetEntity) -> Unit,
@@ -632,11 +637,26 @@ private fun SnippetsDrawer(
     var query by remember { mutableStateOf("") }
     /** The New or Edit dialog's starting point, while it is open. */
     var editing by remember { mutableStateOf<SnippetDraft?>(null) }
+    /** The command a hold is asking about, while its question is open. */
+    var confirming by remember { mutableStateOf<String?>(null) }
     val closer = rememberCoroutineScope()
     // A hold that ran lights its row, then the drawer gets out of the way of the output.
     val run: (String) -> Boolean = { command ->
         onRun(command).also { ran ->
             if (ran) closer.launch { delay(RAN_CLOSE_MS); onClose() }
+        }
+    }
+    // A command that only reads runs on the hold. Anything that may change the router asks
+    // first, Restart Wi-Fi included. A shell that isn't at its prompt turns the hold away
+    // before any question, since Run couldn't go through anyway.
+    val hold: (String) -> Hold = { command ->
+        when {
+            !canRun() -> Hold.Refused
+            SnippetSafety.readsOnly(command) -> if (run(command)) Hold.Ran else Hold.Refused
+            else -> {
+                confirming = command
+                Hold.Asked
+            }
         }
     }
     val shownYours = yours.filter { SnippetSearch.matches(query, it.title, it.command) }
@@ -679,7 +699,7 @@ private fun SnippetsDrawer(
                                 tag = if (s.routerIdentity != null) routerTag(routerName) else null,
                                 modifier = swipe,
                                 onInsert = { onInsert(s.command) },
-                                onRun = { run(s.command) },
+                                onRun = { hold(s.command) },
                             )
                         }
                     }
@@ -693,7 +713,7 @@ private fun SnippetsDrawer(
                 RecentCommandsCard(
                     commands = shownRecents,
                     onInsert = onInsert,
-                    onRun = run,
+                    onRun = hold,
                     onSave = { command -> editing = SnippetDraft(title = "", command = command) },
                 )
             }
@@ -707,7 +727,7 @@ private fun SnippetsDrawer(
                         command = s.command,
                         highlighted = s.highlighted,
                         onInsert = { onInsert(s.command) },
-                        onRun = { run(s.command) },
+                        onRun = { hold(s.command) },
                     )
                 }
             }
@@ -727,6 +747,14 @@ private fun SnippetsDrawer(
             scope = scope,
             onDismiss = { editing = null },
             onSave = { saved -> onSave(saved); editing = null },
+        )
+    }
+    confirming?.let { command ->
+        RunConfirmDialog(
+            command = command,
+            routerName = routerName,
+            onDismiss = { confirming = null },
+            onRun = { run(command) },
         )
     }
 }
@@ -772,6 +800,9 @@ private fun SnippetSearchField(query: String, onQuery: (String) -> Unit) {
     }
 }
 
+/** What a hold did: ran its command, was turned away, or asked first. */
+private enum class Hold { Ran, Refused, Asked }
+
 /** Whether a hold just ran its snippet, or was turned away. */
 @Stable
 private class HoldState {
@@ -781,10 +812,11 @@ private class HoldState {
 
 /**
  * Tap inserts, hold runs. The hold answers in the hand as well as on screen: a confirm tick
- * when the command went out, a reject buzz when the shell was not at its prompt.
+ * when the command went out, a reject buzz when the shell was not at its prompt, and the
+ * long-press tick when it opened the question a command that may change the router asks.
  */
 @Composable
-private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: () -> Boolean): Modifier {
+private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: () -> Hold): Modifier {
     val haptics = LocalHapticFeedback.current
     if (state.refused) LaunchedEffect(state) { delay(REFUSED_NOTE_MS); state.refused = false }
     return combinedClickable(
@@ -793,13 +825,20 @@ private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: 
         // The long-press buzz would land before we know whether it ran; ours says which.
         hapticFeedbackEnabled = false,
         onLongClick = {
-            if (onRun()) {
-                state.ran = true
-                state.refused = false
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            } else {
-                state.refused = true
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            when (onRun()) {
+                Hold.Ran -> {
+                    state.ran = true
+                    state.refused = false
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+                Hold.Refused -> {
+                    state.refused = true
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                }
+                Hold.Asked -> {
+                    state.refused = false
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
             }
         },
         onClick = onInsert,
@@ -823,7 +862,7 @@ private fun SnippetCard(
     tag: String? = null,
     highlighted: Boolean = false,
     onInsert: () -> Unit,
-    onRun: () -> Boolean,
+    onRun: () -> Hold,
 ) {
     val hold = remember { HoldState() }
     val glow = strikeGlow(hold.ran)
@@ -881,7 +920,7 @@ private fun NewSnippetButton(onClick: () -> Unit) {
 private fun RecentCommandsCard(
     commands: List<String>,
     onInsert: (String) -> Unit,
-    onRun: (String) -> Boolean,
+    onRun: (String) -> Hold,
     onSave: (String) -> Unit,
 ) {
     Column(
@@ -921,6 +960,68 @@ private fun RecentCommandsCard(
                     if (hold.refused) RefusedNote()
                 }
             }
+        }
+    }
+}
+
+/**
+ * The question a hold asks before it runs a command that may change the router: the router
+ * it runs on, the exact command, what it costs where that's known, then Run or Cancel.
+ * Commands that only read (SnippetSafety) never get here. If the shell has left its prompt
+ * by the time Run is pressed, nothing goes and the question says so.
+ */
+@Composable
+private fun RunConfirmDialog(
+    command: String,
+    routerName: String,
+    onDismiss: () -> Unit,
+    onRun: () -> Boolean,
+) {
+    var refused by remember(command) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(16.dp))
+                .background(Wrt.BgBar, RoundedCornerShape(16.dp))
+                .padding(18.dp)
+        ) {
+            Text(
+                "Run on $routerName?",
+                style = sans(15f, 650),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                command,
+                style = mono(11f, 500, Wrt.TextPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(9.dp))
+                    .background(Wrt.BgCode, RoundedCornerShape(9.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+            Text(
+                SnippetSafety.cost(command)
+                    ?: "It may change the router, so a hold asks first. Commands that only read run straight away.",
+                style = sans(11f, 400, Wrt.TextSecondary),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            if (refused) RefusedNote()
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Run") {
+                if (onRun()) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onDismiss()
+                } else {
+                    refused = true
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            GhostButton("Cancel", onClick = onDismiss)
         }
     }
 }

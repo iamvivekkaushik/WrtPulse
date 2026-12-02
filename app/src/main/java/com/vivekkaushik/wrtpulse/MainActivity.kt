@@ -907,6 +907,10 @@ private fun WrtPulseApp() {
                                             if (live?.current != null) live.run(cmd)
                                             else { termPending = SnippetKeys.insert(cmd).orEmpty(); true }
                                         },
+                                        canRunSnippet = {
+                                            val live = termSessions
+                                            live == null || live.current == null || live.canRun()
+                                        },
                                         snippets = SnippetSearch.forRouter(savedSnippets, snippetScope),
                                         snippetScope = snippetScope,
                                         onSaveSnippet = { draft -> scope.launch { runCatching { snippetStore.save(draft) } } },
