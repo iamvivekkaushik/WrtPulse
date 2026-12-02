@@ -1737,13 +1737,30 @@ object Parsers {
         }.distinctBy { it.blob }.toList()
     }
 
-    /** `uci show dropbear` → whether root can still log in with a password. */
+    /**
+     * `uci show dropbear` → whether root can still log in with a password.
+     *
+     * A switch is read the way OpenWrt's `validate_data` reads a uci bool before dropbear's
+     * init script sees it. 1/on/true/yes/enabled is on, 0/off/false/no/disabled is off, and an
+     * empty value is skipped, so dropbear's default applies. Any other value fails validation
+     * and that dropbear instance does not start, so it is read as off. That keeps the last key
+     * from being removed.
+     */
     fun dropbearAuth(text: String): DropbearAuth {
-        fun flag(option: String): Boolean? = Regex("\\.$option='([^']*)'")
-            .find(text)?.groupValues?.get(1)?.lowercase()
-            ?.let { it == "on" || it == "1" || it == "true" }
+        fun flag(option: String): Boolean? {
+            val value = Regex("\\.$option='([^']*)'").find(text)?.groupValues?.get(1)
+                ?.lowercase() ?: return null
+            return when (value) {
+                "" -> null
+                in UCI_TRUE -> true
+                else -> false
+            }
+        }
         return DropbearAuth(flag("PasswordAuth"), flag("RootPasswordAuth"))
     }
+
+    /** The words uci's `bool` type takes for on. */
+    private val UCI_TRUE = setOf("1", "on", "true", "yes", "enabled")
 
     private val BLOCKED_MAC = Regex("wrtpulse-block-((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})")
 

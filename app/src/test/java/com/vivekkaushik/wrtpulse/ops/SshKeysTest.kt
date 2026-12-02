@@ -252,20 +252,53 @@ class DropbearAuthTest {
         assertTrue(auth.passwordsAccepted)
     }
 
-    /** uci bools are as often written 1 and 0 as on and off. */
+    /**
+     * uci's bool takes five words each way, and OpenWrt's validate_data turns them all into 1
+     * or 0 before dropbear's init script looks. `yes` used to read as off here.
+     */
     @Test
-    fun `numeric switches are read like on and off`() {
-        val open = Parsers.dropbearAuth(
-            "dropbear.@dropbear[0].PasswordAuth='1'\n" +
-                "dropbear.@dropbear[0].RootPasswordAuth='1'"
-        )
-        assertEquals(true, open.passwordAuth)
-        assertEquals(true, open.rootPasswordAuth)
-        assertTrue(open.passwordsAccepted)
+    fun `every word uci takes for on is read as on`() {
+        for (word in listOf("1", "on", "true", "yes", "enabled")) {
+            val auth = Parsers.dropbearAuth(
+                "dropbear.@dropbear[0].PasswordAuth='$word'\n" +
+                    "dropbear.@dropbear[0].RootPasswordAuth='$word'"
+            )
+            assertEquals(word, true, auth.passwordAuth)
+            assertEquals(word, true, auth.rootPasswordAuth)
+            assertTrue(word, auth.passwordsAccepted)
+        }
+    }
 
-        val shut = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='0'")
-        assertEquals(false, shut.passwordAuth)
-        assertFalse(shut.passwordsAccepted)
+    @Test
+    fun `every word uci takes for off is read as off`() {
+        for (word in listOf("0", "off", "false", "no", "disabled")) {
+            val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='$word'")
+            assertEquals(word, false, auth.passwordAuth)
+            assertFalse(word, auth.passwordsAccepted)
+        }
+    }
+
+    /** validate_data skips an empty value, so dropbear falls back to its default, on. */
+    @Test
+    fun `an empty switch is read as unset`() {
+        val auth = Parsers.dropbearAuth(
+            "dropbear.@dropbear[0].PasswordAuth=''\n" +
+                "dropbear.@dropbear[0].RootPasswordAuth=''"
+        )
+        assertNull(auth.passwordAuth)
+        assertNull(auth.rootPasswordAuth)
+        assertTrue(auth.passwordsAccepted)
+    }
+
+    /**
+     * A value uci rejects fails validation, and that dropbear instance never starts. Off is
+     * the reading that keeps the last key in place.
+     */
+    @Test
+    fun `a value uci rejects is read as off`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='sometimes'")
+        assertEquals(false, auth.passwordAuth)
+        assertFalse(auth.passwordsAccepted)
     }
 
     @Test
@@ -332,6 +365,17 @@ class KeyRemovalGuardTest {
     fun `the last key may go while passwords still work, with a warning`() {
         assertNull(SshKeyStore.removalBlock(other, 1, passwordsOn))
         assertNotNull(SshKeyStore.removalWarning(1, passwordsOn))
+    }
+
+    /** Switches written as words rather than on and off still leave the last key removable. */
+    @Test
+    fun `the last key may go when the switches say yes and enabled`() {
+        val auth = Parsers.dropbearAuth(
+            "dropbear.@dropbear[0].PasswordAuth='yes'\n" +
+                "dropbear.@dropbear[0].RootPasswordAuth='enabled'"
+        )
+        assertNull(SshKeyStore.removalBlock(other, 1, auth))
+        assertNotNull(SshKeyStore.removalWarning(1, auth))
     }
 
     @Test
