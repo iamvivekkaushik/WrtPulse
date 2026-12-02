@@ -1527,6 +1527,79 @@ object Commands {
         "uci set dropbear.@dropbear[0].RootPasswordAuth='off'; " +
         "uci commit dropbear; /etc/init.d/dropbear restart"
 
+    // ── Root password ─────────────────────────────────────────────────────────
+
+    /**
+     * What the Root password screen and the Dashboard's nudge read, in one round trip: root's
+     * line from /etc/shadow (or a marker when there is none to read), root's line from
+     * /etc/passwd for a router that keeps the hash there, where `passwd` lives and what it
+     * resolves to, dropbear's login policy, and how many keys can log in.
+     *
+     * Root's hash crosses the session only to be reduced to blank / set / locked and a
+     * fingerprint by [RootPassword.parse]; nothing keeps it or shows it.
+     */
+    val ROOT_PASSWORD_READ: String = listOf(
+        "echo $SECTION shadow",
+        "if [ ! -e /etc/shadow ]; then echo '${RootPassword.ABSENT}'; " +
+            "elif [ ! -r /etc/shadow ]; then echo '${RootPassword.UNREADABLE}'; " +
+            "else grep '^root:' /etc/shadow | head -n 1; fi",
+        "echo $SECTION passwd",
+        "grep '^root:' /etc/passwd 2>/dev/null | head -n 1",
+        "echo $SECTION tool",
+        "P=\$(command -v passwd 2>/dev/null); [ -n \"\$P\" ] && { echo \"\$P\"; readlink -f \"\$P\" 2>/dev/null; }",
+        "echo $SECTION dropbear",
+        "uci show dropbear 2>/dev/null",
+        "echo $SECTION keys",
+        "grep -c '^[^#[:space:]]' $AUTHORIZED_KEYS 2>/dev/null",
+    ).joinToString("; ")
+
+    /**
+     * The whole command line that sets root's password. Nothing secret is on it: the new
+     * password goes to passwd's stdin through the SSH channel ([passwdStdin]), so it is never
+     * in an argv the router's process list, logs or shell history could see. As root, busybox
+     * passwd asks for no old password — only the new one, twice. There is no dry run to offer;
+     * the proof is a re-read of /etc/shadow and a fresh login with the new password.
+     */
+    const val PASSWD_ROOT = "passwd root"
+
+    /**
+     * The bytes passwd reads: the new password, a newline, the same again, a newline — what a
+     * person types at its two prompts. The caller wipes the array once it has been sent, and
+     * the intermediate characters are wiped here.
+     */
+    fun passwdStdin(password: CharArray): ByteArray {
+        val chars = CharArray(password.size * 2 + 2)
+        password.copyInto(chars, 0)
+        chars[password.size] = '\n'
+        password.copyInto(chars, password.size + 1)
+        chars[chars.size - 1] = '\n'
+        val encoded = Charsets.UTF_8.encode(java.nio.CharBuffer.wrap(chars))
+        val bytes = ByteArray(encoded.remaining()).also { encoded.get(it) }
+        chars.fill('\u0000')
+        if (encoded.hasArray()) encoded.array().fill(0)
+        return bytes
+    }
+
+    /**
+     * What the screen shows for [PASSWD_ROOT]: the command, and the two lines typed into it as
+     * bullets. Built from a length only, so it cannot carry the password even by mistake.
+     */
+    fun passwdPreview(length: Int): String {
+        val mask = when {
+            length <= 0 -> "…"
+            length > PREVIEW_BULLETS -> "•".repeat(PREVIEW_BULLETS) + "…"
+            else -> "•".repeat(length)
+        }
+        return "$ $PASSWD_ROOT\n  stdin  $mask ↵ $mask ↵"
+    }
+
+    /** The comment under [passwdPreview], as the design words it. */
+    const val PASSWD_PREVIEW_NOTE =
+        "# typed into the SSH channel: never on a command\n# line, never in the journal or a log"
+
+    /** Past this many, the preview stops drawing one bullet per character and the line keeps its width. */
+    private const val PREVIEW_BULLETS = 16
+
     // ── Mesh ──────────────────────────────────────────────────────────────────
     // A primary is read like the wireless screen plus what the nodes need to know; a node is
     // written in one batch under a rollback like the WAN's, because the batch moves the

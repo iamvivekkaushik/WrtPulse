@@ -96,6 +96,20 @@ class RateAsk(
     }
 }
 
+/**
+ * The nudge about a blank root password, as the Dashboard draws it. [show] is decided by the
+ * router's own /etc/shadow and by whether the user told this router to stop asking — never
+ * by what the app signed in with. Passed while hidden too, so the card can animate out.
+ */
+class RootNudgeAsk(
+    /** The router this is about, so a switch to another router starts with a fresh card. */
+    val key: String,
+    val show: Boolean,
+    val onSet: () -> Unit,
+    /** Remembered for this router: the card does not come back for it. */
+    val onDismiss: () -> Unit,
+)
+
 private val cpuSpark = listOf(13f, 11f, 14f, 9f, 12f, 7f, 11f, 5f, 10f, 8f, 12f, 9f)
 private val ramSpark = listOf(10f, 9f, 10f, 8f, 9f, 8f, 7f, 8f, 7f, 8f, 7f, 7f)
 
@@ -115,6 +129,8 @@ fun DashboardScreen(
     onRouterTap: () -> Unit,
     /** Null on a build that has no Play listing to send anyone to. */
     rateAsk: RateAsk? = null,
+    /** Null with no live router to read. Takes the rating card's slot while it shows. */
+    rootNudge: RootNudgeAsk? = null,
 ) {
     var rebootOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
@@ -178,6 +194,22 @@ fun DashboardScreen(
                     }
                 }
             }
+            // A blank root password outranks the rating ask in the one slot under the gauges.
+            // Outside rateAsk's block: a build with no Play listing still needs to say this.
+            val nudgeUp = rootNudge?.show == true
+            rootNudge?.let { nudge ->
+                var ignored by remember(nudge.key) { mutableStateOf(false) }
+                AnimatedVisibility(
+                    nudge.show,
+                    enter = fadeIn(tween(200)) + expandVertically(tween(200)),
+                    exit = fadeOut(tween(180)) + shrinkVertically(tween(180)),
+                ) {
+                    RootNudgeCard(nudge.onSet, onDismiss = { ignored = true; nudge.onDismiss() })
+                }
+                AnimatedVisibility(ignored, enter = fadeIn(tween(200)) + expandVertically(tween(200))) {
+                    RootNudgeIgnoredNote()
+                }
+            }
             // Above the upstream card rather than at the top: within reach of a thumb, and the
             // stats the user opened the Dashboard for stay where the eye lands first.
             rateAsk?.let { ask ->
@@ -190,8 +222,9 @@ fun DashboardScreen(
                 // Every answer is final. "No thanks" leaves a line saying where the rows are,
                 // for the rest of this visit; the other two leave the app, so nothing is left.
                 var declined by remember { mutableStateOf(false) }
+                // Stands aside for the root nudge without counting a day it was not seen.
                 AnimatedVisibility(
-                    ask.due && settled,
+                    ask.due && settled && !nudgeUp,
                     enter = fadeIn(tween(200)) + expandVertically(tween(200)),
                     exit = fadeOut(tween(180)) + shrinkVertically(tween(180)),
                 ) {
@@ -231,6 +264,74 @@ fun DashboardScreen(
         GuestSheet(iot, board?.hostname, onDismiss = { iotOpen = false }, node = nodeOf)
     }
   }
+}
+
+/**
+ * root has no password: one amber card, one action that opens System › Root password. The
+ * quiet "Don't remind me" is the owner's ask: dismissed, it stays gone for this router.
+ */
+@Composable
+private fun RootNudgeCard(onSet: () -> Unit, onDismiss: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.Amber.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .background(Wrt.Amber.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Box(
+            Modifier.size(30.dp).border(1.dp, Wrt.Amber.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(WrtIcons.Lock, null, Modifier.size(15.dp), tint = Wrt.Amber) }
+        Column(Modifier.weight(1f)) {
+            Text("root has no password", style = sans(12.5f, 600, Wrt.Amber))
+            Text(
+                "Anyone on your network can log in to this router. Set one before anything else.",
+                style = sans(10.5f, 400, Wrt.AmberText, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            Row(
+                Modifier.padding(top = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Wrt.Accent)
+                        .clickable(onClick = onSet)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) { Text("Set a password", style = sans(11.5f, 600, Wrt.OnAccent), maxLines = 1, softWrap = false) }
+                FlexSpacer()
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                ) { Text("Don't remind me", style = sans(11.5f, 600, Wrt.TextDim), maxLines = 1, softWrap = false) }
+            }
+        }
+    }
+}
+
+/** What is left after "Don't remind me": that it will not come back, and where the screen lives. */
+@Composable
+private fun RootNudgeIgnoredNote() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(11.dp))
+            .background(Wrt.BgCard, RoundedCornerShape(11.dp))
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.TextTertiary)
+        Text(
+            "Won't remind you about this router again. Root password is under System whenever you want it.",
+            style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+        )
+    }
 }
 
 /**

@@ -193,6 +193,15 @@ interface RouterDao {
     @Query("UPDATE routers SET privateKey = :privateKey, credential = NULL WHERE id = :id")
     suspend fun setPrivateKey(id: Long, privateKey: ByteArray)
 
+    /**
+     * A password-auth router's root password changed and a fresh login proved the new one.
+     * Only the sealed password moves, and only on a row that signs in with a password: a row
+     * with a key keeps signing in with its key. Targeted rather than an upsert so nothing the
+     * app keeps about the row (mesh, group) can be written back stale.
+     */
+    @Query("UPDATE routers SET credential = :credential WHERE id = :id AND privateKey IS NULL")
+    suspend fun setCredential(id: Long, credential: ByteArray): Int
+
     /** Files the row under a list section; null takes it out of any. */
     @Query("UPDATE routers SET groupName = :group WHERE id = :id")
     suspend fun setGroup(id: Long, group: String?)
