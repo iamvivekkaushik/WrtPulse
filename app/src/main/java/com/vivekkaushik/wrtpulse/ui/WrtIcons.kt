@@ -100,6 +100,9 @@ object WrtIcons {
         "M19 5a10 10 0 010 14", "M5 19A10 10 0 015 5",
     )
     val Blocked = stroked("blocked", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M6 6l12 12")
+
+    /** Two bars: a client whose internet is paused for a while, as opposed to [Blocked]. */
+    val Pause = stroked("pause", 2.2f, "M9 6.5v11", "M15 6.5v11")
     val WiredDevice = stroked(
         "wired", 1.6f,
         "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
