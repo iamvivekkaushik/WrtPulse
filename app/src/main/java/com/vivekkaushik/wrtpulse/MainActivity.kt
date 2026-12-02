@@ -47,6 +47,7 @@ import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
+import com.vivekkaushik.wrtpulse.data.AdblockStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
 import com.vivekkaushik.wrtpulse.data.Inventory
@@ -240,6 +241,9 @@ private fun WrtPulseApp() {
     // UPnP & NAT-PMP: read once each time the Firewall hub shows, for its row, and every few
     // seconds while its own page is open.
     val upnpStore = remember(session) { session?.let { UpnpStore(it) } }
+    // DNS ad-blocking: adblock's status, read once each time the Network tab's hub shows, for its
+    // card, and every few seconds while its own page is open; its DNS report only on that page.
+    val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
@@ -664,6 +668,7 @@ private fun WrtPulseApp() {
                                     routes = routeStore,
                                     wireguard = wgStore,
                                     upnp = upnpStore,
+                                    adblock = adblockStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,

@@ -2555,4 +2555,123 @@ object Commands {
             "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi; " +
             "command -v miniupnpd"
     }
+
+    // -----------------------------------------------------------------------
+    // DNS ad-blocking — Network › DNS ad-blocking
+    // -----------------------------------------------------------------------
+
+    /** adblock's init script. */
+    const val ADBLOCK_INIT = "/etc/init.d/adblock"
+
+    /** adblock's runtime information: status, version, list size, DNS backend. Part of [ADBLOCK_STATE]. */
+    const val ADBLOCK_STATUS = "$ADBLOCK_INIT status"
+
+    /**
+     * The last DNS report adblock built, as JSON. It prints nothing until a report has been
+     * built, and nothing while another adblock instance runs (the init exits 1). It runs all of
+     * adblock.sh, so only the page reads it, on open and on a pull, and only while `adb_report`
+     * is on; never the hub or the page's timer.
+     */
+    const val ADBLOCK_REPORT = "$ADBLOCK_INIT report json 2>/dev/null || true"
+
+    /**
+     * Builds a new report from the tcpdump ring and waits for it. It rewrites the report's files
+     * in adblock's report directory (LuCI's ACL files it under write) and takes a while on a busy
+     * capture.
+     */
+    const val ADBLOCK_REPORT_GEN = "$ADBLOCK_INIT report gen"
+
+    /**
+     * The allowlist file and its names, as only name-shaped lines behind `name=`. The file is
+     * hand-edited, so carriage returns go and nothing else can start a line of the output.
+     */
+    private val ADBLOCK_ALLOW_READ =
+        "for f in ${Adblock.ALLOWLIST} ${Adblock.WHITELIST}; do [ -f \"\$f\" ] && { echo \"file=\$f\"; " +
+            "head -n 2000 \"\$f\" | tr -d '\\r' | grep -E '^[[:space:]]*[A-Za-z0-9.-]+[[:space:]]*\$' | sed 's/^/name=/'; " +
+            "break; }; done; true"
+
+    /** Prints the web page's listen address from an AdGuard Home config, and nothing else of it. */
+    private const val AGH_AWK =
+        "/^http:/{h=1;next} /^[^ #]/{h=0} h&&\$1==\"address:\"&&a==\"\"{a=\$2} " +
+            "/^bind_host:/{bh=\$2} /^bind_port:/{bp=\$2} " +
+            "END{if(a!=\"\")print \"http=\"a; else if(bp!=\"\")print \"http=\"(bh!=\"\"?bh:\"0.0.0.0\")\":\"bp}"
+
+    /**
+     * AdGuard Home's binary, its pid, and its web page's listen address. Its config also holds
+     * the web users' password hashes, so it never leaves the router: [AGH_AWK] reads it there and
+     * prints the `http.address` value (or the old top-level `bind_host` and `bind_port`) alone.
+     * The config is the one the running process was started with (`-c` or `--config`), else
+     * uci's (`config_file` since 25.12, `config` before), else the paths the package has used.
+     */
+    private val AGH_READ =
+        "p=\$(pidof AdGuardHome 2>/dev/null); p=\${p%% *}; " +
+            "echo \"bin=\$(command -v AdGuardHome 2>/dev/null)\"; echo \"pid=\$p\"; " +
+            "c=; [ -n \"\$p\" ] && c=\$(tr '\\0' '\\n' < /proc/\$p/cmdline 2>/dev/null | " +
+            "awk 'n{print;exit} \$0==\"-c\"||\$0==\"--config\"{n=1}'); " +
+            "[ -n \"\$c\" ] || c=\$(uci -q get adguardhome.config.config_file); " +
+            "[ -n \"\$c\" ] || c=\$(uci -q get adguardhome.config.config); " +
+            "for f in \"\$c\" /etc/adguardhome/adguardhome.yaml /etc/adguardhome.yaml; do " +
+            "[ -n \"\$f\" ] && [ -f \"\$f\" ] && { awk '$AGH_AWK' \"\$f\"; break; }; done; true"
+
+    /**
+     * The page's state read, and the hub card's, and the re-read after every write. It reads
+     * the router's clock; whether adblock is installed and rc.d starts it; `adb_enabled` and
+     * `adb_report`; tcpdump; adblock's status lines; the allowlist ([ADBLOCK_ALLOW_READ]); the
+     * other blockers' init scripts; and AdGuard Home ([AGH_READ]). Each is cheap: the report is
+     * read apart ([ADBLOCK_REPORT]). It writes nothing.
+     */
+    val ADBLOCK_STATE: String = sectioned(
+        listOf(
+            "now" to "date '+%Y-%m-%d %H:%M:%S'",
+            "adblock" to "[ -x $ADBLOCK_INIT ] && [ -x /usr/bin/adblock.sh ] && echo present || true",
+            "boot" to "[ -x $ADBLOCK_INIT ] && $ADBLOCK_INIT enabled && echo enabled || true",
+            "uci" to "uci -q show adblock.global | grep -E '^adblock\\.global\\.(adb_enabled|adb_report)=' || true",
+            "tcpdump" to "command -v tcpdump 2>/dev/null || true",
+            "status" to "[ -x $ADBLOCK_INIT ] && $ADBLOCK_STATUS 2>/dev/null | tr -d '\\r' | grep -E '^ *\\+ |^:::' || true",
+            "allow" to ADBLOCK_ALLOW_READ,
+            "others" to "for s in ${Adblock.LEAN} ${Adblock.FAST} ${Adblock.AGH}; do [ -x /etc/init.d/\$s ] && echo \$s; done; true",
+            "agh" to AGH_READ,
+        )
+    )
+
+    /**
+     * adblock's own suspend or resume. The init only hands procd an instance and returns; the
+     * switch happens after, so the status is read back until it shows.
+     */
+    fun adblockSwitch(s: AdblockSwitch): String = "$ADBLOCK_INIT ${s.action}"
+
+    /**
+     * Adds [domain] to adblock's allowlist [file] unless it is there already, then reloads
+     * adblock, which rebuilds its list without it. The name has passed [Adblock.checkDomain], so
+     * it is letters, digits, dots and dashes only, and it is quoted as well. A file that doesn't
+     * end in a newline gets one first, or the name would join its last line. It exits 3 when the
+     * file can't be written, and otherwise with the reload's code: 1 while another adblock
+     * instance runs.
+     */
+    fun adblockAllow(file: String, domain: String): String {
+        require(file == Adblock.ALLOWLIST || file == Adblock.WHITELIST) { "not adblock's allowlist: $file" }
+        require((Adblock.checkDomain(domain) as? DomainCheck.Ok)?.domain == domain) { "not a name adblock keeps: $domain" }
+        val d = "'${escapeValue(domain)}'"
+        return listOf(
+            "f=$file",
+            "if ! grep -qxF $d \"\$f\" 2>/dev/null; then",
+            "  [ -n \"\$(tail -c 1 \"\$f\" 2>/dev/null)\" ] && echo >> \"\$f\"",
+            "  echo $d >> \"\$f\" || exit 3",
+            "fi",
+            "$ADBLOCK_INIT reload",
+        ).joinToString("\n")
+    }
+
+    /** The install-consent plan for adblock. */
+    val ADBLOCK_PLAN: String = installPlan(Adblock.PACKAGE)
+
+    /**
+     * Installs adblock; it succeeds only if adblock.sh lands. OpenWrt's postinst enables and
+     * starts the init script, and the package's config has `adb_enabled '1'` with feeds, so
+     * adblock starts building its list straight away.
+     */
+    val ADBLOCK_INSTALL: String =
+        "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add ${Adblock.PACKAGE} >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install ${Adblock.PACKAGE} >/dev/null; fi; " +
+            "command -v adblock.sh"
 }

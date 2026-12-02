@@ -280,6 +280,9 @@ object WrtIcons {
         "M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0V7z",
         "M12 16v5",
     )
+
+    /** DNS ad-blocking on the Network tab: a funnel, for what gets filtered out. */
+    val Funnel = stroked("funnel", 1.7f, "M4 5.5h16l-6 7.2V18l-4 2v-7.3z")
     val Info = stroked("info", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 11v5.5", "M12 7.8v.2")
 
     // Logs
