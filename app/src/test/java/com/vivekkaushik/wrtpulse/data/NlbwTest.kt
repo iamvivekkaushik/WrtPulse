@@ -5,6 +5,7 @@ import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.NlbwHost
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -162,6 +163,57 @@ class NlbwTest {
         assertEquals("HTTPS", c.apps.first().first)
         assertEquals(listOf("HTTPS", "QUIC", "SSH"), c.apps.map { it.first })
         assertEquals(inv.totals["38:f9:d3:b9:35:f2"]!!.totalBytes, c.usageTotal)
+    }
+
+    /**
+     * nlbwmon writes `"layer7": null` for traffic it could not classify. Android's org.json
+     * turns that null into the string "null" via optString, which reached the card as
+     * `HTTPS 44 MB · null 15 MB`. The JVM org.json returns "" instead, so the parser must
+     * not lean on optString for this column; the bucket has to carry a real label.
+     */
+    @Test
+    fun `unclassified traffic is labelled other, never null`() {
+        val hosts = Parsers.nlbwHosts(
+            """
+            {"columns":["family","proto","port","mac","ip","conns","rx_bytes","rx_pkts","tx_bytes","tx_pkts","layer7"],
+             "data":[[4,"TCP",443,"38:f9:d3:b9:35:f2","192.168.2.186",11,4000,1,40000,1,"HTTPS"],
+                     [4,"UDP",5353,"38:f9:d3:b9:35:f2","192.168.2.186",3,9000,1,6000,1,null],
+                     [4,"TCP",8009,"38:f9:d3:b9:35:f2","192.168.2.186",1,100,1,200,1,""],
+                     [4,"TCP",22,"38:f9:d3:b9:35:f2","192.168.2.186",1,30,1,40,1,"SSH"]]}
+            """.trimIndent()
+        )
+        val host = hosts.single()
+        // The null and the blank row fold into one bucket with both rows' rx+tx bytes.
+        assertEquals(
+            mapOf("HTTPS" to 44_000L, NlbwHost.UNCLASSIFIED to 15_300L, "SSH" to 70L),
+            host.apps,
+        )
+        assertEquals("other", NlbwHost.UNCLASSIFIED)
+        // Ranked by bytes like any protocol, so the label shows where the bytes went.
+        assertEquals(listOf("HTTPS", "other", "SSH"), host.topApps.map { it.first })
+        // Every byte is accounted for in a bucket.
+        assertEquals(host.totalBytes, host.apps.values.sum())
+    }
+
+    @Test
+    fun `the unclassified label reaches the client card's usage line`() {
+        val inv = inventory()
+        inv.ingest(
+            mapOf(
+                "leases" to "2000000 38:f9:d3:b9:35:f2 192.168.2.186 macbook *",
+                "neigh" to "192.168.2.186 dev br-lan lladdr 38:f9:d3:b9:35:f2 REACHABLE",
+                "assoc" to "",
+                "wifi" to "{}",
+                "blocked" to "",
+                "nlbwbin" to "/usr/sbin/nlbw",
+                "nlbw" to """{"columns":["mac","rx_bytes","tx_bytes","layer7"],
+                    "data":[["38:f9:d3:b9:35:f2",4000,40000,"HTTPS"],["38:f9:d3:b9:35:f2",9000,6000,null]]}""",
+            ),
+            1_000_000L,
+        )
+        val apps = inv.clients.single().apps
+        assertEquals(listOf("HTTPS" to 44_000L, "other" to 15_000L), apps)
+        assertFalse(apps.any { it.first == "null" || it.first.isBlank() })
     }
 
     @Test

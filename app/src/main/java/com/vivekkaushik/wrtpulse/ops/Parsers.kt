@@ -402,14 +402,25 @@ data class NlbwHost(
     val mac: String,
     val downBytes: Long,
     val upBytes: Long,
-    /** layer7 protocol → total bytes, e.g. "HTTPS" to 104_000_000. */
+    /**
+     * layer7 protocol → total bytes, e.g. "HTTPS" to 104_000_000. Traffic nlbwmon could not
+     * classify sits under [UNCLASSIFIED].
+     */
     val apps: Map<String, Long> = emptyMap(),
 ) {
     val totalBytes: Long get() = downBytes + upBytes
 
-    /** Busiest protocols first — what this device is actually doing. */
+    /**
+     * Busiest protocols first — what this device is actually doing. The [UNCLASSIFIED]
+     * bucket ranks by bytes like any protocol.
+     */
     val topApps: List<Pair<String, Long>>
         get() = apps.entries.sortedByDescending { it.value }.take(3).map { it.key to it.value }
+
+    companion object {
+        /** Label for traffic with no layer7 protocol (nlbwmon writes `null`). */
+        const val UNCLASSIFIED = "other"
+    }
 }
 
 /** What installing nlbwmon would do — the consent dialog's facts. */
@@ -1362,6 +1373,7 @@ object Parsers {
     /**
      * `nlbw -c json` → {"columns":[...],"data":[[...]]}. Rows repeat per protocol, so byte
      * counters are summed per MAC. In nlbwmon "rx" is bytes the host received (download).
+     * A row whose layer7 is null or blank counts toward [NlbwHost.UNCLASSIFIED].
      */
     fun nlbwHosts(json: String): List<NlbwHost> {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
@@ -1389,11 +1401,11 @@ object Parsers {
             down[mac] = (down[mac] ?: 0) + rx
             up[mac] = (up[mac] ?: 0) + tx
             if (appIdx >= 0) {
-                val app = row.optString(appIdx).trim()
-                if (app.isNotEmpty()) {
-                    val perApp = apps.getOrPut(mac) { linkedMapOf() }
-                    perApp[app] = (perApp[app] ?: 0) + rx + tx
-                }
+                // Not optString: on Android it turns JSON null into the string "null".
+                val app = (row.opt(appIdx) as? String)?.trim().orEmpty()
+                    .ifEmpty { NlbwHost.UNCLASSIFIED }
+                val perApp = apps.getOrPut(mac) { linkedMapOf() }
+                perApp[app] = (perApp[app] ?: 0) + rx + tx
             }
         }
         return down.keys.map { mac ->
