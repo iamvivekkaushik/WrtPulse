@@ -38,6 +38,7 @@ import com.vivekkaushik.wrtpulse.data.ServiceStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Regulatory
+import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
 import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.WToggle
@@ -76,6 +77,9 @@ fun SystemScreen(
     onOpenReset: () -> Unit = {},
     onOpenCountry: () -> Unit = {},
     onOpenSshKeys: () -> Unit = {},
+    /** What the router's /etc/shadow says about root; null until it has been read. */
+    rootPassword: RootPasswordStatus? = null,
+    onOpenRootPassword: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     /** Opens the Play listing. Null on a build not installed from Play, which hides the row. */
@@ -249,6 +253,22 @@ fun SystemScreen(
                         null -> "1 installed"
                     },
                     onClick = if (isLive) onOpenSshKeys else null,
+                )
+                // Read from the router on connect, like the Dashboard's nudge: what root's entry
+                // says, not what the app happened to sign in with.
+                val rootPw = if (isLive) rootPassword else RootPasswordStatus.SET
+                ValueRow(
+                    "Root password",
+                    if (isLive) "Set or change it · passwd root" else null,
+                    when (rootPw) {
+                        RootPasswordStatus.BLANK -> "not set"
+                        RootPasswordStatus.SET -> "set"
+                        RootPasswordStatus.LOCKED -> "locked"
+                        RootPasswordStatus.UNKNOWN -> "unknown"
+                        null -> "…"
+                    },
+                    valueColor = if (rootPw == RootPasswordStatus.BLANK) Wrt.Amber else Wrt.TextTertiary,
+                    onClick = if (isLive) onOpenRootPassword else null,
                 )
                 // For anyone who wants to rate on their own time, not just when the one-time
                 // card on the Dashboard comes round. Needs no router either.
@@ -430,6 +450,7 @@ private fun ValueRow(
     title: String,
     subtitle: String?,
     value: String,
+    valueColor: Color = Wrt.TextTertiary,
     last: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
@@ -445,7 +466,7 @@ private fun ValueRow(
             Text(title, style = sans(13f, 600))
             if (subtitle != null) Text(subtitle, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
         }
-        Text(value, style = mono(10.5f, 500, Wrt.TextTertiary))
+        Text(value, style = mono(10.5f, 500, valueColor))
         Icon(WrtIcons.ChevronRight, null, Modifier.size(13.dp), tint = Wrt.TextDim)
     }
     if (!last) Divider()

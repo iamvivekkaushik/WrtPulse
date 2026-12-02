@@ -29,13 +29,25 @@ sealed interface ConnectionState {
 open class RouterSession(
     val target: SshTarget,
     private val client: SshClient,
-    private val credentials: suspend () -> SshAuth,
+    credentials: suspend () -> SshAuth,
     private val maxAttempts: Int = 5,
     /** How long one dial may take. Short for a probe at an address that may not be up yet. */
     private val connectTimeoutMs: Long = 12_000,
 ) {
     private val mutex = Mutex()
     private var connection: SshConnection? = null
+
+    /** What every (re)connect signs in with. Replaced by [useCredentials]; read under [mutex]. */
+    @Volatile private var credentials: suspend () -> SshAuth = credentials
+
+    /**
+     * The router's password changed under a live connection. The open connection carries on;
+     * what changes is what a reconnect presents, which would otherwise be the old password —
+     * and a link blip right after a successful change would then end in an auth failure.
+     */
+    fun useCredentials(credentials: suspend () -> SshAuth) {
+        this.credentials = credentials
+    }
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()

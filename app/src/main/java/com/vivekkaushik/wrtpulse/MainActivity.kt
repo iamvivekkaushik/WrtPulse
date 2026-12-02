@@ -54,6 +54,8 @@ import com.vivekkaushik.wrtpulse.data.RatePrompt
 import com.vivekkaushik.wrtpulse.data.ResetStore
 import com.vivekkaushik.wrtpulse.data.RouterOps
 import com.vivekkaushik.wrtpulse.data.RouterStatus
+import com.vivekkaushik.wrtpulse.data.RootNudge
+import com.vivekkaushik.wrtpulse.data.RootPasswordStore
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.data.ServiceStore
 import com.vivekkaushik.wrtpulse.data.SshKeyStore
@@ -78,6 +80,8 @@ import com.vivekkaushik.wrtpulse.ui.screens.HostKeyScreen
 import com.vivekkaushik.wrtpulse.ui.screens.AboutScreen
 import com.vivekkaushik.wrtpulse.ui.screens.AppLinks
 import com.vivekkaushik.wrtpulse.ui.screens.RateAsk
+import com.vivekkaushik.wrtpulse.ui.screens.RootNudgeAsk
+import com.vivekkaushik.wrtpulse.ui.screens.RootPasswordScreen
 import com.vivekkaushik.wrtpulse.ui.screens.LogsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.OnboardingConnectScreen
 import com.vivekkaushik.wrtpulse.ui.screens.OnboardingFingerprintScreen
@@ -233,6 +237,36 @@ private fun WrtPulseApp() {
     val sshKeyStore = remember(session, appPublicLine) {
         session?.let { SshKeyStore(it, appPublicLine) }
     }
+    // Root's password: read from the router once per session — for the Dashboard's nudge and
+    // the System row — and set from System › Root password. Keyed on the row's id and on
+    // whether it signs in with a key, not on the row itself, so a lastSeen touch or the
+    // credential update a change makes does not rebuild the store under the screen.
+    val signsInWithKey = savedEntity?.privateKey != null
+    val rootPwStore = remember(session, savedEntity?.id, signsInWithKey) {
+        val rowId = savedEntity?.id
+        val identity = session?.target?.identity
+        session?.let { s ->
+            RootPasswordStore(s, WrtRuntime.client, signsInWithKey) { password ->
+                // Only after a fresh login proved it, and only on a row that signs in with a
+                // password (the query checks that too).
+                if (rowId == null) false else {
+                    val plain = String(password)
+                    val sealed = WrtRuntime.vault.seal(plain.toByteArray(Charsets.UTF_8))
+                    val saved = WrtRuntime.db.routers().setCredential(rowId, sealed) > 0
+                    // Onboarding re-saves what it holds when it reconnects this router.
+                    if (saved && flow.identity == identity) flow.password = plain
+                    saved
+                }
+            }
+        }
+    }
+    LaunchedEffect(rootPwStore) { rootPwStore?.load() }
+    /** Which routers were told to stop showing the blank-password card. */
+    val rootNudge = remember { RootNudge(prefs) }
+    LaunchedEffect(rootPwStore?.status) {
+        val identity = session?.target?.identity ?: return@LaunchedEffect
+        rootPwStore?.status?.let { rootNudge.seen(identity, it) }
+    }
     LaunchedEffect(meshStore, savedEntity?.id) {
         val identity = savedEntity?.identity ?: return@LaunchedEffect
         // Written only when something in it changed: the store re-reads every few seconds,
@@ -310,6 +344,7 @@ private fun WrtPulseApp() {
     var resetOpen by remember { mutableStateOf(false) }
     var countryOpen by remember { mutableStateOf(false) }
     var sshKeysOpen by remember { mutableStateOf(false) }
+    var rootPwOpen by remember { mutableStateOf(false) }
     var backupOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
     // About opened from the router list, before any connection. Kept apart from aboutOpen so
@@ -551,6 +586,15 @@ private fun WrtPulseApp() {
                                         onReport = { rate.retire(); uriHandler.openUri(AppLinks.newIssue()) },
                                         onDecline = { rate.retire() },
                                     ),
+                                    rootNudge = rootPwStore?.let { store ->
+                                        val identity = session?.target?.identity
+                                        RootNudgeAsk(
+                                            key = identity.orEmpty(),
+                                            show = rootNudge.shows(identity, store.status),
+                                            onSet = { tab = MainTab.System; rootPwOpen = true },
+                                            onDismiss = { identity?.let { rootNudge.dismiss(it) } },
+                                        )
+                                    },
                                 )
                                 MainTab.Network -> WifiSection(
                                     ticker = ticker,
@@ -817,6 +861,14 @@ private fun WrtPulseApp() {
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { sshKeysOpen = false },
                                     )
+                                } else if (rootPwOpen) {
+                                    RootPasswordScreen(
+                                        store = rootPwStore,
+                                        routerName = currentRouter,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        onBack = { rootPwOpen = false },
+                                        onOpenSshKeys = { sshKeysOpen = true },
+                                    )
                                 } else if (backupOpen) {
                                     BackupScreen(
                                         store = backupStore,
@@ -900,6 +952,8 @@ private fun WrtPulseApp() {
                                         onOpenReset = { resetOpen = true },
                                         onOpenCountry = { countryOpen = true },
                                         onOpenSshKeys = { sshKeysOpen = true },
+                                        rootPassword = rootPwStore?.status,
+                                        onOpenRootPassword = { rootPwOpen = true },
                                         onOpenBackup = { backupOpen = true },
                                         onOpenAbout = { aboutOpen = true },
                                         onRate = rateOnPlay,
@@ -935,6 +989,7 @@ private fun WrtPulseApp() {
                                     logsOpen = false; packagesOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
+                                    rootPwOpen = false
                                     aboutOpen = false
                                 }
                                 tab = picked
@@ -1051,6 +1106,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && snippetsOpen -> snippetsOpen = false
             dest == Dest.Main && tab == MainTab.System && aboutOpen -> aboutOpen = false
             dest == Dest.Main && tab == MainTab.System && sshKeysOpen -> sshKeysOpen = false
+            dest == Dest.Main && tab == MainTab.System && rootPwOpen -> rootPwOpen = false
             dest == Dest.Main && tab == MainTab.System && backupOpen -> backupOpen = false
             dest == Dest.Main && tab == MainTab.System && countryOpen -> countryOpen = false
             dest == Dest.Main && tab == MainTab.System && resetOpen -> resetOpen = false
