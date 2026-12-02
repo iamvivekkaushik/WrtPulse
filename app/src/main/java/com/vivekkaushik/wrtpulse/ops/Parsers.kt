@@ -3405,6 +3405,72 @@ object Parsers {
             },
         )
     }
+
+    // -----------------------------------------------------------------------
+    // UPnP & NAT-PMP (Firewall & security › UPnP & NAT-PMP)
+    // -----------------------------------------------------------------------
+
+    /** [Commands.UPNP_STATE] → the page's whole state. */
+    fun upnpState(output: String): UpnpState {
+        val s = sections(output)
+        val live = runningServices(s["service"].orEmpty())["miniupnpd"]
+        return UpnpState(
+            routerNow = s["now"].orEmpty().trim().toLongOrNull() ?: 0L,
+            binPath = s["bin"].orEmpty().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() },
+            initScript = s["init"].orEmpty().trim() == "present",
+            fw4 = s["fw4"].orEmpty().isNotBlank(),
+            config = upnpConfig(uciShow(s["uci"].orEmpty())),
+            running = live != null,
+            pid = live?.second,
+            bootEnabled = s["boot"].orEmpty().trim() == "enabled",
+            leases = upnpLeases(s["leases"].orEmpty()),
+            wanIp = s["wan"].orEmpty().trim().takeIf { IpMath.valid(it) },
+        )
+    }
+
+    /** `uci show upnpd` lines → the options the page reads from `upnpd.config`. */
+    fun upnpConfig(uci: Map<String, String>): UpnpConfig {
+        fun opt(option: String): String? = uci["upnpd.config.$option"]
+        return UpnpConfig(
+            present = uci["upnpd.config"] == "upnpd",
+            enabled = opt("enabled"),
+            enableUpnp = opt("enable_upnp"),
+            enableNatpmp = opt("enable_natpmp"),
+            secureMode = opt("secure_mode"),
+            leaseFile = opt("upnp_lease_file")?.trim()?.ifEmpty { null },
+            externalIp = opt("external_ip")?.trim()?.ifEmpty { null },
+            useStun = opt("use_stun"),
+        )
+    }
+
+    /**
+     * miniupnpd's lease file, one mapping per line. The read has already dropped carriage returns
+     * and every line that isn't lease-shaped on the router ([Commands.UPNP_STATE]): [sections]
+     * would split on a carriage return, so a description could otherwise start a section of its
+     * own. This splits on newlines only, as a second guard.
+     */
+    fun upnpLeases(text: String): List<UpnpLease> = text.split('\n').mapNotNull { upnpLease(it) }
+
+    private val UPNP_PROTO = Regex("^[A-Z]{1,8}$")
+    private val UPNP_PORT = Regex("^(0|[1-9][0-9]{0,4})$")
+    private val UPNP_EPOCH = Regex("^[0-9]{1,10}$")
+
+    /**
+     * One lease line, `PROTO:eport:iaddr:iport:expiry:description`. The five fixed fields come
+     * first and the rest is the description, colons and all. The fixed fields have to be
+     * exactly as miniupnpd prints them (no leading zeros, an IPv4 address), because Remove
+     * matches them as text. A line that isn't like that is skipped, not guessed at.
+     */
+    fun upnpLease(line: String): UpnpLease? {
+        val f = line.split(':', limit = 6)
+        if (f.size < 6) return null
+        val proto = f[0].takeIf { UPNP_PROTO.matches(it) } ?: return null
+        val ext = f[1].takeIf { UPNP_PORT.matches(it) }?.toInt()?.takeIf { it <= 65535 } ?: return null
+        val addr = f[2].takeIf { IpMath.valid(it) } ?: return null
+        val int = f[3].takeIf { UPNP_PORT.matches(it) }?.toInt()?.takeIf { it <= 65535 } ?: return null
+        val expires = f[4].takeIf { UPNP_EPOCH.matches(it) }?.toLong() ?: return null
+        return UpnpLease(proto, ext, addr, int, expires, f[5].trim())
+    }
 }
 
 /** What System › Diagnostics reads when it opens. */

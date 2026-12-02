@@ -46,6 +46,7 @@ import com.vivekkaushik.wrtpulse.data.TimeStore
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
+import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
 import com.vivekkaushik.wrtpulse.data.Inventory
@@ -236,6 +237,9 @@ private fun WrtPulseApp() {
     // WireGuard: read once each time the Network tab's hub shows, for its card, and every few
     // seconds while its own page is open.
     val wgStore = remember(session) { session?.let { WireGuardStore(it) } }
+    // UPnP & NAT-PMP: read once each time the Firewall hub shows, for its row, and every few
+    // seconds while its own page is open.
+    val upnpStore = remember(session) { session?.let { UpnpStore(it) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
@@ -347,7 +351,11 @@ private fun WrtPulseApp() {
         timeStore?.clientName = { mac -> inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name }
         inventory?.holdPauseCleanup = { timeStore?.pauseCleanupHeld() == true }
     }
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore) {
+    // A port mapping names its device by address, with the names the Clients tab already has.
+    LaunchedEffect(upnpStore, inventory) {
+        upnpStore?.clientName = { ip -> inventory?.clients?.firstOrNull { it.ip == ip }?.name }
+    }
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
@@ -355,6 +363,7 @@ private fun WrtPulseApp() {
         routeStore?.afterApply = hook
         firewallStore?.afterApply = hook
         timeStore?.afterApply = hook
+        upnpStore?.afterApply = hook
     }
     LaunchedEffect(telemetry) { telemetry?.let { t -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { t.run() } } }
     LaunchedEffect(inventory) { inventory?.let { inv -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inv.run() } } }
@@ -654,6 +663,7 @@ private fun WrtPulseApp() {
                                     firewall = firewallStore,
                                     routes = routeStore,
                                     wireguard = wgStore,
+                                    upnp = upnpStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,

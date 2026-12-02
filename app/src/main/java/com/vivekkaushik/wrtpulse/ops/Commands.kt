@@ -2431,4 +2431,128 @@ object Commands {
         "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $WG_PACKAGE >/dev/null; " +
             "else opkg update >/dev/null 2>&1; opkg install $WG_PACKAGE >/dev/null; fi; " +
             "command -v wg"
+
+    // -----------------------------------------------------------------------
+    // UPnP & NAT-PMP — Firewall & security › UPnP & NAT-PMP
+    // -----------------------------------------------------------------------
+
+    /** miniupnpd's init script. */
+    const val UPNP_INIT = "/etc/init.d/miniupnpd"
+
+    /** The part of [UPNP_STATE] the switches show. */
+    const val UPNP_UCI = "uci -q show upnpd"
+
+    /** The lease file as uci names it, looked up on the router: no path from the phone reaches a shell. */
+    private const val UPNP_LEASE_FILE = "f=\$(uci -q get upnpd.config.upnp_lease_file)"
+
+    /**
+     * The WAN's IPv4 address, found the way miniupnpd's init script finds its external
+     * interface: `external_iface` when uci has one, else netifd's WAN. Empty when there is none.
+     */
+    private const val UPNP_WAN =
+        "a=; if [ -f /lib/functions/network.sh ]; then . /lib/functions/network.sh; " +
+            "w=\$(uci -q get upnpd.config.external_iface); [ -n \"\$w\" ] || network_find_wan w; " +
+            "[ -n \"\$w\" ] && network_get_ipaddr a \"\$w\"; fi; echo \"\$a\""
+
+    /**
+     * The lease file's mappings, as only lease-shaped lines. A description is whatever a LAN
+     * device sent, so a carriage return in it would start a line of its own on the phone, and
+     * that line could be a section marker or a forged lease. The router drops every carriage
+     * return and every line that doesn't begin with the five fixed fields.
+     */
+    private const val UPNP_LEASES =
+        "$UPNP_LEASE_FILE; [ -n \"\$f\" ] && head -n 1000 \"\$f\" 2>/dev/null | tr -d '\\r' | " +
+            "grep -E '^[A-Z]+:[0-9]+:[0-9.]+:[0-9]+:[0-9]+:' || true"
+
+    /**
+     * The page's one read, and the hub row's. It reads the router's clock (every expiry is
+     * counted against it) and whether miniupnpd and its init script are there. It reads whether
+     * rc.d starts it, and fw4, which decides the package to offer. Then uci `upnpd`, procd's word
+     * on whether it runs, the lease file ([UPNP_LEASES]), and the WAN address. It writes nothing.
+     */
+    val UPNP_STATE: String = sectioned(
+        listOf(
+            "now" to "date +%s",
+            "bin" to "command -v miniupnpd 2>/dev/null || true",
+            "init" to "[ -x $UPNP_INIT ] && echo present || true",
+            "boot" to "[ -x $UPNP_INIT ] && $UPNP_INIT enabled && echo enabled || true",
+            "fw4" to "command -v fw4 2>/dev/null || true",
+            "uci" to "$UPNP_UCI || true",
+            "service" to "ubus call service list '{\"name\":\"miniupnpd\"}' 2>/dev/null || echo '{}'",
+            "leases" to UPNP_LEASES,
+            "wan" to UPNP_WAN,
+        )
+    )
+
+    /** What Apply runs after `uci commit upnpd`: when on, enable and restart; when off, stop and disable. */
+    fun upnpService(on: Boolean): String =
+        if (on) "{ $UPNP_INIT enable; $UPNP_INIT restart; }" else "{ $UPNP_INIT stop; $UPNP_INIT disable; }"
+
+    private val UPNP_OP = Regex("^set upnpd\\.config\\.(enabled|enable_upnp|enable_natpmp|secure_mode)='[01]'$")
+
+    /**
+     * The staged switches as one batch: written, committed, then miniupnpd run the way its init
+     * expects ([upnpService]). A start writes miniupnpd's conf from uci afresh, so the restart
+     * is also what loads the change. [ops] come from [Upnp.ops]: four options, each '0' or '1'.
+     */
+    fun upnpApply(ops: List<String>, on: Boolean): String {
+        require(ops.isNotEmpty() && ops.all { UPNP_OP.matches(it) }) { "not a upnpd switch: $ops" }
+        return uciBatch(ops, "upnpd", upnpService(on))
+    }
+
+    /** [upnpRemove] took the line out and restarted miniupnpd. */
+    const val UPNP_REMOVED = "wrtpulse-upnp-removed"
+
+    /** [upnpRemove] found no such mapping in the lease file, and changed nothing. */
+    const val UPNP_GONE = "wrtpulse-upnp-gone"
+
+    /** [upnpRemove] found miniupnpd not running, and changed nothing. */
+    const val UPNP_NOT_RUNNING = "wrtpulse-upnp-not-running"
+
+    /**
+     * Removes one mapping the way LuCI's `luci.upnp delete_rule` does: the line out of the lease
+     * file, then miniupnpd restarted. The restart is what closes the port. Stopping flushes the
+     * upnp chains, and starting opens again only what the file still lists.
+     *
+     * Unlike LuCI, it matches the mapping's four fixed fields, not a line number. miniupnpd adds
+     * and drops lines on its own, so a number read a moment ago can name another line by now.
+     * It also checks, in the same command, that the mapping is still there and that miniupnpd
+     * runs. If either isn't so, it prints a marker and changes nothing. The edit waits up to
+     * 5 s for the daemon to exit, so no lease is written into the file behind it. Once
+     * miniupnpd is stopped, the command starts it again whatever the edit did, and it ignores a
+     * dropped connection so that the start still runs.
+     */
+    fun upnpRemove(lease: UpnpLease): String {
+        require(Upnp.removable(lease)) { "not a lease the app can match: $lease" }
+        // A basic regex. The fields hold only capitals, digits, dots and colons, and the dot is
+        // the only one of those a regex reads as anything but itself.
+        val match = "^" + lease.key.replace(".", "\\.")
+        return listOf(
+            "trap '' HUP PIPE; $UPNP_LEASE_FILE; m='$match'",
+            "$UPNP_INIT running || { echo $UPNP_NOT_RUNNING; exit 0; }",
+            "[ -n \"\$f\" ] && grep -q \"\$m\" \"\$f\" || { echo $UPNP_GONE; exit 0; }",
+            "$UPNP_INIT stop; i=0; while pidof miniupnpd >/dev/null && [ \$i -lt 5 ]; do sleep 1; i=\$((i+1)); done",
+            "sed -i \"/\$m/d\" \"\$f\" && echo $UPNP_REMOVED",
+            "$UPNP_INIT start",
+        ).joinToString("\n")
+    }
+
+    /** The install-consent plan for miniupnpd, as [pkg] ([Upnp.packageFor]). */
+    fun upnpPlan(pkg: String): String {
+        require(pkg == Upnp.PACKAGE_NFT || pkg == Upnp.PACKAGE_IPT) { "not a miniupnpd package: $pkg" }
+        return installPlan(pkg)
+    }
+
+    /**
+     * Installs miniupnpd as [pkg]. It succeeds only if `miniupnpd` lands. The package manager's
+     * complaint is left on stderr for the failure message. The package's own install script
+     * enables and starts the service, and its config ships with `enabled '0'`, so it runs only if
+     * an older /etc/config/upnpd says otherwise.
+     */
+    fun upnpInstall(pkg: String): String {
+        require(pkg == Upnp.PACKAGE_NFT || pkg == Upnp.PACKAGE_IPT) { "not a miniupnpd package: $pkg" }
+        return "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $pkg >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi; " +
+            "command -v miniupnpd"
+    }
 }

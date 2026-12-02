@@ -1,0 +1,402 @@
+package com.vivekkaushik.wrtpulse.data
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.InstallPlan
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.Upnp
+import com.vivekkaushik.wrtpulse.ops.UpnpLease
+import com.vivekkaushik.wrtpulse.ops.UpnpState
+import com.vivekkaushik.wrtpulse.ops.UpnpSwitches
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+
+/** How an Apply or a Remove ended, as the re-read after it found the router. */
+data class UpnpOutcome(val tone: Tone, val message: String) {
+    enum class Tone {
+        /** The router now shows what was asked for. */
+        OK,
+
+        /** Nothing went wrong, but the router isn't as the user might expect: a device asked again. */
+        NOTE,
+
+        /** It was refused, it failed, or the router didn't get there. */
+        FAILED,
+    }
+}
+
+/**
+ * Firewall & security › UPnP & NAT-PMP: the switches, staged like the firewall's and applied as
+ * one uci batch, and the ports devices have opened, re-read every few seconds while the page is
+ * open ([com.vivekkaushik.wrtpulse.ui.LiveRefresh]) and once each time the hub shows, for its row.
+ *
+ * miniupnpd has no dry run. The review lists the uci lines the batch will write, which is
+ * what `uci changes upnpd` would show. After Apply and after a Remove, the store re-reads uci
+ * and procd until miniupnpd shows the change, or says why it doesn't.
+ */
+class UpnpStore(
+    private val session: RouterSession,
+    /** Between the re-reads after a write: procd starts and stops miniupnpd on its own time. */
+    private val settleStepMs: Long = 1_000,
+    /** Re-reads before a write that hasn't shown is reported as not done. */
+    private val settleTries: Int = 10,
+) : Refreshable {
+
+    var state by mutableStateOf<UpnpState?>(null); private set
+    override var loaded by mutableStateOf(false); private set
+    override var applying by mutableStateOf(false); private set
+    var error by mutableStateOf<String?>(null); private set
+
+    /** The switches as staged; null while they are as the router has them. */
+    var staged by mutableStateOf<UpnpSwitches?>(null); private set
+
+    /** How the last Apply or Remove ended. Cleared when the next one starts. */
+    var outcome by mutableStateOf<UpnpOutcome?>(null); private set
+
+    /** The mapping a Remove is running on, by its [UpnpLease.key]. */
+    var removing by mutableStateOf<String?>(null); private set
+
+    /** A client's name for a LAN address: the Clients tab's, from DHCP leases and the names given to clients. */
+    var clientName: (String) -> String? = { null }
+
+    /** Told how each Apply ended: true when the router took it, false when it didn't. */
+    var afterApply: ((kept: Boolean) -> Unit)? = null
+
+    /**
+     * The read in flight, as the job that asked for it. The page's timer, a pull and the hub can
+     * all ask, and while one read runs the others don't start another. A job that has been
+     * cancelled no longer counts: leaving the hub mid-read must not drop the page's first read.
+     */
+    private var reading: Job? = null
+
+    override suspend fun load() {
+        if (reading?.isActive == true) return
+        val asker = currentCoroutineContext()[Job]
+        reading = asker
+        try {
+            read()
+        } finally {
+            if (reading === asker) reading = null
+        }
+    }
+
+    private suspend fun read(): UpnpState? = try {
+        val out = session.exec(Commands.UPNP_STATE, timeoutMs = READ_TIMEOUT_MS).requireOk("read miniupnpd")
+        Parsers.upnpState(out.stdout).also {
+            state = it
+            loaded = true
+            error = null
+        }
+    } catch (e: SshException) {
+        error = e.message
+        null
+    }
+
+    // ---- the switches ----
+
+    /** The switches as the router has them. */
+    fun saved(): UpnpSwitches? = state?.let { Upnp.switches(it.config) }
+
+    /** The switches as the page shows them: staged over saved. */
+    fun switches(): UpnpSwitches? = staged ?: saved()
+
+    /** Stages [next]; back to what the router has unstages. */
+    private fun stage(next: UpnpSwitches) {
+        staged = next.takeIf { it != saved() }
+    }
+
+    fun setIgd(on: Boolean) { switches()?.let { stage(it.copy(igd = on)) } }
+
+    fun setNatpmp(on: Boolean) { switches()?.let { stage(it.copy(natpmp = on)) } }
+
+    fun setSecure(on: Boolean) { switches()?.let { stage(it.copy(secure = on)) } }
+
+    fun revert() {
+        staged = null
+    }
+
+    /** The uci lines Apply writes; empty when the router already has what the page shows. */
+    fun ops(): List<String> {
+        val s = state ?: return emptyList()
+        val want = staged ?: return emptyList()
+        return Upnp.ops(s.config, want)
+    }
+
+    /** Counted in uci lines, as the review lists them: one switch can take two (see [Upnp.changes]). */
+    val pendingCount: Int get() = ops().size
+
+    /**
+     * The batch for review: each option as uci has it, then as Apply writes it. An option uci
+     * doesn't have has no line to take away.
+     */
+    fun diffLines(): List<Pair<String, Boolean>> {
+        val s = state ?: return emptyList()
+        val want = staged ?: return emptyList()
+        return Upnp.changes(s.config, want).flatMap { (option, value) ->
+            val path = "upnpd.config.$option"
+            listOfNotNull(
+                Upnp.value(s.config, option)?.let { "- $path='$it'" to false },
+                "+ $path='$value'" to true,
+            )
+        }
+    }
+
+    /**
+     * The amber note: a protocol is on, staged or on the router. Until Apply, what the router
+     * has still holds, so turning both off doesn't hide it yet.
+     */
+    fun exposes(): Boolean = switches()?.service == true || saved()?.service == true
+
+    /**
+     * Secure mode is off where a protocol is on, staged or on the router. A device can then open a
+     * port to another device as well, and the note has to say so.
+     */
+    fun exposesOthers(): Boolean = listOfNotNull(saved(), switches()).any { it.service && !it.secure }
+
+    // ---- applying ----
+
+    /**
+     * One batch, then re-reads until uci holds every option written and procd agrees: running
+     * and started at boot when on, with a new pid if it was running already; stopped and not
+     * started at boot when off. The exit code doesn't decide; the re-read does.
+     */
+    suspend fun apply(): Boolean {
+        val s = state ?: return false
+        val want = staged ?: return true
+        val ops = Upnp.ops(s.config, want)
+        if (ops.isEmpty()) {
+            staged = null
+            return true
+        }
+        if (applying) return false
+        applying = true
+        error = null
+        outcome = null
+        val pidBefore = s.pid.takeIf { s.running }
+        try {
+            val result = try {
+                session.exec(Commands.upnpApply(ops, want.service), timeoutMs = WRITE_TIMEOUT_MS)
+            } catch (e: SshException) {
+                return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, "Couldn't apply: ${e.message}"))
+            }
+            var last: UpnpState? = null
+            repeat(settleTries) {
+                delay(settleStepMs)
+                val now = read() ?: return@repeat
+                last = now
+                if (settled(now, want, pidBefore)) {
+                    staged = null
+                    return applied(true, UpnpOutcome(UpnpOutcome.Tone.OK, "Applied. ${appliedLine(now, want)}"))
+                }
+            }
+            val after = last
+            // uci holding the change is what keeps it staged or not; the service is told apart.
+            if (after != null && Upnp.changes(after.config, want).isEmpty()) staged = null
+            return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, notApplied(after, want, pidBefore, result)))
+        } finally {
+            applying = false
+        }
+    }
+
+    private fun applied(kept: Boolean, o: UpnpOutcome): Boolean {
+        outcome = o
+        afterApply?.invoke(kept)
+        return kept
+    }
+
+    private fun settled(now: UpnpState, want: UpnpSwitches, pidBefore: Int?): Boolean =
+        Upnp.changes(now.config, want).isEmpty() &&
+            now.running == want.service &&
+            now.bootEnabled == want.service &&
+            (!want.service || pidBefore == null || now.pid != pidBefore)
+
+    private fun readBack(now: UpnpState): String =
+        "uci reads " + Upnp.OPTIONS.joinToString(", ") { Upnp.readBack(now.config, it) }
+
+    private fun appliedLine(now: UpnpState, want: UpnpSwitches): String =
+        if (want.service) {
+            "${readBack(now)}; miniupnpd is running" + (now.pid?.let { " (pid $it)" } ?: "") + " and starts at boot."
+        } else {
+            "${readBack(now)}; miniupnpd is stopped and no longer starts at boot."
+        }
+
+    private fun notApplied(after: UpnpState?, want: UpnpSwitches, pidBefore: Int?, result: ExecResult): String {
+        val waited = settleTries * settleStepMs / 1000
+        val exit = if (result.ok) "" else " The command exited ${result.exitCode}" + (said(result)?.let { ": $it" } ?: ".")
+        if (after == null) return "The batch ran, but the router couldn't be re-read: $error.$exit"
+        val missing = Upnp.changes(after.config, want)
+        if (missing.isNotEmpty()) {
+            return "After $waited s, uci still doesn't hold " +
+                missing.joinToString(", ") { (o, v) -> "$o='$v'" } + ": ${readBack(after)}.$exit"
+        }
+        val service = when {
+            want.service && !after.running ->
+                "miniupnpd isn't running. It may have exited at start: logread -e miniupnpd says why"
+            want.service && pidBefore != null && after.pid == pidBefore ->
+                "miniupnpd still runs as pid $pidBefore, so it didn't restart and hasn't loaded the change"
+            want.service && !after.bootEnabled -> "miniupnpd runs, but rc.d doesn't start it at boot"
+            !want.service && after.running -> "miniupnpd is still running"
+            !want.service && after.bootEnabled -> "miniupnpd is stopped, but rc.d still starts it at boot"
+            else -> "procd doesn't agree yet"
+        }
+        return "${readBack(after)}, but after $waited s $service.$exit"
+    }
+
+    // ---- removing a mapping ----
+
+    /**
+     * Removes [lease] with [Commands.upnpRemove], then re-reads until miniupnpd runs again with
+     * a new pid, and says whether the lease file still lists the mapping. A device that asks for
+     * the port again straight away is reported as such, not as a failure.
+     */
+    suspend fun remove(lease: UpnpLease): UpnpOutcome {
+        val s = state
+            ?: return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, "The router hasn't been read yet."))
+        val refusal = when {
+            applying -> "Another change is still running."
+            !s.running -> "miniupnpd isn't running, so no port is open to remove."
+            s.config.leaseFile == null -> "upnpd has no lease file, so there is no mapping to remove."
+            !Upnp.removable(lease) -> "This mapping's fields aren't ones the app will put in a command."
+            else -> null
+        }
+        if (refusal != null) return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, refusal))
+        applying = true
+        removing = lease.key
+        outcome = null
+        val pidBefore = s.pid
+        try {
+            val result = try {
+                session.exec(Commands.upnpRemove(lease), timeoutMs = REMOVE_TIMEOUT_MS)
+            } catch (e: SshException) {
+                read()
+                return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, "Couldn't remove ${label(lease)}: ${e.message}"))
+            }
+            val out = result.stdout
+            return finish(
+                when {
+                    Commands.UPNP_NOT_RUNNING in out -> {
+                        read()
+                        UpnpOutcome(UpnpOutcome.Tone.NOTE, "miniupnpd had stopped, so no port was open and nothing was changed.")
+                    }
+                    Commands.UPNP_GONE in out -> {
+                        read()
+                        UpnpOutcome(
+                            UpnpOutcome.Tone.NOTE,
+                            "${label(lease)} was already gone from the lease file: it expired, or the device closed it. " +
+                                "Nothing was restarted.",
+                        )
+                    }
+                    Commands.UPNP_REMOVED in out -> settleRemove(lease, pidBefore)
+                    else -> {
+                        read()
+                        UpnpOutcome(
+                            UpnpOutcome.Tone.FAILED,
+                            "The lease file couldn't be edited" + (said(result)?.let { ": $it" } ?: ".") +
+                                " miniupnpd was started again either way.",
+                        )
+                    }
+                }
+            )
+        } finally {
+            applying = false
+            removing = null
+        }
+    }
+
+    private fun finish(o: UpnpOutcome): UpnpOutcome = o.also { outcome = it }
+
+    private suspend fun settleRemove(lease: UpnpLease, pidBefore: Int?): UpnpOutcome {
+        repeat(settleTries) {
+            delay(settleStepMs)
+            val now = read() ?: return@repeat
+            if (now.running && (pidBefore == null || now.pid != pidBefore)) {
+                val back = now.leases.firstOrNull { it.proto == lease.proto && it.extPort == lease.extPort }
+                return if (back == null) {
+                    UpnpOutcome(
+                        UpnpOutcome.Tone.OK,
+                        "Removed ${label(lease)}. miniupnpd restarted" + (now.pid?.let { " (pid $it)" } ?: "") +
+                            " and its lease file no longer lists it.",
+                    )
+                } else {
+                    UpnpOutcome(
+                        UpnpOutcome.Tone.NOTE,
+                        "Removed ${label(lease)}, and miniupnpd restarted, but ${back.intAddr} has asked for " +
+                            "${back.proto} ${back.extPort} again.",
+                    )
+                }
+            }
+        }
+        val waited = settleTries * settleStepMs / 1000
+        return UpnpOutcome(
+            UpnpOutcome.Tone.FAILED,
+            "${label(lease)} is out of the lease file, but after $waited s miniupnpd isn't running again: " +
+                "logread -e miniupnpd says why.",
+        )
+    }
+
+    private fun label(lease: UpnpLease) = "${lease.proto} ${lease.extPort} → ${lease.intAddr}:${lease.intPort}"
+
+    // ---- miniupnpd itself ----
+
+    /** The package the install offer names, by the router's firewall; fw4 until the first read says. */
+    fun packageName(): String = Upnp.packageFor(state?.fw4 ?: true)
+
+    /** What installing miniupnpd would take, for the consent dialog. */
+    suspend fun planInstall(): InstallPlan {
+        val pkg = packageName()
+        return try {
+            val out = session.exec(Commands.upnpPlan(pkg), timeoutMs = PLAN_TIMEOUT_MS)
+            Parsers.installPlan(Parsers.sections(out.stdout), pkg = pkg)
+        } catch (e: SshException) {
+            InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        }
+    }
+
+    /**
+     * Runs the install the user approved, then re-reads: miniupnpd has to be on the router now,
+     * not just a clean exit. It turns nothing on; the re-read says whether an older config did.
+     */
+    suspend fun install(): String {
+        if (applying) return "Failed: another change is still running."
+        applying = true
+        try {
+            val pkg = packageName()
+            val result = try {
+                session.exec(Commands.upnpInstall(pkg), timeoutMs = INSTALL_TIMEOUT_MS)
+            } catch (e: SshException) {
+                return "Failed: ${e.message}"
+            }
+            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            if (!after.installed) {
+                return "Failed: " + (said(result) ?: "miniupnpd still isn't on the router (exit ${result.exitCode}).")
+            }
+            return "Installed — miniupnpd is at ${after.binPath}. " +
+                if (after.running) "It is running, with the settings an older /etc/config/upnpd had."
+                else "It stays off until a switch here is applied."
+        } finally {
+            applying = false
+        }
+    }
+
+    /** What a command said about itself, on one line: apk's "ERROR: …" and the like. */
+    private fun said(result: ExecResult): String? =
+        result.stderr.ifBlank { result.stdout }.lines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("wrtpulse-") }
+            .joinToString(" ").takeLast(240).ifEmpty { null }
+
+    companion object {
+        const val READ_TIMEOUT_MS = 20_000L
+        const val WRITE_TIMEOUT_MS = 60_000L
+
+        /** The stop waits up to 5 s for the daemon to go; the rest is margin. */
+        const val REMOVE_TIMEOUT_MS = 45_000L
+        const val PLAN_TIMEOUT_MS = 90_000L
+        const val INSTALL_TIMEOUT_MS = 300_000L
+    }
+}

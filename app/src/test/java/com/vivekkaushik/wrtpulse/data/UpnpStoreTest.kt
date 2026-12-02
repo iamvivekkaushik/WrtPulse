@@ -1,0 +1,510 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.HostKey
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshClient
+import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.UpnpSwitches
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val NOW = 1_764_700_000L
+
+/**
+ * A router running miniupnpd, as far as the page goes. It answers the read from what it holds
+ * now. uci takes a batch at once; procd's side of a restart, start or stop shows only after
+ * [lag] re-reads, as it would on a router that is still starting the daemon. Every command line
+ * is recorded.
+ */
+private class UpnpRouter(override val target: SshTarget) : SshConnection {
+    val execs = mutableListOf<String>()
+    var installed = true
+    val uci = linkedMapOf("enabled" to "1", "enable_upnp" to "1", "enable_natpmp" to "0", "secure_mode" to "1")
+    var running = true
+    var pid = 2345
+    var boot = true
+    val leases = mutableListOf(
+        "UDP:3074:192.168.1.52:3074:0:Teredo",
+        "TCP:21344:192.168.1.10:32400:${NOW + 3_600}:Plex Media Server",
+    )
+
+    /** Re-reads after a service change that still show the daemon as it was. */
+    var lag = 1
+
+    /** miniupnpd exits as soon as it starts (no WAN, say). */
+    var neverRuns = false
+
+    /** The restart doesn't happen: the old daemon keeps running under its old pid. */
+    var restartIgnored = false
+
+    /** The batch runs but the commit doesn't take. */
+    var commitFails = false
+    var applyExit = 0
+
+    /** The device asks for the same port again as soon as miniupnpd is back. */
+    var asksAgain = false
+
+    var installLands = true
+
+    /** Holds the read until a test lets it go. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    private var change: (() -> Unit)? = null
+    private var changeIn = 0
+
+    override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
+    override var isConnected = true
+
+    override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+        if (!isConnected) throw SshException.Disconnected()
+        execs += command
+        return when {
+            command == Commands.UPNP_STATE -> {
+                gate?.await()
+                tick()
+                ExecResult(state(), "", 0)
+            }
+            command.startsWith("uci batch <<'WRTPULSE_EOF'\n") -> batch(command)
+            command.startsWith("trap '' HUP PIPE;") -> remove(command)
+            command == Commands.upnpPlan("miniupnpd-nftables") -> ExecResult(PLAN, "", 0)
+            command == Commands.upnpInstall("miniupnpd-nftables") -> if (installLands) {
+                installed = true
+                uci.clear()
+                uci.putAll(mapOf("enabled" to "0", "enable_upnp" to "1", "enable_natpmp" to "1", "secure_mode" to "1"))
+                running = false
+                ExecResult("/usr/sbin/miniupnpd\n", "", 0)
+            } else {
+                ExecResult("", "ERROR: unable to select packages:\n  miniupnpd-nftables (no such package)", 1)
+            }
+            else -> ExecResult("", "unexpected: $command", 127)
+        }
+    }
+
+    private fun batch(command: String): ExecResult {
+        if (!commitFails) {
+            Regex("""^set upnpd\.config\.(\w+)='([01])'$""", RegexOption.MULTILINE).findAll(command).forEach {
+                uci[it.groupValues[1]] = it.groupValues[2]
+            }
+        }
+        when {
+            command.endsWith(Commands.upnpService(true)) -> pend {
+                boot = true
+                if (!(restartIgnored && running)) {
+                    running = !neverRuns
+                    pid += 100
+                }
+            }
+            command.endsWith(Commands.upnpService(false)) -> pend {
+                running = false
+                boot = false
+            }
+            else -> return ExecResult("", "unexpected batch: $command", 127)
+        }
+        return ExecResult("", "", applyExit)
+    }
+
+    private fun remove(command: String): ExecResult {
+        val key = Regex("m='\\^([^']*)'").find(command)!!.groupValues[1].replace("\\.", ".")
+        if (!running) return ExecResult("${Commands.UPNP_NOT_RUNNING}\n", "", 0)
+        val line = leases.firstOrNull { it.startsWith(key) } ?: return ExecResult("${Commands.UPNP_GONE}\n", "", 0)
+        leases.removeAll { it.startsWith(key) }
+        running = false
+        pend {
+            running = !neverRuns
+            pid += 100
+            if (asksAgain) leases += line.substringBeforeLast(':').substringBeforeLast(':') + ":${NOW + 7_200}:again"
+        }
+        return ExecResult("${Commands.UPNP_REMOVED}\n", "", 0)
+    }
+
+    private fun pend(then: () -> Unit) {
+        change = then
+        changeIn = lag
+    }
+
+    /** One read passes; once [lag] have, the change shows. */
+    private fun tick() {
+        val c = change ?: return
+        if (changeIn-- <= 0) {
+            c()
+            change = null
+        }
+    }
+
+    fun state(): String = buildString {
+        append("${Commands.SECTION} now\n$NOW\n")
+        append("${Commands.SECTION} bin\n${if (installed) "/usr/sbin/miniupnpd" else ""}\n")
+        append("${Commands.SECTION} init\n${if (installed) "present" else ""}\n")
+        append("${Commands.SECTION} boot\n${if (installed && boot) "enabled" else ""}\n")
+        append("${Commands.SECTION} fw4\n/sbin/fw4\n")
+        append("${Commands.SECTION} uci\n")
+        if (installed) {
+            append("upnpd.config=upnpd\n")
+            uci.forEach { (k, v) -> append("upnpd.config.$k='$v'\n") }
+            append("upnpd.config.upnp_lease_file='/var/run/miniupnpd.leases'\n")
+        }
+        append("${Commands.SECTION} service\n")
+        append(if (installed && running) """{ "miniupnpd": { "instances": { "instance1": { "running": true, "pid": $pid } } } }""" else "{ }")
+        append("\n${Commands.SECTION} leases\n")
+        if (installed) leases.forEach { append(it).append('\n') }
+        append("${Commands.SECTION} wan\n100.64.0.1\n")
+    }
+
+    override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = ExecResult("", "", 0)
+    override suspend fun ping(): Long = 1
+    override fun stream(command: String): Flow<String> = emptyFlow()
+    override suspend fun openShell(cols: Int, rows: Int): SshShell = error("unused")
+    override fun close() {
+        isConnected = false
+    }
+
+    companion object {
+        val PLAN = listOf(
+            "${Commands.SECTION} pm", "apk",
+            "${Commands.SECTION} plan",
+            "(1/2) Installing libnftnl (1.2.8-r1)",
+            "(2/2) Installing miniupnpd-nftables (2.3.9-r2)",
+            "${Commands.SECTION} sizes", "libnftnl|62 KiB", "miniupnpd-nftables|141 KiB",
+            "${Commands.SECTION} df", "/dev/root  102400  20480  81920  20% /overlay",
+        ).joinToString("\n")
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class UpnpStoreTest {
+
+    private val target = SshTarget("192.168.1.1", identity = "home")
+    private val router = UpnpRouter(target)
+    private val session = RouterSession(
+        target,
+        object : SshClient {
+            override suspend fun probeHostKey(target: SshTarget) = router.hostKey
+            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection =
+                if (router.isConnected) router else throw SshException.Unreachable(target, null)
+        },
+        { SshAuth.Password(CharArray(0)) },
+    )
+    private val kept = mutableListOf<Boolean>()
+
+    private fun store() = UpnpStore(session).also { s -> s.afterApply = { kept += it } }
+
+    /** The commands after the first read, which every test starts from. */
+    private fun writes(): List<String> = router.execs.drop(1).filter { it != Commands.UPNP_STATE }
+
+    private fun shipped() {
+        router.uci.clear()
+        router.uci.putAll(mapOf("enabled" to "0", "enable_upnp" to "1", "enable_natpmp" to "1", "secure_mode" to "1"))
+        router.running = false
+        router.boot = true
+    }
+
+    @Test
+    fun `one exact command reads the switches, procd, the lease file and the WAN`() = runTest {
+        val s = store()
+        s.clientName = { ip -> mapOf("192.168.1.52" to "xbox-series-s")[ip] }
+        s.load()
+        assertEquals(listOf(Commands.UPNP_STATE), router.execs)
+        val st = s.state!!
+        assertTrue(st.running)
+        assertEquals(2345, st.pid)
+        assertEquals(UpnpSwitches(igd = true, natpmp = false, secure = true), s.switches())
+        assertEquals(listOf("UDP:3074:192.168.1.52:3074:", "TCP:21344:192.168.1.10:32400:"), st.leases.map { it.key })
+        assertEquals("xbox-series-s", s.clientName(st.leases.first().intAddr))
+        assertNull(s.clientName(st.leases.last().intAddr))
+        assertEquals(0, s.pendingCount)
+    }
+
+    @Test
+    fun `a read already in flight answers a second ask instead of stacking another`() = runTest {
+        val s = store()
+        router.gate = CompletableDeferred()
+        launch { s.load() }
+        launch { s.load() }
+        runCurrent()
+        router.gate!!.complete(Unit)
+        runCurrent()
+        assertEquals(1, router.execs.count { it == Commands.UPNP_STATE })
+    }
+
+    @Test
+    fun `a switch stages its uci line, and switching it back unstages it`() = runTest {
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertEquals(listOf("set upnpd.config.enable_natpmp='1'"), s.ops())
+        assertEquals(1, s.pendingCount)
+        assertEquals(
+            listOf("- upnpd.config.enable_natpmp='0'" to false, "+ upnpd.config.enable_natpmp='1'" to true),
+            s.diffLines(),
+        )
+        s.setNatpmp(false)
+        assertNull(s.staged)
+        assertEquals(0, s.pendingCount)
+        s.setSecure(false)
+        s.revert()
+        assertEquals(0, s.pendingCount)
+        // Staging touched nothing on the router.
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test
+    fun `the note shows while a protocol is on, staged or applied, and widens without secure mode`() = runTest {
+        shipped()
+        val s = store()
+        s.load()
+        assertFalse(s.exposes())
+        s.setIgd(true)
+        assertTrue(s.exposes())
+        assertFalse(s.exposesOthers())
+        s.setSecure(false)
+        assertTrue(s.exposesOthers())
+        s.revert()
+
+        router.uci.putAll(mapOf("enabled" to "1", "secure_mode" to "0"))
+        router.running = true
+        s.load()
+        s.setIgd(false)
+        s.setNatpmp(false)
+        // Both staged off, but until Apply the router still lets devices map, to any device.
+        assertTrue(s.exposes())
+        assertTrue(s.exposesOthers())
+    }
+
+    @Test
+    fun `turning IGD on from the package's defaults writes enabled and keeps NAT-PMP off, then starts it`() = runTest {
+        shipped()
+        val s = store()
+        s.load()
+        s.setIgd(true)
+        val ops = listOf("set upnpd.config.enabled='1'", "set upnpd.config.enable_natpmp='0'")
+        assertEquals(ops, s.ops())
+        assertEquals(2, s.pendingCount)
+        assertTrue(s.apply())
+        assertEquals(Commands.upnpApply(ops, on = true), writes().single())
+        assertEquals(UpnpOutcome.Tone.OK, s.outcome!!.tone)
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("enabled='1'"))
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("running (pid 2445) and starts at boot"))
+        assertNull(s.staged)
+        assertEquals(listOf(true), kept)
+        assertEquals(UpnpSwitches(igd = true, natpmp = false, secure = true), s.switches())
+        assertFalse(s.applying)
+    }
+
+    @Test
+    fun `a restart isn't done until procd shows a new pid`() = runTest {
+        router.lag = 3
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertTrue(s.apply())
+        // Three re-reads still showed the old daemon; the fourth the new one.
+        assertEquals(1 + 4, router.execs.count { it == Commands.UPNP_STATE })
+        assertEquals(2445, s.state!!.pid)
+    }
+
+    @Test
+    fun `a daemon that keeps its old pid hasn't loaded the change, and says so`() = runTest {
+        router.restartIgnored = true
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("still runs as pid 2345"))
+        // uci holds the change, so nothing stays staged; the service is the problem.
+        assertNull(s.staged)
+        assertEquals(1 + 10, router.execs.count { it == Commands.UPNP_STATE })
+        assertEquals(listOf(false), kept)
+    }
+
+    @Test
+    fun `a daemon that won't run is reported with where to look, not as applied`() = runTest {
+        shipped()
+        router.neverRuns = true
+        val s = store()
+        s.load()
+        s.setIgd(true)
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("miniupnpd isn't running"))
+        assertTrue(o.message, o.message.contains("logread -e miniupnpd"))
+        assertTrue(o.message, o.message.contains("uci reads enabled='1'"))
+    }
+
+    @Test
+    fun `both off stops and disables miniupnpd, and waits until procd shows it`() = runTest {
+        router.lag = 2
+        val s = store()
+        s.load()
+        s.setIgd(false)
+        assertEquals(listOf("set upnpd.config.enabled='0'"), s.ops())
+        assertTrue(s.apply())
+        assertTrue(writes().single().endsWith("uci commit upnpd && ${Commands.upnpService(false)}"))
+        assertFalse(s.state!!.running)
+        assertFalse(s.state!!.bootEnabled)
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("stopped and no longer starts at boot"))
+    }
+
+    @Test
+    fun `a commit that doesn't take keeps the change staged`() = runTest {
+        router.commitFails = true
+        router.applyExit = 1
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertTrue(o.message, o.message.contains("uci still doesn't hold enable_natpmp='1'"))
+        assertTrue(o.message, o.message.contains("exited 1"))
+        assertEquals(1, s.pendingCount)
+    }
+
+    @Test
+    fun `a dropped link during apply is a failure with the change still staged`() = runTest {
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        router.isConnected = false
+        assertFalse(s.apply())
+        assertEquals(UpnpOutcome.Tone.FAILED, s.outcome!!.tone)
+        assertEquals(1, s.pendingCount)
+        assertFalse(s.applying)
+    }
+
+    @Test
+    fun `remove runs the exact command, then re-reads until miniupnpd is back without the mapping`() = runTest {
+        val s = store()
+        s.load()
+        val xbox = s.state!!.leases.first()
+        val o = s.remove(xbox)
+        assertEquals(Commands.upnpRemove(xbox), writes().single())
+        assertEquals(UpnpOutcome.Tone.OK, o.tone)
+        assertTrue(o.message, o.message.contains("Removed UDP 3074 → 192.168.1.52:3074"))
+        assertTrue(o.message, o.message.contains("no longer lists it"))
+        assertEquals(listOf("TCP:21344:192.168.1.10:32400:"), s.state!!.leases.map { it.key })
+        assertNull(s.removing)
+        assertFalse(s.applying)
+    }
+
+    @Test
+    fun `a device that asks for the port again straight away is said so, not called a failure`() = runTest {
+        router.asksAgain = true
+        val s = store()
+        s.load()
+        val o = s.remove(s.state!!.leases.first())
+        assertEquals(UpnpOutcome.Tone.NOTE, o.tone)
+        assertTrue(o.message, o.message.contains("192.168.1.52 has asked for UDP 3074 again"))
+    }
+
+    @Test
+    fun `a mapping that went before the remove changes nothing`() = runTest {
+        val s = store()
+        s.load()
+        val xbox = s.state!!.leases.first()
+        router.leases.removeAt(0)
+        val o = s.remove(xbox)
+        assertEquals(UpnpOutcome.Tone.NOTE, o.tone)
+        assertTrue(o.message, o.message.contains("already gone"))
+        assertEquals(2345, s.state!!.pid)
+    }
+
+    @Test
+    fun `remove is refused with nothing run while miniupnpd is stopped`() = runTest {
+        val s = store()
+        s.load()
+        val xbox = s.state!!.leases.first()
+        router.running = false
+        s.load()
+        val o = s.remove(xbox)
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("isn't running"))
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test
+    fun `remove is refused with nothing run while an apply is still settling`() = runTest {
+        val s = store()
+        s.load()
+        val xbox = s.state!!.leases.first()
+        s.setNatpmp(true)
+        val apply = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        val o = s.remove(xbox)
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("Another change is still running"))
+        apply.join()
+        assertFalse(router.execs.any { it.startsWith("trap '' HUP PIPE;") })
+    }
+
+    @Test
+    fun `a daemon that doesn't come back after a remove is reported`() = runTest {
+        router.neverRuns = true
+        val s = store()
+        s.load()
+        val o = s.remove(s.state!!.leases.first())
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("isn't running again"))
+    }
+
+    @Test
+    fun `miniupnpd is offered through the consent plan, and installed only once it is on the router`() = runTest {
+        router.installed = false
+        val s = store()
+        s.load()
+        assertFalse(s.state!!.installed)
+        assertEquals("miniupnpd-nftables", s.packageName())
+        val plan = s.planInstall()
+        assertNull(plan.problem)
+        assertEquals(listOf("libnftnl", "miniupnpd-nftables"), plan.packages.map { it.first })
+        val msg = s.install()
+        assertTrue(msg, msg.startsWith("Installed"))
+        assertTrue(msg, msg.contains("stays off until a switch here is applied"))
+        assertTrue(s.state!!.installed)
+        // The package's defaults: installed, and off.
+        assertFalse(s.saved()!!.service)
+        assertEquals(
+            listOf(Commands.upnpPlan("miniupnpd-nftables"), Commands.upnpInstall("miniupnpd-nftables")),
+            writes(),
+        )
+    }
+
+    @Test
+    fun `an install that leaves no miniupnpd fails in the package manager's words`() = runTest {
+        router.installed = false
+        router.installLands = false
+        val s = store()
+        s.load()
+        val msg = s.install()
+        assertTrue(msg, msg.startsWith("Failed: ERROR: unable to select packages"))
+        assertFalse(s.state!!.installed)
+    }
+
+    @Test
+    fun `the parser and the fake agree on what the router holds`() {
+        val st = Parsers.upnpState(router.state())
+        assertTrue(st.installed)
+        assertEquals("/var/run/miniupnpd.leases", st.config.leaseFile)
+        assertEquals("100.64.0.1", st.wanIp)
+    }
+}

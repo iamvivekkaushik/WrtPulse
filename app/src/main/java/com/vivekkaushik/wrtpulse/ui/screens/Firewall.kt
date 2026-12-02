@@ -39,7 +39,9 @@ import com.vivekkaushik.wrtpulse.data.DmzDraft
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.ForwardDraft
 import com.vivekkaushik.wrtpulse.data.RuleDraft
+import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.ops.Lease
+import com.vivekkaushik.wrtpulse.ops.Upnp
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwForward
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwRule
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwZone
@@ -72,11 +74,19 @@ private sealed interface FwRoute {
     data class Tabs(val tab: FwTab) : FwRoute
     data class Forward(val draft: ForwardDraft) : FwRoute
     data class Rule(val draft: RuleDraft) : FwRoute
+    /** UPnP & NAT-PMP: a hub page, so the tab bar stays. */
+    data object Upnp : FwRoute
 }
 
 /** The firewall section, with its own stack so back walks the flow rather than leaving it. */
 @Composable
-fun FirewallSection(store: FirewallStore?, latencyMs: Int, onBack: () -> Unit, onFullScreen: (Boolean) -> Unit) {
+fun FirewallSection(
+    store: FirewallStore?,
+    latencyMs: Int,
+    onBack: () -> Unit,
+    onFullScreen: (Boolean) -> Unit,
+    upnp: UpnpStore? = null,
+) {
     val stack = remember { mutableStateListOf<FwRoute>(FwRoute.Hub) }
     val route = stack.last()
     fun push(r: FwRoute) = stack.add(r)
@@ -88,7 +98,10 @@ fun FirewallSection(store: FirewallStore?, latencyMs: Int, onBack: () -> Unit, o
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
 
     when (val r = route) {
-        FwRoute.Hub -> FirewallHub(store, latencyMs, onBack = onBack) { push(FwRoute.Tabs(it)) }
+        FwRoute.Hub -> FirewallHub(store, latencyMs, onBack = onBack, upnp = upnp, onUpnp = { push(FwRoute.Upnp) }) {
+            push(FwRoute.Tabs(it))
+        }
+        FwRoute.Upnp -> UpnpScreen(upnp, latencyMs, onBack = { pop() })
         is FwRoute.Tabs -> FirewallTabs(
             store = store,
             latencyMs = latencyMs,
@@ -107,7 +120,16 @@ fun FirewallSection(store: FirewallStore?, latencyMs: Int, onBack: () -> Unit, o
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun FirewallHub(store: FirewallStore?, latencyMs: Int, onBack: () -> Unit, onOpen: (FwTab) -> Unit) {
+private fun FirewallHub(
+    store: FirewallStore?,
+    latencyMs: Int,
+    onBack: () -> Unit,
+    upnp: UpnpStore?,
+    onUpnp: () -> Unit,
+    onOpen: (FwTab) -> Unit,
+) {
+    // The UPnP row's line is read once each time the hub shows; its own page keeps it live.
+    LaunchedEffect(upnp) { upnp?.load() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar("Firewall & security", onBack) { LatencyTag(latencyMs) }
         if (store == null) {
@@ -137,6 +159,15 @@ private fun FirewallHub(store: FirewallStore?, latencyMs: Int, onBack: () -> Uni
                         .padding(horizontal = 14.dp, vertical = 2.dp),
                 ) {
                     HubRow(WrtIcons.Forwarding, "Port forwarding", "${forwards.count { it.enabled }} active · DNAT") { onOpen(FwTab.Forwards) }
+                    HairDivider()
+                    // Ports the LAN's devices open for themselves, beside the ones set by hand.
+                    val upnpState = upnp?.state?.takeIf { upnp.loaded }
+                    val upnpOn = upnpState != null && upnpState.installed && Upnp.switches(upnpState.config).service
+                    HubRow(
+                        WrtIcons.Plug, "UPnP & NAT-PMP", upnpSummary(upnp),
+                        subtitleColor = if (upnpOn) Wrt.Amber else Wrt.TextDim,
+                        onClick = onUpnp,
+                    )
                     HairDivider()
                     HubRow(
                         WrtIcons.Rules, "Traffic rules",
@@ -1385,6 +1416,14 @@ private fun zoneColor(name: String): Color = when (name) {
 }
 
 private fun summaryOf(z: FwZone) = "input ${z.input.lowercase()} · fwd ${z.forward.lowercase()}"
+
+/** The UPnP row's line: "IGD + NAT-PMP on · 3 open", "off", or that miniupnpd isn't there. */
+private fun upnpSummary(upnp: UpnpStore?): String {
+    if (upnp == null) return "not connected"
+    val state = upnp.state
+    if (!upnp.loaded || state == null) return upnp.error ?: "reading…"
+    return Upnp.hubSummary(state)
+}
 
 private fun ago(sec: Long): String = when {
     sec < 60 -> "${sec}s ago"

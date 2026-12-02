@@ -1,0 +1,213 @@
+package com.vivekkaushik.wrtpulse.ops
+
+// UPnP IGD and NAT-PMP/PCP on the Firewall & security hub: miniupnpd, configured in uci `upnpd`
+// (the named section `config`), and the ports it has opened, from its lease file.
+//
+// What this follows, from the openwrt-25.12 branch of openwrt/packages (miniupnpd 2.3.9):
+// - files/miniupnpd.init starts nothing unless `enabled` is on, and reads `enable_upnp`,
+//   `enable_natpmp` and `secure_mode`. Each of the four counts as on when uci doesn't have it.
+// - files/upnpd.config ships with `enabled 0`, both protocols and secure mode on, and
+//   `upnp_lease_file /var/run/miniupnpd.leases`.
+// - upnpredirect.c writes a mapping as `PROTO:eport:iaddr:iport:expiry:description`. The expiry is
+//   an epoch on the router's clock, 0 for none. The description comes last and may hold colons.
+//   miniupnpd re-reads the file when it starts and leaves it alone when it stops.
+
+/** One port a device opened, as the lease file has it. */
+data class UpnpLease(
+    /** `TCP`, `UDP` or `UDPLITE`, as miniupnpd writes it. */
+    val proto: String,
+    val extPort: Int,
+    val intAddr: String,
+    val intPort: Int,
+    /** Router epoch seconds at which miniupnpd drops it; 0 is never. */
+    val expires: Long,
+    val description: String,
+) {
+    /** The line's four fixed fields and the colon after them: what Remove matches, and nothing else. */
+    val key: String get() = "$proto:$extPort:$intAddr:$intPort:"
+}
+
+/** `upnpd.config` as uci holds it. A null option is one uci doesn't have. */
+data class UpnpConfig(
+    /** The section exists, so there is something for a switch to set. */
+    val present: Boolean = false,
+    val enabled: String? = null,
+    val enableUpnp: String? = null,
+    val enableNatpmp: String? = null,
+    val secureMode: String? = null,
+    val leaseFile: String? = null,
+    /** `external_ip`: miniupnpd takes this as its public address instead of the WAN's. */
+    val externalIp: String? = null,
+    /** `use_stun`: miniupnpd asks a STUN server for its public address. */
+    val useStun: String? = null,
+)
+
+/** The page's three switches, as they read. */
+data class UpnpSwitches(val igd: Boolean, val natpmp: Boolean, val secure: Boolean) {
+    /** miniupnpd has a protocol to serve, so it runs. */
+    val service: Boolean get() = igd || natpmp
+}
+
+/** One read of [Commands.UPNP_STATE]. */
+data class UpnpState(
+    /** The router's clock at the read, epoch seconds: what every expiry is counted against. */
+    val routerNow: Long,
+    /** Where `miniupnpd` is; null when it isn't installed. */
+    val binPath: String?,
+    val initScript: Boolean,
+    /** fw4 is the firewall, which decides the package variant. */
+    val fw4: Boolean,
+    val config: UpnpConfig,
+    /** procd has a live miniupnpd instance. */
+    val running: Boolean,
+    val pid: Int?,
+    /** rc.d starts it at boot. */
+    val bootEnabled: Boolean,
+    val leases: List<UpnpLease>,
+    /** The WAN's IPv4 address, as miniupnpd's init finds the WAN; null when it has none. */
+    val wanIp: String?,
+) {
+    val installed: Boolean get() = binPath != null && initScript
+}
+
+/** Why mappings on this router can't be reached from the internet. */
+enum class WanReach(val label: String) {
+    PRIVATE("private (RFC 1918)"),
+    CGNAT("CGNAT (100.64.0.0/10)"),
+}
+
+object Upnp {
+
+    /** The variant built against fw4, the default since OpenWrt 22.03. */
+    const val PACKAGE_NFT = "miniupnpd-nftables"
+
+    /** The iptables variant, for a router still on fw3. Both variants provide plain `miniupnpd`. */
+    const val PACKAGE_IPT = "miniupnpd-iptables"
+
+    /**
+     * The package the install offer names. Not the bare `miniupnpd`: since 22.03 both variants
+     * provide it, so the bare name can resolve to the build for the other firewall.
+     */
+    fun packageFor(fw4: Boolean): String = if (fw4) PACKAGE_NFT else PACKAGE_IPT
+
+    /** The uci options the switches write, in the order the batch writes them. */
+    val OPTIONS = listOf("enabled", "enable_upnp", "enable_natpmp", "secure_mode")
+
+    private val TRUE = setOf("1", "on", "true", "yes", "enabled")
+    private val FALSE = setOf("0", "off", "false", "no", "disabled")
+
+    /**
+     * An option as `config_get_bool` reads it in the init script: a word it knows, or else
+     * [default]. All four options the page reads default to on.
+     */
+    fun bool(value: String?, default: Boolean = true): Boolean = when (value?.trim()?.lowercase()) {
+        in TRUE -> true
+        in FALSE -> false
+        else -> default
+    }
+
+    /**
+     * What the switches show for what uci holds. A protocol is on only while the service is on
+     * too: the package's own config has both protocols on and `enabled '0'`, and that is off.
+     * Without a `upnpd.config` section at all, the init script has nothing to start.
+     */
+    fun switches(c: UpnpConfig): UpnpSwitches {
+        val on = c.present && bool(c.enabled)
+        return UpnpSwitches(
+            igd = on && bool(c.enableUpnp),
+            natpmp = on && bool(c.enableNatpmp),
+            secure = bool(c.secureMode),
+        )
+    }
+
+    /**
+     * The options to write so that uci gives [want], as `option to value`. `enabled` follows the
+     * protocols: on while either is on, off once both are. Turning one protocol on from off
+     * also writes the other one's option if uci has it on, or it would start with the service.
+     * Turning both off writes `enabled` alone and leaves the protocols' options as they are.
+     */
+    fun changes(c: UpnpConfig, want: UpnpSwitches): List<Pair<String, String>> = buildList {
+        fun need(option: String, current: String?, on: Boolean) {
+            if (bool(current) != on) add(option to if (on) "1" else "0")
+        }
+        if (want.service) {
+            need("enabled", c.enabled, true)
+            need("enable_upnp", c.enableUpnp, want.igd)
+            need("enable_natpmp", c.enableNatpmp, want.natpmp)
+        } else {
+            need("enabled", c.enabled, false)
+        }
+        need("secure_mode", c.secureMode, want.secure)
+    }
+
+    /** [changes] as `uci batch` lines. Only these four options, and only '0' or '1'. */
+    fun ops(c: UpnpConfig, want: UpnpSwitches): List<String> =
+        changes(c, want).map { (option, value) -> "set upnpd.config.$option='$value'" }
+
+    /** What uci holds for one of [OPTIONS]; null when it doesn't have it. */
+    fun value(c: UpnpConfig, option: String): String? = when (option) {
+        "enabled" -> c.enabled
+        "enable_upnp" -> c.enableUpnp
+        "enable_natpmp" -> c.enableNatpmp
+        "secure_mode" -> c.secureMode
+        else -> null
+    }
+
+    /** One of [OPTIONS] as the read-back line prints it: `enabled='1'`, or `enabled unset`. */
+    fun readBack(c: UpnpConfig, option: String): String =
+        value(c, option)?.let { "$option='$it'" } ?: "$option unset"
+
+    /** Whether [ip] is an address mappings behind it can't be reached at from the internet. */
+    fun wanReach(ip: String?): WanReach? {
+        val v = ip?.let { IpMath.parse(it) } ?: return null
+        fun within(network: String, prefix: Int) = IpMath.networkOf(v, prefix) == IpMath.parse(network)
+        return when {
+            within("10.0.0.0", 8) || within("172.16.0.0", 12) || within("192.168.0.0", 16) -> WanReach.PRIVATE
+            within("100.64.0.0", 10) -> WanReach.CGNAT
+            else -> null
+        }
+    }
+
+    /**
+     * The WAN note: the WAN address is private or CGNAT, and neither `external_ip` nor STUN tells
+     * miniupnpd of a public one. miniupnpd itself refuses to map from such an address then.
+     */
+    fun wanNote(s: UpnpState): WanReach? =
+        if (!s.config.externalIp.isNullOrBlank() || bool(s.config.useStun, default = false)) null
+        else wanReach(s.wanIp)
+
+    private val PROTO = Regex("^[A-Z]{1,8}$")
+
+    /**
+     * Whether [lease]'s fixed fields are safe to put in Remove's command: a protocol in capitals,
+     * ports in range, and a dotted quad. The parser only yields such leases; this checks again
+     * where the command is built.
+     */
+    fun removable(lease: UpnpLease): Boolean =
+        PROTO.matches(lease.proto) && lease.extPort in 0..65535 && lease.intPort in 0..65535 &&
+            IpMath.valid(lease.intAddr)
+
+    /** "52 min left", "no expiry", on the router's clock. */
+    fun expiryLabel(lease: UpnpLease, routerNow: Long): String {
+        if (lease.expires == 0L) return "no expiry"
+        if (routerNow <= 0L) return "expires at ${lease.expires} (router clock)"
+        val left = lease.expires - routerNow
+        return if (left <= 0L) "expired, miniupnpd drops it next" else "${span(left)} left"
+    }
+
+    private fun span(seconds: Long): String = when {
+        seconds < 60 -> "$seconds s"
+        seconds < 3_600 -> "${seconds / 60} min"
+        seconds < 86_400 -> "${seconds / 3_600} h ${seconds % 3_600 / 60} min"
+        else -> "${seconds / 86_400} d ${seconds % 86_400 / 3_600} h"
+    }
+
+    /** The hub row's line: "IGD + NAT-PMP on · 3 open", "off", or that it isn't installed. */
+    fun hubSummary(s: UpnpState): String {
+        if (!s.installed) return "miniupnpd not installed"
+        val sw = switches(s.config)
+        if (!sw.service) return "off"
+        val on = listOfNotNull("IGD".takeIf { sw.igd }, "NAT-PMP".takeIf { sw.natpmp }).joinToString(" + ")
+        return "$on on · " + if (s.running) "${s.leases.size} open" else "not running"
+    }
+}
