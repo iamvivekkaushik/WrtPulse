@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.Parsers
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -17,7 +19,10 @@ sealed interface PauseChoice {
 /** A pause the router holds for one client: its end as written, and what is left of it. */
 data class PauseState(val until: String, val leftSec: Long)
 
-/** The router's clock as the pause sheet read it, carried forward on this phone's monotonic clock. */
+/**
+ * The router's clock as a read found it, carried forward on this phone's monotonic clock: the
+ * pause sheet's, and System › Time's ([RouterTimes]).
+ */
 data class RouterClock(
     val now: LocalDateTime,
     /** `SystemClock.elapsedRealtime()` when [now] was read. */
@@ -28,6 +33,10 @@ data class RouterClock(
     val zone: String?,
     /** fw4 is what can end a rule at a set time; fw3 routers get no pause. */
     val fw4: Boolean,
+    /** The router's epoch at the read, to hold its clock against this phone's; null when not read. */
+    val epochSec: Long? = null,
+    /** `date +%Z`: `IST`, `GMT`. */
+    val abbreviation: String? = null,
 ) {
     /** The router's time at [elapsedMs]: what it read plus the time since, never the phone's wall clock. */
     fun at(elapsedMs: Long): LocalDateTime = now.plusNanos((elapsedMs - readAtMs).coerceAtLeast(0) * 1_000_000)
@@ -37,6 +46,26 @@ data class RouterClock(
         get() = zone?.takeIf { it.isNotBlank() }
             ?: offset.takeIf { it.length == 5 }?.let { "UTC${it.substring(0, 3)}:${it.substring(3)}" }
             ?: "router time"
+
+    companion object {
+        /**
+         * A read that starts with the router's [Commands.ROUTER_DATE] and zone ([Commands.PAUSE_CLOCK],
+         * [Commands.TIME_STATE]) → the clock; null when `date` did not answer as it should.
+         */
+        fun from(sections: Map<String, String>, readAtMs: Long): RouterClock? {
+            val date = Parsers.routerDate(sections["date"].orEmpty()) ?: return null
+            val now = Pause.parse(date.local) ?: return null
+            return RouterClock(
+                now = now,
+                readAtMs = readAtMs,
+                offset = date.offset,
+                zone = sections["zone"]?.trim()?.ifEmpty { null },
+                fw4 = sections["fw4"].orEmpty().isNotBlank(),
+                epochSec = date.epochSec,
+                abbreviation = date.abbreviation.ifEmpty { null },
+            )
+        }
+    }
 }
 
 object Pause {

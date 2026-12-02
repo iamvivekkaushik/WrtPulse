@@ -3177,6 +3177,71 @@ object Parsers {
         if (digits.isEmpty() || digits.length > 9 || digits.any { it !in '0'..'9' }) return null
         return digits.toInt().takeIf { it > 1 }
     }
+
+    // -----------------------------------------------------------------------
+    // Time (System › Time)
+    // -----------------------------------------------------------------------
+
+    private val ROUTER_LOCAL = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$""")
+    private val NUMERIC_OFFSET = Regex("""^[+-]\d{4}$""")
+
+    /** [Commands.ROUTER_DATE]'s line → its fields; null when any of the first three is not what `date` prints. */
+    fun routerDate(text: String): RouterDate? {
+        val f = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.split(Regex("\\s+")) ?: return null
+        if (f.size < 3) return null
+        val epoch = f[0].toLongOrNull() ?: return null
+        if (!ROUTER_LOCAL.matches(f[1]) || !NUMERIC_OFFSET.matches(f[2])) return null
+        return RouterDate(epoch, f[1], f[2], f.drop(3).joinToString(" "))
+    }
+
+    /**
+     * [Commands.TIME_STATE]'s zone sections. `uci show` names the section `@system[0]` or by
+     * its `cfgXXXX` id depending on the build, so options are matched by their last part.
+     */
+    fun zoneSettings(s: Map<String, String>): ZoneSettings {
+        val uci = uciShow(s["system"].orEmpty())
+        fun option(name: String) = uci.entries.firstOrNull { it.key.substringAfterLast('.') == name && it.key.count { c -> c == '.' } == 2 }
+            ?.value?.trim()?.ifEmpty { null }
+        return ZoneSettings(
+            zonename = option("zonename")?.replace(' ', '_'),
+            timezone = option("timezone"),
+            tmpTz = s["tz"]?.trim()?.ifEmpty { null },
+            localtime = s["localtime"]?.trim()?.ifEmpty { null },
+        )
+    }
+
+    /** [Commands.TIME_STATE]'s NTP sections → [NtpState]. */
+    fun ntpState(s: Map<String, String>): NtpState {
+        val init = s["ntpinit"].orEmpty().lines().map { it.trim() }
+        val uci = uciShow(s["ntp"].orEmpty())
+        var running = false
+        val peers = mutableListOf<String>()
+        runCatching { JSONObject(s["ntpd"].orEmpty().ifBlank { "{}" }) }.getOrNull()
+            ?.optJSONObject("sysntpd")?.optJSONObject("instances")?.let { instances ->
+                instances.keys().forEach { key ->
+                    val instance = instances.optJSONObject(key) ?: return@forEach
+                    if (!instance.optBoolean("running") && instance.optInt("pid", 0) <= 0) return@forEach
+                    running = true
+                    val command = instance.optJSONArray("command") ?: return@forEach
+                    for (i in 0 until command.length() - 1) {
+                        if (command.optString(i) == "-p") peers += command.optString(i + 1)
+                    }
+                }
+            }
+        // procd's own instance is one ntpd (under ujail its pid is the jail's, so pids cannot
+        // be matched up); any count past that is a second clock-setter.
+        val ntpds = s["ntppids"].orEmpty().split(Regex("\\s+")).count { it.toIntOrNull() != null }
+        return NtpState(
+            available = "present" in init,
+            bootEnabled = "enabled" in init,
+            section = uci["system.ntp"] == "timeserver",
+            enabledOption = uci["system.ntp.enabled"],
+            servers = uciList(uci["system.ntp.server"].orEmpty()),
+            running = running,
+            runningPeers = peers.distinct(),
+            foreign = ntpds > (if (running) 1 else 0),
+        )
+    }
 }
 
 /** What System › Diagnostics reads when it opens. */

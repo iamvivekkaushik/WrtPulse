@@ -1,0 +1,400 @@
+package com.vivekkaushik.wrtpulse.ops
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+/** The zone table, the POSIX strings in it, and what System › Time runs and reads. */
+class TimeTest {
+
+    // ---- the table ----
+
+    /**
+     * The common zones carry the footer tzdata 2026f gives them, which is also what LuCI's own
+     * table (modules/luci-base/ucode/zoneinfo.uc) has for each.
+     */
+    @Test
+    fun `common zones carry tzdata's POSIX strings`() {
+        mapOf(
+            "Asia/Kolkata" to "IST-5:30",
+            "Europe/London" to "GMT0BST,M3.5.0/1,M10.5.0",
+            "America/New_York" to "EST5EDT,M3.2.0,M11.1.0",
+            "America/Los_Angeles" to "PST8PDT,M3.2.0,M11.1.0",
+            "Europe/Berlin" to "CET-1CEST,M3.5.0,M10.5.0/3",
+            "Australia/Sydney" to "AEST-10AEDT,M10.1.0,M4.1.0/3",
+            "Asia/Tokyo" to "JST-9",
+            "America/Sao_Paulo" to "<-03>3",
+            "Asia/Kathmandu" to "<+0545>-5:45",
+            "Asia/Dubai" to "<+04>-4",
+            "Europe/Dublin" to "IST-1GMT0,M10.5.0,M3.5.0/1",
+            "Etc/GMT" to "GMT0",
+            "Etc/GMT+5" to "<-05>5",
+            "Etc/GMT-14" to "<+14>-14",
+        ).forEach { (zone, posix) -> assertEquals(zone, posix, TimeZones.posix(zone)) }
+    }
+
+    /**
+     * OpenWrt's UTC is zonename 'UTC' with timezone 'GMT0': config_generate writes that pair,
+     * /etc/init.d/system falls back to it, and LuCI writes 'UTC' and leaves the timezone to that
+     * fallback. A stock router therefore reads as UTC, unchanged, not as a zone to fix.
+     */
+    @Test
+    fun `UTC is OpenWrt's pair, and every other name for it maps there`() {
+        assertEquals("GMT0", TimeZones.posix("UTC"))
+        listOf("UTC", "Etc/UTC", "Etc/UCT", "UCT", "Universal", "Etc/Universal", "Zulu", "Etc/Zulu").forEach {
+            assertEquals(it, "UTC", TimeZones.canonical(it))
+        }
+        // GMT is its own entry, as in LuCI's list; its aliases go there.
+        listOf("GMT", "GMT0", "Etc/GMT0", "Greenwich").forEach { assertEquals(it, "Etc/GMT", TimeZones.canonical(it)) }
+        assertTrue(TimeZones.sameRules("GMT0", "UTC0"))
+    }
+
+    /** The phone may report an old name: Android has long said Asia/Calcutta. */
+    @Test
+    fun `aliases resolve to the table's name for the zone`() {
+        mapOf(
+            "Asia/Calcutta" to "Asia/Kolkata",
+            "US/Eastern" to "America/New_York",
+            "US/Pacific" to "America/Los_Angeles",
+            "Europe/Kiev" to "Europe/Kyiv",
+            "Asia/Saigon" to "Asia/Ho_Chi_Minh",
+            "Asia/Katmandu" to "Asia/Kathmandu",
+            "America/Buenos_Aires" to "America/Argentina/Buenos_Aires",
+            "Europe/Belfast" to "Europe/London",
+            "EST" to "America/Panama",
+        ).forEach { (alias, zone) ->
+            assertEquals(alias, zone, TimeZones.canonical(alias))
+            assertEquals(alias, TimeZones.posix(zone), TimeZones.posix(alias))
+        }
+    }
+
+    /** zone.tab lists some names that are links in tzdata. They are entries, not aliases. */
+    @Test
+    fun `a listed name that is a tzdata link stays itself`() {
+        assertEquals("Europe/Bratislava", TimeZones.canonical("Europe/Bratislava"))
+        assertEquals("Arctic/Longyearbyen", TimeZones.canonical("Arctic/Longyearbyen"))
+        assertEquals(TimeZones.posix("Europe/Prague"), TimeZones.posix("Europe/Bratislava"))
+    }
+
+    @Test
+    fun `spaces read as underscores, and unknown names are null`() {
+        assertEquals("America/New_York", TimeZones.canonical("America/New York"))
+        assertEquals("America/New_York", TimeZones.canonical(" America/New_York "))
+        assertNull(TimeZones.canonical("Mars/Olympus_Mons"))
+        assertNull(TimeZones.canonical("GMT+05:30"))
+        assertNull(TimeZones.canonical(""))
+        assertNull(TimeZones.canonical(null))
+    }
+
+    /** What LuCI offers (445 names) plus bare UTC, every string one musl can read. */
+    @Test
+    fun `the table is LuCI's list plus UTC, and every string parses`() {
+        assertEquals("2026f", TimeZones.tzdata)
+        assertEquals(446, TimeZones.zones.size)
+        assertEquals(TimeZones.zones.map { it.name }.sorted(), TimeZones.zones.map { it.name })
+        assertEquals(TimeZones.zones.size, TimeZones.zones.map { it.name }.toSet().size)
+        TimeZones.zones.forEach { z -> assertNotNull(z.name, PosixTz.parse(z.posix)) }
+        assertFalse(TimeZones.zones.any { it.name == "Factory" || it.name == "Etc/UTC" })
+    }
+
+    /**
+     * Whatever zone the phone reports, java.time's list standing in for the phone's, maps onto
+     * the table. This leans on the build JDK's tzdata: if a newer JDK brings a zone this fails
+     * on, re-run scripts/zoneinfo.py on a tzdata that has it.
+     */
+    @Test
+    fun `every zone the JVM knows resolves`() {
+        val missing = ZoneId.getAvailableZoneIds().filter { TimeZones.canonical(it) == null }.sorted()
+        assertEquals(emptyList<String>(), missing.filterNot { it.startsWith("SystemV/") })
+    }
+
+    /**
+     * For zones with no daylight saving, the table's standard offset is the offset java.time
+     * gives today — a check on the generator and on [PosixTz] at once.
+     */
+    @Test
+    fun `fixed zones agree with java_time on the offset`() {
+        val now = Instant.parse("2026-12-02T12:00:00Z")
+        listOf("Asia/Kolkata", "Asia/Tokyo", "Asia/Dubai", "Asia/Kathmandu", "America/Sao_Paulo", "Etc/GMT+5", "Etc/GMT-14", "UTC").forEach { zone ->
+            val tz = PosixTz.parse(TimeZones.posix(zone))!!
+            assertNull(zone, tz.dst)
+            assertEquals(zone, ZoneId.of(zone).rules.getOffset(now).totalSeconds, tz.stdOffsetSec)
+        }
+    }
+
+    // ---- POSIX strings ----
+
+    @Test
+    fun `POSIX strings parse with the sign turned east`() {
+        assertEquals(PosixTz("IST", 19_800), PosixTz.parse("IST-5:30"))
+        assertEquals(PosixTz("+0545", 20_700), PosixTz.parse("<+0545>-5:45"))
+        assertEquals(PosixTz("-03", -10_800), PosixTz.parse("<-03>3"))
+        assertEquals(PosixTz("GMT", 0, "BST", 3600, "M3.5.0/1,M10.5.0"), PosixTz.parse("GMT0BST,M3.5.0/1,M10.5.0"))
+        assertEquals(PosixTz("EST", -18_000, "EDT", -14_400, "M3.2.0,M11.1.0"), PosixTz.parse("EST5EDT,M3.2.0,M11.1.0"))
+        // Dublin's daylight time is winter's: the "dst" offset is the smaller one.
+        assertEquals(PosixTz("IST", 3600, "GMT", 0, "M10.5.0,M3.5.0/1"), PosixTz.parse("IST-1GMT0,M10.5.0,M3.5.0/1"))
+        assertEquals(PosixTz("+1030", 37_800, "+11", 39_600, "M10.1.0,M4.1.0"), PosixTz.parse("<+1030>-10:30<+11>-11,M10.1.0,M4.1.0"))
+        // Older OpenWrt wrote a bare 'UTC'; the router reads it as offset 0.
+        assertEquals(PosixTz("UTC", 0), PosixTz.parse("UTC"))
+    }
+
+    @Test
+    fun `strings musl would not read do not parse`() {
+        listOf("", " ", "5:30", "IS-5", "<+05-5", "IST-25", "IST -5:30", "GMT0BST,", "GMT0BST;M3", "IST-5:30x").forEach {
+            assertNull(it, PosixTz.parse(it))
+        }
+    }
+
+    @Test
+    fun `same rules ignores names and spelling, not offsets or dates`() {
+        assertTrue(TimeZones.sameRules("GMT0", "UTC0"))
+        assertTrue(TimeZones.sameRules("UTC", "GMT0"))
+        assertTrue(TimeZones.sameRules("IST-5:30", "<+0530>-5:30"))
+        assertTrue(TimeZones.sameRules("CET-1CEST,M3.5.0,M10.5.0/3", "MET-1MEST,M3.5.0,M10.5.0/3"))
+        assertFalse(TimeZones.sameRules("GMT0", "GMT0BST,M3.5.0/1,M10.5.0"))
+        assertFalse(TimeZones.sameRules("IST-5:30", "<+0545>-5:45"))
+        assertFalse(TimeZones.sameRules("CET-1CEST,M3.5.0,M10.5.0/3", "CET-1CEST,M3.5.0/2,M10.5.0/3"))
+        // Unreadable strings fall back to comparing the text.
+        assertTrue(TimeZones.sameRules("???", "???"))
+        assertFalse(TimeZones.sameRules("???", "GMT0"))
+    }
+
+    @Test
+    fun `offsets print the way date and the screen do`() {
+        assertEquals(19_800, TimeZones.parseNumericOffset("+0530"))
+        assertEquals(-12_600, TimeZones.parseNumericOffset("-0330"))
+        assertEquals(0, TimeZones.parseNumericOffset("+0000"))
+        assertNull(TimeZones.parseNumericOffset("+5:30"))
+        assertEquals("+0530", TimeZones.numericOffset(19_800))
+        assertEquals("-0330", TimeZones.numericOffset(-12_600))
+        assertEquals("+0000", TimeZones.numericOffset(0))
+        assertEquals("UTC+05:30", TimeZones.offsetLabel(19_800))
+        assertEquals("UTC−03:30", TimeZones.offsetLabel(-12_600))
+        assertEquals("UTC", TimeZones.offsetLabel(0))
+    }
+
+    @Test
+    fun `the abbreviation is the one for the offset in force`() {
+        assertEquals("IST", TimeZones.abbreviationAt("Asia/Kolkata", 19_800))
+        assertEquals("IST", TimeZones.abbreviationAt("Asia/Calcutta", 19_800))
+        assertEquals("GMT", TimeZones.abbreviationAt("Europe/London", 0))
+        assertEquals("BST", TimeZones.abbreviationAt("Europe/London", 3600))
+        // Dublin's daylight time is its winter: GMT in December, IST in July.
+        assertEquals("GMT", TimeZones.abbreviationAt("Europe/Dublin", 0))
+        assertEquals("IST", TimeZones.abbreviationAt("Europe/Dublin", 3600))
+        assertEquals("+0530", TimeZones.abbreviationAt("Asia/Colombo", 19_800))
+        assertNull(TimeZones.abbreviationAt("Asia/Kolkata", 0))
+        assertNull(TimeZones.abbreviationAt("GMT+05:30", 19_800))
+    }
+
+    // ---- the picker's search ----
+
+    @Test
+    fun `search finds a city first, then names, aliases, abbreviations and offsets`() {
+        assertEquals("Asia/Kolkata", TimeZones.search("kolkata").first().name)
+        assertEquals("America/New_York", TimeZones.search("new york").first().name)
+        assertEquals("America/New_York", TimeZones.search("New_York").first().name)
+        assertEquals(listOf("Asia/Kolkata"), TimeZones.search("calcutta").map { it.name })
+        assertEquals("UTC", TimeZones.search("utc").first().name)
+        val ist = TimeZones.search("IST").map { it.name }
+        assertTrue(ist.containsAll(listOf("Asia/Kolkata", "Asia/Jerusalem", "Europe/Dublin")))
+        val plus530 = TimeZones.search("+05:30").map { it.name }
+        assertTrue(plus530.containsAll(listOf("Asia/Kolkata", "Asia/Colombo")))
+        assertFalse("Asia/Kathmandu" in plus530)
+        assertEquals(plus530, TimeZones.search("UTC+5:30").map { it.name })
+        assertEquals(plus530, TimeZones.search("+0530").map { it.name })
+        assertEquals(TimeZones.zones, TimeZones.search(""))
+        assertEquals(TimeZones.zones, TimeZones.search("   "))
+        assertTrue(TimeZones.search("zzzz").isEmpty())
+    }
+
+    @Test
+    fun `an offset query needs a sign`() {
+        assertEquals(19_800, TimeZones.offsetQuery("+5:30"))
+        assertEquals(-10_800, TimeZones.offsetQuery("UTC-3"))
+        assertEquals(3600, TimeZones.offsetQuery("gmt+1"))
+        assertNull(TimeZones.offsetQuery("5:30"))
+        assertNull(TimeZones.offsetQuery("+15"))
+        assertNull(TimeZones.offsetQuery("kolkata"))
+    }
+
+    // ---- commands ----
+
+    /** The read changes nothing: no uci write, no commit, no service touched. */
+    @Test
+    fun `the time read only reads`() {
+        val read = Commands.TIME_STATE
+        listOf(
+            """\buci (set|batch|commit|delete|add_list|del_list)\b""",
+            """\b(restart|reload|start|stop|enable|disable)\b""",
+            """\bdate -s\b""",
+            """\bntpd -""",
+            """>\s*/(?!dev/null)""",
+        ).forEach { assertFalse("the read matches `$it`", Regex(it).containsMatchIn(read)) }
+        listOf("zone", "system", "ntp", "tz", "localtime", "ntpinit", "ntpd", "ntppids", "paused").forEach {
+            assertTrue(it, read.contains("echo ${Commands.SECTION} $it;"))
+        }
+        // The clock is not in it: it is read on its own, so its round trip is one command's.
+        assertFalse(read.contains("date '"))
+        assertEquals("date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.ROUTER_DATE)
+    }
+
+    @Test
+    fun `the pause sheet reads the clock the same way`() {
+        assertEquals(
+            "echo ___wrt___ date; date '+%s %Y-%m-%dT%H:%M:%S %z %Z'; " +
+                "echo ___wrt___ zone; uci -q get system.@system[0].zonename || true; " +
+                "echo ___wrt___ fw4; command -v fw4 2>/dev/null || true",
+            Commands.PAUSE_CLOCK,
+        )
+    }
+
+    @Test
+    fun `the zone's dry run reads the clock through the string and changes nothing`() {
+        assertEquals("TZ='IST-5:30' date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.zoneDryRun("IST-5:30"))
+        assertEquals("TZ='<+0545>-5:45' date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.zoneDryRun("<+0545>-5:45"))
+        // A quote cannot leave the string.
+        assertEquals("TZ='a'\\''b' date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.zoneDryRun("a'b"))
+    }
+
+    @Test
+    fun `apply commits system and runs only the reloads the change needs`() {
+        val ops = listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'")
+        assertEquals(
+            "uci batch <<'WRTPULSE_EOF'\n" +
+                "set system.@system[0].zonename='Asia/Kolkata'\n" +
+                "set system.@system[0].timezone='IST-5:30'\n" +
+                "WRTPULSE_EOF\n" +
+                "uci commit system && /etc/init.d/system reload",
+            Commands.timeApply(ops, zone = true, ntp = false, enableAtBoot = false),
+        )
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = false, ntp = true, enableAtBoot = false)
+            .endsWith("\nuci commit system && /etc/init.d/sysntpd reload"))
+        // Only the commit gates the reloads: each runs whatever the one before exited with.
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = true, ntp = true, enableAtBoot = true)
+            .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/sysntpd enable; /etc/init.d/sysntpd reload; }"))
+    }
+
+    /** Sync now: a restart of the one ntpd there is, or a one-shot when there is none. */
+    @Test
+    fun `sync now restarts sysntpd, or runs one ntpd with quoted peers`() {
+        assertEquals("/etc/init.d/sysntpd restart", Commands.NTP_RESTART)
+        assertEquals(
+            "ntpd -n -q -p '0.openwrt.pool.ntp.org' -p '192.168.1.5' -p '2001:db8::1'",
+            Commands.ntpOnce(listOf("0.openwrt.pool.ntp.org", "192.168.1.5", "2001:db8::1")),
+        )
+        listOf("-q", "a b", "x;reboot", "\$(id)", "pool.ntp.org'").forEach { bad ->
+            assertTrue(bad, runCatching { Commands.ntpOnce(listOf("pool.ntp.org", bad)) }.isFailure)
+        }
+        assertTrue(runCatching { Commands.ntpOnce(emptyList()) }.isFailure)
+        // ntpd gives up on its own after 10 s without a reply, or 60 s in all.
+        assertTrue(Commands.NTP_ONCE_TIMEOUT_MS > 60_000)
+    }
+
+    // ---- parsing ----
+
+    @Test
+    fun `the date line splits into one instant four ways`() {
+        assertEquals(
+            RouterDate(1_796_224_266, "2026-12-02T15:11:06", "+0000", "GMT"),
+            Parsers.routerDate("1796224266 2026-12-02T15:11:06 +0000 GMT\n"),
+        )
+        assertEquals(
+            RouterDate(1_796_224_266, "2026-12-02T20:41:06", "+0530", ""),
+            Parsers.routerDate("1796224266 2026-12-02T20:41:06 +0530"),
+        )
+        listOf("", "Wed Dec  2 15:11:06 UTC 2026", "x 2026-12-02T15:11:06 +0000 GMT", "1796224266 2026-12-02 15:11:06 +0000").forEach {
+            assertNull(it, Parsers.routerDate(it))
+        }
+    }
+
+    @Test
+    fun `the zone is read from uci whichever way it names the section, and from tmp`() {
+        val z = Parsers.zoneSettings(
+            mapOf(
+                "system" to "system.@system[0]=system\nsystem.@system[0].hostname='OpenWrt'\n" +
+                    "system.@system[0].timezone='GMT0'\nsystem.@system[0].zonename='UTC'",
+                "tz" to "GMT0\n",
+                "localtime" to "",
+            )
+        )
+        assertEquals(ZoneSettings("UTC", "GMT0", "GMT0", null), z)
+        assertEquals("GMT0", z.effective)
+        assertFalse(z.notLive)
+
+        val linked = Parsers.zoneSettings(
+            mapOf(
+                "system" to "system.cfg01e48a=system\nsystem.cfg01e48a.zonename='America/New York'\n" +
+                    "system.cfg01e48a.timezone='EST5EDT,M3.2.0,M11.1.0'",
+                "tz" to "",
+                "localtime" to "/usr/share/zoneinfo/America/New_York",
+            )
+        )
+        assertEquals("America/New_York", linked.zonename)
+        assertNull(linked.tmpTz)
+        assertEquals("EST5EDT,M3.2.0,M11.1.0", linked.effective)
+        assertFalse(linked.notLive)
+
+        // Saved, never reloaded: uci says one thing and /tmp/TZ the other.
+        val stale = Parsers.zoneSettings(mapOf("system" to "system.@system[0].timezone='IST-5:30'", "tz" to "GMT0"))
+        assertTrue(stale.notLive)
+        assertEquals("GMT0", stale.effective)
+
+        // Nothing at all: the init script's default.
+        assertEquals("GMT0", Parsers.zoneSettings(emptyMap()).effective)
+    }
+
+    private val running = """
+        {"sysntpd":{"instances":{"instance1":{"running":true,"pid":2048,
+        "command":["/sbin/ujail","-t","5","-n","ntpd","--","/usr/sbin/ntpd","-n","-N","-S","/usr/sbin/ntpd-hotplug",
+        "-p","0.openwrt.pool.ntp.org","-p","1.openwrt.pool.ntp.org","-p","192.168.1.5"],"term_timeout":5}}}}
+    """.trimIndent()
+
+    @Test
+    fun `NTP is read from uci, the init script and procd`() {
+        val n = Parsers.ntpState(
+            mapOf(
+                "ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='1'\nsystem.ntp.enable_server='0'\n" +
+                    "system.ntp.server='0.openwrt.pool.ntp.org' '1.openwrt.pool.ntp.org'",
+                "ntpinit" to "present\nenabled",
+                "ntpd" to running,
+                "ntppids" to "2051",
+            )
+        )
+        assertTrue(n.available && n.bootEnabled && n.section && n.enabled && n.running)
+        assertEquals(listOf("0.openwrt.pool.ntp.org", "1.openwrt.pool.ntp.org"), n.servers)
+        // The peers it was started with, the one DHCP handed over included.
+        assertEquals(listOf("0.openwrt.pool.ntp.org", "1.openwrt.pool.ntp.org", "192.168.1.5"), n.runningPeers)
+        assertFalse(n.foreign)
+    }
+
+    @Test
+    fun `NTP off, missing, or beside a second ntpd`() {
+        val off = Parsers.ntpState(mapOf("ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='0'", "ntpinit" to "present\nenabled", "ntpd" to "{}"))
+        assertFalse(off.enabled || off.running || off.foreign)
+        // Unset is on: sysntpd's validation defaults enabled to 1.
+        assertTrue(Parsers.ntpState(mapOf("ntp" to "system.ntp=timeserver")).enabled)
+        // No section, no NTP.
+        assertFalse(Parsers.ntpState(mapOf("ntp" to "")).enabled)
+        // No sysntpd at all: busybox built without ntpd.
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "")).available)
+        // An ntpd procd does not hold for sysntpd.
+        assertTrue(Parsers.ntpState(mapOf("ntpd" to "{}", "ntppids" to "3001")).foreign)
+        assertTrue(Parsers.ntpState(mapOf("ntpd" to running, "ntppids" to "2051 3001")).foreign)
+        // A garbled answer is nothing running, not a crash.
+        assertFalse(Parsers.ntpState(mapOf("ntpd" to "Command failed: Not found")).running)
+    }
+
+    /** sysntpd reads `enabled` as a uci bool: every word for on is on, anything else is off. */
+    @Test
+    fun `enabled takes every word uci's bool does`() {
+        fun enabled(v: String) = NtpState(section = true, enabledOption = v).enabled
+        listOf("1", "on", "true", "yes", "enabled", "", "ON").forEach { assertTrue(it, enabled(it)) }
+        listOf("0", "off", "false", "no", "disabled", "maybe").forEach { assertFalse(it, enabled(it)) }
+    }
+}

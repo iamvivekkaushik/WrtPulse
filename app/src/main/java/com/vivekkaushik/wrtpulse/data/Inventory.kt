@@ -158,27 +158,7 @@ class Inventory(private val session: RouterSession) {
     )
 
     /** The router's clock, zone, and firewall engine, for the pause sheet. */
-    suspend fun routerClock(): Result<RouterClock> = try {
-        val out = session.exec(Commands.PAUSE_CLOCK, timeoutMs = 10_000)
-        val readAt = android.os.SystemClock.elapsedRealtime()
-        val s = Parsers.sections(out.stdout)
-        val now = Pause.parse(s["now"].orEmpty())
-        if (now == null) {
-            Result.failure(IllegalStateException("The router's clock did not answer"))
-        } else {
-            Result.success(
-                RouterClock(
-                    now = now,
-                    readAtMs = readAt,
-                    offset = s["offset"].orEmpty().trim(),
-                    zone = s["zone"]?.trim()?.takeIf { it.isNotEmpty() },
-                    fw4 = s["fw4"].orEmpty().isNotBlank(),
-                )
-            )
-        }
-    } catch (e: SshException) {
-        Result.failure(e)
-    }
+    suspend fun routerClock(): Result<RouterClock> = RouterTimes.clock(session)
 
     /**
      * Writes the pause [Commands.pauseClient] builds and reports the end as the live ruleset

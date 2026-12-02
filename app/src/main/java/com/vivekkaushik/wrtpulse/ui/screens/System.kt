@@ -36,6 +36,12 @@ import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.PackageStore
 import com.vivekkaushik.wrtpulse.data.ServiceStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
+import com.vivekkaushik.wrtpulse.data.ClockAgreement
+import com.vivekkaushik.wrtpulse.data.TimeCheck
+import com.vivekkaushik.wrtpulse.data.TimeStore
+import com.vivekkaushik.wrtpulse.data.TimeText
+import com.vivekkaushik.wrtpulse.data.ZoneMismatch
+import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Regulatory
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
@@ -67,10 +73,13 @@ fun SystemScreen(
     services: ServiceStore? = null,
     leds: LedStore? = null,
     backups: BackupStore? = null,
+    /** The router's clock, zone and NTP; read once when this screen first shows. */
+    time: TimeStore? = null,
     routerName: String,
     onRouterTap: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenDiagnostics: () -> Unit = {},
+    onOpenTime: () -> Unit = {},
     onOpenPackages: () -> Unit = {},
     onOpenServices: () -> Unit = {},
     onOpenLeds: () -> Unit = {},
@@ -91,6 +100,9 @@ fun SystemScreen(
     var biometricDemo by remember { mutableStateOf(true) }
     var editingHostname by remember { mutableStateOf(false) }
     val isLive = live != null
+    // One small read (date, uci, /tmp/TZ) so the row can say when the zone or clock is wrong
+    // without the screen being opened; the Time screen keeps it current from there.
+    LaunchedEffect(time) { time?.loadOnce() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         ConnectionTopBar(
             routerName = routerName,
@@ -221,6 +233,7 @@ fun SystemScreen(
                     } else "home.gw · IST",
                     onClick = if (canRename) { { editingHostname = true } } else null,
                 )
+                TimeRow(time, isLive, onOpenTime)
                 ValueRow(
                     "Country / regulatory domain",
                     "Sets which Wi-Fi channels & TX power are legal",
@@ -363,6 +376,35 @@ private fun SystemRow(
         Icon(WrtIcons.ChevronRight, null, Modifier.size(13.dp), tint = Wrt.TextDim)
     }
     if (!last) Divider()
+}
+
+/**
+ * The router's zone and clock, from System › Time's read. Amber when the zone is not this
+ * phone's or the clock is off — the two things that move every schedule on the router.
+ */
+@Composable
+private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
+    val t = store?.time
+    val mismatch = store?.mismatch() ?: ZoneMismatch.NONE
+    val off = t?.agreement as? ClockAgreement.Off
+    ValueRow(
+        "Time · timezone",
+        when {
+            !isLive -> null
+            t == null -> "Router clock, timezone and NTP"
+            mismatch == ZoneMismatch.OFFSET -> "Local time ${TimeText.span((store?.apartSec() ?: 0).toLong())} off this phone's"
+            mismatch == ZoneMismatch.RULES -> "Daylight saving differs from this phone's"
+            off != null -> "Clock ${TimeCheck.offText(off.sec)}"
+            else -> "Router clock, timezone and NTP"
+        },
+        when {
+            !isLive -> "Asia/Kolkata"
+            t == null -> "…"
+            else -> t.zone.zonename ?: t.zone.effective
+        },
+        valueColor = if (mismatch != ZoneMismatch.NONE || off != null) Wrt.Amber else Wrt.TextTertiary,
+        onClick = if (isLive && store != null) onOpen else null,
+    )
 }
 
 /**

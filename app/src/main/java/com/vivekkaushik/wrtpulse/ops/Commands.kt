@@ -199,13 +199,22 @@ object Commands {
 
     fun pauseSection(mac: String): String = PAUSE_PREFIX + mac.lowercase().replace(":", "")
 
+    /**
+     * The router's clock in one `date`: the epoch, local time, offset and abbreviation of one
+     * instant. Separate calls can straddle a second and disagree with each other.
+     */
+    const val ROUTER_DATE = "date '+%s %Y-%m-%dT%H:%M:%S %z %Z'"
+
+    private const val ZONE_GET = "uci -q get system.@system[0].zonename || true"
+
+    /** The clock and the zone it is read in, as the pause sheet reads them ([PAUSE_CLOCK]). */
+    private val CLOCK_PARTS = listOf("date" to ROUTER_DATE, "zone" to ZONE_GET)
+
+    private fun sectioned(parts: List<Pair<String, String>>): String =
+        parts.joinToString("; ") { (name, cmd) -> "echo $SECTION $name; $cmd" }
+
     /** What the pause sheet needs before it can offer a time: the router's clock and zone, and fw4. */
-    val PAUSE_CLOCK: String = listOf(
-        "echo $SECTION now" to ROUTER_NOW,
-        "echo $SECTION offset" to "date +%z",
-        "echo $SECTION zone" to "uci -q get system.@system[0].zonename || true",
-        "echo $SECTION fw4" to "command -v fw4 2>/dev/null || true",
-    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
+    val PAUSE_CLOCK: String = sectioned(CLOCK_PARTS + ("fw4" to "command -v fw4 2>/dev/null || true"))
 
     /**
      * Cuts a client's internet until [until] (router-local `YYYY-MM-DDTHH:MM:SS`) with a
@@ -2215,4 +2224,100 @@ object Commands {
             "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
             "if ours; then echo running; else echo gone; fi"
     }
+
+    // -----------------------------------------------------------------------
+    // Time — System › Time
+    // -----------------------------------------------------------------------
+
+    /**
+     * Everything else System › Time shows, in one read, changing nothing: the zone as uci holds
+     * it and as the C library reads it (/tmp/TZ, or /tmp/localtime when a zoneinfo package had
+     * the zone); NTP as uci, the init script and procd have it, plus a count of every ntpd
+     * process so a second one is never started beside it; and the app's pause rules, whose ends
+     * are router-local times that a new zone moves.
+     *
+     * The clock itself is [ROUTER_DATE], run on its own just before this: it is held against the
+     * round trip it took, and one short command's round trip is a far tighter bound than this
+     * whole read's.
+     */
+    val TIME_STATE: String = sectioned(
+        listOf("zone" to ZONE_GET) + listOf(
+            "system" to "uci -q show system.@system[0] || true",
+            "ntp" to "uci -q show system.ntp || true",
+            "tz" to "cat /tmp/TZ 2>/dev/null || true",
+            "localtime" to "readlink /tmp/localtime 2>/dev/null || true",
+            "ntpinit" to "[ -x /etc/init.d/sysntpd ] && { echo present; /etc/init.d/sysntpd enabled && echo enabled; }; true",
+            "ntpd" to "ubus call service list '{\"name\":\"sysntpd\"}' 2>/dev/null || true",
+            "ntppids" to "pidof ntpd 2>/dev/null || true",
+            "paused" to "uci -q show firewall | grep -E '^firewall\\.${PAUSE_PREFIX}[0-9a-f]+\\.(src_mac|stop_date)=' || true",
+        )
+    )
+
+    /**
+     * The zone's dry run: the router's own clock read through [posix], with nothing changed.
+     * It is musl on the router that parses the string, so this is what `date` will print once
+     * the zone is live — or, for a string it cannot read, the UTC it falls back to.
+     */
+    fun zoneDryRun(posix: String): String = "TZ='${escapeValue(posix)}' $ROUTER_DATE"
+
+    /** What the zone write runs after its commit: it writes /tmp/TZ, or links /tmp/localtime and removes it. */
+    const val SYSTEM_RELOAD = "/etc/init.d/system reload"
+
+    /**
+     * Restarts ntpd only if its command line changed (procd compares), and stops it when
+     * `system.ntp.enabled` is 0: sysntpd then opens no instance, and procd drops the one it had.
+     */
+    const val NTP_RELOAD = "/etc/init.d/sysntpd reload"
+
+    /** Adds sysntpd to boot again, as LuCI does whenever NTP is switched on. */
+    const val NTP_ENABLE = "/etc/init.d/sysntpd enable"
+
+    /**
+     * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
+     * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
+     * for a zone, [NTP_ENABLE] when NTP comes on with sysntpd off at boot, [NTP_RELOAD] for any
+     * NTP change.
+     *
+     * Only the commit gates them. Each reload runs whatever the one before it exited with — an
+     * init script's exit code says little, and a zone reload that returned 1 must not keep NTP's
+     * from running — and none of them is trusted: the re-read after decides. Their output is
+     * left in, because "validation failed" is how they say no.
+     */
+    fun timeApply(operations: List<String>, zone: Boolean, ntp: Boolean, enableAtBoot: Boolean): String {
+        val reloads = buildList {
+            if (zone) add(SYSTEM_RELOAD)
+            if (enableAtBoot) add(NTP_ENABLE)
+            if (ntp) add(NTP_RELOAD)
+        }
+        val after = when (reloads.size) {
+            0 -> "true"
+            1 -> reloads.single()
+            else -> reloads.joinToString("; ", prefix = "{ ", postfix = "; }")
+        }
+        return uciBatch(operations, "system", after)
+    }
+
+    /**
+     * Sync now while sysntpd runs: what LuCI's "Sync with NTP-Server" button does. The fresh
+     * ntpd polls every second until it has three samples, then steps the clock if it is more
+     * than a second out. One ntpd owns the clock throughout; a one-shot beside it could step
+     * the clock while the daemon acts on samples it took before the step.
+     */
+    const val NTP_RESTART = "/etc/init.d/sysntpd restart"
+
+    /**
+     * Sync now with no ntpd running (NTP off, or it died): one busybox ntpd that sets the clock
+     * and quits. It gives up by itself — 10 s for a first reply, 50 more to finish — and exits 0
+     * whether it stepped the clock or found it within a second, so only a re-read says which.
+     * Every peer must have passed [DiagTarget.check] — the screen gates the uci list the same
+     * way it gates a typed one — and each is quoted all the same.
+     */
+    fun ntpOnce(servers: List<String>): String {
+        require(servers.isNotEmpty()) { "no NTP server to ask" }
+        servers.forEach { require(DiagTarget.check(it) is TargetCheck.Ok) { "not an NTP server: $it" } }
+        return "ntpd -n -q" + servers.joinToString("") { " -p '${escapeValue(it)}'" }
+    }
+
+    /** How long [ntpOnce] may take before the app stops waiting: ntpd's own 60 s, and margin. */
+    const val NTP_ONCE_TIMEOUT_MS = 75_000L
 }
