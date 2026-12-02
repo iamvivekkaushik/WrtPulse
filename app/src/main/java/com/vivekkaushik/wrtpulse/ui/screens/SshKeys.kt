@@ -312,7 +312,7 @@ private fun PasswordCard(store: SshKeyStore) {
                 "A password still gets you in, so the keys above are a convenience rather " +
                     "than a lock."
             } else {
-                "dropbear is refusing passwords. Only the keys above can log in."
+                "dropbear is refusing root's password. Only the keys above can log in as root."
             },
             style = sans(11.5f, 500, if (open) Wrt.AmberText else Wrt.TextSecondary),
             modifier = Modifier.padding(top = 8.dp),

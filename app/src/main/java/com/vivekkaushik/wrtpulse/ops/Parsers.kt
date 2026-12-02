@@ -585,8 +585,16 @@ data class DropbearAuth(
     val passwordAuth: Boolean? = null,
     val rootPasswordAuth: Boolean? = null,
 ) {
-    /** Whether a password will still get someone in, taking dropbear's defaults as given. */
-    val passwordsAccepted: Boolean get() = passwordAuth != false || rootPasswordAuth != false
+    /**
+     * Whether root can still log in with a password — the account this app signs in as, and
+     * the one whose keys are in /etc/dropbear/authorized_keys.
+     *
+     * Both switches have to allow it. OpenWrt starts dropbear with `-s` for PasswordAuth off,
+     * which refuses every password, and `-g` for RootPasswordAuth off, which refuses root's.
+     * An unset option is dropbear's default, which is on. RootPasswordAuth off with
+     * PasswordAuth on still lets other accounts in with a password, but not root.
+     */
+    val passwordsAccepted: Boolean get() = passwordAuth != false && rootPasswordAuth != false
 }
 
 /** One neighbouring AP from `iwinfo <iface> scan`. */
@@ -1729,7 +1737,7 @@ object Parsers {
         }.distinctBy { it.blob }.toList()
     }
 
-    /** `uci show dropbear` → whether passwords are still accepted. */
+    /** `uci show dropbear` → whether root can still log in with a password. */
     fun dropbearAuth(text: String): DropbearAuth {
         fun flag(option: String): Boolean? = Regex("\\.$option='([^']*)'")
             .find(text)?.groupValues?.get(1)?.lowercase()
