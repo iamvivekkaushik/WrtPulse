@@ -161,6 +161,44 @@ class KeyFingerprintTest {
     }
 }
 
+/**
+ * One dropbear policy and whether root gets in with a password under it. Null is an option
+ * `uci show dropbear` does not list, which OpenWrt's init script reads as on.
+ */
+private data class Policy(
+    val passwordAuth: Boolean?,
+    val rootPasswordAuth: Boolean?,
+    val rootPasswordWorks: Boolean,
+) {
+    val auth: DropbearAuth get() = DropbearAuth(passwordAuth, rootPasswordAuth)
+
+    /** The same policy as `uci show dropbear` prints it. */
+    val uci: String get() = listOfNotNull(
+        "dropbear.@dropbear[0]=dropbear",
+        passwordAuth?.let { "dropbear.@dropbear[0].PasswordAuth='${if (it) "on" else "off"}'" },
+        rootPasswordAuth?.let { "dropbear.@dropbear[0].RootPasswordAuth='${if (it) "on" else "off"}'" },
+        "dropbear.@dropbear[0].Port='22'",
+    ).joinToString("\n")
+
+    override fun toString() = "PasswordAuth=$passwordAuth RootPasswordAuth=$rootPasswordAuth"
+}
+
+/**
+ * Every on/off/unset pair. `-s` (PasswordAuth off) refuses every password and `-g`
+ * (RootPasswordAuth off) refuses root's, so root's password works only when neither is off.
+ */
+private val POLICIES = listOf(
+    Policy(passwordAuth = null, rootPasswordAuth = null, rootPasswordWorks = true),
+    Policy(passwordAuth = true, rootPasswordAuth = null, rootPasswordWorks = true),
+    Policy(passwordAuth = null, rootPasswordAuth = true, rootPasswordWorks = true),
+    Policy(passwordAuth = true, rootPasswordAuth = true, rootPasswordWorks = true),
+    Policy(passwordAuth = false, rootPasswordAuth = null, rootPasswordWorks = false),
+    Policy(passwordAuth = false, rootPasswordAuth = true, rootPasswordWorks = false),
+    Policy(passwordAuth = null, rootPasswordAuth = false, rootPasswordWorks = false),
+    Policy(passwordAuth = true, rootPasswordAuth = false, rootPasswordWorks = false),
+    Policy(passwordAuth = false, rootPasswordAuth = false, rootPasswordWorks = false),
+)
+
 class DropbearAuthTest {
 
     @Test
@@ -180,14 +218,29 @@ class DropbearAuthTest {
     }
 
     /**
-     * Half-off is still open: root can log in with a password even when PasswordAuth is off,
-     * and reporting that as locked down would be a lie the user acts on.
+     * PasswordAuth off starts dropbear with `-s`, which refuses every password, root's
+     * included. RootPasswordAuth left unset does not reopen it. This used to read as
+     * "passwords accepted", which let the last key be removed on a router root could then
+     * not get back into.
      */
     @Test
-    fun `only one switch off still accepts passwords`() {
-        assertTrue(
-            Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='off'").passwordsAccepted
-        )
+    fun `PasswordAuth off alone refuses root's password`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='off'")
+        assertEquals(false, auth.passwordAuth)
+        assertNull(auth.rootPasswordAuth)
+        assertFalse(auth.passwordsAccepted)
+    }
+
+    /**
+     * RootPasswordAuth off is `-g`: other accounts may still use a password, root may not.
+     * The app signs in as root, so for it this is a router that refuses passwords.
+     */
+    @Test
+    fun `RootPasswordAuth off alone refuses root's password`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].RootPasswordAuth='off'")
+        assertNull(auth.passwordAuth)
+        assertEquals(false, auth.rootPasswordAuth)
+        assertFalse(auth.passwordsAccepted)
     }
 
     /** dropbear's own default is to allow passwords, so an unset option is not "off". */
@@ -195,7 +248,73 @@ class DropbearAuthTest {
     fun `an unset option is not read as disabled`() {
         val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].Port='22'")
         assertNull(auth.passwordAuth)
+        assertNull(auth.rootPasswordAuth)
         assertTrue(auth.passwordsAccepted)
+    }
+
+    /**
+     * uci's bool takes five words each way, and OpenWrt's validate_data turns them all into 1
+     * or 0 before dropbear's init script looks. `yes` used to read as off here.
+     */
+    @Test
+    fun `every word uci takes for on is read as on`() {
+        for (word in listOf("1", "on", "true", "yes", "enabled")) {
+            val auth = Parsers.dropbearAuth(
+                "dropbear.@dropbear[0].PasswordAuth='$word'\n" +
+                    "dropbear.@dropbear[0].RootPasswordAuth='$word'"
+            )
+            assertEquals(word, true, auth.passwordAuth)
+            assertEquals(word, true, auth.rootPasswordAuth)
+            assertTrue(word, auth.passwordsAccepted)
+        }
+    }
+
+    @Test
+    fun `every word uci takes for off is read as off`() {
+        for (word in listOf("0", "off", "false", "no", "disabled")) {
+            val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='$word'")
+            assertEquals(word, false, auth.passwordAuth)
+            assertFalse(word, auth.passwordsAccepted)
+        }
+    }
+
+    /** validate_data skips an empty value, so dropbear falls back to its default, on. */
+    @Test
+    fun `an empty switch is read as unset`() {
+        val auth = Parsers.dropbearAuth(
+            "dropbear.@dropbear[0].PasswordAuth=''\n" +
+                "dropbear.@dropbear[0].RootPasswordAuth=''"
+        )
+        assertNull(auth.passwordAuth)
+        assertNull(auth.rootPasswordAuth)
+        assertTrue(auth.passwordsAccepted)
+    }
+
+    /**
+     * A value uci rejects fails validation, and that dropbear instance never starts. Off is
+     * the reading that keeps the last key in place.
+     */
+    @Test
+    fun `a value uci rejects is read as off`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='sometimes'")
+        assertEquals(false, auth.passwordAuth)
+        assertFalse(auth.passwordsAccepted)
+    }
+
+    @Test
+    fun `every on, off and unset pair gives root's password the right answer`() {
+        for (policy in POLICIES) {
+            assertEquals("$policy", policy.rootPasswordWorks, policy.auth.passwordsAccepted)
+        }
+    }
+
+    @Test
+    fun `every pair reads the same from uci show as from the switches`() {
+        for (policy in POLICIES) {
+            val parsed = Parsers.dropbearAuth(policy.uci)
+            assertEquals("$policy", policy.auth, parsed)
+            assertEquals("$policy", policy.rootPasswordWorks, parsed.passwordsAccepted)
+        }
     }
 }
 
@@ -224,15 +343,71 @@ class KeyRemovalGuardTest {
         assertNotNull(SshKeyStore.removalBlock(other, 1, passwordsOff))
     }
 
+    /**
+     * The lockout this guard exists for: PasswordAuth off, RootPasswordAuth never set. Root
+     * cannot use a password, so the last key is the only way in.
+     */
+    @Test
+    fun `the last key is protected when only PasswordAuth is off`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].PasswordAuth='off'")
+        assertNotNull(SshKeyStore.removalBlock(other, 1, auth))
+        assertNull(SshKeyStore.removalWarning(1, auth))
+    }
+
+    @Test
+    fun `the last key is protected when only RootPasswordAuth is off`() {
+        val auth = Parsers.dropbearAuth("dropbear.@dropbear[0].RootPasswordAuth='off'")
+        assertNotNull(SshKeyStore.removalBlock(other, 1, auth))
+        assertNull(SshKeyStore.removalWarning(1, auth))
+    }
+
     @Test
     fun `the last key may go while passwords still work, with a warning`() {
         assertNull(SshKeyStore.removalBlock(other, 1, passwordsOn))
         assertNotNull(SshKeyStore.removalWarning(1, passwordsOn))
     }
 
+    /** Switches written as words rather than on and off still leave the last key removable. */
+    @Test
+    fun `the last key may go when the switches say yes and enabled`() {
+        val auth = Parsers.dropbearAuth(
+            "dropbear.@dropbear[0].PasswordAuth='yes'\n" +
+                "dropbear.@dropbear[0].RootPasswordAuth='enabled'"
+        )
+        assertNull(SshKeyStore.removalBlock(other, 1, auth))
+        assertNotNull(SshKeyStore.removalWarning(1, auth))
+    }
+
     @Test
     fun `removing one of several needs no warning`() {
         assertNull(SshKeyStore.removalWarning(3, passwordsOn))
+    }
+
+    /** The last key is either blocked or removable with a warning — never both, never neither. */
+    @Test
+    fun `under every pair the last key is blocked exactly when root's password is refused`() {
+        for (policy in POLICIES) {
+            val block = SshKeyStore.removalBlock(other, 1, policy.auth)
+            val warning = SshKeyStore.removalWarning(1, policy.auth)
+            assertEquals("block, $policy", !policy.rootPasswordWorks, block != null)
+            assertEquals("warning, $policy", policy.rootPasswordWorks, warning != null)
+        }
+    }
+
+    @Test
+    fun `under every pair one of two keys goes without a block or a warning`() {
+        for (policy in POLICIES) {
+            assertNull("$policy", SshKeyStore.removalBlock(other, 2, policy.auth))
+            assertNull("$policy", SshKeyStore.removalWarning(2, policy.auth))
+        }
+    }
+
+    @Test
+    fun `under every pair the app's own key stays blocked`() {
+        for (policy in POLICIES) {
+            assertNotNull("$policy", SshKeyStore.removalBlock(appKey, 1, policy.auth))
+            assertNotNull("$policy", SshKeyStore.removalBlock(appKey, 2, policy.auth))
+        }
     }
 }
 

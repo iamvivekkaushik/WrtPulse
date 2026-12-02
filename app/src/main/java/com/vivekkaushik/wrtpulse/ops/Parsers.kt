@@ -585,8 +585,16 @@ data class DropbearAuth(
     val passwordAuth: Boolean? = null,
     val rootPasswordAuth: Boolean? = null,
 ) {
-    /** Whether a password will still get someone in, taking dropbear's defaults as given. */
-    val passwordsAccepted: Boolean get() = passwordAuth != false || rootPasswordAuth != false
+    /**
+     * Whether root can still log in with a password — the account this app signs in as, and
+     * the one whose keys are in /etc/dropbear/authorized_keys.
+     *
+     * Both switches have to allow it. OpenWrt starts dropbear with `-s` for PasswordAuth off,
+     * which refuses every password, and `-g` for RootPasswordAuth off, which refuses root's.
+     * An unset option is dropbear's default, which is on. RootPasswordAuth off with
+     * PasswordAuth on still lets other accounts in with a password, but not root.
+     */
+    val passwordsAccepted: Boolean get() = passwordAuth != false && rootPasswordAuth != false
 }
 
 /** One neighbouring AP from `iwinfo <iface> scan`. */
@@ -1729,13 +1737,30 @@ object Parsers {
         }.distinctBy { it.blob }.toList()
     }
 
-    /** `uci show dropbear` → whether passwords are still accepted. */
+    /**
+     * `uci show dropbear` → whether root can still log in with a password.
+     *
+     * A switch is read the way OpenWrt's `validate_data` reads a uci bool before dropbear's
+     * init script sees it. 1/on/true/yes/enabled is on, 0/off/false/no/disabled is off, and an
+     * empty value is skipped, so dropbear's default applies. Any other value fails validation
+     * and that dropbear instance does not start, so it is read as off. That keeps the last key
+     * from being removed.
+     */
     fun dropbearAuth(text: String): DropbearAuth {
-        fun flag(option: String): Boolean? = Regex("\\.$option='([^']*)'")
-            .find(text)?.groupValues?.get(1)?.lowercase()
-            ?.let { it == "on" || it == "1" || it == "true" }
+        fun flag(option: String): Boolean? {
+            val value = Regex("\\.$option='([^']*)'").find(text)?.groupValues?.get(1)
+                ?.lowercase() ?: return null
+            return when (value) {
+                "" -> null
+                in UCI_TRUE -> true
+                else -> false
+            }
+        }
         return DropbearAuth(flag("PasswordAuth"), flag("RootPasswordAuth"))
     }
+
+    /** The words uci's `bool` type takes for on. */
+    private val UCI_TRUE = setOf("1", "on", "true", "yes", "enabled")
 
     private val BLOCKED_MAC = Regex("wrtpulse-block-((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})")
 

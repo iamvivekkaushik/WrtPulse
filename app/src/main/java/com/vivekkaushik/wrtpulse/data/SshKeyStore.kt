@@ -166,8 +166,8 @@ class SshKeyStore(
                 "This is the key WrtPulse is signed in with. Removing it ends this session " +
                     "and the app cannot reconnect."
             total <= 1 && !auth.passwordsAccepted ->
-                "This is the only key, and dropbear is not accepting passwords. Removing it " +
-                    "locks everyone out of this router until you reach it physically."
+                "This is the only key, and dropbear is not accepting root's password. " +
+                    "Removing it locks you out of this router until you reach it physically."
             else -> null
         }
 
