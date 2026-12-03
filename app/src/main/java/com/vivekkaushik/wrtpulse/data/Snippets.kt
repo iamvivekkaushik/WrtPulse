@@ -208,11 +208,17 @@ object SnippetSafety {
     /**
      * What running [command] costs, for the ones worth hearing before Run: a reboot, the
      * restarts that drop the network, and a WireGuard key printed on screen. Every command in
-     * the line counts, and the worst is the one told. Null for the rest, where the question
-     * says the general thing.
+     * the line counts, and the worst is the one told. A line [split] turns away (a redirect
+     * into a file, a substitution) asks anyway; its commands are then found by the rougher
+     * [looseSplit]. Null for the rest, where the question says the general thing.
      */
-    fun cost(command: String): String? =
-        split(SnippetText.oneLine(command).trim())?.mapNotNull { costOf(it) }?.minOrNull()?.text
+    fun cost(command: String): String? {
+        val line = SnippetText.oneLine(command).trim()
+        val costs = split(line)?.mapNotNull { costOf(it) }
+            // What wg prints may go to a file on such a line, so no key is said to show.
+            ?: looseSplit(line).mapNotNull { costOf(it) }.filter { it != Cost.WireguardKey }
+        return costs.minOrNull()?.text
+    }
 
     /** What a command costs, worst first. */
     private enum class Cost(val text: String) {
@@ -272,8 +278,9 @@ object SnippetSafety {
      * command substitution, a redirect into a file other than /dev/null, a subshell, a
      * heredoc, a quote left open, a line ending on `|`, `||` or `&&` (the shell would wait for
      * the rest), or what this doesn't read the way the shell does: `$'…'`, a space that isn't
-     * a plain one, a redirect target the shell would unquote or expand first. A `#` that
-     * starts a word ends the line, as in the shell.
+     * a plain one, a redirect target the shell would unquote or expand first, ten or more
+     * digits right before a redirect (busybox's ash reads them one way or the other by
+     * version). A `#` that starts a word ends the line, as in the shell.
      */
     internal fun split(line: String): List<List<String>>? {
         val commands = mutableListOf<List<String>>()
@@ -314,14 +321,19 @@ object SnippetSafety {
             }
             return line.substring(start, j) to j
         }
-        // "2>" names a descriptor: unquoted digits right before the arrow are not a word.
-        fun dropDescriptor() {
-            if (inWord && !quoted && word.isNotEmpty() && word.all { it.isDigit() }) {
+        // "2>" names a descriptor: unquoted digits right before the arrow are not a word. To
+        // ash, digits are 0 to 9 only, and a run of them names a descriptor only up to 9 long
+        // in busybox 1.36 (a longer one is an argument) but at any length in 1.37: false for
+        // such a run, since no one reading of the line holds.
+        fun dropDescriptor(): Boolean {
+            if (inWord && !quoted && word.isNotEmpty() && word.all { it in '0'..'9' }) {
+                if (word.length > 9) return false
                 word.clear()
                 inWord = false
             } else {
                 endWord()
             }
+            return true
         }
         var i = 0
         while (i < line.length) {
@@ -386,13 +398,13 @@ object SnippetSafety {
                     else -> if (!endCommand()) return null
                 }
                 c == '>' -> {
-                    dropDescriptor()
+                    if (!dropDescriptor()) return null
                     var j = i + 1
                     if (line.getOrNull(j) == '&') {
                         // 2>&1, >&2, >&-: onto another descriptor, or closing one. Any other
                         // word there is a file that both streams are written to.
                         val (fd, end) = target(j + 1) ?: return null
-                        if (fd != "-" && (fd.isEmpty() || !fd.all { it.isDigit() })) return null
+                        if (fd != "-" && (fd.isEmpty() || !fd.all { it in '0'..'9' })) return null
                         j = end
                     } else {
                         if (line.getOrNull(j) == '>' || line.getOrNull(j) == '|') j++
@@ -405,7 +417,7 @@ object SnippetSafety {
                 c == '<' -> {
                     // A heredoc, a process substitution or a read-write open: not vouched for.
                     if (line.getOrNull(i + 1)?.let { it in "<(>&" } == true) return null
-                    dropDescriptor()
+                    if (!dropDescriptor()) return null
                     // Reading a file in is still reading.
                     val (file, end) = target(i + 1) ?: return null
                     if (file.isEmpty()) return null
@@ -421,6 +433,85 @@ object SnippetSafety {
         endWord()
         if (dangling) return null
         if (words.isNotEmpty()) commands.add(words)
+        return commands
+    }
+
+    /**
+     * [cost]'s reading of a line [split] turns away: its commands cut at `;`, `|`, `&`, a
+     * bracket or a backtick outside quotes, each as its words, with redirects and their
+     * targets left out. It reads no deeper than that and decides nothing, since such a line
+     * asks anyway; it only finds what the question should warn of. Never an empty command.
+     */
+    private fun looseSplit(line: String): List<List<String>> {
+        val commands = mutableListOf<List<String>>()
+        var words = mutableListOf<String>()
+        val word = StringBuilder()
+        var inWord = false
+        // The word being read is a redirect's target, not one of the command's.
+        var target = false
+        fun endWord() {
+            if (inWord) {
+                if (!target) words.add(word.toString())
+                target = false
+            }
+            word.clear()
+            inWord = false
+        }
+        fun endCommand() {
+            endWord()
+            target = false
+            if (words.isNotEmpty()) commands.add(words)
+            words = mutableListOf()
+        }
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                // A quote left open runs to the end of the line.
+                c == '\'' -> {
+                    val close = line.indexOf('\'', i + 1).let { if (it < 0) line.length else it }
+                    word.append(line, i + 1, close)
+                    inWord = true
+                    i = close
+                }
+                c == '"' -> {
+                    var j = i + 1
+                    while (j < line.length && line[j] != '"') {
+                        if (line[j] == '\\' && j + 1 < line.length) j++
+                        word.append(line[j])
+                        j++
+                    }
+                    inWord = true
+                    i = j
+                }
+                c == '\\' -> {
+                    if (i + 1 < line.length) word.append(line[i + 1])
+                    inWord = true
+                    i++
+                }
+                c == '#' && !inWord -> break
+                c == ' ' -> endWord()
+                c in ";|&()`" -> endCommand()
+                c == '>' || c == '<' -> {
+                    // Digits right before the arrow name a descriptor; the word after it is
+                    // where it reads or writes. Neither is one of the command's words.
+                    if (inWord && word.all { it in '0'..'9' }) {
+                        word.clear()
+                        inWord = false
+                    } else {
+                        endWord()
+                    }
+                    while (line.getOrNull(i + 1)?.let { it in "<>&|" } == true) i++
+                    target = true
+                }
+                else -> {
+                    word.append(c)
+                    inWord = true
+                }
+            }
+            i++
+        }
+        endCommand()
         return commands
     }
 
