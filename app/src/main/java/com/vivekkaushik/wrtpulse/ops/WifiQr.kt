@@ -42,7 +42,10 @@ data class WifiShare(
     val plan: WifiQrPlan,
     /** At least one of its APs is broadcasting, as the router has it saved. */
     val onAir: Boolean,
-    /** "5G", "2.4G" — every band that carries this name and password. */
+    /**
+     * "5G", "2.4G" — the bands it is on the air on; when it is on none, every band it is
+     * saved on.
+     */
     val bands: List<String>,
     /**
      * Staged edits to it that are not applied yet. The code is for the network the router
@@ -51,6 +54,27 @@ data class WifiShare(
     val pendingChanges: Boolean = false,
 ) {
     val code: WifiCode? get() = (plan as? WifiQrPlan.Code)?.code
+
+    companion object {
+        /**
+         * [net] on the share sheet, given its [copies] ([WifiQr.copies]) and the router's
+         * [radios]. A copy is on the air when it and its radio are both switched on, as the
+         * router has them saved. Only the bands of the copies on the air are listed, so a
+         * band whose copy is off never sits beside "on the air"; with none on the air, every
+         * copy's band is.
+         */
+        fun of(net: WifiNetwork, copies: List<WifiNetwork>, radios: List<WifiRadio>, pendingChanges: Boolean = false): WifiShare {
+            fun radio(device: String) = radios.firstOrNull { it.section == device }
+            val live = copies.filter { !it.disabled && radio(it.device)?.disabled != true }
+            return WifiShare(
+                ssid = net.ssid,
+                plan = WifiQr.plan(net),
+                onAir = live.isNotEmpty(),
+                bands = live.ifEmpty { copies }.mapNotNull { radio(it.device)?.band }.distinct(),
+                pendingChanges = pendingChanges,
+            )
+        }
+    }
 }
 
 /**
@@ -123,6 +147,15 @@ object WifiQr {
     /** The code for a configured AP, or why there is none. */
     fun plan(net: WifiNetwork): WifiQrPlan = plan(net.ssid, net.encryption, net.key, net.hidden, net.wepKeys)
 
+    /**
+     * The APs in [aps] that are [net] again on another radio, [net] among them: the same name,
+     * password, security and hidden flag, so its one code joins every one of them.
+     */
+    fun copies(net: WifiNetwork, aps: List<WifiNetwork>): List<WifiNetwork> = aps.filter {
+        it.mode == "ap" && it.ssid == net.ssid && it.encryption == net.encryption &&
+            it.key == net.key && it.hidden == net.hidden
+    }
+
     fun plan(
         ssid: String,
         encryption: String,
@@ -163,11 +196,13 @@ object WifiQr {
 
     /**
      * The WEP key a phone types, from OpenWrt's options: `key` is an index (1 when unset) into
-     * `key1`..`key4`, or the key itself. Ten or 26 hex digits are a raw key and stay hex, which
-     * is also how a phone reads them from a code; anything else is ASCII, its `s:` dropped.
+     * `key1`..`key4`, or the key itself. Only the single digits 1 to 4 are an index, as
+     * hostapd.sh's `case "$key" in [1234])` reads it: `00002` is a five-character key. Ten
+     * or 26 hex digits are a raw key and stay hex, which is also how a phone reads them from a
+     * code; anything else is ASCII, its `s:` dropped.
      */
     private fun wepKey(key: String, wepKeys: Map<Int, String>): String {
-        val index = key.ifEmpty { "1" }.toIntOrNull()?.takeIf { it in 1..4 }
+        val index = key.ifEmpty { "1" }.takeIf { it.length == 1 && it[0] in '1'..'4' }?.toInt()
         val raw = if (index != null) wepKeys[index].orEmpty() else key
         val hex = raw.isNotEmpty() && raw.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
         return if (hex && raw.length in setOf(10, 26)) raw else raw.removePrefix("s:")
@@ -197,19 +232,19 @@ object WifiQr {
     /**
      * The code as a grid of modules, one entry per module and [QUIET_ZONE] modules of white
      * round it. Level M survives a scuffed print or a glare spot and stays small enough for a
-     * phone screen. Text Latin-1 can hold goes as Latin-1 with no character-set marker, the QR
-     * standard's default that every scanner reads; anything else (emoji, Cyrillic, CJK) goes as
-     * UTF-8 with the ECI marker that says so. That is the rule Android's own Wi-Fi share codes
-     * use (SettingsLib's QrCodeGenerator), so phones already meet it every day.
+     * phone screen. Plain ASCII goes as it is, with no character-set marker. Anything past
+     * ASCII goes as UTF-8 with the ECI marker that says so, Latin-1 letters included: a reader
+     * given bytes with no marker has to guess, and ZXing's guess, which many Android scanners
+     * use, reads three letters like `ÄÖÜ` in a row as Shift_JIS half-width katakana. UTF-8's
+     * multi-byte sequences win that guess even where the marker is ignored. (Android's own
+     * share codes, SettingsLib's QrCodeGenerator, still send Latin-1 text unmarked.)
      */
     fun encode(payload: String): BitMatrix {
         val hints = mutableMapOf<EncodeHintType, Any>(
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
             EncodeHintType.MARGIN to QUIET_ZONE,
         )
-        if (!Charsets.ISO_8859_1.newEncoder().canEncode(payload)) {
-            hints[EncodeHintType.CHARACTER_SET] = Charsets.UTF_8.name()
-        }
+        if (payload.any { it.code > 0x7F }) hints[EncodeHintType.CHARACTER_SET] = Charsets.UTF_8.name()
         return QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints)
     }
 
@@ -229,13 +264,18 @@ object WifiQr {
 
 /**
  * The PNGs "Share as image" writes to the app's cache. Each one carries a network's password
- * in plain text, so none is kept longer than the app it went to needs to read it.
+ * in plain text, so [sweep] deletes it once it is [TTL_MS] old. The sweep runs at the next
+ * share and at app start, and nothing runs in between, so an image can stay in the app's
+ * private cache past that age until one of those comes.
  */
 object WifiQrImages {
     /** Under the cache dir; the FileProvider serves this folder and nothing else of the cache. */
     const val DIR = "wifi-qr"
 
-    /** How long an image outlives its share. The receiving app reads it while its screen is up. */
+    /**
+     * The age at which a sweep deletes an image: well past the time the receiving app needs,
+     * since it reads the image while its screen is up.
+     */
     const val TTL_MS = 10 * 60_000L
 
     /** A folder of its own for one image, named by the time it was made so [sweep] can age it. */

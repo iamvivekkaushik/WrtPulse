@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.SystemBarStyle
@@ -115,6 +116,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -221,8 +223,9 @@ private fun WrtPulseApp() {
         }
     }
     // The router's clock, zone and NTP: read once when the System tab first shows (its row says
-    // when the zone or clock is wrong), then kept live while System › Time is open.
-    val timeStore = remember(session) { session?.let { TimeStore(it) } }
+    // when the zone or clock is wrong), then kept live while System › Time is open. Apply and
+    // Sync now run in the app's scope, so leaving the screen does not cut off their re-read.
+    val timeStore = remember(session) { session?.let { TimeStore(it, scope) } }
     // Read on entry rather than on a tick — the installed list only changes when
     // somebody changes it, and reading it sweeps the whole package database.
     val packageStore = remember(session) { session?.let { PackageStore(it) } }
@@ -593,14 +596,16 @@ private fun WrtPulseApp() {
                     },
                     snippetCounts = savedSnippets.mapNotNull { it.routerIdentity }.groupingBy { it }.eachCount(),
                     onDelete = { e ->
-                        // Local only: the row, its sealed credential, its pinned host key and
-                        // the terminal snippets kept for it alone go; the router is never
-                        // touched. RouterList spells that out before confirming.
+                        // Local only: the row, its sealed credential, its pinned host key, its
+                        // recent Diagnostics targets and the terminal snippets kept for it alone
+                        // go; the router is never touched. RouterList spells that out before
+                        // confirming.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                             runCatching { snippetStore.forgetRouter(e.identity) }
                         }
+                        prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
                 )
                 Dest.HostKey -> {
@@ -944,7 +949,9 @@ private fun WrtPulseApp() {
                                         },
                                         snippets = SnippetSearch.forRouter(savedSnippets, snippetScope),
                                         snippetScope = snippetScope,
-                                        onSaveSnippet = { draft -> scope.launch { runCatching { snippetStore.save(draft) } } },
+                                        // In the app's scope, so closing the dialog mid-save can't
+                                        // cancel it; the dialog waits for the answer.
+                                        onSaveSnippet = { draft -> scope.async { snippetStore.save(draft) }.await() },
                                         onDeleteSnippet = { s -> scope.launch { runCatching { snippetStore.delete(s.id) } } },
                                     )
                                 }

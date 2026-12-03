@@ -12,7 +12,11 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Example addresses only: RFC 1918 on the LAN, RFC 6598 and RFC 5737 on the WAN. */
+/**
+ * Example addresses only: RFC 1918 on the LAN, RFC 6598 and RFC 5737 on the WAN. Where a test needs
+ * a public address it uses a public resolver's (1.1.1.1, 9.9.9.9): miniupnpd counts RFC 5737's
+ * documentation ranges as reserved, as it does RFC 1918's.
+ */
 private val LEASES = """
     UDP:3074:192.168.1.52:3074:0:Teredo
     UDP:30740:192.168.1.52:30740:1764703600:Teredo 2
@@ -110,8 +114,28 @@ class UpnpTest {
         assertEquals("/var/run/miniupnpd.leases", c.leaseFile)
         assertEquals("203.0.113.9", c.externalIp)
         assertEquals("0", c.useStun)
+        assertFalse(c.otherSection)
         assertFalse(Parsers.upnpConfig(Parsers.uciShow("upnpd.@perm_rule[0]=perm_rule")).present)
         assertNull(Parsers.upnpConfig(Parsers.uciShow("upnpd.config=upnpd\nupnpd.config.upnp_lease_file=''")).leaseFile)
+    }
+
+    @Test
+    fun `a upnpd section under another name starts miniupnpd on its defaults, and reads as on`() {
+        // The init script runs miniupnpd for each section of type upnpd, but reads `config` alone,
+        // so this one's own enabled '0' doesn't stop it.
+        val anon = Parsers.upnpConfig(
+            Parsers.uciShow("upnpd.@upnpd[0]=upnpd\nupnpd.@upnpd[0].enabled='0'\nupnpd.@perm_rule[0]=perm_rule")
+        )
+        assertFalse(anon.present)
+        assertTrue(anon.otherSection)
+        assertNull(anon.enabled)
+        assertEquals(UpnpSwitches(igd = true, natpmp = true, secure = true), Upnp.switches(anon))
+        assertTrue(Parsers.upnpConfig(Parsers.uciShow("upnpd.main=upnpd")).otherSection)
+        // No section of type upnpd at all: nothing starts.
+        assertFalse(Upnp.switches(Parsers.upnpConfig(Parsers.uciShow("upnpd.@perm_rule[0]=perm_rule"))).service)
+        // With no lease file there is nothing to count, so the hub says it runs, not "0 open".
+        assertEquals("IGD + NAT-PMP on · running", Upnp.hubSummary(state(anon)))
+        assertEquals("IGD + NAT-PMP on · not running", Upnp.hubSummary(state(anon, running = false)))
     }
 
     @Test
@@ -182,25 +206,56 @@ class UpnpTest {
     // ---- the WAN, expiry, the hub row ----
 
     @Test
-    fun `a private or CGNAT WAN address is named, a public one is not`() {
+    fun `a private, CGNAT or reserved WAN address is named, a public one is not`() {
         listOf("10.1.2.3", "172.16.0.1", "172.31.255.254", "192.168.0.2").forEach {
             assertEquals(it, WanReach.PRIVATE, Upnp.wanReach(it))
         }
         listOf("100.64.0.1", "100.127.255.254").forEach { assertEquals(it, WanReach.CGNAT, Upnp.wanReach(it)) }
-        listOf("172.15.0.1", "172.32.0.1", "100.63.255.255", "100.128.0.0", "203.0.113.7", "", "nope", null).forEach {
-            assertNull(it, Upnp.wanReach(it))
-        }
+        // The rest of miniupnpd's reserved[] (getifaddr.c): DS-Lite's B4 address, the
+        // documentation and benchmarking ranges, link-local, loopback, multicast and the like.
+        listOf(
+            "0.1.2.3", "127.0.0.1", "169.254.10.1", "192.0.0.2", "192.0.2.7", "192.31.196.1", "192.52.193.1",
+            "192.88.99.1", "192.175.48.1", "198.18.0.1", "198.19.255.254", "198.51.100.7", "203.0.113.7",
+            "224.0.0.1", "239.255.255.250", "240.0.0.1", "255.255.255.255",
+        ).forEach { assertEquals(it, WanReach.RESERVED, Upnp.wanReach(it)) }
+        listOf(
+            "1.1.1.1", "9.9.9.9", "172.15.0.1", "172.32.0.1", "100.63.255.255", "100.128.0.0", "192.0.1.1",
+            "198.20.0.1", "223.255.255.254", "", "nope", null,
+        ).forEach { assertNull(it, Upnp.wanReach(it)) }
     }
 
     @Test
     fun `the WAN note stands back when external_ip or STUN gives miniupnpd a public address`() {
         val cgnat = state(UpnpConfig(true), wan = "100.64.0.1")
-        assertEquals(WanReach.CGNAT, Upnp.wanNote(cgnat))
-        assertNull(Upnp.wanNote(cgnat.copy(config = UpnpConfig(true, externalIp = "203.0.113.9"))))
+        assertEquals(UpnpWanNote(externalIp = false, reach = WanReach.CGNAT), Upnp.wanNote(cgnat))
+        assertNull(Upnp.wanNote(cgnat.copy(config = UpnpConfig(true, externalIp = "9.9.9.9"))))
         assertNull(Upnp.wanNote(cgnat.copy(config = UpnpConfig(true, useStun = "1"))))
-        assertEquals(WanReach.CGNAT, Upnp.wanNote(cgnat.copy(config = UpnpConfig(true, useStun = "0"))))
-        assertNull(Upnp.wanNote(state(UpnpConfig(true), wan = "203.0.113.7")))
+        assertEquals(WanReach.CGNAT, Upnp.wanNote(cgnat.copy(config = UpnpConfig(true, useStun = "0")))?.reach)
+        assertNull(Upnp.wanNote(state(UpnpConfig(true), wan = "1.1.1.1")))
         assertNull(Upnp.wanNote(state(UpnpConfig(true), wan = null)))
+        // A DS-Lite line: the WAN's address is the B4 one, which miniupnpd won't map behind.
+        assertEquals(UpnpWanNote(false, WanReach.RESERVED), Upnp.wanNote(state(UpnpConfig(true), wan = "192.0.0.2")))
+        // external_ip replaces the WAN's address, and miniupnpd doesn't start on a reserved one.
+        val publicWan = state(UpnpConfig(true), wan = "1.1.1.1")
+        assertEquals(
+            UpnpWanNote(externalIp = true, reach = WanReach.PRIVATE),
+            Upnp.wanNote(publicWan.copy(config = UpnpConfig(true, externalIp = "10.0.0.5"))),
+        )
+        assertEquals(
+            UpnpWanNote(externalIp = true, reach = WanReach.RESERVED),
+            Upnp.wanNote(publicWan.copy(config = UpnpConfig(true, externalIp = "203.0.113.9"))),
+        )
+    }
+
+    @Test
+    fun `a description shows its control characters and bidi overrides as a visible mark`() {
+        listOf("Plex Media Server: remote access", "caf\u00e9 \uD83C\uDFAE", "").forEach {
+            assertEquals(it, Upnp.printable(it))
+        }
+        // U+202E would turn "fed" round to read "def".
+        assertEquals("abc\uFFFDfed", Upnp.printable("abc\u202Efed"))
+        assertEquals("\uFFFDx\uFFFDy\uFFFDz\uFFFD", Upnp.printable("\u2066x\u2069y\u200Fz\u061C"))
+        assertEquals("a\uFFFDb\uFFFDc\uFFFDd\uFFFDe\uFFFD", Upnp.printable("a\tb\u0007c\u0085d\u2028e\u007F"))
     }
 
     @Test
@@ -218,9 +273,13 @@ class UpnpTest {
 
     @Test
     fun `the hub row says what is on and how many ports are open`() {
-        val on = UpnpConfig(true, enabled = "1", enableUpnp = "1", enableNatpmp = "0")
+        val on = UpnpConfig(true, enabled = "1", enableUpnp = "1", enableNatpmp = "0", leaseFile = "/var/run/miniupnpd.leases")
         val leases = Parsers.upnpLeases(LEASES).take(2)
         assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases)))
+        // The read stopped at its cap: the count is a floor.
+        assertEquals("IGD on · 2+ open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES + 1)))
+        assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES)))
+        assertEquals("IGD on · running", Upnp.hubSummary(state(on.copy(leaseFile = null), leases = leases)))
         assertEquals(
             "IGD + NAT-PMP on · not running",
             Upnp.hubSummary(state(on.copy(enableNatpmp = "1"), running = false, leases = leases)),
@@ -243,6 +302,10 @@ class UpnpTest {
         // The lease file is named by uci on the router, not by the phone.
         assertTrue(read.contains("f=\$(uci -q get upnpd.config.upnp_lease_file)"))
         assertFalse(read.contains("/var/run/miniupnpd.leases"))
+        // What uci hasn't committed, and how long the lease file is past the read's cap.
+        assertTrue(read.contains("echo ${Commands.SECTION} changes; uci -q changes upnpd || true"))
+        assertTrue(read.contains("head -n ${Upnp.LEASE_LINES} "))
+        assertTrue(read.contains("echo ${Commands.SECTION} leaselines; [ -n \"\$f\" ] && [ -r \"\$f\" ] && wc -l < \"\$f\""))
     }
 
     @Test
@@ -281,14 +344,19 @@ class UpnpTest {
         assertTrue(cmd.contains("m='^UDP:3074:192\\.168\\.1\\.52:3074:'"))
         assertFalse(cmd.contains("reboot"))
         assertFalse(cmd.contains("it's"))
-        // The file comes from uci on the router; the order is check, stop, edit, start.
+        // The file comes from uci on the router; the order is check, stop, edit (only once the
+        // daemon has gone), start.
         assertTrue(cmd.contains("f=\$(uci -q get upnpd.config.upnp_lease_file)"))
         val lines = cmd.split('\n')
         assertEquals(6, lines.size)
         assertTrue(lines[1].startsWith("/etc/init.d/miniupnpd running ||"))
         assertTrue(lines[2].contains("grep -q \"\$m\" \"\$f\""))
         assertTrue(lines[3].startsWith("/etc/init.d/miniupnpd stop;"))
-        assertTrue(lines[4].startsWith("sed -i \"/\$m/d\" \"\$f\""))
+        assertEquals(
+            "if pidof miniupnpd >/dev/null; then echo ${Commands.UPNP_STILL_RUNNING}; " +
+                "else sed -i \"/\$m/d\" \"\$f\" && echo ${Commands.UPNP_REMOVED}; fi",
+            lines[4],
+        )
         assertEquals("/etc/init.d/miniupnpd start", lines[5])
         // Fields that aren't miniupnpd's own shapes are refused before any command exists.
         listOf(
@@ -377,6 +445,25 @@ class UpnpTest {
     }
 
     @Test
+    fun `remove waits for the old daemon to go, and leaves the file alone if it doesn't`() {
+        listOf(false, true).forEach { busybox ->
+            // Still there for three looks: three sleeps, then the edit.
+            val slow = runRemove(lease("UDP:3074:192.168.1.52:3074:0:Teredo"), LEASES, busybox = busybox, aliveFor = 3)
+            assertEquals(Commands.UPNP_REMOVED, slow.out.trim())
+            assertEquals(LEASES.lines().drop(1), slow.leases)
+            assertEquals(3, slow.sleeps)
+            assertEquals(listOf("running", "stop", "start"), slow.init)
+
+            // Never goes: five sleeps, then the file is left as it was and miniupnpd started again.
+            val stuck = runRemove(lease("UDP:3074:192.168.1.52:3074:0:Teredo"), LEASES, busybox = busybox, aliveFor = 1_000)
+            assertEquals(Commands.UPNP_STILL_RUNNING, stuck.out.trim())
+            assertEquals(LEASES.lines(), stuck.leases)
+            assertEquals(5, stuck.sleeps)
+            assertEquals(listOf("running", "stop", "start"), stuck.init)
+        }
+    }
+
+    @Test
     fun `a description full of shell is only data in the file`() {
         val nasty = "UDP:9999:192.168.1.66:9999:0:it's \$(touch PWNED) `touch PWNED2`; touch PWNED3 \\ * ?"
         listOf(false, true).forEach { busybox ->
@@ -400,12 +487,33 @@ class UpnpTest {
             assertTrue(s.bootEnabled)
             assertEquals(UpnpSwitches(igd = true, natpmp = false, secure = true), Upnp.switches(s.config))
             assertEquals(7, s.leases.size)
+            assertEquals(7, s.leaseLines)
+            assertFalse(s.leasesCut)
+            assertEquals(emptyList<String>(), s.uncommitted)
             assertEquals("100.64.0.1", s.wanIp)
-            assertEquals(WanReach.CGNAT, Upnp.wanNote(s))
+            assertEquals(WanReach.CGNAT, Upnp.wanNote(s)?.reach)
             assertEquals(
-                listOf("-q show upnpd", "-q get upnpd.config.upnp_lease_file", "-q get upnpd.config.external_iface"),
+                listOf(
+                    "-q show upnpd", "-q changes upnpd", "-q get upnpd.config.upnp_lease_file",
+                    "-q get upnpd.config.external_iface",
+                ),
                 uciCalls,
             )
+            // Lines staged in uci but not committed come back as such.
+            val staged = Parsers.upnpState(runState(busybox, changes = "upnpd.config.enable_natpmp='1'").first)
+            assertEquals(listOf("upnpd.config.enable_natpmp='1'"), staged.uncommitted)
+        }
+    }
+
+    @Test
+    fun `a lease file longer than the read takes says so, rather than stopping short in silence`() {
+        val many = (1..Upnp.LEASE_LINES + 5).joinToString("\n") { "UDP:${10_000 + it}:192.168.1.52:${10_000 + it}:0:game $it" }
+        listOf(false, true).forEach { busybox ->
+            val s = Parsers.upnpState(runState(busybox, leases = many).first)
+            assertEquals(Upnp.LEASE_LINES, s.leases.size)
+            assertEquals(Upnp.LEASE_LINES + 5, s.leaseLines)
+            assertTrue(s.leasesCut)
+            assertEquals("IGD on · ${Upnp.LEASE_LINES}+ open", Upnp.hubSummary(s))
         }
     }
 
@@ -452,6 +560,9 @@ class UpnpTest {
         val s = Parsers.upnpState(text)
         assertFalse(s.running)
         assertNull(s.pid)
+        // No lease file to count, and nothing uncommitted.
+        assertNull(s.leaseLines)
+        assertEquals(emptyList<String>(), s.uncommitted)
         assertFalse(s.bootEnabled)
         assertFalse(s.fw4)
         assertNull(s.wanIp)
@@ -489,28 +600,53 @@ class UpnpTest {
             }
         }
 
-    private class RemoveRun(val out: String, val leases: List<String>, val init: List<String>, val dir: File)
+    private class RemoveRun(val out: String, val leases: List<String>, val init: List<String>, val sleeps: Int, val dir: File)
 
     /**
      * [Commands.upnpRemove] in sh, against a lease file in a temp folder. uci's answer for the
      * file and the init script are stand-ins: the init script logs each call and keeps
-     * "running" as a file, so the order of running, stop and start can be read back.
+     * "running" as a file, so the order of running, stop and start can be read back. pidof and
+     * sleep are stand-ins too, put in by path because busybox sh runs its own applets before
+     * PATH: pidof sees miniupnpd for its first [aliveFor] calls, and sleep only counts.
      */
-    private fun runRemove(lease: UpnpLease, leases: String, running: Boolean = true, busybox: Boolean = false): RemoveRun {
+    private fun runRemove(
+        lease: UpnpLease,
+        leases: String,
+        running: Boolean = true,
+        busybox: Boolean = false,
+        aliveFor: Int = 0,
+    ): RemoveRun {
         val dir = tmp.newFolder()
         val file = File(dir, "miniupnpd.leases").apply { writeText(leases + "\n") }
         val init = fakeInit(dir, running, bootEnabled = true)
+        val looks = File(dir, "pidof.count")
+        val pidof = exe(
+            File(dir, "fake-pidof"),
+            """
+            n=${'$'}(cat '${looks.path}' 2>/dev/null || echo 0)
+            n=${'$'}((n + 1))
+            echo "${'$'}n" > '${looks.path}'
+            [ "${'$'}n" -le $aliveFor ] || exit 1
+            echo 4242
+            """.trimIndent(),
+        )
+        val slept = File(dir, "sleep.log")
+        val sleep = exe(File(dir, "fake-sleep"), "echo \"${'$'}1\" >> '${slept.path}'")
         var script = Commands.upnpRemove(lease)
             .replace("uci -q get upnpd.config.upnp_lease_file", "echo '${file.path}'")
             .replace(Commands.UPNP_INIT, init.path)
+            .replace("pidof miniupnpd", "${pidof.path} miniupnpd")
+            .replace("sleep 1", "${sleep.path} 1")
         if (busybox) script = script.replace("grep -q", "$BUSYBOX grep -q").replace("sed -i", "$BUSYBOX sed -i")
         assertFalse(script.contains("uci "))
         assertFalse(script.contains("/etc/init.d"))
+        assertEquals(2, Regex(Regex.escape("${pidof.path} miniupnpd")).findAll(script).count())
         val out = runShell(script, dir, shell(busybox))
         return RemoveRun(
             out = out,
             leases = file.readLines().filter { it.isNotEmpty() },
             init = File(dir, "init.log").takeIf { it.exists() }?.readLines().orEmpty(),
+            sleeps = slept.takeIf { it.exists() }?.readLines()?.size ?: 0,
             dir = dir,
         )
     }
@@ -520,11 +656,12 @@ class UpnpTest {
      * init script and netifd's network.sh swapped for temp files, and the clock the shell's own.
      * Returns the output and every uci call, so the test can see nothing was written.
      */
-    private fun runState(busybox: Boolean, leases: String = LEASES): Pair<String, List<String>> {
+    private fun runState(busybox: Boolean, leases: String = LEASES, changes: String = ""): Pair<String, List<String>> {
         val dir = tmp.newFolder()
         val bin = File(dir, "bin").apply { mkdirs() }
         val leaseFile = File(dir, "miniupnpd.leases").apply { writeText(leases + "\n") }
         val uciShow = File(dir, "uci-show").apply { writeText(UCI_ON + "\n") }
+        val uciChanges = File(dir, "uci-changes").apply { writeText(if (changes.isEmpty()) "" else changes + "\n") }
         val uciLog = File(dir, "uci.log")
         exe(
             File(bin, "uci"),
@@ -532,6 +669,7 @@ class UpnpTest {
             echo "${'$'}*" >> '${uciLog.path}'
             case "${'$'}*" in
               "-q show upnpd") cat '${uciShow.path}' ;;
+              "-q changes upnpd") cat '${uciChanges.path}' ;;
               "-q get upnpd.config.upnp_lease_file") echo '${leaseFile.path}' ;;
               *) exit 1 ;;
             esac
@@ -556,8 +694,13 @@ class UpnpTest {
         var script = Commands.UPNP_STATE
             .replace(Commands.UPNP_INIT, init.path)
             .replace("/lib/functions/network.sh", network.path)
-        // busybox's own tr and grep, which is what OpenWrt runs, not the ones on this machine's PATH.
-        if (busybox) script = script.replace("| tr -d", "| $BUSYBOX tr -d").replace("| grep -E", "| $BUSYBOX grep -E")
+        // busybox's own head, tr, grep and wc, which is what OpenWrt runs, not the ones on this
+        // machine's PATH (busybox sh may prefer its applets anyway; this doesn't leave it to the build).
+        if (busybox) {
+            script = script.replace("&& head -n", "&& $BUSYBOX head -n").replace("| tr -d", "| $BUSYBOX tr -d")
+                .replace("| grep -E", "| $BUSYBOX grep -E").replace("&& wc -l", "&& $BUSYBOX wc -l")
+            listOf("head", "tr", "grep", "wc").forEach { assertTrue(it, script.contains("$BUSYBOX $it ")) }
+        }
         assertFalse(script.contains("/etc/init.d"))
         val out = runShell(script, dir, shell(busybox), path = bin.path + ":" + System.getenv("PATH"))
         // The init script was asked whether it starts at boot, and nothing else.

@@ -18,6 +18,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** How a switch, an allow or a report ended, as the re-read after it found the router. */
 data class AdblockOutcome(val task: Task, val tone: Tone, val message: String) {
@@ -86,7 +88,9 @@ class AdblockStore(
      * cancelled no longer counts: leaving the hub mid-read must not drop the page's first read.
      */
     private var reading: Job? = null
-    private var reportReading = false
+
+    /** One `report json` at a time: the page's reads skip while one runs; Build waits for it, then reads again. */
+    private val reportLock = Mutex()
 
     override suspend fun load() {
         if (reading?.isActive == true) return
@@ -113,8 +117,8 @@ class AdblockStore(
 
     /**
      * The last DNS report, while `adb_report` is on: on open and on a pull, never on the timer,
-     * because `report json` runs the whole of adblock.sh. adblock prints nothing while another
-     * of its instances runs, so an empty answer then keeps the report there was.
+     * because `report json` runs the whole of adblock.sh. While another adblock instance runs,
+     * adblock's init refuses it, and the report there was stays.
      */
     suspend fun loadReport() {
         val s = state ?: return
@@ -123,19 +127,46 @@ class AdblockStore(
             reportRead = true
             return
         }
-        if (reportReading || applying) return
-        reportReading = true
+        if (applying || !reportLock.tryLock()) return
         try {
-            val out = session.exec(Commands.ADBLOCK_REPORT, timeoutMs = REPORT_TIMEOUT_MS)
-            val r = Parsers.adblockReport(out.stdout)
-            if (r != null || state?.status != AdblockStatus.PROCESSING) report = r
-            reportRead = true
-            reportError = null
-        } catch (e: SshException) {
-            reportError = e.message
+            readReport()
         } finally {
-            reportReading = false
+            reportLock.unlock()
         }
+    }
+
+    /** What one `report json` brought back. */
+    private sealed interface ReportAnswer {
+        data class Read(val report: AdblockReport?) : ReportAnswer
+
+        /** adblock's init refused it: exit 1 and nothing printed, while another adblock run is alive. */
+        data object Refused : ReportAnswer
+
+        data class Failed(val message: String?) : ReportAnswer
+    }
+
+    /** Runs `report json` and keeps what it brought back; a refusal keeps the report there was. Under [reportLock]. */
+    private suspend fun readReport(): ReportAnswer {
+        val answer = try {
+            val out = session.exec(Commands.ADBLOCK_REPORT, timeoutMs = REPORT_TIMEOUT_MS)
+            if (out.exitCode == 1 && out.stdout.isBlank()) ReportAnswer.Refused
+            else ReportAnswer.Read(Parsers.adblockReport(out.stdout))
+        } catch (e: SshException) {
+            ReportAnswer.Failed(e.message)
+        }
+        when (answer) {
+            is ReportAnswer.Read -> {
+                report = answer.report
+                reportRead = true
+                reportError = null
+            }
+            ReportAnswer.Refused -> {
+                reportRead = true
+                reportError = null
+            }
+            is ReportAnswer.Failed -> reportError = answer.message
+        }
+        return answer
     }
 
     // ---- the switch ----
@@ -233,7 +264,7 @@ class AdblockStore(
      * its lists the init refuses one.
      */
     suspend fun allow(raw: String): AdblockOutcome {
-        val domain = when (val c = Adblock.checkDomain(raw)) {
+        val domain = when (val c = Adblock.checkDomain(raw, state?.let { Adblock.lettersOnlyTld(it) } ?: false)) {
             is DomainCheck.Ok -> c.domain
             is DomainCheck.Bad -> return finish(AdblockOutcome.Task.ALLOW, FAILED, c.reason)
         }
@@ -265,7 +296,9 @@ class AdblockStore(
             }
             var now = read()
                 ?: return finish(AdblockOutcome.Task.ALLOW, FAILED, "The command ran, but the router couldn't be re-read: $error.")
-            if (domain !in now.allowlist) {
+            // The re-read lists the file's first 2000 lines; the script read the name back from all of it.
+            val readBack = result.stdout.lines().any { it.trim() == Commands.ADBLOCK_LISTED }
+            if (domain !in now.allowlist && !readBack) {
                 return finish(
                     AdblockOutcome.Task.ALLOW, FAILED,
                     "$file still doesn't list $domain" + (said(result)?.let { ": $it" } ?: " (exit ${result.exitCode})") + ".",
@@ -281,6 +314,7 @@ class AdblockStore(
             }
             work = AdblockWork.RELOADING
             var sawProcessing = false
+            var reread = 0
             repeat(reloadTries) {
                 when (now.status) {
                     AdblockStatus.PROCESSING -> sawProcessing = true
@@ -299,7 +333,16 @@ class AdblockStore(
                     else -> Unit
                 }
                 delay(reloadStepMs)
-                now = read() ?: now
+                read()?.let {
+                    now = it
+                    reread++
+                }
+            }
+            if (reread == 0) {
+                return finish(
+                    AdblockOutcome.Task.ALLOW, NOTE,
+                    "$listed, but the router couldn't be re-read while adblock reloaded: $error. Pull to refresh to see how it went.",
+                )
             }
             val waited = reloadTries * reloadStepMs / 1000
             return finish(
@@ -359,17 +402,24 @@ class AdblockStore(
             work = null
         }
         read()
-        loadReport()
-        val r = report
-        return when {
-            reportError != null -> finish(AdblockOutcome.Task.REPORT, FAILED, "The report was built, but reading it failed: $reportError")
-            r == null -> finish(
+        // The page's own report read may still be running from before Build: wait for it, then
+        // read the report this run built.
+        return when (val answer = reportLock.withLock { readReport() }) {
+            is ReportAnswer.Failed ->
+                finish(AdblockOutcome.Task.REPORT, FAILED, "The report was built, but reading it failed: ${answer.message}")
+            ReportAnswer.Refused -> finish(
+                AdblockOutcome.Task.REPORT, NOTE,
+                "The report was built, but adblock's init script refused to print it (exit 1), as it does while " +
+                    "another adblock run is going. Pull to refresh once it is done.",
+            )
+            is ReportAnswer.Read -> answer.report?.let { r ->
+                finish(
+                    AdblockOutcome.Task.REPORT, OK,
+                    "Report built: ${Adblock.window(r, state?.now?.substringBefore(' '))}, ${Adblock.grouped(r.total)} queries.",
+                )
+            } ?: finish(
                 AdblockOutcome.Task.REPORT, NOTE,
                 "adblock built no report: tcpdump hasn't captured a lookup with an answer yet.",
-            )
-            else -> finish(
-                AdblockOutcome.Task.REPORT, OK,
-                "Report built: ${Adblock.window(r, state?.now?.substringBefore(' '))}, ${Adblock.grouped(r.total)} queries.",
             )
         }
     }
@@ -387,12 +437,23 @@ class AdblockStore(
     /**
      * Runs the install the user approved, then re-reads: adblock has to be on the router now,
      * not just a clean exit. Its postinst starts it, so the re-read usually finds it building.
+     * Refused, with nothing run, when a fresh read finds a blocker there already: the page
+     * offers the install only without one, but its dialog can stay open across a re-read.
      */
     suspend fun install(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         work = AdblockWork.INSTALLING
         try {
+            val before = read() ?: return "Failed: re-reading the router first failed: $error"
+            if (before.installed) return "Failed: adblock is on the router already."
+            if (before.anyBlocker) {
+                return "Failed: this router has " + listOfNotNull(
+                    "AdGuard Home".takeIf { before.aghPresent },
+                    Adblock.LEAN.takeIf { before.lean },
+                    Adblock.FAST.takeIf { before.fast },
+                ).joinToString(" and ") + " already, and the app doesn't add a second blocker."
+            }
             val result = try {
                 session.exec(Commands.ADBLOCK_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {

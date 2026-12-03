@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +71,11 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 
 /**
@@ -266,7 +271,11 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
                 text = {
                     Column {
                         Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.Accent else Wrt.TextPrimary))
-                        Text("no -I · the routing table picks", style = mono(10f, 500, Wrt.TextDim))
+                        // Each tool's own letter: busybox traceroute takes -i, and -I there means ICMP.
+                        Text(
+                            store.tool.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
+                            style = mono(10f, 500, Wrt.TextDim),
+                        )
                     }
                 },
                 onClick = { open = false; store.device = null },
@@ -293,8 +302,8 @@ private fun sourceDetail(names: List<String>, address: String): String =
 @Composable
 private fun CommandCard(store: DiagnosticsStore, nowMs: Long, onRun: () -> Unit) {
     var full by remember { mutableStateOf(false) }
-    val ran = store.command
-    val shown = if (store.phase == DiagPhase.IDLE) store.preview else ran
+    val shown = store.shownCommand
+    val phase = store.shownPhase
     Column(
         Modifier
             .fillMaxWidth()
@@ -318,19 +327,20 @@ private fun CommandCard(store: DiagnosticsStore, nowMs: Long, onRun: () -> Unit)
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CodeLine(Commands.diagRun(shown))
-                store.stopCommand?.let { CodeLine(it) }
+                // The stop command ended the last run, so it goes only with that run's command.
+                if (phase != DiagPhase.IDLE) store.stopCommand?.let { CodeLine(it) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val (dot, word) = phaseLook(store)
-            StatusDot(dot, size = 6.dp, pulse = store.phase == DiagPhase.RUNNING)
+            val (dot, word) = phaseLook(phase, store.stopCheck)
+            StatusDot(dot, size = 6.dp, pulse = phase == DiagPhase.RUNNING)
             Text(
                 word,
-                style = mono(10f, 600, if (store.phase == DiagPhase.IDLE) Wrt.TextDim else dot),
+                style = mono(10f, 600, if (phase == DiagPhase.IDLE) Wrt.TextDim else dot),
                 modifier = Modifier.padding(start = 2.dp),
             )
             Text(
-                statusDetail(store, nowMs),
+                statusDetail(store, phase, nowMs),
                 style = mono(10f, 500, Wrt.TextDim),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -338,7 +348,7 @@ private fun CommandCard(store: DiagnosticsStore, nowMs: Long, onRun: () -> Unit)
             )
             RunButton(store, onRun)
         }
-        stopNote(store)?.let { (text, color) ->
+        stopNote(store, phase)?.let { (text, color) ->
             Text(text, style = mono(9.5f, 500, color, lineHeight = 14.sp))
         }
     }
@@ -377,18 +387,19 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
     }
 }
 
-private fun phaseLook(store: DiagnosticsStore): Pair<Color, String> = when (store.phase) {
+private fun phaseLook(phase: DiagPhase, stopCheck: StopCheck?): Pair<Color, String> = when (phase) {
     DiagPhase.IDLE -> Wrt.DotOff to "ready"
     DiagPhase.RUNNING -> Wrt.Accent to "running"
     DiagPhase.STOPPING -> Wrt.Amber to "stopping"
     DiagPhase.DONE -> Wrt.Green to "done"
-    DiagPhase.STOPPED -> (if (store.stopCheck == StopCheck.GONE) Wrt.TextSecondary else Wrt.Amber) to "stopped"
+    DiagPhase.STOPPED -> (if (stopCheck == StopCheck.GONE) Wrt.TextSecondary else Wrt.Amber) to "stopped"
     DiagPhase.FAILED -> Wrt.Red to "failed"
 }
 
-private fun statusDetail(store: DiagnosticsStore, nowMs: Long): String {
-    if (store.phase == DiagPhase.IDLE) return ""
-    if (store.phase == DiagPhase.FAILED) return "· " + (store.error ?: "the run did not start")
+/** The status line for [phase], which is [DiagnosticsStore.shownPhase]: the last run's, or IDLE. */
+private fun statusDetail(store: DiagnosticsStore, phase: DiagPhase, nowMs: Long): String {
+    if (phase == DiagPhase.IDLE) return ""
+    if (phase == DiagPhase.FAILED) return "· " + (store.error ?: "the run did not start")
     val end = store.endedAt ?: nowMs
     val seconds = ((end - store.startedAt).coerceAtLeast(0)) / 1000.0
     val parts = mutableListOf<String>()
@@ -413,16 +424,24 @@ private fun statusDetail(store: DiagnosticsStore, nowMs: Long): String {
 private val HOP = Regex("""^\s*\d+\s+(\S|\*)""")
 
 /** What the Stop found on the router afterwards. */
-private fun stopNote(store: DiagnosticsStore): Pair<String, Color>? {
-    if (store.phase != DiagPhase.STOPPED) return null
+private fun stopNote(store: DiagnosticsStore, phase: DiagPhase): Pair<String, Color>? {
+    if (phase != DiagPhase.STOPPED) return null
     val pid = store.pid
     val why = if (store.timedOut) "Stopped by the app after ${(store.runTool?.watchdogMs ?: 0) / 1000} s. " else ""
+    val bound = ownEnd(store.runTool)
     return when (store.stopCheck) {
         StopCheck.GONE -> "${why}Ended on the router: pid $pid is gone." to Wrt.TextDim
-        StopCheck.STILL_RUNNING ->
-            "${why}pid $pid is still running on the router; it ends by itself at its count or hop limit." to Wrt.Amber
-        else -> "${why}Couldn't confirm the router ended it; it ends by itself at its count or hop limit." to Wrt.Amber
+        StopCheck.STILL_RUNNING -> "${why}pid $pid is still running on the router; $bound." to Wrt.Amber
+        else -> "${why}Couldn't confirm the router ended it; $bound." to Wrt.Amber
     }
+}
+
+/** How a run left going on the router ends without the app: each tool by its own bound. */
+private fun ownEnd(tool: DiagTool?): String = when (tool) {
+    DiagTool.PING, DiagTool.PING6 -> "it ends by itself at its count"
+    DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> "it ends by itself at its hop limit"
+    DiagTool.NSLOOKUP -> "it ends by itself when its query times out"
+    null -> "it ends by itself at its own limit"
 }
 
 @Composable
@@ -469,9 +488,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
         val vertical = rememberScrollState()
         var following by remember { mutableStateOf(true) }
         // Follows the tail as lines land, until the user scrolls up to read; back at the bottom, it follows again.
-        LaunchedEffect(vertical) {
-            snapshotFlow { vertical.maxValue }.collect { max -> if (following) vertical.scrollTo(max) }
-        }
+        LaunchedEffect(vertical) { followTail(vertical, snapshotFlow { vertical.maxValue }) { following } }
         // Only a finger stops the follow: the scrolls this screen makes itself are not drags.
         val dragged by vertical.interactionSource.collectIsDraggedAsState()
         LaunchedEffect(vertical) {
@@ -517,6 +534,24 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Scrolls [state] to each new bottom [bottoms] reports, while [following] says to.
+ *
+ * A finger on the panel holds its scroll at a higher priority than this one, which then loses
+ * with a CancellationException. That is not this loop ending, so it goes on to the next line;
+ * only its own cancellation ends it.
+ */
+internal suspend fun followTail(state: ScrollState, bottoms: Flow<Int>, following: () -> Boolean) {
+    bottoms.collect { bottom ->
+        if (!following()) return@collect
+        try {
+            state.scrollTo(bottom)
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
         }
     }
 }

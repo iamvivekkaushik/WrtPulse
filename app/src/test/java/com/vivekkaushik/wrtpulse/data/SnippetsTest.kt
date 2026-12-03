@@ -58,9 +58,31 @@ class SnippetTextTest {
         assertNull(SnippetText.problem("t", longest))
         val problem = SnippetText.problem("t", longest + "b")
         assertNotNull(problem)
-        assertTrue(problem!!.contains("${SnippetText.MAX_COMMAND} characters"))
-        // Spaces around the command are trimmed before it is stored, so they don't count.
+        assertTrue(problem!!.contains("${SnippetText.MAX_COMMAND} bytes"))
+        // Spaces around the command don't count.
         assertNull(SnippetText.problem("t", "  $longest  "))
+    }
+
+    /** busybox's line editor counts bytes, and a letter outside ASCII is 2 to 4 of them. */
+    @Test
+    fun `the limit counts bytes, not characters`() {
+        val fits = "echo " + "a".repeat(450) + "☕".repeat(15)
+        assertEquals(SnippetText.MAX_COMMAND, fits.toByteArray(Charsets.UTF_8).size)
+        assertNull(SnippetText.problem("t", fits))
+        val over = fits + "☕"
+        assertTrue(over.length < SnippetText.MAX_COMMAND)
+        assertTrue(SnippetText.tooLong(over))
+        assertNotNull(SnippetText.problem("t", over))
+    }
+
+    /** A snippet meant to be finished by hand keeps its trailing space, as one. */
+    @Test
+    fun `a snippet drops its leading spaces and keeps one trailing`() {
+        assertEquals("ping -c 4 ", SnippetText.insertable("  ping -c 4 "))
+        assertEquals("ping -c 4 ", SnippetText.insertable("ping -c 4   "))
+        assertEquals("uptime", SnippetText.insertable("uptime"))
+        assertEquals("logread | tail ", SnippetText.insertable("logread\n| tail\r\n"))
+        assertEquals("", SnippetText.insertable(" \n\t "))
     }
 }
 
@@ -81,7 +103,14 @@ class SnippetKeysTest {
             assertFalse("LF in insert of ${s.toList()}", '\n' in keys)
             assertTrue(keys.none { it.code < 0x20 })
         }
-        assertEquals("logread | tail", SnippetKeys.insert("logread\n| tail\r\n"))
+        assertEquals("logread | tail ", SnippetKeys.insert("logread\n| tail\r\n"))
+    }
+
+    /** `ping -c 4 ` is saved to be finished by hand: the tap leaves the cursor after the space. */
+    @Test
+    fun `a tap keeps the space a snippet ends in, a hold drops it`() {
+        assertEquals("ping -c 4 ", SnippetKeys.insert("ping -c 4 "))
+        assertEquals("\u0005\u0015ping -c 4\r", SnippetKeys.run("ping -c 4 "))
     }
 
     @Test
@@ -199,6 +228,12 @@ class RecentCommandsTest {
         val yours = listOf(SnippetEntity(id = 1, title = "Up", command = "uptime"))
         val offered = RecentCommands.offered(listOf("df -h /overlay", "uptime", "logread"), yours, "")
         assertEquals(listOf("df -h /overlay", "logread"), offered)
+    }
+
+    @Test
+    fun `a saved snippet ending in a space still counts as the recent it came from`() {
+        val yours = listOf(SnippetEntity(id = 1, title = "Ping", command = "ping -c 4 1.1.1.1 "))
+        assertTrue(RecentCommands.offered(listOf("ping -c 4 1.1.1.1"), yours, "").isEmpty())
     }
 
     @Test
