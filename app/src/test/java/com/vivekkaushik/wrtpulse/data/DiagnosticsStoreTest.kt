@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flow
@@ -50,6 +51,9 @@ private class DiagRouter(override val target: SshTarget) : SshConnection {
     /** False once the link is gone: a stream then ends quietly, as one does when its tool exits. */
     var connected = true
 
+    /** A latency read times out, so the session lets go of this link even though it is up. */
+    var pingFails = false
+
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override val isConnected get() = connected
 
@@ -67,7 +71,7 @@ private class DiagRouter(override val target: SshTarget) : SshConnection {
     }
 
     override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = ExecResult("", "", 0)
-    override suspend fun ping(): Long = 1
+    override suspend fun ping(): Long = if (pingFails) throw SshException.Timeout("ping") else 1
     override fun stream(command: String): Flow<String> {
         streams += command
         if (streamFails) return flow { throw SshException.Disconnected() }
@@ -83,11 +87,24 @@ class DiagnosticsStoreTest {
 
     private val target = SshTarget("192.168.1.1", identity = "home")
     private val router = DiagRouter(target)
+
+    /** What the next dial connects to: this router, or a fresh link to it after a reconnect. */
+    private var answering: SshConnection = router
+
+    /** The router doesn't answer: each dial takes its whole timeout, then gives up. */
+    private var unreachable = false
+
     private val session = RouterSession(
         target,
         object : SshClient {
             override suspend fun probeHostKey(target: SshTarget) = router.hostKey
-            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection = router
+            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
+                if (unreachable) {
+                    delay(connectTimeoutMs)
+                    throw SshException.Timeout("connecting to ${target.label}")
+                }
+                return answering
+            }
         },
         { SshAuth.Password(CharArray(0)) },
     )
@@ -337,6 +354,47 @@ class DiagnosticsStoreTest {
         assertTrue(router.execs.isEmpty())
     }
 
+    /**
+     * With the link down, each dial takes its whole timeout before it fails: longer than the
+     * Stop waits. The command never left the phone, so nothing can be running on the router.
+     */
+    @Test
+    fun `a Stop while the router is still being reached says the run did not start`() = runTest {
+        unreachable = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        s.stop()
+        advanceTimeBy(DiagnosticsStore.PID_WAIT_MS + DiagnosticsStore.DRAIN_MS + 1)
+        runCurrent()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Couldn't reach the router; the run didn't start.", s.error)
+        assertNull(s.stopCheck)
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertTrue(router.streams.isEmpty())
+        assertTrue(router.execs.isEmpty())
+    }
+
+    /** Run, Stop before the PID line, then the link drops and the stream ends without a word. */
+    @Test
+    fun `a quiet drop under a Stop, before the PID, ends as failed, not stopped`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        s.stop()
+        runCurrent()
+        router.connected = false
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost before the run finished.", s.error)
+        assertNull(s.stopCheck)
+        assertTrue(router.execs.isEmpty())
+    }
+
     /** The keyboard's Go still calls start with Run greyed out. */
     @Test
     fun `a refused start leaves a failed run's reason alone`() = runTest {
@@ -381,6 +439,55 @@ class DiagnosticsStoreTest {
         router.lines.send("5 packets transmitted, 5 packets received, 0% packet loss")
         runCurrent()
         router.connected = false
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertNull(s.error)
+    }
+
+    /**
+     * The run's link dies without a word and a later read reconnects, so the session is up again
+     * on a new link by the time the old stream gives up and ends, as quietly as a finished one.
+     */
+    @Test
+    fun `a run cut off on a link the session has since replaced is not reported as done`() = runTest {
+        val s = store()
+        s.target = "openwrt.org"
+        s.pick(DiagTool.TRACEROUTE)
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 31712")
+        router.lines.send(" 1  192.168.1.1  0.512 ms")
+        runCurrent()
+        router.connected = false
+        val fresh = DiagRouter(target)
+        answering = fresh
+        session.exec(":")
+        assertTrue(session.isConnected)
+        assertEquals(listOf(":"), fresh.execs)
+
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost before the run finished.", s.error)
+    }
+
+    /** A latency read that times out makes the session let go of a link that is still up. */
+    @Test
+    fun `a run that finishes on its own link is done, though the session let go of it`() = runTest {
+        val s = store()
+        s.target = "openwrt.org"
+        s.pick(DiagTool.TRACEROUTE)
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 31712")
+        router.lines.send(" 1  192.168.1.1  0.512 ms")
+        runCurrent()
+        router.pingFails = true
+        assertNull(session.refreshLatency())
+        assertFalse(session.isConnected)
+
+        router.lines.send(" 2  10.0.0.1  4.120 ms")
         router.lines.close()
         advanceUntilIdle()
         assertEquals(DiagPhase.DONE, s.phase)
@@ -438,6 +545,35 @@ class DiagnosticsStoreTest {
         assertEquals(Commands.diagRun(shown), router.streams.last())
         assertEquals(shown, s.shownCommand)
         assertEquals(DiagPhase.RUNNING, s.shownPhase)
+    }
+
+    /** The last run's output and ping numbers stay on screen; once the card moves on, they say whose they are. */
+    @Test
+    fun `the output names the run it came from once the card shows another command`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        assertNull(s.outputFrom)
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("64 bytes from 1.1.1.1: seq=0 ttl=58 time=2.498 ms")
+        runCurrent()
+        assertNull(s.outputFrom)
+        router.lines.send("5 packets transmitted, 5 packets received, 0% packet loss")
+        router.lines.close()
+        advanceUntilIdle()
+        // The card still shows the run that printed it.
+        assertNull(s.outputFrom)
+
+        s.pick(DiagTool.TRACEROUTE)
+        assertEquals(DiagPhase.IDLE, s.shownPhase)
+        assertEquals("ping -c 5 '1.1.1.1'", s.outputFrom)
+        s.target = ""
+        assertEquals("ping -c 5 '1.1.1.1'", s.outputFrom)
+        // Back on the same command, the card is that run again.
+        s.pick(DiagTool.PING)
+        s.target = "1.1.1.1"
+        assertNull(s.outputFrom)
     }
 
     @Test

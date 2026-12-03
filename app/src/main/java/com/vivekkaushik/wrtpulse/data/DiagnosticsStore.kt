@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.DiagProbe
 import com.vivekkaushik.wrtpulse.ops.DiagTarget
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -122,10 +124,20 @@ class DiagnosticsStore(
     val shownPhase: DiagPhase
         get() = if (shownCommand == command) phase else DiagPhase.IDLE
 
+    /**
+     * The last run's command once the card shows another one: what the output and ping's numbers
+     * still on screen came from. Null while the card shows that run, and before the first.
+     */
+    val outputFrom: String?
+        get() = command?.takeIf { shownPhase == DiagPhase.IDLE }
+
     private var runId = 0
     private var job: Job? = null
     private var watchdog: Job? = null
     private var announced = CompletableDeferred<Int?>()
+
+    /** The run has its connection, so its command may be on the router; false while still dialling. */
+    private var reached = false
 
     suspend fun load() {
         if (loading) return
@@ -181,12 +193,21 @@ class DiagnosticsStore(
         target = check.target
         remember(check.target)
 
+        reached = false
         val pidLine = CompletableDeferred<Int?>()
         announced = pidLine
         job = scope.launch {
             var failure: String? = null
+            // Set once the stream has ended by itself: the connection it ran on, which is the one
+            // to ask whether it was cut off. The session's may be a newer one by then.
+            var endedOn: SshConnection? = null
             try {
-                session.streamLines(Commands.diagRun(cmd)).collect { line ->
+                val link = session.ensureConnected()
+                // A Stop that gave up on the dial has cancelled this run and said it never
+                // reached the router, so it must not start now.
+                ensureActive()
+                reached = true
+                link.stream(Commands.diagRun(cmd)).collect { line ->
                     if (runId != id) return@collect
                     val p = if (pid == null) Parsers.diagPid(line) else null
                     if (p != null) {
@@ -197,6 +218,7 @@ class DiagnosticsStore(
                         if (t.isPing) stats = stats.add(line)
                     }
                 }
+                endedOn = link
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -205,13 +227,14 @@ class DiagnosticsStore(
                 pidLine.complete(null)
                 if (runId == id) {
                     watchdog?.cancel()
+                    val why = failure ?: endedOn?.let { cutOff(t, it) }
                     if (phase == DiagPhase.RUNNING) {
-                        error = failure ?: cutOff(t)
-                        phase = if (error != null) DiagPhase.FAILED else DiagPhase.DONE
+                        error = why
+                        phase = if (why != null) DiagPhase.FAILED else DiagPhase.DONE
                         endedAt = now()
-                    } else if (failure != null) {
+                    } else if (phase == DiagPhase.STOPPING && why != null) {
                         // A Stop is under way and settles how the run ends; this is for it to read.
-                        error = failure
+                        error = why
                     }
                 }
             }
@@ -254,8 +277,11 @@ class DiagnosticsStore(
             val late = pid
             if (p == null && late != null) check = endOnRouter(late, t, id)
             watchdog?.cancel()
+            // Still dialling when the Stop gave up on it: the command never left the phone.
+            if (!reached && error == null) error = "Couldn't reach the router; the run didn't start."
             if (pid == null && error != null) {
-                // The stream failed before the run started on the router: why is the answer.
+                // The run never got going on the router, or its stream failed or was cut off
+                // before it said it had: why is the answer.
                 phase = DiagPhase.FAILED
             } else {
                 stopCheck = check
@@ -284,11 +310,12 @@ class DiagnosticsStore(
 
     /**
      * Why a run whose stream ended without an error did not get to finish, or null when it did.
-     * A stream ends just as quietly when the link drops as when its tool exits, so the session
-     * is asked. A ping that printed its summary was through, whatever the link did next.
+     * A stream ends just as quietly when the link drops as when its tool exits, so [link], the
+     * connection it ran on, is asked: not the session's, which a reconnect may have replaced by
+     * then. A ping that printed its summary was through, whatever the link did next.
      */
-    private fun cutOff(t: DiagTool): String? =
-        if (session.isConnected || (t.isPing && stats.summary != null)) null
+    private fun cutOff(t: DiagTool, link: SshConnection): String? =
+        if (link.isConnected || (t.isPing && stats.summary != null)) null
         else "Connection lost before the run finished."
 
     /** The run as text, command first — what Copy and Share hand over. */
