@@ -3665,6 +3665,7 @@ object Parsers {
             running = s["running"].orEmpty().lines().map { it.trim() }.filter { Sqm.safeDevice(it) }.toSet(),
             uplinks = upstreams(dump),
             links = wanLinks(dump),
+            under = sqmUnder(dump),
             wanZone = zones.filter { it.name == "wan" }.flatMap { it.networks }.toSet(),
             // fw4's live flow table when there is nft; uci's defaults on fw3, where the hardware flag
             // too counts only alongside flow_offloading.
@@ -3676,6 +3677,23 @@ object Parsers {
             tc = sqmTc(s["tc"].orEmpty()),
             cpus = s["cpus"].orEmpty().trim().toIntOrNull()?.takeIf { it > 0 },
         )
+    }
+
+    /**
+     * `ubus call network.interface dump` → each interface's device by the device netifd built it
+     * on, where the two differ: `pppoe-wan` → `eth1` on PPPoE. Names that aren't devices, such as
+     * a modem's `/dev/cdc-wdm0` or an alias's `@wan`, are left out.
+     */
+    fun sqmUnder(dumpJson: String): Map<String, Set<String>> {
+        val list = runCatching { JSONObject(dumpJson) }.getOrNull()?.optJSONArray("interface") ?: return emptyMap()
+        val out = linkedMapOf<String, MutableSet<String>>()
+        for (i in 0 until list.length()) {
+            val o = list.optJSONObject(i) ?: continue
+            val l3 = o.optString("l3_device")
+            val device = o.optString("device")
+            if (l3 != device && Sqm.safeDevice(l3) && Sqm.safeDevice(device)) out.getOrPut(l3) { linkedSetOf() } += device
+        }
+        return out
     }
 
     /** `uci show sqm` lines → its `queue` sections, in the order uci keeps them. */

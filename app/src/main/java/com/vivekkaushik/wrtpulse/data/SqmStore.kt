@@ -41,8 +41,9 @@ enum class SqmCpu {
 data class SqmTest(
     val result: SpeedResult,
     /**
-     * A queue ran on the default-route device, the test's way out, before or after it: it
-     * measured the queue's limits, not the line.
+     * A queue that may have shaped the test ran before or after it ([Sqm.shapesTest]): on the
+     * default-route device, the device under it, or one netifd puts no interface on. The test
+     * then measured the queue's limits, not the line's.
      */
     val queueOn: Boolean,
 ) {
@@ -240,11 +241,14 @@ class SqmStore(
     // ---- the speed test ----
 
     /**
-     * Runs the router-side speed test, re-reading before and after it whether a queue runs on the
-     * default-route device, which the test goes out by. One that does shapes the router's own
-     * traffic too, so the result would be the queue's limit and not the line's, and nothing is
-     * offered from it; the read after catches one the hotplug script started meanwhile. A queue
-     * on another uplink doesn't count. The dashboard's tick is held while it runs.
+     * Runs the router-side speed test, re-reading before and after it whether a queue runs that
+     * may have shaped it ([Sqm.shapesTest]): on the default-route device, which the test goes out
+     * by, on the device under it (`eth1` under `pppoe-wan`), or on a device netifd puts no
+     * interface on, such as a VLAN's parent. One that does shapes the router's own traffic too,
+     * so the result would be the queue's limit and not the line's, and nothing is offered from it;
+     * the read after catches one the hotplug script started meanwhile. A queue on another
+     * interface's device, a backup uplink's or the LAN's, doesn't count. The dashboard's tick is
+     * held while it runs.
      */
     suspend fun runTest() {
         val run = speedtest ?: return
@@ -254,7 +258,7 @@ class SqmStore(
             val before = read() ?: state
             val result = run { testing = it }
             val after = read()
-            test = SqmTest(result, queueOn = listOfNotNull(before, after).any { Sqm.shapesDefaultRoute(it) })
+            test = SqmTest(result, queueOn = listOfNotNull(before, after).any { Sqm.shapesTest(it) })
         } finally {
             testing = null
         }
