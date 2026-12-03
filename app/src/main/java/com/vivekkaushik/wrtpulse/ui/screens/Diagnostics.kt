@@ -468,7 +468,20 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SectionLabel("OUTPUT", size = 9.5f)
-            FlexSpacer()
+            // Once the card shows the next command, this names the one the output came from.
+            // The middle gives way first: the tool and the target are what tell runs apart.
+            val from = store.outputFrom
+            if (from != null) {
+                Text(
+                    "$ $from",
+                    style = mono(9.5f, 500, Wrt.TextDim),
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                FlexSpacer()
+            }
             Text(
                 if (copied) "Copied" else "Copy",
                 style = sans(12f, 650, if (hasOutput) Wrt.Accent else Wrt.TextFaint),
