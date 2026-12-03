@@ -2568,11 +2568,12 @@ object Commands {
 
     /**
      * The last DNS report adblock built, as JSON. It prints nothing until a report has been
-     * built, and nothing while another adblock instance runs (the init exits 1). It runs all of
-     * adblock.sh, so only the page reads it, on open and on a pull, and only while `adb_report`
-     * is on; never the hub or the page's timer.
+     * built, and exits 0 then as when it prints one: the init returns procd's answer, not
+     * adblock.sh's. While another adblock instance runs, the init refuses it: exit 1, nothing
+     * printed. It runs all of adblock.sh, so only the page reads it, on open and on a pull, and
+     * only while `adb_report` is on; never the hub or the page's timer.
      */
-    const val ADBLOCK_REPORT = "$ADBLOCK_INIT report json 2>/dev/null || true"
+    const val ADBLOCK_REPORT = "$ADBLOCK_INIT report json 2>/dev/null"
 
     /**
      * Builds a new report from the tcpdump ring and waits for it. It rewrites the report's files
@@ -2582,13 +2583,15 @@ object Commands {
     const val ADBLOCK_REPORT_GEN = "$ADBLOCK_INIT report gen"
 
     /**
-     * The allowlist file and its names, as only name-shaped lines behind `name=`. The file is
-     * hand-edited, so carriage returns go and nothing else can start a line of the output.
+     * Each allowlist file on the router, adblock.allowlist and then adblock.whitelist, as a
+     * `file=` line and the names in its first 2000 lines, as only name-shaped lines behind
+     * `name=`; the parser keeps the one adblock's version reads. The file is hand-edited, so
+     * carriage returns go and nothing else can start a line of the output.
      */
     private val ADBLOCK_ALLOW_READ =
         "for f in ${Adblock.ALLOWLIST} ${Adblock.WHITELIST}; do [ -f \"\$f\" ] && { echo \"file=\$f\"; " +
             "head -n 2000 \"\$f\" | tr -d '\\r' | grep -E '^[[:space:]]*[A-Za-z0-9.-]+[[:space:]]*\$' | sed 's/^/name=/'; " +
-            "break; }; done; true"
+            "}; done; true"
 
     /** Prints the web page's listen address from an AdGuard Home config, and nothing else of it. */
     private const val AGH_AWK =
@@ -2640,13 +2643,17 @@ object Commands {
      */
     fun adblockSwitch(s: AdblockSwitch): String = "$ADBLOCK_INIT ${s.action}"
 
+    /** What [adblockAllow] prints once it has read the name back from the whole file. */
+    const val ADBLOCK_LISTED = "listed"
+
     /**
-     * Adds [domain] to adblock's allowlist [file] unless it is there already, then reloads
-     * adblock, which rebuilds its list without it. The name has passed [Adblock.checkDomain], so
+     * Adds [domain] to adblock's allowlist [file] unless it is there already, reads it back, then
+     * reloads adblock, which rebuilds its list without it. The name has passed [Adblock.checkDomain], so
      * it is letters, digits, dots and dashes only, and it is quoted as well. A file that doesn't
-     * end in a newline gets one first, or the name would join its last line. It exits 3 when the
-     * file can't be written, and otherwise with the reload's code: 1 while another adblock
-     * instance runs.
+     * end in a newline gets one first, or the name would join its last line. It prints
+     * [ADBLOCK_LISTED] when the file has the name after the write: the state read lists only a
+     * file's first 2000 lines, and the name goes on the end. It exits 3 when the file can't be
+     * written, and otherwise with the reload's code: 1 while another adblock instance runs.
      */
     fun adblockAllow(file: String, domain: String): String {
         require(file == Adblock.ALLOWLIST || file == Adblock.WHITELIST) { "not adblock's allowlist: $file" }
@@ -2658,6 +2665,7 @@ object Commands {
             "  [ -n \"\$(tail -c 1 \"\$f\" 2>/dev/null)\" ] && echo >> \"\$f\"",
             "  echo $d >> \"\$f\" || exit 3",
             "fi",
+            "grep -qxF $d \"\$f\" && echo $ADBLOCK_LISTED",
             "$ADBLOCK_INIT reload",
         ).joinToString("\n")
     }

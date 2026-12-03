@@ -354,6 +354,61 @@ class AdblockTest {
     }
 
     @Test
+    fun `adblock before 4_4_3 keeps a name only when its last part is letters, and 4_2 reads the whitelist`() {
+        // 22.03's 4.1.5, 23.05's 4.2.3 and 24.10's 4.4.2; not 4.4.5 and on, with f_chkdom.
+        listOf("4.1.5-r1", "4.2.3", "4.4.2-r1").forEach { assertTrue(it, Adblock.lettersOnlyTld(it, Adblock.ALLOWLIST)) }
+        listOf("4.4.5-r2", "4.5.11-r1", "5.0.0").forEach { assertFalse(it, Adblock.lettersOnlyTld(it, Adblock.WHITELIST)) }
+        // No version to go by: the whitelist is 4.2's.
+        assertTrue(Adblock.lettersOnlyTld(null, Adblock.WHITELIST))
+        assertFalse(Adblock.lettersOnlyTld(null, Adblock.ALLOWLIST))
+        assertFalse(Adblock.lettersOnlyTld("-", null))
+
+        assertEquals(DomainCheck.Ok("shop.example.xn--p1ai"), Adblock.checkDomain("shop.example.xn--p1ai"))
+        assertEquals(
+            DomainCheck.Bad("This router's adblock takes only letters in the last part, and would skip this name."),
+            Adblock.checkDomain("shop.example.xn--p1ai", lettersOnlyTld = true),
+        )
+        assertTrue(Adblock.checkDomain("ads.example.c0m", lettersOnlyTld = true) is DomainCheck.Bad)
+        assertEquals(DomainCheck.Ok("s.youtube.com"), Adblock.checkDomain(" S.YouTube.com", lettersOnlyTld = true))
+        assertFalse(Adblock.keeps("shop.example.xn--p1ai", lettersOnlyTld = true))
+        assertFalse(Adblock.keeps("com", lettersOnlyTld = true))
+        assertTrue(Adblock.keeps("s.youtube.com", lettersOnlyTld = true))
+
+        assertEquals(Adblock.WHITELIST, Adblock.allowlistOf("4.2.3"))
+        assertEquals(Adblock.ALLOWLIST, Adblock.allowlistOf("4.4.2-r1"))
+        assertEquals(Adblock.ALLOWLIST, Adblock.allowlistOf("4.5.11-r1"))
+        assertNull(Adblock.allowlistOf(null))
+        assertNull(Adblock.allowlistOf("-"))
+        // The version picks the file, whichever the router has.
+        fun state(version: String?, file: String?) =
+            AdblockState(installed = true, runtime = AdblockRuntime(AdblockStatus.ENABLED, version = version), allowlistFile = file)
+        assertEquals(Adblock.WHITELIST, Adblock.allowlistFor(state("4.2.3", Adblock.ALLOWLIST)))
+        assertEquals(Adblock.ALLOWLIST, Adblock.allowlistFor(state("4.4.2-r1", Adblock.WHITELIST)))
+        assertEquals(Adblock.WHITELIST, Adblock.allowlistFor(state(null, Adblock.WHITELIST)))
+        assertEquals(Adblock.ALLOWLIST, Adblock.allowlistFor(state(null, null)))
+
+        // No runtime information yet, so no version: the file on the router, and with 4.2's file, 4.2's rule.
+        val read = Parsers.adblockState(
+            listOf(
+                "${Commands.SECTION} adblock", "present",
+                "${Commands.SECTION} status", "::: no adblock runtime information available",
+                "${Commands.SECTION} allow", "file=${Adblock.WHITELIST}", "name=a.example.com", "name=b.example.xn--p1ai",
+            ).joinToString("\n")
+        )
+        assertEquals(Adblock.WHITELIST, read.allowlistFile)
+        assertEquals(listOf("a.example.com"), read.allowlist)
+    }
+
+    @Test
+    fun `a two-label name like co_uk is flagged as a suffix many sites share, and still allowed`() {
+        listOf("co.uk", "com.au", "ac.jp", "org.uk", "gov.in", "net.br").forEach { assertTrue(it, Adblock.looksLikeSuffix(it)) }
+        listOf("bbc.co.uk", "example.com", "co.com", "github.io", "shop.de", "co.u1").forEach {
+            assertFalse(it, Adblock.looksLikeSuffix(it))
+        }
+        assertEquals(DomainCheck.Ok("co.uk"), Adblock.checkDomain("co.uk"))
+    }
+
+    @Test
     fun `what adblock keeps of a line, as the read reports it`() {
         assertTrue(Adblock.keeps("s.youtube.com"))
         assertTrue(Adblock.keeps("com"))
@@ -387,6 +442,7 @@ class AdblockTest {
                 "  [ -n \"\$(tail -c 1 \"\$f\" 2>/dev/null)\" ] && echo >> \"\$f\"",
                 "  echo 's.youtube.com' >> \"\$f\" || exit 3",
                 "fi",
+                "grep -qxF 's.youtube.com' \"\$f\" && echo listed",
                 "/etc/init.d/adblock reload",
             ),
             cmd.split('\n'),
@@ -414,7 +470,8 @@ class AdblockTest {
         listOf("suspend", "resume", "reload", "restart", " start", " stop", "report json", "report gen", "uci set", "uci commit", "apk ", "opkg ").forEach {
             assertFalse("the read runs '$it'", read.contains(it))
         }
-        assertEquals("/etc/init.d/adblock report json 2>/dev/null || true", Commands.ADBLOCK_REPORT)
+        // No `|| true`: the init's exit 1 is how a refusal shows apart from "no report built".
+        assertEquals("/etc/init.d/adblock report json 2>/dev/null", Commands.ADBLOCK_REPORT)
         assertEquals("/etc/init.d/adblock report gen", Commands.ADBLOCK_REPORT_GEN)
         assertTrue(Commands.ADBLOCK_PLAN.contains("apk add --simulate 'adblock'"))
         assertTrue(Commands.ADBLOCK_PLAN.contains("opkg install --noaction 'adblock'"))
@@ -446,6 +503,18 @@ class AdblockTest {
         assertEquals("none installed", Adblock.hubSummary(AdblockState()))
         assertFalse(AdblockState().anyBlocker)
         assertTrue(AdblockState(others = setOf(Adblock.FAST)).anyBlocker)
+
+        // AdGuard Home's card joins adblock's once adblock isn't the one blocking.
+        val agh = AghInfo("/usr/bin/AdGuardHome", true, "0.0.0.0:3000")
+        listOf(AdblockStatus.STOPPED, AdblockStatus.DISABLED, AdblockStatus.ERROR, AdblockStatus.NONE).forEach {
+            assertTrue(it.name, Adblock.aghBeside(AdblockState(installed = true, runtime = AdblockRuntime(it), agh = agh)))
+        }
+        assertTrue(Adblock.aghBeside(on.copy(runtime = AdblockRuntime(AdblockStatus.STOPPED), others = setOf(Adblock.AGH))))
+        assertFalse(Adblock.aghBeside(on.copy(agh = agh)))
+        assertFalse(Adblock.aghBeside(on.copy(runtime = rt(STATUS_42_PAUSED), agh = agh)))
+        assertFalse(Adblock.aghBeside(on.copy(runtime = AdblockRuntime(AdblockStatus.STOPPED))))
+        // Without adblock, AdGuard Home's card is the page's own, not one beside it.
+        assertFalse(Adblock.aghBeside(AdblockState(agh = agh)))
     }
 
     // ---- AdGuard Home ----
@@ -462,6 +531,15 @@ class AdblockTest {
         assertEquals(AghPage.Unknown, Adblock.aghPage(null, "192.168.1.1"))
         assertEquals(AghPage.Unknown, Adblock.aghPage("0.0.0.0:99999", "192.168.1.1"))
         assertEquals(AghPage.Unknown, Adblock.aghPage("example.com:3000", "192.168.1.1"))
+        // Hex-letter names, brackets that don't pair, and addresses that aren't ones name no host.
+        listOf(
+            "face.cafe:80", "dead.beef.cafe:3000", "'face.cafe:80'", "[fd00::1:3000", "fd00::1]:3000", "fd00::1:3000",
+            "[0.0.0.0]:3000", "999.1.1.1:3000", "1.2.3:3000", "01.2.3.4:3000", "[cafe]:80", "[1:2:3:4:5:6:7:8:9]:80",
+            "[1::2::3]:80", "[fe80::1%br-lan]:3000",
+        ).forEach { assertEquals(it, AghPage.Unknown, Adblock.aghPage(it, "192.168.1.1")) }
+        assertEquals(AghPage.LocalOnly("[::1]:3000"), Adblock.aghPage("[::1]:3000", "192.168.1.1"))
+        assertEquals(AghPage.At("http://[fd00:0:0:0:0:0:0:1]:3000/"), Adblock.aghPage("[FD00:0:0:0:0:0:0:1]:3000", "192.168.1.1"))
+        assertEquals(AghPage.At("http://10.0.0.1/"), Adblock.aghPage("10.0.0.1:80", "192.168.1.1"))
         assertEquals(AghInfo("/usr/bin/AdGuardHome", true, "0.0.0.0:3000"), Parsers.aghInfo("bin=/usr/bin/AdGuardHome\npid=4321\nhttp=0.0.0.0:3000"))
         assertEquals(AghInfo(), Parsers.aghInfo("bin=\npid=\n"))
     }
@@ -475,10 +553,17 @@ class AdblockTest {
             assertEquals(0, run.exit)
             assertEquals("a.example.com\nb.example.com\ns.youtube.com\n", run.file)
             assertEquals(listOf("reload"), run.init)
+            // It reads the name back from the whole file before the reload.
+            assertEquals(Commands.ADBLOCK_LISTED, run.out.trim())
             // A second Allow of the same name adds nothing and reloads again.
             val again = runAllow(run.file, busybox = busybox)
             assertEquals(run.file, again.file)
             assertEquals(listOf("reload"), again.init)
+            assertEquals(Commands.ADBLOCK_LISTED, again.out.trim())
+            // Far down a long list, where the state read's first 2000 lines don't reach.
+            val long = runAllow((1..2500).joinToString("\n", postfix = "\n") { "n$it.example.com" }, busybox = busybox)
+            assertTrue(long.file.endsWith("n2500.example.com\ns.youtube.com\n"))
+            assertEquals(Commands.ADBLOCK_LISTED, long.out.trim())
             // No file yet, an empty one, and one that ends in a newline.
             assertEquals("s.youtube.com\n", runAllow(null, busybox = busybox).file)
             assertEquals("s.youtube.com\n", runAllow("", busybox = busybox).file)
@@ -502,6 +587,7 @@ class AdblockTest {
             assertEquals(3, ro.exit)
             assertEquals("a.example.com\n", ro.file)
             assertEquals(emptyList<String>(), ro.init)
+            assertEquals("", ro.out.trim())
         }
     }
 
@@ -590,9 +676,25 @@ class AdblockTest {
         assertEquals(AdblockStatus.NONE, fresh.status)
     }
 
+    @Test
+    fun `with both allowlist files on the router, the read lists the one adblock's version reads`() {
+        listOf(false, true).forEach { busybox ->
+            val old = Parsers.adblockState(
+                runState(busybox, whitelist = "Old.Example.com\nshop.example.xn--p1ai\n", statusText = STATUS_42_PAUSED).out
+            )
+            assertEquals(Adblock.WHITELIST, old.allowlistFile)
+            assertEquals(Adblock.WHITELIST, Adblock.allowlistFor(old))
+            // 4.2 skips a name whose last part isn't letters, so the read doesn't count it either.
+            assertEquals(listOf("old.example.com"), old.allowlist)
+            val new = Parsers.adblockState(runState(busybox, whitelist = "old.example.com\n").out)
+            assertEquals(Adblock.ALLOWLIST, new.allowlistFile)
+            assertEquals(listOf("ads.example.com", "good.example.org", "x.example.net"), new.allowlist)
+        }
+    }
+
     // ---- helpers ----
 
-    private class AllowRun(val exit: Int, val file: String, val init: List<String>)
+    private class AllowRun(val exit: Int, val file: String, val init: List<String>, val out: String)
 
     /**
      * [Commands.adblockAllow] in sh, against an allowlist in a temp folder ([content] null for no
@@ -614,8 +716,8 @@ class AdblockTest {
             .replace(Adblock.ALLOWLIST, file.path)
             .replace(Commands.ADBLOCK_INIT, init.path)
         assertFalse(script.contains("/etc/"))
-        val (exit, _) = runShell(script, dir, shell(busybox), path = bin?.let { it.path + ":" + System.getenv("PATH") })
-        return AllowRun(exit, if (file.exists()) file.readText() else "", log.takeIf { it.exists() }?.readLines().orEmpty())
+        val (exit, out) = runShell(script, dir, shell(busybox), path = bin?.let { it.path + ":" + System.getenv("PATH") })
+        return AllowRun(exit, if (file.exists()) file.readText() else "", log.takeIf { it.exists() }?.readLines().orEmpty(), out)
     }
 
     private class StateRun(val out: String, val init: List<String>, val uci: List<String>, val dir: File)
@@ -631,10 +733,14 @@ class AdblockTest {
         allowlist: String = ALLOWLIST_FILE,
         yaml: String? = AGH_NEW,
         viaUci: Boolean = false,
+        whitelist: String? = null,
+        statusText: String = STATUS_45,
     ): StateRun {
         val dir = tmp.newFolder()
         val bin = busyboxBin(dir, busybox) ?: File(dir, "bin").apply { mkdirs() }
         val allow = File(dir, "adblock.allowlist").apply { writeText(allowlist) }
+        val white = File(dir, "adblock.whitelist")
+        if (whitelist != null) white.writeText(whitelist)
         val conf = File(dir, "adguardhome.yaml")
         if (yaml != null) conf.writeText(yaml)
         val cmdline = File(dir, "cmdline").apply {
@@ -642,7 +748,7 @@ class AdblockTest {
         }
         val initLog = File(dir, "init.log")
         val uciLog = File(dir, "uci.log")
-        val status = File(dir, "status.txt").apply { writeText(STATUS_45 + "\n") }
+        val status = File(dir, "status.txt").apply { writeText(statusText + "\n") }
         val init = exe(
             File(dir, "adblock.init"),
             """
@@ -678,7 +784,7 @@ class AdblockTest {
             .replace("${Commands.ADBLOCK_INIT} ", "${init.path} ")
             .replace("/usr/bin/adblock.sh", script.path)
             .replace(Adblock.ALLOWLIST, allow.path)
-            .replace(Adblock.WHITELIST, File(dir, "none.whitelist").path)
+            .replace(Adblock.WHITELIST, white.path)
             .replace("/etc/init.d/\$s", "${initd.path}/\$s")
             .replace("/proc/\$p/cmdline", cmdline.path)
             .replace("/etc/adguardhome/adguardhome.yaml", if (viaUci) File(dir, "missing.yaml").path else conf.path)
@@ -687,7 +793,7 @@ class AdblockTest {
         val (exit, out) = runShell(run, dir, shell(busybox), path = bin.path + ":" + System.getenv("PATH"))
         assertEquals(0, exit)
         return StateRun(
-            out = out.replace(allow.path, Adblock.ALLOWLIST),
+            out = out.replace(allow.path, Adblock.ALLOWLIST).replace(white.path, Adblock.WHITELIST),
             init = initLog.takeIf { it.exists() }?.readLines().orEmpty(),
             uci = uciLog.takeIf { it.exists() }?.readLines().orEmpty(),
             dir = dir,

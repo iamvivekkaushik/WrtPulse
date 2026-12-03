@@ -3485,7 +3485,21 @@ object Parsers {
         val s = sections(output)
         val installed = s["adblock"].orEmpty().trim() == "present"
         val uci = uciShow(s["uci"].orEmpty())
-        val allow = s["allow"].orEmpty().lines()
+        val runtime = if (installed) adblockRuntime(s["status"].orEmpty()) ?: AdblockRuntime(AdblockStatus.NONE) else null
+        // Each allowlist file on the router, with the names listed after its file= line.
+        val lists = linkedMapOf<String, MutableList<String>>()
+        var file: String? = null
+        s["allow"].orEmpty().lines().forEach { line ->
+            when {
+                line.startsWith("file=") -> file = line.removePrefix("file=").trim()
+                    .takeIf { it == Adblock.ALLOWLIST || it == Adblock.WHITELIST }
+                    ?.also { lists.getOrPut(it) { mutableListOf() } }
+                line.startsWith("name=") -> file?.let { lists[it]?.add(line.removePrefix("name=")) }
+            }
+        }
+        // The one adblock's version reads; with no version to go by, the one on the router.
+        val allowlistFile = Adblock.allowlistOf(runtime?.version) ?: lists.keys.firstOrNull()
+        val lettersOnly = Adblock.lettersOnlyTld(runtime?.version, allowlistFile)
         return AdblockState(
             now = s["now"].orEmpty().trim().takeIf { ROUTER_DATE_TIME.matches(it) },
             installed = installed,
@@ -3493,13 +3507,12 @@ object Parsers {
             uciEnabled = uci["adblock.global.adb_enabled"],
             uciReport = uci["adblock.global.adb_report"],
             tcpdump = s["tcpdump"].orEmpty().isNotBlank(),
-            runtime = if (installed) adblockRuntime(s["status"].orEmpty()) ?: AdblockRuntime(AdblockStatus.NONE) else null,
-            allowlistFile = allow.firstOrNull { it.startsWith("file=") }?.removePrefix("file=")?.trim()
-                ?.takeIf { it == Adblock.ALLOWLIST || it == Adblock.WHITELIST },
+            runtime = runtime,
+            allowlistFile = allowlistFile,
             // As adblock reads the file: trimmed, lower case, and only what it keeps.
-            allowlist = allow.filter { it.startsWith("name=") }
-                .map { it.removePrefix("name=").trim().lowercase(Locale.ROOT) }
-                .filter { Adblock.keeps(it) }
+            allowlist = allowlistFile?.let { lists[it] }.orEmpty()
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { Adblock.keeps(it, lettersOnly) }
                 .distinct(),
             others = s["others"].orEmpty().lines().map { it.trim() }
                 .filter { it == Adblock.LEAN || it == Adblock.FAST || it == Adblock.AGH }
