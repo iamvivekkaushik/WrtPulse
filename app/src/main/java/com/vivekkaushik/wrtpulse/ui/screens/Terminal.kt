@@ -348,7 +348,8 @@ fun TerminalScreen(
     snippets: List<SnippetEntity> = emptyList(),
     /** What "Only for" keeps a snippet to — the router in hand. Null hides the switch. */
     snippetScope: String? = null,
-    onSaveSnippet: (SnippetDraft) -> Unit = {},
+    /** Stores a New or Edit dialog's snippet: true once it is saved, false when it wasn't. */
+    onSaveSnippet: suspend (SnippetDraft) -> Boolean = { false },
     onDeleteSnippet: (SnippetEntity) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -631,7 +632,7 @@ private fun SnippetsDrawer(
     onRun: (String) -> Boolean,
     canRun: () -> Boolean,
     onClose: () -> Unit,
-    onSave: (SnippetDraft) -> Unit,
+    onSave: suspend (SnippetDraft) -> Boolean,
     onDelete: (SnippetEntity) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -639,6 +640,8 @@ private fun SnippetsDrawer(
     var editing by remember { mutableStateOf<SnippetDraft?>(null) }
     /** The command a hold is asking about, while its question is open. */
     var confirming by remember { mutableStateOf<String?>(null) }
+    /** The snippet a swipe's Delete is asking about, while its question is open. */
+    var deleting by remember { mutableStateOf<SnippetEntity?>(null) }
     val closer = rememberCoroutineScope()
     // A hold that ran lights its row, then the drawer gets out of the way of the output.
     val run: (String) -> Boolean = { command ->
@@ -686,7 +689,7 @@ private fun SnippetsDrawer(
                                 RevealAction("Edit", WrtIcons.Pencil, Wrt.Accent) {
                                     editing = SnippetDraft(s.id, s.title, s.command, s.routerIdentity)
                                 },
-                                RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { onDelete(s) },
+                                RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { deleting = s },
                             ),
                             resetKey = s.id,
                             revealWidth = 54.dp,
@@ -746,7 +749,7 @@ private fun SnippetsDrawer(
             routerName = routerName,
             scope = scope,
             onDismiss = { editing = null },
-            onSave = { saved -> onSave(saved); editing = null },
+            onSave = onSave,
         )
     }
     confirming?.let { command ->
@@ -755,6 +758,13 @@ private fun SnippetsDrawer(
             routerName = routerName,
             onDismiss = { confirming = null },
             onRun = { run(command) },
+        )
+    }
+    deleting?.let { snippet ->
+        DeleteSnippetDialog(
+            snippet = snippet,
+            onDismiss = { deleting = null },
+            onDelete = { onDelete(snippet); deleting = null },
         )
     }
 }
@@ -808,6 +818,8 @@ private enum class Hold { Ran, Refused, Asked }
 private class HoldState {
     var ran by mutableStateOf(false)
     var refused by mutableStateOf(false)
+    /** Goes up with every hold, so each one's light or note lasts its full time from then. */
+    var holds by mutableIntStateOf(0)
 }
 
 /**
@@ -818,13 +830,17 @@ private class HoldState {
 @Composable
 private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: () -> Hold): Modifier {
     val haptics = LocalHapticFeedback.current
-    if (state.refused) LaunchedEffect(state) { delay(REFUSED_NOTE_MS); state.refused = false }
+    // Lit until the drawer starts to slide away, so a drawer opened again mid-slide shows
+    // the card at rest.
+    if (state.ran) LaunchedEffect(state.holds) { delay(RAN_CLOSE_MS); state.ran = false }
+    if (state.refused) LaunchedEffect(state.holds) { delay(REFUSED_NOTE_MS); state.refused = false }
     return combinedClickable(
         onClickLabel = "insert",
         onLongClickLabel = "run",
         // The long-press buzz would land before we know whether it ran; ours says which.
         hapticFeedbackEnabled = false,
         onLongClick = {
+            state.holds++
             when (onRun()) {
                 Hold.Ran -> {
                     state.ran = true
@@ -937,11 +953,10 @@ private fun RecentCommandsCard(
                 val hold = remember { HoldState() }
                 Column(Modifier.padding(vertical = 7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Wrapped, never cut short: a hold may run it, so all of it shows.
                         Text(
                             command,
                             style = mono(10.5f, 500, if (hold.ran) Wrt.Accent else Wrt.TextSecondary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
                                 .insertOrRun(hold, { onInsert(command) }, { onRun(command) })
@@ -980,11 +995,13 @@ private fun RunConfirmDialog(
     var refused by remember(command) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     Dialog(onDismissRequest = onDismiss) {
+        // Scrolls, so a long command on a short screen can't push Run and Cancel out of reach.
         Column(
             Modifier
                 .fillMaxWidth()
                 .border(1.dp, Wrt.BorderCard, RoundedCornerShape(16.dp))
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {
             Text(
@@ -1037,13 +1054,19 @@ private fun SnippetDialog(
     routerName: String,
     scope: String?,
     onDismiss: () -> Unit,
-    onSave: (SnippetDraft) -> Unit,
+    /** True once the snippet is stored. The dialog closes then, and otherwise stays open. */
+    onSave: suspend (SnippetDraft) -> Boolean,
 ) {
     var title by remember { mutableStateOf(draft.title) }
     var command by remember { mutableStateOf(SnippetText.oneLine(draft.command)) }
     var onlyHere by remember { mutableStateOf(draft.routerIdentity != null) }
+    /** A save is on its way to the database; Save waits for it rather than send a second. */
+    var saving by remember { mutableStateOf(false) }
+    /** The last save didn't go through, so the snippet is still only in this dialog. */
+    var failed by remember { mutableStateOf(false) }
+    val saves = rememberCoroutineScope()
     val problem = SnippetText.problem(title, command)
-    val tooLong = command.trim().length > SnippetText.MAX_COMMAND
+    val tooLong = SnippetText.tooLong(command)
     val titleFocus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         LaunchedEffect(Unit) { titleFocus.requestFocus() }
@@ -1080,8 +1103,12 @@ private fun SnippetDialog(
                 ),
             )
             Text(
-                if (tooLong) problem.orEmpty() else "Kept on this phone, not on the router.",
-                style = sans(10.5f, 400, if (tooLong) Wrt.Red else Wrt.TextDim),
+                when {
+                    tooLong -> problem.orEmpty()
+                    failed -> "Couldn't save it on this phone. Try again."
+                    else -> "Kept on this phone, not on the router."
+                },
+                style = sans(10.5f, 400, if (tooLong || failed) Wrt.Red else Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
             if (scope != null) {
@@ -1109,17 +1136,61 @@ private fun SnippetDialog(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Save", enabled = problem == null) {
-                onSave(
-                    draft.copy(
-                        title = title,
-                        command = command,
-                        routerIdentity = if (onlyHere) scope else null,
-                    )
+            PrimaryButton("Save", enabled = problem == null && !saving) {
+                val edited = draft.copy(
+                    title = title,
+                    command = command,
+                    routerIdentity = if (onlyHere) scope else null,
                 )
+                saving = true
+                failed = false
+                saves.launch {
+                    val saved = onSave(edited)
+                    saving = false
+                    if (saved) onDismiss() else failed = true
+                }
             }
             Spacer(Modifier.height(6.dp))
             GhostButton("Cancel", onClick = onDismiss)
+        }
+    }
+}
+
+/**
+ * The question before a swipe's Delete takes a snippet: which one, and that there is no undo.
+ * Forgetting a router asks the same way.
+ */
+@Composable
+private fun DeleteSnippetDialog(snippet: SnippetEntity, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(16.dp))
+                .background(Wrt.BgBar, RoundedCornerShape(16.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp)
+        ) {
+            Text("Delete this snippet?", style = sans(15f, 650))
+            Text(
+                snippet.title,
+                style = sans(12.5f, 600, Wrt.TextSecondary),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                snippet.command,
+                style = mono(10.5f, 500, Wrt.TextDim),
+                modifier = Modifier.padding(top = 3.dp),
+            )
+            Text(
+                "It's deleted from this phone, with no undo. Nothing changes on the router.",
+                style = sans(10.5f, 500, Wrt.AmberText),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Delete", color = Wrt.Red, textColor = Wrt.OnRed, onClick = onDelete)
+            Spacer(Modifier.height(6.dp))
+            GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
         }
     }
 }

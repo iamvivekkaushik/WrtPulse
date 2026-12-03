@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.db.SnippetDao
 import com.vivekkaushik.wrtpulse.db.SnippetEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /** What the New and Edit dialogs hand back. An [id] of 0 is a new snippet. */
@@ -22,17 +23,26 @@ class SnippetStore(private val dao: SnippetDao) {
 
     val all: Flow<List<SnippetEntity>> = dao.all()
 
-    /** Writes a new snippet or an edit. False, with nothing written, when the draft breaks a rule. */
+    /**
+     * Writes a new snippet or an edit. False, with nothing written, when the draft breaks a
+     * rule or the database refuses the write: the dialog stays open then and says so.
+     */
     suspend fun save(draft: SnippetDraft): Boolean {
         val title = SnippetText.oneLine(draft.title).trim()
-        val command = SnippetText.oneLine(draft.command).trim()
+        val command = SnippetText.insertable(draft.command)
         if (SnippetText.problem(title, command) != null) return false
-        if (draft.id == 0L) {
-            dao.insert(SnippetEntity(title = title, command = command, routerIdentity = draft.routerIdentity))
-        } else {
-            dao.update(draft.id, title, command, draft.routerIdentity)
+        return try {
+            if (draft.id == 0L) {
+                dao.insert(SnippetEntity(title = title, command = command, routerIdentity = draft.routerIdentity))
+            } else {
+                dao.update(draft.id, title, command, draft.routerIdentity)
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
-        return true
     }
 
     suspend fun delete(id: Long) = dao.delete(id)

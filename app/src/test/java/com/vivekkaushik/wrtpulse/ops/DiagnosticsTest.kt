@@ -84,6 +84,15 @@ class DiagnosticsTest {
         listOf("999.1.1.1", "010.1.1.1", "10.1", "1.2.3", "0x7f.1", "1.1.1.1.1", "256.0.0.1", "foo.123").forEach(::bad)
     }
 
+    /** inet_aton reads every part in base 0: to it 0x7f000001 is 127.0.0.1, not a name. */
+    @Test
+    fun `a name ending in a hex number is an address too, and refused`() {
+        listOf("0x7f000001", "0X7F000001", "0x7f000001.", "1.0x1", "0x7f.0x0.0x0.0x1", "10.0xff").forEach(::bad)
+        // Hex anywhere but the last part leaves a name: inet_aton gives up at the first part that is no number.
+        assertEquals(TargetKind.HOSTNAME, ok("0x7f.example").kind)
+        assertEquals(TargetKind.HOSTNAME, ok("0xg").kind)
+    }
+
     @Test
     fun `a malformed IPv6 address is refused`() {
         listOf(
@@ -126,7 +135,7 @@ class DiagnosticsTest {
 
     @Test
     fun `the builder refuses a target or interface the validator would`() {
-        listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300)).forEach { target ->
+        listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300), "0x7f000001").forEach { target ->
             try {
                 Commands.diagCommand(DiagTool.PING, target, null)
                 fail("built a command for $target")
@@ -223,6 +232,14 @@ class DiagnosticsTest {
         assertEquals(PingSummary(5, 5, 0), Parsers.pingSummary("5 packets transmitted, 5 received, 0% packet loss, time 4005ms"))
         assertEquals(PingSummary(3, 0, 100), Parsers.pingSummary("3 packets transmitted, 0 packets received, 100% packet loss"))
         assertNull(Parsers.pingSummary("--- 1.1.1.1 ping statistics ---"))
+    }
+
+    /** A number no Int holds makes the line no summary, rather than a parser exception that fails the run. */
+    @Test
+    fun `a summary-shaped line with a number too big for an Int is not read as one`() {
+        assertNull(Parsers.pingSummary("99999999999 packets transmitted, 1 received, 0% packet loss"))
+        assertNull(Parsers.pingSummary("5 packets transmitted, 99999999999 packets received, 0% packet loss"))
+        assertNull(Parsers.pingSummary("5 packets transmitted, 5 packets received, 99999999999% packet loss"))
     }
 
     @Test

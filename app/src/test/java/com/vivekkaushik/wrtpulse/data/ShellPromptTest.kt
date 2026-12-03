@@ -62,13 +62,26 @@ class ShellPromptTest {
         assertEquals("logread -e dropbear | grep -i 'bad password'", ShellPrompt.lineAt(rows, 0, 48)?.command)
     }
 
-    /** A command that ends exactly at the edge leaves the cursor on an empty row below it. */
+    /**
+     * A command typed exactly to the edge leaves the cursor on an empty row below it, still at
+     * the prompt. (Once its Enter has gone out, the terminal stops counting that row as a
+     * prompt: see TerminalSnippetsTest.)
+     */
     @Test
     fun `a command that fills the row exactly is read from the row above`() {
         val command = "ls -la /etc/config /tmp /overlay"
         assertEquals(48, (prompt + command).length)
         val rows = listOf(prompt + command, "")
         assertEquals(command, ShellPrompt.lineAt(rows, cursor = 1, cols = 48)?.command)
+    }
+
+    /** Only a row exactly as wide as the screen runs on into the next; a wider one was drawn before a resize. */
+    @Test
+    fun `rows drawn wider before a resize are not joined`() {
+        val entry = "Wed Dec  2 20:51:07 2026 daemon.info dnsmasq-dhcp[1]: DHCPACK(br-lan) 192.168.1.34"
+        val rows = listOf("${prompt}logread -f -e dnsmasq-dhcp | grep -v DHCPREQUEST", entry, entry, "")
+        assertNull(ShellPrompt.lineAt(rows, cursor = 3, cols = 48))
+        assertNull(ShellPrompt.lineAt(rows, cursor = 1, cols = 48))
     }
 
     @Test
@@ -235,6 +248,42 @@ class TermEnginePromptTest {
         e.send("echo a\necho b")
         e.feed("\r\n")
         assertTrue(seen.isEmpty())
+    }
+
+    /** Enter hands the line to the shell: it is no prompt to run at until a new one is drawn. */
+    @Test
+    fun `an enter spends the prompt line until a new prompt is drawn`() = runTest {
+        val (e, _) = engine()
+        e.feed("${prompt}uptime")
+        e.send("\r")
+        assertNull(e.promptLine())
+        e.feed("\r\n 14:02:11 up 18 days\r\n")
+        assertNull(e.promptLine())
+        e.feed(prompt)
+        assertEquals(ShellPrompt.Line(prompt, ""), e.promptLine())
+    }
+
+    /** `clear` redraws the prompt on the very row the spent one was on; it is a new prompt. */
+    @Test
+    fun `a prompt drawn after a cleared screen counts`() = runTest {
+        val (e, _) = engine()
+        val esc = 27.toChar()
+        e.feed("${prompt}clear")
+        e.send("\r")
+        e.feed("\r\n$esc[H$esc[J$prompt")
+        assertEquals(ShellPrompt.Line(prompt, ""), e.promptLine())
+    }
+
+    /** Rows trimmed off the top of scrollback don't make a new prompt look like the spent one. */
+    @Test
+    fun `a new prompt counts with the scrollback full`() = runTest {
+        val (e, _) = engine()
+        repeat(TermEngine.MAX_SCROLLBACK + TermEngine.ROWS) { e.feed("line $it\r\n") }
+        e.feed("${prompt}uptime")
+        e.send("\r")
+        assertNull(e.promptLine())
+        e.feed("\r\n 14:02:11 up 18 days\r\n$prompt")
+        assertEquals(ShellPrompt.Line(prompt, ""), e.promptLine())
     }
 
     @Test

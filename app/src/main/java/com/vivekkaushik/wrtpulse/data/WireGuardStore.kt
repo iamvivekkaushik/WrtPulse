@@ -15,8 +15,10 @@ import com.vivekkaushik.wrtpulse.ops.WgIfStatus
 import com.vivekkaushik.wrtpulse.ops.WgState
 import com.vivekkaushik.wrtpulse.ops.WireGuard
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** How a Start, Restart or Stop ended, as the router answered the re-read after it. */
 data class WgOutcome(val iface: String, val action: WgAction, val tone: Tone, val message: String) {
@@ -63,6 +65,13 @@ class WireGuardStore(
     var outcome by mutableStateOf<WgOutcome?>(null); private set
 
     /**
+     * wireguard-tools went in through this store, so netifd was already running when it landed.
+     * netifd reads its protocol handlers when it starts, so it may not know `proto 'wireguard'`
+     * until it restarts; a Start that isn't done says so.
+     */
+    private var installedHere = false
+
+    /**
      * The read in flight, as the job that asked for it. The page's timer, a pull and the hub can
      * all ask, and while one read runs the others don't start another. A job that has been
      * cancelled no longer counts: leaving the hub mid-read must not drop the page's first read.
@@ -105,6 +114,10 @@ class WireGuardStore(
      * Stop, `ifstatus` down and the interface gone from `wg show`; for a Start, up and listed;
      * for a Restart, the same plus an uptime no older than the restart. A clean exit with no
      * change is reported as not done, never as done.
+     *
+     * Once started it runs to the end, re-reads included, even if the page that asked is left:
+     * the command can't be called back, and only the re-reads say how it ended, so [outcome] is
+     * there when the page opens again.
      */
     suspend fun act(iface: String, action: WgAction): WgOutcome {
         val known = state?.interfaces?.firstOrNull { it.name == iface }
@@ -113,6 +126,7 @@ class WireGuardStore(
             !Commands.safeIfaceName(iface) -> "'$iface' isn't a name the app will put on a command line."
             known == null -> "$iface isn't a WireGuard interface on this router."
             !known.inUci -> "$iface isn't in uci network, so netifd can't ${action.verb} it."
+            known.disabled -> "$iface is disabled in uci network, so netifd can't ${action.verb} it."
             // netifd's WireGuard handler comes in the same package as wg.
             state?.wgInstalled == false && action != WgAction.STOP ->
                 "$iface can't come up until ${Commands.WG_PACKAGE} is installed."
@@ -125,23 +139,7 @@ class WireGuardStore(
         acting = iface to action
         outcome = null
         try {
-            val command = if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)
-            val started = clocks.elapsedMs()
-            val result = try {
-                session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
-            } catch (e: SshException) {
-                return finish(lost(iface, action, rides, e, ran = false))
-            }
-            if (!result.ok) {
-                val why = said(result)
-                return finish(
-                    WgOutcome(
-                        iface, action, WgOutcome.Tone.FAILED,
-                        "${action.verb} exited ${result.exitCode}" + (why?.let { ": $it" } ?: "."),
-                    )
-                )
-            }
-            return finish(settle(iface, action, started, rides))
+            return withContext(NonCancellable) { finish(send(iface, action, rides)) }
         } finally {
             applying = false
             acting = null
@@ -149,6 +147,25 @@ class WireGuardStore(
     }
 
     private fun finish(o: WgOutcome): WgOutcome = o.also { outcome = it }
+
+    /** The command, then the re-reads after it: how the write ended. */
+    private suspend fun send(iface: String, action: WgAction, rides: Boolean): WgOutcome {
+        val command = if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)
+        val started = clocks.elapsedMs()
+        val result = try {
+            session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
+        } catch (e: SshException) {
+            return lost(iface, action, rides, e, ran = false)
+        }
+        if (!result.ok) {
+            val why = said(result)
+            return WgOutcome(
+                iface, action, WgOutcome.Tone.FAILED,
+                "${action.verb} exited ${result.exitCode}" + (why?.let { ": $it" } ?: "."),
+            )
+        }
+        return settle(iface, action, started, rides)
+    }
 
     private suspend fun settle(iface: String, action: WgAction, startedMs: Long, rides: Boolean): WgOutcome {
         var last: WgIfStatus? = null
@@ -197,7 +214,12 @@ class WireGuardStore(
         val errors = status?.errors.orEmpty()
         val reported = if (errors.isEmpty()) "" else " netifd reports ${errors.joinToString(", ")}."
         val wanted = if (action == WgAction.STOP) "down" else if (action == WgAction.RESTART) "back up" else "up"
-        return "${action.verb} exited 0, but after $waited s $iface isn't $wanted: $netifd.$reported"
+        // Only where it could be the reason, and as a may: it hasn't been seen on a router.
+        val reload = if (action == WgAction.START && installedHere) {
+            " ${Commands.WG_PACKAGE} was installed while netifd was running, and netifd loads protocol support " +
+                "when it starts: it may need /etc/init.d/network restart (every interface drops for a moment) or a reboot first."
+        } else ""
+        return "${action.verb} exited 0, but after $waited s $iface isn't $wanted: $netifd.$reported$reload"
     }
 
     /** The link went during the write or the re-read after it. */
@@ -240,7 +262,10 @@ class WireGuardStore(
                 return "Failed: ${e.message}"
             }
             val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
-            if (after.wgInstalled) return "Installed — wg is at ${after.wgPath}"
+            if (after.wgInstalled) {
+                installedHere = true
+                return "Installed — wg is at ${after.wgPath}"
+            }
             return "Failed: " + (said(result) ?: "wg still isn't on the router (exit ${result.exitCode}).")
         } finally {
             applying = false

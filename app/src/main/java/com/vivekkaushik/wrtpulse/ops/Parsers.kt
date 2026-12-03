@@ -3117,12 +3117,15 @@ object Parsers {
     /**
      * `uci show wireless` → flat key/value map, quotes stripped.
      * e.g. wireless.@wifi-iface[0].ssid='Casa'
+     *
+     * uci prints a `'` inside a value as `'\''` (close the quote, an escaped quote, open it
+     * again), so `ssid='Bob'\''s Net'` is the name `Bob's Net`; that escape is undone here.
      */
     fun uciShow(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
         val idx = line.indexOf('=')
         if (idx <= 0) return@mapNotNull null
         val key = line.substring(0, idx).trim()
-        val value = line.substring(idx + 1).trim().removeSurrounding("'")
+        val value = line.substring(idx + 1).trim().removeSurrounding("'").replace("'\\''", "'")
         key to value
     }.toMap()
 
@@ -3170,9 +3173,9 @@ object Parsers {
         val counts = PING_COUNTS.find(line) ?: return null
         val loss = PING_LOSS.find(line) ?: return null
         return PingSummary(
-            transmitted = counts.groupValues[1].toInt(),
-            received = counts.groupValues[2].toInt(),
-            lossPct = loss.groupValues[1].toInt(),
+            transmitted = counts.groupValues[1].toIntOrNull() ?: return null,
+            received = counts.groupValues[2].toIntOrNull() ?: return null,
+            lossPct = loss.groupValues[1].toIntOrNull() ?: return null,
         )
     }
 
@@ -3357,6 +3360,10 @@ object Parsers {
     /**
      * [Commands.WG_UCI]'s lines → the WireGuard interfaces (`proto 'wireguard'`) and their
      * peers (`wireguard_<iface>` sections, anonymous or named), each in uci's order.
+     *
+     * An interface section whose name isn't one the app puts on a command line is left out: an
+     * anonymous one, which `uci show` calls `@interface[N]` and netifd runs under another name,
+     * or one past 64 characters. The page builds ifup and ifdown from every interface uci has.
      */
     fun wgUci(uci: Map<String, String>): WgUci {
         val types = uci.entries
@@ -3368,9 +3375,17 @@ object Parsers {
             uciList(value.orEmpty()).flatMap { it.split(Regex("\\s+")) }.filter { it.isNotEmpty() }
 
         val interfaces = types
-            .filter { (section, type) -> type == "interface" && opt(section, "proto") == "wireguard" }
+            .filter { (section, type) ->
+                type == "interface" && opt(section, "proto") == "wireguard" && Commands.safeIfaceName(section)
+            }
             .map { (section, _) ->
-                WgUciInterface(section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull())
+                WgUciInterface(
+                    section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull(),
+                    // netifd skips an interface section only for '1', and reads `auto` as off only
+                    // for '0' or 'false'; a peer's `disabled` below is a bool to wireguard.sh.
+                    disabled = opt(section, "disabled") == "1",
+                    autostart = opt(section, "auto") !in WG_AUTO_OFF,
+                )
             }
         val peers = types.mapNotNull { (section, type) ->
             if (!type.startsWith("wireguard_")) return@mapNotNull null
@@ -3378,10 +3393,10 @@ object Parsers {
             WgUciPeer(
                 iface = type.removePrefix("wireguard_"),
                 section = section,
-                description = opt(section, "description")?.ifEmpty { null },
+                description = uciFreeText(opt(section, "description"))?.ifEmpty { null },
                 publicKey = key,
                 allowedIps = words(opt(section, "allowed_ips")),
-                endpoint = opt(section, "endpoint_host")?.ifEmpty { null }?.let { host ->
+                endpoint = uciFreeText(opt(section, "endpoint_host"))?.ifEmpty { null }?.let { host ->
                     val port = opt(section, "endpoint_port")?.ifEmpty { null } ?: "51820"
                     if (host.contains(':')) "[$host]:$port" else "$host:$port"
                 },
@@ -3390,6 +3405,15 @@ object Parsers {
         }
         return WgUci(interfaces, peers)
     }
+
+    /** The values netifd takes for an interface's `auto` being off. */
+    private val WG_AUTO_OFF = setOf("0", "false")
+
+    /**
+     * `uci show` prints a `'` inside a value as `'\''`, and [uciShow] only takes the outer quotes
+     * off. A peer's description and endpoint host are shown as typed, so the escape is undone here.
+     */
+    private fun uciFreeText(value: String?): String? = value?.replace("'\\''", "'")
 
     /** `ifstatus <iface>`; null when netifd doesn't know it ("Interface wg0 not found"). */
     fun ifStatus(text: String): WgIfStatus? {

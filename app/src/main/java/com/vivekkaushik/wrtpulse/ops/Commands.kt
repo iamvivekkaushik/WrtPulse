@@ -2238,8 +2238,12 @@ object Commands {
         "uci -q show firewall | grep -E '^firewall\\.[^.=]+=(rule|redirect|nat)\$|" +
             "^firewall\\.[^.=]+\\.(name|src_mac|start_date|stop_date|start_time|stop_time|weekdays|monthdays)=' || true"
 
-    /** When the firewall last loaded: fw4 deletes and rewrites its state file on every start and reload. */
-    const val FW4_STAMP = "stat -c %Y /var/run/fw4.state 2>/dev/null || true"
+    /**
+     * When the firewall last loaded: fw4 deletes and rewrites its state file on every start and
+     * reload. Read with busybox's `date -r`, as [FEED_AGE] reads a file's age: `stat` is not in
+     * every stock busybox (coreutils-stat ships it).
+     */
+    const val FW4_STAMP = "date -r /var/run/fw4.state +%s 2>/dev/null || true"
 
     /**
      * Everything else System › Time shows, in one read, changing nothing: the zone as uci holds
@@ -2289,28 +2293,53 @@ object Commands {
     const val NTP_ENABLE = "/etc/init.d/sysntpd enable"
 
     /**
+     * True in the shell when [zone] is what the C library reads now, as `/etc/init.d/system
+     * reload` leaves it when it took: /tmp/TZ holds the zone's string, or, with no /tmp/TZ,
+     * /tmp/localtime links the zone's zoneinfo file. [ZoneSettings.follows] reads a re-read the
+     * same way.
+     */
+    fun zoneLive(zone: TzZone): String =
+        "[ \"\$(cat /tmp/TZ 2>/dev/null)\" = '${escapeValue(zone.posix)}' ] || " +
+            "{ [ ! -s /tmp/TZ ] && [ \"\$(readlink /tmp/localtime 2>/dev/null)\" = '${escapeValue(ZoneSettings.zoneinfoPath(zone.name))}' ]; }"
+
+    /**
      * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
      * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
-     * for a zone; [FIREWALL_RELOAD] after it when [firewall] says rules match on time, so nft
-     * turns their times into UTC in the new zone (it reads /tmp/TZ as it loads); [NTP_ENABLE]
-     * when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for any NTP change. `firewall` is
-     * committed too when the batch writes into it — the pauses' ends, carried into the new zone.
+     * for a [zone]; [NTP_ENABLE] when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for
+     * any NTP change.
      *
-     * Only the commit gates the reloads. Each runs whatever the one before it exited with — an
-     * init script's exit code says little, and a zone reload that returned 1 must not keep the
-     * firewall's from running — and none of them is trusted: the re-read after decides. Their
-     * output is left in, because "validation failed" is how they say no.
+     * The firewall follows the zone only once the zone has taken ([zoneLive]). Then the pauses'
+     * ends the batch carried into the new zone are committed, and [FIREWALL_RELOAD] runs when
+     * [firewall] says rules match on time, so nft turns their times into UTC in the new zone (it
+     * reads /tmp/TZ as it loads). A zone reload that did not take leaves the clock in the old
+     * zone, so the batch's firewall lines are reverted and nothing reloads: committed, the new
+     * ends would be read in the old zone by the next load — this one included — and a retry
+     * would carry them a second time.
+     *
+     * Apart from that test of the router's own state, only the commit gates the reloads. Each
+     * runs whatever the one before it exited with — an init script's exit code says little — and
+     * none of them is trusted: the re-read after decides. Their output is left in, because
+     * "validation failed" is how they say no.
      */
     fun timeApply(
         operations: List<String>,
-        zone: Boolean,
+        zone: TzZone?,
         ntp: Boolean,
         enableAtBoot: Boolean,
         firewall: Boolean = false,
     ): String {
+        val writesFirewall = operations.any { it.startsWith("set firewall.") }
         val reloads = buildList {
-            if (zone) add(SYSTEM_RELOAD)
-            if (zone && firewall) add(FIREWALL_RELOAD)
+            if (zone != null) {
+                add(SYSTEM_RELOAD)
+                if (firewall || writesFirewall) {
+                    val follow = listOfNotNull("uci commit firewall".takeIf { writesFirewall }, FIREWALL_RELOAD.takeIf { firewall })
+                    add(
+                        "if ${zoneLive(zone)}; then ${follow.joinToString(" && ")};" +
+                            (if (writesFirewall) " else uci revert firewall;" else "") + " fi"
+                    )
+                }
+            }
             if (enableAtBoot) add(NTP_ENABLE)
             if (ntp) add(NTP_RELOAD)
         }
@@ -2319,7 +2348,8 @@ object Commands {
             1 -> reloads.single()
             else -> reloads.joinToString("; ", prefix = "{ ", postfix = "; }")
         }
-        val packages = listOf("system") + if (operations.any { it.startsWith("set firewall.") }) listOf("firewall") else emptyList()
+        // With no zone to wait for, firewall lines are committed with system's.
+        val packages = listOf("system") + if (writesFirewall && zone == null) listOf("firewall") else emptyList()
         return uciBatch(operations, packages, after)
     }
 
@@ -2374,12 +2404,12 @@ object Commands {
 
     /**
      * The WireGuard part of uci network: every section's type line, and only the options the page
-     * shows. An allow-list, not a filter on two names: `private_key` and `preshared_key` are not
+     * reads. An allow-list, not a filter on two names: `private_key` and `preshared_key` are not
      * on it, and neither is anything else that might hold a secret.
      */
     const val WG_UCI =
         "uci -q show network | grep -E '^network\\.[^.=]+=|" +
-            "^network\\.[^.=]+\\.(proto|addresses|listen_port|description|public_key|allowed_ips|endpoint_host|endpoint_port|disabled)=' || true"
+            "^network\\.[^.=]+\\.(proto|addresses|listen_port|description|public_key|allowed_ips|endpoint_host|endpoint_port|disabled|auto)=' || true"
 
     /**
      * The page's one read. The router's clock comes first, since every handshake age is measured
@@ -2387,13 +2417,21 @@ object Commands {
      * address this SSH session comes from and the device the kernel answers it through, so the
      * page can tell whether stopping an interface would cut the app off; uci's interfaces and
      * peers; and the dump.
+     *
+     * The route is asked from the router's own end of the session, field 3 of `$SSH_CONNECTION`,
+     * as the kernel routes the session's replies: a rule that picks a table by source applies
+     * only when a source is given. `$SSH_CLIENT` has no such field (its third is a port), so
+     * without `$SSH_CONNECTION` no source is passed. If the kernel won't answer for that source,
+     * nothing is printed and the page compares subnets instead: an answer for a source the
+     * session doesn't use is the one that can be wrong.
      */
     val WG_STATE: String = sectioned(
         listOf(
             "now" to "date +%s",
             "wg" to "command -v wg 2>/dev/null || true",
             "client" to "s=\"\${SSH_CONNECTION:-\$SSH_CLIENT}\"; c=\"\${s%% *}\"; c=\"\${c#::ffff:}\"; echo \"\$c\"",
-            "route" to "[ -n \"\$c\" ] && ip route get \"\$c\" 2>/dev/null | head -n 1 || true",
+            "route" to "set -- \$SSH_CONNECTION; v=\"\${3#::ffff:}\"; " +
+                "[ -n \"\$c\" ] && ip route get \"\$c\" \${v:+from \"\$v\"} 2>/dev/null | head -n 1 || true",
             "uci" to WG_UCI,
             "dump" to WG_DUMP,
         )
