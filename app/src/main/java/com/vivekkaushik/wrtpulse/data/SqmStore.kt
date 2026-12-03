@@ -41,10 +41,18 @@ enum class SqmCpu {
 data class SqmTest(
     val result: SpeedResult,
     /**
-     * A queue ran on the default-route device, the test's way out, before or after it: it
-     * measured the queue's limits, not the line.
+     * A queue that may have shaped the test ran before or after it ([Sqm.shapesTest]): on the
+     * default-route device, the device under it, or one netifd puts no interface on. The test
+     * then measured the queue's limits, not the line's.
      */
     val queueOn: Boolean,
+    /** The default-route device the test went out by, as the read before it had it; null with none. */
+    val device: String? = null,
+    /**
+     * [device] and the one netifd built it on ([Sqm.testPath]): a queue on either shapes the link
+     * the test measured, so only such a queue is offered its rates.
+     */
+    val path: Set<String> = emptySet(),
 ) {
     /** The download to offer, kbit/s: [Sqm.SUGGEST_SHARE] of what was measured, unless a queue set it. */
     val downKbit: Long? get() = if (queueOn || result.error != null) null else Sqm.suggestKbit(result.downMbps)
@@ -240,11 +248,14 @@ class SqmStore(
     // ---- the speed test ----
 
     /**
-     * Runs the router-side speed test, re-reading before and after it whether a queue runs on the
-     * default-route device, which the test goes out by. One that does shapes the router's own
-     * traffic too, so the result would be the queue's limit and not the line's, and nothing is
-     * offered from it; the read after catches one the hotplug script started meanwhile. A queue
-     * on another uplink doesn't count. The dashboard's tick is held while it runs.
+     * Runs the router-side speed test, re-reading before and after it whether a queue runs that
+     * may have shaped it ([Sqm.shapesTest]): on the default-route device, which the test goes out
+     * by, on the device under it (`eth1` under `pppoe-wan`), or on a device netifd puts no
+     * interface on, such as a VLAN's parent. One that does shapes the router's own traffic too,
+     * so the result would be the queue's limit and not the line's, and nothing is offered from it;
+     * the read after catches one the hotplug script started meanwhile. A queue on another
+     * interface's device, a backup uplink's or the LAN's, doesn't count. The dashboard's tick is
+     * held while it runs.
      */
     suspend fun runTest() {
         val run = speedtest ?: return
@@ -254,7 +265,13 @@ class SqmStore(
             val before = read() ?: state
             val result = run { testing = it }
             val after = read()
-            test = SqmTest(result, queueOn = listOfNotNull(before, after).any { Sqm.shapesDefaultRoute(it) })
+            val start = before ?: after
+            test = SqmTest(
+                result,
+                queueOn = listOfNotNull(before, after).any { Sqm.shapesTest(it) },
+                device = start?.let { Sqm.defaultDevice(it) },
+                path = start?.let { Sqm.testPath(it) }.orEmpty(),
+            )
         } finally {
             testing = null
         }
@@ -263,12 +280,26 @@ class SqmStore(
     /** [runTest] in the store's own scope, as the page starts it: a test the page is left during keeps its result. */
     fun startTest(): Job = scope.launch { runTest() }
 
-    /** Stages the test's offer into the rate fields; a leg that failed leaves its field as it is. */
+    /**
+     * The page's queue is on a device the last test went out by ([SqmTest.path]). A queue on
+     * another link, such as a backup uplink's that the page opened on, shapes a line the test
+     * didn't measure.
+     */
+    fun testFits(): Boolean {
+        val t = test ?: return false
+        val device = draft()?.device ?: return false
+        return device in t.path
+    }
+
+    /**
+     * Stages the test's offer into the rate fields of a queue it fits ([testFits]); a leg that
+     * failed leaves its field as it is.
+     */
     fun useTest() {
         val t = test ?: return
         val down = t.downKbit
         val up = t.upKbit
-        if (down == null && up == null) return
+        if ((down == null && up == null) || !testFits()) return
         edit { d -> d.copy(download = down?.toString() ?: d.download, upload = up?.toString() ?: d.upload) }
     }
 

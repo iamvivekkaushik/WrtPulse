@@ -39,6 +39,30 @@ private const val NO_ROUTE_DUMP = """{"interface":[
  {"interface":"wan","up":false,"proto":"pppoe","device":"eth1"}
 ]}"""
 
+/** [DUMP] with a backup uplink, wanb on eth2, up but without a default route. */
+private const val BACKUP_DUMP = """{"interface":[
+ {"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan"},
+ {"interface":"wan","up":true,"proto":"pppoe","device":"eth1","l3_device":"pppoe-wan","metric":0,
+  "route":[{"target":"0.0.0.0","mask":0,"nexthop":"100.64.0.1"}]},
+ {"interface":"wanb","up":true,"proto":"dhcp","device":"eth2","l3_device":"eth2","metric":20}
+]}"""
+
+/** [BACKUP_DUMP] with wanb holding a default route of its own, at a higher metric than wan's. */
+private const val BACKUP_ROUTED_DUMP = """{"interface":[
+ {"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan"},
+ {"interface":"wan","up":true,"proto":"pppoe","device":"eth1","l3_device":"pppoe-wan","metric":0,
+  "route":[{"target":"0.0.0.0","mask":0,"nexthop":"100.64.0.1"}]},
+ {"interface":"wanb","up":true,"proto":"dhcp","device":"eth2","l3_device":"eth2","metric":20,
+  "route":[{"target":"0.0.0.0","mask":0,"nexthop":"192.168.8.1"}]}
+]}"""
+
+/** DHCP on a VLAN: the default route is on eth0.7, and netifd puts no interface on eth0 itself. */
+private const val VLAN_DUMP = """{"interface":[
+ {"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan"},
+ {"interface":"wan","up":true,"proto":"dhcp","device":"eth0.7","l3_device":"eth0.7","metric":0,
+  "route":[{"target":"0.0.0.0","mask":0,"nexthop":"10.7.0.1"}]}
+]}"""
+
 /**
  * A router with sqm-scripts, as far as the page goes. uci takes a batch at once (or holds it
  * uncommitted, when the commit fails); the restart runs run.sh's stop and start for every queue,
@@ -616,7 +640,8 @@ class SqmStoreTest {
 
     @Test
     fun `only a queue on the test's way out voids it, one that starts during the test included`() = runTest {
-        // A queue on a second uplink with no default route: the test's traffic never crosses it.
+        // A queue on a backup uplink, wanb on eth2, with no default route: the test's traffic never crosses it.
+        router.dump = BACKUP_DUMP
         router.devices += "eth2"
         router.uci["eth2"] = linkedMapOf(
             "enabled" to "1", "interface" to "eth2", "download" to "50000", "upload" to "5000",
@@ -624,6 +649,12 @@ class SqmStoreTest {
         )
         router.running += "eth2"
         store.load()
+        store.runTest()
+        assertFalse(store.test!!.queueOn)
+        assertEquals(84_800L, store.test!!.downKbit)
+
+        // Nor once wanb holds a default route too, at a higher metric than wan's: the test still goes out by pppoe-wan.
+        router.dump = BACKUP_ROUTED_DUMP
         store.runTest()
         assertFalse(store.test!!.queueOn)
         assertEquals(84_800L, store.test!!.downKbit)
@@ -637,6 +668,81 @@ class SqmStoreTest {
         running.join()
         assertTrue(store.test!!.queueOn)
         assertNull(store.test!!.downKbit)
+    }
+
+    @Test
+    fun `a queue on the device under the default route voids the test, one that starts during it included`() = runTest {
+        // PPPoE: the default route is on pppoe-wan, and the queue was set up on eth1 beneath it, which shapes the
+        // same packets. Measured through it, the test is the queue's 50000 and 10000, not the line's.
+        router.devices += "eth1"
+        router.uci.getValue("eth1").apply { put("enabled", "1"); put("download", "50000") }
+        router.running += "eth1"
+        store.load()
+        store.runTest()
+        assertTrue(store.test!!.queueOn)
+        assertNull(store.test!!.downKbit)
+        assertNull(store.test!!.upKbit)
+        store.useTest()
+        assertNull(store.staged)
+
+        // The same queue, started by the hotplug script while the test runs.
+        router.running.clear()
+        store.load()
+        testGate = CompletableDeferred()
+        val running = launch { store.runTest() }
+        runCurrent()
+        router.running += "eth1"
+        testGate!!.complete(Unit)
+        running.join()
+        assertTrue(store.test!!.queueOn)
+        assertNull(store.test!!.downKbit)
+    }
+
+    @Test
+    fun `a queue on a device netifd puts no interface on voids the test, as a VLAN's parent`() = runTest {
+        // DHCP on eth0.7, and a queue on eth0: the VLAN's packets leave through eth0's queue.
+        router.dump = VLAN_DUMP
+        router.devices += "eth0"
+        router.uci.getValue("eth1").apply { put("enabled", "1"); put("interface", "eth0") }
+        router.running += "eth0"
+        store.load()
+        store.runTest()
+        assertTrue(store.test!!.queueOn)
+        assertNull(store.test!!.downKbit)
+    }
+
+    @Test
+    fun `the test's rates go only to a queue on a device it measured`() = runTest {
+        // A queue runs on the backup uplink and none on the default route, so the page opens on eth2's queue.
+        router.dump = BACKUP_ROUTED_DUMP
+        router.devices += "eth2"
+        router.uci["eth2"] = linkedMapOf(
+            "enabled" to "1", "interface" to "eth2", "download" to "50000", "upload" to "5000",
+            "qdisc" to "cake", "script" to "piece_of_cake.qos",
+        )
+        router.running += "eth2"
+        store.load()
+        assertEquals("eth2", store.draft()!!.device)
+        store.runTest()
+        val t = store.test!!
+        assertFalse(t.queueOn)
+        assertEquals("pppoe-wan", t.device)
+        assertEquals(setOf("pppoe-wan", "eth1"), t.path)
+        assertEquals(84_800L, t.downKbit)
+        // The test measured pppoe-wan, not eth2's line: nothing goes into eth2's queue.
+        assertFalse(store.testFits())
+        store.useTest()
+        assertNull(store.staged)
+        // Picked, pppoe-wan takes them, in a section of its own; sqm.eth2 is left as it is.
+        store.setDevice("pppoe-wan")
+        assertTrue(store.testFits())
+        store.useTest()
+        assertEquals(SqmDraft(true, "pppoe-wan", "84800", "16800", "cake"), store.draft())
+        assertTrue(store.ops().isNotEmpty())
+        assertTrue(store.ops().toString(), store.ops().none { it.startsWith("set sqm.eth2") })
+        // eth1, under pppoe-wan, carries what the test measured too.
+        store.setDevice("eth1")
+        assertTrue(store.testFits())
     }
 
     @Test

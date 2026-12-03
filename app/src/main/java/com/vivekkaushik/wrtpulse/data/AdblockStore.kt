@@ -56,9 +56,12 @@ class AdblockStore(
     private val settleStepMs: Long = 1_000,
     /** Re-reads after a suspend or resume. The DNS restart in either can take adblock up to 30 s. */
     private val switchTries: Int = 60,
-    /** Between the re-reads after a reload. */
+    /** Between the re-reads after a reload, and after a resume that reads as building. */
     private val reloadStepMs: Long = 2_000,
-    /** Re-reads after a reload: it fetches the feeds again and rebuilds the list. */
+    /**
+     * Re-reads after a reload: it fetches the feeds again and rebuilds the list. A resume that
+     * reads as building gets as long in all: adblock 4.2's resume rebuilds the list too.
+     */
     private val reloadTries: Int = 90,
 ) : Refreshable {
 
@@ -173,9 +176,10 @@ class AdblockStore(
 
     /**
      * Turns blocking off with adblock's suspend, or back on with its resume, then re-reads until
-     * adblock's status shows it: paused, or enabled. Refused, with nothing run, when the status
-     * gives the switch nothing to do, while adblock builds its lists, and when rc.d doesn't
-     * start adblock, since its init script then ignores both.
+     * adblock's status shows it: paused, or enabled. A resume that reads as building gets a
+     * reload's wait, and one still building after it ends in a note, not a failure. Refused,
+     * with nothing run, when the status gives the switch nothing to do, while adblock builds its
+     * lists, and when rc.d doesn't start adblock, since its init script then ignores both.
      */
     suspend fun setBlocking(on: Boolean): AdblockOutcome {
         val s = state ?: return finish(AdblockOutcome.Task.SWITCH, FAILED, "The router hasn't been read yet.")
@@ -214,10 +218,21 @@ class AdblockStore(
                         ". " + (now?.let { "It reads ${it.runtime?.statusWord ?: it.status.word}." } ?: "The router couldn't be re-read: $error."),
                 )
             }
+            // adblock 4.2's resume runs f_main again, as a reload does: it rebuilds the whole list,
+            // from its backups by default, and reads running until that is done. So while a resume
+            // reads as building, it gets a reload's wait in all, at a reload's pace.
+            val switchWaitMs = switchTries * settleStepMs
+            val buildWaitMs = maxOf(switchWaitMs, reloadTries * reloadStepMs)
             var last: AdblockState? = null
-            repeat(switchTries) {
-                delay(settleStepMs)
-                val now = read() ?: return@repeat
+            var waitedMs = 0L
+            while (true) {
+                val building = on && last?.status == AdblockStatus.PROCESSING
+                val limitMs = if (building) buildWaitMs else switchWaitMs
+                if (waitedMs >= limitMs) break
+                val stepMs = minOf(if (building) reloadStepMs else settleStepMs, limitMs - waitedMs)
+                delay(stepMs)
+                waitedMs += stepMs
+                val now = read() ?: continue
                 last = now
                 when (now.status) {
                     target -> return finish(AdblockOutcome.Task.SWITCH, OK, switched(now, on))
@@ -228,14 +243,22 @@ class AdblockStore(
                     else -> Unit
                 }
             }
-            val waited = switchTries * settleStepMs / 1000
+            val waited = waitedMs / 1000
             val after = last
-            return finish(
-                AdblockOutcome.Task.SWITCH, FAILED,
-                if (after == null) "The ${want.action} ran, but the router couldn't be re-read: $error."
-                else "After $waited s adblock still reads ${after.runtime?.statusWord ?: after.status.word}, not ${target.word}. " +
-                    "logread -e adblock says why.",
-            )
+            return when {
+                after == null ->
+                    finish(AdblockOutcome.Task.SWITCH, FAILED, "The ${want.action} ran, but the router couldn't be re-read: $error.")
+                on && after.status == AdblockStatus.PROCESSING -> finish(
+                    AdblockOutcome.Task.SWITCH, NOTE,
+                    "After $waited s adblock was still resuming (it reads ${after.runtime?.statusWord ?: after.status.word}); " +
+                        "pull to refresh to see it finish.",
+                )
+                else -> finish(
+                    AdblockOutcome.Task.SWITCH, FAILED,
+                    "After $waited s adblock still reads ${after.runtime?.statusWord ?: after.status.word}, not ${target.word}. " +
+                        "logread -e adblock says why.",
+                )
+            }
         } finally {
             applying = false
             work = null

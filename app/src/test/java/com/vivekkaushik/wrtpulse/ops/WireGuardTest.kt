@@ -411,6 +411,21 @@ class WireGuardTest {
     }
 
     @Test
+    fun `a name that holds uci's escape itself is undone once, so it comes back as typed`() {
+        // Typed as a'\''b: uci prints each of its three quotes as '\''.
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.@wireguard_wg0[0]=wireguard_wg0
+                network.@wireguard_wg0[0].description='a'\''\'\'''\''b'
+                network.@wireguard_wg0[0].public_key='${WgKeys.PUB_PIXEL}'
+                """.trimIndent()
+            )
+        )
+        assertEquals("""a'\''b""", uci.peers.single().description)
+    }
+
+    @Test
     fun `ifstatus says up, down with netifd's errors, pending, or doesn't know the interface`() {
         assertEquals(
             WgIfStatus(up = true, pending = false, uptimeS = 3, errors = emptyList()),

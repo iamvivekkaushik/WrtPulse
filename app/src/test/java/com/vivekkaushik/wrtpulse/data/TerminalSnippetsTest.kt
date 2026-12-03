@@ -258,23 +258,23 @@ class TerminalSnippetsTest {
     /**
      * Rows drawn at a wider width keep their length after a resize (nothing is re-flowed), so
      * every one of them looks wrapped at the narrower width. A command still running under
-     * them is no prompt.
+     * them is no prompt. Here no Enter from the app went out on that prompt line (it was typed
+     * ahead while an earlier command ran, say), so no row is spent: only the rows can tell.
      */
     @Test
     fun `rows left wider by a resize do not lead back to the prompt`() = runTest {
         val (sessions, shell) = openTerminal()
         sessions.resize(90, TermEngine.ROWS)
-        shell.print(prompt)
-        runCurrent()
-        type(sessions, shell, "logread -f -e dnsmasq-dhcp | grep -v DHCPREQUEST")
-        sessions.current!!.send("\r")
         val entry = "Wed Dec  2 20:51:07 2026 daemon.info dnsmasq-dhcp[1]: DHCPACK(br-lan) 192.168.1.34"
-        shell.print("\r\n$entry\r\n$entry\r\n$entry\r\n")
+        shell.print("${prompt}logread -f -e dnsmasq-dhcp | grep -v DHCPREQUEST\r\n$entry\r\n$entry\r\n$entry\r\n")
         runCurrent()
         assertFalse(sessions.canRun())
         sessions.resize(TermEngine.COLS, TermEngine.ROWS)
         runCurrent()
         assertFalse(sessions.canRun())
+        assertFalse(sessions.run("uptime"))
+        runCurrent()
+        assertTrue(shell.written.isEmpty())
     }
 
     @Test

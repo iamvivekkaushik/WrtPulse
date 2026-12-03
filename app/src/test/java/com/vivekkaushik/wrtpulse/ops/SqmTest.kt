@@ -155,6 +155,7 @@ class SqmTest {
         running = running,
         uplinks = Parsers.upstreams(dump),
         links = Parsers.wanLinks(dump),
+        under = Parsers.sqmUnder(dump),
         wanZone = setOf("wan", "wan6", "wwan", "lte"),
         tc = tc,
         cpus = 1,
@@ -502,6 +503,55 @@ class SqmTest {
         assertNull(Sqm.suggestKbit(Float.NaN))
     }
 
+    @Test
+    fun `the test goes out by the default route's device and the one netifd built it on`() {
+        assertEquals(mapOf("pppoe-wan" to setOf("eth1")), Parsers.sqmUnder(PPPOE_DUMP))
+        assertEquals(setOf("pppoe-wan", "eth1"), Sqm.testPath(state(dump = PPPOE_DUMP)))
+        // On DHCP the device is its own, on a DSA board's wan socket too.
+        assertEquals(emptyMap<String, Set<String>>(), Parsers.sqmUnder(DSA_DUMP))
+        assertEquals(setOf("wan"), Sqm.testPath(state(dump = DSA_DUMP)))
+        assertEquals(setOf("eth1"), Sqm.testPath(state(dump = MULTI_DUMP)))
+        // A modem's control node and an alias aren't devices; an interface that is down has no l3_device.
+        val odd = """
+            {"interface":[
+             {"interface":"lte","up":true,"proto":"qmi","device":"/dev/cdc-wdm0","l3_device":"wwan0"},
+             {"interface":"wan6","up":true,"proto":"dhcpv6","device":"@wan","l3_device":"pppoe-wan"},
+             {"interface":"wanb","up":false,"proto":"pppoe","device":"eth2"}
+            ]}
+        """.trimIndent()
+        assertEquals(emptyMap<String, Set<String>>(), Parsers.sqmUnder(odd))
+        assertEquals(emptyMap<String, Set<String>>(), Parsers.sqmUnder("not json"))
+        assertEquals(emptySet<String>(), Sqm.testPath(state(dump = "{}")))
+    }
+
+    @Test
+    fun `a running queue voids the test on its way out, and on a device no interface is on`() {
+        fun shapes(dump: String, vararg running: String) = Sqm.shapesTest(state(dump = dump, running = running.toSet()))
+        assertFalse(shapes(PPPOE_DUMP))
+        // PPPoE: a queue on pppoe-wan shapes the test, and so does one on eth1 beneath it.
+        assertTrue(shapes(PPPOE_DUMP, "pppoe-wan"))
+        assertTrue(shapes(PPPOE_DUMP, "eth1"))
+        // The LAN's bridge is another interface's device: the router's own traffic out never crosses it.
+        assertFalse(shapes(PPPOE_DUMP, "br-lan"))
+        // No interface is on a VLAN's parent, or on a DSA board's conduit: the test may cross either.
+        assertTrue(shapes(PPPOE_DUMP, "eth0"))
+        assertTrue(shapes(DSA_DUMP, "wan"))
+        assertTrue(shapes(DSA_DUMP, "eth0"))
+        // Two uplinks: eth1 has the lowest metric. The Wi-Fi client's queue, and the LTE stick's with no
+        // default route, are on other interfaces.
+        assertTrue(shapes(MULTI_DUMP, "eth1"))
+        assertFalse(shapes(MULTI_DUMP, "phy0-sta0", "usb0"))
+        assertTrue(shapes(MULTI_DUMP, "phy0-sta0", "eth1"))
+        // A second interface on eth1, to reach the modem, doesn't take eth1 off the test's way out.
+        val modem = PPPOE_DUMP.replace(
+            "\n]}",
+            ",\n {\"interface\":\"modem\",\"up\":true,\"proto\":\"static\",\"device\":\"eth1\",\"l3_device\":\"eth1\"}\n]}",
+        )
+        assertTrue(modem.contains("\"modem\""))
+        assertTrue(shapes(modem, "eth1"))
+        assertFalse(shapes(modem, "br-lan"))
+    }
+
     // ---- reading back ----
 
     private val shaped = SqmTc(
@@ -689,6 +739,7 @@ class SqmTest {
             assertEquals(1, s.uncommitted)
             assertEquals(setOf("pppoe-wan"), s.running)
             assertEquals("pppoe-wan", Sqm.defaultDevice(s))
+            assertEquals(mapOf("pppoe-wan" to setOf("eth1")), s.under)
             assertEquals(setOf("wan", "wan6", "wwan", "lte"), s.wanZone)
             assertTrue(s.hwOffload)
             assertEquals(4, s.cpus)
