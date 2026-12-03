@@ -63,9 +63,10 @@ class TerminalSessions(
     }
 
     /**
-     * Whether a hold may run now: the shell in view is connected and sits at its prompt. The
-     * drawer asks this before it puts a question to the user, so a hold that couldn't run
-     * anyway is turned away at once rather than after Run.
+     * Whether a hold may run now: the shell in view is connected and waits at its prompt, on
+     * a prompt line no Enter has gone out from yet. The drawer asks this before it puts a
+     * question to the user, so a hold that couldn't run anyway is turned away at once rather
+     * than after Run.
      */
     fun canRun(): Boolean {
         val engine = current ?: return false
@@ -74,14 +75,16 @@ class TerminalSessions(
 
     /**
      * A hold on a snippet: clear the line, type it, press Enter — only while the shell in view
-     * sits at its prompt. At a password prompt, inside a running program, under a prompt this
-     * can't read or in a tab whose shell has gone (its last prompt is still drawn), nothing is
-     * sent and this returns false.
+     * waits at its prompt. At a password prompt, inside a running program, under a prompt this
+     * can't read, before the shell has answered an Enter already sent from that prompt, or in
+     * a tab whose shell has gone (its last prompt is still drawn), nothing is sent and this
+     * returns false.
      */
     fun run(command: String): Boolean {
         val engine = current ?: return false
-        if (!canRun()) return false
         val keys = SnippetKeys.run(command) ?: return false
+        // Spends the prompt now, so a second hold can't pass before these keys have gone out.
+        if (!engine.claimPrompt()) return false
         // The grid still shows the line the clear is about to kill, so the command is noted
         // from the snippet rather than read back.
         RecentCommands.add(recents, command)

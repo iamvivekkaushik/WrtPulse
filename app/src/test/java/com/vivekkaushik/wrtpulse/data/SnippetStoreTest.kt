@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.db.SnippetDao
 import com.vivekkaushik.wrtpulse.db.SnippetEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -45,11 +46,37 @@ class SnippetStoreTest {
     fun `a new snippet is stored trimmed, for every router`() = runTest {
         val dao = FakeSnippetDao()
         val store = SnippetStore(dao)
-        assertTrue(store.save(SnippetDraft(title = "  SSH bad passwords ", command = " logread -e dropbear | grep -i 'bad password' ")))
+        assertTrue(store.save(SnippetDraft(title = "  SSH bad passwords ", command = " logread -e dropbear | grep -i 'bad password'")))
         assertEquals(
             listOf(SnippetEntity(1, "SSH bad passwords", "logread -e dropbear | grep -i 'bad password'", null)),
             store.all.first(),
         )
+    }
+
+    /** A command saved to be finished by hand keeps the space it ends in, as one, for the tap. */
+    @Test
+    fun `a trailing space is kept as one`() = runTest {
+        val dao = FakeSnippetDao()
+        assertTrue(SnippetStore(dao).save(SnippetDraft(title = "Ping", command = "ping -c 4   ")))
+        assertEquals("ping -c 4 ", dao.rows.value.single().command)
+    }
+
+    /** The dialog stays open on false; a database error must not be lost or crash the app. */
+    @Test
+    fun `a write the database refuses is a failed save`() = runTest {
+        val dao = object : SnippetDao by FakeSnippetDao() {
+            override suspend fun insert(snippet: SnippetEntity): Long = throw IllegalStateException("disk full")
+        }
+        assertFalse(SnippetStore(dao).save(SnippetDraft(title = "Up", command = "uptime")))
+    }
+
+    @Test
+    fun `a cancelled save is not taken for a failed one`() = runTest {
+        val dao = object : SnippetDao by FakeSnippetDao() {
+            override suspend fun insert(snippet: SnippetEntity): Long = throw CancellationException("left")
+        }
+        val thrown = runCatching { SnippetStore(dao).save(SnippetDraft(title = "Up", command = "uptime")) }
+        assertTrue(thrown.exceptionOrNull() is CancellationException)
     }
 
     @Test
@@ -65,7 +92,7 @@ class SnippetStoreTest {
         val dao = FakeSnippetDao()
         assertTrue(SnippetStore(dao).save(SnippetDraft(title = "Tail\nlog", command = "logread\n| tail\r\n")))
         val row = dao.rows.value.single()
-        assertEquals("logread | tail", row.command)
+        assertEquals("logread | tail ", row.command)
         assertEquals("Tail log", row.title)
         assertFalse(row.command.any { it == '\n' || it == '\r' })
     }

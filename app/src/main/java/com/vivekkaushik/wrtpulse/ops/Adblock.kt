@@ -17,13 +17,19 @@ import java.util.Locale
 //   in /etc/config/adblock changes. A reload re-runs f_main over the feeds and sets the status
 //   back to enabled, which also ends a suspend.
 // - f_report: `report gen` builds the report from the tcpdump ring; `report json` only prints
-//   the last one built. Blocked is the NXDOMAIN answers in that capture.
-// - f_chkdom: what adblock keeps of an allowlist line ([Adblock.checkDomain]).
+//   the last one built, in an array since 4.4 and as a bare object in 4.2. Blocked is the
+//   NXDOMAIN answers in that capture.
+// - f_jsnup: while a run builds, 4.5 writes `processing`; 4.4 and before write `running`.
+// - f_chkdom: what adblock keeps of an allowlist line ([Adblock.checkDomain]). Before 4.4.3
+//   there was none, and the releases read the list with a rule of their own
+//   ([Adblock.lettersOnlyTld]).
 
 /** `adblock_status` in adblock's runtime information. */
 enum class AdblockStatus(val word: String) {
     ENABLED("enabled"),
     PAUSED("paused"),
+
+    /** A run is building the lists: `processing` since 4.5, `running` in 4.4 and before. */
     PROCESSING("processing"),
     DISABLED("disabled"),
     STOPPED("stopped"),
@@ -36,8 +42,12 @@ enum class AdblockStatus(val word: String) {
     NONE("no runtime information");
 
     companion object {
+        /** What 4.4 and before write for [PROCESSING]. */
+        private const val RUNNING = "running"
+
         fun of(word: String?): AdblockStatus {
             val w = word?.trim()?.lowercase().orEmpty()
+            if (w == RUNNING) return PROCESSING
             return entries.firstOrNull { it.word == w && it != UNKNOWN && it != NONE } ?: UNKNOWN
         }
     }
@@ -107,9 +117,12 @@ data class AdblockState(
     val tcpdump: Boolean = false,
     /** null when adblock isn't installed. */
     val runtime: AdblockRuntime? = null,
-    /** The allowlist file on the router: one of [Adblock.ALLOWLIST] and [Adblock.WHITELIST], or null when neither is there. */
+    /**
+     * The allowlist adblock reads: the one its version names ([Adblock.allowlistOf]), else the
+     * one on the router ([Adblock.ALLOWLIST], then [Adblock.WHITELIST]); null when neither is known.
+     */
     val allowlistFile: String? = null,
-    /** The names in it, as adblock reads them: trimmed and lower case. */
+    /** The names in its first 2000 lines, as adblock reads them: trimmed, lower case, only what it keeps. */
     val allowlist: List<String> = emptyList(),
     /** Other blockers' init scripts: adblock-lean, adblock-fast, adguardhome. */
     val others: Set<String> = emptySet(),
@@ -153,7 +166,7 @@ object Adblock {
     /** The package the install offer names: the lightest of the three. */
     const val PACKAGE = "adblock"
 
-    /** The allowlist since adblock 4.3. */
+    /** The allowlist since adblock 4.4 (there was no 4.3). */
     const val ALLOWLIST = "/etc/adblock/adblock.allowlist"
 
     /** The same file under its old name, in 4.2 (OpenWrt 23.05) and before. */
@@ -163,17 +176,56 @@ object Adblock {
     const val FAST = "adblock-fast"
     const val AGH = "adguardhome"
 
-    /** The allowlist file a write goes to: the one on the router, else the current name. */
-    fun allowlistFor(s: AdblockState): String = s.allowlistFile ?: ALLOWLIST
+    /**
+     * The allowlist file a write goes to: the one adblock's version reads ([allowlistOf]), else
+     * the one on the router, else the current name.
+     */
+    fun allowlistFor(s: AdblockState): String = allowlistOf(s.runtime?.version) ?: s.allowlistFile ?: ALLOWLIST
+
+    // ---- the version ----
+
+    private val VERSION = Regex("""^(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?""")
+
+    /** "4.5.11-r1" → 4_005_011, so releases compare as numbers; null when it isn't a version. */
+    private fun versionCode(version: String?): Int? {
+        val m = VERSION.find(version?.trim().orEmpty()) ?: return null
+        val (major, minor, patch) = m.destructured
+        return major.toInt() * 1_000_000 + minor.toInt() * 1_000 + (patch.toIntOrNull() ?: 0)
+    }
+
+    /**
+     * The allowlist adblock [version] reads: adblock.whitelist before 4.4, adblock.allowlist from
+     * 4.4 on; null when the version is unknown.
+     */
+    fun allowlistOf(version: String?): String? =
+        versionCode(version)?.let { if (it < 4_004_000) WHITELIST else ALLOWLIST }
+
+    /**
+     * Whether this adblock keeps an allowlist name only when its last label is letters. Before
+     * 4.4.3 adblock had no f_chkdom: the releases on 22.03 (4.1.5), 23.05 (4.2.3) and 24.10
+     * (4.4.2) read the list with `^([[:alnum:]_-]{1,63}\.)+[[:alpha:]]+([[:space:]]|$)`, so they
+     * drop a name like shop.example.xn--p1ai without a word. When the [version] is unknown, the
+     * [file] says: adblock.whitelist is 4.2's. 4.4.3 and 4.4.4, in snapshots only, had rules of
+     * their own, which this doesn't follow.
+     */
+    fun lettersOnlyTld(version: String?, file: String?): Boolean =
+        versionCode(version)?.let { it < 4_004_003 } ?: (file == WHITELIST)
+
+    /** [lettersOnlyTld] for the router as last read. */
+    fun lettersOnlyTld(s: AdblockState): Boolean = lettersOnlyTld(s.runtime?.version, s.allowlistFile)
 
     // ---- the allowlist ----
 
     /** adblock's own test of a name, from f_chkdom: ASCII, labels that don't start or end with a dash, a TLD that starts with a letter. */
     private val CHKDOM = Regex("""^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z]([a-z0-9-]*[a-z0-9])?$""")
 
-    /** A lower-case name adblock keeps: [CHKDOM], at most 253 characters, labels of at most 63. */
-    fun keeps(name: String): Boolean =
-        name.length <= 253 && CHKDOM.matches(name) && name.split('.').all { it.length <= 63 }
+    /**
+     * A lower-case name adblock keeps: [CHKDOM], at most 253 characters, labels of at most 63;
+     * where [lettersOnlyTld], also a dot and a last label of letters only.
+     */
+    fun keeps(name: String, lettersOnlyTld: Boolean = false): Boolean =
+        name.length <= 253 && CHKDOM.matches(name) && name.split('.').all { it.length <= 63 } &&
+            (!lettersOnlyTld || ('.' in name && name.substringAfterLast('.').all { it in 'a'..'z' }))
 
     /**
      * Whether [raw] is a name adblock keeps on its allowlist, and the name as adblock reads it.
@@ -183,9 +235,10 @@ object Adblock {
      * drops would look like a success here, so the same test runs first. Two refusals are this
      * app's own: a name without a dot (one label would allow a whole top-level domain), and
      * anything but a name. What passes is letters, digits, dots and dashes only, so nothing in
-     * it means anything to a shell; it is quoted with [Commands.escapeValue] as well.
+     * it means anything to a shell; it is quoted with [Commands.escapeValue] as well. With
+     * [lettersOnlyTld], the older releases' rule too: a last label of letters only.
      */
-    fun checkDomain(raw: String): DomainCheck {
+    fun checkDomain(raw: String, lettersOnlyTld: Boolean = false): DomainCheck {
         val text = raw.trim().lowercase(Locale.ROOT)
         return when {
             text.isEmpty() -> DomainCheck.Bad("Type a name, like ads.example.com.")
@@ -203,11 +256,26 @@ object Adblock {
                 DomainCheck.Bad("A part can't start or end with a dash.")
             text.substringAfterLast('.').first() !in 'a'..'z' ->
                 DomainCheck.Bad("The last part has to start with a letter: adblock takes names, not addresses.")
+            lettersOnlyTld && text.substringAfterLast('.').any { it !in 'a'..'z' } ->
+                DomainCheck.Bad("This router's adblock takes only letters in the last part, and would skip this name.")
             text == "localhost" || text.startsWith("localhost.") || text.startsWith("loopback.") ->
                 DomainCheck.Bad("adblock never blocks localhost or loopback names, and skips them here.")
             !CHKDOM.matches(text) -> DomainCheck.Bad("adblock wouldn't read this as a name.")
             else -> DomainCheck.Ok(text)
         }
+    }
+
+    /** Labels that many country codes register names under: co.uk, com.au, ac.jp. */
+    private val SECOND_LEVEL = setOf("ac", "co", "com", "edu", "gov", "net", "org")
+
+    /**
+     * Whether [name] looks like a suffix many sites share rather than one site: a common
+     * second-level label under a two-letter country code (co.uk, com.au). Allowing it lets every
+     * name under it through. The page only warns: the real list of such suffixes is far longer.
+     */
+    fun looksLikeSuffix(name: String): Boolean {
+        val labels = name.split('.')
+        return labels.size == 2 && labels[0] in SECOND_LEVEL && labels[1].length == 2 && labels[1].all { it in 'a'..'z' }
     }
 
     // ---- the switch ----
@@ -289,20 +357,45 @@ object Adblock {
     /** The hub line in amber: adblock is installed and its last run failed. */
     fun hubWarns(s: AdblockState): Boolean = s.installed && s.status == AdblockStatus.ERROR
 
+    /**
+     * The page shows AdGuard Home's card next to adblock's: AdGuard Home is on the router too,
+     * and adblock isn't the one blocking (neither on nor suspended).
+     */
+    fun aghBeside(s: AdblockState): Boolean =
+        s.installed && s.aghPresent && s.status != AdblockStatus.ENABLED && s.status != AdblockStatus.PAUSED
+
     // ---- AdGuard Home ----
 
-    private val ADDRESS = Regex("""^\[?([0-9A-Fa-f.:]+)]?:([0-9]{1,5})$""")
+    /** `[v6]:port` or `v4:port`, as Go writes a listen address: brackets around IPv6 only, and in pairs. */
+    private val ADDRESS = Regex("""^(?:\[([0-9A-Fa-f:]+)]|([0-9.]+)):([0-9]{1,5})$""")
+
+    private val V4 = Regex("""^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$""")
+
+    /** An IPv6 literal: groups of one to four hex digits, eight of them, or fewer around one "::". */
+    private fun isV6(text: String): Boolean {
+        val halves = text.split("::")
+        if (halves.size > 2) return false
+        val groups = halves.flatMap { if (it.isEmpty()) emptyList() else it.split(':') }
+        if (groups.any { g -> g.isEmpty() || g.length > 4 || !g.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } }) return false
+        return if (halves.size == 2) groups.size <= 7 else groups.size == 8
+    }
 
     /**
      * Where AdGuard Home's own page is from the phone. [address] is its listen address as its
      * config writes it (`0.0.0.0:3000`, `'[::]:3000'`); a wildcard means the router's own address,
-     * which is the one this app reaches it at ([routerHost]).
+     * which is the one this app reaches it at ([routerHost]). Only an IPv4 address or a bracketed
+     * IPv6 one counts, parsed here with no lookup, so text in the config can't name another host.
      */
     fun aghPage(address: String?, routerHost: String): AghPage {
         val a = address?.trim()?.trim('\'', '"') ?: return AghPage.Unknown
         val m = ADDRESS.matchEntire(a) ?: return AghPage.Unknown
-        val ip = m.groupValues[1]
-        val port = m.groupValues[2].toInt().takeIf { it in 1..65535 } ?: return AghPage.Unknown
+        val (v6, v4, portText) = m.destructured
+        val ip = when {
+            v6.isNotEmpty() && isV6(v6) -> v6.lowercase(Locale.ROOT)
+            v4.isNotEmpty() && V4.matches(v4) -> v4
+            else -> return AghPage.Unknown
+        }
+        val port = portText.toInt().takeIf { it in 1..65535 } ?: return AghPage.Unknown
         if (ip.startsWith("127.") || ip == "::1") return AghPage.LocalOnly(a)
         val host = if (ip == "0.0.0.0" || ip == "::") routerHost else ip
         val shown = if (':' in host && !host.startsWith("[")) "[$host]" else host

@@ -14,9 +14,13 @@ import com.vivekkaushik.wrtpulse.ops.SqmDraft
 import com.vivekkaushik.wrtpulse.ops.SqmQueue
 import com.vivekkaushik.wrtpulse.ops.SqmState
 import com.vivekkaushik.wrtpulse.ops.SqmTarget
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How an Apply ended, as the re-read after it found the router. */
 data class SqmOutcome(val ok: Boolean, val message: String)
@@ -36,7 +40,10 @@ enum class SqmCpu {
 /** A speed test run from the page, and what the router's own traffic went through while it ran. */
 data class SqmTest(
     val result: SpeedResult,
-    /** A queue was running on the router, so it measured the queue's limits, not the line. */
+    /**
+     * A queue ran on the default-route device, the test's way out, before or after it: it
+     * measured the queue's limits, not the line.
+     */
     val queueOn: Boolean,
 ) {
     /** The download to offer, kbit/s: [Sqm.SUGGEST_SHARE] of what was measured, unless a queue set it. */
@@ -67,6 +74,12 @@ data class SqmTest(
  */
 class SqmStore(
     private val session: RouterSession,
+    /**
+     * Where the page's Apply and speed test run ([startApply], [startTest]): the app's scope, not
+     * the page's. The page keeps the tab bar, so one tap leaves it, and the router finishes a batch
+     * or a test either way; the re-read and the result have to outlive the page too.
+     */
+    private val scope: CoroutineScope,
     /** The router-side speed test ([RouterOps.speedtest]); null where there is none. */
     private val speedtest: (suspend ((SpeedPhase) -> Unit) -> SpeedResult)? = null,
     /** Between the re-reads after Apply. The restart returns once run.sh has run; this is margin. */
@@ -153,7 +166,9 @@ class SqmStore(
 
     fun setUpload(text: String) = edit { it.copy(upload = Sqm.rateInput(text)) }
 
+    /** Unstages, except while Apply runs: a change that doesn't take stays staged for another try. */
     fun revert() {
+        if (applying) return
         staged = null
     }
 
@@ -175,7 +190,22 @@ class SqmStore(
     val pendingCount: Int get() = ops().size
 
     /** Why the staged queue can't be applied; empty when it can, or when nothing is staged. */
-    fun problems(): List<String> = staged?.let { Sqm.problems(it) }.orEmpty()
+    fun problems(): List<String> {
+        val want = staged ?: return emptyList()
+        return state?.let { Sqm.problems(it, want) } ?: Sqm.problems(want)
+    }
+
+    /**
+     * The amber line when uci has the queue on but rc.d doesn't start sqm, so it won't come back
+     * after a reboot. Only an Apply that writes the queue on runs `enable`, so the line says
+     * Apply fixes it only while such an Apply is staged.
+     */
+    fun bootNote(): String? {
+        val s = state ?: return null
+        if (saved()?.on != true || s.bootEnabled) return null
+        val note = "uci has this queue on, but /etc/init.d/sqm isn't enabled, so it won't come back after a reboot."
+        return if (staged?.on == true && ops().isNotEmpty()) "$note Apply enables it." else note
+    }
 
     /**
      * The batch for review: each option as uci has it, then as Apply writes it. A new section has
@@ -210,9 +240,11 @@ class SqmStore(
     // ---- the speed test ----
 
     /**
-     * Runs the router-side speed test, first re-reading whether a queue is running: one that is
-     * shapes the router's own traffic too, so the result would be the queue's limit and not the
-     * line's, and nothing is offered from it. The dashboard's tick is held while it runs.
+     * Runs the router-side speed test, re-reading before and after it whether a queue runs on the
+     * default-route device, which the test goes out by. One that does shapes the router's own
+     * traffic too, so the result would be the queue's limit and not the line's, and nothing is
+     * offered from it; the read after catches one the hotplug script started meanwhile. A queue
+     * on another uplink doesn't count. The dashboard's tick is held while it runs.
      */
     suspend fun runTest() {
         val run = speedtest ?: return
@@ -221,11 +253,15 @@ class SqmStore(
         try {
             val before = read() ?: state
             val result = run { testing = it }
-            test = SqmTest(result, queueOn = before?.running?.isNotEmpty() == true)
+            val after = read()
+            test = SqmTest(result, queueOn = listOfNotNull(before, after).any { Sqm.shapesDefaultRoute(it) })
         } finally {
             testing = null
         }
     }
+
+    /** [runTest] in the store's own scope, as the page starts it: a test the page is left during keeps its result. */
+    fun startTest(): Job = scope.launch { runTest() }
 
     /** Stages the test's offer into the rate fields; a leg that failed leaves its field as it is. */
     fun useTest() {
@@ -251,7 +287,14 @@ class SqmStore(
             staged = null
             return true
         }
-        if (applying || testing != null || Sqm.problems(want).isNotEmpty()) return false
+        if (applying || testing != null || Sqm.problems(s, want).isNotEmpty()) return false
+        // The whitelist has the last word on what is sent. A line it refuses fails this Apply,
+        // before the snapshot; it doesn't throw out of the page.
+        val command = try {
+            Commands.sqmApply(ops, want.on)
+        } catch (e: IllegalArgumentException) {
+            return applied(false, "Nothing was applied: ${e.message}")
+        }
         applying = true
         error = null
         outcome = null
@@ -263,7 +306,7 @@ class SqmStore(
                 return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
             }
             val result = try {
-                session.exec(Commands.sqmApply(ops, want.on), timeoutMs = WRITE_TIMEOUT_MS)
+                session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
                 return applied(false, "Couldn't apply: ${e.message}")
@@ -285,6 +328,17 @@ class SqmStore(
         } finally {
             applying = false
         }
+    }
+
+    /**
+     * [apply] in the store's own scope, as the page starts it. The router runs the batch whether
+     * or not the page is still open, so the re-read, the outcome and the rate prompt don't wait on
+     * the page either; the page awaits the answer only to close its review.
+     */
+    fun startApply(): Deferred<Boolean> {
+        val done = CompletableDeferred<Boolean>()
+        scope.launch { done.complete(apply()) }
+        return done
     }
 
     private fun applied(kept: Boolean, message: String): Boolean {
