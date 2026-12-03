@@ -2461,14 +2461,21 @@ object Commands {
      * return and every line that doesn't begin with the five fixed fields.
      */
     private const val UPNP_LEASES =
-        "$UPNP_LEASE_FILE; [ -n \"\$f\" ] && head -n 1000 \"\$f\" 2>/dev/null | tr -d '\\r' | " +
+        "$UPNP_LEASE_FILE; [ -n \"\$f\" ] && head -n ${Upnp.LEASE_LINES} \"\$f\" 2>/dev/null | tr -d '\\r' | " +
             "grep -E '^[A-Z]+:[0-9]+:[0-9.]+:[0-9]+:[0-9]+:' || true"
+
+    /**
+     * The lease file's length in lines, so the page can say when [UPNP_LEASES] stopped at its
+     * cap. It runs after that section, in the same shell, and counts the `f` it looked up.
+     */
+    private const val UPNP_LEASE_COUNT = "[ -n \"\$f\" ] && [ -r \"\$f\" ] && wc -l < \"\$f\" || true"
 
     /**
      * The page's one read, and the hub row's. It reads the router's clock (every expiry is
      * counted against it) and whether miniupnpd and its init script are there. It reads whether
-     * rc.d starts it, and fw4, which decides the package to offer. Then uci `upnpd`, procd's word
-     * on whether it runs, the lease file ([UPNP_LEASES]), and the WAN address. It writes nothing.
+     * rc.d starts it, and fw4, which decides the package to offer. Then uci `upnpd` and what of
+     * it uci hasn't committed, procd's word on whether it runs, the lease file ([UPNP_LEASES])
+     * and its length, and the WAN address. It writes nothing.
      */
     val UPNP_STATE: String = sectioned(
         listOf(
@@ -2478,8 +2485,11 @@ object Commands {
             "boot" to "[ -x $UPNP_INIT ] && $UPNP_INIT enabled && echo enabled || true",
             "fw4" to "command -v fw4 2>/dev/null || true",
             "uci" to "$UPNP_UCI || true",
+            // `uci show` includes what is staged in /tmp/.uci; this says what of it isn't on flash.
+            "changes" to "uci -q changes upnpd || true",
             "service" to "ubus call service list '{\"name\":\"miniupnpd\"}' 2>/dev/null || echo '{}'",
             "leases" to UPNP_LEASES,
+            "leaselines" to UPNP_LEASE_COUNT,
             "wan" to UPNP_WAN,
         )
     )
@@ -2510,6 +2520,12 @@ object Commands {
     const val UPNP_NOT_RUNNING = "wrtpulse-upnp-not-running"
 
     /**
+     * [upnpRemove] stopped miniupnpd, but it was still there 5 s on. The lease file was left
+     * alone, and miniupnpd was started again.
+     */
+    const val UPNP_STILL_RUNNING = "wrtpulse-upnp-still-running"
+
+    /**
      * Removes one mapping the way LuCI's `luci.upnp delete_rule` does: the line out of the lease
      * file, then miniupnpd restarted. The restart is what closes the port. Stopping flushes the
      * upnp chains, and starting opens again only what the file still lists.
@@ -2518,9 +2534,10 @@ object Commands {
      * and drops lines on its own, so a number read a moment ago can name another line by now.
      * It also checks, in the same command, that the mapping is still there and that miniupnpd
      * runs. If either isn't so, it prints a marker and changes nothing. The edit waits up to
-     * 5 s for the daemon to exit, so no lease is written into the file behind it. Once
-     * miniupnpd is stopped, the command starts it again whatever the edit did, and it ignores a
-     * dropped connection so that the start still runs.
+     * 5 s for the daemon to exit, and is skipped, with its own marker, if the daemon is still
+     * there: no lease is written into the file behind the edit. Once miniupnpd is stopped, the
+     * command starts it again whatever the edit did, and it ignores a dropped connection so
+     * that the start still runs.
      */
     fun upnpRemove(lease: UpnpLease): String {
         require(Upnp.removable(lease)) { "not a lease the app can match: $lease" }
@@ -2532,7 +2549,9 @@ object Commands {
             "$UPNP_INIT running || { echo $UPNP_NOT_RUNNING; exit 0; }",
             "[ -n \"\$f\" ] && grep -q \"\$m\" \"\$f\" || { echo $UPNP_GONE; exit 0; }",
             "$UPNP_INIT stop; i=0; while pidof miniupnpd >/dev/null && [ \$i -lt 5 ]; do sleep 1; i=\$((i+1)); done",
-            "sed -i \"/\$m/d\" \"\$f\" && echo $UPNP_REMOVED",
+            // if/else, not `pidof && echo || sed`: a failed echo on a dropped link would run the edit.
+            "if pidof miniupnpd >/dev/null; then echo $UPNP_STILL_RUNNING; " +
+                "else sed -i \"/\$m/d\" \"\$f\" && echo $UPNP_REMOVED; fi",
             "$UPNP_INIT start",
         ).joinToString("\n")
     }

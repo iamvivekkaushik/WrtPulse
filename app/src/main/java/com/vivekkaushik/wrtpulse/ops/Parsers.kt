@@ -3425,12 +3425,18 @@ object Parsers {
             bootEnabled = s["boot"].orEmpty().trim() == "enabled",
             leases = upnpLeases(s["leases"].orEmpty()),
             wanIp = s["wan"].orEmpty().trim().takeIf { IpMath.valid(it) },
+            uncommitted = s["changes"].orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() },
+            leaseLines = s["leaselines"].orEmpty().trim().toIntOrNull(),
         )
     }
 
-    /** `uci show upnpd` lines → the options the page reads from `upnpd.config`. */
+    /**
+     * `uci show upnpd` lines → the options the page reads from `upnpd.config`, and whether a
+     * section of type upnpd has another name (`upnpd.@upnpd[0]=upnpd`, `upnpd.main=upnpd`).
+     */
     fun upnpConfig(uci: Map<String, String>): UpnpConfig {
         fun opt(option: String): String? = uci["upnpd.config.$option"]
+        val sections = uci.filter { (key, _) -> key.startsWith("upnpd.") && key.count { it == '.' } == 1 }
         return UpnpConfig(
             present = uci["upnpd.config"] == "upnpd",
             enabled = opt("enabled"),
@@ -3440,6 +3446,7 @@ object Parsers {
             leaseFile = opt("upnp_lease_file")?.trim()?.ifEmpty { null },
             externalIp = opt("external_ip")?.trim()?.ifEmpty { null },
             useStun = opt("use_stun"),
+            otherSection = sections.any { (key, type) -> type == "upnpd" && key != "upnpd.config" },
         )
     }
 

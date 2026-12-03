@@ -54,9 +54,30 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
     /** The restart doesn't happen: the old daemon keeps running under its old pid. */
     var restartIgnored = false
 
-    /** The batch runs but the commit doesn't take. */
+    /** uci doesn't take the batch: nothing changes, not even in /tmp/.uci. */
+    var batchRefused = false
+
+    /**
+     * The batch lands in /tmp/.uci, which `uci show` reads too, but the commit fails (a full
+     * overlay, say): `uci changes` still lists the lines, and the service line after `&&` doesn't run.
+     */
     var commitFails = false
     var applyExit = 0
+
+    /** The batch lands and the service line runs, but the answer is lost: exec times out. */
+    var applyLost = false
+
+    /** Remove's command runs on, but the link drops before its marker comes back: no output, exit -1. */
+    var removeDrops = false
+
+    /** Remove's sed can't write the lease file: no marker, and the start's exit 0. */
+    var editFails = false
+
+    /** The old daemon outlives Remove's 5 s wait, so the command leaves the file and starts it again. */
+    var lingers = false
+
+    /** What `uci changes upnpd` lists. */
+    val pending = mutableListOf<String>()
 
     /** The device asks for the same port again as soon as miniupnpd is back. */
     var asksAgain = false
@@ -98,11 +119,13 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
     }
 
     private fun batch(command: String): ExecResult {
-        if (!commitFails) {
+        if (!batchRefused) {
             Regex("""^set upnpd\.config\.(\w+)='([01])'$""", RegexOption.MULTILINE).findAll(command).forEach {
                 uci[it.groupValues[1]] = it.groupValues[2]
+                if (commitFails) pending += "upnpd.config.${it.groupValues[1]}='${it.groupValues[2]}'"
             }
         }
+        if (commitFails) return ExecResult("", "uci: I/O error", 1)
         when {
             command.endsWith(Commands.upnpService(true)) -> pend {
                 boot = true
@@ -117,6 +140,7 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
             }
             else -> return ExecResult("", "unexpected batch: $command", 127)
         }
+        if (applyLost) throw SshException.Timeout("uci batch")
         return ExecResult("", "", applyExit)
     }
 
@@ -124,14 +148,19 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
         val key = Regex("m='\\^([^']*)'").find(command)!!.groupValues[1].replace("\\.", ".")
         if (!running) return ExecResult("${Commands.UPNP_NOT_RUNNING}\n", "", 0)
         val line = leases.firstOrNull { it.startsWith(key) } ?: return ExecResult("${Commands.UPNP_GONE}\n", "", 0)
-        leases.removeAll { it.startsWith(key) }
+        if (!lingers && !editFails) leases.removeAll { it.startsWith(key) }
         running = false
         pend {
             running = !neverRuns
             pid += 100
             if (asksAgain) leases += line.substringBeforeLast(':').substringBeforeLast(':') + ":${NOW + 7_200}:again"
         }
-        return ExecResult("${Commands.UPNP_REMOVED}\n", "", 0)
+        return when {
+            removeDrops -> ExecResult("", "", -1)
+            lingers -> ExecResult("${Commands.UPNP_STILL_RUNNING}\n", "", 0)
+            editFails -> ExecResult("", "sed: can't create temp file '/var/run/miniupnpd.leasesXXXXXX': No space left on device", 0)
+            else -> ExecResult("${Commands.UPNP_REMOVED}\n", "", 0)
+        }
     }
 
     private fun pend(then: () -> Unit) {
@@ -160,10 +189,13 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
             uci.forEach { (k, v) -> append("upnpd.config.$k='$v'\n") }
             append("upnpd.config.upnp_lease_file='/var/run/miniupnpd.leases'\n")
         }
+        append("${Commands.SECTION} changes\n")
+        pending.forEach { append(it).append('\n') }
         append("${Commands.SECTION} service\n")
         append(if (installed && running) """{ "miniupnpd": { "instances": { "instance1": { "running": true, "pid": $pid } } } }""" else "{ }")
         append("\n${Commands.SECTION} leases\n")
         if (installed) leases.forEach { append(it).append('\n') }
+        append("${Commands.SECTION} leaselines\n${if (installed) leases.size.toString() else ""}\n")
         append("${Commands.SECTION} wan\n100.64.0.1\n")
     }
 
@@ -366,8 +398,8 @@ class UpnpStoreTest {
     }
 
     @Test
-    fun `a commit that doesn't take keeps the change staged`() = runTest {
-        router.commitFails = true
+    fun `a batch uci doesn't take keeps the change staged`() = runTest {
+        router.batchRefused = true
         router.applyExit = 1
         val s = store()
         s.load()
@@ -380,6 +412,27 @@ class UpnpStoreTest {
     }
 
     @Test
+    fun `a commit that fails leaves the lines uncommitted, and that isn't called applied`() = runTest {
+        router.commitFails = true
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("didn't commit them: uci changes upnpd still lists upnpd.config.enable_natpmp='1'"))
+        assertTrue(o.message, o.message.contains("exited 1: uci: I/O error"))
+        // uci show reads the staged line as set, but it isn't on flash, so it isn't taken as held.
+        assertEquals("1", s.state!!.config.enableNatpmp)
+        assertEquals(listOf("upnpd.config.enable_natpmp='1'"), s.state!!.uncommitted)
+        assertEquals(UpnpSwitches(igd = true, natpmp = true, secure = true), s.staged)
+        // The service line runs only after a commit: same daemon.
+        assertEquals(2345, s.state!!.pid)
+        assertEquals(1 + 10, router.execs.count { it == Commands.UPNP_STATE })
+        assertEquals(listOf(false), kept)
+    }
+
+    @Test
     fun `a dropped link during apply is a failure with the change still staged`() = runTest {
         val s = store()
         s.load()
@@ -387,7 +440,31 @@ class UpnpStoreTest {
         router.isConnected = false
         assertFalse(s.apply())
         assertEquals(UpnpOutcome.Tone.FAILED, s.outcome!!.tone)
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("couldn't be re-read either, so the change stays staged"))
         assertEquals(1, s.pendingCount)
+        assertFalse(s.applying)
+    }
+
+    @Test
+    fun `an apply whose answer is lost is re-read, and a change uci holds is unstaged`() = runTest {
+        router.applyLost = true
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.startsWith("Couldn't apply: Timed out: uci batch."))
+        assertTrue(
+            o.message,
+            o.message.contains("Re-read: uci reads enabled='1', enable_upnp='1', enable_natpmp='1', secure_mode='1', so uci has the change"),
+        )
+        assertNull(s.staged)
+        assertEquals(0, s.pendingCount)
+        assertEquals(listOf(false), kept)
+        // One batch, then one read: nothing is run twice.
+        assertEquals(1, router.execs.count { it.startsWith("uci batch") })
+        assertEquals(2, router.execs.count { it == Commands.UPNP_STATE })
         assertFalse(s.applying)
     }
 
@@ -453,8 +530,76 @@ class UpnpStoreTest {
         val o = s.remove(xbox)
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
         assertTrue(o.message, o.message.contains("Another change is still running"))
+        // The refusal is the caller's to see; the page's outcome stays the Apply's.
+        assertNull(s.outcome)
         apply.join()
+        assertEquals(UpnpOutcome.Tone.OK, s.outcome!!.tone)
         assertFalse(router.execs.any { it.startsWith("trap '' HUP PIPE;") })
+    }
+
+    @Test
+    fun `a second remove while one runs is turned away without covering the first's outcome`() = runTest {
+        val s = store()
+        s.load()
+        val (xbox, plex) = s.state!!.leases
+        val first = launch { s.remove(xbox) }
+        runCurrent()
+        assertTrue(s.applying)
+        val o = s.remove(plex)
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("Another change is still running"))
+        assertNull(s.outcome)
+        first.join()
+        assertEquals(UpnpOutcome.Tone.OK, s.outcome!!.tone)
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("Removed UDP 3074"))
+        assertEquals(1, router.execs.count { it.startsWith("trap '' HUP PIPE;") })
+    }
+
+    @Test
+    fun `a remove whose answer is lost is told from the re-read, not called a failed edit`() = runTest {
+        router.removeDrops = true
+        router.lag = 2
+        val s = store()
+        s.load()
+        val (xbox, plex) = s.state!!.leases
+        val o = s.remove(xbox)
+        assertEquals(UpnpOutcome.Tone.OK, o.tone)
+        assertTrue(o.message, o.message.startsWith("Removed UDP 3074 → 192.168.1.52:3074."))
+        assertTrue(o.message, o.message.contains("didn't report back (exit -1)"))
+        assertTrue(o.message, o.message.contains("running again (pid 2445) and its lease file no longer lists it"))
+        assertFalse(o.message, o.message.contains("couldn't be edited"))
+        // It waited for the new pid, as a reported remove does: two re-reads still showed it stopped.
+        assertEquals(1 + 3, router.execs.count { it == Commands.UPNP_STATE })
+
+        // Lost again, and this time the line is still there: that is said, not blamed on the device.
+        router.editFails = true
+        val again = s.remove(plex)
+        assertEquals(UpnpOutcome.Tone.FAILED, again.tone)
+        assertTrue(again.message, again.message.contains("its lease file still lists TCP 21344 → 192.168.1.10:32400"))
+        assertFalse(again.message, again.message.contains("asked for"))
+    }
+
+    @Test
+    fun `a remove that ran to the end without its marker is a failed edit, in sed's words`() = runTest {
+        router.editFails = true
+        val s = store()
+        s.load()
+        val o = s.remove(s.state!!.leases.first())
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.startsWith("The lease file couldn't be edited: sed: can't create temp file"))
+    }
+
+    @Test
+    fun `a daemon that outlives the stop keeps the mapping in the file, and says so`() = runTest {
+        router.lingers = true
+        val s = store()
+        s.load()
+        val o = s.remove(s.state!!.leases.first())
+        assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
+        assertTrue(o.message, o.message.contains("still running 5 s after the stop"))
+        assertTrue(o.message, o.message.contains("UDP 3074 → 192.168.1.52:3074 was left in the lease file"))
+        assertEquals(2, router.leases.size)
+        assertFalse(s.applying)
     }
 
     @Test
@@ -506,5 +651,7 @@ class UpnpStoreTest {
         assertTrue(st.installed)
         assertEquals("/var/run/miniupnpd.leases", st.config.leaseFile)
         assertEquals("100.64.0.1", st.wanIp)
+        assertEquals(2, st.leaseLines)
+        assertEquals(emptyList<String>(), st.uncommitted)
     }
 }
