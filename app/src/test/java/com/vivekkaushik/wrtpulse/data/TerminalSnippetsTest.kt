@@ -93,7 +93,7 @@ class TerminalSnippetsTest {
         runCurrent()
         assertTrue(sessions.insert("logread -e dropbear\n| tail -n5\n"))
         runCurrent()
-        assertEquals(listOf("logread -e dropbear | tail -n5"), shell.written)
+        assertEquals(listOf("logread -e dropbear | tail -n5 "), shell.written)
         assertTrue(shell.written.none { '\r' in it || '\n' in it })
         assertTrue(sessions.recents.isEmpty())
     }

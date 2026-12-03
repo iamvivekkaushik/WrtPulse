@@ -111,6 +111,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -913,7 +914,9 @@ private fun WrtPulseApp() {
                                         },
                                         snippets = SnippetSearch.forRouter(savedSnippets, snippetScope),
                                         snippetScope = snippetScope,
-                                        onSaveSnippet = { draft -> scope.launch { runCatching { snippetStore.save(draft) } } },
+                                        // In the app's scope, so closing the dialog mid-save can't
+                                        // cancel it; the dialog waits for the answer.
+                                        onSaveSnippet = { draft -> scope.async { snippetStore.save(draft) }.await() },
                                         onDeleteSnippet = { s -> scope.launch { runCatching { snippetStore.delete(s.id) } } },
                                     )
                                 }

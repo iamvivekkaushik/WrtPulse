@@ -11,11 +11,26 @@ import com.vivekkaushik.wrtpulse.db.SnippetEntity
 object SnippetText {
 
     /**
-     * Longest command a snippet may carry. OpenWrt builds busybox with a 512-byte line editor
-     * (FEATURE_EDITING_MAX_LEN), and lineedit.c drops every key typed past 510 of them; held
-     * to run, a longer snippet would press Enter on a command cut short.
+     * Longest command a snippet may carry, in bytes. OpenWrt builds busybox with a 512-byte
+     * line editor (FEATURE_EDITING_MAX_LEN), and lineedit.c drops every key typed past 510 of
+     * them; held to run, a longer snippet would press Enter on a command cut short. A letter
+     * outside ASCII takes 2 to 4 bytes.
      */
     const val MAX_COMMAND = 500
+
+    /** Whether [command] is past [MAX_COMMAND] bytes as UTF-8, spaces at either end aside. */
+    fun tooLong(command: String): Boolean = command.trim().toByteArray(Charsets.UTF_8).size > MAX_COMMAND
+
+    /**
+     * A command as a snippet keeps it: [oneLine], with the spaces at the start dropped and any
+     * at the end kept as one. A snippet saved as `ping -c 4 ` is meant to be finished by hand,
+     * so a tap leaves the cursor after its space.
+     */
+    fun insertable(command: String): String {
+        val line = oneLine(command).trimStart()
+        val core = line.trimEnd()
+        return if (core.isNotEmpty() && core.length < line.length) "$core " else core
+    }
 
     /** Line breaks and tabs become spaces; every other control character is dropped. */
     fun oneLine(text: String): String = buildString(text.length) {
@@ -33,8 +48,9 @@ object SnippetText {
     /** Why the dialog can't save this yet, or null when it can. Expects [oneLine] text. */
     fun problem(title: String, command: String): String? = when {
         command.isBlank() -> "Type the command to insert."
-        command.trim().length > MAX_COMMAND ->
-            "$MAX_COMMAND characters at most: the router's shell cuts a longer line short."
+        tooLong(command) ->
+            "$MAX_COMMAND bytes at most: the router's shell cuts a longer line short. A letter " +
+                "outside ASCII counts 2 to 4."
         title.isBlank() -> "Give it a title to find it by."
         else -> null
     }
@@ -51,14 +67,18 @@ object SnippetKeys {
      */
     const val CLEAR_LINE = "\u0005\u0015"
 
-    /** What a tap types: the command alone, never an Enter. Null when there is nothing to type. */
-    fun insert(command: String): String? = SnippetText.oneLine(command).trim().ifEmpty { null }
+    /**
+     * What a tap types: the command alone, never an Enter, with a trailing space kept for what
+     * is typed next (see [SnippetText.insertable]). Null when there is nothing to type.
+     */
+    fun insert(command: String): String? = SnippetText.insertable(command).ifEmpty { null }
 
     /**
      * What a hold types: clear the line, the command, Enter. Without the clear, text already
      * at the prompt would run glued to the front of the snippet.
      */
-    fun run(command: String): String? = insert(command)?.let { CLEAR_LINE + it + "\r" }
+    fun run(command: String): String? =
+        SnippetText.oneLine(command).trim().ifEmpty { null }?.let { CLEAR_LINE + it + "\r" }
 }
 
 /**
@@ -135,7 +155,8 @@ object RecentCommands {
      * saving those again would only make a copy.
      */
     fun offered(recents: List<String>, yours: List<SnippetEntity>, query: String): List<String> {
-        val saved = yours.mapTo(HashSet()) { it.command }
+        // A snippet may end in a space kept for the tap; a recent never does.
+        val saved = yours.mapTo(HashSet()) { it.command.trim() }
         return recents.filter { it !in saved && SnippetSearch.matches(query, it) }
     }
 }
@@ -163,7 +184,8 @@ object SnippetSearch {
  * Telling a command that only reads from one that writes means knowing the program and, for
  * some, its arguments (`date` prints the clock, `date 0101…` sets it). This knows a short list
  * and nothing more: a program it doesn't know, a redirect into a file, a command substitution,
- * a subshell or a quote left open all ask. A mistake here costs a tap, never a change.
+ * a subshell or a quote left open all ask, and so does anything on the line it can't read the
+ * way the shell will. A mistake here costs a tap, never a change.
  */
 object SnippetSafety {
 
@@ -184,25 +206,55 @@ object SnippetSafety {
     fun readsOnly(command: String): Boolean = lineReads(SnippetText.oneLine(command).trim(), depth = 0)
 
     /**
-     * What running [command] costs, for the ones worth hearing before Run: the pack's restarts,
-     * and a reboot. Null for the rest, where the question says the general thing.
+     * What running [command] costs, for the ones worth hearing before Run: a reboot, the
+     * restarts that drop the network, and a WireGuard key printed on screen. Every command in
+     * the line counts, and the worst is the one told. Null for the rest, where the question
+     * says the general thing.
      */
-    fun cost(command: String): String? {
-        val words = split(SnippetText.oneLine(command).trim())?.singleOrNull() ?: return null
+    fun cost(command: String): String? =
+        split(SnippetText.oneLine(command).trim())?.mapNotNull { costOf(it) }?.minOrNull()?.text
+
+    /** What a command costs, worst first. */
+    private enum class Cost(val text: String) {
+        Reboot("The router restarts. Everything on it drops for a minute or two, and this session ends."),
+        WifiDown(
+            "Wi-Fi on the router stays off until it's brought back up. Devices on Wi-Fi lose " +
+                "the network, this phone too if it's on Wi-Fi."
+        ),
+        Network(
+            "The router's network restarts. Every device on it drops for a few seconds, this " +
+                "phone too, and this terminal may lose its connection."
+        ),
+        Wifi(
+            "Every Wi-Fi network on the router restarts. Devices on Wi-Fi drop for a few " +
+                "seconds, this phone too if it's on Wi-Fi, and this terminal may lose its connection."
+        ),
+        Dnsmasq("DNS and DHCP pause while dnsmasq restarts: lookups on the network fail for a moment."),
+        WireguardKey(
+            "It prints a WireGuard private key on screen, where anyone who can see this phone " +
+                "can read it."
+        ),
+    }
+
+    private val RESTARTS = setOf("restart", "reload")
+
+    private fun costOf(words: List<String>): Cost? {
         val path = words.first()
         val name = path.substringAfterLast('/')
-        val action = words.getOrNull(1)
+        val args = words.drop(1)
+        // An init script's action, run by its path or through `service`.
+        val (script, action) = when {
+            path.startsWith("/etc/init.d/") -> name to args.firstOrNull()
+            name == "service" -> args.getOrNull(0) to args.getOrNull(1)
+            else -> null to null
+        }
         return when {
-            name == "wifi" && action in setOf(null, "reload", "up", "reconf") ->
-                "Every Wi-Fi network on the router restarts. Devices on Wi-Fi drop for a few " +
-                    "seconds, this phone too if it's on Wi-Fi, and this terminal may lose its connection."
-            name == "wifi" && action == "down" ->
-                "Wi-Fi on the router stays off until it's brought back up. Devices on Wi-Fi lose " +
-                    "the network, this phone too if it's on Wi-Fi."
-            path == "/etc/init.d/dnsmasq" && action in setOf("restart", "reload") ->
-                "DNS and DHCP pause while dnsmasq restarts: lookups on the network fail for a moment."
-            name == "reboot" ->
-                "The router restarts. Everything on it drops for a minute or two, and this session ends."
+            name == "reboot" -> Cost.Reboot
+            name == "wifi" && args.firstOrNull() == "down" -> Cost.WifiDown
+            name == "wifi" && args.firstOrNull() in setOf(null, "reload", "up", "reconf") -> Cost.Wifi
+            script == "network" && action in RESTARTS -> Cost.Network
+            script == "dnsmasq" && action in RESTARTS -> Cost.Dnsmasq
+            name == "wg" && wgPrintsKey(args) -> Cost.WireguardKey
             else -> null
         }
     }
@@ -218,17 +270,28 @@ object SnippetSafety {
      * The simple commands in [line], each as its words with the quotes taken off: split at
      * `|`, `||`, `&&`, `;` and `&`. Null when the line holds anything this can't vouch for: a
      * command substitution, a redirect into a file other than /dev/null, a subshell, a
-     * heredoc, or a quote left open. A `#` that starts a word ends the line, as in the shell.
+     * heredoc, a quote left open, a line ending on `|`, `||` or `&&` (the shell would wait for
+     * the rest), or what this doesn't read the way the shell does: `$'…'`, a space that isn't
+     * a plain one, a redirect target the shell would unquote or expand first. A `#` that
+     * starts a word ends the line, as in the shell.
      */
     internal fun split(line: String): List<List<String>>? {
         val commands = mutableListOf<List<String>>()
         var words = mutableListOf<String>()
         val word = StringBuilder()
         var inWord = false
+        // Some of the word was quoted or escaped, so it is never a descriptor.
+        var quoted = false
+        // The line so far ends on |, || or &&, which need a command after them.
+        var dangling = false
         fun endWord() {
-            if (inWord) words.add(word.toString())
+            if (inWord) {
+                words.add(word.toString())
+                dangling = false
+            }
             word.clear()
             inWord = false
+            quoted = false
         }
         // An empty command between separators (";;", "| |", a leading "&&") isn't shell.
         fun endCommand(): Boolean {
@@ -238,17 +301,22 @@ object SnippetSafety {
             words = mutableListOf()
             return true
         }
-        // A redirect's target: the next word, read up to a space or an operator.
-        fun target(from: Int): Pair<String, Int> {
+        // A redirect's target: the next word, up to a space or an operator. Null when it holds
+        // what the shell would unquote or expand first (a quote, a backslash, `$`, a backtick)
+        // or a space that isn't a plain one: which file the shell opens can't be told then.
+        fun target(from: Int): Pair<String, Int>? {
             var j = from
             while (j < line.length && line[j] == ' ') j++
             val start = j
-            while (j < line.length && !line[j].isWhitespace() && line[j] !in ";|&<>()") j++
+            while (j < line.length && line[j] != ' ' && line[j] !in ";|&<>()") {
+                if (line[j] in "'\"\\`\$" || line[j].isWhitespace()) return null
+                j++
+            }
             return line.substring(start, j) to j
         }
-        // "2>" names a descriptor: the digits before the arrow are not a word.
+        // "2>" names a descriptor: unquoted digits right before the arrow are not a word.
         fun dropDescriptor() {
-            if (inWord && word.isNotEmpty() && word.all { it.isDigit() }) {
+            if (inWord && !quoted && word.isNotEmpty() && word.all { it.isDigit() }) {
                 word.clear()
                 inWord = false
             } else {
@@ -264,6 +332,7 @@ object SnippetSafety {
                     if (close < 0) return null
                     word.append(line, i + 1, close)
                     inWord = true
+                    quoted = true
                     i = close
                 }
                 c == '"' -> {
@@ -282,22 +351,29 @@ object SnippetSafety {
                         j++
                     }
                     inWord = true
+                    quoted = true
                     i = j
                 }
                 c == '\\' -> {
                     if (i + 1 >= line.length) return null
                     word.append(line[i + 1])
                     inWord = true
+                    quoted = true
                     i++
                 }
                 c == '`' || c == '(' || c == ')' -> return null
-                c == '$' && line.getOrNull(i + 1) == '(' -> return null
+                // $(…) runs a command; $'…' quotes by rules of its own (\' doesn't close it).
+                c == '$' && line.getOrNull(i + 1).let { it == '(' || it == '\'' } -> return null
                 c == '#' && !inWord -> break
-                c.isWhitespace() -> endWord()
+                c == ' ' -> endWord()
+                // ash splits words at space, tab and newline only, and the line holds no tab
+                // or newline by now: a no-break space is part of a word to ash.
+                c.isWhitespace() -> return null
                 c == ';' -> if (!endCommand()) return null
                 c == '|' -> {
                     if (!endCommand()) return null
                     if (line.getOrNull(i + 1) == '|') i++
+                    dangling = true
                 }
                 c == '&' -> when (line.getOrNull(i + 1)) {
                     // bash's &> is & then > to busybox ash; either way, not a line to vouch for.
@@ -305,6 +381,7 @@ object SnippetSafety {
                     '&' -> {
                         if (!endCommand()) return null
                         i++
+                        dangling = true
                     }
                     else -> if (!endCommand()) return null
                 }
@@ -312,14 +389,14 @@ object SnippetSafety {
                     dropDescriptor()
                     var j = i + 1
                     if (line.getOrNull(j) == '&') {
-                        // 2>&1, >&2: onto another descriptor, no file.
-                        j++
-                        val start = j
-                        while (j < line.length && (line[j].isDigit() || line[j] == '-')) j++
-                        if (j == start) return null
+                        // 2>&1, >&2, >&-: onto another descriptor, or closing one. Any other
+                        // word there is a file that both streams are written to.
+                        val (fd, end) = target(j + 1) ?: return null
+                        if (fd != "-" && (fd.isEmpty() || !fd.all { it.isDigit() })) return null
+                        j = end
                     } else {
                         if (line.getOrNull(j) == '>' || line.getOrNull(j) == '|') j++
-                        val (file, end) = target(j)
+                        val (file, end) = target(j) ?: return null
                         if (file != "/dev/null") return null
                         j = end
                     }
@@ -330,7 +407,7 @@ object SnippetSafety {
                     if (line.getOrNull(i + 1)?.let { it in "<(>&" } == true) return null
                     dropDescriptor()
                     // Reading a file in is still reading.
-                    val (file, end) = target(i + 1)
+                    val (file, end) = target(i + 1) ?: return null
                     if (file.isEmpty()) return null
                     i = end - 1
                 }
@@ -342,33 +419,45 @@ object SnippetSafety {
             i++
         }
         endWord()
+        if (dangling) return null
         if (words.isNotEmpty()) commands.add(words)
         return commands
     }
+
+    /** A program's or an init script's own name: no path, no glob, not `.` or `..`. */
+    private val NAME = Regex("[A-Za-z0-9._-]+")
+
+    private fun plainName(name: String) = NAME.matches(name) && name != "." && name != ".."
 
     private fun commandReads(words: List<String>, depth: Int): Boolean {
         val first = words.first()
         // An assignment, or a program run with its environment changed.
         if ('=' in first) return false
         val args = words.drop(1)
+        // Named in full, a program counts only right inside its directory: `..` or a further
+        // `/` could lead anywhere.
         val name = when {
-            first.startsWith("/etc/init.d/") -> return args.size == 1 && args[0] in INIT_READS
-            SYSTEM_DIRS.any { first.startsWith(it) } -> first.substringAfterLast('/')
-            '/' in first -> return false
+            first.startsWith("/etc/init.d/") ->
+                return plainName(first.removePrefix("/etc/init.d/")) && args.size == 1 && args[0] in INIT_READS
+            '/' in first -> SYSTEM_DIRS.firstOrNull { first.startsWith(it) }
+                ?.let { first.removePrefix(it) }
+                ?.takeIf { plainName(it) }
+                ?: return false
             else -> first
         }
         return when (name) {
             in READERS -> true
-            "service" -> args.size == 2 && args[1] in INIT_READS
+            // OpenWrt's service runs /etc/init.d/$1.
+            "service" -> args.size == 2 && plainName(args[0]) && args[1] in INIT_READS
             "watch" -> watched(args)?.let { lineReads(it, depth + 1) } ?: false
             "date" -> dateReads(args)
             "hostname" -> args.all { it in setOf("-s", "-i", "-d", "-f") }
             "dmesg" -> args.isEmpty()
             "logread" -> logreadReads(args)
             "uci" -> uciReads(args)
-            "wg" -> args.isEmpty() || args.first() in setOf("show", "showconf")
+            "wg" -> args.isEmpty() || (args.first() == "show" && !wgPrintsKey(args))
             "wifi" -> args == listOf("status")
-            "iwinfo" -> "scan" !in args
+            "iwinfo" -> args.isEmpty() || (args.size >= 2 && args.drop(1).all { it in IWINFO_READS })
             "ip" -> ipReads(args)
             "nft" -> nftReads(args)
             "apk" -> args.firstOrNull() in setOf("info", "list", "search", "policy", "stats")
@@ -379,6 +468,22 @@ object SnippetSafety {
             else -> false
         }
     }
+
+    /** What `wg show` prints a key with: the private key, the preshared keys, or a dump of both. */
+    private val WG_SECRETS = setOf("private-key", "preshared-keys", "dump")
+
+    /**
+     * `wg showconf`, or `wg show` asked for a private or preshared key. They only read, but
+     * a hold asks before a secret goes on screen.
+     */
+    private fun wgPrintsKey(args: List<String>) =
+        args.firstOrNull() == "showconf" || (args.firstOrNull() == "show" && args.any { it in WG_SECRETS })
+
+    /**
+     * iwinfo's reports on a device (`iwinfo wlan0 info`). iwinfo picks a command by its first
+     * letter, so only these words exactly: `s` or `sc` would scan like `scan`.
+     */
+    private val IWINFO_READS = setOf("info", "assoclist", "txpowerlist", "freqlist", "countrylist", "htmodelist")
 
     /** The command `watch` runs (through `sh -c`, so it is parsed again), or null. */
     private fun watched(args: List<String>): String? {
@@ -479,6 +584,9 @@ object SnippetSafety {
 
     /** `nft list …` and `nft monitor` read; `-f`, add, delete, flush… ask. */
     private fun nftReads(args: List<String>): Boolean {
+        // nft reads all its arguments as one script, where `;` ends a command (`list ruleset
+        // \; flush ruleset` flushes too) and braces hold a block of them.
+        if (args.any { arg -> arg.any { it in ";{}" } }) return false
         val i = args.indexOfFirst { !it.startsWith("-") }
         if (i < 0 || args.take(i).any { it !in NFT_FLAGS }) return false
         return args[i] in setOf("list", "monitor", "describe")
