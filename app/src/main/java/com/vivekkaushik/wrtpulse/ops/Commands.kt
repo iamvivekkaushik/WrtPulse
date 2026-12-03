@@ -2374,12 +2374,12 @@ object Commands {
 
     /**
      * The WireGuard part of uci network: every section's type line, and only the options the page
-     * shows. An allow-list, not a filter on two names: `private_key` and `preshared_key` are not
+     * reads. An allow-list, not a filter on two names: `private_key` and `preshared_key` are not
      * on it, and neither is anything else that might hold a secret.
      */
     const val WG_UCI =
         "uci -q show network | grep -E '^network\\.[^.=]+=|" +
-            "^network\\.[^.=]+\\.(proto|addresses|listen_port|description|public_key|allowed_ips|endpoint_host|endpoint_port|disabled)=' || true"
+            "^network\\.[^.=]+\\.(proto|addresses|listen_port|description|public_key|allowed_ips|endpoint_host|endpoint_port|disabled|auto)=' || true"
 
     /**
      * The page's one read. The router's clock comes first, since every handshake age is measured

@@ -30,7 +30,15 @@ data class WgDumpPeer(
 data class WgDump(val interfaces: List<WgDumpInterface>, val peers: List<WgDumpPeer>)
 
 /** A `proto 'wireguard'` interface as uci network holds it. */
-data class WgUciInterface(val name: String, val addresses: List<String>, val listenPort: Int?)
+data class WgUciInterface(
+    val name: String,
+    val addresses: List<String>,
+    val listenPort: Int?,
+    /** `option disabled '1'`: netifd leaves the section out, so ifup and ifdown can't reach it. */
+    val disabled: Boolean = false,
+    /** False for `option auto '0'`: netifd doesn't bring it up at boot, but ifup still does. */
+    val autostart: Boolean = true,
+)
 
 /** One `wireguard_<iface>` section. */
 data class WgUciPeer(
@@ -77,6 +85,10 @@ data class WgInterface(
     /** uci network has it, so netifd can bring it up and down. */
     val inUci: Boolean,
     val peers: List<WgPeer>,
+    /** uci has it with `disabled '1'`: netifd leaves it alone, so the page offers no button. */
+    val disabled: Boolean = false,
+    /** False for `auto '0'`: down until someone starts it, so down isn't worth a warning. */
+    val autostart: Boolean = true,
 )
 
 /** One read of [Commands.WG_STATE]. */
@@ -133,7 +145,10 @@ object WireGuard {
      */
     const val FRESH_S = 180L
 
-    /** A day: older handshakes are dimmed, and the hub card's "seen" counts within it. */
+    /**
+     * A day: a handshake this old or older is dimmed on the page and isn't counted by the hub
+     * card's "seen in 24 h". Both use the one boundary, so the two never disagree about a peer.
+     */
     const val DAY_S = 86_400L
 
     /**
@@ -185,6 +200,8 @@ object WireGuard {
                 up = running != null,
                 inUci = conf != null,
                 peers = peers,
+                disabled = conf?.disabled == true,
+                autostart = conf?.autostart != false,
             )
         }
     }
@@ -220,11 +237,11 @@ object WireGuard {
         return age(h, routerNow)?.let { ageLabel(it) } ?: "—"
     }
 
-    /** Peers that have handshaken within a day of the read, by the router's clock. */
+    /** Peers that have handshaken within a day of the read, by the router's clock: those [look] doesn't dim. */
     fun seenInADay(peers: List<WgPeer>, routerNow: Long): Int = peers.count { p ->
         val h = p.latestHandshake ?: return@count false
         val a = age(h, routerNow) ?: return@count false
-        a <= DAY_S
+        a < DAY_S
     }
 
     // ---- what the hub card says ----
@@ -256,9 +273,13 @@ object WireGuard {
         return parts.joinToString(" · ")
     }
 
-    /** Amber on the hub: an interface uci has is down, or there is config and no wg to run it. */
+    /**
+     * Amber on the hub: an interface uci has is down, or there is config and no wg to run it. One
+     * that is down on purpose isn't counted: disabled in uci, or `auto '0'` and left to be started.
+     */
     fun hubWarns(state: WgState): Boolean =
-        state.interfaces.any { it.inUci && !it.up } || (!state.wgInstalled && state.interfaces.isNotEmpty())
+        state.interfaces.any { it.inUci && !it.up && !it.disabled && it.autostart } ||
+            (!state.wgInstalled && state.interfaces.isNotEmpty())
 
     /** `hG7fQ2xkV1pR…Kq4TzAM=`: enough of a key to tell two apart. */
     fun shortKey(key: String, head: Int = 8, tail: Int = 5): String =

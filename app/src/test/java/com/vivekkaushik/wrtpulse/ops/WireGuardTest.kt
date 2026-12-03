@@ -153,6 +153,24 @@ class WireGuardTest {
     }
 
     @Test
+    fun `the uci read carries an interface's disabled and auto, and still no key`() {
+        val uci = """
+            network.wg2=interface
+            network.wg2.proto='wireguard'
+            network.wg2.private_key='${WgKeys.PRIV1}'
+            network.wg2.disabled='1'
+            network.wg2.auto='0'
+        """.trimIndent()
+        listOf("grep", "$BUSYBOX grep").forEach { grep ->
+            if (grep.startsWith(BUSYBOX) && !File(BUSYBOX).canExecute()) return@forEach
+            val out = runShell(uciScript(grep, uci)).lines()
+            assertNoSecret(out.joinToString("\n"))
+            assertTrue(grep, out.contains("network.wg2.disabled='1'"))
+            assertTrue(grep, out.contains("network.wg2.auto='0'"))
+        }
+    }
+
+    @Test
     fun `the uci read keeps the keys out under busybox grep too`() {
         assumeTrue("needs busybox", File(BUSYBOX).canExecute())
         val out = runShell(uciScript("$BUSYBOX grep"), shell = listOf(BUSYBOX, "sh", "-c"))
@@ -324,6 +342,75 @@ class WireGuardTest {
     }
 
     @Test
+    fun `an interface uci names in a way no command line takes is left out, so no card builds one`() {
+        val long = "w".repeat(65)
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.@interface[2]=interface
+                network.@interface[2].proto='wireguard'
+                network.$long=interface
+                network.$long.proto='wireguard'
+                network.wg0=interface
+                network.wg0.proto='wireguard'
+                """.trimIndent()
+            )
+        )
+        assertEquals(listOf("wg0"), uci.interfaces.map { it.name })
+        // The card builds ifup and ifdown for every interface uci has, while it composes.
+        WireGuard.merge(uci, WgDump(emptyList(), emptyList())).filter { it.inUci }.forEach {
+            Commands.wgUp(it.name)
+            Commands.wgDown(it.name)
+        }
+    }
+
+    @Test
+    fun `an interface off on purpose, disabled only for '1' as netifd reads it, or auto '0' and left to be started`() {
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.wg1=interface
+                network.wg1.proto='wireguard'
+                network.wg1.disabled='1'
+                network.wg2=interface
+                network.wg2.proto='wireguard'
+                network.wg2.auto='0'
+                network.wg3=interface
+                network.wg3.proto='wireguard'
+                network.wg3.disabled='yes'
+                network.wg3.auto='off'
+                """.trimIndent()
+            )
+        )
+        assertEquals(listOf(true to true, false to false, false to true), uci.interfaces.map { it.disabled to it.autostart })
+        val merged = WireGuard.merge(uci, WgDump(emptyList(), emptyList()))
+        assertEquals(listOf(true, false, false), merged.map { it.disabled })
+        assertEquals(listOf(true, false, true), merged.map { it.autostart })
+        // Down on purpose, wg1 and wg2 leave the hub calm; wg3, which netifd would run, doesn't.
+        val state = WgState(WG_NOW, "/usr/bin/wg", null, null, merged)
+        assertFalse(WireGuard.hubWarns(state.copy(interfaces = merged.take(2))))
+        assertTrue(WireGuard.hubWarns(state))
+        assertEquals("0 of 3 up · no peers", WireGuard.hubSummary(state))
+    }
+
+    @Test
+    fun `an apostrophe uci escapes in a peer's name or endpoint host comes back as itself`() {
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.@wireguard_wg0[0]=wireguard_wg0
+                network.@wireguard_wg0[0].description='lab'\''s tablet'
+                network.@wireguard_wg0[0].public_key='${WgKeys.PUB_PIXEL}'
+                network.@wireguard_wg0[0].endpoint_host='odd'\''host'
+                """.trimIndent()
+            )
+        )
+        val peer = uci.peers.single()
+        assertEquals("lab's tablet", peer.description)
+        assertEquals("odd'host:51820", peer.endpoint)
+    }
+
+    @Test
     fun `ifstatus says up, down with netifd's errors, pending, or doesn't know the interface`() {
         assertEquals(
             WgIfStatus(up = true, pending = false, uptimeS = 3, errors = emptyList()),
@@ -433,12 +520,15 @@ class WireGuardTest {
     }
 
     @Test
-    fun `a day is counted to the second`() {
+    fun `a day is counted to the second, on the boundary the page dims at`() {
         fun summary(vararg handshakes: Long) = WireGuard.hubSummary(
             WgState(WG_NOW, "/usr/bin/wg", null, null, listOf(iface("wg0", up = true, peers = handshakes.map { peer(handshake = it) })))
         )
-        assertEquals("wg0 up · 1 of 1 peer seen in 24 h", summary(WG_NOW - 86_400))
-        assertEquals("wg0 up · 0 of 1 peer seen in 24 h", summary(WG_NOW - 86_401))
+        assertEquals("wg0 up · 1 of 1 peer seen in 24 h", summary(WG_NOW - 86_399))
+        assertEquals("wg0 up · 0 of 1 peer seen in 24 h", summary(WG_NOW - 86_400))
+        // The page dims that same peer, a day old: the hub doesn't count what the page dims.
+        assertEquals(HandshakeLook.OLD, WireGuard.look(peer(handshake = WG_NOW - 86_400), WG_NOW))
+        assertEquals("1 d ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 86_400), WG_NOW))
         assertEquals("wg0 up · 2 of 2 peers seen in 24 h", summary(WG_NOW - 1, WG_NOW - 2))
         assertEquals("wg0 up · no peers", summary())
     }
@@ -650,8 +740,8 @@ class WireGuardTest {
         return script
     }
 
-    private fun uciScript(grep: String): String {
-        val file = tmp.newFile().apply { writeText(WG_RAW_UCI + "\n") }
+    private fun uciScript(grep: String, uci: String = WG_RAW_UCI): String {
+        val file = tmp.newFile().apply { writeText(uci + "\n") }
         val script = Commands.WG_UCI.replace("uci -q show network", "cat '${file.path}'").replace("| grep -E", "| $grep -E")
         assertFalse(script.contains("uci "))
         return script
