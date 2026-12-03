@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.SystemBarStyle
@@ -542,7 +543,7 @@ private fun WrtPulseApp() {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                         }
-                        prefs.edit().remove(RecentTargets.key(e.sshTarget.pinScope)).apply()
+                        prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
                 )
                 Dest.HostKey -> {
