@@ -3286,12 +3286,19 @@ object Parsers {
                 fun opt(name: String) = uci["firewall.$section.$name"]
                 val srcMac = opt("src_mac")?.trim()?.lowercase()
                 if (srcMac != null && srcMac != mac) return@mapNotNull null
-                val days = uciList(opt("weekdays").orEmpty())
-                    .flatMap { it.split(' ', '\t') }
+                // fw4's parse_weekdays: a leading `!` means every day but those named, which
+                // rule.uc renders as `meta day !=`.
+                val weekdays = uciList(opt("weekdays").orEmpty()).joinToString(" ").trim()
+                val negated = weekdays.startsWith("!")
+                val named = weekdays.removePrefix("!")
+                    .split(' ', '\t')
                     .mapNotNull { Schedules.day(it) }
                     .toSet()
+                val days = when {
+                    negated -> Schedules.DAYS.toSet() - named
                     // No weekdays is every day to fw4.
-                    .ifEmpty { Schedules.DAYS.toSet() }
+                    else -> named.ifEmpty { Schedules.DAYS.toSet() }
+                }
                 Triple(
                     mac,
                     opt("name").orEmpty(),
@@ -3333,21 +3340,23 @@ object Parsers {
 
     private val LIVE_SCHED = Regex("""comment "!fw4: (wrtpulse-sched-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})-(\d{1,3})([ab]))(?: [^"]*)?"""")
     private val LIVE_HOUR = Regex("""meta hour "(\d{1,2}:\d{2}(?::\d{2})?)"-"(\d{1,2}:\d{2}(?::\d{2})?)"""")
-    private val LIVE_DAY = Regex("""meta day (?:!= )?(\{[^}]*\}|"[A-Za-z]+")""")
+    private val LIVE_DAY = Regex("""meta day (!= )?(\{[^}]*\}|"[A-Za-z]+")""")
     private val LIVE_SADDR = Regex("""ether saddr ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b""")
 
     /**
      * `nft list table inet fw4` lines → the schedule rules loaded, by token. nft prints an hour
      * without its seconds when they are 0 (`"21:00"-"23:59:59"`), in the zone it lists in, and a
-     * day set in its own order (`{ "Sunday", "Saturday" }`), so both are read as values. The
-     * hours and days are read from ahead of the comment, which holds the label.
+     * day set in its own order (`{ "Sunday", "Saturday" }`), so both are read as values. A
+     * negated day match (`meta day != …`) is read as the days it leaves. The hours and days are
+     * read from ahead of the comment, which holds the label.
      */
     fun liveSchedules(text: String): Map<String, LiveSchedRule> = text.lineSequence().mapNotNull { line ->
         val t = LIVE_SCHED.find(line) ?: return@mapNotNull null
         val body = line.substring(0, t.range.first)
         val hour = LIVE_HOUR.find(body)
-        val days = LIVE_DAY.find(body)?.groupValues?.get(1)?.let { set ->
-            Regex("\"([A-Za-z]+)\"").findAll(set).mapNotNull { Schedules.day(it.groupValues[1]) }.toSet()
+        val days = LIVE_DAY.find(body)?.let { m ->
+            val named = Regex("\"([A-Za-z]+)\"").findAll(m.groupValues[2]).mapNotNull { Schedules.day(it.groupValues[1]) }.toSet()
+            if (m.groupValues[1].isNotEmpty()) Schedules.DAYS.toSet() - named else named
         }
         LiveSchedRule(
             token = t.groupValues[1],

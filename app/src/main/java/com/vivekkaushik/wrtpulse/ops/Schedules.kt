@@ -18,6 +18,12 @@ import java.util.Locale
 //   (`range !=`), so a range keeps its local meaning in any zone. A one-sided compare does not:
 //   loaded in +05:30, `>= 21:00` became `>= 15:30` UTC, which also holds until 05:29 the next
 //   morning, and `<= 07:00` only from 05:30. So every rule here sets both ends.
+//   The inverse leaves out the range's own two end seconds. Between the halves of a window
+//   past midnight that is a one-second seam: east of UTC at 00:00:00, where a morning half
+//   starts that crosses UTC midnight once converted, and west of UTC at 23:59:59, where such
+//   an evening half ends (in New York in winter, `"17:00:00"-"23:59:59"` loads as
+//   `range != 04:59:59 22:00:00`). A connection opened in that second is let through, and
+//   stays. Left open: one second each.
 // - The kernel reads `meta day` in sys_tz, which /etc/init.d/system sets from the router's zone
 //   (`hwclock -u --systz`): the weekday is the router's local day, the day the packet arrives.
 //   A window past midnight is therefore two rules — its evening on its own days, to 23:59:59,
@@ -188,11 +194,15 @@ object Schedules {
 
     private fun minutes(hhmm: String): Int? = Parsers.clockMinutes(hhmm)
 
-    /** `HH:MM[:SS]` → seconds of the day. */
+    /**
+     * A time → seconds of the day, read as fw4's `parse_time` reads `start_time` and `stop_time`:
+     * an hour alone or with one- or two-digit minutes and seconds, so `21` is 21:00 and `7:5`
+     * is 07:05. Null for anything fw4 would refuse.
+     */
     fun seconds(text: String): Int? {
-        val m = Regex("""^(\d{1,2}):(\d{2})(?::(\d{2}))?$""").matchEntire(text.trim()) ?: return null
+        val m = Regex("""^([0-9]{1,2})(?::([0-9]{1,2})(?::([0-9]{1,2}))?)?$""").matchEntire(text.trim()) ?: return null
         val h = m.groupValues[1].toInt()
-        val min = m.groupValues[2].toInt()
+        val min = m.groupValues[2].ifEmpty { "0" }.toInt()
         val s = m.groupValues[3].ifEmpty { "0" }.toInt()
         return if (h in 0..23 && min in 0..59 && s in 0..59) h * 3600 + min * 60 + s else null
     }
@@ -449,15 +459,25 @@ object Schedules {
      * MAC, both ends of its hours and its days, since a rule loaded without its time matches would
      * cut the device off at all hours — and no rule of a window that is off or gone. Sentences for
      * the screen; empty when everything is where it was put.
+     *
+     * Only the windows that differ from [before] (what uci held for the client ahead of the
+     * batch) are checked: those are the ones the batch writes, switches or removes. One it leaves
+     * alone may have been shaped elsewhere — half switched off or renamed in Firewall › Rules,
+     * one rule over midnight — which fw4 loads as written but not as this app writes it.
      */
     fun verify(
         expected: Map<String, List<SchedWindow>>,
         read: Map<String, ClientSchedule>,
         live: Map<String, LiveSchedRule>,
         name: (String) -> String = { it },
+        before: Map<String, List<SchedWindow>> = emptyMap(),
     ): List<String> = buildList {
-        expected.forEach { (mac, windows) ->
+        expected.forEach { (mac, all) ->
             val who = name(mac)
+            val was = before[mac].orEmpty().associateBy { it.n }
+            val wanted = all.associateBy { it.n }
+            val changed = (was.keys + wanted.keys).filterTo(mutableSetOf()) { was[it] != wanted[it] }
+            val windows = all.filter { it.n in changed }
             val saved = read[mac]?.windows.orEmpty().associateBy { it.n }
             windows.forEach { w ->
                 val s = saved[w.n]
@@ -466,11 +486,11 @@ object Schedules {
                     s != w -> add("$who · ${w.label.ifEmpty { "window ${w.n}" }}: uci holds ${summary(s)}${if (s.enabled) "" else " (off)"}, not ${summary(w)}${if (w.enabled) "" else " (off)"}.")
                 }
             }
-            saved.values.filter { s -> windows.none { it.n == s.n } }.forEach { s ->
+            saved.values.filter { s -> s.n in changed && s.n !in wanted }.forEach { s ->
                 add("$who · ${s.label.ifEmpty { "window ${s.n}" }}: uci still holds it.")
             }
             // Every token checked below: a rule of this client's in the live ruleset that is none
-            // of them belongs to a window Apply took away.
+            // of them, from a window the batch changed, belongs to a window Apply took away.
             val checked = mutableSetOf<String>()
             windows.forEach { w ->
                 val title = "$who · ${w.label.ifEmpty { "window ${w.n}" }}"
@@ -492,23 +512,31 @@ object Schedules {
                     }
                 }
             }
-            live.values.filter { it.mac == mac && it.token !in checked }.forEach { l ->
+            live.values.filter { it.mac == mac && it.token !in checked && windowOf(it.token) in changed }.forEach { l ->
                 add("$who: fw4 still has ${l.token} loaded.")
             }
         }
     }
 
-    /** What the editor says after an Apply that read back clean. */
+    /** The window a rule's token names: `wrtpulse-sched-<mac>-12b` → 12, or 0 for none. */
+    private fun windowOf(token: String): Int = token.substringAfterLast('-').dropLast(1).toIntOrNull() ?: 0
+
+    /**
+     * What the editor says after an Apply that read back clean, from what uci now holds for each
+     * client the batch wrote ([held]; null for none). A window counts as loaded while any of its
+     * rules is on, so one with a half switched off in Firewall › Rules is still named.
+     */
     fun appliedLines(
-        expected: Map<String, List<SchedWindow>>,
+        held: Map<String, ClientSchedule?>,
         dropped: List<String>,
         name: (String) -> String = { it },
     ): List<String> = buildList {
-        expected.entries.sortedBy { it.key }.forEach { (mac, windows) ->
+        held.entries.sortedBy { it.key }.forEach { (mac, schedule) ->
             val who = name(mac)
-            val on = windows.filter { it.enabled }
-            val off = windows.filterNot { it.enabled }
-            val loaded = on.sumOf { rules(mac, it).size }
+            val windows = schedule?.windows.orEmpty()
+            val loaded = schedule?.rules.orEmpty().count { it.enabled }
+            val on = windows.filter { w -> schedule?.rules.orEmpty().any { it.n == w.n && it.enabled } }
+            val off = windows - on.toSet()
             add(
                 when {
                     windows.isEmpty() -> "Applied. $who has no windows now, and fw4 holds none of its rules."

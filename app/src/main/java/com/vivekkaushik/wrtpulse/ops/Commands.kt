@@ -1049,11 +1049,14 @@ object Commands {
      * Puts the firewall back as it was before the last apply, now rather than when the watcher
      * wakes: the re-read found the router doing something other than what was applied. The
      * watcher is disarmed first, so it does not restore and reload a second time, and nothing is
-     * written to `last`: the app says why itself.
+     * written to `last`: the app says why itself. `rolled-back` is printed only once the copy is
+     * back and loaded. If either fails, the watcher is armed again, to try the copy itself when
+     * it wakes, and the script exits non-zero with cp's words on stderr.
      */
     const val FIREWALL_ROLLBACK_NOW =
-        "touch $FIREWALL_ROLLBACK_DIR/confirm; cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall && " +
-            "$FIREWALL_RELOAD >/dev/null 2>&1; echo rolled-back"
+        "touch $FIREWALL_ROLLBACK_DIR/confirm; " +
+            "if cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall && $FIREWALL_RELOAD >/dev/null 2>&1; then echo rolled-back; " +
+            "else rm -f $FIREWALL_ROLLBACK_DIR/confirm; echo 'could not put the old firewall back' >&2; exit 1; fi"
 
     /**
      * After a schedule Apply: the router's clock (whether a window is in effect as it lands) and

@@ -86,10 +86,22 @@ class ScheduleCommandsTest {
 
     @Test
     fun `a batch without bedtime rules is applied as before, with no dry run`() {
-        val script = Commands.firewallApply(ops, seconds = 15)
+        val forward = listOf("set firewall.@redirect[0].enabled='0'")
+        val script = Commands.firewallApply(forward, seconds = 15)
         assertFalse(script.contains(Commands.FW4_CHECK))
         assertTrue(script.indexOf("cp /etc/config/firewall") < script.indexOf("uci batch"))
-        assertEquals(script, Commands.firewallApply(ops, seconds = 15, check = false))
+        // Byte for byte what Commands.firewallApply wrote on the commit below this one.
+        assertEquals(
+            "mkdir -p /tmp/wrtpulse-fw && cp /etc/config/firewall /tmp/wrtpulse-fw/firewall && " +
+                "rm -f /tmp/wrtpulse-fw/confirm && (sleep 15; [ -f /tmp/wrtpulse-fw/confirm ] && exit 0; " +
+                "cp /tmp/wrtpulse-fw/firewall /etc/config/firewall; /etc/init.d/firewall reload; " +
+                "echo rolled-back > /tmp/wrtpulse-fw/last) >/dev/null 2>&1 &\n" +
+                "uci batch <<'WRTPULSE_EOF'\n" +
+                "set firewall.@redirect[0].enabled='0'\n" +
+                "WRTPULSE_EOF\n" +
+                "uci commit firewall && /etc/init.d/firewall reload; echo applied",
+            script,
+        )
     }
 
     @Test
@@ -180,6 +192,29 @@ class ScheduleCommandsTest {
             assertTrue(File(rollDir, "confirm").exists())
             assertFalse(File(rollDir, "last").exists())
             assertEquals(listOf("reload"), log.readLines())
+        }
+    }
+
+    @Test
+    fun `rolling back now that cannot put the copy back says so, and leaves the watcher armed`() {
+        listOf(false, true).forEach { busybox ->
+            val dir = tmp.newFolder()
+            val log = File(dir, "log")
+            // No copy to put back: it was never written, or the overlay is full.
+            val rollDir = File(dir, "roll").apply { mkdirs() }
+            val config = File(dir, "firewall").apply { writeText("new") }
+            val init = exe(File(dir, "firewall.init"), "echo \"\$1\" >> '${log.path}'")
+            val script = Commands.FIREWALL_ROLLBACK_NOW
+                .replace(Commands.FIREWALL_ROLLBACK_DIR, rollDir.path)
+                .replace("/etc/config/firewall", config.path)
+                .replace("/etc/init.d/firewall", init.path)
+            assertNoRouterPaths(script)
+            val r = runShell(script, dir, shell(busybox))
+            assertFalse(r.out, r.out.contains("rolled-back"))
+            assertTrue(r.exit != 0)
+            assertEquals("new", config.readText())
+            assertFalse(File(rollDir, "confirm").exists())
+            assertFalse(log.exists())
         }
     }
 

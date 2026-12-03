@@ -318,6 +318,55 @@ class SchedulesTest {
     }
 
     @Test
+    fun `negated weekdays read as the days they leave, in uci and in the live ruleset`() {
+        val show = """
+            firewall.wrtpulse_sched_aa5c1e88042b_1a=rule
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.src_mac='aa:5c:1e:88:04:2b'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.weekdays='! Sat Sun'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.start_time='16:00'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.stop_time='18:00'
+            firewall.wrtpulse_sched_aa5c1e88042b_2a=rule
+            firewall.wrtpulse_sched_aa5c1e88042b_2a.src_mac='aa:5c:1e:88:04:2b'
+            firewall.wrtpulse_sched_aa5c1e88042b_2a.weekdays='!Mon'
+            firewall.wrtpulse_sched_aa5c1e88042b_2a.start_time='12:00'
+            firewall.wrtpulse_sched_aa5c1e88042b_2a.stop_time='13:00'
+        """.trimIndent()
+        val w = Parsers.schedules(Parsers.uciShow(show)).getValue(mac).windows
+        assertEquals(weekdays, w[0].days)
+        assertEquals(setOf("Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), w[1].days)
+        // As nft 1.1.6 lists those two rules.
+        val live = Parsers.liveSchedules(
+            """
+            ether saddr aa:5c:1e:88:04:2b meta hour "16:00"-"18:00" meta day != { "Sunday", "Saturday" } counter packets 0 bytes 0 comment "!fw4: wrtpulse-sched-aa:5c:1e:88:04:2b-1a"
+            ether saddr aa:5c:1e:88:04:2b meta hour "12:00"-"13:00" meta day != "Monday" counter packets 0 bytes 0 comment "!fw4: wrtpulse-sched-aa:5c:1e:88:04:2b-2a"
+            """.trimIndent()
+        )
+        assertEquals(weekdays, live.getValue("wrtpulse-sched-$mac-1a").days)
+        assertEquals(setOf("Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), live.getValue("wrtpulse-sched-$mac-2a").days)
+    }
+
+    @Test
+    fun `times fw4 takes with an hour alone or one-digit minutes read as fw4 reads them`() {
+        assertEquals(21 * 3600, Schedules.seconds("21"))
+        assertEquals(7 * 3600 + 5 * 60, Schedules.seconds("7:5"))
+        assertEquals(7 * 3600 + 5 * 60 + 9, Schedules.seconds("07:5:9"))
+        listOf("24", "123", "7:", "7:60", ":30", "").forEach { assertNull(it, Schedules.seconds(it)) }
+        val show = """
+            firewall.wrtpulse_sched_aa5c1e88042b_1a=rule
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.src_mac='aa:5c:1e:88:04:2b'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.weekdays='Mon Tue Wed Thu Fri'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.start_time='21'
+            firewall.wrtpulse_sched_aa5c1e88042b_1a.stop_time='7:5'
+        """.trimIndent()
+        val s = Parsers.schedules(Parsers.uciShow(show)).getValue(mac)
+        assertEquals(SchedWindow(1, "", weekdays, "21:00", "07:05"), s.windows.single())
+        // The router blocks from 21:00, so the list shows the device in its bedtime.
+        val monday = Schedules.state(s.windows, s.rules, at("2026-12-07T21:30:00"))
+        assertTrue(monday.active)
+        assertEquals(at("2026-12-08T07:05:00"), monday.until)
+    }
+
+    @Test
     fun `fw4 sees every schedule rule as matching on time, so a zone change reloads the firewall`() {
         val show = uciShowOf(mac, listOf(schoolNights, weekend))
         val timed = FirewallTime.timedRules(show)
@@ -466,7 +515,10 @@ class SchedulesTest {
         // Weekend deleted, but its rules are still in the ruleset (no reload), and uci still has it.
         val gone = listOf(schoolNights)
         val readBoth = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend))))
-        val problems = Schedules.verify(mapOf(mac to gone), readBoth, Parsers.liveSchedules(LIVE))
+        val problems = Schedules.verify(
+            mapOf(mac to gone), readBoth, Parsers.liveSchedules(LIVE),
+            before = mapOf(mac to listOf(schoolNights, weekend)),
+        )
         assertEquals(
             listOf(
                 "$mac · Weekend: uci still holds it.",
@@ -482,8 +534,34 @@ class SchedulesTest {
     }
 
     @Test
+    fun `the read-back holds only the windows the batch changes`() {
+        // School nights lost its morning rule elsewhere; the batch adds Weekend and leaves it alone.
+        val read = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend))))
+        val live = Parsers.liveSchedules(LIVE.lines().filterNot { it.contains("-1b ") }.joinToString("\n"))
+        val staged = mapOf(mac to listOf(schoolNights, weekend))
+        assertEquals(emptyList<String>(), Schedules.verify(staged, read, live, before = mapOf(mac to listOf(schoolNights))))
+        // Had the batch written School nights, its missing morning is a failure.
+        assertEquals(
+            listOf("$mac · School nights (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$mac-1b)."),
+            Schedules.verify(staged, read, live, before = mapOf(mac to listOf(schoolNights.copy(from = "20:30"), weekend))),
+        )
+        // A morning left without its evening reads as a window of its own, loaded as `-1b`: left
+        // alone by the batch, neither the `-1a` it would be written as nor its `-1b` is reported.
+        val morningOnly = uciShowOf(mac, listOf(schoolNights, weekend)).lines().filterNot { it.contains("_1a") }.joinToString("\n")
+        val readMorning = Parsers.schedules(Parsers.uciShow(morningOnly))
+        val morning = readMorning.getValue(mac).windows.first()
+        assertEquals(SchedWindow(1, "School nights", weekdays, "00:00", "07:00"), morning)
+        val liveMorning = Parsers.liveSchedules(LIVE.lines().filterNot { it.contains("-1a ") }.joinToString("\n"))
+        assertEquals(
+            emptyList<String>(),
+            Schedules.verify(mapOf(mac to listOf(morning, weekend)), readMorning, liveMorning, before = mapOf(mac to listOf(morning))),
+        )
+    }
+
+    @Test
     fun `the applied lines name what is loaded, what is off, and a dropped device`() {
-        val lines = Schedules.appliedLines(mapOf(mac to listOf(schoolNights, weekend.copy(enabled = false))), listOf(mac)) { "kids-tablet" }
+        val held = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend.copy(enabled = false)))))
+        val lines = Schedules.appliedLines(held, listOf(mac)) { "kids-tablet" }
         assertEquals(
             listOf(
                 "Applied, and read back: fw4 has loaded 2 rules for kids-tablet (School nights).",
@@ -494,7 +572,13 @@ class SchedulesTest {
         )
         assertEquals(
             listOf("Applied. kids-tablet has no windows now, and fw4 holds none of its rules."),
-            Schedules.appliedLines(mapOf(mac to emptyList()), emptyList()) { "kids-tablet" },
+            Schedules.appliedLines(mapOf(mac to null), emptyList()) { "kids-tablet" },
+        )
+        // Its evening switched off in Firewall › Rules: School nights still loads, by its morning.
+        val half = uciShowOf(mac, listOf(schoolNights)).replace("_1a.enabled='1'", "_1a.enabled='0'")
+        assertEquals(
+            listOf("Applied, and read back: fw4 has loaded 1 rule for kids-tablet (School nights)."),
+            Schedules.appliedLines(Parsers.schedules(Parsers.uciShow(half)), emptyList()) { "kids-tablet" },
         )
     }
 
