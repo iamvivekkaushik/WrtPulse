@@ -657,22 +657,12 @@ class WifiStore(private val session: RouterSession) : Refreshable {
      * A saved AP as the share sheet shows it, or null for anything that is not one (a client,
      * the mesh backhaul, a draft). The code is for what the router runs now, not for staged
      * edits. One SSID on several radios is several sections with the same name and password,
-     * and one code joins any of them, so the bands and on-air state cover all of those.
+     * and one code joins any of them, so the sheet covers all of those copies.
      */
     fun share(section: String): WifiShare? {
         val net = networks.firstOrNull { it.section == section && it.mode == "ap" } ?: return null
-        val same = networks.filter {
-            it.mode == "ap" && it.ssid == net.ssid && it.encryption == net.encryption &&
-                it.key == net.key && it.hidden == net.hidden
-        }
-        val savedRadioOn = { device: String -> radios.firstOrNull { it.section == device }?.disabled != true }
-        return WifiShare(
-            ssid = net.ssid,
-            plan = WifiQr.plan(net),
-            onAir = same.any { !it.disabled && savedRadioOn(it.device) },
-            bands = same.mapNotNull { ap -> radios.firstOrNull { it.section == ap.device }?.band }.distinct(),
-            pendingChanges = same.any { changedIn(it.section) || it.section in deletions },
-        )
+        val copies = WifiQr.copies(net, networks)
+        return WifiShare.of(net, copies, radios, pendingChanges = copies.any { changedIn(it.section) || it.section in deletions })
     }
 
     /** True when [section] is a saved AP a phone camera could join from a code. */

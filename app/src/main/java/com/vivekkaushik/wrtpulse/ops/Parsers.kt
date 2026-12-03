@@ -3117,12 +3117,15 @@ object Parsers {
     /**
      * `uci show wireless` → flat key/value map, quotes stripped.
      * e.g. wireless.@wifi-iface[0].ssid='Casa'
+     *
+     * uci prints a `'` inside a value as `'\''` (close the quote, an escaped quote, open it
+     * again), so `ssid='Bob'\''s Net'` is the name `Bob's Net`; that escape is undone here.
      */
     fun uciShow(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
         val idx = line.indexOf('=')
         if (idx <= 0) return@mapNotNull null
         val key = line.substring(0, idx).trim()
-        val value = line.substring(idx + 1).trim().removeSurrounding("'")
+        val value = line.substring(idx + 1).trim().removeSurrounding("'").replace("'\\''", "'")
         key to value
     }.toMap()
 
@@ -3170,9 +3173,9 @@ object Parsers {
         val counts = PING_COUNTS.find(line) ?: return null
         val loss = PING_LOSS.find(line) ?: return null
         return PingSummary(
-            transmitted = counts.groupValues[1].toInt(),
-            received = counts.groupValues[2].toInt(),
-            lossPct = loss.groupValues[1].toInt(),
+            transmitted = counts.groupValues[1].toIntOrNull() ?: return null,
+            received = counts.groupValues[2].toIntOrNull() ?: return null,
+            lossPct = loss.groupValues[1].toIntOrNull() ?: return null,
         )
     }
 

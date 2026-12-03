@@ -110,15 +110,6 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
             return@Column
         }
         LiveRefresh(store, TIME_REFRESH_MS)
-        // Both clocks tick on screen between reads: the router's carried forward from its
-        // read on this phone's monotonic clock, this phone's from its own.
-        var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                elapsed = SystemClock.elapsedRealtime()
-                delay(250)
-            }
-        }
         PullToRefresh(Modifier.weight(1f), onRefresh = { if (!store.applying && !store.syncing) store.load() }) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -132,7 +123,11 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
                     )
                     return@Column
                 }
-                ClockCard(store, t, elapsed)
+                // A re-read that failed leaves the last one up: say so, rather than pass it off as now.
+                store.error?.let {
+                    Text("Couldn't re-read the router ($it). This is the last read that worked.", style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp))
+                }
+                TickingClockCard(store, t)
                 ZoneNote(store, t)
                 store.outcome?.let { OutcomeCard(it) }
                 SectionLabel("TIMEZONE", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
@@ -147,7 +142,7 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
                 pendingCount = store.pendingCount,
                 countLabel = store.pendingLabel,
                 saveLabel = "Review & Apply",
-                saveEnabled = !store.applying,
+                saveEnabled = !store.applying && !store.syncing,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
             )
@@ -169,13 +164,32 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
 // ---------------------------------------------------------------------------
 
 /**
+ * [ClockCard] with both clocks ticking between reads: the router's carried forward from its read
+ * on this phone's monotonic clock, this phone's from its own. The tick is read here, so only
+ * this card redraws four times a second, not the whole screen.
+ */
+@Composable
+private fun TickingClockCard(store: TimeStore, t: RouterTime) {
+    var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            elapsed = SystemClock.elapsedRealtime()
+            delay(250)
+        }
+    }
+    ClockCard(store, t, elapsed)
+}
+
+/**
  * The router's clock beside this phone's, and how far apart they are: the clocks themselves
  * (skew, whatever the zones), then local time (the zones). Internal so a screen that needs the
  * router's clock for its own sake — bedtime schedules — can show the same card.
  */
 @Composable
 internal fun ClockCard(store: TimeStore, t: RouterTime, elapsedMs: Long) {
-    val routerNow: LocalDateTime = t.clock.at(elapsedMs)
+    // `date` printed the whole second it was in; the middle of that second is the estimate, as
+    // the skew takes it, so the router's seconds turn over in step with this phone's.
+    val routerNow: LocalDateTime = t.clock.at(elapsedMs).plusNanos(500_000_000)
     val phone = store.phoneZoneId
     val phoneNow = ZonedDateTime.now(phone)
     Column(
@@ -254,7 +268,8 @@ private fun WellLine(dot: Color, text: String, color: Color) {
 private fun ZoneNote(store: TimeStore, t: RouterTime) {
     val mismatch = store.mismatch()
     if (mismatch == ZoneMismatch.NONE) return
-    val routerZone = t.zone.zonename ?: t.zone.effective
+    // What the clock follows: while a saved zone was never reloaded, that is not uci's name.
+    val routerZone = t.zone.followedName
     val text = when (mismatch) {
         ZoneMismatch.OFFSET ->
             "The router keeps local time in $routerZone, so schedules and log times run " +
@@ -470,6 +485,8 @@ private fun ZoneRow(zone: TzZone, selected: Boolean, current: Boolean, phone: Bo
 private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
     val n = t.ntp
     val changing = store.stagedNtpOn != null || store.stagedServers != null
+    // NTP is not changed while an apply or Sync now is out: Sync now's one-shot must stay the only ntpd.
+    val editable = !store.applying && !store.syncing
     var editing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     Column(
@@ -492,7 +509,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                 }
             }
             Box(Modifier.alpha(if (n.available) 1f else 0.45f)) {
-                WToggle(store.ntpOn, if (n.available && !store.applying) ({ store.setNtpOn(!store.ntpOn) }) else null)
+                WToggle(store.ntpOn, if (n.available && editable) ({ store.setNtpOn(!store.ntpOn) }) else null)
             }
         }
         if (editing || store.stagedServers != null) {
@@ -509,7 +526,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                         Text(host, style = mono(11f, 500), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (host !in n.servers) MonoTag("NEW", Wrt.Accent, size = 8.5f)
                         Box(
-                            Modifier.size(36.dp).clickable(enabled = !store.applying) { store.removeServer(host) },
+                            Modifier.size(36.dp).clickable(enabled = editable) { store.removeServer(host) },
                             contentAlignment = Alignment.Center,
                         ) { Icon(WrtIcons.Close, "remove $host", Modifier.size(10.dp), tint = Wrt.TextDim) }
                     }
@@ -518,7 +535,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                     Text("− $host · removed", style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(start = 2.dp))
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    DashedChip("Add server") { adding = true }
+                    DashedChip("Add server") { if (editable) adding = true }
                 }
                 if (n.runningPeers.any { it !in n.servers }) {
                     Text(
@@ -685,7 +702,8 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             }
         }
         store.problems().forEach { ProblemCard(it, top = 8.dp) }
-        store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+        // The apply's own error only: a background refresh that failed is the main screen's to show.
+        store.applyError?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
         store.outcome?.takeIf { !it.ok }?.let { o ->
             o.lines.forEach { ProblemCard(it, top = 8.dp) }
         }
@@ -695,7 +713,13 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             store.pendingCount == 1 -> "Apply 1 change"
             else -> "Apply ${store.pendingCount} changes"
         }
-        PrimaryButton(label, enabled = !store.applying && store.pendingCount > 0 && store.problems().isEmpty(), onClick = onApply)
+        // A staged zone waits for its dry run, so the pauses are carried with the router's own
+        // reading of the string rather than this phone's.
+        PrimaryButton(
+            label,
+            enabled = !store.applying && !store.syncing && !store.dryRunPending && store.pendingCount > 0 && store.problems().isEmpty(),
+            onClick = onApply,
+        )
         Box(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onDiscard),
             contentAlignment = Alignment.Center,
