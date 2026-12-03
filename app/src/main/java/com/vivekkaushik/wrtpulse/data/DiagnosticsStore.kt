@@ -108,6 +108,20 @@ class DiagnosticsStore(
     val preview: String?
         get() = (DiagTarget.check(target) as? TargetCheck.Ok)?.let { Commands.diagCommand(tool, it.target, device) }
 
+    /**
+     * The command the card shows: a run's own while it goes; otherwise what Run would start now,
+     * which is the last run's again until the target, tool or interface changes.
+     */
+    val shownCommand: String?
+        get() = if (running) command else preview
+
+    /**
+     * The phase the card reports: the last run's while the card shows that run's command, and
+     * IDLE once a changed target, tool or interface makes it another one.
+     */
+    val shownPhase: DiagPhase
+        get() = if (shownCommand == command) phase else DiagPhase.IDLE
+
     private var runId = 0
     private var job: Job? = null
     private var watchdog: Job? = null
@@ -197,8 +211,8 @@ class DiagnosticsStore(
                 if (runId == id) {
                     watchdog?.cancel()
                     if (phase == DiagPhase.RUNNING) {
-                        if (failure != null) error = failure
-                        phase = if (failure != null) DiagPhase.FAILED else DiagPhase.DONE
+                        error = failure ?: cutOff(t)
+                        phase = if (error != null) DiagPhase.FAILED else DiagPhase.DONE
                         endedAt = now()
                     }
                 }
@@ -258,6 +272,15 @@ class DiagnosticsStore(
             }
         }
     }
+
+    /**
+     * Why a run whose stream ended without an error did not get to finish, or null when it did.
+     * A stream ends just as quietly when the link drops as when its tool exits, so the session
+     * is asked. A ping that printed its summary was through, whatever the link did next.
+     */
+    private fun cutOff(t: DiagTool): String? =
+        if (session.isConnected || (t.isPing && stats.summary != null)) null
+        else "Connection lost before the run finished."
 
     /** The run as text, command first — what Copy and Share hand over. */
     fun transcript(): String = buildString {
