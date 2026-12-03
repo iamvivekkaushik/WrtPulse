@@ -1204,7 +1204,7 @@ private fun DeleteSnippetDialog(snippet: SnippetEntity, onDismiss: () -> Unit, o
                 modifier = Modifier.padding(top = 10.dp),
             )
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Delete", color = Wrt.Red, textColor = Wrt.OnRed, onClick = onDelete)
+            PrimaryButton("Delete", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onDelete)
             Spacer(Modifier.height(6.dp))
             GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
         }
