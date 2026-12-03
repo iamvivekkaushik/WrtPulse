@@ -9,7 +9,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.security.KeyPairGenerator
 import java.util.Base64
 
@@ -425,7 +427,13 @@ class KeyImportPlanTest {
 
 class KeyImportCommandTest {
 
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private val blob = "AAAAC3NzaC1lZDI1NTE5AAAAIHqW2xY4zL8mN0pQ6rS7tU9vW1xY3zA5bC7dE9fG1hI2"
+
+    /** A key that was on the router first, as a hand-written file may end: no newline after it. */
+    private val laptop = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDx7y8z9a0b1c2d3e4f5g6h7i8j9k0l1m2n3o4p user@laptop"
 
     /** Matched on the blob: the same key under another label is the same key. */
     @Test
@@ -434,10 +442,75 @@ class KeyImportCommandTest {
         assertEquals(
             "mkdir -p /etc/dropbear && touch /etc/dropbear/authorized_keys && " +
                 "(grep -qF '$blob' /etc/dropbear/authorized_keys || " +
-                "echo 'ssh-ed25519 $blob me@laptop' >> /etc/dropbear/authorized_keys) && " +
+                "{ [ -n \"\$(tail -c 1 /etc/dropbear/authorized_keys)\" ] && echo >> /etc/dropbear/authorized_keys; " +
+                "echo 'ssh-ed25519 $blob me@laptop' >> /etc/dropbear/authorized_keys; }) && " +
                 "chmod 600 /etc/dropbear/authorized_keys",
             cmd,
         )
+    }
+
+    /** The take-back matches the line the add wrote, whole: never a line that only shares its blob. */
+    @Test
+    fun `taking a key back matches the whole line the add wrote, quoted`() {
+        assertEquals(
+            "[ -f /etc/dropbear/authorized_keys ] || { echo missing; exit 1; }; " +
+                "grep -vxF 'ssh-ed25519 $blob me@laptop' /etc/dropbear/authorized_keys > /etc/dropbear/authorized_keys.tmp; " +
+                "rc=\$?; if [ \$rc -le 1 ]; then mv /etc/dropbear/authorized_keys.tmp /etc/dropbear/authorized_keys && " +
+                "chmod 600 /etc/dropbear/authorized_keys && echo removed; " +
+                "else rm -f /etc/dropbear/authorized_keys.tmp; echo \"grep failed: \$rc\"; exit 1; fi",
+            Commands.takeBackKey("ssh-ed25519", blob, "me@laptop"),
+        )
+        assertTrue(Commands.takeBackKey("ssh-ed25519", blob, "me';reboot")!!.contains("grep -vxF 'ssh-ed25519 $blob mereboot' "))
+        assertTrue(Commands.takeBackKey("ssh-ed25519", blob, "")!!.contains("grep -vxF 'ssh-ed25519 $blob' "))
+        assertNull(Commands.takeBackKey("ssh-dss", blob, ""))
+        assertNull(Commands.takeBackKey("ssh-ed25519", "AAAA';reboot;'", ""))
+        assertNull(Commands.takeBackKey("ssh-ed25519", "$blob\nssh-rsa AAAA", ""))
+    }
+
+    @Test
+    fun `taking a key back leaves every line but the one the add wrote`() {
+        val mine = "ssh-ed25519 $blob me@desk"
+        val back = Commands.takeBackKey("ssh-ed25519", blob, "me@desk")!!
+        // Each of these carries the blob, and none is the line the add wrote.
+        val kept = listOf("$laptop$mine", "#$mine", "command=\"/bin/true\" $mine", "ssh-ed25519 $blob", laptop)
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            sh.file.writeText((kept + mine).joinToString("\n", postfix = "\n"))
+            val ran = sh.run(back)
+            assertEquals("busybox=$busybox: ${ran.stderr}", 0, ran.exitCode)
+            assertEquals("busybox=$busybox", "removed", ran.stdout.trim())
+            assertEquals("busybox=$busybox", kept.joinToString("\n", postfix = "\n"), sh.file.readText())
+            // grep prints nothing when the line was the file's only one, and exits 1: still taken out.
+            sh.file.writeText("$mine\n")
+            assertEquals("busybox=$busybox", 0, sh.run(back).exitCode)
+            assertEquals("busybox=$busybox", "", sh.file.readText())
+        }
+    }
+
+    /**
+     * A file edited by hand may end without a newline. The key must not join that last line:
+     * the add would then look failed, and taking it back would take the key that was on the
+     * line too.
+     */
+    @Test
+    fun `the add puts the key on a line of its own, whatever the file ends with`() {
+        val add = Commands.authorizeKey("ssh-ed25519", blob, "me@desk")!!
+        val mine = "ssh-ed25519 $blob me@desk"
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            for ((before, after) in listOf(
+                laptop to "$laptop\n$mine\n",
+                "$laptop\n" to "$laptop\n$mine\n",
+                "" to "$mine\n",
+                null to "$mine\n",
+                "$laptop\n$mine\n" to "$laptop\n$mine\n",
+            )) {
+                if (before == null) sh.file.delete() else sh.file.writeText(before)
+                val ran = sh.run(add)
+                assertEquals("busybox=$busybox, from ${before?.length}: ${ran.stderr}", 0, ran.exitCode)
+                assertEquals("busybox=$busybox", after, sh.file.readText())
+            }
+        }
     }
 
     @Test

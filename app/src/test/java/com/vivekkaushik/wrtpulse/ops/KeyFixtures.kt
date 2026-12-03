@@ -9,8 +9,13 @@ import org.bouncycastle.crypto.macs.HMac
 import org.bouncycastle.crypto.params.Argon2Parameters
 import org.bouncycastle.crypto.params.KeyParameter
 import org.bouncycastle.jce.provider.BouncyCastleProvider
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.io.File
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyPairGenerator
@@ -22,6 +27,7 @@ import java.security.interfaces.RSAPrivateCrtKey
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.EncryptedPrivateKeyInfo
 import javax.crypto.SecretKeyFactory
@@ -223,5 +229,42 @@ internal object KeyFixtures {
             val der = key.encoded
             str(der.copyOfRange(der.size - 32, der.size))
         }
+    }
+}
+
+/**
+ * A real sh over a temp authorized_keys, for what only the file's bytes show, like a last line
+ * with no newline. The router's paths are swapped for the temp folder's, and checked gone. With
+ * [busybox], busybox's sh runs with its own applets first on PATH, as OpenWrt's does; without,
+ * this machine's sh. A test that needs a shell this machine lacks is skipped.
+ */
+internal class KeysShell(private val dir: File, busybox: Boolean) {
+    val file = File(dir, "authorized_keys")
+    private val sh: List<String>
+    private val path: String?
+
+    init {
+        assumeTrue("needs ${if (busybox) "busybox" else "a POSIX sh"}", File(if (busybox) BUSYBOX else "/bin/sh").canExecute())
+        sh = if (busybox) listOf(BUSYBOX, "sh", "-c") else listOf("/bin/sh", "-c")
+        path = if (!busybox) null else {
+            val bin = File(dir, "bin").apply { mkdirs() }
+            APPLETS.forEach { java.nio.file.Files.createSymbolicLink(File(bin, it).toPath(), File(BUSYBOX).toPath()) }
+            bin.path + File.pathSeparator + System.getenv("PATH")
+        }
+    }
+
+    fun run(command: String): ExecResult {
+        val script = command.replace(Commands.AUTHORIZED_KEYS, file.path).replace("/etc/dropbear", dir.path)
+        assertFalse(script, script.contains("/etc/"))
+        val proc = ProcessBuilder(sh + script).directory(dir).apply { path?.let { environment()["PATH"] = it } }.start()
+        val out = proc.inputStream.bufferedReader().readText()
+        val err = proc.errorStream.bufferedReader().readText()
+        assertTrue("sh timed out", proc.waitFor(20, TimeUnit.SECONDS))
+        return ExecResult(out, err, proc.exitValue())
+    }
+
+    private companion object {
+        const val BUSYBOX = "/usr/bin/busybox"
+        val APPLETS = listOf("grep", "awk", "tail", "mv", "rm", "chmod", "mkdir", "touch", "cat")
     }
 }

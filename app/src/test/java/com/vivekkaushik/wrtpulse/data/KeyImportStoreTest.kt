@@ -9,6 +9,7 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures.PASS
 import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.ops.KeysShell
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
@@ -21,13 +22,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * The switch to a key the user already has, on a fake dropbear that judges logins by its own
  * authorized_keys. What runs, in what order, and what is left when any step fails.
  */
 class KeyImportStoreTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     private val target = SshTarget("192.168.1.1", identity = "home-gw")
 
@@ -200,6 +206,47 @@ class KeyImportStoreTest {
         assertTrue(out.message, out.message.startsWith("The key works, but WrtPulse couldn't keep it on this phone"))
         assertEquals(listOf(line(app, "wrtpulse")), router.file)
         assertEquals(blob(app), r.reconnectsWith())
+    }
+
+    /**
+     * A hand-written file whose last line has no newline, with the add and the take-back run in
+     * a real sh (and in busybox's, as on OpenWrt). The key goes on a line of its own, and the
+     * line that was last before stays as it was.
+     */
+    @Test
+    fun `a key added after a last line with no newline lands on its own line`() = runBlocking {
+        for (busybox in listOf(false, true)) {
+            val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "user@laptop"))
+            router.shell = KeysShell(tmp.newFolder(), busybox)
+            router.finalNewline = false
+            val r = rig(router)
+            r.bring(desk)
+
+            val out = r.store.use()
+            assertEquals("busybox=$busybox: ${router.file}", listOf(blob(laptop), blob(desk)), router.blobs())
+            assertEquals("busybox=$busybox", line(laptop, "user@laptop"), router.file[0])
+            assertTrue("busybox=$busybox: $out", out is ImportOutcome.Switched)
+        }
+    }
+
+    @Test
+    fun `a refused proof after such an add takes back its own line, and only that`() = runBlocking {
+        for (busybox in listOf(false, true)) {
+            val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "user@laptop"))
+            router.shell = KeysShell(tmp.newFolder(), busybox)
+            router.finalNewline = false
+            val r = rig(router)
+            r.bring(desk)
+            r.live.ensureConnected()
+            router.refuseKeys = true
+
+            val out = r.store.use() as ImportOutcome.Failed
+            assertEquals("busybox=$busybox", listOf(line(app, "wrtpulse"), line(laptop, "user@laptop")), router.file)
+            assertTrue(out.message, out.message.startsWith("The router refused a login with this key"))
+            assertTrue(out.message, out.message.endsWith("The line this added was taken back out."))
+            val k = r.store.unlocked!!
+            assertEquals(Commands.takeBackKey(k.type, k.blob, k.comment), r.store.steps.last().command)
+        }
     }
 
     @Test

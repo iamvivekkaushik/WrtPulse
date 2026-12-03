@@ -441,9 +441,12 @@ class KeyImportStore(
         SshException.Disconnected()
     }
 
-    /** Takes back out the line this run added. Its blob was nowhere in the file before. */
+    /**
+     * Takes back out the line this run added: that line exactly, so a line that was there
+     * before is kept even if it carries the same blob, or the add's line ended up joined to it.
+     */
     private suspend fun takeBack(key: AuthorizedKey): Boolean {
-        val command = Commands.removeKey(key.blob)
+        val command = Commands.takeBackKey(key.type, key.blob, key.comment) ?: return false
         val at = addStep("Take it back out of authorized_keys", command)
         mark(at, ImportStep.State.Running)
         execOrNull(command)

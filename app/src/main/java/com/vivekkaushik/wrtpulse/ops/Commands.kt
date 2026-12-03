@@ -1366,17 +1366,40 @@ object Commands {
     /**
      * Appends a key the user brought, unless it is in the file already. Unlike [installKey],
      * which matches the whole line, this matches the blob: the same key under another label is
-     * the same key, and a second line for it would be a duplicate. The line is rebuilt from
-     * parts that have been through [parsePublicKey]'s alphabets, so single quotes hold it; null
-     * when they don't.
+     * the same key, and a second line for it would be a duplicate. A file whose last line has no
+     * newline (one edited by hand, say) gets one first, as [adblockAllow] does: the key would
+     * otherwise join that line, and taking it back would take the key that was on it too. The
+     * line is rebuilt from parts that have been through [parsePublicKey]'s alphabets, so single
+     * quotes hold it; null when they don't.
      */
     fun authorizeKey(type: String, blob: String, comment: String): String? {
-        val line = listOf(type, blob, cleanComment(comment)).filter { it.isNotBlank() }.joinToString(" ")
-        val parsed = parsePublicKey(line) ?: return null
-        if (parsed.first != type || parsed.second != blob) return null
+        val line = authorizedLine(type, blob, comment) ?: return null
         val f = AUTHORIZED_KEYS
         return "mkdir -p /etc/dropbear && touch $f && " +
-            "(grep -qF '$blob' $f || echo '$line' >> $f) && chmod 600 $f"
+            "(grep -qF '$blob' $f || { [ -n \"\$(tail -c 1 $f)\" ] && echo >> $f; echo '$line' >> $f; }) && " +
+            "chmod 600 $f"
+    }
+
+    /**
+     * Takes back out the line [authorizeKey] appended, and nothing else: matched as that whole
+     * line, so a line that was there before stays even when it carries the same blob, behind
+     * options or after a `#`. Same temp-file-then-move discipline and exit-code check as
+     * [removeKey]. Null where [authorizeKey] is.
+     */
+    fun takeBackKey(type: String, blob: String, comment: String): String? {
+        val line = authorizedLine(type, blob, comment) ?: return null
+        val f = AUTHORIZED_KEYS
+        return "[ -f $f ] || { echo missing; exit 1; }; " +
+            "grep -vxF '$line' $f > $f.tmp; rc=\$?; " +
+            "if [ \$rc -le 1 ]; then mv $f.tmp $f && chmod 600 $f && echo removed; " +
+            "else rm -f $f.tmp; echo \"grep failed: \$rc\"; exit 1; fi"
+    }
+
+    /** The line [authorizeKey] writes and [takeBackKey] matches, or null unless every part holds. */
+    private fun authorizedLine(type: String, blob: String, comment: String): String? {
+        val line = listOf(type, blob, cleanComment(comment)).filter { it.isNotBlank() }.joinToString(" ")
+        val parsed = parsePublicKey(line) ?: return null
+        return line.takeIf { parsed.first == type && parsed.second == blob }
     }
 
     /**
