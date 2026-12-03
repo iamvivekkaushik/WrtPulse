@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.SystemBarStyle
@@ -210,8 +211,9 @@ private fun WrtPulseApp() {
         }
     }
     // The router's clock, zone and NTP: read once when the System tab first shows (its row says
-    // when the zone or clock is wrong), then kept live while System › Time is open.
-    val timeStore = remember(session) { session?.let { TimeStore(it) } }
+    // when the zone or clock is wrong), then kept live while System › Time is open. Apply and
+    // Sync now run in the app's scope, so leaving the screen does not cut off their re-read.
+    val timeStore = remember(session) { session?.let { TimeStore(it, scope) } }
     // Read on entry rather than on a tick — the installed list only changes when
     // somebody changes it, and reading it sweeps the whole package database.
     val packageStore = remember(session) { session?.let { PackageStore(it) } }
@@ -560,11 +562,12 @@ private fun WrtPulseApp() {
                     onDelete = { e ->
                         // Local only: the row, its sealed credential and its pinned host key
                         // go; the router is never touched. RouterList spells that out before
-                        // confirming.
+                        // confirming. Its recent Diagnostics targets go with it.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                         }
+                        prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
                 )
                 Dest.HostKey -> {

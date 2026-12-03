@@ -3173,9 +3173,9 @@ object Parsers {
         val counts = PING_COUNTS.find(line) ?: return null
         val loss = PING_LOSS.find(line) ?: return null
         return PingSummary(
-            transmitted = counts.groupValues[1].toInt(),
-            received = counts.groupValues[2].toInt(),
-            lossPct = loss.groupValues[1].toInt(),
+            transmitted = counts.groupValues[1].toIntOrNull() ?: return null,
+            received = counts.groupValues[2].toIntOrNull() ?: return null,
+            lossPct = loss.groupValues[1].toIntOrNull() ?: return null,
         )
     }
 

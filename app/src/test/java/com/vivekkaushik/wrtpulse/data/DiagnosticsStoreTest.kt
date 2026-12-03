@@ -47,8 +47,11 @@ private class DiagRouter(override val target: SshTarget) : SshConnection {
     /** The stream fails to open, as a dropped link would. */
     var streamFails = false
 
+    /** False once the link is gone: a stream then ends quietly, as one does when its tool exits. */
+    var connected = true
+
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
-    override val isConnected = true
+    override val isConnected get() = connected
 
     override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
         execs += command
@@ -109,7 +112,8 @@ class DiagnosticsStoreTest {
             s.target = bad
             assertNull(s.preview)
             assertFalse(s.start())
-            assertTrue(s.error != null)
+            // Nothing ran, so nothing failed: why the target is refused is the gate's to say.
+            assertNull(s.error)
             assertEquals(DiagPhase.IDLE, s.phase)
         }
         runCurrent()
@@ -204,6 +208,40 @@ class DiagnosticsStoreTest {
         assertEquals(DiagPhase.STOPPED, s.phase)
     }
 
+    /** On a slow link the run can announce itself after Stop has stopped waiting for it. */
+    @Test
+    fun `a PID that comes after the wait is still signalled`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        s.stop()
+        advanceTimeBy(DiagnosticsStore.PID_WAIT_MS + 1_000)
+        assertTrue(router.execs.isEmpty())
+        router.lines.send("___wrt___ pid 4242")
+        advanceUntilIdle()
+        assertEquals(listOf(Commands.diagStop(4242, DiagTool.PING)), router.execs)
+        assertEquals(Commands.diagStop(4242, DiagTool.PING), s.stopCommand)
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.GONE, s.stopCheck)
+    }
+
+    /** Ending it on the router takes its own time: the signals' waits, then the drain. */
+    @Test
+    fun `a stopped run's time ends when Stop is pressed`() = runTest {
+        router.afterStop = "running"
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        advanceTimeBy(3_400)
+        s.stop()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(3_400L, s.endedAt!! - s.startedAt)
+    }
+
     /** Leaving the screen calls stop on a store that outlives it; the kill runs in the app's scope. */
     @Test
     fun `stopping from a scope that outlives the screen still reaches the router`() = runTest {
@@ -282,6 +320,124 @@ class DiagnosticsStoreTest {
         // A new run can follow.
         router.streamFails = false
         assertTrue(s.start())
+    }
+
+    /** Run, then Stop (or leaving the screen) before the stream has failed to open. */
+    @Test
+    fun `a run that cannot start says why, even under a Stop`() = runTest {
+        router.streamFails = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        s.stop()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost", s.error)
+        assertNull(s.stopCheck)
+        assertTrue(router.execs.isEmpty())
+    }
+
+    /** The keyboard's Go still calls start with Run greyed out. */
+    @Test
+    fun `a refused start leaves a failed run's reason alone`() = runTest {
+        router.streamFails = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        advanceUntilIdle()
+        assertEquals("Connection lost", s.error)
+        s.target = "a b"
+        assertFalse(s.start())
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost", s.error)
+    }
+
+    /** The stream ends quietly when the link drops, just as it does when the tool exits. */
+    @Test
+    fun `a run cut off by a dropped link is not reported as done`() = runTest {
+        val s = store()
+        s.target = "openwrt.org"
+        s.pick(DiagTool.TRACEROUTE)
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 31712")
+        router.lines.send("traceroute to openwrt.org (64.226.122.113), 30 hops max, 38 byte packets")
+        router.lines.send(" 1  192.168.1.1  0.512 ms")
+        runCurrent()
+        router.connected = false
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost before the run finished.", s.error)
+
+        // A ping whose summary came in had finished, whatever the link did next.
+        router.connected = true
+        router.lines = Channel(Channel.UNLIMITED)
+        s.pick(DiagTool.PING)
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("5 packets transmitted, 5 packets received, 0% packet loss")
+        runCurrent()
+        router.connected = false
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertNull(s.error)
+    }
+
+    /**
+     * busybox ping prints no summary when it gives up by itself ("bad address", "Network
+     * unreachable"). Those are answers, not a lost connection.
+     */
+    @Test
+    fun `a ping that gives up by itself is done, not a lost connection`() = runTest {
+        val s = store()
+        s.target = "nope.invalid"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("ping: bad address 'nope.invalid'")
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertNull(s.error)
+    }
+
+    /** Rule 1: the card shows what Run would start, after a run as well as before the first. */
+    @Test
+    fun `after a run the card shows the command Run would start now`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("5 packets transmitted, 5 packets received, 0% packet loss")
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        // Nothing changed yet: the card is still the run that just ended.
+        assertEquals("ping -c 5 '1.1.1.1'", s.shownCommand)
+        assertEquals(DiagPhase.DONE, s.shownPhase)
+
+        s.pick(DiagTool.TRACEROUTE)
+        s.target = "openwrt.org"
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 'openwrt.org'", s.shownCommand)
+        // The ping's "done" is not this command's.
+        assertEquals(DiagPhase.IDLE, s.shownPhase)
+        s.target = ""
+        assertNull(s.shownCommand)
+
+        // What Run starts is what the card showed.
+        s.target = "openwrt.org"
+        val shown = s.shownCommand!!
+        router.lines = Channel(Channel.UNLIMITED)
+        assertTrue(s.start())
+        runCurrent()
+        assertEquals(Commands.diagRun(shown), router.streams.last())
+        assertEquals(shown, s.shownCommand)
+        assertEquals(DiagPhase.RUNNING, s.shownPhase)
     }
 
     @Test
