@@ -13,14 +13,19 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 private const val KIDS = "aa:5c:1e:88:04:2b"
 private const val SWITCH = "98:b6:e9:3f:12:d0"
@@ -69,6 +74,9 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
     /** Tokens fw4 leaves out of the ruleset, as it does with a section it skips. */
     var skip = setOf<String>()
 
+    /** Runs first on each command (once it is recorded): it may hold it, throw, or answer for the router. */
+    var intercept: (suspend (String) -> ExecResult?)? = null
+
     init {
         reload()
     }
@@ -79,6 +87,7 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
     override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
         if (!isConnected) throw SshException.Disconnected()
         execs += command
+        intercept?.invoke(command)?.let { return it }
         return when {
             command.startsWith(Commands.FIREWALL_STATE) -> ExecResult(state(), "", 0)
             command.startsWith("uci batch <<'WRTPULSE_EOF'\n") -> {
@@ -129,9 +138,11 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
         }.joinToString("\n")
     }
 
+    /** An hour as nft prints it: ASCII digits, the seconds only when they are not 0. */
     private fun nft(t: String): String {
         val s = Schedules.seconds(t)!!
-        return if (s % 60 == 0) "%02d:%02d".format(s / 3600, s % 3600 / 60) else "%02d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60)
+        return if (s % 60 == 0) "%02d:%02d".format(Locale.ROOT, s / 3600, s % 3600 / 60)
+        else "%02d:%02d:%02d".format(Locale.ROOT, s / 3600, s % 3600 / 60, s % 60)
     }
 
     fun state(): String = listOf(
@@ -152,6 +163,7 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleStoreTest {
 
     private val target = SshTarget("192.168.1.1", identity = "home")
@@ -484,6 +496,45 @@ class ScheduleStoreTest {
         assertEquals(Commands.firewallApply(listOf("set firewall.@redirect[0].enabled='0'"), FirewallStore.ROLLBACK_SECONDS), router.applies.single())
         assertFalse(Commands.SCHED_READBACK in router.execs)
         assertNull(s.scheduleOutcome)
+    }
+
+    @Test
+    fun `Apply reads back clean on a phone whose language has its own digits`() = runTest {
+        val phone = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("fa-IR"))
+            val (s, router) = setup()
+            s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS))
+            val applied = s.apply()
+            assertTrue(s.scheduleOutcome?.lines.toString(), applied)
+            assertFalse(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
+            assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
+            assertEquals(0, s.pendingCount)
+        } finally {
+            Locale.setDefault(phone)
+        }
+    }
+
+    @Test
+    fun `Apply runs on to the confirm when the screen that started it goes away`() = runTest {
+        val (s, router) = setup()
+        // The router answers the read-back only once the editor has gone.
+        val gate = CompletableDeferred<Unit>()
+        router.intercept = { command -> if (command == Commands.SCHED_READBACK) gate.await(); null }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS))
+        // The editor's scope: a tap on another tab disposes the screen, which cancels it.
+        val editor = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        editor.cancel()
+        gate.complete(Unit)
+        editor.join()
+        assertTrue(Commands.FIREWALL_CONFIRM in router.execs)
+        assertFalse(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
+        assertFalse(s.applying)
+        assertTrue(s.scheduleOutcome!!.ok)
+        assertTrue(s.scheduleDrafts.isEmpty())
+        assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
     }
 
     // ---- the Clients list ----

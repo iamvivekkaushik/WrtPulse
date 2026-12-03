@@ -164,8 +164,15 @@ object Schedules {
         val m = Regex("""^(\d{1,2}):(\d{2})$""").matchEntire(text.trim()) ?: return null
         val h = m.groupValues[1].toInt()
         val min = m.groupValues[2].toInt()
-        return if (h in 0..23 && min in 0..59) "%02d:%02d".format(h, min) else null
+        return if (h in 0..23 && min in 0..59) clock(h, min) else null
     }
+
+    /**
+     * `HH:MM` in ASCII digits whatever the phone's language: these strings are compared, parsed
+     * and written to uci, where fw4 takes `[0-9]` only. A format without a locale writes 21:00
+     * as `۲۱:۰۰` on a phone set to Persian.
+     */
+    private fun clock(h: Int, min: Int): String = "%02d:%02d".format(Locale.ROOT, h, min)
 
     /**
      * A time as typed into the editor's field, where a phone's number pad may have no colon:
@@ -340,7 +347,7 @@ object Schedules {
     }
 
     /** `21:00:00` → `21:00`; null for anything that is not a time. */
-    fun hm(text: String): String? = seconds(text)?.let { "%02d:%02d".format(it / 3600, it % 3600 / 60) }
+    fun hm(text: String): String? = seconds(text)?.let { clock(it / 3600, it % 3600 / 60) }
 
     // ---- the router's clock ----
 
@@ -519,6 +526,6 @@ object Schedules {
 
     /** Seconds of the day as nft prints them: `21:00`, `23:59:59`. */
     private fun hms(sec: Int): String =
-        if (sec % 60 == 0) "%02d:%02d".format(sec / 3600, sec % 3600 / 60)
-        else "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60)
+        if (sec % 60 == 0) clock(sec / 3600, sec % 3600 / 60)
+        else "%02d:%02d:%02d".format(Locale.ROOT, sec / 3600, sec % 3600 / 60, sec % 60)
 }

@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import java.util.Locale
 
 /**
  * What `nft list table inet fw4` printed (nftables 1.1.6) for the rules fw4 renders from these
@@ -291,6 +292,29 @@ class SchedulesTest {
         assertEquals(setOf(mac), s.keys)
         assertEquals(listOf(SchedWindow(1, "School nights", weekdays, "00:00", "07:00")), s.getValue(mac).windows)
         assertEquals(listOf("wrtpulse_sched_aa5c1e88042b_1b"), s.getValue(mac).rules.map { it.section })
+    }
+
+    @Test
+    fun `times keep ASCII digits in any phone language, so uci reads back into the same windows`() {
+        val phone = Locale.getDefault()
+        try {
+            // Persian: a format without a locale writes 21:05 as ۲۱:۰۵ here.
+            Locale.setDefault(Locale.forLanguageTag("fa-IR"))
+            val windows = listOf(schoolNights, weekend, SchedWindow(3, "Late", weekdays, "21:05", "00:00"))
+            assertEquals(windows, Parsers.schedules(Parsers.uciShow(uciShowOf(mac, windows))).getValue(mac).windows)
+            assertEquals("07:05", Schedules.hhmm("7:05"))
+            assertEquals("21:00", Schedules.typedTime("2100"))
+            assertEquals("21:05", Schedules.hm("21:05:00"))
+            // The read-back's sentence gives nft's hours as nft prints them.
+            val read = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights))))
+            val shifted = LIVE.replace("\"21:00\"-\"23:59:59\"", "\"15:30\"-\"18:29:59\"")
+            assertEquals(
+                "$mac · School nights: fw4 loaded it for 15:30–18:29:59, not 21:00–23:59:59.",
+                Schedules.verify(mapOf(mac to listOf(schoolNights)), read, Parsers.liveSchedules(shifted)).first(),
+            )
+        } finally {
+            Locale.setDefault(phone)
+        }
     }
 
     @Test

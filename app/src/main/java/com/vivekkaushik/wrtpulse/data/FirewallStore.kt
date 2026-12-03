@@ -19,6 +19,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers.FwZone
 import com.vivekkaushik.wrtpulse.ops.ClientSchedule
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** A port forward being written, before it has a section. */
 data class ForwardDraft(
@@ -802,7 +804,8 @@ class FirewallStore(private val session: RouterSession) {
     /**
      * One batch, rollback-armed. The re-read afterwards is the confirmation: if the new
      * rules took the phone's session with them, it never happens, and the router puts the
-     * old file back on its own.
+     * old file back on its own. A batch that writes bedtime rules goes through
+     * [applySchedules] instead.
      */
     suspend fun apply(seconds: Int = ROLLBACK_SECONDS): Boolean {
         if (pendingCount == 0 || applying) return true
@@ -813,13 +816,41 @@ class FirewallStore(private val session: RouterSession) {
         rolledBack = false
         // The schedules this batch writes, as the router has to read them back afterwards.
         val expected = scheduleDrafts.filterKeys { schedulePending(it) > 0 }.toMap()
-        val checked = expected.isNotEmpty()
-        if (checked) scheduleOutcome = null
-        val script = Commands.firewallApply(ops(), seconds, check = checked)
+        // It runs to its end even if the screen that started it goes: a tap on another tab
+        // disposes the schedule editor and cancels its scope, and stopping between the commit
+        // and the confirm would leave the watcher to put the old firewall back with nobody told.
+        // RootPasswordStore.change holds on for the same reason.
+        if (expected.isNotEmpty()) return withContext(NonCancellable) { applySchedules(expected, seconds) }
+        val script = Commands.firewallApply(ops(), seconds)
+        return try {
+            session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
+            load()
+            session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
+            revert()
+            notice = "Applied — rollback disarmed"
+            afterApply?.invoke(true)
+            true
+        } catch (e: SshException) {
+            error = e.message
+            checkRollback()
+            afterApply?.invoke(false)
+            false
+        } finally {
+            applying = false
+        }
+    }
+
+    /**
+     * [apply] for a batch that writes bedtime rules, [expected] by client: fw4's dry run before
+     * the commit, then the re-read as the verdict, then the confirm.
+     */
+    private suspend fun applySchedules(expected: Map<String, List<SchedWindow>>, seconds: Int): Boolean {
+        scheduleOutcome = null
+        val script = Commands.firewallApply(ops(), seconds, check = true)
         val name: (String) -> String = { mac -> clientName(mac) ?: mac }
         return try {
             val result = session.exec(script, timeoutMs = 60_000)
-            if (checked && !result.ok) {
+            if (!result.ok) {
                 // fw4's dry run refused the batch: it was taken back out of uci, nothing was
                 // committed, and no watcher was armed.
                 val said = (result.stderr + "\n" + result.stdout).lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -828,30 +859,26 @@ class FirewallStore(private val session: RouterSession) {
                 afterApply?.invoke(false)
                 return false
             }
-            result.requireOk("uci batch")
             load()
-            var inWindow = emptyList<String>()
-            if (checked) {
-                // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
-                // that is on, with its hours and days. Anything else puts the old file back now.
-                val back = Parsers.sections(session.exec(Commands.SCHED_READBACK, timeoutMs = 15_000).stdout)
-                val problems = Schedules.verify(expected, schedules, Parsers.liveSchedules(back["live"].orEmpty()), name)
-                if (problems.isNotEmpty()) {
-                    session.exec(Commands.FIREWALL_ROLLBACK_NOW, timeoutMs = 30_000)
-                    load()
-                    // The read after the commit found uci holding the drafts and let them go;
-                    // with the old file back they are changes again, and stay staged to retry.
-                    expected.forEach { (mac, windows) -> stageSchedule(mac, windows) }
-                    error = problems.first()
-                    scheduleOutcome = ScheduleOutcome(false, problems + "The router put the old firewall back, so nothing changed.", expected.keys)
-                    afterApply?.invoke(false)
-                    return false
-                }
-                val now = Pause.parse(back["clock"].orEmpty())
-                inWindow = expected.filter { (mac, windows) ->
-                    Schedules.state(windows, Schedules.routerRules(mac, windows), now).active
-                }.keys.sorted()
+            // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
+            // that is on, with its hours and days. Anything else puts the old file back now.
+            val back = Parsers.sections(session.exec(Commands.SCHED_READBACK, timeoutMs = 15_000).stdout)
+            val problems = Schedules.verify(expected, schedules, Parsers.liveSchedules(back["live"].orEmpty()), name)
+            if (problems.isNotEmpty()) {
+                session.exec(Commands.FIREWALL_ROLLBACK_NOW, timeoutMs = 30_000)
+                load()
+                // The read after the commit found uci holding the drafts and let them go;
+                // with the old file back they are changes again, and stay staged to retry.
+                expected.forEach { (mac, windows) -> stageSchedule(mac, windows) }
+                error = problems.first()
+                scheduleOutcome = ScheduleOutcome(false, problems + "The router put the old firewall back, so nothing changed.", expected.keys)
+                afterApply?.invoke(false)
+                return false
             }
+            val now = Pause.parse(back["clock"].orEmpty())
+            val inWindow = expected.filter { (mac, windows) ->
+                Schedules.state(windows, Schedules.routerRules(mac, windows), now).active
+            }.keys.sorted()
             session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
             // As a pause does once its rule is loaded: a device in a window now loses the
             // connections it already has, which fw4 would otherwise let carry on.
@@ -862,7 +889,7 @@ class FirewallStore(private val session: RouterSession) {
                 // The schedule is in and confirmed; only the drop did not get there.
                 emptyList()
             }
-            if (checked) scheduleOutcome = ScheduleOutcome(true, Schedules.appliedLines(expected, dropped, name), expected.keys)
+            scheduleOutcome = ScheduleOutcome(true, Schedules.appliedLines(expected, dropped, name), expected.keys)
             revert()
             notice = "Applied — rollback disarmed"
             afterApply?.invoke(true)
