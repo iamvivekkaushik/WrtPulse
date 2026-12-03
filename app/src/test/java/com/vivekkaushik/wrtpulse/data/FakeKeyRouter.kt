@@ -1,0 +1,154 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.KeyPair
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.HostKey
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshClient
+import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.KeyFixtures
+import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import java.util.Base64
+
+/**
+ * A router as far as SSH keys go: dropbear's authorized_keys, the key types its build takes,
+ * its login policy, and whether root's password is blank.
+ *
+ * Logins are judged as dropbear judges them. A key gets in when its public half is a line of
+ * the file and its type is one the build takes. A password gets in when it is root's. And with
+ * root's password blank and passwords allowed, OpenWrt's dropbear lets anyone in through the
+ * `none` method, whatever they carry. Every command line, stdin payload and login is recorded.
+ */
+internal class FakeKeyRouter(
+    vararg lines: String,
+    var dropbear: String = "",
+    var help: String = KeyFixtures.HELP_FULL,
+    var rootBlank: Boolean = false,
+    var password: String? = null,
+) {
+    val file = lines.toMutableList()
+    val execs = mutableListOf<String>()
+    val inputs = mutableListOf<Pair<String, ByteArray>>()
+    val logins = mutableListOf<Pair<SshTarget, SshAuth>>()
+    var shells = 0
+
+    /** dropbear turns every key away. */
+    var refuseKeys = false
+
+    /** The add answers like it ran, and writes nothing. */
+    var addIsNoOp = false
+
+    /** How long a login takes to answer, so a test can cancel its caller meanwhile. */
+    var loginDelayMs = 0L
+
+    /** New logins time out (the router stopped answering new connections). */
+    var loginsTimeOut = false
+
+    /** The read before a switch comes back empty, as from a shell that failed to run it. */
+    var readFails = false
+
+    val text: String get() = file.joinToString("\n")
+
+    /** The blobs of the plain key lines, as dropbear would match them. */
+    fun blobs(): List<String> = Parsers.authorizedKeys(text).map { it.blob }
+
+    /** Commands that changed the file. */
+    val writes: List<String>
+        get() = execs.filter { it.startsWith("mkdir -p /etc/dropbear") || it.contains("grep -vF") }
+
+    private fun read(): String = listOf(
+        "${Commands.SECTION} keys", text,
+        "${Commands.SECTION} perms", "-rw-------    1 root     root           412 Dec  3 05:00 ${Commands.AUTHORIZED_KEYS}",
+        "${Commands.SECTION} dropbear", dropbear,
+        "${Commands.SECTION} types", help,
+        "${Commands.SECTION} rootpw", if (rootBlank) "1" else "0",
+    ).joinToString("\n")
+
+    fun run(command: String): ExecResult {
+        execs += command
+        return when {
+            command == Commands.KEY_IMPORT_READ ->
+                if (readFails) ExecResult("", "sh: out of memory", 1) else ExecResult(read(), "", 0)
+            command == Commands.KEY_PROOF -> ExecResult("", "", 0)
+            command.startsWith("mkdir -p /etc/dropbear") -> {
+                val blob = Regex("grep -qF '([^']+)'").find(command)!!.groupValues[1]
+                val line = Regex("echo '([^']+)' >>").find(command)!!.groupValues[1]
+                if (!addIsNoOp && file.none { it.contains(blob) }) file += line
+                ExecResult("", "", 0)
+            }
+            command.contains("grep -vF '") -> {
+                val blob = Regex("grep -vF '([^']+)'").find(command)!!.groupValues[1]
+                file.removeAll { it.contains(blob) }
+                ExecResult("removed\n", "", 0)
+            }
+            else -> ExecResult("", "sh: not expected here", 127)
+        }
+    }
+
+    /** OpenWrt's patch: a blank root password with passwords allowed lets `none` in. */
+    private val openToAnyone: Boolean get() = rootBlank && Parsers.dropbearAuth(dropbear).passwordsAccepted
+
+    fun admits(auth: SshAuth): Boolean = when {
+        openToAnyone -> true
+        auth is SshAuth.Password -> password != null && String(auth.password) == password
+        auth is SshAuth.PrivateKey -> {
+            val kp = KeyPair.load(JSch(), auth.pem.copyOf(), null)
+            val type = kp.keyTypeString
+            val blob = Base64.getEncoder().encodeToString(kp.publicKeyBlob)
+            !refuseKeys && blob in blobs() && KeyImport.dropbearTypes(help)?.takes(type) != false
+        }
+        else -> false
+    }
+
+    companion object {
+        /** The public blob a login presented, for asserting which key signed in. */
+        fun blobOf(auth: SshAuth): String? = (auth as? SshAuth.PrivateKey)?.let {
+            Base64.getEncoder().encodeToString(KeyPair.load(JSch(), it.pem.copyOf(), null).publicKeyBlob)
+        }
+    }
+}
+
+internal class FakeKeyConnection(private val router: FakeKeyRouter, override val target: SshTarget) : SshConnection {
+    override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
+    override var isConnected = true
+        private set
+
+    override suspend fun exec(command: String, timeoutMs: Long): ExecResult = router.run(command)
+
+    override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long): ExecResult {
+        router.inputs += command to input.copyOf()
+        return ExecResult("", "sh: not expected here", 127)
+    }
+
+    override suspend fun ping(): Long = 1
+    override fun stream(command: String): Flow<String> = emptyFlow()
+    override suspend fun openShell(cols: Int, rows: Int): SshShell {
+        router.shells++
+        error("a key switch never needs a shell")
+    }
+
+    override fun close() {
+        isConnected = false
+    }
+}
+
+internal class FakeKeyClient(private val router: FakeKeyRouter) : SshClient {
+    override suspend fun probeHostKey(target: SshTarget): HostKey = error("unused")
+
+    override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
+        router.logins += target to auth
+        if (router.loginDelayMs > 0) delay(router.loginDelayMs)
+        if (router.loginsTimeOut) throw SshException.Timeout("connecting to ${target.label}")
+        if (!router.admits(auth)) throw SshException.AuthFailed(target)
+        return FakeKeyConnection(router, target)
+    }
+}

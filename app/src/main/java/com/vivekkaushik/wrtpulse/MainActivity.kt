@@ -51,6 +51,8 @@ import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
 import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
+import com.vivekkaushik.wrtpulse.data.ImportedKeys
+import com.vivekkaushik.wrtpulse.data.KeyImportStore
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
 import com.vivekkaushik.wrtpulse.data.Inventory
 import com.vivekkaushik.wrtpulse.data.LanStore
@@ -284,14 +286,51 @@ private fun WrtPulseApp() {
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
     // with and refuse to delete it. Derived from the sealed private key, keyed on the saved
-    // row so a routine lastSeen touch does not re-open the Keystore.
+    // row so a routine lastSeen touch does not re-open the Keystore. On the blob's content,
+    // not its size: a key the user brought (#3) can seal to the same size as the one it
+    // replaced, and the list would then protect the old key and offer to remove the new one.
     val savedEntity = savedRouters?.firstOrNull { it.identity == WrtRuntime.session?.target?.identity }
-    val appPublicLine = remember(savedEntity?.id, savedEntity?.privateKey?.size) {
+    val appPublicLine = remember(savedEntity?.id, savedEntity?.privateKey?.contentHashCode()) {
         runCatching { savedEntity?.privateKey?.let { WrtRuntime.vault.open(it) } }.getOrNull()
             ?.let { SshKeys.publicLineFrom(it) }
     }
     val sshKeyStore = remember(session, appPublicLine) {
         session?.let { SshKeyStore(it, appPublicLine) }
+    }
+    // A key the user already has (#3), for this router: read and unlocked on the phone, proved
+    // by a fresh login, then sealed into the row in place of what it signs in with. Keyed on the
+    // session alone, since the switch rebuilds the keys store above and must not take the
+    // result it is showing down with it. Both callbacks read the row fresh when they run.
+    val importedKeys = remember { ImportedKeys(prefs) }
+    val keyImportStore = remember(session) {
+        session?.let { s ->
+            val identity = s.target.identity
+            KeyImportStore(
+                session = s,
+                client = WrtRuntime.client,
+                currentKey = {
+                    val row = identity?.let { WrtRuntime.db.routers().byIdentity(it) }
+                    val pem = row?.privateKey?.let { runCatching { WrtRuntime.vault.open(it) }.getOrNull() }
+                    val line = pem?.let { p -> SshKeys.publicLineFrom(p).also { p.fill(0) } }
+                    ImportedKeys.appKeyOf(line) { fingerprint -> importedKeys.has(fingerprint) }
+                },
+                saveKey = { pem, fingerprint ->
+                    val dao = WrtRuntime.db.routers()
+                    val row = identity?.let { runCatching { dao.byIdentity(it) }.getOrNull() }
+                    // The record first: should the app stop between the two writes, the row still
+                    // holds the old key, and a key the user brought is never taken for the app's own.
+                    row != null && withContext(Dispatchers.IO) { importedKeys.record(fingerprint) } && runCatching {
+                        dao.setPrivateKey(row.id, WrtRuntime.vault.seal(pem))
+                        // Onboarding re-saves what it holds when it reconnects this router.
+                        if (flow.identity == identity) {
+                            flow.keyPem = pem.copyOf()
+                            flow.password = ""
+                        }
+                        true
+                    }.getOrDefault(false)
+                },
+            )
+        }
     }
     // Root's password: read from the router once per session — for the Dashboard's nudge and
     // the System row — and set from System › Root password. Keyed on the row's id and on
@@ -978,6 +1017,8 @@ private fun WrtPulseApp() {
                                         store = sshKeyStore,
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { sshKeysOpen = false },
+                                        importStore = keyImportStore,
+                                        routerName = currentRouter,
                                     )
                                 } else if (rootPwOpen) {
                                     RootPasswordScreen(

@@ -1348,6 +1348,43 @@ object Commands {
             "else rm -f $f.tmp; echo \"grep failed: \$rc\"; exit 1; fi"
     }
 
+    /**
+     * What a switch to a key the user already has reads first, in one round trip: the keys
+     * screen's read, then the key types this dropbear was built with (`dropbearkey -h` lists
+     * exactly those, ECDSA curves included), then whether root's password is blank — OpenWrt's
+     * dropbear then lets root in with no password at all, and a login proves nothing. Only a
+     * count crosses for root, never the hash. Reads only.
+     */
+    val KEY_IMPORT_READ: String = listOf(
+        SSH_KEYS,
+        "echo $SECTION types",
+        "dropbearkey -h 2>&1",
+        "echo $SECTION rootpw",
+        "grep -c '^root::' /etc/shadow 2>/dev/null",
+    ).joinToString("; ")
+
+    /**
+     * Appends a key the user brought, unless it is in the file already. Unlike [installKey],
+     * which matches the whole line, this matches the blob: the same key under another label is
+     * the same key, and a second line for it would be a duplicate. The line is rebuilt from
+     * parts that have been through [parsePublicKey]'s alphabets, so single quotes hold it; null
+     * when they don't.
+     */
+    fun authorizeKey(type: String, blob: String, comment: String): String? {
+        val line = listOf(type, blob, cleanComment(comment)).filter { it.isNotBlank() }.joinToString(" ")
+        val parsed = parsePublicKey(line) ?: return null
+        if (parsed.first != type || parsed.second != blob) return null
+        val f = AUTHORIZED_KEYS
+        return "mkdir -p /etc/dropbear && touch $f && " +
+            "(grep -qF '$blob' $f || echo '$line' >> $f) && chmod 600 $f"
+    }
+
+    /**
+     * What the fresh login that proves an imported key runs: the shell's no-op. The login is
+     * the proof; this shows the new connection can run a command, as every screen will ask it to.
+     */
+    const val KEY_PROOF = ":"
+
 
     // -----------------------------------------------------------------------
     // LAN & local network — design screens 20-25

@@ -1,0 +1,592 @@
+package com.vivekkaushik.wrtpulse.data
+
+import com.jcraft.jsch.KeyPair
+import com.vivekkaushik.wrtpulse.net.RouterSession
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.SshKeys
+import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.KeyFixtures
+import com.vivekkaushik.wrtpulse.ops.KeyFixtures.PASS
+import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.ops.Parsers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import kotlin.coroutines.CoroutineContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The switch to a key the user already has, on a fake dropbear that judges logins by its own
+ * authorized_keys. What runs, in what order, and what is left when any step fails.
+ */
+class KeyImportStoreTest {
+
+    private val target = SshTarget("192.168.1.1", identity = "home-gw")
+
+    /** The app's own generated key, and two keys a user might bring. */
+    private val app = KeyFixtures.jsch(KeyPair.ED25519)
+    private val laptop = KeyFixtures.jsch(KeyPair.ED25519)
+    private val desk = KeyFixtures.jsch(KeyPair.RSA, 2048)
+
+    private fun line(kp: KeyPair, comment: String) = "${kp.keyTypeString} ${KeyFixtures.blob(kp)} $comment"
+    private fun blob(kp: KeyPair) = KeyFixtures.blob(kp)
+
+    /** The phone's side: the saved row's key, and the record of keys the user brought. */
+    private class Phone(var stored: ByteArray?, val imported: MutableSet<String> = mutableSetOf()) {
+        var saveWorks = true
+        val saves = mutableListOf<String>()
+        /** How many commands the router had run when the key was saved. */
+        var savedAfter = -1
+
+        fun current(): KeyImport.AppKey? =
+            ImportedKeys.appKeyOf(stored?.let { SshKeys.publicLineFrom(it) }) { it in imported }
+    }
+
+    private class Rig(val router: FakeKeyRouter, val phone: Phone, val live: RouterSession, val store: KeyImportStore)
+
+    /** A router the app signs in to with [signedInWith], its own key unless said otherwise. */
+    private fun rig(router: FakeKeyRouter, signedInWith: KeyPair? = app, imported: Set<String> = emptySet()): Rig {
+        val phone = Phone(signedInWith?.let { KeyFixtures.openssh(it, null) }, imported.toMutableSet())
+        val client = FakeKeyClient(router)
+        val pem = phone.stored
+        val live = RouterSession(target, client, {
+            if (pem != null) SshAuth.PrivateKey(pem.copyOf()) else SshAuth.Password(router.password!!.toCharArray())
+        })
+        val store = KeyImportStore(
+            live, client,
+            currentKey = { phone.current() },
+            saveKey = { key, fingerprint ->
+                if (!phone.saveWorks) false else {
+                    phone.imported += fingerprint
+                    phone.stored = key.copyOf()
+                    phone.saves += fingerprint
+                    phone.savedAfter = router.execs.size
+                    true
+                }
+            },
+        )
+        return Rig(router, phone, live, store)
+    }
+
+    /** Opens the card: the router is read, the key taken in and, when it has one, unlocked. */
+    private suspend fun Rig.bring(kp: KeyPair, passphrase: String? = null) {
+        store.check()
+        store.take(KeyFixtures.openssh(kp, passphrase))
+        if (passphrase != null) assertTrue(store.unlock(passphrase.toCharArray()))
+    }
+
+    private suspend fun Rig.reconnectsWith(): String? {
+        live.disconnect()
+        live.ensureConnected()
+        return FakeKeyRouter.blobOf(router.logins.last().second)
+    }
+
+    /** The reporter's question: the key is authorized already, so it is proved and used, and nothing is written. */
+    @Test
+    fun `a key already on the router is proved, switched to, and nothing is written`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        assertEquals("laptop@home", r.store.plan?.onRouter?.comment)
+        assertTrue(r.store.ready)
+
+        val out = r.store.use() as ImportOutcome.Switched
+        assertFalse(out.added)
+        assertNull(out.removed)
+        assertEquals(blob(app), out.kept?.blob)
+        assertTrue(out.keptGenerated)
+        assertTrue("nothing written: ${router.writes}", router.writes.isEmpty())
+        assertTrue(router.execs.all { it == Commands.KEY_IMPORT_READ || it == Commands.KEY_PROOF })
+        assertEquals(listOf(line(app, "wrtpulse"), line(laptop, "laptop@home")), router.file)
+        // Proved by a NEW login with that key alone, to the same router on its pinned identity.
+        val (proofTarget, proofAuth) = router.logins.last()
+        assertEquals(target, proofTarget)
+        assertEquals(blob(laptop), FakeKeyRouter.blobOf(proofAuth))
+        assertNull((proofAuth as SshAuth.PrivateKey).passphrase)
+        // Saved once, and the live session now reconnects with it.
+        assertEquals(listOf(Parsers.keyFingerprint(blob(laptop))), r.phone.saves)
+        assertEquals(blob(laptop), r.reconnectsWith())
+    }
+
+    @Test
+    fun `a new key is added, proved, saved, and only then does the app's own key come off`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        assertEquals(blob(app), r.store.plan?.removeOld?.blob)
+
+        val out = r.store.use() as ImportOutcome.Switched
+        assertTrue(out.added)
+        assertEquals(blob(app), out.removed?.blob)
+        assertNull(out.removalFailed)
+        assertEquals(listOf(blob(laptop)), router.blobs())
+
+        val add = router.execs.indexOfFirst { it.startsWith("mkdir -p /etc/dropbear") }
+        val proof = router.execs.indexOf(Commands.KEY_PROOF)
+        val remove = router.execs.indexOfFirst { it.contains("grep -vF '${blob(app)}'") }
+        assertTrue("${router.execs}", add in 0 until proof)
+        assertTrue("saved after the proof", r.phone.savedAfter > proof)
+        assertTrue("saved before the removal", r.phone.savedAfter <= remove)
+        // Every write is followed by a re-read that confirms it.
+        assertEquals(Commands.KEY_IMPORT_READ, router.execs[add + 1])
+        assertEquals(Commands.KEY_IMPORT_READ, router.execs[remove + 1])
+        assertEquals(blob(laptop), r.reconnectsWith())
+        // The steps the screen showed, each with its command, all done.
+        assertEquals(4, r.store.steps.size)
+        assertTrue(r.store.steps.all { it.state == ImportStep.State.Done })
+        assertEquals(Commands.KEY_PROOF, r.store.steps[1].command)
+    }
+
+    @Test
+    fun `a refused proof switches nothing and takes back out the line it added`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.live.ensureConnected()
+        router.refuseKeys = true
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.startsWith("The router refused a login with this key, so nothing switched."))
+        assertTrue(out.message, out.message.endsWith("The line this added was taken back out."))
+        assertEquals(listOf(line(app, "wrtpulse")), router.file)
+        assertTrue(r.phone.saves.isEmpty())
+        router.refuseKeys = false
+        assertEquals("the old key keeps working", blob(app), r.reconnectsWith())
+    }
+
+    @Test
+    fun `a refused proof never touches a line that was there before`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.live.ensureConnected()
+        router.refuseKeys = true
+
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(router.writes.isEmpty())
+        assertEquals(2, router.file.size)
+    }
+
+    @Test
+    fun `a proof that times out switches nothing either`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.live.ensureConnected()
+        router.loginsTimeOut = true
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.startsWith("Couldn't open a fresh login to prove it"))
+        assertEquals(listOf(line(app, "wrtpulse")), router.file)
+        assertTrue(r.phone.saves.isEmpty())
+    }
+
+    @Test
+    fun `if the phone can't keep the key, nothing switches and the added line comes back out`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.phone.saveWorks = false
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.startsWith("The key works, but WrtPulse couldn't keep it on this phone"))
+        assertEquals(listOf(line(app, "wrtpulse")), router.file)
+        assertEquals(blob(app), r.reconnectsWith())
+    }
+
+    @Test
+    fun `an add that doesn't land stops before the proof`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        router.addIsNoOp = true
+        val logins = router.logins.size
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.startsWith("The key didn't land in authorized_keys"))
+        assertEquals("no proof was tried", logins, router.logins.size)
+        assertTrue(r.phone.saves.isEmpty())
+    }
+
+    /**
+     * OpenWrt's dropbear lets root in with no password at all when root has none, so a login
+     * there proves nothing about the key. The fake lets anyone in then, as the router would.
+     */
+    @Test
+    fun `a blank root password stops the switch before anything runs`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), rootBlank = true)
+        val r = rig(router)
+        r.bring(laptop)
+        assertTrue(r.store.plan?.blocked!!.startsWith("root has no password"))
+        assertFalse(r.store.ready)
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message.startsWith("root has no password"))
+        assertTrue(router.writes.isEmpty())
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+    }
+
+    @Test
+    fun `with password logins off, a blank root password no longer lets a bad key through`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), rootBlank = true, dropbear = "dropbear.@dropbear[0].PasswordAuth='off'")
+        val r = rig(router)
+        r.bring(laptop)
+        assertNull(r.store.plan?.blocked)
+        r.live.ensureConnected()
+        router.refuseKeys = true
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertEquals(listOf(line(app, "wrtpulse")), router.file)
+    }
+
+    @Test
+    fun `a type this dropbear wasn't built with is refused before anything runs`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), help = KeyFixtures.HELP_DEFAULT)
+        val r = rig(router)
+        val p384 = KeyFixtures.jsch(KeyPair.ECDSA, 384)
+        r.bring(p384)
+        assertTrue(r.store.plan?.blocked!!.contains("can't use ECDSA P-384 keys"))
+        assertFalse(r.store.ready)
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(router.writes.isEmpty())
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(p384) })
+    }
+
+    /** The first import may be how the user's laptop gets in: the second must leave it there. */
+    @Test
+    fun `a second import never takes the first key the user brought off the router`() = runBlocking {
+        val router = FakeKeyRouter(line(laptop, "laptop@home"))
+        val r = rig(router, signedInWith = laptop, imported = setOf(Parsers.keyFingerprint(blob(laptop))))
+        r.bring(desk)
+        val out = r.store.use() as ImportOutcome.Switched
+        assertTrue(out.added)
+        assertNull(out.removed)
+        assertEquals(blob(laptop), out.kept?.blob)
+        assertFalse(out.keptGenerated)
+        assertEquals(listOf(blob(laptop), blob(desk)), router.blobs())
+        assertTrue(router.execs.none { it.contains("grep -vF") })
+    }
+
+    @Test
+    fun `a router signed into with a password gains the key and drops the password`() = runBlocking {
+        val router = FakeKeyRouter(line(laptop, "laptop@home"), password = "old-router-pw")
+        val r = rig(router, signedInWith = null)
+        r.bring(laptop)
+        val out = r.store.use() as ImportOutcome.Switched
+        assertTrue(out.passwordDropped)
+        assertNull(out.removed)
+        assertNull(out.kept)
+        assertTrue(router.writes.isEmpty())
+        assertEquals(blob(laptop), r.reconnectsWith())
+    }
+
+    @Test
+    fun `the key the app signs in with already is refused`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(app)
+        assertEquals("WrtPulse already signs in to this router with this key.", r.store.plan?.blocked)
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(router.writes.isEmpty())
+    }
+
+    @Test
+    fun `a key behind options is refused rather than added a second time`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), "command=\"/bin/true\" ${line(laptop, "laptop@home")}")
+        val r = rig(router)
+        r.bring(laptop)
+        assertTrue(r.store.plan?.blocked!!.contains("options"))
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(router.writes.isEmpty())
+    }
+
+    @Test
+    fun `after a switch that wrote nothing, the app's own key comes off on request`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.store.use()
+        assertEquals("Took wrtpulse off the router", r.store.removeKept())
+        assertEquals(listOf(line(laptop, "laptop@home")), router.file)
+        val out = r.store.outcome as ImportOutcome.Switched
+        assertNull(out.kept)
+        assertEquals(blob(app), out.removed?.blob)
+        assertEquals(Commands.KEY_IMPORT_READ, router.execs.last())
+    }
+
+    @Test
+    fun `the app's own key stays when the key it signs in with is gone from the file`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.store.use()
+        router.file.removeAt(1)
+        assertTrue(r.store.removeKept().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
+        assertEquals(listOf(line(app, "wrtpulse")), router.file)
+    }
+
+    @Test
+    fun `an encrypted key is unlocked once, and a wrong passphrase leaves it locked`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.store.check()
+        r.store.take(KeyFixtures.openssh(laptop, PASS))
+        assertTrue(r.store.needsPassphrase)
+        // OpenSSH keeps the public half in clear, so the router's answer shows before unlocking.
+        assertEquals("laptop@home", r.store.plan?.onRouter?.comment)
+        assertFalse(r.store.ready)
+
+        assertFalse(r.store.unlock("not-it".toCharArray()))
+        assertEquals("That passphrase didn't unlock it.", r.store.unlockError)
+        assertTrue(r.store.needsPassphrase)
+
+        val typed = PASS.toCharArray()
+        assertTrue(r.store.unlock(typed))
+        assertEquals("the caller's copy is the caller's to wipe", PASS, String(typed))
+        assertFalse(r.store.needsPassphrase)
+        assertTrue(r.store.ready)
+        assertTrue(r.store.use() is ImportOutcome.Switched)
+    }
+
+    @Test
+    fun `no copy of the key is held once it is used or forgotten`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.store.check()
+        r.store.take(KeyFixtures.openssh(laptop, PASS))
+        assertTrue(r.store.holdingKey)
+        r.store.forget()
+        assertFalse(r.store.holdingKey)
+
+        r.store.take(KeyFixtures.openssh(laptop, PASS))
+        r.store.unlock(PASS.toCharArray())
+        assertTrue(r.store.holdingKey)
+        r.store.use()
+        assertFalse("wiped once saved", r.store.holdingKey)
+    }
+
+    @Test
+    fun `a failed switch keeps the unlocked key for another try`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop, PASS)
+        r.live.ensureConnected()
+        router.loginsTimeOut = true
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(r.store.holdingKey)
+        router.loginsTimeOut = false
+        assertTrue(r.store.use() is ImportOutcome.Switched)
+    }
+
+    /** Leaving the screen mid-switch must not strand a line nobody decided on, or a saved key the session ignores. */
+    @Test
+    fun `a switch runs to its end even if the screen that started it goes away`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop)
+        r.live.ensureConnected()
+        router.loginDelayMs = 300
+        val screen = launch { r.store.use() }
+        delay(100)
+        assertTrue("the add has run", router.blobs().contains(blob(laptop)))
+        screen.cancelAndJoin()
+        assertTrue(r.store.outcome is ImportOutcome.Switched)
+        assertEquals(listOf(blob(laptop)), router.blobs())
+        assertFalse(r.store.running)
+        router.loginDelayMs = 0
+        assertEquals(blob(laptop), r.reconnectsWith())
+    }
+
+    /** The design's one button: a wrong passphrase stops it before the router hears anything. */
+    @Test
+    fun `a wrong passphrase stops the button before the router hears anything`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.store.check()
+        r.store.take(KeyFixtures.openssh(laptop, PASS))
+        val before = router.execs.size
+
+        assertNull(r.store.unlockAndUse("not-it".toCharArray()))
+        assertEquals("That passphrase didn't unlock it.", r.store.unlockError)
+        assertEquals(before, router.execs.size)
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+
+        assertTrue(r.store.unlockAndUse(PASS.toCharArray()) is ImportOutcome.Switched)
+        assertTrue(router.writes.isEmpty())
+    }
+
+    /**
+     * An OpenSSH key keeps its label inside the encryption, so the line to add can't be shown
+     * whole until it is open. The press that unlocks it stops there; the next one runs the line
+     * that was on screen, label and all.
+     */
+    @Test
+    fun `a line to add is shown, label and all, before the press that runs it`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        val labelled = KeyFixtures.jsch(KeyPair.ED25519).apply { publicKeyComment = "me@desk" }
+        r.store.check()
+        r.store.take(KeyFixtures.openssh(labelled, PASS))
+        assertTrue(r.store.unlocksFirst)
+        assertFalse(r.store.plan!!.add!!.contains("me@desk"))
+
+        assertNull(r.store.unlockAndUse(PASS.toCharArray()))
+        assertTrue("nothing written by the unlocking press", router.writes.isEmpty())
+        val shown = r.store.plan!!.add!!
+        assertTrue(shown, shown.contains("echo 'ssh-ed25519 ${blob(labelled)} me@desk' >>"))
+        assertFalse(r.store.unlocksFirst)
+
+        assertTrue(r.store.unlockAndUse(null) is ImportOutcome.Switched)
+        assertEquals(shown, router.writes.first())
+        assertTrue(router.file.contains("ssh-ed25519 ${blob(labelled)} me@desk"))
+    }
+
+    /** The reporter's case needs no second press: nothing is added, so nothing is left to show. */
+    @Test
+    fun `a key already on the router unlocks and switches in one press`() = runBlocking {
+        val labelled = KeyFixtures.jsch(KeyPair.ED25519).apply { publicKeyComment = "me@desk" }
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(labelled, "desk"))
+        val r = rig(router)
+        r.store.check()
+        r.store.take(KeyFixtures.openssh(labelled, PASS))
+        assertFalse(r.store.unlocksFirst)
+        assertTrue(r.store.unlockAndUse(PASS.toCharArray()) is ImportOutcome.Switched)
+        assertTrue(router.writes.isEmpty())
+    }
+
+    @Test
+    fun `a key whose public half is encrypted too is unlocked before anything else`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.store.check()
+        r.store.take(KeyFixtures.pem(desk, PASS))
+        assertNull(r.store.publicKey)
+        assertNull(r.store.plan)
+        assertTrue(r.store.unlocksFirst)
+        assertTrue(r.store.unlock(PASS.toCharArray()))
+        assertEquals(blob(desk), r.store.publicKey?.blob)
+        assertNull(r.store.plan?.onRouter)
+        assertTrue(router.writes.isEmpty())
+    }
+
+    /** No read of the router, no plan on screen, and so no press: nothing runs that wasn't shown. */
+    @Test
+    fun `a failed first read leaves the button off and writes nothing`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.live.ensureConnected()
+        router.readFails = true
+        r.store.check()
+        assertEquals("Couldn't read authorized_keys.", r.store.checkError)
+        r.store.take(KeyFixtures.openssh(laptop, null))
+        assertNull(r.store.plan)
+        assertFalse(r.store.ready)
+
+        router.readFails = false
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.contains("hasn't been read, so nothing was tried"))
+        assertTrue(router.writes.isEmpty())
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+
+        r.store.check()
+        assertTrue("read again, the plan is back", r.store.ready)
+    }
+
+    /** What the screen showed is what runs: a file that moved meanwhile stops the press before it writes. */
+    @Test
+    fun `a file that changed since the screen read it stops the press before any write`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        assertTrue(r.store.plan!!.writesNothing)
+        router.file.removeAt(1)
+
+        val out = r.store.use() as ImportOutcome.Failed
+        assertTrue(out.message, out.message.startsWith("authorized_keys changed since this screen read it, so nothing was written."))
+        assertTrue(router.writes.isEmpty())
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+        // The screen now shows the add and the removal; the next press runs exactly those.
+        val shown = r.store.plan!!
+        assertTrue(shown.add != null && shown.removeOld != null)
+        assertTrue(r.store.use() is ImportOutcome.Switched)
+        assertEquals(listOf(shown.add, Commands.removeKey(shown.removeOld!!.blob)), router.writes)
+    }
+
+    /** A card closed while a key was still being read or decrypted keeps nothing of it. */
+    @Test
+    fun `a read or a decrypt that finishes after the card closed is wiped, not kept`() = runBlocking {
+        val gate = HeldDispatcher()
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val client = FakeKeyClient(router)
+        val live = RouterSession(target, client, { SshAuth.PrivateKey(KeyFixtures.openssh(app, null)) })
+        val store = KeyImportStore(live, client, currentKey = { null }, saveKey = { _, _ -> true }, crypto = gate)
+
+        val pasted = KeyFixtures.openssh(laptop, null)
+        val reading = launch { store.take(pasted) }
+        yieldUntil { gate.waiting }
+        store.forget()
+        gate.release()
+        reading.join()
+        assertNull(store.read)
+        assertFalse(store.holdingKey)
+        assertTrue("the pasted bytes were wiped", pasted.all { it == 0.toByte() })
+
+        store.take(KeyFixtures.openssh(laptop, PASS))
+        assertTrue(store.needsPassphrase)
+        gate.hold()
+        val unlocking = launch { store.unlock(PASS.toCharArray()) }
+        yieldUntil { gate.waiting }
+        store.forget()
+        gate.release()
+        unlocking.join()
+        // The decrypt worked on its own copy and finished: what it made was wiped, not kept.
+        assertNull(store.unlocked)
+        assertNull(store.unlockError)
+        assertFalse(store.holdingKey)
+    }
+
+    @Test
+    fun `nothing here opens a shell or sends anything on stdin`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val r = rig(router)
+        r.bring(laptop, PASS)
+        r.store.use()
+        assertEquals(0, router.shells)
+        assertTrue(router.inputs.isEmpty())
+    }
+
+    /**
+     * Holds what is dispatched to it while closed, so a test can act in between; once [release]d
+     * it runs everything at once, so code that dispatches again can't wait on it forever.
+     */
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val queue = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        @Volatile private var open = false
+        val waiting: Boolean get() = queue.isNotEmpty()
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (open) block.run() else queue += block
+        }
+        fun hold() {
+            open = false
+        }
+        fun release() {
+            open = true
+            while (true) (queue.poll() ?: return).run()
+        }
+    }
+
+    private suspend fun yieldUntil(condition: () -> Boolean) {
+        repeat(1000) {
+            if (condition()) return
+            yield()
+        }
+        error("never happened")
+    }
+}
