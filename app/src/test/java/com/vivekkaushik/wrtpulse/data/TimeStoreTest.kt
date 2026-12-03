@@ -11,8 +11,16 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.PosixTz
 import com.vivekkaushik.wrtpulse.ops.TimeZones
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,6 +116,11 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     }
 
     val execs = mutableListOf<String>()
+
+    /** Commands the router sits on until [release] lets them through: a slow apply or sync. */
+    var hold: (String) -> Boolean = { false }
+    val release = CompletableDeferred<Unit>()
+
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override val isConnected = true
 
@@ -159,6 +172,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
 
     override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
         execs += command
+        if (hold(command)) release.await()
         return when {
             command == Commands.ROUTER_DATE -> ExecResult(dateLine(posix()) + "\n", "", 0)
             command == Commands.TIME_STATE -> ExecResult(state(), "", 0)
@@ -186,19 +200,35 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     /** Every batch the router ran, its `firewall` lines included. */
     val batches = mutableListOf<List<String>>()
 
+    /** Firewall lines a batch staged that no `uci commit firewall` or `uci revert firewall` took: uci's delta. */
+    var stagedFirewall = listOf<String>()
+
     private fun batch(command: String): ExecResult {
         val ops = command.substringAfter("<<'WRTPULSE_EOF'\n").substringBefore("WRTPULSE_EOF\n").lines().filter { it.isNotBlank() }
         batches += ops
-        // uci batch reports a line it cannot do and carries on with the next.
-        ops.forEach { op ->
-            runCatching { if (op.substringAfter(' ').startsWith("firewall.")) fw.run(listOf(op)) else uci.run(listOf(op)) }
-        }
-        // The reloads run in the order the script gives them: a firewall loaded before the zone
-        // reads its ends in the old one.
+        // uci batch reports a line it cannot do and carries on with the next. Every script
+        // commits system first, so its lines land at once; firewall's wait in the delta for the
+        // commit or the revert the script runs.
+        val (firewallOps, systemOps) = ops.partition { it.substringAfter(' ').startsWith("firewall.") }
+        systemOps.forEach { op -> runCatching { uci.run(listOf(op)) } }
+        var pending = firewallOps
+        // The steps run in the order the script gives them — a firewall loaded before the zone
+        // reads its ends in the old one — and an `if` on the zone takes its `then` or its `else`
+        // by what /tmp/TZ and /tmp/localtime hold at that point, as the shell's test would.
         val tail = command.substringAfterLast("WRTPULSE_EOF\n")
-        Regex("""/etc/init\.d/(system|firewall|sysntpd) (reload|enable)""").findAll(tail).forEach { m ->
-            when (m.value) {
-                "/etc/init.d/system reload" -> if (reloadTakes) {
+        var skipping = false
+        STEPS.findAll(tail).forEach { m ->
+            when {
+                m.value.startsWith("if ") -> skipping = !zoneLive(m.value)
+                m.value == "else" -> skipping = !skipping
+                m.value == "fi" -> skipping = false
+                skipping -> Unit
+                m.value == "uci commit firewall" -> {
+                    pending.forEach { op -> runCatching { fw.run(listOf(op)) } }
+                    pending = emptyList()
+                }
+                m.value == "uci revert firewall" -> pending = emptyList()
+                m.value == "/etc/init.d/system reload" -> if (reloadTakes) {
                     val zonename = opt("zonename")
                     val timezone = opt("timezone") ?: "GMT0"
                     tmpTz = timezone
@@ -208,13 +238,13 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
                         tmpTz = null
                     }
                 }
-                "/etc/init.d/firewall reload" -> {
+                m.value == "/etc/init.d/firewall reload" -> {
                     firewallReloads++
                     fwLoadedAt = phone.wall / 1000 + skewSec
                     loadFirewall()
                 }
-                "/etc/init.d/sysntpd enable" -> bootEnabled = true
-                "/etc/init.d/sysntpd reload" -> {
+                m.value == "/etc/init.d/sysntpd enable" -> bootEnabled = true
+                m.value == "/etc/init.d/sysntpd reload" -> {
                     val ntp = uci.sections.firstOrNull { it.id == "ntp" }
                     val servers = ntp?.lists?.get("server").orEmpty()
                     running = ntp != null && ntp.options["enabled"] != "0" && servers.isNotEmpty()
@@ -222,7 +252,21 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
                 }
             }
         }
+        stagedFirewall = pending
         return ExecResult(batchOutput, "", batchExit)
+    }
+
+    /** The script's zone test against this router: /tmp/TZ holds the string, or, without it, /tmp/localtime links the file. */
+    private fun zoneLive(test: String): Boolean {
+        val (posix, path) = Regex("""= '([^']*)'""").findAll(test).map { it.groupValues[1] }.toList()
+        return tmpTz == posix || (tmpTz.isNullOrEmpty() && localtime == path)
+    }
+
+    private companion object {
+        /** What the fake acts on in a script's tail, in order; anything else (`uci commit system`) is a no-op here. */
+        val STEPS = Regex(
+            """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd) (?:reload|enable)"""
+        )
     }
 
     override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = error("unused")
@@ -232,6 +276,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     override fun close() {}
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TimeStoreTest {
 
     /** One read: the clock on its own, timed against its own round trip, then the rest. */
@@ -253,7 +298,13 @@ class TimeStoreTest {
         { SshAuth.Password(CharArray(0)) },
     )
 
-    private suspend fun loaded(): TimeStore = TimeStore(session, clocks).apply { load() }
+    /**
+     * The store gets a scope of its own on the test's scheduler, as it gets the app's rather than
+     * a screen's: an apply or a sync outlives whatever launched it.
+     */
+    private fun TestScope.store(): TimeStore = TimeStore(session, CoroutineScope(coroutineContext + Job()), clocks)
+
+    private suspend fun TestScope.loaded(): TimeStore = store().apply { load() }
 
     // ---- the read ----
 
@@ -327,7 +378,7 @@ class TimeStoreTest {
         assertEquals(
             READ + Commands.zoneDryRun("IST-5:30") + Commands.timeApply(
                 listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"),
-                zone = true, ntp = false, enableAtBoot = false,
+                zone = TimeZones.zone("Asia/Kolkata"), ntp = false, enableAtBoot = false,
             ) + READ,
             router.execs,
         )
@@ -369,6 +420,49 @@ class TimeStoreTest {
         s.usePhoneZone()
         assertTrue(s.apply())
         assertTrue(s.outcome!!.ok)
+    }
+
+    /**
+     * The router runs the script to its end whatever the screen does, so the re-read and the
+     * verdict have to as well: Back, the bottom bar or the zone list takes the screen, and the
+     * scope its Apply was launched in, away mid-apply.
+     */
+    @Test
+    fun `an apply the screen leaves mid-way still reads the router back and reports`() = runTest {
+        val s = loaded()
+        val kept = mutableListOf<Boolean>()
+        s.afterApply = { kept += it }
+        s.usePhoneZone()
+        router.hold = { it.startsWith("uci batch") }
+        val screen = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        screen.cancel()
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(s.applying)
+        assertEquals(TimeOutcome(true, listOf("Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30.")), s.outcome)
+        assertNull(s.stagedZone)
+        assertEquals(listOf(true), kept)
+    }
+
+    /** The same for Sync now, which opening the zone list used to cut off before its re-read. */
+    @Test
+    fun `a sync the screen leaves mid-way still reads the clock back`() = runTest {
+        router.skewSec = -41
+        val s = loaded()
+        router.hold = { it == Commands.NTP_RESTART }
+        val screen = launch { s.syncNow() }
+        runCurrent()
+        assertTrue(s.syncing)
+        screen.cancel()
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(s.syncing)
+        assertEquals(
+            TimeOutcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
+            s.syncOutcome,
+        )
     }
 
     /** And a reload that did not take shows what the router printed beside the checks that failed. */
@@ -455,6 +549,9 @@ class TimeStoreTest {
     private val phone = "aa:aa:aa:aa:aa:aa"
     private val tablet = "bb:bb:bb:bb:bb:bb"
 
+    /** The script's test that Asia/Kolkata took, before it lets the firewall follow (TimeTest pins its text). */
+    private val kolkataLive = Commands.zoneLive(TimeZones.zone("Asia/Kolkata")!!)
+
     /** A UTC router with two running pauses and one that has ended but not yet been deleted. */
     private fun pausedRouter() {
         router.pause(phone, "2026-12-02T16:30:00")
@@ -506,8 +603,13 @@ class TimeStoreTest {
             ),
             s.firewallDiffLines().take(2),
         )
-        // firewall is committed with system, and reloads after the zone so nft reads the new one.
-        assertEquals("$ uci commit system && uci commit firewall && { /etc/init.d/system reload; /etc/init.d/firewall reload; }", s.commitLine())
+        // firewall is committed and reloaded once the zone has taken, so nft reads the new one;
+        // with a zone that did not take, its lines are reverted.
+        assertEquals(
+            "$ uci commit system && { /etc/init.d/system reload; if $kolkataLive; then uci commit firewall && " +
+                "/etc/init.d/firewall reload; else uci revert firewall; fi; }",
+            s.commitLine(),
+        )
     }
 
     /**
@@ -544,11 +646,8 @@ class TimeStoreTest {
         pausedRouter()
         val s = loaded()
         s.usePhoneZone()
-        // The same batch with the reloads the wrong way round.
-        val wrong = s.applyScript().replace(
-            "{ /etc/init.d/system reload; /etc/init.d/firewall reload; }",
-            "{ /etc/init.d/firewall reload; /etc/init.d/system reload; }",
-        )
+        // The same batch, committed whole, with the reloads the wrong way round.
+        val wrong = Commands.uciBatch(s.ops(), listOf("system", "firewall"), "{ /etc/init.d/firewall reload; /etc/init.d/system reload; }")
         router.exec(wrong, 30_000)
         val read = RouterTimes.read(session, clocks).getOrThrow()
         val problems = TimeCheck.pauses(s.pauseRewrites(), read, mapOf(phone to "OnePlus"))
@@ -589,6 +688,54 @@ class TimeStoreTest {
         assertTrue(TimeCheck.firewallReload(null, null).isEmpty())
     }
 
+    /**
+     * A zone reload that did not take: the firewall is neither committed nor reloaded, so the
+     * pause keeps its end in the zone the clock still follows, in uci and in the live ruleset.
+     * Reloaded with the rewritten end, nft would read 16:30 in IST, and this phone would have
+     * its internet back 5 h 30 min early.
+     */
+    @Test
+    fun `a zone that did not take leaves the pauses and the firewall as they were`() = runTest {
+        router.uci.run(listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"))
+        router.tmpTz = "IST-5:30"
+        router.pause(phone, "2026-12-02T22:00:00")
+        val live = router.live
+        router.reloadTakes = false
+        val s = loaded()
+        s.stageZone("UTC")
+        assertEquals(listOf(PauseRewrite(phone, "2026-12-02T22:00:00", "2026-12-02T16:30:00")), s.pauseRewrites())
+        assertFalse(s.apply())
+        assertEquals(0, router.firewallReloads)
+        assertEquals(live, router.live)
+        assertEquals("2026-12-02T22:00:00", router.fw.options(Commands.pauseSection(phone))!!["stop_date"])
+        // Reverted, not left in uci's delta for the next commit of firewall to pick up.
+        assertTrue(router.stagedFirewall.isEmpty())
+        val lines = s.outcome!!.lines
+        assertTrue(lines.toString(), lines.contains("/tmp/TZ reads 'IST-5:30', not 'GMT0': the reload did not take."))
+        assertTrue(lines.toString(), lines.contains("The firewall was left alone: its pauses and schedules keep the zone the clock still follows."))
+    }
+
+    /**
+     * The retry a failed zone reload offers moves each end once, from the zone the clock still
+     * follows. Had the first try committed its rewrite, the retry would carry 22:00 a second
+     * time, to 03:30 the next day, and the pause would end 5 h 30 min late.
+     */
+    @Test
+    fun `the retry after a zone reload that did not take moves each pause's end once`() = runTest {
+        router.pause(phone, "2026-12-02T16:30:00")
+        val live = router.live
+        router.reloadTakes = false
+        val s = loaded()
+        s.usePhoneZone()
+        assertFalse(s.apply())
+        assertTrue(s.reloadOnly)
+        assertEquals(listOf("set firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date='2026-12-02T22:00:00'"), s.ops())
+        router.reloadTakes = true
+        assertTrue(s.apply())
+        assertEquals("2026-12-02T22:00:00", router.fw.options(Commands.pauseSection(phone))!!["stop_date"])
+        assertEquals(live, router.live)
+    }
+
     /** A schedule with no pauses still needs the reload: nft turned its hours into UTC at the last load. */
     @Test
     fun `a schedule alone makes a zone change reload the firewall, and an NTP change never does`() = runTest {
@@ -610,7 +757,7 @@ class TimeStoreTest {
         s.usePhoneZone()
         assertTrue(s.reloadsFirewall)
         assertTrue(s.pauseRewrites().isEmpty())
-        assertEquals("$ uci commit system && { /etc/init.d/system reload; /etc/init.d/firewall reload; }", s.commitLine())
+        assertEquals("$ uci commit system && { /etc/init.d/system reload; if $kolkataLive; then /etc/init.d/firewall reload; fi; }", s.commitLine())
         assertTrue(s.apply())
         assertEquals(1, router.firewallReloads)
         assertEquals("Firewall reloaded (fw4.state rewritten): 1 schedule now follows the new zone.", s.outcome!!.lines.last())

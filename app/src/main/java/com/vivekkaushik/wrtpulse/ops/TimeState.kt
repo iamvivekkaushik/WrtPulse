@@ -43,6 +43,14 @@ data class ZoneSettings(
             else -> false
         }
 
+    /**
+     * The C library reads [name] now: /tmp/TZ holds [posix], or, with no /tmp/TZ, /tmp/localtime
+     * links the zone's file. The apply script makes the same test before it lets the firewall
+     * follow a new zone ([Commands.zoneLive]).
+     */
+    fun follows(name: String, posix: String): Boolean =
+        if (tmpTz != null) tmpTz == posix else localtime == zoneinfoPath(name)
+
     companion object {
         /** What /etc/init.d/system writes to /tmp/TZ when `timezone` is unset. */
         const val DEFAULT_TZ = "GMT0"

@@ -2289,28 +2289,53 @@ object Commands {
     const val NTP_ENABLE = "/etc/init.d/sysntpd enable"
 
     /**
+     * True in the shell when [zone] is what the C library reads now, as `/etc/init.d/system
+     * reload` leaves it when it took: /tmp/TZ holds the zone's string, or, with no /tmp/TZ,
+     * /tmp/localtime links the zone's zoneinfo file. [ZoneSettings.follows] reads a re-read the
+     * same way.
+     */
+    fun zoneLive(zone: TzZone): String =
+        "[ \"\$(cat /tmp/TZ 2>/dev/null)\" = '${escapeValue(zone.posix)}' ] || " +
+            "{ [ ! -s /tmp/TZ ] && [ \"\$(readlink /tmp/localtime 2>/dev/null)\" = '${escapeValue(ZoneSettings.zoneinfoPath(zone.name))}' ]; }"
+
+    /**
      * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
      * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
-     * for a zone; [FIREWALL_RELOAD] after it when [firewall] says rules match on time, so nft
-     * turns their times into UTC in the new zone (it reads /tmp/TZ as it loads); [NTP_ENABLE]
-     * when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for any NTP change. `firewall` is
-     * committed too when the batch writes into it — the pauses' ends, carried into the new zone.
+     * for a [zone]; [NTP_ENABLE] when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for
+     * any NTP change.
      *
-     * Only the commit gates the reloads. Each runs whatever the one before it exited with — an
-     * init script's exit code says little, and a zone reload that returned 1 must not keep the
-     * firewall's from running — and none of them is trusted: the re-read after decides. Their
-     * output is left in, because "validation failed" is how they say no.
+     * The firewall follows the zone only once the zone has taken ([zoneLive]). Then the pauses'
+     * ends the batch carried into the new zone are committed, and [FIREWALL_RELOAD] runs when
+     * [firewall] says rules match on time, so nft turns their times into UTC in the new zone (it
+     * reads /tmp/TZ as it loads). A zone reload that did not take leaves the clock in the old
+     * zone, so the batch's firewall lines are reverted and nothing reloads: committed, the new
+     * ends would be read in the old zone by the next load — this one included — and a retry
+     * would carry them a second time.
+     *
+     * Apart from that test of the router's own state, only the commit gates the reloads. Each
+     * runs whatever the one before it exited with — an init script's exit code says little — and
+     * none of them is trusted: the re-read after decides. Their output is left in, because
+     * "validation failed" is how they say no.
      */
     fun timeApply(
         operations: List<String>,
-        zone: Boolean,
+        zone: TzZone?,
         ntp: Boolean,
         enableAtBoot: Boolean,
         firewall: Boolean = false,
     ): String {
+        val writesFirewall = operations.any { it.startsWith("set firewall.") }
         val reloads = buildList {
-            if (zone) add(SYSTEM_RELOAD)
-            if (zone && firewall) add(FIREWALL_RELOAD)
+            if (zone != null) {
+                add(SYSTEM_RELOAD)
+                if (firewall || writesFirewall) {
+                    val follow = listOfNotNull("uci commit firewall".takeIf { writesFirewall }, FIREWALL_RELOAD.takeIf { firewall })
+                    add(
+                        "if ${zoneLive(zone)}; then ${follow.joinToString(" && ")};" +
+                            (if (writesFirewall) " else uci revert firewall;" else "") + " fi"
+                    )
+                }
+            }
             if (enableAtBoot) add(NTP_ENABLE)
             if (ntp) add(NTP_RELOAD)
         }
@@ -2319,7 +2344,8 @@ object Commands {
             1 -> reloads.single()
             else -> reloads.joinToString("; ", prefix = "{ ", postfix = "; }")
         }
-        val packages = listOf("system") + if (operations.any { it.startsWith("set firewall.") }) listOf("firewall") else emptyList()
+        // With no zone to wait for, firewall lines are committed with system's.
+        val packages = listOf("system") + if (writesFirewall && zone == null) listOf("firewall") else emptyList()
         return uciBatch(operations, packages, after)
     }
 
