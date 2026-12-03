@@ -712,6 +712,40 @@ class SqmStoreTest {
     }
 
     @Test
+    fun `the test's rates go only to a queue on a device it measured`() = runTest {
+        // A queue runs on the backup uplink and none on the default route, so the page opens on eth2's queue.
+        router.dump = BACKUP_ROUTED_DUMP
+        router.devices += "eth2"
+        router.uci["eth2"] = linkedMapOf(
+            "enabled" to "1", "interface" to "eth2", "download" to "50000", "upload" to "5000",
+            "qdisc" to "cake", "script" to "piece_of_cake.qos",
+        )
+        router.running += "eth2"
+        store.load()
+        assertEquals("eth2", store.draft()!!.device)
+        store.runTest()
+        val t = store.test!!
+        assertFalse(t.queueOn)
+        assertEquals("pppoe-wan", t.device)
+        assertEquals(setOf("pppoe-wan", "eth1"), t.path)
+        assertEquals(84_800L, t.downKbit)
+        // The test measured pppoe-wan, not eth2's line: nothing goes into eth2's queue.
+        assertFalse(store.testFits())
+        store.useTest()
+        assertNull(store.staged)
+        // Picked, pppoe-wan takes them, in a section of its own; sqm.eth2 is left as it is.
+        store.setDevice("pppoe-wan")
+        assertTrue(store.testFits())
+        store.useTest()
+        assertEquals(SqmDraft(true, "pppoe-wan", "84800", "16800", "cake"), store.draft())
+        assertTrue(store.ops().isNotEmpty())
+        assertTrue(store.ops().toString(), store.ops().none { it.startsWith("set sqm.eth2") })
+        // eth1, under pppoe-wan, carries what the test measured too.
+        store.setDevice("eth1")
+        assertTrue(store.testFits())
+    }
+
+    @Test
     fun `a failed upload offers the download alone, and a failed test nothing`() = runTest {
         store.load()
         speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = "Upload failed — is the router online?")
