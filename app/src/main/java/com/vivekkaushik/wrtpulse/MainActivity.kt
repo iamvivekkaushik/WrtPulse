@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.SystemBarStyle
@@ -552,11 +553,12 @@ private fun WrtPulseApp() {
                     onDelete = { e ->
                         // Local only: the row, its sealed credential and its pinned host key
                         // go; the router is never touched. RouterList spells that out before
-                        // confirming.
+                        // confirming. Its recent Diagnostics targets go with it.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                         }
+                        prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
                 )
                 Dest.HostKey -> {
