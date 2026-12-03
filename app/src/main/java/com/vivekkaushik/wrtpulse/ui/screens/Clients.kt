@@ -143,7 +143,7 @@ fun ClientsScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Text("Clients", style = sans(16f, 650))
-                Text("${all.size}", style = mono(11.5f, 500, Wrt.Accent))
+                Text("${all.size}", style = mono(11.5f, 500, Wrt.AccentInk))
                 FlexSpacer()
                 Icon(WrtIcons.Search, "search", Modifier.size(18.dp), tint = Wrt.TextTertiary)
             }
@@ -242,12 +242,12 @@ private fun PausesEndOnTheirOwnNote() {
         Modifier
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp, top = 14.dp)
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Accent)
+        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.AccentInk)
         Text(
             "Each pause ends on the router at its own time, with or without this phone. " +
                 "An expired rule is cleared the next time the app connects.",
@@ -282,7 +282,7 @@ private fun UsageSummaryStrip(clients: List<Client>, sortedByUsage: Boolean, onT
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
             .border(
                 1.dp,
-                if (sortedByUsage) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard,
+                if (sortedByUsage) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard,
                 RoundedCornerShape(12.dp),
             )
             .background(
@@ -296,7 +296,7 @@ private fun UsageSummaryStrip(clients: List<Client>, sortedByUsage: Boolean, onT
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("↓ ${Telemetry.bytesLabel(down)}", style = mono(12f, 600, Wrt.Accent), maxLines = 1, softWrap = false)
+                Text("↓ ${Telemetry.bytesLabel(down)}", style = mono(12f, 600, Wrt.AccentInk), maxLines = 1, softWrap = false)
                 Text("↑ ${Telemetry.bytesLabel(up)}", style = mono(12f, 600, Wrt.Blue), maxLines = 1, softWrap = false)
                 Text("this period", style = sans(10.5f, 400, Wrt.TextDim), maxLines = 1, softWrap = false)
             }
@@ -313,7 +313,7 @@ private fun UsageSummaryStrip(clients: List<Client>, sortedByUsage: Boolean, onT
         }
         Text(
             if (sortedByUsage) "By usage ✓" else "By usage",
-            style = sans(11.5f, 600, if (sortedByUsage) Wrt.Accent else Wrt.TextTertiary),
+            style = sans(11.5f, 600, if (sortedByUsage) Wrt.AccentInk else Wrt.TextTertiary),
             maxLines = 1,
             softWrap = false,
         )
@@ -326,7 +326,7 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -437,7 +437,7 @@ internal fun PackageInstallDialog(
             if (result != null) {
                 Text(
                     result!!,
-                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
@@ -487,7 +487,7 @@ fun PlanRow(label: String, value: String, highlight: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = mono(10.5f, 500, Wrt.TextDim))
         FlexSpacer()
-        Text(value, style = mono(12f, if (highlight) 600 else 500, if (highlight) Wrt.Accent else Wrt.TextPrimary))
+        Text(value, style = mono(12f, if (highlight) 600 else 500, if (highlight) Wrt.AccentInk else Wrt.TextPrimary))
     }
 }
 
@@ -562,7 +562,7 @@ private fun ExpandedClientCard(
         Modifier
             .padding(horizontal = 10.dp)
             .fillMaxWidth()
-            .border(1.dp, (if (pause != null || client.bedtime) Wrt.Amber else Wrt.Accent).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, (if (pause != null || client.bedtime) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .background(Wrt.BgCard, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
@@ -626,7 +626,7 @@ private fun ExpandedClientCard(
                     val up = client.upMbps ?: if (live != null) null else ticker.clientUp
                     Text(
                         "↓ ${down?.let { String.format("%.1f", it) } ?: "—"} Mb/s",
-                        style = mono(11f, 600, Wrt.Accent),
+                        style = mono(11f, 600, Wrt.AccentInk),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -669,7 +669,7 @@ private fun ExpandedClientCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("USAGE · THIS PERIOD", style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.12.em), maxLines = 1, softWrap = false)
                     FlexSpacer()
-                    Text("↓ ${Telemetry.bytesLabel(client.usageDown ?: 0)}", style = mono(11f, 600, Wrt.Accent), maxLines = 1, softWrap = false)
+                    Text("↓ ${Telemetry.bytesLabel(client.usageDown ?: 0)}", style = mono(11f, 600, Wrt.AccentInk), maxLines = 1, softWrap = false)
                     Text("↑ ${Telemetry.bytesLabel(client.usageUp ?: 0)}", style = mono(11f, 600, Wrt.Blue), maxLines = 1, softWrap = false)
                 }
                 if (client.apps.isNotEmpty()) {
@@ -706,7 +706,7 @@ private fun ExpandedClientCard(
                 }
                 else -> {
                     ClientAction(
-                        Modifier.weight(1f), "Pause", Wrt.Accent, Wrt.Accent.copy(alpha = 0.45f),
+                        Modifier.weight(1f), "Pause", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.45f),
                         icon = WrtIcons.Pause,
                     ) {
                         when {
@@ -748,13 +748,13 @@ private fun ExpandedClientCard(
         if (msg != null) {
             Text(
                 msg,
-                style = mono(10f, 500, if (msg.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                style = mono(10f, 500, if (msg.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                 modifier = Modifier.padding(top = 8.dp),
             )
         } else if (pause != null) {
             Text(
                 "Paused until ${pauseEndLabel(pause)} — read back from the router",
-                style = mono(10f, 500, Wrt.Accent),
+                style = mono(10f, 500, Wrt.AccentInk),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -784,7 +784,7 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
             if (s.active) WrtIcons.Moon else WrtIcons.Clock,
             null,
             Modifier.size(13.dp),
-            tint = if (s.active) Wrt.Amber else Wrt.Accent,
+            tint = if (s.active) Wrt.Amber else Wrt.AccentInk,
         )
         Column(Modifier.weight(1f)) {
             Text(
@@ -810,7 +810,7 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
             s.until != null && now != null ->
                 Text(Schedules.untilLabel(s.until, now), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
             s.next != null && now != null ->
-                Text(Schedules.startsIn(s.next, now), style = mono(10f, 500, Wrt.Accent), maxLines = 1, softWrap = false)
+                Text(Schedules.startsIn(s.next, now), style = mono(10f, 500, Wrt.AccentInk), maxLines = 1, softWrap = false)
             now != null -> Text("off", style = mono(10f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
         }
     }
@@ -822,8 +822,8 @@ private fun ScheduleAction(modifier: Modifier, client: Client, onClick: () -> Un
     val has = client.schedule?.windows?.isNotEmpty() == true
     ClientAction(
         modifier, "Schedule",
-        if (has) Wrt.Accent else Wrt.TextSecondary,
-        if (has) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderInput,
+        if (has) Wrt.AccentInk else Wrt.TextSecondary,
+        if (has) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderInput,
         onClick = onClick,
     )
 }
@@ -913,7 +913,7 @@ fun WrtInputDialog(
                     onValueChange = { value = it },
                     textStyle = mono(13f, 500),
                     singleLine = true,
-                    cursorBrush = SolidColor(Wrt.Accent),
+                    cursorBrush = SolidColor(Wrt.AccentInk),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1031,7 +1031,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                 if (sleeps != null) {
                     Text(
                         sleeps,
-                        style = mono(9.5f, 500, Wrt.Accent),
+                        style = mono(9.5f, 500, Wrt.AccentInk),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(top = 4.dp),
@@ -1191,7 +1191,7 @@ private fun PauseSheet(
                         onValueChange = { custom = it.take(8); error = null },
                         textStyle = mono(13f, 500),
                         singleLine = true,
-                        cursorBrush = SolidColor(Wrt.Accent),
+                        cursorBrush = SolidColor(Wrt.AccentInk),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false),
                         modifier = Modifier.fillMaxWidth(),
                     )

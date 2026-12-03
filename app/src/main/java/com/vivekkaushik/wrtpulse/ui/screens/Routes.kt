@@ -212,7 +212,7 @@ private fun RouteCard(row: RouteRow, modifier: Modifier, onToggle: () -> Unit) {
                 1.dp,
                 when {
                     row.deleting -> Wrt.Red.copy(alpha = 0.5f)
-                    row.changed -> Wrt.Accent.copy(alpha = 0.4f)
+                    row.changed -> Wrt.AccentInk.copy(alpha = 0.4f)
                     else -> Wrt.BorderCard
                 },
                 RoundedCornerShape(13.dp),
@@ -230,13 +230,13 @@ private fun RouteCard(row: RouteRow, modifier: Modifier, onToggle: () -> Unit) {
             )
             if (row.ipv6) MonoTag("IPv6", color = dim, size = 8.5f)
             if (row.type != "unicast") MonoTag(row.type, color = Wrt.Amber, size = 8.5f)
-            if (row.isDraft) MonoTag(if (row.editing) "EDITED" else "NEW", color = Wrt.Accent, size = 8.5f)
+            if (row.isDraft) MonoTag(if (row.editing) "EDITED" else "NEW", color = Wrt.AccentInk, size = 8.5f)
             if (row.deleting) MonoTag("DELETING", color = Wrt.Red, size = 8.5f)
             FlexSpacer()
             if (!row.isDraft && !row.deleting) WToggle(!row.disabled, onToggle)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.Accent else Wrt.BorderInput)
+            Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.AccentInk else Wrt.BorderInput)
             Text(
                 (if (row.gateway.isNotEmpty()) "via ${row.gateway} " else "") + "on ${row.iface}" +
                     (if (row.metric.isNotEmpty()) " · metric ${row.metric}" else ""),
@@ -300,14 +300,14 @@ private fun KernelRow(k: KernelRoute, static: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (static) Wrt.Accent.copy(alpha = 0.35f) else Wrt.BorderCard, RoundedCornerShape(11.dp))
+            .border(1.dp, if (static) Wrt.AccentInk.copy(alpha = 0.35f) else Wrt.BorderCard, RoundedCornerShape(11.dp))
             .background(Wrt.BgCard, RoundedCornerShape(11.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 if (isDefault) "default" else k.dst,
-                style = mono(12.5f, 650, if (isDefault) Wrt.Accent else Wrt.TextPrimary),
+                style = mono(12.5f, 650, if (isDefault) Wrt.AccentInk else Wrt.TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 // Fills, so the metric sits at the edge: a non-filling weight beside a
@@ -315,7 +315,7 @@ private fun KernelRow(k: KernelRoute, static: Boolean) {
                 modifier = Modifier.weight(1f),
             )
             if (k.type != "unicast") MonoTag(k.type, color = Wrt.Amber, size = 8.5f)
-            if (static) MonoTag("STATIC", color = Wrt.Accent, size = 8.5f)
+            if (static) MonoTag("STATIC", color = Wrt.AccentInk, size = 8.5f)
             k.metric?.let { Text("metric $it", style = mono(9.5f, 500, Wrt.TextDim)) }
         }
         Text(
@@ -544,12 +544,12 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
             Modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp)
-                .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+                .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
                 .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
                 .padding(horizontal = 13.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Accent)
+            Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.AccentInk)
             Text(
                 "Rollback armed — the router keeps a copy of /etc/config/network and puts it back " +
                     "unless WrtPulse reaches it again within ${WanStore.ROLLBACK_SECONDS} s. A route that " +

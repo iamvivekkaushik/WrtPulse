@@ -197,7 +197,7 @@ private fun StatusCard(store: AdblockStore, s: AdblockState, onSwitch: (Boolean)
     val (title, dot) = when (rt.status) {
         AdblockStatus.ENABLED -> "Blocking on" to Wrt.Green
         AdblockStatus.PAUSED -> "Blocking off" to Wrt.Amber
-        AdblockStatus.PROCESSING -> "Building lists" to Wrt.Accent
+        AdblockStatus.PROCESSING -> "Building lists" to Wrt.AccentInk
         AdblockStatus.DISABLED -> "Disabled" to Wrt.DotOff
         AdblockStatus.STOPPED -> "Stopped" to Wrt.DotOff
         AdblockStatus.ERROR -> "Not blocking" to Wrt.Red
@@ -295,7 +295,7 @@ private fun Counts(store: AdblockStore, s: AdblockState, rt: AdblockRuntime, onB
         Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("BLOCKED", Adblock.grouped(r.blocked))
             Tile("QUERIES", Adblock.grouped(r.total))
-            Tile("SHARE BLOCKED", Adblock.share(r), Wrt.Accent)
+            Tile("SHARE BLOCKED", Adblock.share(r), Wrt.AccentInk)
         }
         Text(
             Adblock.window(r, s.now?.substringBefore(' ')) + (rt.reportIface?.let { " · tcpdump on $it" } ?: ""),
@@ -369,7 +369,7 @@ private fun TopBlockedCard(r: AdblockReport, s: AdblockState, canFill: Boolean, 
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (name.domain in s.allowlist) MonoTag("ALLOWED", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+                        if (name.domain in s.allowlist) MonoTag("ALLOWED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                     }
                     Text(Adblock.grouped(name.count), style = mono(10.5f, 500, Wrt.TextTertiary))
                 }
@@ -414,7 +414,7 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
                     enabled = blocking && !store.applying,
                     textStyle = mono(13f, 500, if (blocking) Wrt.TextPrimary else Wrt.TextSecondary),
                     singleLine = true,
-                    cursorBrush = SolidColor(Wrt.Accent),
+                    cursorBrush = SolidColor(Wrt.AccentInk),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         autoCorrectEnabled = false,
@@ -534,7 +534,7 @@ private fun NothingInstalled(onSetUp: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -588,7 +588,7 @@ private fun ReadBox(s: AdblockState?) {
         } else {
             Text("$ " + Commands.ADBLOCK_STATUS, style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
             if (report) Text("$ ${Commands.ADBLOCK_INIT} report json", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
-            Text("· view command", style = mono(9.5f, 600, Wrt.Accent, lineHeight = 14.sp))
+            Text("· view command", style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
         }
     }
 }
@@ -604,12 +604,12 @@ private fun SmallButton(text: String, enabled: Boolean, filled: Boolean = false,
     Box(
         Modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .let { if (filled) it.background(Wrt.Accent, shape) else it.border(1.dp, Wrt.Accent.copy(alpha = 0.5f), shape) }
+            .let { if (filled) it.background(Wrt.Accent, shape) else it.border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), shape) }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = sans(12.5f, 650, if (filled) Wrt.OnAccent else Wrt.Accent), maxLines = 1)
+        Text(text, style = sans(12.5f, 650, if (filled) Wrt.OnAccent else Wrt.AccentInk), maxLines = 1)
     }
 }
 

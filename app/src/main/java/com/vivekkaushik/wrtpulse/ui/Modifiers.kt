@@ -34,7 +34,7 @@ fun Modifier.dashedBorder(color: Color, radius: Dp, strokeWidth: Dp = 1.dp): Mod
 
 /** Terminal caret: blinks in steps (1.1 s, no fade) per the motion spec. */
 @Composable
-fun BlinkingCaret(width: Dp = 8.dp, height: Dp = 14.dp, color: Color = com.vivekkaushik.wrtpulse.ui.theme.Wrt.Accent) {
+fun BlinkingCaret(width: Dp = 8.dp, height: Dp = 14.dp, color: Color = com.vivekkaushik.wrtpulse.ui.theme.Wrt.AccentInk) {
     val t by rememberInfiniteTransition(label = "caret").animateFloat(
         0f, 1f,
         infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),

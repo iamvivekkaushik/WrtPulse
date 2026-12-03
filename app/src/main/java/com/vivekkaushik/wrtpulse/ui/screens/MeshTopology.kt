@@ -150,7 +150,7 @@ fun MeshTopology(
                     val s1 = (head + seg).coerceIn(0f, len)
                     if (s1 > s0) {
                         val dir = Offset((b.x - a.x) / len, (b.y - a.y) / len)
-                        drawLine(Wrt.Accent, a + dir * s0, a + dir * s1, stroke, cap = StrokeCap.Round)
+                        drawLine(Wrt.AccentInk, a + dir * s0, a + dir * s1, stroke, cap = StrokeCap.Round)
                     }
                 }
             } else {
@@ -182,7 +182,7 @@ fun MeshTopology(
             val badge = Offset((nx + 34f) * u, (ny - 7f) * u)
             when {
                 pushing && live -> drawArc(
-                    Wrt.Accent.copy(alpha = glyphA), if (reduced) 0f else spin, 250f, false,
+                    Wrt.AccentInk.copy(alpha = glyphA), if (reduced) 0f else spin, 250f, false,
                     Offset(badge.x - 3.5f * u, badge.y - 3.5f * u), Size(7f * u, 7f * u), style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round),
                 )
                 nd.sync != TopoSync.Unknown -> {

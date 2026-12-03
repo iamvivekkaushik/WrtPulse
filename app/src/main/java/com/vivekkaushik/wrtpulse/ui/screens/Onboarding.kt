@@ -93,14 +93,14 @@ private fun OnboardingScaffold(
             Spacer(Modifier.height(16.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("0$step", style = mono(11f, 600, Wrt.Accent))
+            Text("0$step", style = mono(11f, 600, Wrt.AccentInk))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(3) { i ->
                     Box(
                         Modifier
                             .weight(1f)
                             .height(2.dp)
-                            .background(if (i < step) Wrt.Accent else Wrt.BorderCard, RoundedCornerShape(1.dp))
+                            .background(if (i < step) Wrt.AccentInk else Wrt.BorderCard, RoundedCornerShape(1.dp))
                     )
                 }
             }
@@ -133,16 +133,16 @@ fun OnboardingConnectScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                         .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                 ) {
-                    Icon(WrtIcons.RadioWaves, null, Modifier.size(20.dp), tint = Wrt.Accent)
+                    Icon(WrtIcons.RadioWaves, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     Column(Modifier.weight(1f)) {
                         Text("Found a gateway — is this your router?", style = sans(12.5f, 600))
-                        Text(gw, style = mono(12f, 500, Wrt.Accent), modifier = Modifier.padding(top = 2.dp))
+                        Text(gw, style = mono(12f, 500, Wrt.AccentInk), modifier = Modifier.padding(top = 2.dp))
                     }
                     Box(
                         Modifier
@@ -258,7 +258,7 @@ private fun InputBox(
                     onValueChange = onValue,
                     textStyle = mono(13f, 500),
                     singleLine = true,
-                    cursorBrush = SolidColor(Wrt.Accent),
+                    cursorBrush = SolidColor(Wrt.AccentInk),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
                     visualTransformation =
                         if (isPassword && !reveal) PasswordVisualTransformation('•')
@@ -273,7 +273,7 @@ private fun InputBox(
                     WrtIcons.Eye,
                     if (reveal) "hide password" else "show password",
                     Modifier.size(18.dp).clickable { reveal = !reveal },
-                    tint = if (reveal) Wrt.Accent else Wrt.TextDim,
+                    tint = if (reveal) Wrt.AccentInk else Wrt.TextDim,
                 )
             }
         }
@@ -299,7 +299,7 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                RouterGlyph(44.dp, leds = listOf(Wrt.Accent, Wrt.TextTertiary))
+                RouterGlyph(44.dp, leds = listOf(Wrt.AccentInk, Wrt.TextTertiary))
                 Text(target.host, style = sans(17f, 650), modifier = Modifier.padding(top = 12.dp))
                 Text(
                     "Identity details load after you sign in",
@@ -331,7 +331,7 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
                 SectionLabel("HOST KEY — FIRST CONTACT")
                 Text(
                     key?.sha256Fingerprint ?: "—",
-                    style = mono(11f, 500, Wrt.Accent, lineHeight = 16.5.sp),
+                    style = mono(11f, 500, Wrt.AccentInk, lineHeight = 16.5.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
@@ -426,10 +426,10 @@ fun OnboardingSshKeyScreen(flow: OnboardingFlow, routerSummary: String?, onFinis
 private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, onSelect: (Boolean) -> Unit) {
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("03", style = mono(11f, 600, Wrt.Accent))
+            Text("03", style = mono(11f, 600, Wrt.AccentInk))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(3) {
-                    Box(Modifier.weight(1f).height(2.dp).background(Wrt.Accent, RoundedCornerShape(1.dp)))
+                    Box(Modifier.weight(1f).height(2.dp).background(Wrt.AccentInk, RoundedCornerShape(1.dp)))
                 }
             }
             Text("/ 03", style = mono(11f, 500, Wrt.TextDim))
@@ -439,14 +439,14 @@ private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, 
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
                     .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(11.dp))
                     .padding(horizontal = 13.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Box(Modifier.size(7.dp).background(Wrt.Accent, CircleShape))
-                Text("Connected · $routerSummary", style = mono(10.5f, 500, Wrt.Accent), lineHeight = 15.sp)
+                Box(Modifier.size(7.dp).background(Wrt.AccentInk, CircleShape))
+                Text("Connected · $routerSummary", style = mono(10.5f, 500, Wrt.AccentInk), lineHeight = 15.sp)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -484,7 +484,7 @@ private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, 
         ) {
             Text("$", style = mono(11f, 500, Wrt.Green))
             Text("tee -a /etc/dropbear/authorized_keys", style = mono(11f, 500, Wrt.TextSecondary), modifier = Modifier.weight(1f))
-            Text("view full command", style = sans(11f, 600, Wrt.Accent))
+            Text("view full command", style = sans(11f, 600, Wrt.AccentInk))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -498,7 +498,7 @@ private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, 
 
 @Composable
 private fun KeyOption(selected: Boolean, title: String, tag: String?, body: String, onClick: () -> Unit) {
-    val borderColor = if (selected) Wrt.Accent.copy(alpha = 0.55f) else Wrt.BorderCard
+    val borderColor = if (selected) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard
     val bg = if (selected) Wrt.Accent.copy(alpha = 0.06f) else Wrt.BgCard
     Row(
         Modifier
@@ -513,15 +513,15 @@ private fun KeyOption(selected: Boolean, title: String, tag: String?, body: Stri
             Modifier
                 .padding(top = 1.dp)
                 .size(18.dp)
-                .border(1.5.dp, if (selected) Wrt.Accent else Wrt.DotOff, CircleShape),
+                .border(1.5.dp, if (selected) Wrt.AccentInk else Wrt.DotOff, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(9.dp).background(Wrt.Accent, CircleShape))
+            if (selected) Box(Modifier.size(9.dp).background(Wrt.AccentInk, CircleShape))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, style = sans(14f, 650))
-                if (tag != null) MonoTag(tag, color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f), size = 8.5f)
+                if (tag != null) MonoTag(tag, color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f), size = 8.5f)
             }
             Text(body, style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp), modifier = Modifier.padding(top = 5.dp))
         }

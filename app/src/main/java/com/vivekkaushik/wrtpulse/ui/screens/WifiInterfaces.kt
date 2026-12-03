@@ -101,18 +101,18 @@ fun InterfacesScreen(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Text("Wireless interfaces", style = sans(16f, 650))
-            Text("${rows.size}", style = mono(11.5f, 500, Wrt.Accent))
+            Text("${rows.size}", style = mono(11.5f, 500, Wrt.AccentInk))
             FlexSpacer()
             Row(
                 Modifier
-                    .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
                     .clickable(onClick = onAdd)
                     .padding(horizontal = 11.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.Accent)
-                Text("Add", style = sans(11.5f, 600, Wrt.Accent))
+                Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
+                Text("Add", style = sans(11.5f, 600, Wrt.AccentInk))
             }
         }
         Text(
@@ -190,11 +190,11 @@ private fun InterfaceListRow(
     SwipeToReveal(
         actions = listOfNotNull(
             // Delete stays last, at the screen edge, where a full swipe lands.
-            if (shareable(store, row)) RevealAction("Share", WrtIcons.Qr, Wrt.Accent) { row.section?.let(onShare) } else null,
+            if (shareable(store, row)) RevealAction("Share", WrtIcons.Qr, Wrt.AccentInk) { row.section?.let(onShare) } else null,
             RevealAction(
                 label = if (undoing) "Undo" else "Delete",
                 icon = if (undoing) WrtIcons.Reboot else WrtIcons.Trash,
-                tint = if (undoing) Wrt.Accent else Wrt.Red,
+                tint = if (undoing) Wrt.AccentInk else Wrt.Red,
                 onAction = {
                     row.section?.let { if (undoing) store.undoDelete(it) else store.stageDelete(it) }
                 },
@@ -219,8 +219,8 @@ private fun InterfaceRowBody(
     val border = when {
         row.deleting -> Wrt.Red.copy(alpha = 0.55f)
         !row.radioOn -> Wrt.Amber.copy(alpha = 0.4f)
-        row.isUplink -> Wrt.Accent.copy(alpha = 0.4f)
-        row.changed -> Wrt.Accent.copy(alpha = 0.35f)
+        row.isUplink -> Wrt.AccentInk.copy(alpha = 0.4f)
+        row.changed -> Wrt.AccentInk.copy(alpha = 0.35f)
         row.enabled -> Wrt.BorderCard
         else -> Wrt.BorderHair
     }
@@ -261,7 +261,7 @@ private fun InterfaceRowBody(
                     Badge("CLIENT", Wrt.Blue)
                     if (row.isUplink) Badge("UPLINK", Wrt.Amber)
                 } else {
-                    Badge("AP", Wrt.Accent)
+                    Badge("AP", Wrt.AccentInk)
                 }
                 if (row.bands.isNotEmpty()) MonoTag(row.bands, size = 9f)
                 if (row.isNew) Badge("NEW", Wrt.Green)
@@ -384,7 +384,7 @@ private fun ModeOption(
             .padding(top = 14.dp)
             .border(
                 if (selected) 1.5.dp else 1.dp,
-                if (selected) Wrt.Accent.copy(alpha = 0.55f) else Wrt.BorderCard,
+                if (selected) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard,
                 RoundedCornerShape(14.dp),
             )
             .background(
@@ -399,7 +399,7 @@ private fun ModeOption(
             icon,
             null,
             Modifier.padding(top = 2.dp).size(22.dp),
-            tint = if (selected) Wrt.Accent else Wrt.TextTertiary,
+            tint = if (selected) Wrt.AccentInk else Wrt.TextTertiary,
         )
         Column(Modifier.weight(1f)) {
             Text(title, style = sans(14f, 650))
@@ -409,10 +409,10 @@ private fun ModeOption(
             Modifier
                 .padding(top = 2.dp)
                 .size(18.dp)
-                .border(1.5.dp, if (selected) Wrt.Accent else Wrt.DotOff, CircleShape),
+                .border(1.5.dp, if (selected) Wrt.AccentInk else Wrt.DotOff, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(9.dp).background(Wrt.Accent, CircleShape))
+            if (selected) Box(Modifier.size(9.dp).background(Wrt.AccentInk, CircleShape))
         }
     }
 }
@@ -450,7 +450,7 @@ fun ClientScanScreen(
             FlexSpacer()
             Text(
                 "Rescan",
-                style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.Accent),
+                style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier
                     .clickable(enabled = !store.scanning) { scope.launch { store.scan(radio.section) } }
                     .padding(4.dp),
@@ -547,7 +547,7 @@ private fun ScanPulse(band: String) {
                             .size(130.dp)
                             .scale(0.3f + p * 0.7f)
                             .alpha((1f - p) * 0.75f)
-                            .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), CircleShape)
+                            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), CircleShape)
                     )
                 }
                 Box(
@@ -557,7 +557,7 @@ private fun ScanPulse(band: String) {
                         .border(1.dp, Wrt.BorderIcon, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(WrtIcons.RadioWaves, null, Modifier.size(24.dp), tint = Wrt.Accent)
+                    Icon(WrtIcons.RadioWaves, null, Modifier.size(24.dp), tint = Wrt.AccentInk)
                 }
             }
             Text(
@@ -629,7 +629,7 @@ fun FormTextField(
                 onValueChange = onChange,
                 textStyle = mono(13f, 500),
                 singleLine = true,
-                cursorBrush = SolidColor(Wrt.Accent),
+                cursorBrush = SolidColor(Wrt.AccentInk),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (password) KeyboardType.Password else KeyboardType.Ascii,
                     autoCorrectEnabled = false,
@@ -668,7 +668,7 @@ fun FormSelect(value: String, options: List<String>, onPick: (String) -> Unit) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = {
-                        Text(option, style = mono(12.5f, 500, if (option == value) Wrt.Accent else Wrt.TextPrimary))
+                        Text(option, style = mono(12.5f, 500, if (option == value) Wrt.AccentInk else Wrt.TextPrimary))
                     },
                     onClick = { open = false; onPick(option) },
                 )
@@ -719,14 +719,14 @@ fun FormActionBar(
     onSave: () -> Unit,
 ) {
     Column {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.Accent.copy(alpha = 0.35f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.AccentInk.copy(alpha = 0.35f)))
         Row(
             Modifier.fillMaxWidth().background(Wrt.BgPendingBar).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (pendingCount > 0) {
-                Text("±$pendingCount", style = mono(11f, 600, Wrt.Accent))
+                Text("±$pendingCount", style = mono(11f, 600, Wrt.AccentInk))
                 Text(countLabel, style = sans(12.5f, 600))
             }
             FlexSpacer()
@@ -858,7 +858,7 @@ fun ApFormScreen(
                                 .height(40.dp)
                                 .border(
                                     1.dp,
-                                    if (on) Wrt.Accent.copy(alpha = 0.5f) else Wrt.BorderInput,
+                                    if (on) Wrt.AccentInk.copy(alpha = 0.5f) else Wrt.BorderInput,
                                     RoundedCornerShape(10.dp),
                                 )
                                 .background(
@@ -874,12 +874,12 @@ fun ApFormScreen(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             if (on) {
-                                Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.Accent)
+                                Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
                                 Spacer(Modifier.size(7.dp))
                             }
                             Text(
                                 "${r.section} · ${r.band}",
-                                style = mono(11f, 600, if (on) Wrt.Accent else Wrt.TextSecondary),
+                                style = mono(11f, 600, if (on) Wrt.AccentInk else Wrt.TextSecondary),
                             )
                         }
                     }
@@ -941,7 +941,7 @@ fun ApFormScreen(
                             WrtIcons.Eye,
                             if (reveal) "hide" else "show",
                             Modifier.size(17.dp).clickable { reveal = !reveal },
-                            tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
+                            tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
                         Icon(
                             WrtIcons.Refresh,
@@ -1009,7 +1009,7 @@ fun ApFormScreen(
                             MonoTag(current, color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
                             Icon(WrtIcons.ArrowRight, null, Modifier.size(11.dp), tint = Wrt.TextDim)
                         }
-                        MonoTag(derived, color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.45f), size = 9f)
+                        MonoTag(derived, color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 9f)
                     }
                     Text(
                         if (current != null && current != derived) {
@@ -1137,13 +1137,13 @@ private fun ChannelAdviceStrip(
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
             .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StatusDot(if (store.scanning) Wrt.Amber else Wrt.Accent, 6.dp, pulse = store.scanning)
+        StatusDot(if (store.scanning) Wrt.Amber else Wrt.AccentInk, 6.dp, pulse = store.scanning)
         Text(
             when {
                 store.scanning -> "Surveying ${radio.band}…"
@@ -1166,7 +1166,7 @@ private fun ChannelAdviceStrip(
         }
         Text(
             if (cells == null) "Scan" else "Rescan",
-            style = sans(11f, 600, if (store.scanning) Wrt.TextDim else Wrt.Accent),
+            style = sans(11f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
             modifier = Modifier.clickable(enabled = !store.scanning, onClick = onScan),
         )
     }
@@ -1190,7 +1190,7 @@ fun PartialSurveyNote(store: WifiStore, radio: WifiRadio) {
         )
         Text(
             "Survey with radio off (~20 s)",
-            style = sans(11f, 600, Wrt.Accent),
+            style = sans(11f, 600, Wrt.AccentInk),
             modifier = Modifier.padding(top = 6.dp).clickable { confirm = true },
         )
     }
@@ -1320,7 +1320,7 @@ fun ClientJoinScreen(
                 if (existing == null) {
                     Text(
                         "Change",
-                        style = sans(11.5f, 600, Wrt.Accent),
+                        style = sans(11.5f, 600, Wrt.AccentInk),
                         modifier = Modifier.clickable(onClick = onChangeNetwork),
                     )
                 }
@@ -1338,7 +1338,7 @@ fun ClientJoinScreen(
                             WrtIcons.Eye,
                             if (reveal) "hide" else "show",
                             Modifier.size(17.dp).clickable { reveal = !reveal },
-                            tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
+                            tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
                     }
                 }
@@ -1536,11 +1536,11 @@ fun UciSheetContent(section: String, text: String?, onDismiss: () -> Unit) {
                     WrtIcons.Eye,
                     null,
                     Modifier.size(15.dp),
-                    tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
+                    tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                 )
                 Text(
                     if (reveal) "Hide passphrase" else "Show passphrase",
-                    style = sans(12f, 600, if (reveal) Wrt.Accent else Wrt.TextSecondary),
+                    style = sans(12f, 600, if (reveal) Wrt.AccentInk else Wrt.TextSecondary),
                 )
             }
         }
@@ -1614,7 +1614,7 @@ fun NetworkHomeScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
                     .clickable(onClick = onOpenLan)
                     .padding(14.dp),
@@ -1630,7 +1630,7 @@ fun NetworkHomeScreen(
                             .background(Wrt.BgDeep, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(WrtIcons.Lan, null, Modifier.size(20.dp), tint = Wrt.Accent)
+                        Icon(WrtIcons.Lan, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     }
                     Column(Modifier.weight(1f)) {
                         Text("LAN & local network", style = sans(14.5f, 650))
@@ -1640,7 +1640,7 @@ fun NetworkHomeScreen(
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
-                    if (lan != null && lan.pendingCount > 0) StatusDot(Wrt.Accent, 6.dp)
+                    if (lan != null && lan.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                     Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
                 }
                 Row(
@@ -1673,7 +1673,7 @@ fun NetworkHomeScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
                     .clickable(onClick = onOpenWan)
                     .padding(14.dp),
@@ -1689,7 +1689,7 @@ fun NetworkHomeScreen(
                             .background(Wrt.BgDeep, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(WrtIcons.Network, null, Modifier.size(20.dp), tint = Wrt.Accent)
+                        Icon(WrtIcons.Network, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Internet & WAN gateways", style = sans(14.5f, 650))
@@ -1701,7 +1701,7 @@ fun NetworkHomeScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (wan != null && wan.pendingCount > 0) StatusDot(Wrt.Accent, 6.dp)
+                    if (wan != null && wan.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                     Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
                 }
                 if (upstream != null) {
@@ -1729,14 +1729,14 @@ fun NetworkHomeScreen(
                         ) {
                             com.vivekkaushik.wrtpulse.ui.Sparkline(
                                 live.down.toList(),
-                                Wrt.Accent,
+                                Wrt.AccentInk,
                                 Modifier.weight(1f).height(20.dp),
                                 // Mbps against the fixed 18 default clipped the moment the
                                 // line went faster than that; the shape is what this card is
                                 // for, so it scales to its own peak.
                                 maxY = 0f,
                             )
-                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.Accent))
+                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.AccentInk))
                         }
                     }
                 }
@@ -1751,7 +1751,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.RadioWaves, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.RadioWaves, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("Wireless", style = sans(14.5f, 650))
                     Text(
@@ -1760,7 +1760,7 @@ fun NetworkHomeScreen(
                         modifier = Modifier.padding(top = 3.dp),
                     )
                 }
-                if (store != null && store.pendingCount > 0) StatusDot(Wrt.Accent, 6.dp)
+                if (store != null && store.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                 Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
             }
             Row(
@@ -1773,7 +1773,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.Shield, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.Shield, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("Firewall & security", style = sans(14.5f, 650))
                     Text(
@@ -1784,7 +1784,7 @@ fun NetworkHomeScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (firewall != null && firewall.pendingCount > 0) StatusDot(Wrt.Accent, 6.dp)
+                if (firewall != null && firewall.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                 Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
             }
             Row(
@@ -1797,7 +1797,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.Funnel, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.Funnel, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("DNS ad-blocking", style = sans(14.5f, 650))
                     val abState = adblock?.state?.takeIf { adblock.loaded }
@@ -1824,7 +1824,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.Key, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.Key, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("VPN · WireGuard", style = sans(14.5f, 650))
                     val wgState = wireguard?.state?.takeIf { wireguard.loaded }
@@ -1851,7 +1851,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.Forwarding, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.Forwarding, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("Static routes", style = sans(14.5f, 650))
                     Text(
@@ -1862,7 +1862,7 @@ fun NetworkHomeScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (routes != null && routes.pendingCount > 0) StatusDot(Wrt.Accent, 6.dp)
+                if (routes != null && routes.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                 Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
             }
             Row(
@@ -1875,7 +1875,7 @@ fun NetworkHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(WrtIcons.Mesh, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.Mesh, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
                     Text("Mesh", style = sans(14.5f, 650))
                     Text(

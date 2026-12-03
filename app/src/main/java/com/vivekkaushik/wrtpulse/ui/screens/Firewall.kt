@@ -144,7 +144,7 @@ private fun FirewallHub(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 EngineCard(store)
-                store.notice?.let { NoticeLine(it, if (store.rolledBack) Wrt.Amber else Wrt.Accent) }
+                store.notice?.let { NoticeLine(it, if (store.rolledBack) Wrt.Amber else Wrt.AccentInk) }
                 store.error?.let { ProblemCard(it) }
                 val forwards = store.forwardRows()
                 val rules = store.ruleRows()
@@ -261,7 +261,7 @@ private fun HubRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = Wrt.Accent)
+        Icon(icon, null, Modifier.size(18.dp), tint = Wrt.AccentInk)
         Column(Modifier.weight(1f)) {
             Text(title, style = sans(13f, 600))
             Text(subtitle, style = sans(10.5f, 400, subtitleColor), modifier = Modifier.padding(top = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -384,7 +384,7 @@ private fun ForwardCard(f: FwForward, modifier: Modifier, changed: Boolean, onTo
     Column(
         modifier
             .fillMaxWidth()
-            .border(1.dp, if (changed) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (changed) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
@@ -399,7 +399,7 @@ private fun ForwardCard(f: FwForward, modifier: Modifier, changed: Boolean, onTo
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${f.src} :${f.srcPort}", style = mono(11f, 500, dim))
-            Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.Accent else Wrt.BorderInput)
+            Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.AccentInk else Wrt.BorderInput)
             Text(
                 (f.destIp.ifEmpty { "this router" }) + " :" + f.destPort.ifEmpty { f.srcPort },
                 style = mono(11f, 500, text),
@@ -428,7 +428,7 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (draft.replaces != null) "Edit port forward" else "Add port forward", style = sans(16f, 650))
                 FlexSpacer()
-                Text("Presets", style = sans(11f, 600, Wrt.Accent))
+                Text("Presets", style = sans(11f, 600, Wrt.AccentInk))
             }
             FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FirewallStore.PRESETS.forEach { (name, port) ->
@@ -507,8 +507,8 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.Accent)
-                    Text("Pick connected device", style = sans(11.5f, 600, Wrt.Accent))
+                    Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
+                    Text("Pick connected device", style = sans(11.5f, 600, Wrt.AccentInk))
                     Text("· from dhcp.leases", style = mono(9.5f, 500, Wrt.TextDim))
                 }
             }
@@ -550,7 +550,7 @@ private fun LeasePicker(leases: List<Lease>, onPick: (Lease) -> Unit, onCancel: 
                         Text(lease.hostname?.ifBlank { null } ?: "unnamed", style = sans(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(lease.mac, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
                     }
-                    Text(lease.ip, style = mono(12f, 600, Wrt.Accent))
+                    Text(lease.ip, style = mono(12f, 600, Wrt.AccentInk))
                 }
                 if (i != leases.lastIndex) HairDivider()
             }
@@ -657,7 +657,7 @@ private fun RuleCard(r: FwRule, modifier: Modifier, changed: Boolean, expanded: 
     Column(
         modifier
             .fillMaxWidth()
-            .border(1.dp, if (changed || r.scheduled) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (changed || r.scheduled) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .clickable(onClick = onExpand)
             .padding(horizontal = 14.dp, vertical = 13.dp),
@@ -686,7 +686,7 @@ private fun RuleCard(r: FwRule, modifier: Modifier, changed: Boolean, expanded: 
             Column(Modifier.padding(top = 11.dp)) {
                 HairDivider()
                 Row(Modifier.padding(top = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.Accent)
+                    Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
                     SectionLabel("SCHEDULE", size = 9.5f)
                     FlexSpacer()
                     Icon(if (expanded) WrtIcons.ChevronUp else WrtIcons.ChevronDown, null, Modifier.size(12.dp), tint = Wrt.TextDim)
@@ -790,7 +790,7 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
                     FieldLabel("ACTION")
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("ACCEPT" to "Allow", "REJECT" to "Reject", "DROP" to "Block").forEach { (v, l) ->
-                            SegmentCell(l, draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.Green; "REJECT" -> Wrt.Amber; else -> Wrt.Red }) { draft = draft.copy(target = v) }
+                            SegmentCell(l, draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.GreenFill; "REJECT" -> Wrt.AmberFill; else -> Wrt.RedFill }) { draft = draft.copy(target = v) }
                         }
                     }
                 }
@@ -840,12 +840,12 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .border(1.dp, if (scheduled) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+                    .border(1.dp, if (scheduled) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(13.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.Accent)
+                    Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
                     SectionLabel("SCHEDULE", size = 9.5f)
                     FlexSpacer()
                     WToggle(scheduled) {
@@ -979,7 +979,7 @@ private fun ZoneCard(store: FirewallStore, z: FwZone, expanded: Boolean, onExpan
 private fun PolicyTile(label: String, policy: String, modifier: Modifier = Modifier, changed: Boolean = false, recommended: Boolean = false, onClick: () -> Unit) {
     Column(
         modifier
-            .border(1.dp, if (changed) Wrt.Accent.copy(alpha = 0.5f) else if (recommended) Wrt.Accent.copy(alpha = 0.35f) else Wrt.BorderHair, RoundedCornerShape(8.dp))
+            .border(1.dp, if (changed) Wrt.AccentInk.copy(alpha = 0.5f) else if (recommended) Wrt.AccentInk.copy(alpha = 0.35f) else Wrt.BorderHair, RoundedCornerShape(8.dp))
             .background(Wrt.BgDeep, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 7.dp),
@@ -989,8 +989,8 @@ private fun PolicyTile(label: String, policy: String, modifier: Modifier = Modif
             Text(label, style = mono(8.5f, 500, Wrt.TextDim))
             if (recommended) {
                 Text(
-                    "REC", style = mono(6.5f, 600, Wrt.Accent),
-                    modifier = Modifier.border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
+                    "REC", style = mono(6.5f, 600, Wrt.AccentInk),
+                    modifier = Modifier.border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
                 )
             }
         }
@@ -1096,8 +1096,8 @@ private fun DmzTab(store: FirewallStore) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.Accent)
-                Text("Select from active clients", style = sans(11.5f, 600, Wrt.Accent))
+                Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
+                Text("Select from active clients", style = sans(11.5f, 600, Wrt.AccentInk))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1199,13 +1199,13 @@ private fun DefaultsTab(store: FirewallStore) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+                .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
                 .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
                 .padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(WrtIcons.Shield, null, Modifier.size(16.dp), tint = Wrt.Accent)
+            Icon(WrtIcons.Shield, null, Modifier.size(16.dp), tint = Wrt.AccentInk)
             Text(
                 "Lockout failsafe — applying runs firewall reload; if SSH can't reconnect in ${FirewallStore.ROLLBACK_SECONDS} s, rules auto-revert.",
                 style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
@@ -1335,7 +1335,7 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
         }
         val ready = problems.isEmpty() && !store.applying && (!exposes || typed == "EXPOSE")
         if (ready) {
-            PrimaryButton(label, color = if (exposes) Wrt.Red else Wrt.Accent, textColor = if (exposes) Wrt.OnRed else Wrt.OnAccent, onClick = onApply)
+            PrimaryButton(label, color = if (exposes) Wrt.RedFill else Wrt.Accent, textColor = if (exposes) Wrt.OnRed else Wrt.OnAccent, onClick = onApply)
         } else {
             Box(
                 Modifier.fillMaxWidth().height(46.dp)
@@ -1428,7 +1428,7 @@ private fun SegmentCell(label: String, selected: Boolean, modifier: Modifier = M
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = mono(9.5f, if (selected) 600 else 500, if (selected) (if (color == Wrt.Accent || color == Wrt.Green) Wrt.OnAccent else Wrt.OnRed) else Wrt.TextDim))
+        Text(label, style = mono(9.5f, if (selected) 600 else 500, if (selected) (if (color == Wrt.Accent || color == Wrt.GreenFill) Wrt.OnAccent else Wrt.OnRed) else Wrt.TextDim))
     }
 }
 
@@ -1446,7 +1446,7 @@ private fun nextPolicy(policy: String): String {
 }
 
 private fun zoneColor(name: String): Color = when (name) {
-    "lan" -> Wrt.Accent; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Color(0xFF5CA9F2)
+    "lan" -> Wrt.AccentInk; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Wrt.Blue
 }
 
 private fun summaryOf(z: FwZone) = "input ${z.input.lowercase()} · fwd ${z.forward.lowercase()}"

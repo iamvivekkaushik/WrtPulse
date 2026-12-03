@@ -185,9 +185,9 @@ fun StatusDot(color: Color, size: Dp = 8.dp, pulse: Boolean = false, periodMs: I
 /** 34x19 toggle from the design. */
 @Composable
 fun WToggle(checked: Boolean, onToggle: (() -> Unit)? = null) {
-    val track = if (checked) Wrt.Accent.copy(alpha = 0.16f) else Wrt.TrackOff
-    val borderC = if (checked) Wrt.Accent.copy(alpha = 0.5f) else Wrt.TrackOffBorder
-    val knob = if (checked) Wrt.Accent else Wrt.KnobOff
+    val track = if (checked) Wrt.AccentInk.copy(alpha = 0.16f) else Wrt.TrackOff
+    val borderC = if (checked) Wrt.AccentInk.copy(alpha = 0.5f) else Wrt.TrackOffBorder
+    val knob = if (checked) Wrt.AccentInk else Wrt.KnobOff
     Box(
         Modifier
             .size(34.dp, 19.dp)
@@ -290,7 +290,7 @@ fun RouterGlyph(
     size: Dp,
     bodyColor: Color = Wrt.TextTertiary,
     antennaColor: Color = Wrt.DotOff,
-    leds: List<Color> = listOf(Wrt.Green, Wrt.Accent),
+    leds: List<Color> = listOf(Wrt.Green, Wrt.AccentInk),
     strokeDp: Float = 1.4f,
 ) {
     Canvas(Modifier.size(size)) {
@@ -316,7 +316,7 @@ fun RouterGlyph(
 
 /** Small square icon tile used for router avatars. */
 @Composable
-fun RouterTile(size: Dp = 42.dp, ledColor: Color = Wrt.Accent, dim: Boolean = false) {
+fun RouterTile(size: Dp = 42.dp, ledColor: Color = Wrt.AccentInk, dim: Boolean = false) {
     Box(
         Modifier
             .size(size)
@@ -392,7 +392,7 @@ private fun ThroughputChartScaled(down: List<Float>, up: List<Float>, modifier: 
         val h = size.height
         // gridlines at 25/50/75%
         for (f in listOf(0.25f, 0.5f, 0.75f)) {
-            drawLine(Color(0xFF16211D), androidx.compose.ui.geometry.Offset(0f, h * f), androidx.compose.ui.geometry.Offset(w, h * f), 1.dp.toPx())
+            drawLine(Wrt.ChartGrid, androidx.compose.ui.geometry.Offset(0f, h * f), androidx.compose.ui.geometry.Offset(w, h * f), 1.dp.toPx())
         }
         fun linePath(arr: List<Float>): Path {
             val p = Path()
@@ -409,8 +409,8 @@ private fun ThroughputChartScaled(down: List<Float>, up: List<Float>, modifier: 
             addPath(downPath)
             lineTo(w, h); lineTo(0f, h); close()
         }
-        drawPath(area, Wrt.Accent.copy(alpha = 0.13f))
-        drawPath(downPath, Wrt.Accent, style = Stroke(1.6.dp.toPx()))
+        drawPath(area, Wrt.AccentInk.copy(alpha = 0.13f))
+        drawPath(downPath, Wrt.AccentInk, style = Stroke(1.6.dp.toPx()))
         drawPath(linePath(up), Wrt.Blue, alpha = 0.85f, style = Stroke(1.2.dp.toPx()))
     }
 }
@@ -526,7 +526,7 @@ fun ConnectionTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            StatusDot(if (lost) Wrt.Amber else Wrt.Accent, 8.dp, pulse = pulse && !lost)
+            StatusDot(if (lost) Wrt.Amber else Wrt.AccentInk, 8.dp, pulse = pulse && !lost)
             Text(routerName, style = sans(14.5f, 650))
             Icon(
                 if (chevronUp) WrtIcons.ChevronUp else WrtIcons.ChevronDown,
@@ -698,7 +698,7 @@ fun WrtBottomNav(current: MainTab, onSelect: (MainTab) -> Unit) {
         Row(Modifier.fillMaxWidth().height(WrtBottomNavHeight - 1.dp)) {
             MainTab.entries.forEach { tab ->
                 val active = tab == current
-                val c = if (active) Wrt.Accent else Wrt.TextDim
+                val c = if (active) Wrt.AccentInk else Wrt.TextDim
                 Column(
                     Modifier
                         .weight(1f)
@@ -793,7 +793,7 @@ fun PullToRefresh(
                 isRefreshing = refreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
                 containerColor = Wrt.BgCard,
-                color = Wrt.Accent,
+                color = Wrt.AccentInk,
             )
         },
         content = content,
@@ -840,7 +840,9 @@ fun HoldButton(
     val haptics = rememberHoldHaptics()
     var holding by remember { mutableStateOf(false) }
     fun setHolding(v: Boolean) { if (holding != v) { holding = v; onHoldingChange(v) } }
-    val tone = if (danger) Wrt.Red else Wrt.Accent
+    val tone = if (danger) Wrt.Red else Wrt.AccentInk
+    // The sweep is a tint behind the label, so it stays on the accent fill.
+    val sweep = if (danger) Wrt.Red else Wrt.Accent
     val shape = RoundedCornerShape(11.dp)
     // The button, and under it the one line that says how it works — the same line under
     // every hold in the app, so the gesture never has to be guessed at.
@@ -850,7 +852,7 @@ fun HoldButton(
             .height(height)
             .clip(shape)
             .border(1.dp, if (holding) tone else if (enabled) tone.copy(alpha = 0.5f) else Wrt.BorderCard, shape)
-            .drawBehind { drawRect(tone.copy(alpha = 0.22f), size = Size(size.width * progress.value, size.height)) }
+            .drawBehind { drawRect(sweep.copy(alpha = 0.22f), size = Size(size.width * progress.value, size.height)) }
             .pointerInput(enabled, holdMs) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(onPress = {

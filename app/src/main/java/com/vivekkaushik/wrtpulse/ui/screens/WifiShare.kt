@@ -91,7 +91,7 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
         Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(WrtIcons.Qr, null, Modifier.size(18.dp), tint = Wrt.Accent)
+            Icon(WrtIcons.Qr, null, Modifier.size(18.dp), tint = Wrt.AccentInk)
             Spacer(Modifier.size(9.dp))
             Text("Share ${code.ssid}", style = sans(16f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -156,11 +156,11 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
                 Icon(
                     WrtIcons.Copy, "Copy the password",
                     Modifier.size(16.dp).clickable { clipboard.setText(AnnotatedString(code.key)); copied = true },
-                    tint = if (copied) Wrt.Accent else Wrt.TextTertiary,
+                    tint = if (copied) Wrt.AccentInk else Wrt.TextTertiary,
                 )
             }
             if (copied) {
-                Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.Accent), modifier = Modifier.padding(top = 5.dp))
+                Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
             }
         }
 
@@ -220,14 +220,14 @@ fun ShareQrButton(onClick: () -> Unit) {
             .fillMaxWidth()
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(WrtIcons.Qr, null, Modifier.size(16.dp), tint = Wrt.Accent)
+        Icon(WrtIcons.Qr, null, Modifier.size(16.dp), tint = Wrt.AccentInk)
         Spacer(Modifier.size(8.dp))
-        Text("Share", style = sans(13.5f, 650, Wrt.Accent))
+        Text("Share", style = sans(13.5f, 650, Wrt.AccentInk))
     }
 }
 
@@ -237,14 +237,14 @@ fun ShareQrChip(onClick: () -> Unit) {
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(WrtIcons.Qr, null, Modifier.size(13.dp), tint = Wrt.Accent)
-        Text("Share", style = sans(11.5f, 600, Wrt.Accent))
+        Icon(WrtIcons.Qr, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
+        Text("Share", style = sans(11.5f, 600, Wrt.AccentInk))
     }
 }
 

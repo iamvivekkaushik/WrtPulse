@@ -246,7 +246,7 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FieldLabel("ROUTER IP")
-                if (store.movesAddress) StatusDot(Wrt.Accent, 5.dp)
+                if (store.movesAddress) StatusDot(Wrt.AccentInk, 5.dp)
             }
             FormTextField(store.routerIp, { store.stageRouterIp(it) }) {
                 if (parsed != null) Icon(WrtIcons.Check, null, Modifier.size(15.dp), tint = Wrt.Green)
@@ -321,7 +321,7 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
             )
             Text(
                 "· view command",
-                style = mono(10f, 600, Wrt.Accent),
+                style = mono(10f, 600, Wrt.AccentInk),
                 modifier = Modifier.clickable { onShowUci("network.${store.section}") },
             )
         }
@@ -443,7 +443,7 @@ private fun DhcpTab(store: LanStore) {
                         ) {
                             Text(
                                 "opt ${option.substringBefore(',')}",
-                                style = mono(10f, 600, Wrt.Accent),
+                                style = mono(10f, 600, Wrt.AccentInk),
                                 modifier = Modifier.width(56.dp),
                             )
                             Text(
@@ -533,13 +533,13 @@ private fun PoolCard(store: LanStore) {
             // The router's own address, then the static range, then the pool.
             Box(Modifier.weight(0.04f).fillMaxSize().background(Wrt.Amber.copy(alpha = 0.55f)))
             Box(Modifier.weight(staticShare.coerceAtLeast(0.01f)).fillMaxSize())
-            Box(Modifier.weight(poolShare.coerceAtLeast(0.01f)).fillMaxSize().background(Wrt.Accent.copy(alpha = 0.3f)))
+            Box(Modifier.weight(poolShare.coerceAtLeast(0.01f)).fillMaxSize().background(Wrt.AccentInk.copy(alpha = 0.3f)))
             Box(Modifier.weight((1f - staticShare - poolShare).coerceAtLeast(0.01f)).fillMaxSize())
         }
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 ".${range.first - network}–.${range.last - network} pool",
-                style = mono(9.5f, 600, Wrt.Accent),
+                style = mono(9.5f, 600, Wrt.AccentInk),
             )
             FlexSpacer()
             Text(
@@ -678,14 +678,14 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
         if (!client.reserved) {
             Row(
                 Modifier
-                    .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                     .clickable(onClick = onReserve)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(WrtIcons.Pin, null, Modifier.size(11.dp), tint = Wrt.Accent)
-                Text("Reserve IP", style = sans(11f, 600, Wrt.Accent))
+                Icon(WrtIcons.Pin, null, Modifier.size(11.dp), tint = Wrt.AccentInk)
+                Text("Reserve IP", style = sans(11f, 600, Wrt.AccentInk))
             }
         }
     }
@@ -696,13 +696,13 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
 private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
     val actions = if (row.deleting) {
         listOf(
-            RevealAction("Undo", WrtIcons.Reboot, Wrt.Accent) {
+            RevealAction("Undo", WrtIcons.Reboot, Wrt.AccentInk) {
                 row.section?.let { store.undoDelete("dhcp.$it") }
             }
         )
     } else {
         listOf(
-            RevealAction("Edit", WrtIcons.Pencil, Wrt.Accent, onEdit),
+            RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk, onEdit),
             RevealAction("Delete", WrtIcons.Trash, Wrt.Red) {
                 if (row.draftId != null) store.removeDraft(row.draftId)
                 else row.section?.let { store.stageDelete("dhcp.$it") }
@@ -739,8 +739,8 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
                     )
                     when {
                         row.deleting -> MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
-                        row.isNew -> MonoTag("NEW", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8.5f)
-                        row.changed -> MonoTag("EDITED", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8.5f)
+                        row.isNew -> MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+                        row.changed -> MonoTag("EDITED", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
                         else -> ReservedBadge()
                     }
                 }
@@ -760,13 +760,13 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
 private fun ReservedBadge() {
     Row(
         Modifier
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(WrtIcons.Lock, null, Modifier.size(8.dp), tint = Wrt.Accent)
-        Text("RESERVED", style = mono(8.5f, 600, Wrt.Accent))
+        Icon(WrtIcons.Lock, null, Modifier.size(8.dp), tint = Wrt.AccentInk)
+        Text("RESERVED", style = mono(8.5f, 600, Wrt.AccentInk))
     }
 }
 
@@ -811,8 +811,8 @@ private fun ReservationSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.Accent)
-                Text("Pick from active devices", style = sans(11.5f, 600, Wrt.Accent))
+                Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
+                Text("Pick from active devices", style = sans(11.5f, 600, Wrt.AccentInk))
             }
             if (picking) {
                 Column(
@@ -946,10 +946,10 @@ private fun VlansTab(store: LanStore, onCreate: () -> Unit) {
                 }
                 Box(
                     Modifier
-                        .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                        .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
-                    Text("T tagged", style = mono(9f, 600, Wrt.Accent))
+                    Text("T tagged", style = mono(9f, 600, Wrt.AccentInk))
                 }
             }
         }
@@ -1158,7 +1158,7 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (row.changed || row.isNew) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard,
+                if (row.changed || row.isNew) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard,
                 RoundedCornerShape(13.dp),
             )
             .background(if (row.deleting) Wrt.Red.copy(alpha = 0.05f) else Wrt.BgCard, RoundedCornerShape(13.dp))
@@ -1167,7 +1167,7 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("VLAN ${row.vlan}", style = sans(13.5f, 650))
             if (row.vlan == store.lanSwVlan) Text("LAN", style = sans(11f, 500, Wrt.TextSecondary))
-            if (row.isNew) MonoTag("NEW", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8.5f)
+            if (row.isNew) MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
             if (row.deleting) MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
             FlexSpacer()
             Text(row.device, style = mono(9.5f, 500, Wrt.TextDim))
@@ -1231,7 +1231,7 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
                         row.draftId != null -> "Discard"
                         else -> "Delete VLAN"
                     },
-                    style = sans(11.5f, 600, if (row.deleting) Wrt.Accent else Wrt.Red),
+                    style = sans(11.5f, 600, if (row.deleting) Wrt.AccentInk else Wrt.Red),
                     modifier = Modifier
                         .clickable {
                             when {
@@ -1264,7 +1264,7 @@ private fun PortChip(
             .let {
                 when (state) {
                     PortState.Untagged -> it.background(Wrt.Accent, RoundedCornerShape(8.dp))
-                    PortState.Tagged -> it.border(1.dp, Wrt.Accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    PortState.Tagged -> it.border(1.dp, Wrt.AccentInk.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                     PortState.Off -> it.border(1.dp, Wrt.BorderFaint, RoundedCornerShape(8.dp))
                 }
             }
@@ -1289,7 +1289,7 @@ private fun PortChip(
                     10f, 600,
                     when (state) {
                         PortState.Untagged -> Wrt.OnAccent
-                        PortState.Tagged -> Wrt.Accent
+                        PortState.Tagged -> Wrt.AccentInk
                         PortState.Off -> Wrt.TextDim
                     },
                 ),
@@ -1307,7 +1307,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (row.changed || row.isNew) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard,
+                if (row.changed || row.isNew) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard,
                 RoundedCornerShape(13.dp),
             )
             .background(if (row.deleting) Wrt.Red.copy(alpha = 0.05f) else Wrt.BgCard, RoundedCornerShape(13.dp))
@@ -1318,7 +1318,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
             if (row.vlan == store.lanVlan && row.device == store.lanBridge) {
                 Text("LAN", style = sans(11f, 500, Wrt.TextSecondary))
             }
-            if (row.isNew) MonoTag("NEW", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8.5f)
+            if (row.isNew) MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
             if (row.deleting) MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
             FlexSpacer()
             Text(
@@ -1344,7 +1344,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
                         .let {
                             when (state) {
                                 PortState.Untagged -> it.background(Wrt.Accent, RoundedCornerShape(8.dp))
-                                PortState.Tagged -> it.border(1.dp, Wrt.Accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                PortState.Tagged -> it.border(1.dp, Wrt.AccentInk.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                                 PortState.Off -> it.border(1.dp, Wrt.BorderFaint, RoundedCornerShape(8.dp))
                             }
                         }
@@ -1357,7 +1357,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
                             10f, 600,
                             when (state) {
                                 PortState.Untagged -> Wrt.OnAccent
-                                PortState.Tagged -> Wrt.Accent
+                                PortState.Tagged -> Wrt.AccentInk
                                 PortState.Off -> Wrt.TextDim
                             },
                         ),
@@ -1381,7 +1381,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
                         row.draftId != null -> "Discard"
                         else -> "Delete VLAN"
                     },
-                    style = sans(11.5f, 600, if (row.deleting) Wrt.Accent else Wrt.Red),
+                    style = sans(11.5f, 600, if (row.deleting) Wrt.AccentInk else Wrt.Red),
                     modifier = Modifier
                         .clickable {
                             when {
@@ -1607,7 +1607,7 @@ private fun MovedPanel(address: String, nodes: List<Pair<String, String>>, onDon
         Modifier.fillMaxSize().padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(WrtIcons.Lan, null, Modifier.size(28.dp), tint = Wrt.Accent)
+        Icon(WrtIcons.Lan, null, Modifier.size(28.dp), tint = Wrt.AccentInk)
         Text("The router moved to $address", style = sans(17f, 650), modifier = Modifier.padding(top = 14.dp))
         Text(
             "The uci batch committed and netifd reloaded, which took this connection with it. " +
@@ -1720,7 +1720,7 @@ internal fun SegmentTab(text: String, selected: Boolean, modifier: Modifier = Mo
     Box(
         modifier
             .height(30.dp)
-            .let { if (selected) it.background(Wrt.TermTabActive, RoundedCornerShape(8.dp)) else it }
+            .let { if (selected) it.background(Wrt.BgSegmentOn, RoundedCornerShape(8.dp)) else it }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

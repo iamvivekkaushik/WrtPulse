@@ -386,8 +386,8 @@ private fun FailoverCard(store: WanStore, rows: List<WanRow>) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(row.section, style = sans(12.5f, 650))
-                        if (row.primary) MonoTag("PRIMARY", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8f)
-                        if (row.metricChanged) MonoTag("EDITED", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8f)
+                        if (row.primary) MonoTag("PRIMARY", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
+                        if (row.metricChanged) MonoTag("EDITED", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
                     }
                     Text(
                         listOfNotNull(WanStore.protoLabel(row.proto).lowercase(), row.device.ifEmpty { null })
@@ -435,7 +435,7 @@ private fun DragGrip(held: Boolean) {
                     .fillMaxWidth()
                     .height(1.5.dp)
                     .background(
-                        if (held) Wrt.Accent else Wrt.TextDim,
+                        if (held) Wrt.AccentInk else Wrt.TextDim,
                         RoundedCornerShape(1.dp),
                     )
             )
@@ -449,7 +449,7 @@ private fun WanChip(row: WanRow, selected: Boolean, modifier: Modifier, onClick:
         modifier
             .border(
                 1.dp,
-                if (selected) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard,
+                if (selected) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard,
                 RoundedCornerShape(12.dp),
             )
             .background(
@@ -467,7 +467,7 @@ private fun WanChip(row: WanRow, selected: Boolean, modifier: Modifier, onClick:
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (row.primary) MonoTag("PRIMARY", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8f)
+            if (row.primary) MonoTag("PRIMARY", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
         }
         Text(
             listOfNotNull(
@@ -495,11 +495,11 @@ private fun LiveCard(row: WanRow, live: Telemetry?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("${row.section.uppercase()} · ${WanStore.protoLabel(row.proto).uppercase()}", size = 9.5f)
             FlexSpacer()
-            StatusDot(if (row.up) Wrt.Accent else Wrt.Amber, 5.dp, pulse = row.up)
+            StatusDot(if (row.up) Wrt.AccentInk else Wrt.Amber, 5.dp, pulse = row.up)
             Spacer(Modifier.width(6.dp))
             Text(
                 if (row.up) "LIVE" else "DOWN",
-                style = mono(9f, 600, if (row.up) Wrt.Accent else Wrt.Amber),
+                style = mono(9f, 600, if (row.up) Wrt.AccentInk else Wrt.Amber),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -532,7 +532,7 @@ private fun LiveCard(row: WanRow, live: Telemetry?) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("↓ ${"%.1f".format(rate?.first ?: 0f)}", style = mono(11f, 600, Wrt.Accent))
+            Text("↓ ${"%.1f".format(rate?.first ?: 0f)}", style = mono(11f, 600, Wrt.AccentInk))
             Spacer(Modifier.width(10.dp))
             Text("↑ ${"%.1f".format(rate?.second ?: 0f)}", style = mono(11f, 600, Wrt.Blue))
             Spacer(Modifier.width(6.dp))
@@ -1158,7 +1158,7 @@ private fun ModeRow(
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (selected) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard,
+                if (selected) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard,
                 RoundedCornerShape(12.dp),
             )
             .background(
@@ -1175,12 +1175,12 @@ private fun ModeRow(
                 .size(16.dp)
                 .border(
                     1.5.dp,
-                    if (selected) Wrt.Accent else Wrt.BorderInput,
+                    if (selected) Wrt.AccentInk else Wrt.BorderInput,
                     RoundedCornerShape(50),
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(8.dp).background(Wrt.Accent, RoundedCornerShape(50)))
+            if (selected) Box(Modifier.size(8.dp).background(Wrt.AccentInk, RoundedCornerShape(50)))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1188,7 +1188,7 @@ private fun ModeRow(
                     title,
                     style = sans(13f, 600, if (enabled) Wrt.TextPrimary else Wrt.TextDim),
                 )
-                trailing?.let { MonoTag(it, Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f), 8f) }
+                trailing?.let { MonoTag(it, Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f) }
             }
             Text(
                 body,
@@ -1408,12 +1408,12 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
             Modifier
                 .fillMaxWidth()
                 .padding(top = 10.dp)
-                .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(11.dp))
+                .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(11.dp))
                 .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
                 .padding(horizontal = 13.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Accent)
+            Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.AccentInk)
             Text(
                 "Rollback armed — the router keeps a copy of /etc/config/network and puts it " +
                     "back unless WrtPulse reaches it again within " +

@@ -62,7 +62,7 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, sheet: @Composable () -> 
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color(0xB8040706))
+                    .background(Wrt.Scrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -127,7 +127,7 @@ fun SwitcherSheetContent(
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Switch router", style = sans(15.5f, 650))
             Spacer(Modifier.weight(1f))
-            Text("Manage", style = sans(12f, 600, Wrt.Accent), modifier = Modifier.clickable(onClick = onManage))
+            Text("Manage", style = sans(12f, 600, Wrt.AccentInk), modifier = Modifier.clickable(onClick = onManage))
         }
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val entries: List<Pair<Router, com.vivekkaushik.wrtpulse.db.RouterEntity?>> =
@@ -142,7 +142,7 @@ fun SwitcherSheetContent(
                         .border(
                             1.dp,
                             when {
-                                selected -> Wrt.Accent.copy(alpha = 0.45f)
+                                selected -> Wrt.AccentInk.copy(alpha = 0.45f)
                                 offline -> Wrt.BorderHair
                                 else -> Wrt.BorderCard
                             },
@@ -181,7 +181,7 @@ fun SwitcherSheetContent(
                         RouterStatus.Saved -> Text("tap to connect", style = mono(10f, 500, Wrt.TextDim))
                         RouterStatus.Offline -> {}
                     }
-                    if (selected) Icon(WrtIcons.Check, "selected", Modifier.size(16.dp), tint = Wrt.Accent)
+                    if (selected) Icon(WrtIcons.Check, "selected", Modifier.size(16.dp), tint = Wrt.AccentInk)
                 }
             }
             Row(

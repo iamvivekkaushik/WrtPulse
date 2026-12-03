@@ -229,7 +229,7 @@ private fun InterfaceCard(store: WireGuardStore, iface: WgInterface, path: Sessi
                 )
             }
             iface.publicKey?.let { key ->
-                if (copied) Text("copied", style = mono(10f, 500, Wrt.Accent))
+                if (copied) Text("copied", style = mono(10f, 500, Wrt.AccentInk))
                 Icon(
                     WrtIcons.Copy,
                     "Copy the public key",
@@ -237,7 +237,7 @@ private fun InterfaceCard(store: WireGuardStore, iface: WgInterface, path: Sessi
                         .size(28.dp)
                         .clickable { clipboard.setText(AnnotatedString(key)); copied = true }
                         .padding(6.dp),
-                    tint = if (copied) Wrt.Accent else Wrt.TextDim,
+                    tint = if (copied) Wrt.AccentInk else Wrt.TextDim,
                 )
             }
         }
@@ -398,7 +398,7 @@ private fun PeerCard(peer: WgPeer, iface: WgInterface, routerNow: Long) {
                     // router sent it, up is what it sent the router.
                     Text(
                         buildAnnotatedString {
-                            withStyle(SpanStyle(color = Wrt.Accent)) { append("↓ ${Telemetry.bytesLabel(down)}") }
+                            withStyle(SpanStyle(color = Wrt.AccentInk)) { append("↓ ${Telemetry.bytesLabel(down)}") }
                             append(" ")
                             withStyle(SpanStyle(color = Wrt.Blue)) { append("↑ ${Telemetry.bytesLabel(up)}") }
                         },
@@ -416,7 +416,7 @@ private fun InstallOffer(onSetUp: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -503,7 +503,7 @@ private fun ConfirmDialog(iface: WgInterface, action: WgAction, path: SessionPat
             val stop = action == WgAction.STOP
             PrimaryButton(
                 if (stop && rides) "Stop ${iface.name} and lose this connection" else "${action.label} ${iface.name}",
-                color = if (stop) Wrt.Red else Wrt.Accent,
+                color = if (stop) Wrt.RedFill else Wrt.Accent,
                 textColor = if (stop) Wrt.OnRed else Wrt.OnAccent,
                 onClick = onConfirm,
             )

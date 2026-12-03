@@ -171,7 +171,7 @@ internal fun KeyImportCard(
                         WrtIcons.Eye,
                         if (reveal) "Hide passphrase" else "Show passphrase",
                         Modifier.size(16.dp).clickable { reveal = !reveal },
-                        tint = if (reveal) Wrt.Accent else Wrt.TextDim,
+                        tint = if (reveal) Wrt.AccentInk else Wrt.TextDim,
                     )
                 }
             } else {
@@ -357,7 +357,7 @@ private fun Well(store: KeyImportStore, key: KeyImport.Read.Key, plan: KeyImport
         if (store.router == null && store.checkError != null && !store.checking) {
             Text(
                 "Read again",
-                style = sans(11.5f, 600, Wrt.Accent),
+                style = sans(11.5f, 600, Wrt.AccentInk),
                 modifier = Modifier.padding(top = 6.dp).clickable(onClick = onRetry),
             )
         }
@@ -396,7 +396,7 @@ private fun Steps(steps: List<ImportStep>) {
             val tone = when (s.state) {
                 ImportStep.State.Done -> Wrt.Green
                 ImportStep.State.Failed -> Wrt.Red
-                ImportStep.State.Running -> Wrt.Accent
+                ImportStep.State.Running -> Wrt.AccentInk
                 ImportStep.State.Pending -> Wrt.TextDim
             }
             Row(
@@ -452,12 +452,12 @@ private fun Switched(
         Modifier
             .padding(top = 10.dp)
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
             .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(WrtIcons.Check, null, Modifier.padding(top = 2.dp).size(13.dp), tint = Wrt.Accent)
+            Icon(WrtIcons.Check, null, Modifier.padding(top = 2.dp).size(13.dp), tint = Wrt.AccentInk)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 lines.forEachIndexed { i, line ->
                     Text(line, style = sans(11.5f, if (i == 0) 600 else 500, if (i == 0) Wrt.TextPrimary else Wrt.TextSecondary, lineHeight = 16.sp))
@@ -480,7 +480,7 @@ private fun Switched(
         removeNote?.let {
             Text(
                 it,
-                style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }

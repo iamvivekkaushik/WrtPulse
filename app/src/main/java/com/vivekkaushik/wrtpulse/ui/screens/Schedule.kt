@@ -254,7 +254,7 @@ private fun ClientHeader(client: Client?, mac: String, tag: String?, active: Boo
             )
         }
         if (tag != null) {
-            val color = if (active) Wrt.Amber else Wrt.Accent
+            val color = if (active) Wrt.Amber else Wrt.AccentInk
             MonoTag(tag, color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
         }
     }
@@ -299,12 +299,12 @@ private fun WindowEditor(
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(WrtIcons.Clock, null, Modifier.size(14.dp), tint = if (w.enabled) Wrt.Accent else Wrt.TextTertiary)
+            Icon(WrtIcons.Clock, null, Modifier.size(14.dp), tint = if (w.enabled) Wrt.AccentInk else Wrt.TextTertiary)
             Row(
                 Modifier.weight(1f).clickable { renaming = true },
                 verticalAlignment = Alignment.CenterVertically,
@@ -531,7 +531,7 @@ private fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed: 
                 notes.forEach { Text(it, style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp)) }
                 Text(
                     "Set the router's zone and NTP in Time ›",
-                    style = sans(12f, 650, Wrt.Accent),
+                    style = sans(12f, 650, Wrt.AccentInk),
                     modifier = Modifier.clickable(onClick = onOpenTime).padding(vertical = 4.dp),
                 )
             }
@@ -542,7 +542,7 @@ private fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed: 
 
 @Composable
 private fun OutcomeLines(ok: Boolean, lines: List<String>) {
-    val color = if (ok) Wrt.Accent else Wrt.Red
+    val color = if (ok) Wrt.AccentInk else Wrt.Red
     Column(
         Modifier
             .fillMaxWidth()
@@ -589,7 +589,7 @@ private fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, on
                     onValueChange = { value = it.filter { c -> c.isDigit() || c == ':' || c == '.' }.take(5) },
                     textStyle = mono(15f, 600),
                     singleLine = true,
-                    cursorBrush = SolidColor(Wrt.Accent),
+                    cursorBrush = SolidColor(Wrt.AccentInk),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )

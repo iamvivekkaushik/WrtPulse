@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The window behind the first frame follows the phone, as the app's default Theme
+         setting (System) does: dark here, light in values/. -->
+    <style name="Theme.WrtPulse" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1413</item>
+    </style>
+</resources>

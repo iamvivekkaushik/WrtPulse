@@ -227,7 +227,7 @@ private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit)
         Row(
             Modifier
                 .fillMaxWidth()
-                .border(1.dp, Wrt.Accent.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                .border(1.dp, Wrt.AccentInk.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                 .background(Wrt.Accent.copy(alpha = 0.04f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -237,7 +237,7 @@ private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit)
             Text(
                 buildAnnotatedString {
                     append("Backup saved to this phone first · ")
-                    withStyle(SpanStyle(fontSize = 10.sp, color = Wrt.Accent)) { append(file.name) }
+                    withStyle(SpanStyle(fontSize = 10.sp, color = Wrt.AccentInk)) { append(file.name) }
                     store.backupFiles?.let { append(" · $it files") }
                 },
                 style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
@@ -245,7 +245,7 @@ private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit)
             )
             Text(
                 "Share",
-                style = sans(11f, 600, Wrt.Accent),
+                style = sans(11f, 600, Wrt.AccentInk),
                 modifier = Modifier.clickable { shareBackup(context, file) },
             )
         }
@@ -269,7 +269,7 @@ private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit)
         )
         Text(
             if (store.busy) "Working…" else "Back up now",
-            style = sans(11f, 600, if (store.busy) Wrt.DangerDim else Wrt.Accent),
+            style = sans(11f, 600, if (store.busy) Wrt.DangerDim else Wrt.AccentInk),
             modifier = Modifier.clickable(enabled = !store.busy, onClick = onBackUp),
         )
     }

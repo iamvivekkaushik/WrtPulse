@@ -109,7 +109,7 @@ fun LogsScreen(ticker: LiveTicker, live: LiveLogs?, liveLatencyMs: Int? = null, 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(".*", style = mono(10f, 600, Wrt.Accent))
+            Text(".*", style = mono(10f, 600, Wrt.AccentInk))
             Text(
                 if (live != null) (if (sourceFilter >= 0) sources[sourceFilter] else "all sources") else "dhcp|dnsmasq",
                 style = mono(11f, 500, Wrt.TextTertiary),
@@ -183,12 +183,12 @@ fun LogsScreen(ticker: LiveTicker, live: LiveLogs?, liveLatencyMs: Int? = null, 
                 Box(
                     Modifier
                         .shadow(9.dp, RoundedCornerShape(16.dp))
-                        .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                         .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                         .clickable { following = true }
                         .padding(horizontal = 13.dp, vertical = 6.dp)
                 ) {
-                    Text("↓ ${live?.newLines ?: ticker.newLines} new lines", style = mono(10.5f, 600, Wrt.Accent))
+                    Text("↓ ${live?.newLines ?: ticker.newLines} new lines", style = mono(10.5f, 600, Wrt.AccentInk))
                 }
             }
         }
@@ -214,7 +214,7 @@ fun LogsScreen(ticker: LiveTicker, live: LiveLogs?, liveLatencyMs: Int? = null, 
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
                         "Copy line",
-                        style = sans(11.5f, 600, Wrt.Accent),
+                        style = sans(11.5f, 600, Wrt.AccentInk),
                         modifier = Modifier.clickable {
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(ln.raw))
                         },
@@ -235,7 +235,7 @@ fun LogsScreen(ticker: LiveTicker, live: LiveLogs?, liveLatencyMs: Int? = null, 
             Text(
                 buildAnnotatedString {
                     append("DHCPACK — the router granted ")
-                    withStyle(SpanStyle(color = Wrt.Accent, fontFamily = com.vivekkaushik.wrtpulse.ui.theme.MonoFamily, fontSize = 11.5.sp)) {
+                    withStyle(SpanStyle(color = Wrt.AccentInk, fontFamily = com.vivekkaushik.wrtpulse.ui.theme.MonoFamily, fontSize = 11.5.sp)) {
                         append("192.168.1.34")
                     }
                     append(" to \"pixel-8\" for 12 hours.")
@@ -244,8 +244,8 @@ fun LogsScreen(ticker: LiveTicker, live: LiveLogs?, liveLatencyMs: Int? = null, 
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Copy line", style = sans(11.5f, 600, Wrt.Accent))
-                Text("Share", style = sans(11.5f, 600, Wrt.Accent))
+                Text("Copy line", style = sans(11.5f, 600, Wrt.AccentInk))
+                Text("Share", style = sans(11.5f, 600, Wrt.AccentInk))
                 Text("What's DHCP?", style = sans(11.5f, 600, Wrt.TextDim))
             }
         }

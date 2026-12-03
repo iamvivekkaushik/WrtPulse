@@ -210,7 +210,7 @@ private fun TargetField(value: String, enabled: Boolean, onChange: (String) -> U
             enabled = enabled,
             textStyle = mono(13.5f, 500, if (enabled) Wrt.TextPrimary else Wrt.TextSecondary),
             singleLine = true,
-            cursorBrush = SolidColor(Wrt.Accent),
+            cursorBrush = SolidColor(Wrt.AccentInk),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Uri,
                 autoCorrectEnabled = false,
@@ -265,7 +265,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
             DropdownMenuItem(
                 text = {
                     Column {
-                        Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.Accent else Wrt.TextPrimary))
+                        Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.AccentInk else Wrt.TextPrimary))
                         Text("no -I · the routing table picks", style = mono(10f, 500, Wrt.TextDim))
                     }
                 },
@@ -275,7 +275,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text(s.device, style = mono(12.5f, 500, if (s == chosen) Wrt.Accent else Wrt.TextPrimary))
+                            Text(s.device, style = mono(12.5f, 500, if (s == chosen) Wrt.AccentInk else Wrt.TextPrimary))
                             Text(sourceDetail(s.names, s.address), style = mono(10f, 500, Wrt.TextDim))
                         }
                     },
@@ -350,14 +350,14 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
     when (store.phase) {
         DiagPhase.RUNNING -> Row(
             Modifier
-                .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), shape)
+                .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), shape)
                 .clickable { store.stop() }
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(8.dp).background(Wrt.Accent, RoundedCornerShape(1.dp)))
-            Text("Stop", style = sans(12.5f, 650, Wrt.Accent))
+            Box(Modifier.size(8.dp).background(Wrt.AccentInk, RoundedCornerShape(1.dp)))
+            Text("Stop", style = sans(12.5f, 650, Wrt.AccentInk))
         }
         DiagPhase.STOPPING -> Box(
             Modifier.border(1.dp, Wrt.BorderCard, shape).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -379,7 +379,7 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
 
 private fun phaseLook(store: DiagnosticsStore): Pair<Color, String> = when (store.phase) {
     DiagPhase.IDLE -> Wrt.DotOff to "ready"
-    DiagPhase.RUNNING -> Wrt.Accent to "running"
+    DiagPhase.RUNNING -> Wrt.AccentInk to "running"
     DiagPhase.STOPPING -> Wrt.Amber to "stopping"
     DiagPhase.DONE -> Wrt.Green to "done"
     DiagPhase.STOPPED -> (if (store.stopCheck == StopCheck.GONE) Wrt.TextSecondary else Wrt.Amber) to "stopped"
@@ -452,7 +452,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
             FlexSpacer()
             Text(
                 if (copied) "Copied" else "Copy",
-                style = sans(12f, 650, if (hasOutput) Wrt.Accent else Wrt.TextFaint),
+                style = sans(12f, 650, if (hasOutput) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier.clickable(enabled = hasOutput) {
                     clipboard.setText(AnnotatedString(store.transcript()))
                     copied = true
@@ -460,7 +460,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
             )
             Text(
                 "Share",
-                style = sans(12f, 650, if (hasOutput) Wrt.Accent else Wrt.TextFaint),
+                style = sans(12f, 650, if (hasOutput) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier.clickable(enabled = hasOutput) {
                     shareOutput(context, store.command.orEmpty(), store.transcript())
                 },
@@ -513,7 +513,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
                         Modifier
                             .padding(top = 2.dp)
                             .size(width = 6.dp, height = 11.dp)
-                            .background(Wrt.Accent.copy(alpha = 0.8f)),
+                            .background(Wrt.AccentInk.copy(alpha = 0.8f)),
                     )
                 }
             }

@@ -290,14 +290,14 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
                 ) {
                     Row(
                         Modifier
-                            .border(1.dp, Wrt.Accent.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
                             .clickable(enabled = !staged) { store.usePhoneZone() }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (staged) Icon(WrtIcons.Check, null, Modifier.size(12.dp), tint = Wrt.Accent)
-                        Text("Use this phone's zone", style = sans(12.5f, 650, Wrt.Accent))
+                        if (staged) Icon(WrtIcons.Check, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
+                        Text("Use this phone's zone", style = sans(12.5f, 650, Wrt.AccentInk))
                     }
                     if (staged) Text("staged below", style = mono(9.5f, 500, Wrt.TextDim))
                 }
@@ -308,7 +308,7 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
 
 @Composable
 private fun OutcomeCard(outcome: TimeOutcome) {
-    val color = if (outcome.ok) Wrt.Accent else Wrt.Red
+    val color = if (outcome.ok) Wrt.AccentInk else Wrt.Red
     Column(
         Modifier
             .fillMaxWidth()
@@ -335,7 +335,7 @@ private fun ZoneCard(store: TimeStore, t: RouterTime, onPick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (staged != null) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (staged != null) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
@@ -441,7 +441,7 @@ private fun ZoneRow(zone: TzZone, selected: Boolean, current: Boolean, phone: Bo
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (selected) Wrt.Accent.copy(alpha = 0.6f) else Wrt.BorderRow, RoundedCornerShape(10.dp))
+            .border(1.dp, if (selected) Wrt.AccentInk.copy(alpha = 0.6f) else Wrt.BorderRow, RoundedCornerShape(10.dp))
             .background(Wrt.BgCardDim, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -450,7 +450,7 @@ private fun ZoneRow(zone: TzZone, selected: Boolean, current: Boolean, phone: Bo
     ) {
         Text(
             zone.name,
-            style = sans(12.5f, if (selected) 650 else 500, if (selected) Wrt.Accent else Wrt.TextPrimary),
+            style = sans(12.5f, if (selected) 650 else 500, if (selected) Wrt.AccentInk else Wrt.TextPrimary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -458,7 +458,7 @@ private fun ZoneRow(zone: TzZone, selected: Boolean, current: Boolean, phone: Bo
         if (current) MonoTag("ROUTER", Wrt.TextTertiary)
         if (phone) MonoTag("PHONE", Wrt.TextTertiary)
         Text(zone.posix, style = mono(10f, 500, Wrt.TextDim), maxLines = 1)
-        if (selected) Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.Accent)
+        if (selected) Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
     }
 }
 
@@ -475,7 +475,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (changing) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (changing) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
@@ -507,7 +507,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(host, style = mono(11f, 500), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (host !in n.servers) MonoTag("NEW", Wrt.Accent, size = 8.5f)
+                        if (host !in n.servers) MonoTag("NEW", Wrt.AccentInk, size = 8.5f)
                         Box(
                             Modifier.size(36.dp).clickable(enabled = !store.applying) { store.removeServer(host) },
                             contentAlignment = Alignment.Center,
@@ -567,7 +567,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
         store.syncOutcome?.let { o ->
             Text(
                 o.lines.joinToString(" "),
-                style = mono(10f, 500, if (o.ok) Wrt.Accent else Wrt.Amber, lineHeight = 15.sp),
+                style = mono(10f, 500, if (o.ok) Wrt.AccentInk else Wrt.Amber, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }

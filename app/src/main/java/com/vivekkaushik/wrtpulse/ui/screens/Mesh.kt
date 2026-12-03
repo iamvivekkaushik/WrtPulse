@@ -248,7 +248,7 @@ private fun PrimaryView(
     val radio = store.meshRadio
     val link = when {
         !store.loaded -> "…" to Wrt.TextDim
-        store.swapping -> "installing…" to Wrt.Accent
+        store.swapping -> "installing…" to Wrt.AccentInk
         !store.meshCapable -> "needs a package" to Wrt.Amber
         store.meshIface == null -> "off" to Wrt.TextDim
         store.meshUp -> ("up" + (radio?.let { " · ${it.band} ch ${it.channel}" } ?: "")) to Wrt.Green
@@ -270,7 +270,7 @@ private fun PrimaryView(
         total == 0 -> HeroState("Just this router so far", summaryBits.joinToString(" · "), Wrt.TextDim, false)
         store.pushing -> HeroState(
             "Pushing Wi-Fi to ${meshNodes.size} node${if (meshNodes.size == 1) "" else "s"}…",
-            "copying SSIDs, channels and hand-off", Wrt.Accent, true,
+            "copying SSIDs, channels and hand-off", Wrt.AccentInk, true,
         )
         offline.isNotEmpty() -> HeroState(
             "${offline.size} of $total node$plural not answering",
@@ -323,10 +323,10 @@ private fun PrimaryView(
         meshNodes.isNotEmpty() && !ready -> Attention(
             "Hand-off is off",
             "The nodes carry this router's SSIDs, but phones only move between them without dropping once hand-off is on here.",
-            "Turn on hand-off", color = Wrt.Accent,
+            "Turn on hand-off", color = Wrt.AccentInk,
         ) { openSheet(MeshSheet.Handoff) }
     }
-    store.syncNotice?.let { NoteLine(it, Wrt.Accent) }
+    store.syncNotice?.let { NoteLine(it, Wrt.AccentInk) }
 
     val candidates = hooks.saved.filter { it.identity != store.identity && it.meshProfile != null && !it.isMeshNode }
     // A plain router that could become a node gets the join offer; a router already acting
@@ -347,7 +347,7 @@ private fun PrimaryView(
             meshNodes.forEachIndexed { i, node ->
                 val sync = store.nodeSync[node.entity.identity]
                 val (chip, chipTone) = when {
-                    store.pushing && sync is NodeSync.OutOfDate -> "pushing…" to Wrt.Accent
+                    store.pushing && sync is NodeSync.OutOfDate -> "pushing…" to Wrt.AccentInk
                     !node.online -> "no reply" to Wrt.TextDim
                     sync is NodeSync.InSync -> "in sync" to Wrt.Green
                     sync is NodeSync.OutOfDate -> sync.summary to Wrt.Amber
@@ -395,7 +395,7 @@ private fun PrimaryView(
                         )
                     }
                     if (unnamed.size == 1) {
-                        GhostButton("Adopt", Modifier.width(72.dp), border = Wrt.Accent.copy(alpha = 0.5f), textColor = Wrt.Accent) {
+                        GhostButton("Adopt", Modifier.width(72.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
                             scope.launch { hooks.adoptPeer(unnamed.single(), peer.mac) }
                         }
                     }
@@ -453,7 +453,7 @@ private fun Attention(title: String, body: String, label: String, color: Color =
         Text(title, style = sans(13.5f, 650))
         Text(body, style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp))
         note?.let { Text(it, style = sans(11f, 400, Wrt.Amber, lineHeight = 16.sp)) }
-        PrimaryButton(label, color = color, onClick = onClick)
+        PrimaryButton(label, color = Wrt.fillOf(color), onClick = onClick)
     }
 }
 
@@ -464,7 +464,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TextButton(text: String, onClick: () -> Unit) {
-    Text(text, style = sans(11f, 500, Wrt.Accent), modifier = Modifier.clickable(onClick = onClick))
+    Text(text, style = sans(11f, 500, Wrt.AccentInk), modifier = Modifier.clickable(onClick = onClick))
 }
 
 @Composable
@@ -568,7 +568,7 @@ private fun OpsFold(ops: List<String>) {
     var open by remember { mutableStateOf(false) }
     Text(
         if (open) "Hide the ${ops.size} uci lines" else "Show the ${ops.size} uci lines",
-        style = mono(10.5f, 600, Wrt.Accent),
+        style = mono(10.5f, 600, Wrt.AccentInk),
         modifier = Modifier.padding(top = 10.dp).clickable { open = !open },
     )
     if (open) {
@@ -620,14 +620,14 @@ private fun RoamingCard(store: MeshStore) {
                             "reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.",
                         Wrt.Amber,
                     )
-                    PrimaryButton(if (store.applying) "Repairing…" else "Repair hand-off", Modifier.padding(top = 10.dp), color = Wrt.Amber) {
+                    PrimaryButton(if (store.applying) "Repairing…" else "Repair hand-off", Modifier.padding(top = 10.dp), color = Wrt.AmberFill) {
                         if (!store.applying) scope.launch { store.repairRoaming() }
                     }
                 }
                 HoldButtonRow("Turn off hand-off", "Hold to turn it off") { scope.launch { store.disableRoaming() } }
             }
         }
-        store.notice?.let { NoteLine(it, Wrt.Accent) }
+        store.notice?.let { NoteLine(it, Wrt.AccentInk) }
         store.error?.let { NoteLine(it, Wrt.Red) }
     }
 }
@@ -896,7 +896,7 @@ private fun FinishBackhaulCard(store: MeshStore, swap: WpadSwap, primaryName: St
                 }
             }
         }
-        store.notice?.let { NoteLine(it, Wrt.Accent) }
+        store.notice?.let { NoteLine(it, Wrt.AccentInk) }
         store.error?.let { NoteLine(it, Wrt.Red) }
     }
 }
@@ -1017,7 +1017,7 @@ private fun NameStep(
                 if (!refreshing) onRefresh()
             }
         }
-        refreshNote?.let { NoteLine(it, if (it.startsWith("Read ")) Wrt.Accent else Wrt.TextDim) }
+        refreshNote?.let { NoteLine(it, if (it.startsWith("Read ")) Wrt.AccentInk else Wrt.TextDim) }
         val ready = join.loaded && !wirelessBlocked
         PrimaryButton(
             when {
@@ -1121,7 +1121,7 @@ private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit
                 val tone = when (s.state) {
                     JoinStep.State.Done -> Wrt.Green
                     JoinStep.State.Failed -> Wrt.Red
-                    JoinStep.State.Running -> Wrt.Accent
+                    JoinStep.State.Running -> Wrt.AccentInk
                     JoinStep.State.Pending -> Wrt.TextDim
                 }
                 Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1251,7 +1251,7 @@ fun LeaveMeshScreen(
                     candidate?.lanAddress?.let { ReviewLine("comes back at", it) }
                     candidate?.hostname?.let { ReviewLine("hostname", it) }
                     result?.let { NoteLine(it, if (it.startsWith("Failed")) Wrt.Red else Wrt.TextDim) }
-                    backup?.progress?.let { NoteLine(it, Wrt.Accent) }
+                    backup?.progress?.let { NoteLine(it, Wrt.AccentInk) }
                     val ready = candidate != null && !busy && backup != null
                     HoldButtonRow(if (busy) "Restoring…" else "Restore and leave", "Hold — the router reboots", danger = true, enabled = ready) {
                         scope.launch {

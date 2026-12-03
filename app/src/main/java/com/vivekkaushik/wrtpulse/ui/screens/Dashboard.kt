@@ -170,7 +170,7 @@ fun DashboardScreen(
                 GaugeCard(Modifier.weight(1f), "CPU", "${live?.cpuPct ?: ticker.cpuPct}") {
                     Sparkline(
                         live?.cpuSpark ?: cpuSpark,
-                        Wrt.Accent,
+                        Wrt.AccentInk,
                         Modifier.fillMaxWidth().height(18.dp).padding(top = 4.dp),
                         maxY = if (live != null) 100f else 18f,
                     )
@@ -344,15 +344,15 @@ private fun RateCard(meta: String?, onRate: () -> Unit, onReport: () -> Unit, on
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 10.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Box(
-                Modifier.size(30.dp).border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+                Modifier.size(30.dp).border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(WrtIcons.Star, null, Modifier.size(15.dp), tint = Wrt.Accent) }
+            ) { Icon(WrtIcons.Star, null, Modifier.size(15.dp), tint = Wrt.AccentInk) }
             Column(Modifier.weight(1f)) {
                 Text("Rate WrtPulse on Google Play", style = sans(12.5f, 600))
                 Text(
@@ -370,7 +370,7 @@ private fun RateCard(meta: String?, onRate: () -> Unit, onReport: () -> Unit, on
                 .padding(top = 11.dp, bottom = 10.dp)
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Wrt.Accent.copy(alpha = 0.16f))
+                .background(Wrt.AccentInk.copy(alpha = 0.16f))
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
@@ -404,12 +404,12 @@ private fun RateDeclinedNote() {
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
             .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
             .padding(horizontal = 13.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Accent)
+        Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.AccentInk)
         Text(
             "Won't ask again. Rating and problem reports are under System whenever you want them.",
             style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
@@ -470,10 +470,10 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             if (up?.wireless == true) MonoTag("CLIENT", color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.5f))
             FlexSpacer()
             val isStale = live?.stale == true
-            StatusDot(if (isStale) Wrt.Amber else Wrt.Accent, 5.dp, pulse = !isStale)
+            StatusDot(if (isStale) Wrt.Amber else Wrt.AccentInk, 5.dp, pulse = !isStale)
             Text(
                 if (isStale) "WAITING" else "LIVE",
-                style = mono(9f, 600, if (isStale) Wrt.Amber else Wrt.Accent, letterSpacing = 0.14.em),
+                style = mono(9f, 600, if (isStale) Wrt.Amber else Wrt.AccentInk, letterSpacing = 0.14.em),
             )
         }
         Row(
@@ -484,7 +484,7 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             Text(live?.wanIp ?: (if (live != null) "—" else "82.44.19.7"), style = mono(16f, 600))
             Icon(WrtIcons.Copy, "copy upstream IP", Modifier.size(14.dp), tint = Wrt.TextDim)
             FlexSpacer()
-            Text("↓ ${String.format("%.1f", (live?.down ?: ticker.down).last())}", style = mono(12.5f, 600, Wrt.Accent))
+            Text("↓ ${String.format("%.1f", (live?.down ?: ticker.down).last())}", style = mono(12.5f, 600, Wrt.AccentInk))
             Text("↑ ${String.format("%.1f", (live?.up ?: ticker.up).last())}", style = mono(12.5f, 600, Wrt.Blue))
             Text("Mbps", style = mono(9.5f, 500, Wrt.TextDim))
         }
@@ -569,7 +569,7 @@ private fun OtherUpstreamRow(
         }
         Text(
             "↓ ${String.format("%.1f", rate?.first ?: 0f)}",
-            style = mono(11f, 600, Wrt.Accent.copy(alpha = 0.75f)),
+            style = mono(11f, 600, Wrt.AccentInk.copy(alpha = 0.75f)),
         )
         Text(
             "↑ ${String.format("%.1f", rate?.second ?: 0f)}",
@@ -647,7 +647,7 @@ private fun RebootDialog(ops: RouterOps, routerName: String, onDismiss: () -> Un
             if (result != null) {
                 Text(
                     result!!,
-                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Spacer(Modifier.height(14.dp))
@@ -714,7 +714,7 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     "↓ ${String.format("%.1f", outcome.downMbps)}",
-                                    style = mono(18f, 600, Wrt.Accent),
+                                    style = mono(18f, 600, Wrt.AccentInk),
                                     maxLines = 1,
                                     softWrap = false,
                                 )

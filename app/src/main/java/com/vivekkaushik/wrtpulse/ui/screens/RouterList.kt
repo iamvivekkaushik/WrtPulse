@@ -308,7 +308,7 @@ fun RouterListScreen(
                         section.routers.forEach { e ->
                             SwipeToReveal(
                                 actions = listOf(
-                                    RevealAction("Edit", WrtIcons.Pencil, Wrt.Accent) { renaming = e },
+                                    RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk) { renaming = e },
                                     RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { confirmDelete = e },
                                 ),
                                 resetKey = e.id,
@@ -395,7 +395,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(WrtIcons.Search, null, Modifier.size(17.dp), tint = Wrt.Accent)
+        Icon(WrtIcons.Search, null, Modifier.size(17.dp), tint = Wrt.AccentInk)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text("Name, address or model", style = sans(14f, 500, Wrt.TextFaint))
@@ -405,7 +405,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
                 onValueChange = onQuery,
                 textStyle = sans(14f, 500),
                 singleLine = true,
-                cursorBrush = SolidColor(Wrt.Accent),
+                cursorBrush = SolidColor(Wrt.AccentInk),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -537,7 +537,7 @@ internal fun forgetRouterNotes(
 private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val offline = r.status == RouterStatus.Offline
     val borderColor = when {
-        r.status == RouterStatus.Online -> Wrt.Accent.copy(alpha = 0.4f)
+        r.status == RouterStatus.Online -> Wrt.AccentInk.copy(alpha = 0.4f)
         offline -> Wrt.BorderHair
         else -> Wrt.BorderCard
     }
@@ -559,7 +559,7 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
     ) {
         RouterTile(
             ledColor = when (r.status) {
-                RouterStatus.Online -> Wrt.Accent
+                RouterStatus.Online -> Wrt.AccentInk
                 RouterStatus.Reconnecting -> Wrt.Amber
                 RouterStatus.Offline -> Wrt.TextDim
                 RouterStatus.Saved -> Wrt.TextTertiary
@@ -577,7 +577,7 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
                 )
                 // An address never wraps: the column it sits in gives way to the name instead.
                 MonoTag(r.tag, color = if (offline) Wrt.TextDim else Wrt.TextTertiary, border = if (offline) Wrt.BorderFaint else Wrt.BorderInput, size = 8.5f)
-                if (r.meshNode) MonoTag("NODE", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.45f), size = 8f)
+                if (r.meshNode) MonoTag("NODE", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 8f)
             }
             Text(
                 r.model,
@@ -619,14 +619,14 @@ private fun GroupHeader(name: String, count: Int, first: Boolean, pinned: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SectionLabel(name.uppercase(), color = if (pinned == true) Wrt.Accent else Wrt.TextDim)
+        SectionLabel(name.uppercase(), color = if (pinned == true) Wrt.AccentInk else Wrt.TextDim)
         Text("$count", style = mono(10f, 500, Wrt.TextFaint))
         if (pinned != null && onTogglePin != null) {
             FlexSpacer()
             Icon(
                 WrtIcons.Pin, if (pinned) "unpin $name" else "pin $name",
                 Modifier.size(15.dp).clickable(onClick = onTogglePin),
-                tint = if (pinned) Wrt.Accent else Wrt.TextFaint,
+                tint = if (pinned) Wrt.AccentInk else Wrt.TextFaint,
             )
         }
     }
@@ -774,7 +774,7 @@ internal fun DialogField(value: String, onChange: (String) -> Unit) {
             onValueChange = onChange,
             textStyle = mono(13f, 500),
             singleLine = true,
-            cursorBrush = SolidColor(Wrt.Accent),
+            cursorBrush = SolidColor(Wrt.AccentInk),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Ascii,
                 autoCorrectEnabled = false,
@@ -815,7 +815,7 @@ private fun ForgetRouterDialog(
                 Text(it, style = sans(10.5f, 500, Wrt.AmberText), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Forget", color = Wrt.Red, textColor = Wrt.OnRed, onClick = onConfirm)
+            PrimaryButton("Forget", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onConfirm)
             Spacer(Modifier.height(6.dp))
             GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
         }

@@ -25,7 +25,6 @@ data class Client(
     val mac: String,
     val network: String,     // "Casa · 5G"
     val bars: Int,           // 1..4 wireless signal, -1 wired, -2 blocked
-    val barColor: Color = Wrt.Green,
     val editable: Boolean = false,
     val blocked: Boolean = false,
     val offline: Boolean = false,
@@ -45,6 +44,9 @@ data class Client(
     val schedule: ScheduleState? = null,
 ) {
     val usageTotal: Long get() = (usageDown ?: 0) + (usageUp ?: 0)
+
+    /** Amber for a weak signal (one bar or none). Read when drawn, so it follows the theme. */
+    val barColor: Color get() = if (bars <= 1) Wrt.Amber else Wrt.Green
 
     val paused: Boolean get() = pause != null
 
@@ -68,9 +70,29 @@ data class Ssid(
 
 data class Snippet(val title: String, val command: String, val highlighted: Boolean = false)
 
-data class LogTemplate(val color: Color, val src: String, val msg: String, val tok: String)
+data class LogTemplate(val tone: LogTone, val src: String, val msg: String, val tok: String)
 
-data class LogLine(val time: String, val color: Color, val src: String, val msg: String, val tok: String, val raw: String = "")
+/**
+ * The colour a log line's source is drawn in, kept as a role rather than a colour so that
+ * lines read before a theme switch are drawn in the new theme like the rest.
+ */
+enum class LogTone {
+    Red, Amber, Blue, Accent, Tertiary, Secondary;
+
+    val color: Color
+        get() = when (this) {
+            Red -> Wrt.Red
+            Amber -> Wrt.Amber
+            Blue -> Wrt.Blue
+            Accent -> Wrt.AccentInk
+            Tertiary -> Wrt.TextTertiary
+            Secondary -> Wrt.TextSecondary
+        }
+}
+
+data class LogLine(val time: String, val tone: LogTone, val src: String, val msg: String, val tok: String, val raw: String = "") {
+    val color: Color get() = tone.color
+}
 
 object Demo {
     val routers = listOf(
@@ -84,7 +106,7 @@ object Demo {
         Client("pixel-8", "192.168.1.34", "aa:5c:1e:88:04:2b", "Casa · 5G", 4, editable = true),
         Client("macbook-pro", "192.168.1.21", "3c:22:fb:90:11:5e", "Casa · 5G", 3),
         Client("chromecast-living", "192.168.1.48", "54:60:09:2c:8a:11", "Casa-IoT · 2.4G", 2),
-        Client("esp32-sensor", "192.168.1.87", "24:6f:28:ae:52:c0", "Casa-IoT · 2.4G", 1, barColor = Wrt.Amber),
+        Client("esp32-sensor", "192.168.1.87", "24:6f:28:ae:52:c0", "Casa-IoT · 2.4G", 1),
         Client("synology-nas", "192.168.1.10", "00:11:32:6f:b2:44", "LAN · 2.5G", -1),
         Client("unknown-device", "—", "e8:9f:80:1d:33:7a", "", -2, blocked = true),
     )
@@ -104,16 +126,16 @@ object Demo {
     )
 
     val logPool = listOf(
-        LogTemplate(Wrt.Blue, "dnsmasq-dhcp", "DHCPACK(br-lan)", "192.168.1.34 pixel-8"),
-        LogTemplate(Wrt.Amber, "hostapd", "wlan1: STA associated", "aa:5c:1e:88:04:2b"),
-        LogTemplate(Wrt.TextTertiary, "kernel", "br-lan: port 3 entered forwarding state", ""),
-        LogTemplate(Wrt.Red, "firewall", "DROP wan in tcp dpt:23 src", "203.0.113.9"),
-        LogTemplate(Wrt.Blue, "dnsmasq-dhcp", "DHCPREQUEST(br-lan)", "192.168.1.87 esp32-a1"),
-        LogTemplate(Wrt.Accent, "dropbear", "Pubkey auth succeeded for root from", "192.168.1.34"),
-        LogTemplate(Wrt.Amber, "hostapd", "wlan0: STA disassociated", "3c:22:fb:90:11:5e"),
-        LogTemplate(Wrt.TextTertiary, "kernel", "eth1: link up, 2500 Mbps full duplex", ""),
-        LogTemplate(Wrt.Blue, "dnsmasq", "using nameserver", "9.9.9.9#53"),
-        LogTemplate(Wrt.Red, "firewall", "REJECT lan→wan udp dpt:445 src", "192.168.1.62"),
+        LogTemplate(LogTone.Blue, "dnsmasq-dhcp", "DHCPACK(br-lan)", "192.168.1.34 pixel-8"),
+        LogTemplate(LogTone.Amber, "hostapd", "wlan1: STA associated", "aa:5c:1e:88:04:2b"),
+        LogTemplate(LogTone.Tertiary, "kernel", "br-lan: port 3 entered forwarding state", ""),
+        LogTemplate(LogTone.Red, "firewall", "DROP wan in tcp dpt:23 src", "203.0.113.9"),
+        LogTemplate(LogTone.Blue, "dnsmasq-dhcp", "DHCPREQUEST(br-lan)", "192.168.1.87 esp32-a1"),
+        LogTemplate(LogTone.Accent, "dropbear", "Pubkey auth succeeded for root from", "192.168.1.34"),
+        LogTemplate(LogTone.Amber, "hostapd", "wlan0: STA disassociated", "3c:22:fb:90:11:5e"),
+        LogTemplate(LogTone.Tertiary, "kernel", "eth1: link up, 2500 Mbps full duplex", ""),
+        LogTemplate(LogTone.Blue, "dnsmasq", "using nameserver", "9.9.9.9#53"),
+        LogTemplate(LogTone.Red, "firewall", "REJECT lan→wan udp dpt:445 src", "192.168.1.62"),
     )
 
     const val SAVED_HOST_KEY = "SHA256:Ml3f9K2vQ8xJ4nP7wRsT1uYbC6dE0aGhIjLmN5oZqXk"

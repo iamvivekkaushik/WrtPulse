@@ -343,9 +343,9 @@ class TermEngineTest {
 
     @Test
     fun `log colors follow severity then source`() {
-        assertEquals(com.vivekkaushik.wrtpulse.ui.theme.Wrt.Red, LiveLogs.colorFor("err", "dnsmasq"))
-        assertEquals(com.vivekkaushik.wrtpulse.ui.theme.Wrt.Blue, LiveLogs.colorFor("info", "dnsmasq-dhcp"))
-        assertEquals(com.vivekkaushik.wrtpulse.ui.theme.Wrt.Accent, LiveLogs.colorFor("info", "dropbear"))
+        assertEquals(LogTone.Red, LiveLogs.toneFor("err", "dnsmasq"))
+        assertEquals(LogTone.Blue, LiveLogs.toneFor("info", "dnsmasq-dhcp"))
+        assertEquals(LogTone.Accent, LiveLogs.toneFor("info", "dropbear"))
     }
 
     // ---------- pty resize ----------
