@@ -153,6 +153,24 @@ class WireGuardTest {
     }
 
     @Test
+    fun `the uci read carries an interface's disabled and auto, and still no key`() {
+        val uci = """
+            network.wg2=interface
+            network.wg2.proto='wireguard'
+            network.wg2.private_key='${WgKeys.PRIV1}'
+            network.wg2.disabled='1'
+            network.wg2.auto='0'
+        """.trimIndent()
+        listOf("grep", "$BUSYBOX grep").forEach { grep ->
+            if (grep.startsWith(BUSYBOX) && !File(BUSYBOX).canExecute()) return@forEach
+            val out = runShell(uciScript(grep, uci)).lines()
+            assertNoSecret(out.joinToString("\n"))
+            assertTrue(grep, out.contains("network.wg2.disabled='1'"))
+            assertTrue(grep, out.contains("network.wg2.auto='0'"))
+        }
+    }
+
+    @Test
     fun `the uci read keeps the keys out under busybox grep too`() {
         assumeTrue("needs busybox", File(BUSYBOX).canExecute())
         val out = runShell(uciScript("$BUSYBOX grep"), shell = listOf(BUSYBOX, "sh", "-c"))
@@ -202,6 +220,38 @@ class WireGuardTest {
         assertNull(state.client)
         assertNull(state.clientDevice)
         assertEquals(SessionPath.Unknown, WireGuard.sessionPath(state))
+    }
+
+    @Test
+    fun `the route is asked from the session's own address, so a rule that picks a table by source is followed`() {
+        // wg0's routes in a table of their own, reached by a rule on wg0's address: asked from
+        // that address the kernel answers wg0; asked from no address, the main table's WAN.
+        val bySource = "if [ \"\$4 \$5\" = \"from 10.8.0.1\" ]; then echo \"\$3 from \$5 dev wg0 table 100\"; " +
+            "else echo \"\$3 via 203.0.113.1 dev wan src 203.0.113.7\"; fi"
+        val state = Parsers.wgState(runState(env = mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22"), ip = bySource))
+        assertEquals("wg0", state.clientDevice)
+        assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(state))
+    }
+
+    @Test
+    fun `the source is field 3 of SSH_CONNECTION, and SSH_CLIENT, whose field 3 is a port, gives none`() {
+        fun asked(env: Map<String, String>) = Parsers.sections(runState(env = env, ip = "echo \"\$*\""))["route"].orEmpty().trim()
+        assertEquals("route get 10.8.0.2 from 10.8.0.1", asked(mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22")))
+        assertEquals(
+            "route get 192.168.1.50 from 192.168.1.1",
+            asked(mapOf("SSH_CONNECTION" to "::ffff:192.168.1.50 50022 ::ffff:192.168.1.1 22")),
+        )
+        assertEquals("route get fd00::2 from fd00::1", asked(mapOf("SSH_CONNECTION" to "fd00::2 50022 fd00::1 22")))
+        assertEquals("route get 192.168.1.50", asked(mapOf("SSH_CLIENT" to "192.168.1.50 50022 22")))
+    }
+
+    @Test
+    fun `when the kernel won't answer for that source, no sourceless answer stands in and the subnets decide`() {
+        val refusesSource = "if [ \"\$4\" = from ]; then echo 'RTNETLINK answers: Invalid argument' >&2; return 2; fi; " +
+            "echo \"\$3 via 203.0.113.1 dev wan src 203.0.113.7\""
+        val state = Parsers.wgState(runState(env = mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22"), ip = refusesSource))
+        assertNull(state.clientDevice)
+        assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(state))
     }
 
     // ---- parsing ----
@@ -289,6 +339,75 @@ class WireGuardTest {
         )
         assertEquals(listOf(WgUciInterface("wgx", listOf("10.7.0.1/24", "fd07::1/64"), null)), uci.interfaces)
         assertEquals(emptyList<WgUciPeer>(), uci.peers)
+    }
+
+    @Test
+    fun `an interface uci names in a way no command line takes is left out, so no card builds one`() {
+        val long = "w".repeat(65)
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.@interface[2]=interface
+                network.@interface[2].proto='wireguard'
+                network.$long=interface
+                network.$long.proto='wireguard'
+                network.wg0=interface
+                network.wg0.proto='wireguard'
+                """.trimIndent()
+            )
+        )
+        assertEquals(listOf("wg0"), uci.interfaces.map { it.name })
+        // The card builds ifup and ifdown for every interface uci has, while it composes.
+        WireGuard.merge(uci, WgDump(emptyList(), emptyList())).filter { it.inUci }.forEach {
+            Commands.wgUp(it.name)
+            Commands.wgDown(it.name)
+        }
+    }
+
+    @Test
+    fun `an interface off on purpose, disabled only for '1' as netifd reads it, or auto '0' and left to be started`() {
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.wg1=interface
+                network.wg1.proto='wireguard'
+                network.wg1.disabled='1'
+                network.wg2=interface
+                network.wg2.proto='wireguard'
+                network.wg2.auto='0'
+                network.wg3=interface
+                network.wg3.proto='wireguard'
+                network.wg3.disabled='yes'
+                network.wg3.auto='off'
+                """.trimIndent()
+            )
+        )
+        assertEquals(listOf(true to true, false to false, false to true), uci.interfaces.map { it.disabled to it.autostart })
+        val merged = WireGuard.merge(uci, WgDump(emptyList(), emptyList()))
+        assertEquals(listOf(true, false, false), merged.map { it.disabled })
+        assertEquals(listOf(true, false, true), merged.map { it.autostart })
+        // Down on purpose, wg1 and wg2 leave the hub calm; wg3, which netifd would run, doesn't.
+        val state = WgState(WG_NOW, "/usr/bin/wg", null, null, merged)
+        assertFalse(WireGuard.hubWarns(state.copy(interfaces = merged.take(2))))
+        assertTrue(WireGuard.hubWarns(state))
+        assertEquals("0 of 3 up · no peers", WireGuard.hubSummary(state))
+    }
+
+    @Test
+    fun `an apostrophe uci escapes in a peer's name or endpoint host comes back as itself`() {
+        val uci = Parsers.wgUci(
+            Parsers.uciShow(
+                """
+                network.@wireguard_wg0[0]=wireguard_wg0
+                network.@wireguard_wg0[0].description='lab'\''s tablet'
+                network.@wireguard_wg0[0].public_key='${WgKeys.PUB_PIXEL}'
+                network.@wireguard_wg0[0].endpoint_host='odd'\''host'
+                """.trimIndent()
+            )
+        )
+        val peer = uci.peers.single()
+        assertEquals("lab's tablet", peer.description)
+        assertEquals("odd'host:51820", peer.endpoint)
     }
 
     @Test
@@ -401,12 +520,15 @@ class WireGuardTest {
     }
 
     @Test
-    fun `a day is counted to the second`() {
+    fun `a day is counted to the second, on the boundary the page dims at`() {
         fun summary(vararg handshakes: Long) = WireGuard.hubSummary(
             WgState(WG_NOW, "/usr/bin/wg", null, null, listOf(iface("wg0", up = true, peers = handshakes.map { peer(handshake = it) })))
         )
-        assertEquals("wg0 up · 1 of 1 peer seen in 24 h", summary(WG_NOW - 86_400))
-        assertEquals("wg0 up · 0 of 1 peer seen in 24 h", summary(WG_NOW - 86_401))
+        assertEquals("wg0 up · 1 of 1 peer seen in 24 h", summary(WG_NOW - 86_399))
+        assertEquals("wg0 up · 0 of 1 peer seen in 24 h", summary(WG_NOW - 86_400))
+        // The page dims that same peer, a day old: the hub doesn't count what the page dims.
+        assertEquals(HandshakeLook.OLD, WireGuard.look(peer(handshake = WG_NOW - 86_400), WG_NOW))
+        assertEquals("1 d ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 86_400), WG_NOW))
         assertEquals("wg0 up · 2 of 2 peers seen in 24 h", summary(WG_NOW - 1, WG_NOW - 2))
         assertEquals("wg0 up · no peers", summary())
     }
@@ -435,10 +557,38 @@ class WireGuardTest {
         val s = state()
         assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "wg0")))
         assertEquals(SessionPath.Elsewhere("192.168.1.50"), WireGuard.sessionPath(s.copy(client = "192.168.1.50", clientDevice = "br-lan")))
-        // Even for an address in wg0's subnet: the kernel answers it through br-lan, so Stop leaves it be.
-        assertEquals(SessionPath.Elsewhere("10.8.0.2"), WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "br-lan")))
         // A down interface carries nothing.
         assertEquals(SessionPath.Elsewhere("10.9.0.7"), WireGuard.sessionPath(s.copy(client = "10.9.0.7", clientDevice = "wg1")))
+    }
+
+    @Test
+    fun `a kernel answer that contradicts an up interface's own subnet promises nothing either way`() {
+        val s = state()
+        // Inside wg0's 10.8.0.1/24 and fd00::1/64, yet the kernel names br-lan: something it was
+        // not asked about decides, such as a firewall mark, or the subnets overlap.
+        assertEquals(SessionPath.Unknown, WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "br-lan")))
+        assertEquals(SessionPath.Unknown, WireGuard.sessionPath(s.copy(client = "fd00::7", clientDevice = "br-lan")))
+        // A down interface's subnet says nothing about how the session comes in.
+        assertEquals(SessionPath.Elsewhere("10.9.0.7"), WireGuard.sessionPath(s.copy(client = "10.9.0.7", clientDevice = "br-lan")))
+        // Peers' allowed IPs don't overrule the kernel: a VPN-client peer that carries the default
+        // route in two halves covers every LAN phone too.
+        val halves = WgState(
+            WG_NOW, "/usr/bin/wg", "192.168.1.50", "br-lan",
+            listOf(
+                iface(
+                    "wg0", up = true, addresses = listOf("10.64.0.2/32"),
+                    peers = listOf(peer(handshake = WG_NOW - 5, allowed = listOf("0.0.0.0/1", "128.0.0.0/1"))),
+                )
+            ),
+        )
+        assertEquals(SessionPath.Elsewhere("192.168.1.50"), WireGuard.sessionPath(halves))
+        // Nor does a site-to-site peer's range, with its interface up and the peer loaded.
+        val wg1Up = s.copy(
+            client = "192.168.50.7",
+            clientDevice = "br-lan",
+            interfaces = s.interfaces.map { i -> i.copy(up = true, peers = i.peers.map { it.copy(live = !it.disabled) }) },
+        )
+        assertEquals(SessionPath.Elsewhere("192.168.50.7"), WireGuard.sessionPath(wg1Up))
     }
 
     @Test
@@ -590,28 +740,33 @@ class WireGuardTest {
         return script
     }
 
-    private fun uciScript(grep: String): String {
-        val file = tmp.newFile().apply { writeText(WG_RAW_UCI + "\n") }
+    private fun uciScript(grep: String, uci: String = WG_RAW_UCI): String {
+        val file = tmp.newFile().apply { writeText(uci + "\n") }
         val script = Commands.WG_UCI.replace("uci -q show network", "cat '${file.path}'").replace("| grep -E", "| $grep -E")
         assertFalse(script.contains("uci "))
         return script
     }
 
     /**
-     * [Commands.WG_STATE] in sh with fixtures standing in for uci and wg, and the route lookup
-     * answered as the kernel would for a client on wg0. The clock and the client address are the
-     * shell's own.
+     * [Commands.WG_STATE] in sh with fixtures standing in for uci and wg, and `ip` shadowed by a
+     * shell function whose body is [ip], so the test answers the route lookup and sees the
+     * arguments the read really passes. By default it answers as the kernel would for a client
+     * on wg0. The clock and the client address are the shell's own.
      */
-    private fun runState(env: Map<String, String>, busybox: Boolean = false): String {
+    private fun runState(env: Map<String, String>, busybox: Boolean = false, ip: String = IP_ON_WG0): String {
         val dump = tmp.newFile().apply { writeText(WG_RAW_DUMP + "\n") }
         val uci = tmp.newFile().apply { writeText(WG_RAW_UCI + "\n") }
-        var script = Commands.WG_STATE
+        var read = Commands.WG_STATE
             .replace(WG_SHOW, "cat '${dump.path}'")
             .replace("uci -q show network", "cat '${uci.path}'")
-            .replace("ip route get \"\$c\"", "echo \"\$c dev wg0 src 10.8.0.1\"")
-        if (busybox) script = script.replace("| awk '", "| $BUSYBOX awk '").replace("| grep -E", "| $BUSYBOX grep -E")
-        listOf("wg show", "uci -q", "ip route").forEach { assertFalse(it, script.contains(it)) }
-        return runShell(script, shell = if (busybox) listOf(BUSYBOX, "sh", "-c") else listOf("/bin/sh", "-c"), env = env)
+        if (busybox) read = read.replace("| awk '", "| $BUSYBOX awk '").replace("| grep -E", "| $BUSYBOX grep -E")
+        listOf("wg show", "uci -q").forEach { assertFalse(it, read.contains(it)) }
+        assertTrue("the read asks ip for the route", read.contains("ip route get "))
+        return runShell(
+            "ip() { $ip; }; $read",
+            shell = if (busybox) listOf(BUSYBOX, "sh", "-c") else listOf("/bin/sh", "-c"),
+            env = env,
+        )
     }
 
     private fun runShell(script: String, shell: List<String> = listOf("/bin/sh", "-c"), env: Map<String, String> = emptyMap()): String {
@@ -636,5 +791,8 @@ class WireGuardTest {
     private companion object {
         const val BUSYBOX = "/usr/bin/busybox"
         const val WG_SHOW = "wg show all dump 2>/dev/null"
+
+        /** `ip route get <client> …` answered as the kernel would for a client on wg0. */
+        const val IP_ON_WG0 = "echo \"\$3 dev wg0 src 10.8.0.1\""
     }
 }

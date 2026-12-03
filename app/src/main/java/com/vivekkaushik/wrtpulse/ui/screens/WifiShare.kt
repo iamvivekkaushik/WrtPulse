@@ -1,15 +1,19 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Build
+import android.os.PersistableBundle
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,7 +86,20 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
     val code = share.code ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
+    // A password in clear and a code that joins the network: on Android 13+, keep them out of
+    // the recents thumbnail while the sheet is up. Screenshots and screen casting still work,
+    // on purpose: showing the code to someone is what the sheet is for.
+    val activity = LocalActivity.current
+    DisposableEffect(activity) {
+        if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(false)
+        }
+        onDispose {
+            if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.setRecentsScreenshotEnabled(true)
+            }
+        }
+    }
     var copied by remember(code) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember(code) { mutableStateOf<String?>(null) }
@@ -155,7 +171,7 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
                 Text(code.key, style = mono(13f, 500), modifier = Modifier.weight(1f))
                 Icon(
                     WrtIcons.Copy, "Copy the password",
-                    Modifier.size(16.dp).clickable { clipboard.setText(AnnotatedString(code.key)); copied = true },
+                    Modifier.size(16.dp).clickable { copySecret(context, code.key); copied = true },
                     tint = if (copied) Wrt.Accent else Wrt.TextTertiary,
                 )
             }
@@ -246,6 +262,17 @@ fun ShareQrChip(onClick: () -> Unit) {
         Icon(WrtIcons.Qr, null, Modifier.size(13.dp), tint = Wrt.Accent)
         Text("Share", style = sans(11.5f, 600, Wrt.Accent))
     }
+}
+
+/**
+ * Copies the password marked sensitive, so Android 13's copy preview hides it and a keyboard
+ * that reads the flag can keep it out of its clipboard history. The extra is spelled out
+ * because its constant, ClipDescription.EXTRA_IS_SENSITIVE, only exists from API 33.
+ */
+private fun copySecret(context: Context, secret: String) {
+    val clip = ClipData.newPlainText("Wi-Fi password", secret)
+    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
 }
 
 /** One pixel per module, quiet zone included. */

@@ -173,6 +173,12 @@ class SnippetSafetyTest {
         asks("ip link set br-lan down", "ip route add default via 10.0.0.1", "ip neigh flush all", "ip -batch /tmp/x", "ip", "ip foo")
     }
 
+    /** iproute2 takes a verb by prefix, and for `ip link` it tries `set` before `show`. */
+    @Test
+    fun `ip's bare s is set for a link, so it asks`() {
+        asks("ip link s eth0 down", "ip l s wlan0 up", "ip link s dev eth0 mtu 1400")
+    }
+
     @Test
     fun `nft lists, package tools list`() {
         reads("nft list ruleset", "nft -a list chain inet fw4 input", "apk list -I", "apk info dnsmasq", "opkg list-installed")
@@ -197,8 +203,105 @@ class SnippetSafetyTest {
         assertNotNull(SnippetSafety.cost("reboot"))
         assertNotNull(SnippetSafety.cost("wifi down"))
         assertNull(SnippetSafety.cost("uci commit"))
-        assertNull(SnippetSafety.cost("wifi reload; uptime"))
+        assertEquals(wifi, SnippetSafety.cost("wifi reload; uptime"))
         assertNull(SnippetSafety.cost("wifi status"))
+    }
+
+    /** Every command in the line counts, and the worst one is told. */
+    @Test
+    fun `a cost anywhere in the line is told, the worst one first`() {
+        val wifi = SnippetSafety.cost("wifi reload")
+        assertEquals(wifi, SnippetSafety.cost("uci set wireless.radio0.channel=36; uci commit wireless; wifi reload"))
+        assertEquals(SnippetSafety.cost("reboot"), SnippetSafety.cost("wifi reload; reboot"))
+        assertEquals(SnippetSafety.cost("/etc/init.d/dnsmasq restart"), SnippetSafety.cost("service dnsmasq restart"))
+        val network = SnippetSafety.cost("/etc/init.d/network restart")
+        assertNotNull(network)
+        assertEquals(network, SnippetSafety.cost("service network reload"))
+        assertEquals(network, SnippetSafety.cost("wifi reload && /etc/init.d/network restart"))
+    }
+
+    /** A redirect's target that the shell would unquote or expand before opening it asks. */
+    @Test
+    fun `a redirect target the shell would rewrite asks`() {
+        asks(
+            "cat <`reboot`",
+            "cat <'/tmp/my file'; reboot #'",
+            "cat <\$HOME/notes",
+            "cat <\"/tmp/x\"",
+            "cat /x >\"/dev/null\"",
+        )
+    }
+
+    /** ash ends a word only at a plain space here (tabs and line breaks are spaces by then). */
+    @Test
+    fun `a space that isn't a plain one asks`() {
+        asks("echo hi\u00a0#; reboot", "cat /x >/dev/null\u00a0x", "ls\u2003/tmp")
+        reads("echo 'a\u00a0b'")
+    }
+
+    /** `$'…'` has quoting rules of its own: `\'` inside it doesn't close it. */
+    @Test
+    fun `dollar single quotes ask`() {
+        asks("echo \$'\\'' ; reboot #'", "echo \$'a'")
+    }
+
+    /** After `>&` only a descriptor or `-`: any other word is a file both streams go to. */
+    @Test
+    fun `a file after an ampersand redirect asks`() {
+        asks("uptime >&2#; reboot", "echo x >&10-default.conf", "uptime >&2x", "ls >& /tmp/x")
+        reads("logread 2>&1 | grep -i error", "ls >&2", "ls 2>&-", "ls >& 2")
+    }
+
+    /** Named in full, a program or init script counts only right inside its directory. */
+    @Test
+    fun `a path that climbs out of its directory asks`() {
+        asks(
+            "/etc/init.d/../../tmp/x status",
+            "/bin/../tmp/cat /x",
+            "/usr/bin/../../root/bin/cat /x",
+            "service ../../tmp/x status",
+            "/etc/init.d/sub/x status",
+            "/bin//cat /x",
+            "/etc/init.d/* status",
+        )
+        reads("/usr/bin/cat /x", "/sbin/ifstatus wan", "/etc/init.d/dnsmasq status", "service firewall enabled")
+    }
+
+    /** Quoted or escaped, digits before an arrow are an argument to ash, not a descriptor. */
+    @Test
+    fun `quoted digits before a redirect stay an argument`() {
+        asks("hostname '1234'</dev/null", "hostname \"1234\">/dev/null", "hostname \\1234</dev/null")
+        reads("hostname 2>/dev/null", "ls 2>/dev/null")
+    }
+
+    /** nft reads all its arguments as one script, where `;` ends a command. */
+    @Test
+    fun `nft with a second command in its arguments asks`() {
+        asks("nft list ruleset \\; flush ruleset", "nft list table inet fw4 '; flush ruleset'", "nft list ruleset '{'")
+        reads("nft list ruleset")
+    }
+
+    /** iwinfo picks a command by its first letter, so a short `s` would scan. */
+    @Test
+    fun `iwinfo reads only its report words`() {
+        asks("iwinfo wlan0 s", "iwinfo wlan0 sc", "iwinfo wlan0 info scan", "iwinfo wlan0")
+        reads("iwinfo", "iwinfo wlan0 info", "iwinfo phy0-ap0 assoclist", "iwinfo wlan0 freqlist txpowerlist")
+    }
+
+    /** They only read, but print a secret: the hold asks before it goes on screen, and says why. */
+    @Test
+    fun `wg asks before it prints a key`() {
+        asks("wg showconf wg0", "wg show wg0 private-key", "wg show all dump", "wg show wg0 preshared-keys")
+        reads("wg", "wg show", "wg show wg0", "wg show wg0 latest-handshakes")
+        assertTrue(SnippetSafety.cost("wg showconf wg0")!!.contains("private key"))
+        assertNull(SnippetSafety.cost("wg set wg0 peer x remove"))
+    }
+
+    /** The shell would wait at its `>` prompt for the rest of the command. */
+    @Test
+    fun `a line ending on a pipe or a list operator asks`() {
+        asks("logread |", "ls /tmp &&", "ls /tmp ||", "logread | # the rest later")
+        reads("uptime &", "uptime;")
     }
 
     @Test

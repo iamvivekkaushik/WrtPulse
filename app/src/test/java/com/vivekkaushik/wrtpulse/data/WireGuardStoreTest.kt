@@ -12,6 +12,7 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.SessionPath
 import com.vivekkaushik.wrtpulse.ops.WgAction
+import com.vivekkaushik.wrtpulse.ops.WireGuard
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,6 +71,9 @@ private class WgRouter(override val target: SshTarget) : SshConnection {
 
     /** wg also runs wg9, which was brought up by hand: uci has no such interface. */
     var handMade = false
+
+    /** uci has wg0 with `option disabled '1'`. */
+    var disabled = false
 
     /** Holds the read until a test lets it go. */
     var gate: CompletableDeferred<Unit>? = null
@@ -161,6 +166,7 @@ private class WgRouter(override val target: SshTarget) : SshConnection {
             network.@wireguard_wg0[1].allowed_ips='10.8.0.4/32'
             """.trimIndent()
         )
+        if (disabled) append("\nnetwork.wg0.disabled='1'")
         if (unfiltered) append("\nnetwork.wg0.private_key='$PRIV'\nnetwork.@wireguard_wg0[0].preshared_key='$PSK'")
         append("\n${Commands.SECTION} dump\n")
         if (up && wgPresent) {
@@ -351,6 +357,45 @@ class WireGuardStoreTest {
     }
 
     @Test
+    fun `leaving the page mid-change doesn't cut the re-reads short or lose how it ended`() = runTest {
+        router.lag = 2
+        val s = store()
+        s.load()
+        // The page's own scope asks, and the user goes Back while netifd is still on it.
+        val page = launch { s.act("wg0", WgAction.STOP) }
+        runCurrent()
+        assertTrue(s.applying)
+        page.cancel()
+        advanceUntilIdle()
+        assertEquals(3, writes().count { it == Commands.wgSettle("wg0") })
+        assertEquals(WgOutcome.Tone.OK, s.outcome?.tone)
+        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", s.outcome?.message)
+        assertFalse(s.applying)
+        assertNull(s.acting)
+    }
+
+    @Test
+    fun `a Start that isn't done right after this app installed wireguard-tools says netifd may need a restart`() = runTest {
+        router.wgPresent = false
+        router.up = false
+        router.upFails = true
+        val s = store()
+        s.load()
+        assertEquals("Installed — wg is at /usr/bin/wg", s.install())
+        val o = s.act("wg0", WgAction.START)
+        assertEquals(WgOutcome.Tone.FAILED, o.tone)
+        assertTrue(
+            o.message,
+            o.message.endsWith(
+                "netifd reports SETUP_FAILED. wireguard-tools was installed while netifd was running, and netifd " +
+                    "loads protocol support when it starts: it may need /etc/init.d/network restart (every interface " +
+                    "drops for a moment) or a reboot first."
+            ),
+        )
+        // Without an install here, the same failure says nothing of netifd's handlers: see the test above.
+    }
+
+    @Test
     fun `an ifup that exits non-zero is a failure with what it said, and nothing is re-read`() = runTest {
         router.ifupExit = 1
         val s = store()
@@ -435,6 +480,20 @@ class WireGuardStoreTest {
         val o = s.act("wg9", WgAction.STOP)
         assertEquals("wg9 isn't in uci network, so netifd can't ifdown it.", o.message)
         assertEquals(listOf(Commands.WG_STATE), router.execs)
+    }
+
+    @Test
+    fun `an interface disabled in uci is shown, but netifd skips it, so nothing runs for it`() = runTest {
+        router.disabled = true
+        router.up = false
+        val s = store()
+        s.load()
+        val wg0 = s.state!!.interfaces.single()
+        assertTrue(wg0.disabled)
+        assertTrue(wg0.inUci)
+        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message)
+        assertEquals(listOf(Commands.WG_STATE), router.execs)
+        assertFalse(WireGuard.hubWarns(s.state!!))
     }
 
     @Test

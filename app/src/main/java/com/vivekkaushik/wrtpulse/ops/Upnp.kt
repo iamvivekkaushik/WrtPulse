@@ -6,6 +6,8 @@ package com.vivekkaushik.wrtpulse.ops
 // What this follows, from the openwrt-25.12 branch of openwrt/packages (miniupnpd 2.3.9):
 // - files/miniupnpd.init starts nothing unless `enabled` is on, and reads `enable_upnp`,
 //   `enable_natpmp` and `secure_mode`. Each of the four counts as on when uci doesn't have it.
+//   It starts one miniupnpd per section of type upnpd, but reads every option from the section
+//   named `config`.
 // - files/upnpd.config ships with `enabled 0`, both protocols and secure mode on, and
 //   `upnp_lease_file /var/run/miniupnpd.leases`.
 // - upnpredirect.c writes a mapping as `PROTO:eport:iaddr:iport:expiry:description`. The expiry is
@@ -40,6 +42,11 @@ data class UpnpConfig(
     val externalIp: String? = null,
     /** `use_stun`: miniupnpd asks a STUN server for its public address. */
     val useStun: String? = null,
+    /**
+     * uci has a section of type upnpd under another name. The init script starts miniupnpd for
+     * it, but reads every option from `config`, so without `config` it runs on its defaults.
+     */
+    val otherSection: Boolean = false,
 )
 
 /** The page's three switches, as they read. */
@@ -66,15 +73,30 @@ data class UpnpState(
     val leases: List<UpnpLease>,
     /** The WAN's IPv4 address, as miniupnpd's init finds the WAN; null when it has none. */
     val wanIp: String?,
+    /** What `uci changes upnpd` lists: lines uci holds but hasn't committed to flash. */
+    val uncommitted: List<String> = emptyList(),
+    /** The lease file's length in lines, read or not; null when there is no file to count. */
+    val leaseLines: Int? = null,
 ) {
     val installed: Boolean get() = binPath != null && initScript
+
+    /** The lease file is longer than the read takes ([Upnp.LEASE_LINES]), so [leases] stops short. */
+    val leasesCut: Boolean get() = (leaseLines ?: 0) > Upnp.LEASE_LINES
 }
 
-/** Why mappings on this router can't be reached from the internet. */
+/** Why mappings on this router can't be reached from the internet: miniupnpd's reserved list. */
 enum class WanReach(val label: String) {
     PRIVATE("private (RFC 1918)"),
     CGNAT("CGNAT (100.64.0.0/10)"),
+    RESERVED("in a reserved range, not public"),
 }
+
+/** The address miniupnpd would hand out isn't public, so no mapping can work. */
+data class UpnpWanNote(
+    /** It is uci's `external_ip`, which miniupnpd takes over the WAN's own address. */
+    val externalIp: Boolean,
+    val reach: WanReach,
+)
 
 object Upnp {
 
@@ -89,6 +111,9 @@ object Upnp {
      * provide it, so the bare name can resolve to the build for the other firewall.
      */
     fun packageFor(fw4: Boolean): String = if (fw4) PACKAGE_NFT else PACKAGE_IPT
+
+    /** Lines of the lease file the read takes, at most: a bound on what a device can make it carry. */
+    const val LEASE_LINES = 1000
 
     /** The uci options the switches write, in the order the batch writes them. */
     val OPTIONS = listOf("enabled", "enable_upnp", "enable_natpmp", "secure_mode")
@@ -109,10 +134,11 @@ object Upnp {
     /**
      * What the switches show for what uci holds. A protocol is on only while the service is on
      * too: the package's own config has both protocols on and `enabled '0'`, and that is off.
-     * Without a `upnpd.config` section at all, the init script has nothing to start.
+     * Without any upnpd section, the init script has nothing to start. With one under another
+     * name and no `config`, it starts miniupnpd with every option at its default.
      */
     fun switches(c: UpnpConfig): UpnpSwitches {
-        val on = c.present && bool(c.enabled)
+        val on = if (c.present) bool(c.enabled) else c.otherSection
         return UpnpSwitches(
             igd = on && bool(c.enableUpnp),
             natpmp = on && bool(c.enableNatpmp),
@@ -157,6 +183,17 @@ object Upnp {
     fun readBack(c: UpnpConfig, option: String): String =
         value(c, option)?.let { "$option='$it'" } ?: "$option unset"
 
+    /**
+     * miniupnpd's own list of addresses that aren't public (`reserved[]` in getifaddr.c, 2.3.9).
+     * Behind one it maps nothing, and given one as `ext_ip` it doesn't start.
+     */
+    private val RESERVED = listOf(
+        "0.0.0.0" to 8, "10.0.0.0" to 8, "100.64.0.0" to 10, "127.0.0.0" to 8, "169.254.0.0" to 16,
+        "172.16.0.0" to 12, "192.0.0.0" to 24, "192.0.2.0" to 24, "192.31.196.0" to 24, "192.52.193.0" to 24,
+        "192.88.99.0" to 24, "192.168.0.0" to 16, "192.175.48.0" to 24, "198.18.0.0" to 15,
+        "198.51.100.0" to 24, "203.0.113.0" to 24, "224.0.0.0" to 4, "240.0.0.0" to 4,
+    )
+
     /** Whether [ip] is an address mappings behind it can't be reached at from the internet. */
     fun wanReach(ip: String?): WanReach? {
         val v = ip?.let { IpMath.parse(it) } ?: return null
@@ -164,17 +201,25 @@ object Upnp {
         return when {
             within("10.0.0.0", 8) || within("172.16.0.0", 12) || within("192.168.0.0", 16) -> WanReach.PRIVATE
             within("100.64.0.0", 10) -> WanReach.CGNAT
+            RESERVED.any { (network, prefix) -> within(network, prefix) } -> WanReach.RESERVED
             else -> null
         }
     }
 
     /**
-     * The WAN note: the WAN address is private or CGNAT, and neither `external_ip` nor STUN tells
-     * miniupnpd of a public one. miniupnpd itself refuses to map from such an address then.
+     * The WAN note: the address miniupnpd would hand out isn't public. With `external_ip` set it
+     * takes that one, and doesn't start on a reserved one. Otherwise it reads the WAN's own, and
+     * maps nothing behind a reserved one. STUN finds the public address itself: then no note.
      */
-    fun wanNote(s: UpnpState): WanReach? =
-        if (!s.config.externalIp.isNullOrBlank() || bool(s.config.useStun, default = false)) null
-        else wanReach(s.wanIp)
+    fun wanNote(s: UpnpState): UpnpWanNote? {
+        if (bool(s.config.useStun, default = false)) return null
+        val ext = s.config.externalIp?.takeIf { it.isNotBlank() }
+        return if (ext != null) {
+            wanReach(ext)?.let { UpnpWanNote(externalIp = true, reach = it) }
+        } else {
+            wanReach(s.wanIp)?.let { UpnpWanNote(externalIp = false, reach = it) }
+        }
+    }
 
     private val PROTO = Regex("^[A-Z]{1,8}$")
 
@@ -186,6 +231,24 @@ object Upnp {
     fun removable(lease: UpnpLease): Boolean =
         PROTO.matches(lease.proto) && lease.extPort in 0..65535 && lease.intPort in 0..65535 &&
             IpMath.valid(lease.intAddr)
+
+    /** Characters a description shows as U+FFFD: they would hide, turn or break the text. */
+    private val UNSHOWN: Set<Char> = buildSet {
+        addAll('\u202A'..'\u202E') // bidi embeddings and overrides
+        addAll('\u2066'..'\u2069') // bidi isolates
+        addAll(listOf('\u200E', '\u200F', '\u061C')) // bidi marks
+        addAll(listOf('\u2028', '\u2029')) // line and paragraph separators
+    }
+
+    /**
+     * Text a LAN device chose, as the page shows it. The router has dropped carriage returns, but
+     * tabs, other control characters and the bidi overrides would reach the screen: U+202E turns
+     * the text around, so it could read as something else beside the device's name. Each one
+     * shows as a visible U+FFFD instead.
+     */
+    fun printable(text: String): String = buildString(text.length) {
+        text.forEach { append(if (it.isISOControl() || it in UNSHOWN) '\uFFFD' else it) }
+    }
 
     /** "52 min left", "no expiry", on the router's clock. */
     fun expiryLabel(lease: UpnpLease, routerNow: Long): String {
@@ -202,12 +265,20 @@ object Upnp {
         else -> "${seconds / 86_400} d ${seconds % 86_400 / 3_600} h"
     }
 
-    /** The hub row's line: "IGD + NAT-PMP on · 3 open", "off", or that it isn't installed. */
+    /**
+     * The hub row's line: "IGD + NAT-PMP on · 3 open", "off", or that it isn't installed. The
+     * count reads "1000+" when the lease file is longer than the read takes.
+     */
     fun hubSummary(s: UpnpState): String {
         if (!s.installed) return "miniupnpd not installed"
         val sw = switches(s.config)
         if (!sw.service) return "off"
         val on = listOfNotNull("IGD".takeIf { sw.igd }, "NAT-PMP".takeIf { sw.natpmp }).joinToString(" + ")
-        return "$on on · " + if (s.running) "${s.leases.size} open" else "not running"
+        return "$on on · " + when {
+            !s.running -> "not running"
+            // No lease file: there is no list to count.
+            s.config.leaseFile == null -> "running"
+            else -> "${s.leases.size}${if (s.leasesCut) "+" else ""} open"
+        }
     }
 }
