@@ -24,10 +24,11 @@ import java.util.Base64
  * A router as far as SSH keys go: dropbear's authorized_keys, the key types its build takes,
  * its login policy, and whether root's password is blank.
  *
- * Logins are judged as dropbear judges them. A key gets in when its public half is a line of
- * the file and its type is one the build takes. A password gets in when it is root's. And with
- * root's password blank and passwords allowed, OpenWrt's dropbear lets anyone in through the
- * `none` method, whatever they carry. Every command line, stdin payload and login is recorded.
+ * Logins are judged as dropbear judges them. A key gets in when a line of the file reads as it
+ * the way dropbear reads one ([dropbearReads]) and its type is one the build takes. A password
+ * gets in when it is root's. And with root's password blank and passwords allowed, OpenWrt's
+ * dropbear lets anyone in through the `none` method, whatever they carry. Every command line,
+ * stdin payload and login is recorded.
  */
 internal class FakeKeyRouter(
     vararg lines: String,
@@ -68,7 +69,7 @@ internal class FakeKeyRouter(
 
     val text: String get() = file.joinToString("\n")
 
-    /** The blobs of the plain key lines, as dropbear would match them. */
+    /** The blobs of the plain key lines, as the keys list shows them. */
     fun blobs(): List<String> = Parsers.authorizedKeys(text).map { it.blob }
 
     /** Every command but the read and the proof: each one could change the file. */
@@ -91,10 +92,16 @@ internal class FakeKeyRouter(
             command == Commands.KEY_PROOF -> ExecResult("", "", 0)
             shell != null -> write(shell!!, command)
             command.startsWith("mkdir -p /etc/dropbear") -> {
-                val blob = Regex("awk -v b='([^']+)'").find(command)!!.groupValues[1]
+                val (type, blob) = Regex("awk -v t='([^']+)' -v b='([^']+)'").find(command)!!.destructured
                 val line = Regex("echo '([^']+)' >>").find(command)!!.groupValues[1]
-                // As the add's awk decides: the blob as a whole field of a line that isn't a `#` comment.
-                val there = file.any { l -> l.trim().let { t -> !t.startsWith("#") && t.split(Regex("\\s+")).any { it == blob } } }
+                // As the add's awk decides: the blob as a whole field of a line that isn't a `#`
+                // comment, nor the key's type-then-blob line out of dropbear's shape.
+                val there = file.any { l ->
+                    val f = l.trim().split(Regex("\\s+"))
+                    val outOfShape = f.getOrNull(0) == type && f.getOrNull(1) == blob &&
+                        l != "$type $blob" && !l.startsWith("$type $blob ")
+                    !f[0].startsWith("#") && !outOfShape && blob in f
+                }
                 if (!addIsNoOp && !there) file += line
                 ExecResult("", "", 0)
             }
@@ -132,12 +139,23 @@ internal class FakeKeyRouter(
             val kp = KeyPair.load(JSch(), auth.pem.copyOf(), null)
             val type = kp.keyTypeString
             val blob = Base64.getEncoder().encodeToString(kp.publicKeyBlob)
-            !refuseKeys && blob in blobs() && KeyImport.dropbearTypes(help)?.takes(type) != false
+            !refuseKeys && file.any { dropbearReads(it, type) == blob } && KeyImport.dropbearTypes(help)?.takes(type) != false
         }
         else -> false
     }
 
     companion object {
+        /**
+         * The blob dropbear compares on [line] for a login with a [type] key, or null when it can't
+         * match there with no options (checkpubkey_line in svr-authpubkey.c). The type has to be the
+         * line's first byte: with anything else there it skips spaces and tabs, takes a `#` line for
+         * a comment, else reads the first word as options and wants the type right after them.
+         * Then exactly one space, and the base64 runs to the next space. This fake lets no key in
+         * from a line with options: every test refuses those before a login.
+         */
+        fun dropbearReads(line: String, type: String): String? =
+            if (line.startsWith("$type ")) line.substring(type.length + 1).substringBefore(' ') else null
+
         /** The public blob a login presented, for asserting which key signed in. */
         fun blobOf(auth: SshAuth): String? = (auth as? SshAuth.PrivateKey)?.let {
             Base64.getEncoder().encodeToString(KeyPair.load(JSch(), it.pem.copyOf(), null).publicKeyBlob)

@@ -243,9 +243,9 @@ object KeyImport {
 
     /** What the router said, read fresh before anything is decided. */
     data class RouterKeys(
-        /** authorized_keys' plain lines, as the keys screen lists them. */
+        /** authorized_keys' plain lines, as the keys screen lists them: indented ones too, which dropbear skips. */
         val keys: List<AuthorizedKey>,
-        /** The file as it is, for keys behind options the list does not show. */
+        /** The file as it is, for what dropbear makes of it: see [plainLine]. */
         val file: String,
         /** Whether any of dropbear's instances lets root in with a password: [passwordsAccepted]. */
         val passwordsAccepted: Boolean,
@@ -255,18 +255,47 @@ object KeyImport {
         val rootBlank: Boolean?,
     ) {
         /**
-         * Whether [blob] is a whole field of a line dropbear reads: any but a `#` comment, which
-         * it skips as the keys list does. Lines with options in front count.
+         * The key's plain line as dropbear reads one (checkpubkey_line in svr-authpubkey.c): its
+         * type at the line's first byte, one space, then its blob up to a space or the line's end.
+         * Null when there is none. A copy indented, or with a tab or a second space after the
+         * type, is no such line: dropbear reads a type that isn't at the first byte as options and
+         * finds no type after them, and after the type it wants one space, then the blob.
          */
-        fun mentions(blob: String): Boolean = file.lineSequence().any { blob in fields(it) }
+        fun plainLine(key: AuthorizedKey): AuthorizedKey? =
+            file.lineSequence().firstOrNull { plain(it, key) }
+                ?.let { AuthorizedKey(key.type, key.blob, Commands.cleanComment(it.substring(lead(key).length))) }
 
         /**
-         * Whether [blob] is on a line dropbear reads that isn't a plain line for it: options in
+         * Whether dropbear may read the key on some line: its blob as a whole field of any line but
+         * a `#` comment or the key's plain line out of that shape, which dropbear both skip. Lines
+         * with options in front count, indented or not.
+         */
+        fun mentions(key: AuthorizedKey): Boolean = file.lineSequence().any { reads(it, key) }
+
+        /**
+         * Whether the key is on a line dropbear may read that isn't its plain line: options in
          * front, most likely. dropbear takes the first line that matches and applies its options,
          * so a plain line for the key elsewhere in the file doesn't make it safe.
          */
-        fun behindOptions(blob: String): Boolean =
-            file.lineSequence().any { line -> blob in fields(line) && Commands.parsePublicKey(line)?.second != blob }
+        fun behindOptions(key: AuthorizedKey): Boolean = file.lineSequence().any { reads(it, key) && !plain(it, key) }
+
+        private fun lead(key: AuthorizedKey) = "${key.type} ${key.blob}"
+
+        private fun plain(line: String, key: AuthorizedKey): Boolean {
+            val lead = lead(key)
+            return line.startsWith(lead) && (line.length == lead.length || line[lead.length] == ' ')
+        }
+
+        /**
+         * Any line with the blob as a whole field counts, the safe way round, but two that dropbear
+         * never matches: a `#` comment, and the key's own type-then-blob line out of [plain]'s
+         * shape. Anything else could be a line it reads with options in front.
+         */
+        private fun reads(line: String, key: AuthorizedKey): Boolean {
+            val f = fields(line)
+            if (key.blob !in f) return false
+            return plain(line, key) || !(f[0] == key.type && f.getOrNull(1) == key.blob)
+        }
 
         /** A line's fields; none for a blank line or a `#` comment. */
         private fun fields(line: String): List<String> {
@@ -307,7 +336,7 @@ object KeyImport {
         val key: AuthorizedKey,
         /** Why it can't go ahead; nothing is written when this is set. */
         val blocked: String?,
-        /** Its plain line in authorized_keys, when it is already there. */
+        /** Its plain line in authorized_keys, as dropbear reads one, when it is already there. */
         val onRouter: AuthorizedKey?,
         /** The command that adds it first, when it is not on the router yet. */
         val add: String?,
@@ -323,7 +352,8 @@ object KeyImport {
     }
 
     fun plan(key: AuthorizedKey, router: RouterKeys, current: AppKey?): Plan {
-        val onRouter = router.keys.firstOrNull { it.blob == key.blob }
+        // Only a line dropbear reads: an indented copy, say, lets nobody in, so the key is added.
+        val onRouter = router.plainLine(key)
         val add = if (onRouter == null) Commands.authorizeKey(key.type, key.blob, key.comment) else null
         val currentRow = current?.let { c -> router.keys.firstOrNull { it.blob == c.blob } }
         val blocked = when {
@@ -338,7 +368,7 @@ object KeyImport {
                     "login can't prove this key. Set root's password first (System › Root password)."
             // dropbear uses the first line that matches, options and all, so a plain line for
             // the key elsewhere in the file doesn't help.
-            router.behindOptions(key.blob) ->
+            router.behindOptions(key) ->
                 "This key is on the router with options in front of it (like from= or command=). " +
                     "Those may stop the commands WrtPulse runs, so it won't sign in with it or add a second line."
             onRouter == null && add == null -> "WrtPulse can't write this key's line safely."

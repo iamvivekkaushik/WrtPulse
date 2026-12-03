@@ -190,6 +190,49 @@ internal object KeyFixtures {
         append("-C\t\tSpecify the key comment (email).\n")
     }
 
+    // ── authorized_keys lines, as dropbear's svr-authpubkey.c reads them for one key ──
+
+    /** What dropbear makes of one line of authorized_keys, for a login with one key. */
+    enum class Reads {
+        /** That key, with no options: its type at the line's first byte, one space, then the blob up to the next space. */
+        PLAIN,
+
+        /** That key, with the options in front of it: whitespace skipped, one word of options, then the type. */
+        OPTIONS,
+
+        /** Never that key: a `#` line, a plain line out of that shape, or another blob. */
+        NOT,
+    }
+
+    /**
+     * Lines that carry [blob] in some shape, each with what dropbear makes of it for a [type] key.
+     * The plan, the add's own check in a real sh and the fake router are held to this one table.
+     */
+    fun lineShapes(type: String, blob: String): List<Pair<String, Reads>> = listOf(
+        "$type $blob laptop" to Reads.PLAIN,
+        "$type $blob" to Reads.PLAIN,
+        "$type $blob " to Reads.PLAIN,
+        // The blob ends at the first space after it; the rest is its label.
+        "$type $blob  two spaces before the label" to Reads.PLAIN,
+        "command=\"/bin/true\" $type $blob" to Reads.OPTIONS,
+        // Whitespace in front of options is skipped, and a tab may end them.
+        "\tcommand=\"/bin/true\" $type $blob" to Reads.OPTIONS,
+        "  from=\"10.0.0.0/8\",no-pty $type $blob laptop" to Reads.OPTIONS,
+        "from=\"10.0.0.0/8\"\t$type $blob" to Reads.OPTIONS,
+        // Not at the first byte, the type is read as options, and no type follows them.
+        "\t$type $blob laptop" to Reads.NOT,
+        "  $type $blob laptop" to Reads.NOT,
+        // After the type, one space and nothing else.
+        "$type\t$blob laptop" to Reads.NOT,
+        "$type  $blob laptop" to Reads.NOT,
+        // The blob runs to the next space, so a tab takes the label into it.
+        "$type $blob\tlaptop" to Reads.NOT,
+        "#$type $blob laptop" to Reads.NOT,
+        "  # $type $blob" to Reads.NOT,
+        "\t#command=\"/bin/true\" $type $blob" to Reads.NOT,
+        "$type ${blob}xyz other" to Reads.NOT,
+    )
+
     // ── Internals ──────────────────────────────────────────────────────────────
 
     private fun armor(label: String, der: ByteArray): ByteArray =

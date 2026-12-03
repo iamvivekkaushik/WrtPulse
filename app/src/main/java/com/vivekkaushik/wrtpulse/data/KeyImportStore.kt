@@ -310,10 +310,10 @@ class KeyImportStore(
             mark(addAt, ImportStep.State.Running)
             val ran = execOrNull(plan.add)
             val after = readRouter()
-            if (after == null || after.keys.none { it.blob == key.blob }) {
+            if (after == null || after.plainLine(key) == null) {
                 mark(addAt, ImportStep.State.Failed, ran?.let { said(it) } ?: "the router didn't answer")
                 // Clean up only what may have landed: unread, or there in some other shape.
-                val back = if (after == null || after.mentions(key.blob)) takeBack(key) else null
+                val back = if (after == null || after.mentions(key)) takeBack(key) else null
                 return finish(ImportOutcome.Failed("The key didn't land in authorized_keys, so nothing switched." + backNote(back)))
             }
             router = after
@@ -359,7 +359,7 @@ class KeyImportStore(
             val after = readRouter()
             removalFailed = when {
                 after == null -> "couldn't re-read authorized_keys"
-                after.mentions(old.blob) -> ran?.let { said(it) } ?: "it is still in the file"
+                after.mentions(old) -> ran?.let { said(it) } ?: "it is still in the file"
                 else -> null
             }
             after?.let { router = it }
@@ -400,15 +400,15 @@ class KeyImportStore(
     private suspend fun takeOff(done: ImportOutcome.Switched, old: AuthorizedKey): String {
         val before = readRouter() ?: return "Failed: couldn't read authorized_keys."
         router = before
-        // The way in has to stay: the key the app signs in with now must be in the file.
-        if (before.keys.none { it.blob == done.key.blob }) {
+        // The way in has to stay: the key the app signs in with now must be on a line dropbear reads.
+        if (before.plainLine(done.key) == null) {
             return "Failed: the key WrtPulse signs in with isn't in authorized_keys, so ${nameOf(old)} stays."
         }
         if (currentKeyOrNull()?.blob == old.blob) return "Failed: WrtPulse still signs in with ${nameOf(old)}."
         val ran = execOrNull(Commands.removeKey(old.blob))
         val after = readRouter() ?: return "Failed: couldn't re-read authorized_keys."
         router = after
-        if (after.mentions(old.blob)) return "Failed: ${ran?.let { said(it) } ?: "it is still in the file"}."
+        if (after.mentions(old)) return "Failed: ${ran?.let { said(it) } ?: "it is still in the file"}."
         outcome = done.copy(kept = null, removed = old)
         return "Took ${nameOf(old)} off the router"
     }
@@ -463,7 +463,7 @@ class KeyImportStore(
         mark(at, ImportStep.State.Running)
         execOrNull(command)
         val after = readRouter()
-        val gone = after != null && !after.mentions(key.blob)
+        val gone = after != null && !after.mentions(key)
         after?.let { router = it }
         mark(at, if (gone) ImportStep.State.Done else ImportStep.State.Failed, if (gone) "re-read: it is gone" else "it may still be in the file")
         return gone
