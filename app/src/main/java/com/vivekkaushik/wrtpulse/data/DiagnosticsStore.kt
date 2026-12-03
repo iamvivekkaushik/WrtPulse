@@ -156,18 +156,13 @@ class DiagnosticsStore(
     }
 
     /**
-     * Starts a run against [target]. Returns false, with [error] saying why, when the target is
-     * not a hostname or an address — nothing reaches the router in that case.
+     * Starts a run against [target]. Returns false when the target is not a hostname or an
+     * address: nothing reaches the router then, and [error] keeps the last run's reason.
+     * [DiagTarget.check] says what is wrong with the target; the screen shows it under the field.
      */
     fun start(): Boolean {
         if (running) return false
-        val check = when (val c = DiagTarget.check(target)) {
-            is TargetCheck.Ok -> c
-            is TargetCheck.Bad -> {
-                error = c.reason
-                return false
-            }
-        }
+        val check = DiagTarget.check(target) as? TargetCheck.Ok ?: return false
         val t = tool
         val cmd = Commands.diagCommand(t, check.target, device)
         val id = ++runId
@@ -214,6 +209,9 @@ class DiagnosticsStore(
                         error = failure ?: cutOff(t)
                         phase = if (error != null) DiagPhase.FAILED else DiagPhase.DONE
                         endedAt = now()
+                    } else if (failure != null) {
+                        // A Stop is under way and settles how the run ends; this is for it to read.
+                        error = failure
                     }
                 }
             }
@@ -236,6 +234,8 @@ class DiagnosticsStore(
     fun stop() {
         if (phase != DiagPhase.RUNNING) return
         phase = DiagPhase.STOPPING
+        // The run's time ends here; ending it on the router takes another second or more.
+        endedAt = now()
         val id = runId
         val t = runTool ?: return
         val pidLine = announced
@@ -243,33 +243,42 @@ class DiagnosticsStore(
         scope.launch {
             // Stop can come before the PID line has; it is the first thing the run prints.
             val p = withTimeoutOrNull(PID_WAIT_MS) { pidLine.await() }
-            var check = StopCheck.UNCONFIRMED
-            if (p != null) {
-                val cmd = Commands.diagStop(p, t)
-                if (runId == id) stopCommand = cmd
-                val out = try {
-                    session.exec(cmd, timeoutMs = 15_000).stdout
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-                check = when (out?.lineSequence()?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }) {
-                    "gone" -> StopCheck.GONE
-                    "running" -> StopCheck.STILL_RUNNING
-                    else -> StopCheck.UNCONFIRMED
-                }
-            }
+            var check = if (p != null) endOnRouter(p, t, id) else StopCheck.UNCONFIRMED
             // With the process gone the stream ends by itself, after the summary ping prints on
             // SIGINT. This is for one that has not noticed.
             withTimeoutOrNull(DRAIN_MS) { reading?.join() }
             reading?.cancel()
-            if (runId == id) {
-                watchdog?.cancel()
+            if (runId != id) return@launch
+            // On a slow link the PID line can come after that wait. Nothing more is read now, so
+            // a run that announced itself meanwhile is the last that can: it is ended all the same.
+            val late = pid
+            if (p == null && late != null) check = endOnRouter(late, t, id)
+            watchdog?.cancel()
+            if (pid == null && error != null) {
+                // The stream failed before the run started on the router: why is the answer.
+                phase = DiagPhase.FAILED
+            } else {
                 stopCheck = check
                 phase = DiagPhase.STOPPED
-                endedAt = now()
             }
+        }
+    }
+
+    /** Sends [Commands.diagStop] for [p], and reads what the router found afterwards. */
+    private suspend fun endOnRouter(p: Int, t: DiagTool, id: Int): StopCheck {
+        val cmd = Commands.diagStop(p, t)
+        if (runId == id) stopCommand = cmd
+        val out = try {
+            session.exec(cmd, timeoutMs = 15_000).stdout
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        return when (out?.lineSequence()?.map { it.trim() }?.lastOrNull { it.isNotEmpty() }) {
+            "gone" -> StopCheck.GONE
+            "running" -> StopCheck.STILL_RUNNING
+            else -> StopCheck.UNCONFIRMED
         }
     }
 
@@ -303,7 +312,10 @@ class DiagnosticsStore(
     companion object {
         val BASE_TOOLS = listOf(DiagTool.PING, DiagTool.TRACEROUTE, DiagTool.NSLOOKUP)
 
-        /** How long a Stop waits for a PID line that has not arrived yet. */
+        /**
+         * How long a Stop waits for a PID line that has not arrived yet, before it moves on to
+         * the drain. One that is read by the end of the drain is still signalled.
+         */
         const val PID_WAIT_MS = 5_000L
 
         /** How long a Stop waits for the stream to end on its own once the process is gone. */

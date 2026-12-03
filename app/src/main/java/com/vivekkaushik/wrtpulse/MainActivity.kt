@@ -537,11 +537,12 @@ private fun WrtPulseApp() {
                     onDelete = { e ->
                         // Local only: the row, its sealed credential and its pinned host key
                         // go; the router is never touched. RouterList spells that out before
-                        // confirming.
+                        // confirming. Its recent Diagnostics targets go with it.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                         }
+                        prefs.edit().remove(RecentTargets.key(e.sshTarget.pinScope)).apply()
                     },
                 )
                 Dest.HostKey -> {

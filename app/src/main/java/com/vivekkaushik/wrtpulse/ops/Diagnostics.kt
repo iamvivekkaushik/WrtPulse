@@ -82,8 +82,11 @@ object DiagTarget {
         if (name.length > MAX_LENGTH) return TargetCheck.Bad("Too long: a hostname is at most $MAX_LENGTH characters.")
         val labels = name.split('.')
         // No top-level domain is all digits, so a name ending in one is an address — and must be
-        // a whole one. inet_aton would read "10.1" as 10.0.0.1 and "010.1.1.1" as 8.1.1.1.
-        if (labels.last().isNotEmpty() && labels.last().all { it in '0'..'9' }) {
+        // a whole one. inet_aton would read "10.1" as 10.0.0.1 and "010.1.1.1" as 8.1.1.1. It
+        // reads every part in base 0, so a last part in hex is a number to it as well:
+        // "0x7f000001" is 127.0.0.1, and "1.0x1" is 1.0.0.1.
+        val last = labels.last()
+        if (last.isNotEmpty() && (last.all { it in '0'..'9' } || HEX.matches(last))) {
             return if (IpMath.valid(name)) TargetCheck.Ok(name, TargetKind.IPV4)
             else TargetCheck.Bad("Not a valid IPv4 address.")
         }
@@ -134,6 +137,9 @@ object DiagTarget {
     fun validDevice(name: String): Boolean = DEVICE.matches(name)
 
     private val DEVICE = Regex("^[A-Za-z0-9][A-Za-z0-9_.@-]{0,14}$")
+
+    /** A number as inet_aton reads one in hex. */
+    private val HEX = Regex("^0[xX][0-9a-fA-F]+$")
 
     private fun Char.isAsciiLetterOrDigit() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 }

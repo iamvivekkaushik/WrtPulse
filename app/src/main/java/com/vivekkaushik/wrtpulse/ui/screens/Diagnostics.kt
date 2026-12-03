@@ -271,7 +271,11 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
                 text = {
                     Column {
                         Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.Accent else Wrt.TextPrimary))
-                        Text("no -I · the routing table picks", style = mono(10f, 500, Wrt.TextDim))
+                        // Each tool's own letter: busybox traceroute takes -i, and -I there means ICMP.
+                        Text(
+                            store.tool.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
+                            style = mono(10f, 500, Wrt.TextDim),
+                        )
                     }
                 },
                 onClick = { open = false; store.device = null },
@@ -424,12 +428,20 @@ private fun stopNote(store: DiagnosticsStore, phase: DiagPhase): Pair<String, Co
     if (phase != DiagPhase.STOPPED) return null
     val pid = store.pid
     val why = if (store.timedOut) "Stopped by the app after ${(store.runTool?.watchdogMs ?: 0) / 1000} s. " else ""
+    val bound = ownEnd(store.runTool)
     return when (store.stopCheck) {
         StopCheck.GONE -> "${why}Ended on the router: pid $pid is gone." to Wrt.TextDim
-        StopCheck.STILL_RUNNING ->
-            "${why}pid $pid is still running on the router; it ends by itself at its count or hop limit." to Wrt.Amber
-        else -> "${why}Couldn't confirm the router ended it; it ends by itself at its count or hop limit." to Wrt.Amber
+        StopCheck.STILL_RUNNING -> "${why}pid $pid is still running on the router; $bound." to Wrt.Amber
+        else -> "${why}Couldn't confirm the router ended it; $bound." to Wrt.Amber
     }
+}
+
+/** How a run left going on the router ends without the app: each tool by its own bound. */
+private fun ownEnd(tool: DiagTool?): String = when (tool) {
+    DiagTool.PING, DiagTool.PING6 -> "it ends by itself at its count"
+    DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> "it ends by itself at its hop limit"
+    DiagTool.NSLOOKUP -> "it ends by itself when its query times out"
+    null -> "it ends by itself at its own limit"
 }
 
 @Composable

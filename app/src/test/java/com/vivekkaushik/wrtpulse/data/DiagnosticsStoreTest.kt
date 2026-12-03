@@ -112,7 +112,8 @@ class DiagnosticsStoreTest {
             s.target = bad
             assertNull(s.preview)
             assertFalse(s.start())
-            assertTrue(s.error != null)
+            // Nothing ran, so nothing failed: why the target is refused is the gate's to say.
+            assertNull(s.error)
             assertEquals(DiagPhase.IDLE, s.phase)
         }
         runCurrent()
@@ -207,6 +208,40 @@ class DiagnosticsStoreTest {
         assertEquals(DiagPhase.STOPPED, s.phase)
     }
 
+    /** On a slow link the run can announce itself after Stop has stopped waiting for it. */
+    @Test
+    fun `a PID that comes after the wait is still signalled`() = runTest {
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        s.stop()
+        advanceTimeBy(DiagnosticsStore.PID_WAIT_MS + 1_000)
+        assertTrue(router.execs.isEmpty())
+        router.lines.send("___wrt___ pid 4242")
+        advanceUntilIdle()
+        assertEquals(listOf(Commands.diagStop(4242, DiagTool.PING)), router.execs)
+        assertEquals(Commands.diagStop(4242, DiagTool.PING), s.stopCommand)
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.GONE, s.stopCheck)
+    }
+
+    /** Ending it on the router takes its own time: the signals' waits, then the drain. */
+    @Test
+    fun `a stopped run's time ends when Stop is pressed`() = runTest {
+        router.afterStop = "running"
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        advanceTimeBy(3_400)
+        s.stop()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(3_400L, s.endedAt!! - s.startedAt)
+    }
+
     /** Leaving the screen calls stop on a store that outlives it; the kill runs in the app's scope. */
     @Test
     fun `stopping from a scope that outlives the screen still reaches the router`() = runTest {
@@ -285,6 +320,36 @@ class DiagnosticsStoreTest {
         // A new run can follow.
         router.streamFails = false
         assertTrue(s.start())
+    }
+
+    /** Run, then Stop (or leaving the screen) before the stream has failed to open. */
+    @Test
+    fun `a run that cannot start says why, even under a Stop`() = runTest {
+        router.streamFails = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        s.stop()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost", s.error)
+        assertNull(s.stopCheck)
+        assertTrue(router.execs.isEmpty())
+    }
+
+    /** The keyboard's Go still calls start with Run greyed out. */
+    @Test
+    fun `a refused start leaves a failed run's reason alone`() = runTest {
+        router.streamFails = true
+        val s = store()
+        s.target = "1.1.1.1"
+        s.start()
+        advanceUntilIdle()
+        assertEquals("Connection lost", s.error)
+        s.target = "a b"
+        assertFalse(s.start())
+        assertEquals(DiagPhase.FAILED, s.phase)
+        assertEquals("Connection lost", s.error)
     }
 
     /** The stream ends quietly when the link drops, just as it does when the tool exits. */
