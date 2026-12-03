@@ -97,6 +97,12 @@ data class SqmState(
     val uplinks: List<Upstream> = emptyList(),
     /** Every interface netifd has: a device's uci name, and the wan zone's devices. */
     val links: List<WanLink> = emptyList(),
+    /**
+     * An interface's device by the device netifd built it on, where the two differ: `pppoe-wan`
+     * → `eth1` on PPPoE (its dump's `l3_device` and `device`). What leaves by the first goes out
+     * through the second's queue too.
+     */
+    val under: Map<String, Set<String>> = emptyMap(),
     /** The networks in the firewall's `wan` zone. */
     val wanZone: Set<String> = emptySet(),
     /**
@@ -365,11 +371,25 @@ object Sqm {
     // ---- the speed test ----
 
     /**
-     * A queue shapes what the router sends out of its default route, which is the way the speed
-     * test goes: run.sh keeps a state file for the default-route device. A queue on another
-     * uplink never sees the test.
+     * The devices netifd shows the speed test going out by: the default route's own, and the one
+     * netifd built it on (`eth1` under `pppoe-wan`). Empty with no default route.
      */
-    fun shapesDefaultRoute(s: SqmState): Boolean = defaultDevice(s)?.let { it in s.running } == true
+    fun testPath(s: SqmState): Set<String> {
+        val d = defaultDevice(s) ?: return emptySet()
+        return setOf(d) + s.under[d].orEmpty()
+    }
+
+    /**
+     * A queue runs that may have shaped the speed test, which goes out by the default route: one
+     * on a device of [testPath], or on a device netifd puts no interface on, such as a VLAN's
+     * parent, which the test's packets may cross on their way out too. Only a queue on another
+     * interface's device, a backup uplink's or the LAN's, is left out.
+     */
+    fun shapesTest(s: SqmState): Boolean {
+        val path = testPath(s)
+        val placed = s.links.map { it.device }.toSet() + s.under.values.flatten()
+        return s.running.any { it in path || it !in placed }
+    }
 
     /**
      * [SUGGEST_SHARE] of a measured rate, in kbit/s: to the nearest 100, or 10 below 1 Mbit/s, so

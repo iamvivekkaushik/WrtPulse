@@ -65,16 +65,18 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
     if (store == null) return
     val kind = store.kind
     // Read the router each time the sheet opens, not only the first time: the network can
-    // have changed in Network › Wireless since. Share waits until this opening's read is back
-    // without an error, so its code never comes from an earlier read. A Wireless apply
-    // reloads Wi-Fi, and a read that fails right after it leaves the old key in the store.
-    var readNow by remember(store) { mutableStateOf(false) }
+    // have changed in Network › Wireless since. Share waits for a read made in this opening
+    // to come back without an error, so its code never comes from an earlier read. A Wireless
+    // apply reloads Wi-Fi, and a read that fails right after it leaves the old key in the
+    // store. If the opening's read fails, a later good one, such as the switch's, still counts.
+    var since by remember(store) { mutableStateOf<Int?>(null) }
     LaunchedEffect(store) {
         // A read from before this opening may still be finishing; ours comes after it.
         snapshotFlow { store.loading }.first { !it }
+        since = store.reads
         store.load()
-        readNow = store.error == null
     }
+    val readNow = since.let { it != null && store.reads > it }
     // Share swaps this sheet for the QR one, as design 12 draws it over the Dashboard. Back
     // steps out of it to the network again; Done closes the sheet altogether.
     var sharing by remember(store) { mutableStateOf(false) }
@@ -206,7 +208,10 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
 
     Spacer(Modifier.height(14.dp))
-    val ready = ssid.isNotBlank() && selected.isNotEmpty() && (open || key.length in 8..63) && !store.applying
+    // Held while the sheet's read is under way, as the switch and Remove are: that read may
+    // find a network to manage, and while it runs the batch's own read returns without reading.
+    val ready = ssid.isNotBlank() && selected.isNotEmpty() && (open || key.length in 8..63) &&
+        !store.applying && !store.loading
     val label = when {
         store.applying -> "Creating…"
         selected.isEmpty() -> "Pick a band"
@@ -316,7 +321,7 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
         if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
     }
 
-    // Null until this opening's read is back (see GuestSheet): nothing to share from before it.
+    // Null until a read made in this opening is back (see GuestSheet): nothing to share from before it.
     if (onShare != null) {
         when (val plan = store.share()?.plan) {
             is WifiQrPlan.Code -> {

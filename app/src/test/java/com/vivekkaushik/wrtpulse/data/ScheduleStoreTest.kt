@@ -15,9 +15,13 @@ import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -62,10 +66,17 @@ private fun firewallWith(
  * would restore, commits and reloads. Reloading is fw4 rendering every enabled schedule rule
  * into the live ruleset the way nft prints it back — with hours in nft's form and day sets in
  * its order — unless told to skip a rule, or to drop its day match. Every command is recorded.
+ *
+ * Each Apply copies the file and arms the watcher. Given a clock ([now], the test's virtual time),
+ * the watcher wakes [FirewallStore.ROLLBACK_SECONDS] after it was armed, on the next command the
+ * router gets: unless something claimed `confirm` first, it claims it and puts the copy back.
+ * Without a clock it fires only when told ([watcherFires]).
  */
 private class FirewallRouter(override val target: SshTarget, sections: List<FakeUci.Section>) : SshConnection {
     val execs = mutableListOf<String>()
     var uci = FakeUci("firewall", sections)
+
+    /** The copy the last Apply kept, which the watcher and the rollback put back. */
     private var before: FakeUci? = null
     var live: String = ""
     var clock = "2026-12-07T20:41:00"
@@ -77,6 +88,18 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
     /** Runs first on each command (once it is recorded): it may hold it, throw, or answer for the router. */
     var intercept: (suspend (String) -> ExecResult?)? = null
 
+    /** The clock the watcher sleeps on, in ms; null leaves it asleep until [watcherFires]. */
+    var now: (() -> Long)? = null
+
+    /** Commands the router runs whose answer never reaches the phone: the link drops just after. */
+    var lostAnswers = setOf<String>()
+
+    /** When the last Apply armed the watcher; null once `confirm` is claimed. */
+    private var armedAt: Long? = null
+
+    /** Whether `confirm` is there: what a schedule's confirm and the waking watcher compete for. */
+    private var claimed = false
+
     init {
         reload()
     }
@@ -87,29 +110,44 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
     override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
         if (!isConnected) throw SshException.Disconnected()
         execs += command
+        // The watcher wakes on its own once its time has come, whatever the phone is doing.
+        val t = now?.invoke()
+        val armed = armedAt
+        if (t != null && armed != null && t >= armed + FirewallStore.ROLLBACK_SECONDS * 1_000L) watcherFires()
         intercept?.invoke(command)?.let { return it }
-        return when {
-            command.startsWith(Commands.FIREWALL_STATE) -> ExecResult(state(), "", 0)
-            command.startsWith("uci batch <<'WRTPULSE_EOF'\n") -> {
-                // The checked Apply: batch, dry run, copy, watcher, commit and reload.
-                if (checkFails) {
-                    return ExecResult("", "Error: Could not process rule: No such file or directory\nfw4 check refused it, so nothing was committed", 1)
-                }
-                commit(command)
-            }
-            command.startsWith("mkdir -p ${Commands.FIREWALL_ROLLBACK_DIR} && cp") -> commit(command)
-            command == Commands.SCHED_READBACK ->
-                ExecResult("${Commands.SECTION} clock\n$clock\n${Commands.SECTION} live\n$live\n", "", 0)
-            command == Commands.FIREWALL_CONFIRM -> ExecResult("confirmed\n", "", 0)
-            command == Commands.FIREWALL_ROLLBACK_NOW -> {
-                before?.let { uci = it }
-                reload()
-                ExecResult("rolled-back\n", "", 0)
-            }
-            command == Commands.FIREWALL_LAST -> ExecResult(takeLast(), "", 0)
-            command.contains("> /proc/net/nf_conntrack") -> ExecResult("", "", 0)
-            else -> ExecResult("", "unexpected: $command", 127)
+        val answer = answer(command)
+        if (command in lostAnswers) throw SshException.Timeout("the answer")
+        return answer
+    }
+
+    private fun answer(command: String): ExecResult = when {
+        command.startsWith(Commands.FIREWALL_STATE) -> ExecResult(state(), "", 0)
+        // The checked Apply: batch, dry run, copy, watcher, commit and reload.
+        command.startsWith("uci batch <<'WRTPULSE_EOF'\n") ->
+            if (checkFails) {
+                ExecResult("", "Error: Could not process rule: No such file or directory\nfw4 check refused it, so nothing was committed", 1)
+            } else commit(command)
+        command.startsWith("mkdir -p ${Commands.FIREWALL_ROLLBACK_DIR} && cp") -> commit(command)
+        command == Commands.SCHED_READBACK ->
+            ExecResult("${Commands.SECTION} clock\n$clock\n${Commands.SECTION} live\n$live\n", "", 0)
+        command == Commands.FIREWALL_CONFIRM -> {
+            disarm()
+            ExecResult("confirmed\n", "", 0)
         }
+        // Made only if it is not there yet: once the watcher has woken, no `confirmed`.
+        command == Commands.SCHED_CONFIRM -> if (claimed) ExecResult("", "", 1) else {
+            disarm()
+            ExecResult("confirmed\n", "", 0)
+        }
+        command == Commands.FIREWALL_ROLLBACK_NOW -> {
+            disarm()
+            before?.let { uci = it }
+            reload()
+            ExecResult("rolled-back\n", "", 0)
+        }
+        command == Commands.FIREWALL_LAST -> ExecResult(takeLast(), "", 0)
+        command.contains("> /proc/net/nf_conntrack") -> ExecResult("", "", 0)
+        else -> ExecResult("", "unexpected: $command", 127)
     }
 
     private fun commit(command: String): ExecResult {
@@ -117,7 +155,15 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
         before = FakeUci("firewall", uci.sections)
         uci.run(ops)
         reload()
+        // `rm -f confirm`, and the watcher armed.
+        claimed = false
+        armedAt = now?.invoke()
         return ExecResult("applied\n", "", 0)
+    }
+
+    private fun disarm() {
+        claimed = true
+        armedAt = null
     }
 
     /** What the watcher left in `last`; read once, as `FIREWALL_LAST` removes it. */
@@ -125,8 +171,9 @@ private class FirewallRouter(override val target: SshTarget, sections: List<Fake
 
     private fun takeLast(): String = last.also { last = "" }
 
-    /** Nobody confirmed the last apply: the watcher puts the old file back, reloads and says so. */
+    /** Nobody confirmed the last apply: the watcher claims `confirm`, puts the old file back, reloads and says so. */
     fun watcherFires() {
+        disarm()
         before?.let { uci = it }
         reload()
         last = "rolled-back"
@@ -423,6 +470,27 @@ class ScheduleStoreTest {
         assertTrue(offload.warnings().single().contains("offloaded flows skip the rules altogether"))
     }
 
+    @Test
+    fun `the review says when a client's windows changed on the router after its schedule was staged`() {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val earlier = SCHOOL_NIGHTS.copy(to = "06:30")
+        s.stageSchedule(KIDS, listOf(earlier))
+        s.stageSchedule(KIDS, listOf(earlier.copy(label = "Bedtime")))
+        assertTrue(s.warnings().none { "changed after this schedule was staged" in it })
+        // Window 2 is added on the router, and the firewall is read again: Apply would delete it.
+        router.uci = FakeUci("firewall", firewallWith(listOf(SCHOOL_NIGHTS, WEEKEND)))
+        s.ingest(Parsers.sections(router.state()))
+        assertEquals(
+            "kids-tablet's windows on the router changed after this schedule was staged. Apply writes the staged list " +
+                "as it stands, so a window added or changed there since is removed or rewritten.",
+            s.warnings().last(),
+        )
+        // Started again from what the router holds, there is nothing to say.
+        s.revertSchedule(KIDS)
+        s.stageSchedule(KIDS, listOf(earlier, WEEKEND))
+        assertTrue(s.warnings().none { "changed after this schedule was staged" in it })
+    }
+
     // ---- Apply ----
 
     @Test
@@ -435,7 +503,7 @@ class ScheduleStoreTest {
         assertTrue(s.apply())
         assertEquals(script, router.execs[0])
         assertTrue(router.execs[1].startsWith(Commands.FIREWALL_STATE))
-        assertEquals(listOf(Commands.SCHED_READBACK, Commands.FIREWALL_CONFIRM), router.execs.drop(2))
+        assertEquals(listOf(Commands.SCHED_READBACK, Commands.SCHED_CONFIRM), router.execs.drop(2))
         assertEquals(listOf(true), kept)
         assertTrue(s.scheduleDrafts.isEmpty())
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
@@ -453,7 +521,7 @@ class ScheduleStoreTest {
         router.clock = "2026-12-07T22:30:00"
         s.stageSchedule(KIDS, listOf(WEEKNIGHTS))
         assertTrue(s.apply())
-        assertEquals(Commands.FIREWALL_CONFIRM, router.execs[router.execs.size - 2])
+        assertEquals(Commands.SCHED_CONFIRM, router.execs[router.execs.size - 2])
         assertEquals(Commands.dropConnections(KIDS), router.execs.last())
         assertTrue(s.scheduleOutcome!!.lines.last().contains("open connections were dropped"))
     }
@@ -464,7 +532,7 @@ class ScheduleStoreTest {
         router.clock = "2026-12-07T22:30:00"
         s.stageSchedule(KIDS, listOf(WEEKNIGHTS.copy(enabled = false)))
         assertTrue(s.apply())
-        assertEquals(Commands.FIREWALL_CONFIRM, router.execs.last())
+        assertEquals(Commands.SCHED_CONFIRM, router.execs.last())
         assertEquals("", router.live)
         assertEquals(
             listOf("Applied. Every window of kids-tablet's is off; uci keeps them, and fw4 has none loaded."),
@@ -482,7 +550,7 @@ class ScheduleStoreTest {
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
         assertFalse(s.apply())
         assertTrue(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
-        assertFalse(Commands.FIREWALL_CONFIRM in router.execs)
+        assertFalse(Commands.SCHED_CONFIRM in router.execs)
         assertEquals(before, router.uci.show())
         assertEquals(listOf(false), kept)
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
@@ -556,7 +624,7 @@ class ScheduleStoreTest {
         editor.cancel()
         gate.complete(Unit)
         editor.join()
-        assertTrue(Commands.FIREWALL_CONFIRM in router.execs)
+        assertTrue(Commands.SCHED_CONFIRM in router.execs)
         assertFalse(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
         assertFalse(s.applying)
         assertTrue(s.scheduleOutcome!!.ok)
@@ -594,36 +662,169 @@ class ScheduleStoreTest {
     @Test
     fun `a link that drops after the commit keeps the schedule staged, and the watcher's rollback is told`() = runTest {
         val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
         router.intercept = { command -> if (command == Commands.SCHED_READBACK) throw SshException.Timeout("the read-back") else null }
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
-        assertFalse(s.apply())
-        assertFalse(Commands.FIREWALL_CONFIRM in router.execs)
-        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
-        val outcome = s.scheduleOutcome
-        assertFalse(outcome?.ok ?: true)
-        assertTrue(outcome?.lines.toString(), outcome!!.lines.any { "puts the old firewall back" in it })
-        // Nothing confirmed it, so the watcher puts the old file back; the next read says so.
+        val applying = async { s.apply() }
+        // Five seconds on, the watcher still asleep: Apply is still running, so it cannot start
+        // again, and a read meanwhile (the editor opened again) finds the batch in uci and still
+        // leaves the draft alone.
+        advanceTimeBy(5_000)
+        assertTrue(s.applying)
         router.intercept = null
-        router.watcherFires()
-        s.load()
+        assertTrue(s.load())
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
+        // Nothing confirmed it, so the watcher puts the old file back; the read after it says so.
+        assertFalse(applying.await())
+        assertTrue(currentTime >= FirewallStore.ROLLBACK_SECONDS * 1_000L)
+        assertFalse(Commands.SCHED_CONFIRM in router.execs)
         assertTrue(s.rolledBack)
         assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
         assertEquals(2, s.schedulePending(KIDS))
+        assertEquals(
+            listOf(
+                "The link dropped before the app confirmed the change: Timed out: the read-back",
+                "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
+            ),
+            s.scheduleOutcome!!.lines,
+        )
     }
 
     @Test
     fun `a confirm whose answer is lost leaves the draft until a read shows the router kept it`() = runTest {
         val (s, router) = setup(listOf(SCHOOL_NIGHTS))
-        router.intercept = { command -> if (command == Commands.FIREWALL_CONFIRM) throw SshException.Timeout("the confirm") else null }
+        router.now = { testScheduler.currentTime }
+        // The router takes the confirm, but its answer never reaches the phone.
+        router.lostAnswers = setOf(Commands.SCHED_CONFIRM)
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
-        assertFalse(s.apply())
-        // The confirm got there: no watcher fires, and the read lets the draft go.
-        router.intercept = null
-        s.load()
+        val applying = async { s.apply() }
+        advanceTimeBy(5_000)
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
+        // The read once the watcher was due finds the batch in uci and no rollback: it was kept.
+        assertTrue(s.scheduleOutcome?.lines.toString(), applying.await())
+        assertTrue(currentTime >= FirewallStore.ROLLBACK_SECONDS * 1_000L)
         assertFalse(s.rolledBack)
         assertTrue(s.scheduleDrafts.isEmpty())
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
+        assertTrue(s.scheduleOutcome!!.ok)
+        assertTrue(s.scheduleOutcome!!.lines.toString(), s.scheduleOutcome!!.lines.last().startsWith("The router kept it"))
+    }
+
+    @Test
+    fun `a confirm that comes after the watcher woke is not reported as applied`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
+        // Monday 22:30, inside School nights: a confirmed Apply would drop the device's connections.
+        router.clock = "2026-12-07T22:30:00"
+        // The commit, the reload and the reads take 16 s on this router: the watcher wakes first.
+        router.intercept = { command -> if (command == Commands.SCHED_READBACK) delay(16_000); null }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        assertTrue(Commands.SCHED_CONFIRM in router.execs)
+        assertFalse(Commands.dropConnections(KIDS) in router.execs)
+        assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
+        assertEquals(2, s.schedulePending(KIDS))
+        assertEquals(
+            listOf(
+                "The router's watcher woke before the confirm got there: the commit, the reload and the reads took longer than 15 s.",
+                "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
+            ),
+            s.scheduleOutcome!!.lines,
+        )
+    }
+
+    @Test
+    fun `an Apply whose script gets no answer waits for the watcher, then reads the old firewall`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
+        // The link drops before the router has the batch: nothing is committed, nothing armed.
+        router.intercept = { command -> if (command.startsWith("uci batch <<'WRTPULSE_EOF'")) throw SshException.Timeout("the apply") else null }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        assertTrue(currentTime >= FirewallStore.ROLLBACK_SECONDS * 1_000L)
+        assertFalse(Commands.SCHED_READBACK in router.execs)
+        assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
+        assertEquals(2, s.schedulePending(KIDS))
+        assertEquals(
+            listOf(
+                "The link dropped before the app confirmed the change: Timed out: the apply",
+                "The router has the old firewall, so nothing changed. The schedule stays staged, to apply again.",
+            ),
+            s.scheduleOutcome!!.lines,
+        )
+    }
+
+    @Test
+    fun `a batch the router keeps is not good news unless the read-back passed it`() = runTest {
+        // The re-read fails, and nothing puts the old file back (no clock: this watcher never wakes).
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        var stutter = true
+        router.intercept = { command ->
+            if (command.startsWith(Commands.FIREWALL_STATE) && router.applies.isNotEmpty() && stutter) {
+                stutter = false
+                throw SshException.Timeout("the firewall read")
+            } else null
+        }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        assertFalse(s.scheduleOutcome!!.ok)
+        assertEquals(
+            "The router kept it in uci, and nothing put the old firewall back, but the live ruleset was not read back, " +
+                "so it is not confirmed that fw4 loaded it.",
+            s.scheduleOutcome!!.lines.last(),
+        )
+        assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
+        assertEquals(0, s.pendingCount)
+        // The read-back finds a rule missing, the rollback's answer is lost, and nothing puts the file back.
+        val (t, other) = setup(listOf(SCHOOL_NIGHTS))
+        other.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        other.intercept = { command -> if (command == Commands.FIREWALL_ROLLBACK_NOW) throw SshException.Timeout("the rollback") else null }
+        t.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(t.apply())
+        assertFalse(t.scheduleOutcome!!.ok)
+        assertEquals(
+            listOf(
+                "kids-tablet · Weekend (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$KIDS-2b).",
+                "The link dropped while the app put the old firewall back: Timed out: the rollback",
+                "The router kept it in uci, and nothing put the old firewall back, so the rules the read-back found wrong " +
+                    "above are still loaded.",
+            ),
+            t.scheduleOutcome!!.lines,
+        )
+    }
+
+    @Test
+    fun `a second Apply waits for the watcher of one nothing confirmed, so it rolls back to the old firewall`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
+        val original = router.uci.show()
+        // The read after the first commit fails: no verdict, so that batch's watcher decides.
+        var stutter = true
+        router.intercept = { command ->
+            if (command.startsWith(Commands.FIREWALL_STATE) && router.applies.isNotEmpty() && stutter) {
+                stutter = false
+                throw SshException.Timeout("the firewall read")
+            } else null
+        }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        val first = async { s.apply() }
+        advanceTimeBy(1_000)
+        // Apply tapped again while that watcher sleeps: the first is still running, so nothing goes.
+        assertTrue(s.applying)
+        s.apply()
+        assertEquals(1, router.applies.size)
+        assertFalse(first.await())
+        assertEquals(original, router.uci.show())
+        // Applied again once it has settled. This read-back finds a rule missing, and the copy it
+        // rolls back to is the old firewall, not the first batch.
+        router.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        assertFalse(s.apply())
+        assertEquals(2, router.applies.size)
+        assertEquals(original, router.uci.show())
+        assertEquals("The router put the old firewall back, so nothing changed.", s.scheduleOutcome!!.lines.last())
     }
 
     @Test
@@ -652,6 +853,7 @@ class ScheduleStoreTest {
     @Test
     fun `a re-read that fails after the commit gives no verdict, so the app neither rolls back nor confirms`() = runTest {
         val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
         var stutter = true
         router.intercept = { command ->
             if (command.startsWith(Commands.FIREWALL_STATE) && router.applies.isNotEmpty() && stutter) {
@@ -662,9 +864,13 @@ class ScheduleStoreTest {
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
         assertFalse(s.apply())
         assertFalse(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
-        assertFalse(Commands.FIREWALL_CONFIRM in router.execs)
+        assertFalse(Commands.SCHED_CONFIRM in router.execs)
+        // The watcher decided, and the read once it was due says how: the schedule is staged again.
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
-        assertTrue(s.scheduleOutcome?.lines.toString(), s.scheduleOutcome!!.lines.any { "puts the old firewall back" in it })
+        assertEquals(2, s.schedulePending(KIDS))
+        val lines = s.scheduleOutcome!!.lines
+        assertTrue(lines.toString(), lines.first().startsWith("The firewall could not be read back after the commit (Timed out: the firewall read)"))
+        assertTrue(lines.toString(), lines.last().startsWith("The router's watcher put the old firewall back"))
     }
 
     @Test
@@ -678,8 +884,45 @@ class ScheduleStoreTest {
         assertFalse(s.apply())
         val lines = s.scheduleOutcome!!.lines
         assertFalse(lines.toString(), lines.any { "put the old firewall back, so nothing changed" in it })
-        assertTrue(lines.toString(), lines.last().contains("could not put the old firewall back"))
-        assertTrue(lines.toString(), lines.last().contains("No space left on device"))
+        assertEquals(
+            "The router could not put the old firewall back (cp: can't create '/etc/config/firewall': No space left on device), " +
+                "so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.",
+            lines.last(),
+        )
+        assertTrue(s.scheduleOutcome!!.unsettled)
+    }
+
+    @Test
+    fun `a rollback found later is told in the outcome of the schedule Apply it undid, once, and not after another Apply`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        router.intercept = { command ->
+            if (command == Commands.FIREWALL_ROLLBACK_NOW) ExecResult("", "cp: can't create '/etc/config/firewall': No space left on device\n", 1) else null
+        }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        assertFalse(s.apply())
+        // The watcher, still asleep when the rollback failed, gets the copy back when it wakes. The
+        // reads after it tell that in this Apply's outcome, once, for the clients it carried.
+        router.intercept = null
+        router.watcherFires()
+        s.load()
+        s.load()
+        val outcome = s.scheduleOutcome!!
+        assertEquals(FirewallStore.WATCHER_PUT_IT_BACK, outcome.lines.last())
+        assertEquals(1, outcome.lines.count { it == FirewallStore.WATCHER_PUT_IT_BACK })
+        assertFalse(outcome.unsettled)
+        assertEquals(setOf(KIDS), outcome.macs)
+        // Another Apply, a port forward, whose watcher puts the old file back too: it clears the
+        // schedule's outcome, so no client's schedule tells that rollback as its own.
+        s.revertSchedule(KIDS)
+        s.toggleForward("@redirect[0]")
+        router.intercept = { command -> if (command == Commands.FIREWALL_CONFIRM) throw SshException.Timeout("the confirm") else null }
+        assertFalse(s.apply())
+        router.intercept = null
+        router.watcherFires()
+        s.load()
+        assertTrue(s.rolledBack)
+        assertNull(s.scheduleOutcome)
     }
 
     // ---- the Clients list ----

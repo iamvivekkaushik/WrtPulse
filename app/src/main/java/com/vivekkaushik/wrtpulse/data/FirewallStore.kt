@@ -22,6 +22,10 @@ import com.vivekkaushik.wrtpulse.ops.Schedules
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.time.DurationUnit
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlin.time.toDuration
 
 /** A port forward being written, before it has a section. */
 data class ForwardDraft(
@@ -56,9 +60,15 @@ data class RuleDraft(
 
 /**
  * What an Apply of a schedule found when it read the router back: what to say, whether it is good
- * news, and the clients whose schedules it carried.
+ * news, and the clients whose schedules it carried. [unsettled] when the router's watcher may yet
+ * put the old firewall back: a later read that finds it did adds that here.
  */
-data class ScheduleOutcome(val ok: Boolean, val lines: List<String>, val macs: Set<String> = emptySet())
+data class ScheduleOutcome(
+    val ok: Boolean,
+    val lines: List<String>,
+    val macs: Set<String> = emptySet(),
+    val unsettled: Boolean = false,
+)
 
 /** The exposed host, as the DMZ tab edits it. */
 data class DmzDraft(
@@ -130,6 +140,12 @@ class FirewallStore(private val session: RouterSession) {
      */
     val scheduleDrafts = mutableStateMapOf<String, List<SchedWindow>>()
 
+    /**
+     * Each staged client's windows as uci held them when its draft was started: what the draft was
+     * built from. While it is staged, a read that finds them changed is named in the review.
+     */
+    private val scheduleBase = mutableMapOf<String, List<SchedWindow>>()
+
     /** What the last Apply of a schedule found when it read the router back; null before one. */
     var scheduleOutcome by mutableStateOf<ScheduleOutcome?>(null); private set
 
@@ -197,9 +213,10 @@ class FirewallStore(private val session: RouterSession) {
             .toSet()
         // A draft the router now holds anyway (applied from elsewhere) is no longer a change. Not
         // while an Apply runs: until the app confirms it, the router may yet put the old file
-        // back, and the draft is what would be applied again. The next read decides.
+        // back, and the draft is what would be applied again. An Apply nothing confirmed runs on
+        // until the router's watcher has decided, so any read after it is one that can tell.
         if (!applying) {
-            scheduleDrafts.keys.toList().forEach { mac -> if (scheduleDrafts[mac] == savedSchedule(mac)) scheduleDrafts.remove(mac) }
+            scheduleDrafts.keys.toList().forEach { mac -> if (scheduleDrafts[mac] == savedSchedule(mac)) revertSchedule(mac) }
         }
         seedNextId()
         engine = Parsers.firewallEngine(parts)
@@ -208,6 +225,11 @@ class FirewallStore(private val session: RouterSession) {
         if (parts["last"].orEmpty().contains("rolled-back")) {
             rolledBack = true
             notice = "The router put the old rules back after the last apply — the app could not reach it in time."
+            // When the last Apply was a schedule's and ended without the router's word, this read
+            // has it. It is told with that Apply's outcome, so only its clients' editors show it.
+            scheduleOutcome?.takeIf { it.unsettled }?.let {
+                scheduleOutcome = it.copy(lines = it.lines + WATCHER_PUT_IT_BACK, unsettled = false)
+            }
         }
         error = null
         loaded = true
@@ -487,12 +509,18 @@ class FirewallStore(private val session: RouterSession) {
     fun stageSchedule(mac: String, windows: List<SchedWindow>) {
         val m = mac.lowercase()
         val list = windows.sortedBy { it.n }
-        if (list == savedSchedule(m)) scheduleDrafts.remove(m) else scheduleDrafts[m] = list
+        if (list == savedSchedule(m)) {
+            revertSchedule(m)
+        } else {
+            if (m !in scheduleDrafts) scheduleBase[m] = savedSchedule(m)
+            scheduleDrafts[m] = list
+        }
     }
 
     /** Drops [mac]'s staged schedule, and nothing else that is staged. */
     fun revertSchedule(mac: String) {
         scheduleDrafts.remove(mac.lowercase())
+        scheduleBase.remove(mac.lowercase())
     }
 
     /**
@@ -601,6 +629,7 @@ class FirewallStore(private val session: RouterSession) {
         forwardingDrafts.clear()
         dmzDraft = null
         scheduleDrafts.clear()
+        scheduleBase.clear()
         error = null
     }
 
@@ -817,6 +846,14 @@ class FirewallStore(private val session: RouterSession) {
                     "connections only when one of its windows is in effect as it lands, as a pause does."
             )
         }
+        // A staged schedule is the client's whole list as it was then: Apply writes it as it is.
+        scheduleDrafts.keys.sorted().filter { m -> schedulePending(m) > 0 && scheduleBase[m]?.let { it != savedSchedule(m) } == true }
+            .forEach { mac ->
+                add(
+                    "${clientName(mac) ?: mac}'s windows on the router changed after this schedule was staged. Apply " +
+                        "writes the staged list as it stands, so a window added or changed there since is removed or rewritten."
+                )
+            }
         // Edits from Firewall › Rules of rules a staged schedule changes: the schedule decides those.
         val leftOut = (staged.keys + deletions).filter { owned(it) }
             .map { it.removePrefix("firewall.").substringBefore('.') }.distinct().sorted()
@@ -844,6 +881,9 @@ class FirewallStore(private val session: RouterSession) {
         error = null
         notice = null
         rolledBack = false
+        // What a schedule's Apply found is about the last Apply only: one without a schedule
+        // clears it, so its rollback is never told under a client's windows.
+        scheduleOutcome = null
         // The schedules this batch writes, as the router has to read them back afterwards.
         val expected = scheduleDrafts.filterKeys { schedulePending(it) > 0 }.toMap()
         // It runs to its end even if the screen that started it goes: a tap on another tab
@@ -872,27 +912,84 @@ class FirewallStore(private val session: RouterSession) {
 
     /**
      * [apply] for a batch that writes bedtime rules, [expected] by client: fw4's dry run before
-     * the commit, then the re-read as the verdict, then the confirm. Without a fresh read there
-     * is no verdict: nothing is confirmed, and the router's watcher puts the old file back.
+     * the commit, then the re-read as the verdict, then the confirm. When the app has no verdict
+     * or does not get its confirm in first (the link drops, the re-read fails, the watcher wakes
+     * before the confirm), the router's watcher decides, and the Apply waits for it (`settle`).
      */
     private suspend fun applySchedules(expected: Map<String, List<SchedWindow>>, seconds: Int): Boolean {
-        scheduleOutcome = null
         // What uci held before the batch: the read-back holds the windows that differ from it.
         val before = expected.keys.associateWith { savedSchedule(it) }
         val script = Commands.firewallApply(ops(), seconds, check = true)
         val name: (String) -> String = { mac -> clientName(mac) ?: mac }
-        fun failed(lines: List<String>): Boolean {
+        fun failed(lines: List<String>, unsettled: Boolean = false): Boolean {
             error = lines.first()
-            scheduleOutcome = ScheduleOutcome(false, lines, expected.keys)
+            scheduleOutcome = ScheduleOutcome(false, lines, expected.keys, unsettled)
             afterApply?.invoke(false)
             return false
         }
-        // Said when the app cannot tell whether the router kept the batch. The drafts stay staged
-        // (ingest leaves them while applying); the next read drops them if the router holds them.
-        val unconfirmed = "Nothing confirmed it, so within $seconds s of Apply the router puts the old firewall back " +
-            "unless the change never got there. The schedule stays staged; the next read of the firewall shows which."
+        // What the read-back found wrong, once it has run; and whether it ran and found nothing.
+        // Only a batch that passed it is good news when the router turns out to have kept it.
+        var problems = emptyList<String>()
+        var verified = false
+
+        // Nothing confirmed the batch, which may be committed, so the router's watcher decides: it
+        // wakes `seconds` after Apply and puts the old file back unless a confirm got there first.
+        // Wait until it has, and a moment for its copy and reload, counted from [since] (always
+        // later than the watcher was armed). Until then Apply is held and the drafts are kept,
+        // both by `applying`: a read meanwhile cannot let the draft go, and a second Apply cannot
+        // copy this batch over the file the watcher puts back. Then one read says which way it
+        // went, from uci itself: `last` is read once, and another read may have taken it.
+        suspend fun settle(lead: List<String>, since: TimeMark): Boolean {
+            val wait = (seconds + SETTLE_MARGIN_SECONDS).toDuration(DurationUnit.SECONDS) - since.elapsedNow()
+            val waiting = "Waiting for the router's watcher, which puts the old firewall back $seconds s after Apply " +
+                "unless the confirm got there, then reading the firewall again."
+            error = "${lead.first()} $waiting"
+            scheduleOutcome = ScheduleOutcome(false, lead + waiting, expected.keys)
+            if (wait.isPositive()) delay(wait)
+            while (loading) delay(50)
+            val read = load()
+            return when {
+                read && windowsHeld(expected, before, want = expected) && verified -> {
+                    // Read back clean, committed, and nothing put it back: in, as after a confirm.
+                    val kept = "The router kept it: a read once its watcher was due finds the schedule in uci, " +
+                        "and nothing put the old firewall back."
+                    scheduleOutcome = ScheduleOutcome(true, lead + kept, expected.keys)
+                    revert()
+                    notice = "Applied — the router kept it"
+                    afterApply?.invoke(true)
+                    true
+                }
+                read && windowsHeld(expected, before, want = expected) -> {
+                    // In uci, as staged, so nothing is left to apply; but no read-back passed it.
+                    val unchecked = if (problems.isEmpty()) {
+                        "The router kept it in uci, and nothing put the old firewall back, but the live ruleset was not " +
+                            "read back, so it is not confirmed that fw4 loaded it."
+                    } else {
+                        "The router kept it in uci, and nothing put the old firewall back, so the rules the read-back " +
+                            "found wrong above are still loaded."
+                    }
+                    revert()
+                    failed(lead + unchecked)
+                }
+                read && windowsHeld(expected, before, want = before) -> {
+                    val who = if (rolledBack) "The router's watcher put the old firewall back" else "The router has the old firewall"
+                    failed(lead + "$who, so nothing changed. The schedule stays staged, to apply again.")
+                }
+                else -> {
+                    val unknown = "The app cannot tell yet whether the router kept the change. The schedule stays staged; " +
+                        "the next read of the firewall shows which."
+                    failed(lead + unknown, unsettled = true)
+                }
+            }
+        }
+
+        // When the script answered: its watcher was armed before that, so it wakes within
+        // `seconds` of this. Null until then, and a throw is the mark instead.
+        var answered: TimeMark? = null
         return try {
             val result = session.exec(script, timeoutMs = 60_000)
+            val sent = TimeSource.Monotonic.markNow()
+            answered = sent
             if (!result.ok) {
                 // fw4's dry run refused the batch: it was taken back out of uci, nothing was
                 // committed, and no watcher was armed.
@@ -908,31 +1005,45 @@ class FirewallStore(private val session: RouterSession) {
             while (loading) delay(50)
             if (!load()) {
                 val why = error?.substringAfter("Couldn't read the firewall: ") ?: "no answer"
-                return failed(listOf("The firewall could not be read back after the commit ($why), so there is no verdict.", unconfirmed))
+                return settle(listOf("The firewall could not be read back after the commit ($why), so there is no verdict."), sent)
             }
             // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
             // that is on, with its hours and days. Anything else puts the old file back now.
             val back = Parsers.sections(session.exec(Commands.SCHED_READBACK, timeoutMs = 15_000).stdout)
-            val problems = Schedules.verify(expected, schedules, Parsers.liveSchedules(back["live"].orEmpty()), name, before)
+            problems = Schedules.verify(expected, schedules, Parsers.liveSchedules(back["live"].orEmpty()), name, before)
             if (problems.isNotEmpty()) {
                 val undo = session.exec(Commands.FIREWALL_ROLLBACK_NOW, timeoutMs = 30_000)
                 load()
                 // The drafts are still staged, to try again: ingest leaves them while applying.
-                val undone = undo.ok && undo.stdout.lines().any { it.trim() == "rolled-back" }
+                if (undo.ok && undo.stdout.lines().any { it.trim() == "rolled-back" }) {
+                    return failed(problems + "The router put the old firewall back, so nothing changed.")
+                }
                 val why = undo.stderr.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit ${undo.exitCode}"
-                return failed(
-                    problems + if (undone) "The router put the old firewall back, so nothing changed."
-                    else "The router could not put the old firewall back ($why), so the new rules may still be loaded; " +
-                        "its watcher is armed again to try when it wakes."
-                )
+                // `confirm` is gone again, so a watcher still asleep tries the copy itself; a read
+                // that finds it did adds that to this outcome (ingest).
+                val stuck = "The router could not put the old firewall back ($why), so the new rules may still be loaded. " +
+                    "If its watcher has not woken yet, it tries again when it does."
+                return failed(problems + stuck, unsettled = true)
             }
+            verified = true
             val now = Pause.parse(back["clock"].orEmpty())
             // What uci holds now for each client: the windows the batch wrote, as the verdict
             // found them, and its other windows as they are, a Firewall › Rules edit in this same
             // batch included. Whether a device is in a window, and what loaded, come from here.
             val held = expected.keys.associateWith { schedules[it] }
             val inWindow = held.filterValues { s -> s != null && Schedules.state(s.windows, s.rules, now).active }.keys.sorted()
-            session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
+            // The watcher claims `confirm` as it wakes, and so does this: only the first gets it.
+            // No `confirmed` means the watcher was first and is putting the old file back.
+            val confirm = session.exec(Commands.SCHED_CONFIRM, timeoutMs = 15_000)
+            if (confirm.stdout.lines().none { it.trim() == "confirmed" }) {
+                return settle(
+                    listOf(
+                        "The router's watcher woke before the confirm got there: the commit, the reload and the reads " +
+                            "took longer than $seconds s.",
+                    ),
+                    sent,
+                )
+            }
             // As a pause does once its rule is loaded: a device in a window now loses the
             // connections it already has, which fw4 would otherwise let carry on.
             val dropped = if (inWindow.isEmpty()) emptyList() else try {
@@ -948,19 +1059,30 @@ class FirewallStore(private val session: RouterSession) {
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
-            checkRollback()
-            // A rollback already found takes every staged edit with it (checkRollback); the
-            // schedule stays, to try again with the old file back.
-            expected.forEach { (mac, windows) -> if (mac !in scheduleDrafts) scheduleDrafts[mac] = windows }
-            failed(
-                listOf(
-                    "The link dropped before the app confirmed the change: ${e.message}",
-                    if (rolledBack) "The router has put the old firewall back. The schedule stays staged." else unconfirmed,
-                )
-            )
+            // Whether the batch got there at all is unknown; the watcher decides if it did.
+            val lost = if (problems.isEmpty()) "The link dropped before the app confirmed the change: ${e.message}"
+            else "The link dropped while the app put the old firewall back: ${e.message}"
+            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow())
         } finally {
             applying = false
         }
+    }
+
+    /**
+     * Whether uci holds, for each window that [expected] changes against [before], that window as
+     * [want] has it (none where [want] has none). Only those windows: the client's others may be
+     * shaped elsewhere, or switched in Firewall › Rules in the same batch.
+     */
+    private fun windowsHeld(
+        expected: Map<String, List<SchedWindow>>,
+        before: Map<String, List<SchedWindow>>,
+        want: Map<String, List<SchedWindow>>,
+    ): Boolean = expected.all { (mac, windows) ->
+        val was = before[mac].orEmpty().associateBy { it.n }
+        val will = windows.associateBy { it.n }
+        val target = want[mac].orEmpty().associateBy { it.n }
+        val saved = savedSchedule(mac).associateBy { it.n }
+        (was.keys + will.keys).filter { was[it] != will[it] }.all { n -> saved[n] == target[n] }
     }
 
     suspend fun checkRollback() {
@@ -976,6 +1098,16 @@ class FirewallStore(private val session: RouterSession) {
 
     companion object {
         const val ROLLBACK_SECONDS = 15
+
+        /**
+         * How long past its time the watcher is given to put the old file back and reload, before
+         * a read settles a schedule's Apply that nothing confirmed.
+         */
+        const val SETTLE_MARGIN_SECONDS = 5
+
+        /** Added to a schedule's outcome that was left unsettled, by the read that finds the watcher's rollback. */
+        const val WATCHER_PUT_IT_BACK = "The router's watcher has since put the old firewall back."
+
         const val SSH_PORT = 22
 
         val WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

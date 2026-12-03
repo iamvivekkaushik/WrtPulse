@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -152,6 +153,12 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
     var error by mutableStateOf<String?>(null); private set
     var notice by mutableStateOf<String?>(null); private set
 
+    /**
+     * How many reads have come back without an error. The sheet notes it as its own read
+     * starts, so any good read since then, its own or a later one, says the network is current.
+     */
+    var reads by mutableIntStateOf(0); private set
+
     suspend fun load() {
         if (loading) return
         loading = true
@@ -180,6 +187,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
             mirrored = mirrored(nets, kind)
             error = null
             loaded = true
+            reads++
         } catch (e: SshException) {
             error = "Couldn't read the ${kind.noun}: ${e.message}"
         } finally {

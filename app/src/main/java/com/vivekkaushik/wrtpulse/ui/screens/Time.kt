@@ -130,6 +130,9 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
                 TickingClockCard(store, t)
                 ZoneNote(store, t)
                 store.outcome?.let { OutcomeCard(it) }
+                // An apply that broke off says so here too: Review, which showed it, is closed
+                // once the screen was left mid-apply.
+                store.brokeOff?.let { OutcomeCard(it) }
                 SectionLabel("TIMEZONE", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
                 ZoneCard(store, t, onPick)
                 SectionLabel("NTP", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
@@ -141,7 +144,9 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
             FormActionBar(
                 pendingCount = store.pendingCount,
                 countLabel = store.pendingLabel,
-                saveLabel = "Review & Apply",
+                // The screen can be left and opened again mid-apply: say why the bar is held.
+                // Cancel stays tappable but drops nothing until the apply has ended.
+                saveLabel = if (store.applying) "Applying…" else "Review & Apply",
                 saveEnabled = !store.applying && !store.syncing,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -306,7 +311,7 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
                     Row(
                         Modifier
                             .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
-                            .clickable(enabled = !staged) { store.usePhoneZone() }
+                            .clickable(enabled = !staged && !store.applying) { store.usePhoneZone() }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

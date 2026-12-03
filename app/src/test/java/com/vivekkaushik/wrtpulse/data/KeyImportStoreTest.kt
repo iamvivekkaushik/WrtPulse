@@ -397,6 +397,115 @@ class KeyImportStoreTest {
         }
     }
 
+    /**
+     * A hand-edited file holds the key only on lines dropbear skips: a tab in front, or two spaces
+     * after the type. Neither counts as the key being there, so a line dropbear reads is added,
+     * proved and switched to, and the copy is left as it was. Imitated, then in a real sh and in
+     * busybox's; with the copy as the file's first line and as its last.
+     */
+    @Test
+    fun `a key whose only copy dropbear skips is added, proved and switched to`() = runBlocking {
+        for (busybox in listOf(null, false, true)) {
+            for (dead in deadCopies(laptop)) {
+                for (lines in listOf(listOf(dead, line(app, "wrtpulse")), listOf(line(app, "wrtpulse"), dead))) {
+                    val router = FakeKeyRouter(*lines.toTypedArray())
+                    if (busybox != null) router.shell = KeysShell(tmp.newFolder(), busybox)
+                    val r = rig(router)
+                    r.bring(laptop)
+                    val where = "busybox=$busybox, $lines"
+                    assertNull(where, r.store.plan?.blocked)
+                    assertNull("$where: it is not on the router yet", r.store.plan?.onRouter)
+
+                    val out = r.store.use()
+                    assertTrue("$where: $out", out is ImportOutcome.Switched)
+                    assertTrue(where, (out as ImportOutcome.Switched).added)
+                    assertEquals(where, blob(app), out.removed?.blob)
+                    assertEquals("$where: ${router.file}", 2, router.file.size)
+                    assertEquals(where, dead, router.file[0])
+                    assertTrue(where, router.file[1].startsWith("${laptop.keyTypeString} ${blob(laptop)}"))
+                    assertEquals(where, blob(laptop), r.reconnectsWith())
+                }
+            }
+        }
+    }
+
+    /** A take-back leaves such a copy as it was, and still reads as done: dropbear never let the key in through it. */
+    @Test
+    fun `a refused proof takes back only the added line, and leaves a copy dropbear skips`() = runBlocking {
+        for (busybox in listOf(null, false, true)) {
+            for (dead in deadCopies(laptop)) {
+                val router = FakeKeyRouter(line(app, "wrtpulse"), dead)
+                if (busybox != null) router.shell = KeysShell(tmp.newFolder(), busybox)
+                val r = rig(router)
+                r.bring(laptop)
+                r.live.ensureConnected()
+                router.refuseKeys = true
+
+                val out = r.store.use()
+                val where = "busybox=$busybox, [$dead]"
+                assertTrue("$where: $out", out is ImportOutcome.Failed)
+                val message = (out as ImportOutcome.Failed).message
+                assertTrue("$where: $message", message.startsWith("The router refused a login with this key"))
+                assertTrue("$where: $message", message.endsWith("The line this added was taken back out."))
+                assertEquals(where, listOf(line(app, "wrtpulse"), dead), router.file)
+                assertTrue(where, r.phone.saves.isEmpty())
+            }
+        }
+    }
+
+    /** The re-read after the add wants a line dropbear reads: such a copy doesn't pass for the add having landed. */
+    @Test
+    fun `an add that doesn't land next to a copy dropbear skips stops before the proof`() = runBlocking {
+        for (dead in deadCopies(laptop)) {
+            val router = FakeKeyRouter(line(app, "wrtpulse"), dead)
+            val r = rig(router)
+            r.bring(laptop)
+            router.addIsNoOp = true
+            val logins = router.logins.size
+
+            val out = r.store.use() as ImportOutcome.Failed
+            assertEquals(dead, "The key didn't land in authorized_keys, so nothing switched.", out.message)
+            assertEquals("$dead: no proof was tried", logins, router.logins.size)
+            assertEquals(dead, listOf(line(app, "wrtpulse"), dead), router.file)
+            assertTrue(dead, r.phone.saves.isEmpty())
+        }
+    }
+
+    /** …nor when its only line left is one dropbear skips: the app's own key may then be the only way in. */
+    @Test
+    fun `the app's own key stays when the key it signs in with is only on a line dropbear skips`() = runBlocking {
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val r = rig(router)
+        r.bring(laptop)
+        assertTrue(r.store.use() is ImportOutcome.Switched)
+        router.file[1] = "\t" + router.file[1]
+        assertTrue(r.store.removeKept().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
+        assertEquals(listOf(line(app, "wrtpulse"), "\t" + line(laptop, "laptop@home")), router.file)
+    }
+
+    /**
+     * The fake is held to the table the plan and the add are: it lets a key in from exactly the
+     * lines dropbear reads it on with no options, and its stand-in for the add appends as the
+     * real one does in a sh.
+     */
+    @Test
+    fun `the fake router reads each shape of line as dropbear and the add do`() {
+        val type = laptop.keyTypeString
+        val add = Commands.authorizeKey(type, blob(laptop), "me@laptop")!!
+        for ((shape, reads) in KeyFixtures.lineShapes(type, blob(laptop))) {
+            assertEquals(shape, reads == KeyFixtures.Reads.PLAIN, FakeKeyRouter.dropbearReads(shape, type) == blob(laptop))
+            val router = FakeKeyRouter(shape)
+            router.run(add)
+            assertEquals(shape, if (reads == KeyFixtures.Reads.NOT) 2 else 1, router.file.size)
+        }
+    }
+
+    /** The key's line as a hand edit may leave it, and dropbear never reads it: a tab in front, or two spaces after the type. */
+    private fun deadCopies(kp: KeyPair) = listOf(
+        "\t" + line(kp, "me@laptop"),
+        "${kp.keyTypeString}  ${blob(kp)} me@laptop",
+    )
+
     @Test
     fun `after a switch that wrote nothing, the app's own key comes off on request`() = runBlocking {
         val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))

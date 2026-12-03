@@ -6,6 +6,7 @@ import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,11 +26,13 @@ import org.junit.Test
 /**
  * A router that answers every command with the same `uci show` sections and records what it
  * was asked, so a test can say nothing was written. [wireless] can change between reads, as
- * an edit made elsewhere in the app changes the router.
+ * an edit made elsewhere in the app changes the router, and the next [timeouts] commands time
+ * out, as a read does while Wi-Fi reloads.
  */
 private class UciRouter(var wireless: String, private val network: String = "", private val firewall: String = "") :
     SshClient {
     val commands = mutableListOf<String>()
+    var timeouts = 0
 
     override suspend fun probeHostKey(target: SshTarget): HostKey = error("unused")
 
@@ -41,6 +45,10 @@ private class UciRouter(var wireless: String, private val network: String = "", 
 
             override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
                 commands += command
+                if (timeouts > 0) {
+                    timeouts--
+                    throw SshException.Timeout("exec")
+                }
                 val m = Commands.SECTION
                 return ExecResult("$m wireless\n$wireless\n$m network\n$network\n$m firewall\n$firewall\n", "", 0)
             }
@@ -253,6 +261,37 @@ class WifiShareTest {
         router.wireless = guest("second-password")
         store.load()
         assertEquals("second-password", store.share()!!.code!!.key)
+    }
+
+    @Test
+    fun `a read that fails is not counted and a good one after it is, so Share can come back in the same opening`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.wrtpulse_guest=wifi-iface
+            wireless.wrtpulse_guest.device='radio0'
+            wireless.wrtpulse_guest.mode='ap'
+            wireless.wrtpulse_guest.ssid='Casa-Guest'
+            wireless.wrtpulse_guest.network='wrtpulse_guest'
+            wireless.wrtpulse_guest.encryption='psk2'
+            wireless.wrtpulse_guest.key='guest-password'
+        """.trimIndent()
+        val router = UciRouter(wireless)
+        val store = GuestStore(session(router))
+        store.load()
+        // The sheet opens again and notes the count as its own read starts. That read times
+        // out, so nothing has been read since, and the sheet offers no Share.
+        val since = store.reads
+        router.timeouts = 1
+        store.load()
+        assertNotNull(store.error)
+        assertEquals(since, store.reads)
+        // The switch: its batch, then a read that comes back. That read counts, so Share comes
+        // back in the same opening, carrying what that read found.
+        store.setEnabled(false)
+        assertNull(store.error)
+        assertEquals(since + 1, store.reads)
+        assertEquals("guest-password", store.share()!!.code!!.key)
     }
 
     @Test

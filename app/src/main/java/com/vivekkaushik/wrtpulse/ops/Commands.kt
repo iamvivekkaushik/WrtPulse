@@ -1025,6 +1025,12 @@ object Commands {
      * non-zero before the watcher is armed, so no rollback fires for a change never made. Only
      * then is the file copied, the watcher armed (in the background, after the copy has landed),
      * and the batch committed and loaded. A router without fw4 skips the check.
+     *
+     * The watcher claims `confirm` as it wakes, creating it only if it is not there yet (noclobber,
+     * in a subshell of its own), as [SCHED_CONFIRM] does: whichever of the two comes first wins,
+     * so a confirm that lands once the watcher is putting the old file back fails instead of
+     * saying `confirmed`. Only a `confirm` already there stops it: if the claim fails for another
+     * reason it rolls back as before. It writes `rolled-back` only once the copy is back and loaded.
      */
     private fun firewallApplyChecked(operations: List<String>, seconds: Int): String = buildString {
         append("uci batch <<'WRTPULSE_EOF'\n")
@@ -1036,9 +1042,9 @@ object Commands {
         append("mkdir -p $FIREWALL_ROLLBACK_DIR && cp /etc/config/firewall $FIREWALL_ROLLBACK_DIR/firewall && ")
         append("rm -f $FIREWALL_ROLLBACK_DIR/confirm || ")
         append("{ uci revert firewall; echo 'could not keep a copy of the firewall to roll back to' >&2; exit 1; }\n")
-        append("(sleep $seconds; [ -f $FIREWALL_ROLLBACK_DIR/confirm ] && exit 0; ")
-        append("cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall; ")
-        append("$FIREWALL_RELOAD; echo rolled-back > $FIREWALL_ROLLBACK_DIR/last) >/dev/null 2>&1 &\n")
+        append("(sleep $seconds; (set -C; : > $FIREWALL_ROLLBACK_DIR/confirm) || [ ! -f $FIREWALL_ROLLBACK_DIR/confirm ] || exit 0; ")
+        append("cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall && ")
+        append("$FIREWALL_RELOAD && echo rolled-back > $FIREWALL_ROLLBACK_DIR/last) >/dev/null 2>&1 &\n")
         append("uci commit firewall && $FIREWALL_RELOAD; echo applied")
     }
 
@@ -1046,17 +1052,28 @@ object Commands {
     const val FIREWALL_CONFIRM = "touch $FIREWALL_ROLLBACK_DIR/confirm && echo confirmed"
 
     /**
+     * [FIREWALL_CONFIRM] for a batch that carries bedtime rules: it creates `confirm` only if it
+     * is not there yet (noclobber, so O_EXCL), and the watcher of that batch claims it the same
+     * way as it wakes. Exactly one of them gets it. `confirmed` means the watcher will not put the
+     * old file back; no `confirmed` means the watcher woke first and is doing so.
+     */
+    const val SCHED_CONFIRM = "(set -C; : > $FIREWALL_ROLLBACK_DIR/confirm) 2>/dev/null && echo confirmed"
+
+    /**
      * Puts the firewall back as it was before the last apply, now rather than when the watcher
      * wakes: the re-read found the router doing something other than what was applied. The
      * watcher is disarmed first, so it does not restore and reload a second time, and nothing is
      * written to `last`: the app says why itself. `rolled-back` is printed only once the copy is
-     * back and loaded. If either fails, the watcher is armed again, to try the copy itself when
-     * it wakes, and the script exits non-zero with cp's words on stderr.
+     * back and loaded. If either fails, `confirm` is taken away again, so a watcher that has not
+     * woken yet tries the copy itself when it does, and the script exits non-zero. Its first line
+     * on stderr says what failed: cp's own words, or that the reload did.
      */
     const val FIREWALL_ROLLBACK_NOW =
         "touch $FIREWALL_ROLLBACK_DIR/confirm; " +
-            "if cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall && $FIREWALL_RELOAD >/dev/null 2>&1; then echo rolled-back; " +
-            "else rm -f $FIREWALL_ROLLBACK_DIR/confirm; echo 'could not put the old firewall back' >&2; exit 1; fi"
+            "if cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall; then " +
+            "$FIREWALL_RELOAD >/dev/null 2>&1 && { echo rolled-back; exit 0; }; " +
+            "echo 'the old file is back in place, but the firewall reload failed' >&2; fi; " +
+            "rm -f $FIREWALL_ROLLBACK_DIR/confirm; echo 'could not put the old firewall back' >&2; exit 1"
 
     /**
      * After a schedule Apply: the router's clock (whether a window is in effect as it lands) and
@@ -1367,21 +1384,26 @@ object Commands {
     ).joinToString("; ")
 
     /**
-     * Appends a key the user brought, unless it is in the file already. Unlike [installKey],
-     * which matches the whole line, this matches the blob, as a whole field of any line but a
-     * `#` comment (dropbear skips those, so a key switched off that way isn't there): the same
-     * key under another label is the same key, and a second line for it would be a duplicate.
-     * It is the test [KeyImport.RouterKeys.mentions] makes of the file. A file whose last line
-     * has no newline (one edited by hand, say) gets one first, as [adblockAllow] does: the key
-     * would otherwise join that line, and taking it back would take the key that was on it too.
-     * The line is rebuilt from parts that have been through [parsePublicKey]'s alphabets, so
-     * single quotes hold it; null when they don't.
+     * Appends a key the user brought, unless dropbear reads a line with it already. Unlike
+     * [installKey], which matches the whole line, this matches the blob, as a whole field of
+     * any line but two that dropbear never matches: a `#` comment, and the key's own type-then-
+     * blob line out of shape (indented, or a tab or a second space after the type, where
+     * dropbear wants the type at the line's first byte and one space after it). The same key
+     * under another label is the same key, and a second line for it would be a duplicate; a
+     * copy dropbear skips gets a line it reads after it, and stays as it was. It is the test
+     * [KeyImport.RouterKeys.mentions] makes of the file. A file whose last line has no newline
+     * (one edited by hand, say) gets one first, as [adblockAllow] does: the key would otherwise
+     * join that line, and taking it back would take the key that was on it too. The line is
+     * rebuilt from parts that have been through [parsePublicKey]'s alphabets, so single quotes
+     * hold it, type and blob included; null when they don't.
      */
     fun authorizeKey(type: String, blob: String, comment: String): String? {
         val line = authorizedLine(type, blob, comment) ?: return null
         val f = AUTHORIZED_KEYS
         return "mkdir -p /etc/dropbear && touch $f && " +
-            "(awk -v b='$blob' '\$1 !~ /^#/ { for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' $f || " +
+            "(awk -v t='$type' -v b='$blob' " +
+            "'\$1 ~ /^#/ || (\$1 == t && \$2 == b && \$0 != (t \" \" b) && index(\$0, t \" \" b \" \") != 1) { next } " +
+            "{ for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' $f || " +
             "{ [ -n \"\$(tail -c 1 $f)\" ] && echo >> $f; echo '$line' >> $f; }) && chmod 600 $f"
     }
 
@@ -2674,6 +2696,13 @@ object Commands {
         require(ops.isNotEmpty() && ops.all { UPNP_OP.matches(it) }) { "not a upnpd switch: $ops" }
         return uciBatch(ops, "upnpd", upnpService(on))
     }
+
+    /**
+     * What is left of [upnpApply] once uci holds its batch, but only in the delta: the batch
+     * landed and `uci commit upnpd` failed (a full overlay, say), so the service line never ran.
+     * The commit, then that service line ([upnpService]); it writes no uci line of its own.
+     */
+    fun upnpCommit(on: Boolean): String = "uci commit upnpd && ${upnpService(on)}"
 
     /** [upnpRemove] took the line out and restarted miniupnpd. */
     const val UPNP_REMOVED = "wrtpulse-upnp-removed"

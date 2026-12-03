@@ -415,7 +415,7 @@ class KeyImportPlanTest {
     fun `a key behind options is neither used nor added again`() {
         val r = router(line(app), "from=\"10.0.0.0/8\",no-pty ${line(mine)}")
         assertTrue(r.keys.none { it.blob == mine.blob })
-        assertTrue(r.mentions(mine.blob))
+        assertTrue(r.mentions(mine))
         assertTrue(KeyImport.plan(mine, r, generated(app)).blocked!!.contains("options"))
     }
 
@@ -438,7 +438,7 @@ class KeyImportPlanTest {
     fun `a commented-out copy of the key neither blocks it nor counts as there`() {
         for (comment in listOf("#${line(mine)}", "# ${line(mine)}", "  #command=\"/bin/true\" ${line(mine)}")) {
             val r = router(line(app), comment)
-            assertFalse(comment, r.mentions(mine.blob))
+            assertFalse(comment, r.mentions(mine))
             val plan = KeyImport.plan(mine, r, generated(app))
             assertNull(comment, plan.blocked)
             assertEquals(comment, Commands.authorizeKey(mine.type, mine.blob, mine.comment), plan.add)
@@ -446,10 +446,48 @@ class KeyImportPlanTest {
         }
     }
 
+    /**
+     * dropbear reads a key's plain line only from its first byte: the type, one space, the blob.
+     * A copy indented, or with a tab or a second space after the type, it never matches, so that
+     * copy doesn't make the key "already on this router": a line dropbear reads is added. Options
+     * lines, indented or not, still stop it.
+     */
+    @Test
+    fun `only a line dropbear reads counts as the key being there`() {
+        for ((shape, reads) in KeyFixtures.lineShapes(mine.type, mine.blob)) {
+            val r = router(line(app), shape)
+            assertEquals(shape, reads == KeyFixtures.Reads.PLAIN, r.plainLine(mine) != null)
+            assertEquals(shape, reads != KeyFixtures.Reads.NOT, r.mentions(mine))
+            assertEquals(shape, reads == KeyFixtures.Reads.OPTIONS, r.behindOptions(mine))
+            val plan = KeyImport.plan(mine, r, generated(app))
+            when (reads) {
+                KeyFixtures.Reads.PLAIN -> {
+                    assertNull(shape, plan.blocked)
+                    assertEquals(shape, mine.blob, plan.onRouter?.blob)
+                    assertTrue(shape, plan.writesNothing)
+                }
+                KeyFixtures.Reads.OPTIONS -> assertTrue("[$shape] ${plan.blocked}", plan.blocked?.contains("options") == true)
+                KeyFixtures.Reads.NOT -> {
+                    assertNull(shape, plan.blocked)
+                    assertNull(shape, plan.onRouter)
+                    assertEquals(shape, Commands.authorizeKey(mine.type, mine.blob, mine.comment), plan.add)
+                    assertEquals(shape, app.blob, plan.removeOld?.blob)
+                }
+            }
+        }
+    }
+
+    /** The well names the key by the line dropbear reads, not by a copy above it that it skips. */
+    @Test
+    fun `the key is named by the line dropbear reads`() {
+        val r = router(line(app), "\t${mine.type} ${mine.blob} old-desk", line(mine))
+        assertEquals("laptop", KeyImport.plan(mine, r, generated(app)).onRouter?.comment)
+    }
+
     @Test
     fun `a blob is matched as a whole field, never as part of another`() {
         val r = router("ssh-ed25519 ${mine.blob}xyz other")
-        assertFalse(r.mentions(mine.blob))
+        assertFalse(r.mentions(mine))
     }
 
     @Test
@@ -480,7 +518,7 @@ class KeyImportCommandTest {
     private val laptop = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDx7y8z9a0b1c2d3e4f5g6h7i8j9k0l1m2n3o4p user@laptop"
 
     /**
-     * Matched on the blob, as a whole field of a line that isn't a comment: the same key under
+     * Matched on the blob, as a whole field of a line dropbear may read: the same key under
      * another label is the same key.
      */
     @Test
@@ -488,7 +526,9 @@ class KeyImportCommandTest {
         val cmd = Commands.authorizeKey("ssh-ed25519", blob, "me@laptop")!!
         assertEquals(
             "mkdir -p /etc/dropbear && touch /etc/dropbear/authorized_keys && " +
-                "(awk -v b='$blob' '\$1 !~ /^#/ { for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' " +
+                "(awk -v t='ssh-ed25519' -v b='$blob' " +
+                "'\$1 ~ /^#/ || (\$1 == t && \$2 == b && \$0 != (t \" \" b) && index(\$0, t \" \" b \" \") != 1) { next } " +
+                "{ for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' " +
                 "/etc/dropbear/authorized_keys || " +
                 "{ [ -n \"\$(tail -c 1 /etc/dropbear/authorized_keys)\" ] && echo >> /etc/dropbear/authorized_keys; " +
                 "echo 'ssh-ed25519 $blob me@laptop' >> /etc/dropbear/authorized_keys; }) && " +
@@ -573,8 +613,8 @@ class KeyImportCommandTest {
                 assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
                 assertEquals("busybox=$busybox", "$laptop\n$comment\n$mine\n", sh.file.readText())
             }
-            // There already, under another label, behind options or indented: nothing is added.
-            for (there in listOf("ssh-ed25519 $blob laptop", "command=\"/bin/true\" ssh-ed25519 $blob", "\tssh-ed25519 $blob")) {
+            // There already, under another label or behind options: nothing is added.
+            for (there in listOf("ssh-ed25519 $blob laptop", "command=\"/bin/true\" ssh-ed25519 $blob")) {
                 sh.file.writeText("$there\n")
                 assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
                 assertEquals("busybox=$busybox", "$there\n", sh.file.readText())
@@ -583,6 +623,26 @@ class KeyImportCommandTest {
             sh.file.writeText("ssh-ed25519 ${blob}xyz other\n")
             assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
             assertEquals("busybox=$busybox", "ssh-ed25519 ${blob}xyz other\n$mine\n", sh.file.readText())
+        }
+    }
+
+    /**
+     * The add's own check, in a real sh and in busybox's, agrees with the plan on every shape of
+     * line: it adds the key unless dropbear reads a line with it, plain or behind options.
+     */
+    @Test
+    fun `the add appends the key unless dropbear reads a line with it`() {
+        val add = Commands.authorizeKey("ssh-ed25519", blob, "me@desk")!!
+        val mine = "ssh-ed25519 $blob me@desk"
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            for ((shape, reads) in KeyFixtures.lineShapes("ssh-ed25519", blob)) {
+                sh.file.writeText("$laptop\n$shape\n")
+                val ran = sh.run(add)
+                assertEquals("busybox=$busybox [$shape]: ${ran.stderr}", 0, ran.exitCode)
+                val after = if (reads == KeyFixtures.Reads.NOT) "$laptop\n$shape\n$mine\n" else "$laptop\n$shape\n"
+                assertEquals("busybox=$busybox [$shape]", after, sh.file.readText())
+            }
         }
     }
 
@@ -595,6 +655,9 @@ class KeyImportCommandTest {
     @Test
     fun `anything but a known type and a base64 blob is refused`() {
         assertNull(Commands.authorizeKey("ssh-dss", blob, ""))
+        // The type is quoted into the awk too: nothing but a known one gets there.
+        assertNull(Commands.authorizeKey("ssh-ed25519';reboot;'", blob, ""))
+        assertNull(Commands.takeBackKey("ssh-ed25519';reboot;'", blob, ""))
         assertNull(Commands.authorizeKey("ssh-ed25519", "AAAA';reboot;'", ""))
         assertNull(Commands.authorizeKey("ssh-ed25519", "$blob\nssh-rsa AAAA", ""))
     }

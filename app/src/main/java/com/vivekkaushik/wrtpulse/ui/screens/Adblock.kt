@@ -148,7 +148,7 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
                                         "this page reads and switches adblock only."
                                 )
                             }
-                            // adblock isn't the one blocking, so AdGuard Home's card and its page as well.
+                            // adblock is known not to block, so AdGuard Home's card and its page as well.
                             if (Adblock.aghBeside(s)) AghCard(s, store.routerHost)
                         }
                         s.aghPresent -> AghCard(s, store.routerHost)

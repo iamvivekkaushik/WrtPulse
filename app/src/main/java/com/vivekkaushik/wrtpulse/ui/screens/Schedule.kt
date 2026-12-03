@@ -176,11 +176,9 @@ fun ScheduleScreen(
                             tapped = w.n
                         }
                     }
+                    // What the last Apply found, when it carried this client's schedule; a rollback
+                    // by the router's watcher is told there too, so another Apply's never shows here.
                     store.scheduleOutcome?.takeIf { m in it.macs }?.let { OutcomeLines(it.ok, it.lines) }
-                    // The watcher put the old firewall back after an Apply nothing confirmed.
-                    if (store.rolledBack) store.notice?.let {
-                        Text(it, style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp))
-                    }
                     RouterClockRow(time, routerNow, onOpenTime)
                     if (time != null) ClockWarnings(time, windows, elapsed, onOpenTime)
                     Text(

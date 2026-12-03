@@ -148,6 +148,38 @@ class ScheduleCommandsTest {
     }
 
     @Test
+    fun `the schedule's confirm and the watcher cannot both win`() {
+        listOf(false, true).forEach { busybox ->
+            // The confirm first: it gets `confirm`, and the watcher puts nothing back.
+            val early = runApply(busybox, fw4 = 0)
+            assertEquals("confirmed", confirm(early, busybox).out.trim())
+            Thread.sleep(2_500)
+            assertFalse(early.last.exists())
+            assertEquals("new", early.config.readText())
+            // The watcher first: it claims `confirm` as it wakes, so a confirm after it fails.
+            val late = runApply(busybox, fw4 = 0)
+            late.waitFor { late.last.exists() }
+            val after = confirm(late, busybox)
+            assertFalse(after.out, after.out.contains("confirmed"))
+            assertTrue(after.exit != 0)
+            assertEquals("old", late.config.readText())
+        }
+    }
+
+    @Test
+    fun `the watcher that cannot put the copy back reports no rollback, and does not reload`() {
+        listOf(false, true).forEach { busybox ->
+            val run = runApply(busybox, fw4 = 0)
+            // The copy is gone before the watcher wakes, so its cp fails, as on a full overlay.
+            assertTrue(run.copy.delete())
+            Thread.sleep(2_500)
+            assertFalse(run.last.exists())
+            assertEquals("new", run.config.readText())
+            assertEquals(listOf("uci batch", "fw4 check", "uci commit firewall", "reload"), run.log())
+        }
+    }
+
+    @Test
     fun `a dry run that fails takes the batch back out and commits nothing, and arms no watcher`() {
         listOf(false, true).forEach { busybox ->
             val run = runApply(busybox, fw4 = 1)
@@ -212,9 +244,34 @@ class ScheduleCommandsTest {
             val r = runShell(script, dir, shell(busybox))
             assertFalse(r.out, r.out.contains("rolled-back"))
             assertTrue(r.exit != 0)
+            // cp's own words come first: they are what the app puts in brackets.
+            assertTrue(r.err, r.err.lines().first().startsWith("cp: "))
             assertEquals("new", config.readText())
             assertFalse(File(rollDir, "confirm").exists())
             assertFalse(log.exists())
+        }
+    }
+
+    @Test
+    fun `rolling back now whose reload fails says that, not what a failed copy says`() {
+        listOf(false, true).forEach { busybox ->
+            val dir = tmp.newFolder()
+            val rollDir = File(dir, "roll").apply { mkdirs() }
+            File(rollDir, "firewall").writeText("old")
+            val config = File(dir, "firewall").apply { writeText("new") }
+            val init = exe(File(dir, "firewall.init"), "exit 1")
+            val script = Commands.FIREWALL_ROLLBACK_NOW
+                .replace(Commands.FIREWALL_ROLLBACK_DIR, rollDir.path)
+                .replace("/etc/config/firewall", config.path)
+                .replace("/etc/init.d/firewall", init.path)
+            assertNoRouterPaths(script)
+            val r = runShell(script, dir, shell(busybox))
+            assertFalse(r.out, r.out.contains("rolled-back"))
+            assertTrue(r.exit != 0)
+            assertEquals("the old file is back in place, but the firewall reload failed", r.err.lines().first())
+            assertEquals("old", config.readText())
+            // A watcher still asleep tries again when it wakes.
+            assertFalse(File(rollDir, "confirm").exists())
         }
     }
 
@@ -287,6 +344,13 @@ class ScheduleCommandsTest {
         assertNoRouterPaths(script)
         val r = runShell(script, dir, shell(busybox), path = bin.path + ":" + System.getenv("PATH"))
         return ApplyRun(r.exit, r.out, r.err, log, batch, rollDir, config)
+    }
+
+    /** [Commands.SCHED_CONFIRM] in sh, against the rollback directory of [run]. */
+    private fun confirm(run: ApplyRun, busybox: Boolean): Ran {
+        val script = Commands.SCHED_CONFIRM.replace(Commands.FIREWALL_ROLLBACK_DIR, run.rollDir.path)
+        assertNoRouterPaths(script)
+        return runShell(script, run.rollDir.parentFile!!, shell(busybox))
     }
 
     /** The router's own files are all swapped for temp ones (which may themselves live under /tmp). */
