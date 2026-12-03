@@ -3547,15 +3547,18 @@ object Parsers {
     }
 
     /**
-     * [Commands.ADBLOCK_REPORT] → the report's window, counts and top blocked names. adblock
-     * prints the report inside an array, with its map's data as a second element when the map
-     * is on, or nothing at all when no report has been built. The report's request list and its
-     * client list aren't kept.
+     * [Commands.ADBLOCK_REPORT] → the report's window, counts and top blocked names. adblock 4.4
+     * and 4.5 print the report inside an array, with its map's data as a second element when
+     * the map is on; 4.2 prints the report object bare. Nothing at all when no report has been
+     * built. The report's request list and its client list aren't kept.
      */
     fun adblockReport(text: String): AdblockReport? {
         val t = text.trim()
-        if (!t.startsWith("[")) return null
-        val o = runCatching { JSONArray(t).optJSONObject(0) }.getOrNull() ?: return null
+        val o = when {
+            t.startsWith("[") -> runCatching { JSONArray(t).optJSONObject(0) }.getOrNull()
+            t.startsWith("{") -> runCatching { JSONObject(t) }.getOrNull()
+            else -> null
+        } ?: return null
         fun str(key: String) = o.optString(key).trim()
         fun count(raw: String): Long? = raw.trim().takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isDigit) }?.toLong()
         val total = count(str("total")) ?: return null

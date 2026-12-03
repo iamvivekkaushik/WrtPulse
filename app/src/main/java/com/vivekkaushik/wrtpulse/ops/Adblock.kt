@@ -17,13 +17,17 @@ import java.util.Locale
 //   in /etc/config/adblock changes. A reload re-runs f_main over the feeds and sets the status
 //   back to enabled, which also ends a suspend.
 // - f_report: `report gen` builds the report from the tcpdump ring; `report json` only prints
-//   the last one built. Blocked is the NXDOMAIN answers in that capture.
+//   the last one built, in an array since 4.4 and as a bare object in 4.2. Blocked is the
+//   NXDOMAIN answers in that capture.
+// - f_jsnup: while a run builds, 4.5 writes `processing`; 4.4 and before write `running`.
 // - f_chkdom: what adblock keeps of an allowlist line ([Adblock.checkDomain]).
 
 /** `adblock_status` in adblock's runtime information. */
 enum class AdblockStatus(val word: String) {
     ENABLED("enabled"),
     PAUSED("paused"),
+
+    /** A run is building the lists: `processing` since 4.5, `running` in 4.4 and before. */
     PROCESSING("processing"),
     DISABLED("disabled"),
     STOPPED("stopped"),
@@ -36,8 +40,12 @@ enum class AdblockStatus(val word: String) {
     NONE("no runtime information");
 
     companion object {
+        /** What 4.4 and before write for [PROCESSING]. */
+        private const val RUNNING = "running"
+
         fun of(word: String?): AdblockStatus {
             val w = word?.trim()?.lowercase().orEmpty()
+            if (w == RUNNING) return PROCESSING
             return entries.firstOrNull { it.word == w && it != UNKNOWN && it != NONE } ?: UNKNOWN
         }
     }

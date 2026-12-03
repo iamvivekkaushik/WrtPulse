@@ -129,6 +129,37 @@ private val REPORT_45 = "[" + """
 	]
 }""".trimStart('\n') + "]\n"
 
+/**
+ * `report json` from 4.2.3 (openwrt-23.05), whose f_report cats the report file as it is: a
+ * bare object, not one in an array. Built with the printf calls that write that file: "{ ",
+ * each value line ending in ", ", each top list opened with "[ " and its entries joined by
+ * ",", and requests with five keys.
+ */
+private val REPORT_42 = buildString {
+    append("{ \n")
+    listOf(
+        "start_date" to "2026-12-03", "start_time" to "00:04:12", "end_date" to "2026-12-03", "end_time" to "21:40:03",
+        "total" to "31460", "blocked" to "4812", "percent" to "15.30%",
+    ).forEach { (key, value) -> append("\t\"$key\": \"$value\", \n") }
+    fun top(name: String, entries: List<Pair<String, String>>) {
+        append("\t\"$name\": [ ")
+        entries.forEachIndexed { i, (count, address) ->
+            append(if (i == 0) "\n" else ",\n")
+            append("\t\t{\n\t\t\t\"count\": \"$count\",\n\t\t\t\"address\": \"$address\"\n\t\t}")
+        }
+        append("\n\t],\n")
+    }
+    top("top_clients", listOf("12000" to "192.168.1.52", "9000" to "192.168.1.10"))
+    top("top_domains", listOf("2210" to "connectivitycheck.gstatic.com"))
+    top("top_blocked", listOf("742" to "app-measurement.com", "611" to "googleads.g.doubleclick.net"))
+    append("\t\"requests\": [\n")
+    append(
+        "\n\t\t{\n\t\t\t\"date\": \"2026-12-03\",\n\t\t\t\"time\": \"21:40:03\",\n\t\t\t\"client\": \"192.168.1.52\"," +
+            "\n\t\t\t\"domain\": \"app-measurement.com\",\n\t\t\t\"rc\": \"NX\"\n\t\t}"
+    )
+    append("\n\t]\n}\n")
+}
+
 class AdblockTest {
 
     @get:Rule
@@ -177,7 +208,7 @@ class AdblockTest {
         mapOf(
             "enabled" to AdblockStatus.ENABLED, "paused" to AdblockStatus.PAUSED, "processing" to AdblockStatus.PROCESSING,
             "disabled" to AdblockStatus.DISABLED, "stopped" to AdblockStatus.STOPPED, "error" to AdblockStatus.ERROR,
-            "Enabled" to AdblockStatus.ENABLED, "running" to AdblockStatus.UNKNOWN,
+            "Enabled" to AdblockStatus.ENABLED, "running" to AdblockStatus.PROCESSING, "sleeping" to AdblockStatus.UNKNOWN,
         ).forEach { (word, status) ->
             assertEquals(word, status, rt(STATUS_45.replace(": enabled", ": $word")).status)
         }
@@ -188,6 +219,19 @@ class AdblockTest {
         // A count that isn't one, and one far too long to be one.
         assertNull(rt(STATUS_45.replace("76 412", "-")).domains)
         assertNull(rt(STATUS_45.replace("76 412", "1234567890123")).domains)
+    }
+
+    @Test
+    fun `4_4 and 4_2 write running while they build, which reads as building, with the word kept`() {
+        listOf(STATUS_44, STATUS_42_PAUSED).forEach { text ->
+            val r = rt(text.replace(Regex("""(adblock_status\s+: )\w+""")) { it.groupValues[1] + "running" })
+            assertEquals(AdblockStatus.PROCESSING, r.status)
+            assertEquals("running", r.statusWord)
+            assertNull(Adblock.names(r))
+            assertTrue(Adblock.readBack(r).startsWith("read back: running"))
+            assertEquals("adblock · building its lists", Adblock.hubSummary(AdblockState(installed = true, runtime = r)))
+            assertNull(Adblock.switchFor(AdblockState(installed = true, runtime = r)))
+        }
     }
 
     // ---- the report ----
@@ -235,6 +279,24 @@ class AdblockTest {
         assertNull(Parsers.adblockReport("[not json"))
         // More blocked than queries can't be, and isn't shown as such.
         assertEquals(31_460L, Parsers.adblockReport(REPORT_45.replace("\"4812\"", "\"99999\""))?.blocked)
+    }
+
+    @Test
+    fun `4_2's report, a bare object, reads the same as the array 4_4 and 4_5 print`() {
+        val r = Parsers.adblockReport(REPORT_42) ?: error("4.2's report didn't parse")
+        assertEquals("2026-12-03", r.startDate)
+        assertEquals("00:04:12", r.startTime)
+        assertEquals("21:40:03", r.endTime)
+        assertEquals(31_460L, r.total)
+        assertEquals(4_812L, r.blocked)
+        assertEquals(
+            listOf(BlockedName("app-measurement.com", 742), BlockedName("googleads.g.doubleclick.net", 611)),
+            r.topBlocked,
+        )
+        assertFalse(r.toString().contains("192.168.1.52"))
+        // A bare object that isn't a report, and one cut off.
+        assertNull(Parsers.adblockReport("{ \"total\": \"lots\" }"))
+        assertNull(Parsers.adblockReport(REPORT_42.take(120)))
     }
 
     @Test

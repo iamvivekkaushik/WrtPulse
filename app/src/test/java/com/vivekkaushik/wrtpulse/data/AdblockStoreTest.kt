@@ -72,6 +72,19 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
     var lastRun = "2026-12-03 21:40:00"
     val allowlist = mutableListOf("good.example.org")
 
+    /**
+     * adblock 4.4 or before, as its version string ("4.4.2-r1", "4.2.3"); null for 4.5. Those
+     * releases put the version under adblock_version, write an ISO last run and say `running`
+     * while they build; 4.2 keeps its allowlist as adblock.whitelist and prints its report as a
+     * bare object.
+     */
+    var legacy: String? = null
+
+    /** The word adblock writes while it builds. */
+    val building: String get() = if (legacy == null) "processing" else "running"
+
+    private val is42: Boolean get() = legacy?.startsWith("4.2.") == true
+
     /** What each state read after a write shows, one frame per read; the last one stays. */
     val frames = ArrayDeque<() -> Unit>()
 
@@ -109,13 +122,17 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
                 frames.removeFirstOrNull()?.invoke()
                 ExecResult(state(), "", 0)
             }
+            // Like the init, `report` is refused (exit 1, nothing printed) while another adblock
+            // run is alive, as during a build; with no report built it prints nothing.
             command == Commands.ADBLOCK_REPORT ->
-                ExecResult(if (installed && reportBuilt && status != "processing") REPORT + "\n" else "", "", 0)
+                if (installed && status == building) ExecResult("", "", 1)
+                else ExecResult(if (installed && reportBuilt) report() + "\n" else "", "", 0)
             command == Commands.adblockSwitch(AdblockSwitch.SUSPEND) -> switch { status = "paused"; domains = "0" }
             command == Commands.adblockSwitch(AdblockSwitch.RESUME) -> switch { status = "enabled"; domains = "76 412" }
             command.startsWith("f=/etc/adblock/") -> allow(command)
             command == Commands.ADBLOCK_REPORT_GEN -> {
-                if (initRefuses || reportGenExit != 0) return ExecResult("", "", if (initRefuses) 1 else reportGenExit)
+                val refused = initRefuses || status == building
+                if (refused || reportGenExit != 0) return ExecResult("", "", if (refused) 1 else reportGenExit)
                 reportBuilt = true
                 ExecResult("", "", 0)
             }
@@ -136,7 +153,7 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
         if (initRefuses) return ExecResult("", "", 1)
         if (!switchNeverTakes) {
             repeat(lag) { frames.addLast {} }
-            frames.addLast { status = "processing"; domains = "0" }
+            frames.addLast { status = building; domains = "0" }
             frames.addLast(then)
         }
         return ExecResult("", "", 0)
@@ -149,8 +166,8 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
         if (initRefuses) return ExecResult("", "", 1)
         if (reloadIgnored) return ExecResult("", "", 0)
         repeat(lag) { frames.addLast {} }
-        frames.addLast { status = "processing"; domains = "0" }
-        frames.addLast { status = "processing" }
+        frames.addLast { status = building; domains = "0" }
+        frames.addLast { status = building }
         if (!reloadNeverEnds) {
             frames.addLast {
                 if (reloadEndsInError) {
@@ -164,6 +181,9 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
         }
         return ExecResult("", "", 0)
     }
+
+    /** `report json` as this release prints it. */
+    private fun report(): String = if (is42) REPORT.trim().removeSurrounding("[", "]") else REPORT
 
     fun state(): String = buildString {
         fun sec(name: String, vararg lines: String) {
@@ -180,13 +200,21 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
                 "status",
                 "::: adblock runtime information",
                 "  + adblock_status  : $status",
-                "  + backend_ver     : 4.5.11-r1",
+                if (legacy == null) "  + backend_ver     : 4.5.11-r1" else "  + adblock_version : $legacy",
                 "  + blocked_domains : $domains",
                 "  + dns_backend     : dnsmasq (2.90-r4), /tmp/dnsmasq.cfg01411c.d, 1.23 MB",
                 "  + run_ifaces      : trigger: -, report: br-lan",
-                "  + last_run        : mode: start, date / time: $lastRun, duration: 0m 25s, memory: 812.34 MB available",
+                "  + last_run        : " + if (legacy == null) {
+                    "mode: start, date / time: $lastRun, duration: 0m 25s, memory: 812.34 MB available"
+                } else {
+                    "mode: reload, ${lastRun.replace(' ', 'T')}+00:00, duration: 0m 25s, 812.34 MB available"
+                },
             )
-            sec("allow", "file=${Adblock.ALLOWLIST}", *allowlist.map { "name=$it" }.toTypedArray())
+            sec(
+                "allow",
+                "file=${if (is42) Adblock.WHITELIST else Adblock.ALLOWLIST}",
+                *allowlist.map { "name=$it" }.toTypedArray(),
+            )
         } else {
             sec("status")
             sec("allow")
@@ -574,6 +602,77 @@ class AdblockStoreTest {
         val o = s.buildReport()
         assertEquals(AdblockOutcome.Tone.FAILED, o.tone)
         assertEquals("adblock's init script refused the report (exit 1), as it does while another adblock run is going.", o.message)
+    }
+
+    // ---- adblock 4.4 and 4.2 ----
+
+    @Test
+    fun `on 4_4, running is a build, and the switch, Allow and Build run nothing while it lasts`() = runTest {
+        router.legacy = "4.4.2-r1"
+        router.status = "running"
+        router.domains = "0"
+        val s = store()
+        s.load()
+        assertEquals(AdblockStatus.PROCESSING, s.state!!.status)
+        assertEquals("adblock · building its lists", Adblock.hubSummary(s.state!!))
+        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message)
+        assertEquals(
+            "adblock is building its lists, and would refuse a reload now. Try again once it is done.",
+            s.allow("s.youtube.com").message,
+        )
+        assertEquals(
+            "adblock is building its lists, and would refuse a report now. Try again once it is done.",
+            s.buildReport().message,
+        )
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test
+    fun `on 4_4, the report there was stays while adblock is running a build`() = runTest {
+        router.legacy = "4.4.2-r1"
+        val s = store()
+        s.load()
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+        router.status = "running"
+        s.load()
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+    }
+
+    @Test
+    fun `on 4_4, suspend, resume and Allow wait through running to where they were going`() = runTest {
+        router.legacy = "4.4.2-r1"
+        val s = store()
+        s.load()
+        assertEquals("4.4.2-r1", s.state!!.runtime!!.version)
+        assertEquals(AdblockOutcome.Tone.OK, s.setBlocking(false).tone)
+        assertEquals(AdblockStatus.PAUSED, s.state!!.status)
+        assertEquals(AdblockOutcome.Tone.OK, s.setBlocking(true).tone)
+        assertEquals(AdblockStatus.ENABLED, s.state!!.status)
+        val o = s.allow("s.youtube.com")
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertEquals(
+            "Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded at 21:42 " +
+                "with 76,398 names.",
+            o.message,
+        )
+    }
+
+    @Test
+    fun `on 4_2, Build reads the bare report it built`() = runTest {
+        router.legacy = "4.2.3"
+        router.reportBuilt = false
+        val s = store()
+        s.load()
+        s.loadReport()
+        assertNull(s.report)
+        assertTrue(s.reportRead)
+        val o = s.buildReport()
+        assertEquals(listOf(Commands.ADBLOCK_REPORT_GEN), writes())
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals(listOf("app-measurement.com", "googleads.g.doubleclick.net"), s.report!!.topBlocked.map { it.domain })
     }
 
     // ---- install ----
