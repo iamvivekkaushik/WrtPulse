@@ -270,6 +270,38 @@ class WifiQrTest {
         assertEquals("WIFI:T:WEP;S:Legacy;P:fghij;;", (WifiQr.plan(net) as WifiQrPlan.Code).code.payload)
     }
 
+    @Test
+    fun `an apostrophe in a name or a key reaches the code as itself, not as uci show's escape`() {
+        // uci show prints a ' inside a value as '\''; a code carrying that would name a
+        // network that does not exist and give the wrong password.
+        val uci = Parsers.uciShow(
+            """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.home=wifi-iface
+            wireless.home.device='radio0'
+            wireless.home.mode='ap'
+            wireless.home.ssid='Bob'\''s Net'
+            wireless.home.encryption='psk2'
+            wireless.home.key='it'\''s-a-secret'\'''
+            wireless.old=wifi-iface
+            wireless.old.device='radio0'
+            wireless.old.mode='ap'
+            wireless.old.ssid='Legacy'
+            wireless.old.encryption='wep-open'
+            wireless.old.key='1'
+            wireless.old.key1='s:a'\''b'\''c'
+            """.trimIndent()
+        )
+        val nets = Parsers.wireless(uci).second
+        val home = nets.single { it.section == "home" }
+        assertEquals("Bob's Net", home.ssid)
+        assertEquals("it's-a-secret'", home.key)
+        assertEquals("WIFI:T:WPA;S:Bob's Net;P:it's-a-secret';;", (WifiQr.plan(home) as WifiQrPlan.Code).code.payload)
+        val old = nets.single { it.section == "old" }
+        assertEquals("WIFI:T:WEP;S:Legacy;P:a'b'c;;", (WifiQr.plan(old) as WifiQrPlan.Code).code.payload)
+    }
+
     // ---- the images ----
 
     @Test

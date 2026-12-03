@@ -23,9 +23,10 @@ import org.junit.Test
 
 /**
  * A router that answers every command with the same `uci show` sections and records what it
- * was asked, so a test can say nothing was written.
+ * was asked, so a test can say nothing was written. [wireless] can change between reads, as
+ * an edit made elsewhere in the app changes the router.
  */
-private class UciRouter(private val wireless: String, private val network: String = "", private val firewall: String = "") :
+private class UciRouter(var wireless: String, private val network: String = "", private val firewall: String = "") :
     SshClient {
     val commands = mutableListOf<String>()
 
@@ -194,6 +195,49 @@ class WifiShareTest {
         assertTrue(share.onAir)
         assertTrue(router.commands.isNotEmpty())
         assertTrue(router.commands.none { "batch" in it || "commit" in it || "uci set" in it })
+    }
+
+    @Test
+    fun `a guest name and password with an apostrophe reach the code as they are`() = runTest {
+        // uci show prints ' inside a value as '\''.
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.wrtpulse_guest=wifi-iface
+            wireless.wrtpulse_guest.device='radio0'
+            wireless.wrtpulse_guest.mode='ap'
+            wireless.wrtpulse_guest.ssid='Bob'\''s Guests'
+            wireless.wrtpulse_guest.network='wrtpulse_guest'
+            wireless.wrtpulse_guest.encryption='psk2'
+            wireless.wrtpulse_guest.key='it'\''s-for-guests'
+        """.trimIndent()
+        val store = GuestStore(session(UciRouter(wireless)))
+        store.load()
+        assertEquals("Bob's Guests", store.existing!!.ssid)
+        assertEquals("WIFI:T:WPA;S:Bob's Guests;P:it's-for-guests;;", store.share()!!.code!!.payload)
+    }
+
+    @Test
+    fun `a second read picks up a password changed on the router since the first, and Share carries it`() = runTest {
+        fun guest(key: String) = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.wrtpulse_guest=wifi-iface
+            wireless.wrtpulse_guest.device='radio0'
+            wireless.wrtpulse_guest.mode='ap'
+            wireless.wrtpulse_guest.ssid='Casa-Guest'
+            wireless.wrtpulse_guest.network='wrtpulse_guest'
+            wireless.wrtpulse_guest.encryption='psk2'
+            wireless.wrtpulse_guest.key='$key'
+        """.trimIndent()
+        val router = UciRouter(guest("first-password"))
+        val store = GuestStore(session(router))
+        store.load()
+        assertEquals("first-password", store.share()!!.code!!.key)
+        // Changed and applied in Network › Wireless; the guest sheet reads again on opening.
+        router.wireless = guest("second-password")
+        store.load()
+        assertEquals("second-password", store.share()!!.code!!.key)
     }
 
     @Test

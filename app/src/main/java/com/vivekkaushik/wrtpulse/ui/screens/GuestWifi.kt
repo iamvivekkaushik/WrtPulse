@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -47,6 +48,7 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -62,11 +64,21 @@ class NodeOf(val primaryName: String, val openPrimary: (() -> Unit)?)
 fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, node: NodeOf? = null) {
     if (store == null) return
     val kind = store.kind
-    LaunchedEffect(store) { if (!store.loaded) store.load() }
+    // Read the router each time the sheet opens, not only the first time: the network can
+    // have changed in Network › Wireless since. Share waits until this opening's read is back
+    // without an error, so its code never comes from an earlier read. A Wireless apply
+    // reloads Wi-Fi, and a read that fails right after it leaves the old key in the store.
+    var readNow by remember(store) { mutableStateOf(false) }
+    LaunchedEffect(store) {
+        // A read from before this opening may still be finishing; ours comes after it.
+        snapshotFlow { store.loading }.first { !it }
+        store.load()
+        readNow = store.error == null
+    }
     // Share swaps this sheet for the QR one, as design 12 draws it over the Dashboard. Back
     // steps out of it to the network again; Done closes the sheet altogether.
     var sharing by remember(store) { mutableStateOf(false) }
-    val share = if (sharing) store.share()?.takeIf { it.code != null } else null
+    val share = if (sharing && readNow) store.share()?.takeIf { it.code != null } else null
     if (share != null) {
         BackHandler { sharing = false }
         WifiShareSheet(share, onDone = onDismiss)
@@ -87,7 +99,7 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
         when {
             !store.loaded && store.error == null ->
                 Text("Reading the router…", style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 20.dp))
-            store.existing != null -> ManageGuest(store, onDismiss, onShare = { sharing = true })
+            store.existing != null -> ManageGuest(store, onDismiss, onShare = if (readNow) ({ sharing = true }) else null)
             // A node carries the primary's copy, or nothing until the primary has one to push.
             store.mirrored != null || node != null -> MirroredGuest(store, node)
             else -> CreateGuest(store, hostname, onDismiss)
@@ -255,7 +267,7 @@ private fun MirroredGuest(store: GuestStore, node: NodeOf?) {
 }
 
 @Composable
-private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: () -> Unit) {
+private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     val net = store.existing ?: return
     val kind = store.kind
@@ -273,7 +285,8 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: () ->
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        WToggle(net.enabled) { scope.launch { store.setEnabled(!net.enabled) } }
+        // Held while the sheet's read is under way: it may be about to bring different APs.
+        WToggle(net.enabled, if (store.loading) null else ({ scope.launch { store.setEnabled(!net.enabled) } }))
     }
 
     if (!net.open) {
@@ -303,27 +316,32 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: () ->
         if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.Accent), modifier = Modifier.padding(top = 5.dp))
     }
 
-    when (val plan = store.share()?.plan) {
-        is WifiQrPlan.Code -> {
-            Spacer(Modifier.height(12.dp))
-            ShareQrButton(onShare)
+    // Null until this opening's read is back (see GuestSheet): nothing to share from before it.
+    if (onShare != null) {
+        when (val plan = store.share()?.plan) {
+            is WifiQrPlan.Code -> {
+                Spacer(Modifier.height(12.dp))
+                ShareQrButton(onShare)
+            }
+            is WifiQrPlan.NoCode -> Text(
+                plan.reason,
+                style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            null -> {}
         }
-        is WifiQrPlan.NoCode -> Text(
-            plan.reason,
-            style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        null -> {}
     }
 
     store.notice?.let { Text(it, style = sans(11f, 400, Wrt.Accent, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
     store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
 
     Spacer(Modifier.height(16.dp))
+    // Not while the sheet's read is under way: remove() reads the router again first, and a
+    // read already running would make that one return without reading.
     HoldButton(
         if (store.applying) "Removing…" else "Remove ${kind.noun}",
         "Hold — removes the whole network",
-        Modifier.fillMaxWidth(), danger = true, enabled = !store.applying, height = 46.dp,
+        Modifier.fillMaxWidth(), danger = true, enabled = !store.applying && !store.loading, height = 46.dp,
     ) { scope.launch { if (store.remove()) onDismiss() } }
     Text(
         "Deletes the ${kind.ssidSuffix} SSID, its subnet, DHCP pool and firewall zone.",

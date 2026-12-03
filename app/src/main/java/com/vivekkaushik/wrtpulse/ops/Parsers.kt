@@ -3117,12 +3117,15 @@ object Parsers {
     /**
      * `uci show wireless` → flat key/value map, quotes stripped.
      * e.g. wireless.@wifi-iface[0].ssid='Casa'
+     *
+     * uci prints a `'` inside a value as `'\''` (close the quote, an escaped quote, open it
+     * again), so `ssid='Bob'\''s Net'` is the name `Bob's Net`; that escape is undone here.
      */
     fun uciShow(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
         val idx = line.indexOf('=')
         if (idx <= 0) return@mapNotNull null
         val key = line.substring(0, idx).trim()
-        val value = line.substring(idx + 1).trim().removeSurrounding("'")
+        val value = line.substring(idx + 1).trim().removeSurrounding("'").replace("'\\''", "'")
         key to value
     }.toMap()
 
