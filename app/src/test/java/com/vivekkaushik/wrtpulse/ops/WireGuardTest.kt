@@ -204,6 +204,38 @@ class WireGuardTest {
         assertEquals(SessionPath.Unknown, WireGuard.sessionPath(state))
     }
 
+    @Test
+    fun `the route is asked from the session's own address, so a rule that picks a table by source is followed`() {
+        // wg0's routes in a table of their own, reached by a rule on wg0's address: asked from
+        // that address the kernel answers wg0; asked from no address, the main table's WAN.
+        val bySource = "if [ \"\$4 \$5\" = \"from 10.8.0.1\" ]; then echo \"\$3 from \$5 dev wg0 table 100\"; " +
+            "else echo \"\$3 via 203.0.113.1 dev wan src 203.0.113.7\"; fi"
+        val state = Parsers.wgState(runState(env = mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22"), ip = bySource))
+        assertEquals("wg0", state.clientDevice)
+        assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(state))
+    }
+
+    @Test
+    fun `the source is field 3 of SSH_CONNECTION, and SSH_CLIENT, whose field 3 is a port, gives none`() {
+        fun asked(env: Map<String, String>) = Parsers.sections(runState(env = env, ip = "echo \"\$*\""))["route"].orEmpty().trim()
+        assertEquals("route get 10.8.0.2 from 10.8.0.1", asked(mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22")))
+        assertEquals(
+            "route get 192.168.1.50 from 192.168.1.1",
+            asked(mapOf("SSH_CONNECTION" to "::ffff:192.168.1.50 50022 ::ffff:192.168.1.1 22")),
+        )
+        assertEquals("route get fd00::2 from fd00::1", asked(mapOf("SSH_CONNECTION" to "fd00::2 50022 fd00::1 22")))
+        assertEquals("route get 192.168.1.50", asked(mapOf("SSH_CLIENT" to "192.168.1.50 50022 22")))
+    }
+
+    @Test
+    fun `when the kernel won't answer for that source, no sourceless answer stands in and the subnets decide`() {
+        val refusesSource = "if [ \"\$4\" = from ]; then echo 'RTNETLINK answers: Invalid argument' >&2; return 2; fi; " +
+            "echo \"\$3 via 203.0.113.1 dev wan src 203.0.113.7\""
+        val state = Parsers.wgState(runState(env = mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22"), ip = refusesSource))
+        assertNull(state.clientDevice)
+        assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(state))
+    }
+
     // ---- parsing ----
 
     @Test
@@ -435,10 +467,38 @@ class WireGuardTest {
         val s = state()
         assertEquals(SessionPath.Over("wg0", "10.8.0.2"), WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "wg0")))
         assertEquals(SessionPath.Elsewhere("192.168.1.50"), WireGuard.sessionPath(s.copy(client = "192.168.1.50", clientDevice = "br-lan")))
-        // Even for an address in wg0's subnet: the kernel answers it through br-lan, so Stop leaves it be.
-        assertEquals(SessionPath.Elsewhere("10.8.0.2"), WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "br-lan")))
         // A down interface carries nothing.
         assertEquals(SessionPath.Elsewhere("10.9.0.7"), WireGuard.sessionPath(s.copy(client = "10.9.0.7", clientDevice = "wg1")))
+    }
+
+    @Test
+    fun `a kernel answer that contradicts an up interface's own subnet promises nothing either way`() {
+        val s = state()
+        // Inside wg0's 10.8.0.1/24 and fd00::1/64, yet the kernel names br-lan: something it was
+        // not asked about decides, such as a firewall mark, or the subnets overlap.
+        assertEquals(SessionPath.Unknown, WireGuard.sessionPath(s.copy(client = "10.8.0.2", clientDevice = "br-lan")))
+        assertEquals(SessionPath.Unknown, WireGuard.sessionPath(s.copy(client = "fd00::7", clientDevice = "br-lan")))
+        // A down interface's subnet says nothing about how the session comes in.
+        assertEquals(SessionPath.Elsewhere("10.9.0.7"), WireGuard.sessionPath(s.copy(client = "10.9.0.7", clientDevice = "br-lan")))
+        // Peers' allowed IPs don't overrule the kernel: a VPN-client peer that carries the default
+        // route in two halves covers every LAN phone too.
+        val halves = WgState(
+            WG_NOW, "/usr/bin/wg", "192.168.1.50", "br-lan",
+            listOf(
+                iface(
+                    "wg0", up = true, addresses = listOf("10.64.0.2/32"),
+                    peers = listOf(peer(handshake = WG_NOW - 5, allowed = listOf("0.0.0.0/1", "128.0.0.0/1"))),
+                )
+            ),
+        )
+        assertEquals(SessionPath.Elsewhere("192.168.1.50"), WireGuard.sessionPath(halves))
+        // Nor does a site-to-site peer's range, with its interface up and the peer loaded.
+        val wg1Up = s.copy(
+            client = "192.168.50.7",
+            clientDevice = "br-lan",
+            interfaces = s.interfaces.map { i -> i.copy(up = true, peers = i.peers.map { it.copy(live = !it.disabled) }) },
+        )
+        assertEquals(SessionPath.Elsewhere("192.168.50.7"), WireGuard.sessionPath(wg1Up))
     }
 
     @Test
@@ -598,20 +658,25 @@ class WireGuardTest {
     }
 
     /**
-     * [Commands.WG_STATE] in sh with fixtures standing in for uci and wg, and the route lookup
-     * answered as the kernel would for a client on wg0. The clock and the client address are the
-     * shell's own.
+     * [Commands.WG_STATE] in sh with fixtures standing in for uci and wg, and `ip` shadowed by a
+     * shell function whose body is [ip], so the test answers the route lookup and sees the
+     * arguments the read really passes. By default it answers as the kernel would for a client
+     * on wg0. The clock and the client address are the shell's own.
      */
-    private fun runState(env: Map<String, String>, busybox: Boolean = false): String {
+    private fun runState(env: Map<String, String>, busybox: Boolean = false, ip: String = IP_ON_WG0): String {
         val dump = tmp.newFile().apply { writeText(WG_RAW_DUMP + "\n") }
         val uci = tmp.newFile().apply { writeText(WG_RAW_UCI + "\n") }
-        var script = Commands.WG_STATE
+        var read = Commands.WG_STATE
             .replace(WG_SHOW, "cat '${dump.path}'")
             .replace("uci -q show network", "cat '${uci.path}'")
-            .replace("ip route get \"\$c\"", "echo \"\$c dev wg0 src 10.8.0.1\"")
-        if (busybox) script = script.replace("| awk '", "| $BUSYBOX awk '").replace("| grep -E", "| $BUSYBOX grep -E")
-        listOf("wg show", "uci -q", "ip route").forEach { assertFalse(it, script.contains(it)) }
-        return runShell(script, shell = if (busybox) listOf(BUSYBOX, "sh", "-c") else listOf("/bin/sh", "-c"), env = env)
+        if (busybox) read = read.replace("| awk '", "| $BUSYBOX awk '").replace("| grep -E", "| $BUSYBOX grep -E")
+        listOf("wg show", "uci -q").forEach { assertFalse(it, read.contains(it)) }
+        assertTrue("the read asks ip for the route", read.contains("ip route get "))
+        return runShell(
+            "ip() { $ip; }; $read",
+            shell = if (busybox) listOf(BUSYBOX, "sh", "-c") else listOf("/bin/sh", "-c"),
+            env = env,
+        )
     }
 
     private fun runShell(script: String, shell: List<String> = listOf("/bin/sh", "-c"), env: Map<String, String> = emptyMap()): String {
@@ -636,5 +701,8 @@ class WireGuardTest {
     private companion object {
         const val BUSYBOX = "/usr/bin/busybox"
         const val WG_SHOW = "wg show all dump 2>/dev/null"
+
+        /** `ip route get <client> …` answered as the kernel would for a client on wg0. */
+        const val IP_ON_WG0 = "echo \"\$3 dev wg0 src 10.8.0.1\""
     }
 }

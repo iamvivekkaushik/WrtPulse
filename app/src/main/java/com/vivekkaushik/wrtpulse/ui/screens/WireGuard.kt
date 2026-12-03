@@ -323,7 +323,7 @@ private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = b
             withStyle(SpanStyle(color = Wrt.Red)) { append("This app comes in over ${iface.name}, so Stop cuts it off. ") }
         path is SessionPath.Unknown ->
             withStyle(SpanStyle(color = Wrt.Amber)) {
-                append("The router didn't say how this phone comes in; if it's over ${iface.name}, Stop cuts the app off. ")
+                append("The app can't tell whether this phone comes in over ${iface.name}; if it does, Stop cuts the app off. ")
             }
         else -> append("This phone isn't coming in over ${iface.name}, so the app keeps working. ")
     }
@@ -484,7 +484,7 @@ private fun ConfirmDialog(iface: WgInterface, action: WgAction, path: SessionPat
                         "drops that connection while it goes down and up, and if ${iface.name} doesn't come back, the " +
                         "app stays cut off." to Wrt.Amber
                 path is SessionPath.Unknown ->
-                    "The router didn't say how this phone comes in. If it's over ${iface.name}, this " +
+                    "The app can't tell whether this phone comes in over ${iface.name}. If it does, this " +
                         (if (action == WgAction.STOP) "cuts the app off." else "drops the app's connection for a moment.") to Wrt.Amber
                 path is SessionPath.Over -> "This phone comes in over ${path.iface}, not ${iface.name}, so the app keeps working." to Wrt.TextSecondary
                 path is SessionPath.Elsewhere -> "This phone comes in from ${path.client}, not over ${iface.name}, so the app keeps working." to Wrt.TextSecondary

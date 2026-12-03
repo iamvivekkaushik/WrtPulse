@@ -87,7 +87,10 @@ data class WgState(
     val wgPath: String?,
     /** The address this app's SSH session comes from, as the router sees it. */
     val client: String?,
-    /** The device the kernel answers [client] through (`ip route get`); null when it didn't say. */
+    /**
+     * The device the kernel answers [client] through (`ip route get`, asked from the router's own
+     * end of the session); null when it didn't say.
+     */
     val clientDevice: String?,
     val interfaces: List<WgInterface>,
 ) {
@@ -112,7 +115,10 @@ sealed interface SessionPath {
     /** It comes in from [client] over something else. */
     data class Elsewhere(val client: String) : SessionPath
 
-    /** The router didn't say where the session comes from, so nothing is promised either way. */
+    /**
+     * The router didn't say where the session comes from, or the kernel's answer contradicts an
+     * up interface's own subnet, so nothing is promised either way.
+     */
     data object Unknown : SessionPath
 }
 
@@ -264,21 +270,30 @@ object WireGuard {
      * Whether this app's SSH session comes in over one of the WireGuard interfaces, so that
      * stopping it would cut the app off.
      *
-     * The kernel's answer comes first: the device `ip route get <client>` names is the one the
-     * router answers this phone through. Without it, the client address is held against each up
-     * interface's own subnets and the allowed IPs of the peers wg runs on it. A `/0` there (a
-     * peer that carries the default route, as on a router that is itself a VPN client) is
-     * skipped: it contains every address, so it says nothing about this one, and counting it
-     * would warn every LAN phone.
+     * The kernel's answer comes first: the device `ip route get <client> from <router's end>`
+     * names is the one the router answers this phone through. One thing overrules it: a client
+     * inside an up interface's own subnet while the kernel names another device. The two
+     * disagree, so something the lookup isn't told decides (a firewall mark, say) or the subnets
+     * overlap, and nothing is promised either way. Peers' allowed IPs don't overrule the kernel
+     * like that: a default route carried in two halves (`0.0.0.0/1`, `128.0.0.0/1`) covers every
+     * LAN phone too.
+     *
+     * Without the kernel's answer, the client address is held against each up interface's own
+     * subnets and the allowed IPs of the peers wg runs on it. A `/0` there (a peer that carries
+     * the default route, as on a router that is itself a VPN client) is skipped: it contains
+     * every address, so it says nothing about this one, and counting it would warn every LAN
+     * phone.
      */
     fun sessionPath(state: WgState): SessionPath {
         val client = normalClient(state.client) ?: return SessionPath.Unknown
         val up = state.interfaces.filter { it.up }
+        val ip = addressBytes(client)
         state.clientDevice?.let { dev ->
-            return up.firstOrNull { it.name == dev }?.let { SessionPath.Over(it.name, client) }
-                ?: SessionPath.Elsewhere(client)
+            up.firstOrNull { it.name == dev }?.let { return SessionPath.Over(it.name, client) }
+            val inSubnet = ip != null && up.any { iface -> iface.addresses.any { covers(it, ip) } }
+            return if (inSubnet) SessionPath.Unknown else SessionPath.Elsewhere(client)
         }
-        val ip = addressBytes(client) ?: return SessionPath.Unknown
+        if (ip == null) return SessionPath.Unknown
         val hit = up.firstOrNull { iface ->
             iface.addresses.any { covers(it, ip) } ||
                 iface.peers.any { p -> p.live && p.allowedIps.any { covers(it, ip) } }

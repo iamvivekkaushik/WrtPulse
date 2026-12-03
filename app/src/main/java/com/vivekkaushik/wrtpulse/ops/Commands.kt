@@ -2387,13 +2387,21 @@ object Commands {
      * address this SSH session comes from and the device the kernel answers it through, so the
      * page can tell whether stopping an interface would cut the app off; uci's interfaces and
      * peers; and the dump.
+     *
+     * The route is asked from the router's own end of the session, field 3 of `$SSH_CONNECTION`,
+     * as the kernel routes the session's replies: a rule that picks a table by source applies
+     * only when a source is given. `$SSH_CLIENT` has no such field (its third is a port), so
+     * without `$SSH_CONNECTION` no source is passed. If the kernel won't answer for that source,
+     * nothing is printed and the page compares subnets instead: an answer for a source the
+     * session doesn't use is the one that can be wrong.
      */
     val WG_STATE: String = sectioned(
         listOf(
             "now" to "date +%s",
             "wg" to "command -v wg 2>/dev/null || true",
             "client" to "s=\"\${SSH_CONNECTION:-\$SSH_CLIENT}\"; c=\"\${s%% *}\"; c=\"\${c#::ffff:}\"; echo \"\$c\"",
-            "route" to "[ -n \"\$c\" ] && ip route get \"\$c\" 2>/dev/null | head -n 1 || true",
+            "route" to "set -- \$SSH_CONNECTION; v=\"\${3#::ffff:}\"; " +
+                "[ -n \"\$c\" ] && ip route get \"\$c\" \${v:+from \"\$v\"} 2>/dev/null | head -n 1 || true",
             "uci" to WG_UCI,
             "dump" to WG_DUMP,
         )
