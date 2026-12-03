@@ -266,6 +266,19 @@ object Upnp {
     }
 
     /**
+     * How many mappings the lease file lists, as far as the read went: "1000+" when the file is
+     * longer than the read takes ([UpnpState.leasesCut]), since more may follow.
+     */
+    fun leaseCount(s: UpnpState): String = "${s.leases.size}${if (s.leasesCut) "+" else ""}"
+
+    /**
+     * OPEN NOW's count, and the hub's: only a running miniupnpd has a port open, so while it is
+     * stopped this is 0, with no "+", however long the lease file is. What the file still lists
+     * is said apart, with [leaseCount].
+     */
+    fun openCount(s: UpnpState): String = if (s.running) leaseCount(s) else "0"
+
+    /**
      * The hub row's line: "IGD + NAT-PMP on · 3 open", "off", or that it isn't installed. The
      * count reads "1000+" when the lease file is longer than the read takes.
      */
@@ -278,7 +291,7 @@ object Upnp {
             !s.running -> "not running"
             // No lease file: there is no list to count.
             s.config.leaseFile == null -> "running"
-            else -> "${s.leases.size}${if (s.leasesCut) "+" else ""} open"
+            else -> "${openCount(s)} open"
         }
     }
 }

@@ -113,7 +113,8 @@ fun UpnpScreen(store: UpnpStore?, latencyMs: Int, onBack: () -> Unit) {
                             AmberLine(
                                 "uci holds upnpd changes it hasn't committed (uci changes upnpd lists " +
                                     "${s.uncommitted.size}). The page reads them as set, but they aren't on flash, " +
-                                    "and a reboot loses them."
+                                    "and a reboot loses them." +
+                                    if (store.commitOnly) " Review & Apply commits them." else ""
                             )
                         }
                         when {
@@ -155,9 +156,11 @@ fun UpnpScreen(store: UpnpStore?, latencyMs: Int, onBack: () -> Unit) {
                 }
             }
             if (store.pendingCount > 0) {
+                val n = store.pendingCount
                 FormActionBar(
-                    pendingCount = store.pendingCount,
-                    countLabel = if (store.pendingCount == 1) "Unsaved change" else "Unsaved changes",
+                    pendingCount = n,
+                    // After a failed commit, what is left is uci's own lines, to commit.
+                    countLabel = (if (store.commitOnly) "Uncommitted line" else "Unsaved change") + if (n == 1) "" else "s",
                     saveLabel = "Review & Apply",
                     saveEnabled = !store.applying,
                     onCancel = { store.revert() },
@@ -217,7 +220,7 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (ops.isNotEmpty()) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (store.pendingCount > 0) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 2.dp),
     ) {
@@ -237,8 +240,13 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
             on = shown.secure, edited = shown.secure != saved.secure, enabled = editable,
         ) { store.setSecure(!shown.secure) }
     }
-    // What Apply will write, before it runs; with nothing staged, the read the switches show.
-    if (ops.isNotEmpty()) CodeBlock(emptyList(), ops.map { "uci $it" }) else ReadCommand()
+    // What Apply will write, before it runs, or after a failed commit the commit it will run;
+    // with nothing staged, the read the switches show.
+    when {
+        ops.isNotEmpty() -> CodeBlock(emptyList(), ops.map { "uci $it" })
+        store.commitOnly -> CodeBlock(emptyList(), listOf("uci commit upnpd"))
+        else -> ReadCommand()
+    }
 
     if (store.exposes()) {
         NoteCard(
@@ -268,11 +276,13 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
     val leaseFile = s.config.leaseFile
     val open = if (s.running) s.leases else emptyList()
     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel("OPEN NOW · ${open.size}${if (s.leasesCut) "+" else ""}", size = 9.5f, tracking = 0.16)
+        SectionLabel("OPEN NOW · ${Upnp.openCount(s)}", size = 9.5f, tracking = 0.16)
         FlexSpacer()
         Text(leaseFile ?: "no lease file", style = mono(9f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    if (leaseFile != null && s.leasesCut) {
+    // Only a running miniupnpd has a list here to cut short. While it is stopped, the note
+    // below counts the file instead, and its count carries the "+".
+    if (leaseFile != null && s.running && s.leasesCut) {
         AmberLine(
             "The lease file has ${s.leaseLines} lines, and only the first ${Upnp.LEASE_LINES} were read: " +
                 "mappings after them aren't listed or counted here."
@@ -283,11 +293,13 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
             "upnp_lease_file is empty, so miniupnpd keeps no list of the ports it opens and the app has nothing to read."
         )
         !s.running -> EmptyNote(
-            when (val n = s.leases.size) {
-                0 -> "miniupnpd isn't running, so no port is open."
-                else -> "miniupnpd isn't running, so no port is open. The lease file still lists $n " +
-                    "mapping${if (n == 1) "" else "s"}, and miniupnpd opens ${if (n == 1) "it" else "them"} again " +
-                    "when it starts, unless ${if (n == 1) "it has" else "they have"} expired by then."
+            if (s.leases.isEmpty()) {
+                "miniupnpd isn't running, so no port is open."
+            } else {
+                val one = s.leases.size == 1 && !s.leasesCut
+                "miniupnpd isn't running, so no port is open. The lease file still lists ${Upnp.leaseCount(s)} " +
+                    "mapping${if (one) "" else "s"}, and miniupnpd opens ${if (one) "it" else "them"} again " +
+                    "when it starts, unless ${if (one) "it has" else "they have"} expired by then."
             }
         )
         open.isEmpty() -> EmptyNote("No device has opened a port.")
@@ -462,6 +474,9 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
     val want = store.switches() ?: return
     val saved = store.saved() ?: return
     val ops = store.ops()
+    // After a failed commit the lines are in uci's delta already, and only the commit is left.
+    val commitOnly = store.commitOnly
+    val count = store.pendingCount
     // The sheet shows only its own Apply's failure, not a Remove's or an older review's: this
     // resets each time the sheet opens.
     var tried by remember { mutableStateOf(false) }
@@ -469,15 +484,25 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Review changes", style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${ops.size} op${if (ops.size == 1) "" else "s"}", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(
+                if (commitOnly) {
+                    "uci commit · $count line${if (count == 1) "" else "s"}"
+                } else {
+                    "uci batch · ${ops.size} op${if (ops.size == 1) "" else "s"}"
+                },
+                style = mono(10.5f, 500, Wrt.TextDim),
+            )
+        }
+        val lead = if (commitOnly) {
+            "uci holds these lines but hasn't committed them, so they aren't on flash. Apply commits them, and "
+        } else {
+            "These run on the router when you apply. Then uci commits upnpd, and "
         }
         Text(
-            if (want.service) {
-                "These run on the router when you apply. Then uci commits upnpd, and miniupnpd is set to start at " +
-                    "boot and restarted, which is what loads the change."
+            lead + if (want.service) {
+                "miniupnpd is set to start at boot and restarted, which is what loads the change."
             } else {
-                "These run on the router when you apply. Then uci commits upnpd, and miniupnpd is stopped and no " +
-                    "longer started at boot."
+                "miniupnpd is stopped and no longer started at boot."
             },
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
@@ -494,14 +519,23 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
             store.diffLines().forEach { (line, added) ->
                 Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
             }
-            Text(
-                "uci commit upnpd && ${Commands.upnpService(want.service)}",
-                style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
-            )
+            if (s.uncommitted.isNotEmpty()) {
+                // The commit writes all of uci's upnpd delta to flash, not only the lines above.
+                val dim = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp)
+                Text("# uci changes upnpd: not on flash yet, and the commit takes them", style = dim)
+                s.uncommitted.forEach { Text(Upnp.printable(it), style = mono(11f, 500, Wrt.Amber, lineHeight = 19.sp)) }
+            }
+            // The line both Apply commands end with; after a failed commit, all that runs.
+            Text(Commands.upnpCommit(want.service), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+        }
+        val preview = if (commitOnly) {
+            "The lines are what uci changes upnpd lists now."
+        } else {
+            "These lines are the preview, what uci changes upnpd would list once staged."
         }
         ReviewNote(
-            "No dry run: miniupnpd has none. These lines are the preview, what uci changes upnpd would list once " +
-                "staged. After Apply the app re-reads uci and procd until miniupnpd shows the change, for up to 10 s."
+            "No dry run: miniupnpd has none. $preview After Apply the app re-reads uci and procd until miniupnpd " +
+                "shows the change, for up to 10 s."
         )
         if (want.service && saved.service) {
             ReviewNote("The restart drops every open port for a moment; miniupnpd opens again the ones its lease file lists.")
@@ -510,10 +544,10 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
             ReviewNote("On a first start, as after an install, the init script runs fw4 reload if fw4 hasn't loaded miniupnpd's chains yet.")
         }
         if (want.service && !saved.service && s.leases.isNotEmpty()) {
-            val n = s.leases.size
+            val one = s.leases.size == 1 && !s.leasesCut
             NoteCard(
-                "The lease file still lists $n mapping${if (n == 1) "" else "s"} from before. miniupnpd opens " +
-                    "${if (n == 1) "it" else "them"} again when it starts, unless ${if (n == 1) "it has" else "they have"} expired."
+                "The lease file still lists ${Upnp.leaseCount(s)} mapping${if (one) "" else "s"} from before. miniupnpd " +
+                    "opens ${if (one) "it" else "them"} again when it starts, unless ${if (one) "it has" else "they have"} expired."
             )
         }
         store.outcome?.takeIf { tried && it.tone == UpnpOutcome.Tone.FAILED }?.let {
@@ -523,10 +557,10 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
         PrimaryButton(
             when {
                 store.applying -> "Applying…"
-                ops.size == 1 -> "Apply 1 change"
-                else -> "Apply ${ops.size} changes"
+                count == 1 -> "Apply 1 change"
+                else -> "Apply $count changes"
             },
-            enabled = !store.applying && ops.isNotEmpty(),
+            enabled = !store.applying && count > 0,
             onClick = {
                 tried = true
                 onApply()

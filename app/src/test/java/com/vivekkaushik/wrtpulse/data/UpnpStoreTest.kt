@@ -103,6 +103,7 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
                 ExecResult(state(), "", 0)
             }
             command.startsWith("uci batch <<'WRTPULSE_EOF'\n") -> batch(command)
+            command.startsWith("uci commit upnpd && ") -> commit(command)
             command.startsWith("trap '' HUP PIPE;") -> remove(command)
             command == Commands.upnpPlan("miniupnpd-nftables") -> ExecResult(PLAN, "", 0)
             command == Commands.upnpInstall("miniupnpd-nftables") -> if (installLands) {
@@ -118,14 +119,21 @@ private class UpnpRouter(override val target: SshTarget) : SshConnection {
         }
     }
 
+    /** The batch goes into uci's delta, which `uci show` reads at once; then the commit and the rest. */
     private fun batch(command: String): ExecResult {
         if (!batchRefused) {
             Regex("""^set upnpd\.config\.(\w+)='([01])'$""", RegexOption.MULTILINE).findAll(command).forEach {
                 uci[it.groupValues[1]] = it.groupValues[2]
-                if (commitFails) pending += "upnpd.config.${it.groupValues[1]}='${it.groupValues[2]}'"
+                pending += "upnpd.config.${it.groupValues[1]}='${it.groupValues[2]}'"
             }
         }
+        return commit(command)
+    }
+
+    /** `uci commit upnpd`, then the service line after its `&&`: how every Apply command ends. */
+    private fun commit(command: String): ExecResult {
         if (commitFails) return ExecResult("", "uci: I/O error", 1)
+        pending.clear()
         when {
             command.endsWith(Commands.upnpService(true)) -> pend {
                 boot = true
@@ -430,6 +438,57 @@ class UpnpStoreTest {
         assertEquals(2345, s.state!!.pid)
         assertEquals(1 + 10, router.execs.count { it == Commands.UPNP_STATE })
         assertEquals(listOf(false), kept)
+    }
+
+    @Test
+    fun `a change whose commit failed stays on offer, and Apply then commits it and runs the service line`() = runTest {
+        router.commitFails = true
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        val sent = writes().size
+        // uci show reads the batch as set, so no line is left to write, but none of it is on flash.
+        assertEquals(emptyList<String>(), s.ops())
+        assertTrue(s.commitOnly)
+        assertEquals(1, s.pendingCount)
+        // The overlay is still full: the commit fails again, says so again, and stays on offer.
+        assertFalse(s.apply())
+        assertEquals(listOf(Commands.upnpCommit(on = true)), writes().drop(sent))
+        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("didn't commit them"))
+        assertTrue(s.commitOnly)
+        assertEquals(2345, s.state!!.pid)
+        // Room again: Apply runs what the failed commit skipped, and nothing more.
+        router.commitFails = false
+        assertTrue(s.apply())
+        assertEquals(listOf(Commands.upnpCommit(on = true), Commands.upnpCommit(on = true)), writes().drop(sent))
+        val o = s.outcome!!
+        assertEquals(UpnpOutcome.Tone.OK, o.tone)
+        assertTrue(o.message, o.message.contains("enable_natpmp='1'"))
+        assertTrue(o.message, o.message.contains("running (pid 2445) and starts at boot"))
+        assertEquals(emptyList<String>(), s.state!!.uncommitted)
+        assertNull(s.staged)
+        assertFalse(s.commitOnly)
+        assertEquals(0, s.pendingCount)
+        assertEquals(listOf(false, false, true), kept)
+    }
+
+    @Test
+    fun `revert drops the offer to commit, and the lines stay listed as uncommitted`() = runTest {
+        router.commitFails = true
+        val s = store()
+        s.load()
+        s.setNatpmp(true)
+        assertFalse(s.apply())
+        s.revert()
+        assertFalse(s.commitOnly)
+        assertEquals(0, s.pendingCount)
+        // The page's amber line still has them, to say a reboot loses them.
+        assertEquals(listOf("upnpd.config.enable_natpmp='1'"), s.state!!.uncommitted)
+        // Nothing staged, so Apply has nothing to run.
+        val sent = writes().size
+        assertTrue(s.apply())
+        assertEquals(sent, writes().size)
     }
 
     @Test
