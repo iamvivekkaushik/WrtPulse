@@ -354,6 +354,49 @@ class KeyImportStoreTest {
         assertTrue(router.writes.isEmpty())
     }
 
+    /** dropbear takes the first line that matches, so the options line would be the one it used. */
+    @Test
+    fun `a key with an options line is refused even when a plain line has it too`() = runBlocking {
+        val laptopLine = line(laptop, "laptop@home")
+        val router = FakeKeyRouter(line(app, "wrtpulse"), "command=\"/usr/bin/backup.sh\" $laptopLine", laptopLine)
+        val r = rig(router)
+        r.bring(laptop)
+        assertTrue(r.store.plan?.blocked, r.store.plan?.blocked?.contains("options") == true)
+        assertFalse(r.store.ready)
+        assertTrue(r.store.use() is ImportOutcome.Failed)
+        assertTrue(router.writes.isEmpty())
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+        assertTrue(r.phone.saves.isEmpty())
+    }
+
+    /**
+     * A key switched off with a `#` is no key to dropbear: it is added as any new key is, in a
+     * real sh, and a take-back leaves the commented line as it was.
+     */
+    @Test
+    fun `a commented-out copy doesn't stop the import, and stays through a take-back`() = runBlocking {
+        val commented = "#" + line(laptop, "laptop@home")
+        for (busybox in listOf(false, true)) {
+            val router = FakeKeyRouter(line(app, "wrtpulse"), commented)
+            router.shell = KeysShell(tmp.newFolder(), busybox)
+            val r = rig(router)
+            r.bring(laptop)
+            assertNull("busybox=$busybox", r.store.plan?.blocked)
+            assertTrue("busybox=$busybox", r.store.plan?.add != null)
+            r.live.ensureConnected()
+            router.refuseKeys = true
+
+            val failed = r.store.use() as ImportOutcome.Failed
+            assertTrue(failed.message, failed.message.endsWith("The line this added was taken back out."))
+            assertEquals("busybox=$busybox", listOf(line(app, "wrtpulse"), commented), router.file)
+
+            router.refuseKeys = false
+            assertTrue("busybox=$busybox", r.store.use() is ImportOutcome.Switched)
+            assertEquals("busybox=$busybox", commented, router.file.first())
+            assertEquals("busybox=$busybox", listOf(blob(laptop)), router.blobs())
+        }
+    }
+
     @Test
     fun `after a switch that wrote nothing, the app's own key comes off on request`() = runBlocking {
         val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
@@ -597,6 +640,71 @@ class KeyImportStoreTest {
         assertNull(store.unlocked)
         assertNull(store.unlockError)
         assertFalse(store.holdingKey)
+    }
+
+    /**
+     * The card's own scope runs these, and closing the card cancels it while bcrypt or Argon2 is
+     * still at work. A result handed back to a cancelled caller would be thrown away unwiped, so
+     * it has to come back to the store, which then wipes it: the card was closed.
+     */
+    @Test
+    fun `a read or a decrypt whose caller is cancelled still comes back to be wiped`() = runBlocking {
+        val gate = HeldDispatcher()
+        val router = FakeKeyRouter(line(app, "wrtpulse"))
+        val client = FakeKeyClient(router)
+        val live = RouterSession(target, client, { SshAuth.PrivateKey(KeyFixtures.openssh(app, null)) })
+        val store = KeyImportStore(live, client, currentKey = { null }, saveKey = { _, _ -> true }, crypto = gate)
+
+        val pasted = KeyFixtures.openssh(laptop, null)
+        val reading = launch { store.take(pasted) }
+        yieldUntil { gate.waiting }
+        store.forget()
+        reading.cancel()
+        gate.release()
+        reading.join()
+        assertTrue("the pasted bytes were wiped", pasted.all { it == 0.toByte() })
+        assertNull(store.read)
+        assertFalse(store.holdingKey)
+
+        store.take(KeyFixtures.openssh(laptop, PASS))
+        gate.hold()
+        var returned: Boolean? = null
+        val unlocking = launch { returned = store.unlock(PASS.toCharArray()) }
+        yieldUntil { gate.waiting }
+        store.forget()
+        unlocking.cancel()
+        gate.release()
+        unlocking.join()
+        // It returned rather than threw, so the decrypted key reached the branch that wipes it.
+        assertEquals(false, returned)
+        assertFalse(store.unlocking)
+        assertNull(store.unlocked)
+        assertFalse(store.holdingKey)
+    }
+
+    /** The press that unlocks and switches in one: gone with its card, it switches nothing. */
+    @Test
+    fun `a press whose caller is cancelled while it unlocks runs nothing on the router`() = runBlocking {
+        val gate = HeldDispatcher()
+        val router = FakeKeyRouter(line(app, "wrtpulse"), line(laptop, "laptop@home"))
+        val client = FakeKeyClient(router)
+        val live = RouterSession(target, client, { SshAuth.PrivateKey(KeyFixtures.openssh(app, null)) })
+        val store = KeyImportStore(live, client, currentKey = { null }, saveKey = { _, _ -> true }, crypto = gate)
+        gate.release()
+        store.check()
+        store.take(KeyFixtures.openssh(laptop, PASS))
+        assertFalse(store.unlocksFirst)
+        val reads = router.execs.size
+
+        gate.hold()
+        val press = launch { store.unlockAndUse(PASS.toCharArray()) }
+        yieldUntil { gate.waiting }
+        press.cancel()
+        gate.release()
+        press.join()
+        assertEquals(reads, router.execs.size)
+        assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
+        assertNull(store.outcome)
     }
 
     @Test

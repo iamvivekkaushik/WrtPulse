@@ -247,15 +247,32 @@ object KeyImport {
         val keys: List<AuthorizedKey>,
         /** The file as it is, for keys behind options the list does not show. */
         val file: String,
-        val auth: DropbearAuth,
+        /** Whether any of dropbear's instances lets root in with a password: [passwordsAccepted]. */
+        val passwordsAccepted: Boolean,
         /** Null when `dropbearkey -h` said nothing readable: the fresh login then decides. */
         val types: DropbearTypes?,
         /** Null when /etc/shadow could not be read. */
         val rootBlank: Boolean?,
     ) {
-        /** Whether [blob] is a whole field anywhere in the file, options-prefixed lines included. */
-        fun mentions(blob: String): Boolean =
-            file.lineSequence().any { line -> line.trim().split(Regex("\\s+")).any { it == blob } }
+        /**
+         * Whether [blob] is a whole field of a line dropbear reads: any but a `#` comment, which
+         * it skips as the keys list does. Lines with options in front count.
+         */
+        fun mentions(blob: String): Boolean = file.lineSequence().any { blob in fields(it) }
+
+        /**
+         * Whether [blob] is on a line dropbear reads that isn't a plain line for it: options in
+         * front, most likely. dropbear takes the first line that matches and applies its options,
+         * so a plain line for the key elsewhere in the file doesn't make it safe.
+         */
+        fun behindOptions(blob: String): Boolean =
+            file.lineSequence().any { line -> blob in fields(line) && Commands.parsePublicKey(line)?.second != blob }
+
+        /** A line's fields; none for a blank line or a `#` comment. */
+        private fun fields(line: String): List<String> {
+            val t = line.trim()
+            return if (t.isEmpty() || t.startsWith("#")) emptyList() else t.split(WHITESPACE)
+        }
     }
 
     fun routerKeys(sections: Map<String, String>): RouterKeys {
@@ -263,10 +280,26 @@ object KeyImport {
         return RouterKeys(
             keys = Parsers.authorizedKeys(file),
             file = file,
-            auth = Parsers.dropbearAuth(sections["dropbear"].orEmpty()),
+            passwordsAccepted = passwordsAccepted(sections["dropbear"].orEmpty()),
             types = dropbearTypes(sections["types"].orEmpty()),
             rootBlank = sections["rootpw"]?.trim()?.toIntOrNull()?.let { it > 0 },
         )
+    }
+
+    /**
+     * Whether any of dropbear's instances lets root in with a password, each read as the keys
+     * screen reads one ([Parsers.dropbearAuth]). OpenWrt starts a dropbear per `config dropbear`
+     * section, each with its own -s and -g, and the fresh login reaches whichever one listens
+     * where the app connects. So only every section refusing counts as refused; one that is
+     * switched off counts too, the safe way round. No section at all is dropbear's default:
+     * passwords on.
+     */
+    fun passwordsAccepted(uciShow: String): Boolean {
+        val bySection = uciShow.lineSequence()
+            .mapNotNull { line -> UCI_SECTION.find(line)?.let { it.groupValues[1] to line } }
+            .groupBy({ it.first }, { it.second })
+        return bySection.isEmpty() ||
+            bySection.values.any { Parsers.dropbearAuth(it.joinToString("\n")).passwordsAccepted }
     }
 
     /** What a switch to this key will do on this router, or why it won't. */
@@ -300,10 +333,12 @@ object KeyImport {
             // OpenWrt's dropbear lets root in on a blank password with no password at all
             // (the `none` method), and JSch asks for `none` first. A login would then succeed
             // whatever key it carried, so it would prove nothing.
-            router.rootBlank == true && router.auth.passwordsAccepted ->
+            router.rootBlank == true && router.passwordsAccepted ->
                 "root has no password on this router, so dropbear lets any login in as root and a fresh " +
                     "login can't prove this key. Set root's password first (System › Root password)."
-            onRouter == null && router.mentions(key.blob) ->
+            // dropbear uses the first line that matches, options and all, so a plain line for
+            // the key elsewhere in the file doesn't help.
+            router.behindOptions(key.blob) ->
                 "This key is on the router with options in front of it (like from= or command=). " +
                     "Those may stop the commands WrtPulse runs, so it won't sign in with it or add a second line."
             onRouter == null && add == null -> "WrtPulse can't write this key's line safely."
@@ -324,6 +359,10 @@ object KeyImport {
     // ── Internals ────────────────────────────────────────────────────────────────
 
     private val TYPE_WORD = Regex("[a-z0-9-]+")
+    private val WHITESPACE = Regex("\\s+")
+
+    /** The section a `uci show dropbear` line belongs to: `main`, `@dropbear[0]`. */
+    private val UCI_SECTION = Regex("^dropbear\\.([^.=]+)[.=]")
     private val ECDSA_SIZES = Regex("ECDSA has sizes ([0-9 ]+)")
     private const val NL = '\n'.code.toByte()
 

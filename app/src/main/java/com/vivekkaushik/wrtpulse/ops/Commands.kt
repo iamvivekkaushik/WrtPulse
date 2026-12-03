@@ -1365,19 +1365,21 @@ object Commands {
 
     /**
      * Appends a key the user brought, unless it is in the file already. Unlike [installKey],
-     * which matches the whole line, this matches the blob: the same key under another label is
-     * the same key, and a second line for it would be a duplicate. A file whose last line has no
-     * newline (one edited by hand, say) gets one first, as [adblockAllow] does: the key would
-     * otherwise join that line, and taking it back would take the key that was on it too. The
-     * line is rebuilt from parts that have been through [parsePublicKey]'s alphabets, so single
-     * quotes hold it; null when they don't.
+     * which matches the whole line, this matches the blob, as a whole field of any line but a
+     * `#` comment (dropbear skips those, so a key switched off that way isn't there): the same
+     * key under another label is the same key, and a second line for it would be a duplicate.
+     * It is the test [KeyImport.RouterKeys.mentions] makes of the file. A file whose last line
+     * has no newline (one edited by hand, say) gets one first, as [adblockAllow] does: the key
+     * would otherwise join that line, and taking it back would take the key that was on it too.
+     * The line is rebuilt from parts that have been through [parsePublicKey]'s alphabets, so
+     * single quotes hold it; null when they don't.
      */
     fun authorizeKey(type: String, blob: String, comment: String): String? {
         val line = authorizedLine(type, blob, comment) ?: return null
         val f = AUTHORIZED_KEYS
         return "mkdir -p /etc/dropbear && touch $f && " +
-            "(grep -qF '$blob' $f || { [ -n \"\$(tail -c 1 $f)\" ] && echo >> $f; echo '$line' >> $f; }) && " +
-            "chmod 600 $f"
+            "(awk -v b='$blob' '\$1 !~ /^#/ { for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' $f || " +
+            "{ [ -n \"\$(tail -c 1 $f)\" ] && echo >> $f; echo '$line' >> $f; }) && chmod 600 $f"
     }
 
     /**

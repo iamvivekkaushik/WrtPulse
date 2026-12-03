@@ -91,9 +91,11 @@ internal class FakeKeyRouter(
             command == Commands.KEY_PROOF -> ExecResult("", "", 0)
             shell != null -> write(shell!!, command)
             command.startsWith("mkdir -p /etc/dropbear") -> {
-                val blob = Regex("grep -qF '([^']+)'").find(command)!!.groupValues[1]
+                val blob = Regex("awk -v b='([^']+)'").find(command)!!.groupValues[1]
                 val line = Regex("echo '([^']+)' >>").find(command)!!.groupValues[1]
-                if (!addIsNoOp && file.none { it.contains(blob) }) file += line
+                // As the add's awk decides: the blob as a whole field of a line that isn't a `#` comment.
+                val there = file.any { l -> l.trim().let { t -> !t.startsWith("#") && t.split(Regex("\\s+")).any { it == blob } } }
+                if (!addIsNoOp && !there) file += line
                 ExecResult("", "", 0)
             }
             command.contains("grep -vxF '") -> {
