@@ -150,6 +150,15 @@ class WifiQrTest {
     }
 
     @Test
+    fun `only a single digit 1 to 4 is an index, as hostapd reads it, so a key like 00002 is the key`() {
+        // hostapd.sh: case "$key" in [1234]) — anything else, five digits included, is the key.
+        val keys = mapOf(1 to "s:abcde", 2 to "s:fghij")
+        assertEquals("WIFI:T:WEP;S:old;P:00002;;", code("old", "wep-open", "00002", wepKeys = keys).payload)
+        assertEquals("WIFI:T:WEP;S:old;P:+0001;;", code("old", "wep-open", "+0001", wepKeys = keys).payload)
+        assertEquals("WIFI:T:WEP;S:old;P:fghij;;", code("old", "wep-open", "2", wepKeys = keys).payload)
+    }
+
+    @Test
     fun `WEP whose index points at no key has no code`() {
         assertTrue(reason("old", "wep-open", "3", wepKeys = mapOf(1 to "s:abcde")).contains("no password"))
     }

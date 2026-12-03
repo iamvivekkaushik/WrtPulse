@@ -124,6 +124,21 @@ class WifiShareTest {
     }
 
     @Test
+    fun `while a copy is on the air, only the bands on the air are listed`() {
+        // The 5G copy is switched off, then its radio instead: only 2.4G broadcasts.
+        val apOff = wifi(listOf(radio0, radio1), ap("a", "radio0"), ap("b", "radio1", disabled = true)).share("a")!!
+        assertTrue(apOff.onAir)
+        assertEquals(listOf("2.4G"), apOff.bands)
+        val radioOff = wifi(listOf(radio0, radio1.copy(disabled = true)), ap("a", "radio0"), ap("b", "radio1")).share("b")!!
+        assertTrue(radioOff.onAir)
+        assertEquals(listOf("2.4G"), radioOff.bands)
+        // None on the air: every band it is saved on, beside "switched off".
+        val allOff = wifi(listOf(radio0, radio1), ap("a", "radio0", disabled = true), ap("b", "radio1", disabled = true)).share("a")!!
+        assertFalse(allOff.onAir)
+        assertEquals(listOf("2.4G", "5G"), allOff.bands)
+    }
+
+    @Test
     fun `staged edits are flagged, and the code stays the network the router runs`() {
         val s = wifi(listOf(radio0, radio1), ap("a", "radio0"), ap("b", "radio1"))
         s.stage("b", "key", "password1", "newpassword9")
@@ -260,6 +275,72 @@ class WifiShareTest {
         assertEquals("WIFI:T:WPA;S:Casa-IoT;P:bulbs-and-plugs;;", share.code!!.payload)
         assertFalse(share.onAir)
         assertEquals(listOf("2.4G"), share.bands)
+    }
+
+    @Test
+    fun `a LuCI guest zone with a name per band shares the first, with that network's own state and band`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+            wireless.radio1=wifi-device
+            wireless.radio1.band='5g'
+            wireless.@wifi-iface[0]=wifi-iface
+            wireless.@wifi-iface[0].device='radio0'
+            wireless.@wifi-iface[0].mode='ap'
+            wireless.@wifi-iface[0].ssid='Visitors'
+            wireless.@wifi-iface[0].network='guest'
+            wireless.@wifi-iface[0].encryption='psk2'
+            wireless.@wifi-iface[0].key='password-a'
+            wireless.@wifi-iface[0].disabled='1'
+            wireless.@wifi-iface[1]=wifi-iface
+            wireless.@wifi-iface[1].device='radio1'
+            wireless.@wifi-iface[1].mode='ap'
+            wireless.@wifi-iface[1].ssid='Visitors-5G'
+            wireless.@wifi-iface[1].network='guest'
+            wireless.@wifi-iface[1].encryption='psk2'
+            wireless.@wifi-iface[1].key='password-b'
+        """.trimIndent()
+        val firewall = """
+            firewall.@zone[0]=zone
+            firewall.@zone[0].name='guest'
+            firewall.@zone[0].network='guest'
+        """.trimIndent()
+        val store = GuestStore(session(UciRouter(wireless, firewall = firewall)))
+        store.load()
+        val share = store.share()!!
+        assertEquals("WIFI:T:WPA;S:Visitors;P:password-a;;", share.code!!.payload)
+        // Visitors-5G is on the air, but it is another network: the code does not join it.
+        assertFalse(share.onAir)
+        assertEquals(listOf("2.4G"), share.bands)
+    }
+
+    @Test
+    fun `a guest AP on a switched-off radio is off the air, and two radios on one band list it once`() = runTest {
+        fun guestAp(device: String) = listOf(
+            "wireless.wrtpulse_guest_$device=wifi-iface",
+            "wireless.wrtpulse_guest_$device.device='$device'",
+            "wireless.wrtpulse_guest_$device.mode='ap'",
+            "wireless.wrtpulse_guest_$device.ssid='Casa-Guest'",
+            "wireless.wrtpulse_guest_$device.network='wrtpulse_guest'",
+            "wireless.wrtpulse_guest_$device.encryption='psk2'",
+            "wireless.wrtpulse_guest_$device.key='password1'",
+        )
+        val radios = listOf(
+            "wireless.radio1=wifi-device",
+            "wireless.radio1.band='5g'",
+            "wireless.radio2=wifi-device",
+            "wireless.radio2.band='5g'",
+        )
+
+        val radioOff = GuestStore(session(UciRouter((radios + "wireless.radio1.disabled='1'" + guestAp("radio1")).joinToString("\n"))))
+        radioOff.load()
+        assertFalse(radioOff.share()!!.onAir)
+        assertEquals(listOf("5G"), radioOff.share()!!.bands)
+
+        val triBand = GuestStore(session(UciRouter((radios + guestAp("radio1") + guestAp("radio2")).joinToString("\n"))))
+        triBand.load()
+        assertTrue(triBand.share()!!.onAir)
+        assertEquals(listOf("5G"), triBand.share()!!.bands)
     }
 
     @Test
