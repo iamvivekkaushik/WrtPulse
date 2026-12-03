@@ -13,6 +13,7 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures
 import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.ops.KeysShell
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -56,14 +57,23 @@ internal class FakeKeyRouter(
     /** The read before a switch comes back empty, as from a shell that failed to run it. */
     var readFails = false
 
+    /**
+     * Runs the writes in a real sh, on [file] written out to a temp authorized_keys and read back
+     * after, rather than imitating them. Null imitates them, as most tests do.
+     */
+    var shell: KeysShell? = null
+
+    /** Whether the file's last line ends in a newline. Only a real [shell] tells the difference. */
+    var finalNewline = true
+
     val text: String get() = file.joinToString("\n")
 
     /** The blobs of the plain key lines, as dropbear would match them. */
     fun blobs(): List<String> = Parsers.authorizedKeys(text).map { it.blob }
 
-    /** Commands that changed the file. */
+    /** Every command but the read and the proof: each one could change the file. */
     val writes: List<String>
-        get() = execs.filter { it.startsWith("mkdir -p /etc/dropbear") || it.contains("grep -vF") }
+        get() = execs.filter { it != Commands.KEY_IMPORT_READ && it != Commands.KEY_PROOF }
 
     private fun read(): String = listOf(
         "${Commands.SECTION} keys", text,
@@ -79,11 +89,19 @@ internal class FakeKeyRouter(
             command == Commands.KEY_IMPORT_READ ->
                 if (readFails) ExecResult("", "sh: out of memory", 1) else ExecResult(read(), "", 0)
             command == Commands.KEY_PROOF -> ExecResult("", "", 0)
+            shell != null -> write(shell!!, command)
             command.startsWith("mkdir -p /etc/dropbear") -> {
-                val blob = Regex("grep -qF '([^']+)'").find(command)!!.groupValues[1]
+                val blob = Regex("awk -v b='([^']+)'").find(command)!!.groupValues[1]
                 val line = Regex("echo '([^']+)' >>").find(command)!!.groupValues[1]
-                if (!addIsNoOp && file.none { it.contains(blob) }) file += line
+                // As the add's awk decides: the blob as a whole field of a line that isn't a `#` comment.
+                val there = file.any { l -> l.trim().let { t -> !t.startsWith("#") && t.split(Regex("\\s+")).any { it == blob } } }
+                if (!addIsNoOp && !there) file += line
                 ExecResult("", "", 0)
+            }
+            command.contains("grep -vxF '") -> {
+                val line = Regex("grep -vxF '([^']+)'").find(command)!!.groupValues[1]
+                file.removeAll { it == line }
+                ExecResult("removed\n", "", 0)
             }
             command.contains("grep -vF '") -> {
                 val blob = Regex("grep -vF '([^']+)'").find(command)!!.groupValues[1]
@@ -92,6 +110,16 @@ internal class FakeKeyRouter(
             }
             else -> ExecResult("", "sh: not expected here", 127)
         }
+    }
+
+    private fun write(sh: KeysShell, command: String): ExecResult {
+        sh.file.writeText(file.joinToString("\n") + if (file.isNotEmpty() && finalNewline) "\n" else "")
+        val ran = sh.run(command)
+        val after = if (sh.file.exists()) sh.file.readText() else ""
+        finalNewline = after.isEmpty() || after.endsWith("\n")
+        file.clear()
+        if (after.isNotEmpty()) file += after.removeSuffix("\n").split("\n")
+        return ran
     }
 
     /** OpenWrt's patch: a blank root password with passwords allowed lets `none` in. */

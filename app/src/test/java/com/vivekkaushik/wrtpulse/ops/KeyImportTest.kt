@@ -9,7 +9,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.security.KeyPairGenerator
 import java.util.Base64
 
@@ -306,7 +308,7 @@ class KeyImportPlanTest {
         rootBlank: Boolean? = false,
     ): KeyImport.RouterKeys {
         val file = lines.joinToString("\n")
-        return KeyImport.RouterKeys(Parsers.authorizedKeys(file), file, Parsers.dropbearAuth(auth), KeyImport.dropbearTypes(help), rootBlank)
+        return KeyImport.RouterKeys(Parsers.authorizedKeys(file), file, KeyImport.passwordsAccepted(auth), KeyImport.dropbearTypes(help), rootBlank)
     }
 
     private fun line(k: AuthorizedKey) = "${k.type} ${k.blob} ${k.comment}"
@@ -382,6 +384,23 @@ class KeyImportPlanTest {
         assertNull(KeyImport.plan(mine, router(line(mine), rootBlank = null), generated(app)).blocked)
     }
 
+    /**
+     * OpenWrt runs a dropbear per `config dropbear` section, each with its own -s and -g, and the
+     * fresh login reaches whichever listens where the app connects: here, maybe the second.
+     */
+    @Test
+    fun `a blank root password blocks while any dropbear instance accepts passwords`() {
+        val two = listOf(
+            "dropbear.main=dropbear", "dropbear.main.PasswordAuth='off'", "dropbear.main.Port='22'",
+            "dropbear.@dropbear[1]=dropbear", "dropbear.@dropbear[1].Port='2222'",
+        ).joinToString("\n")
+        val blocked = KeyImport.plan(mine, router(line(mine), auth = two, rootBlank = true), generated(app)).blocked
+        assertTrue(blocked, blocked!!.startsWith("root has no password"))
+        // Every instance refusing root's password, each its own way: the login proves the key again.
+        val neither = "$two\ndropbear.@dropbear[1].RootPasswordAuth='0'"
+        assertNull(KeyImport.plan(mine, router(line(mine), auth = neither, rootBlank = true), generated(app)).blocked)
+    }
+
     @Test
     fun `a type the router's dropbear lacks is refused before anything runs`() {
         val ecdsa384 = AuthorizedKey("ecdsa-sha2-nistp384", "AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQ", "")
@@ -400,6 +419,33 @@ class KeyImportPlanTest {
         assertTrue(KeyImport.plan(mine, r, generated(app)).blocked!!.contains("options"))
     }
 
+    /** dropbear takes the first line that matches, options and all: a plain line elsewhere doesn't help. */
+    @Test
+    fun `a key behind options is refused even with a plain line for it too`() {
+        for (lines in listOf(
+            listOf("command=\"/usr/bin/backup.sh\" ${line(mine)}", line(mine)),
+            listOf(line(mine), "from=\"10.0.0.0/8\" ${line(mine)}"),
+        )) {
+            val r = router(line(app), *lines.toTypedArray())
+            assertNotNull(r.keys.firstOrNull { it.blob == mine.blob })
+            val blocked = KeyImport.plan(mine, r, generated(app)).blocked
+            assertTrue("$lines: $blocked", blocked?.contains("options") == true)
+        }
+    }
+
+    /** dropbear skips a `#` line, as the keys list does: a switched-off copy is no copy at all. */
+    @Test
+    fun `a commented-out copy of the key neither blocks it nor counts as there`() {
+        for (comment in listOf("#${line(mine)}", "# ${line(mine)}", "  #command=\"/bin/true\" ${line(mine)}")) {
+            val r = router(line(app), comment)
+            assertFalse(comment, r.mentions(mine.blob))
+            val plan = KeyImport.plan(mine, r, generated(app))
+            assertNull(comment, plan.blocked)
+            assertEquals(comment, Commands.authorizeKey(mine.type, mine.blob, mine.comment), plan.add)
+            assertEquals(comment, app.blob, plan.removeOld?.blob)
+        }
+    }
+
     @Test
     fun `a blob is matched as a whole field, never as part of another`() {
         val r = router("ssh-ed25519 ${mine.blob}xyz other")
@@ -415,7 +461,7 @@ class KeyImportPlanTest {
         ).joinToString("\n")
         val r = KeyImport.routerKeys(Parsers.sections(text))
         assertEquals(listOf(app.blob), r.keys.map { it.blob })
-        assertFalse(r.auth.passwordsAccepted)
+        assertFalse(r.passwordsAccepted)
         assertEquals(setOf(256), r.types?.ecdsaBits)
         assertEquals(false, r.rootBlank)
         assertEquals(true, KeyImport.routerKeys(mapOf("keys" to "", "rootpw" to "1")).rootBlank)
@@ -425,19 +471,119 @@ class KeyImportPlanTest {
 
 class KeyImportCommandTest {
 
+    @get:Rule
+    val tmp = TemporaryFolder()
+
     private val blob = "AAAAC3NzaC1lZDI1NTE5AAAAIHqW2xY4zL8mN0pQ6rS7tU9vW1xY3zA5bC7dE9fG1hI2"
 
-    /** Matched on the blob: the same key under another label is the same key. */
+    /** A key that was on the router first, as a hand-written file may end: no newline after it. */
+    private val laptop = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDx7y8z9a0b1c2d3e4f5g6h7i8j9k0l1m2n3o4p user@laptop"
+
+    /**
+     * Matched on the blob, as a whole field of a line that isn't a comment: the same key under
+     * another label is the same key.
+     */
     @Test
     fun `adding matches the blob, quotes the line and keeps the file root's alone`() {
         val cmd = Commands.authorizeKey("ssh-ed25519", blob, "me@laptop")!!
         assertEquals(
             "mkdir -p /etc/dropbear && touch /etc/dropbear/authorized_keys && " +
-                "(grep -qF '$blob' /etc/dropbear/authorized_keys || " +
-                "echo 'ssh-ed25519 $blob me@laptop' >> /etc/dropbear/authorized_keys) && " +
+                "(awk -v b='$blob' '\$1 !~ /^#/ { for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' " +
+                "/etc/dropbear/authorized_keys || " +
+                "{ [ -n \"\$(tail -c 1 /etc/dropbear/authorized_keys)\" ] && echo >> /etc/dropbear/authorized_keys; " +
+                "echo 'ssh-ed25519 $blob me@laptop' >> /etc/dropbear/authorized_keys; }) && " +
                 "chmod 600 /etc/dropbear/authorized_keys",
             cmd,
         )
+    }
+
+    /** The take-back matches the line the add wrote, whole: never a line that only shares its blob. */
+    @Test
+    fun `taking a key back matches the whole line the add wrote, quoted`() {
+        assertEquals(
+            "[ -f /etc/dropbear/authorized_keys ] || { echo missing; exit 1; }; " +
+                "grep -vxF 'ssh-ed25519 $blob me@laptop' /etc/dropbear/authorized_keys > /etc/dropbear/authorized_keys.tmp; " +
+                "rc=\$?; if [ \$rc -le 1 ]; then mv /etc/dropbear/authorized_keys.tmp /etc/dropbear/authorized_keys && " +
+                "chmod 600 /etc/dropbear/authorized_keys && echo removed; " +
+                "else rm -f /etc/dropbear/authorized_keys.tmp; echo \"grep failed: \$rc\"; exit 1; fi",
+            Commands.takeBackKey("ssh-ed25519", blob, "me@laptop"),
+        )
+        assertTrue(Commands.takeBackKey("ssh-ed25519", blob, "me';reboot")!!.contains("grep -vxF 'ssh-ed25519 $blob mereboot' "))
+        assertTrue(Commands.takeBackKey("ssh-ed25519", blob, "")!!.contains("grep -vxF 'ssh-ed25519 $blob' "))
+        assertNull(Commands.takeBackKey("ssh-dss", blob, ""))
+        assertNull(Commands.takeBackKey("ssh-ed25519", "AAAA';reboot;'", ""))
+        assertNull(Commands.takeBackKey("ssh-ed25519", "$blob\nssh-rsa AAAA", ""))
+    }
+
+    @Test
+    fun `taking a key back leaves every line but the one the add wrote`() {
+        val mine = "ssh-ed25519 $blob me@desk"
+        val back = Commands.takeBackKey("ssh-ed25519", blob, "me@desk")!!
+        // Each of these carries the blob, and none is the line the add wrote.
+        val kept = listOf("$laptop$mine", "#$mine", "command=\"/bin/true\" $mine", "ssh-ed25519 $blob", laptop)
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            sh.file.writeText((kept + mine).joinToString("\n", postfix = "\n"))
+            val ran = sh.run(back)
+            assertEquals("busybox=$busybox: ${ran.stderr}", 0, ran.exitCode)
+            assertEquals("busybox=$busybox", "removed", ran.stdout.trim())
+            assertEquals("busybox=$busybox", kept.joinToString("\n", postfix = "\n"), sh.file.readText())
+            // grep prints nothing when the line was the file's only one, and exits 1: still taken out.
+            sh.file.writeText("$mine\n")
+            assertEquals("busybox=$busybox", 0, sh.run(back).exitCode)
+            assertEquals("busybox=$busybox", "", sh.file.readText())
+        }
+    }
+
+    /**
+     * A file edited by hand may end without a newline. The key must not join that last line:
+     * the add would then look failed, and taking it back would take the key that was on the
+     * line too.
+     */
+    @Test
+    fun `the add puts the key on a line of its own, whatever the file ends with`() {
+        val add = Commands.authorizeKey("ssh-ed25519", blob, "me@desk")!!
+        val mine = "ssh-ed25519 $blob me@desk"
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            for ((before, after) in listOf(
+                laptop to "$laptop\n$mine\n",
+                "$laptop\n" to "$laptop\n$mine\n",
+                "" to "$mine\n",
+                null to "$mine\n",
+                "$laptop\n$mine\n" to "$laptop\n$mine\n",
+            )) {
+                if (before == null) sh.file.delete() else sh.file.writeText(before)
+                val ran = sh.run(add)
+                assertEquals("busybox=$busybox, from ${before?.length}: ${ran.stderr}", 0, ran.exitCode)
+                assertEquals("busybox=$busybox", after, sh.file.readText())
+            }
+        }
+    }
+
+    /** The add's own check agrees with the plan: the blob as a whole field of a line dropbear reads. */
+    @Test
+    fun `the add skips a key that is there, but not one that is commented out`() {
+        val add = Commands.authorizeKey("ssh-ed25519", blob, "me@desk")!!
+        val mine = "ssh-ed25519 $blob me@desk"
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            for (comment in listOf("#$mine", "# ssh-ed25519 $blob laptop", "  #command=\"/bin/true\" ssh-ed25519 $blob")) {
+                sh.file.writeText("$laptop\n$comment\n")
+                assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
+                assertEquals("busybox=$busybox", "$laptop\n$comment\n$mine\n", sh.file.readText())
+            }
+            // There already, under another label, behind options or indented: nothing is added.
+            for (there in listOf("ssh-ed25519 $blob laptop", "command=\"/bin/true\" ssh-ed25519 $blob", "\tssh-ed25519 $blob")) {
+                sh.file.writeText("$there\n")
+                assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
+                assertEquals("busybox=$busybox", "$there\n", sh.file.readText())
+            }
+            // Part of a longer blob is not the blob.
+            sh.file.writeText("ssh-ed25519 ${blob}xyz other\n")
+            assertEquals("busybox=$busybox", 0, sh.run(add).exitCode)
+            assertEquals("busybox=$busybox", "ssh-ed25519 ${blob}xyz other\n$mine\n", sh.file.readText())
+        }
     }
 
     @Test

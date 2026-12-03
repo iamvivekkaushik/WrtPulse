@@ -30,7 +30,15 @@ data class WgDumpPeer(
 data class WgDump(val interfaces: List<WgDumpInterface>, val peers: List<WgDumpPeer>)
 
 /** A `proto 'wireguard'` interface as uci network holds it. */
-data class WgUciInterface(val name: String, val addresses: List<String>, val listenPort: Int?)
+data class WgUciInterface(
+    val name: String,
+    val addresses: List<String>,
+    val listenPort: Int?,
+    /** `option disabled '1'`: netifd leaves the section out, so ifup and ifdown can't reach it. */
+    val disabled: Boolean = false,
+    /** False for `option auto '0'`: netifd doesn't bring it up at boot, but ifup still does. */
+    val autostart: Boolean = true,
+)
 
 /** One `wireguard_<iface>` section. */
 data class WgUciPeer(
@@ -77,6 +85,10 @@ data class WgInterface(
     /** uci network has it, so netifd can bring it up and down. */
     val inUci: Boolean,
     val peers: List<WgPeer>,
+    /** uci has it with `disabled '1'`: netifd leaves it alone, so the page offers no button. */
+    val disabled: Boolean = false,
+    /** False for `auto '0'`: down until someone starts it, so down isn't worth a warning. */
+    val autostart: Boolean = true,
 )
 
 /** One read of [Commands.WG_STATE]. */
@@ -87,7 +99,10 @@ data class WgState(
     val wgPath: String?,
     /** The address this app's SSH session comes from, as the router sees it. */
     val client: String?,
-    /** The device the kernel answers [client] through (`ip route get`); null when it didn't say. */
+    /**
+     * The device the kernel answers [client] through (`ip route get`, asked from the router's own
+     * end of the session); null when it didn't say.
+     */
     val clientDevice: String?,
     val interfaces: List<WgInterface>,
 ) {
@@ -112,7 +127,10 @@ sealed interface SessionPath {
     /** It comes in from [client] over something else. */
     data class Elsewhere(val client: String) : SessionPath
 
-    /** The router didn't say where the session comes from, so nothing is promised either way. */
+    /**
+     * The router didn't say where the session comes from, or the kernel's answer contradicts an
+     * up interface's own subnet, so nothing is promised either way.
+     */
     data object Unknown : SessionPath
 }
 
@@ -127,7 +145,10 @@ object WireGuard {
      */
     const val FRESH_S = 180L
 
-    /** A day: older handshakes are dimmed, and the hub card's "seen" counts within it. */
+    /**
+     * A day: a handshake this old or older is dimmed on the page and isn't counted by the hub
+     * card's "seen in 24 h". Both use the one boundary, so the two never disagree about a peer.
+     */
     const val DAY_S = 86_400L
 
     /**
@@ -179,6 +200,8 @@ object WireGuard {
                 up = running != null,
                 inUci = conf != null,
                 peers = peers,
+                disabled = conf?.disabled == true,
+                autostart = conf?.autostart != false,
             )
         }
     }
@@ -214,11 +237,11 @@ object WireGuard {
         return age(h, routerNow)?.let { ageLabel(it) } ?: "—"
     }
 
-    /** Peers that have handshaken within a day of the read, by the router's clock. */
+    /** Peers that have handshaken within a day of the read, by the router's clock: those [look] doesn't dim. */
     fun seenInADay(peers: List<WgPeer>, routerNow: Long): Int = peers.count { p ->
         val h = p.latestHandshake ?: return@count false
         val a = age(h, routerNow) ?: return@count false
-        a <= DAY_S
+        a < DAY_S
     }
 
     // ---- what the hub card says ----
@@ -250,9 +273,13 @@ object WireGuard {
         return parts.joinToString(" · ")
     }
 
-    /** Amber on the hub: an interface uci has is down, or there is config and no wg to run it. */
+    /**
+     * Amber on the hub: an interface uci has is down, or there is config and no wg to run it. One
+     * that is down on purpose isn't counted: disabled in uci, or `auto '0'` and left to be started.
+     */
     fun hubWarns(state: WgState): Boolean =
-        state.interfaces.any { it.inUci && !it.up } || (!state.wgInstalled && state.interfaces.isNotEmpty())
+        state.interfaces.any { it.inUci && !it.up && !it.disabled && it.autostart } ||
+            (!state.wgInstalled && state.interfaces.isNotEmpty())
 
     /** `hG7fQ2xkV1pR…Kq4TzAM=`: enough of a key to tell two apart. */
     fun shortKey(key: String, head: Int = 8, tail: Int = 5): String =
@@ -264,21 +291,30 @@ object WireGuard {
      * Whether this app's SSH session comes in over one of the WireGuard interfaces, so that
      * stopping it would cut the app off.
      *
-     * The kernel's answer comes first: the device `ip route get <client>` names is the one the
-     * router answers this phone through. Without it, the client address is held against each up
-     * interface's own subnets and the allowed IPs of the peers wg runs on it. A `/0` there (a
-     * peer that carries the default route, as on a router that is itself a VPN client) is
-     * skipped: it contains every address, so it says nothing about this one, and counting it
-     * would warn every LAN phone.
+     * The kernel's answer comes first: the device `ip route get <client> from <router's end>`
+     * names is the one the router answers this phone through. One thing overrules it: a client
+     * inside an up interface's own subnet while the kernel names another device. The two
+     * disagree, so something the lookup isn't told decides (a firewall mark, say) or the subnets
+     * overlap, and nothing is promised either way. Peers' allowed IPs don't overrule the kernel
+     * like that: a default route carried in two halves (`0.0.0.0/1`, `128.0.0.0/1`) covers every
+     * LAN phone too.
+     *
+     * Without the kernel's answer, the client address is held against each up interface's own
+     * subnets and the allowed IPs of the peers wg runs on it. A `/0` there (a peer that carries
+     * the default route, as on a router that is itself a VPN client) is skipped: it contains
+     * every address, so it says nothing about this one, and counting it would warn every LAN
+     * phone.
      */
     fun sessionPath(state: WgState): SessionPath {
         val client = normalClient(state.client) ?: return SessionPath.Unknown
         val up = state.interfaces.filter { it.up }
+        val ip = addressBytes(client)
         state.clientDevice?.let { dev ->
-            return up.firstOrNull { it.name == dev }?.let { SessionPath.Over(it.name, client) }
-                ?: SessionPath.Elsewhere(client)
+            up.firstOrNull { it.name == dev }?.let { return SessionPath.Over(it.name, client) }
+            val inSubnet = ip != null && up.any { iface -> iface.addresses.any { covers(it, ip) } }
+            return if (inSubnet) SessionPath.Unknown else SessionPath.Elsewhere(client)
         }
-        val ip = addressBytes(client) ?: return SessionPath.Unknown
+        if (ip == null) return SessionPath.Unknown
         val hit = up.firstOrNull { iface ->
             iface.addresses.any { covers(it, ip) } ||
                 iface.peers.any { p -> p.live && p.allowedIps.any { covers(it, ip) } }

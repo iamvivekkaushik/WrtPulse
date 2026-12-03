@@ -121,7 +121,8 @@ fun SqmScreen(store: SqmStore?, latencyMs: Int, onBack: () -> Unit) {
             SheetHost(visible = reviewOpen, onDismiss = { reviewOpen = false }) {
                 SqmReviewSheet(
                     store = store,
-                    onApply = { scope.launch { if (store.apply()) reviewOpen = false } },
+                    // Apply runs in the store's scope; leaving the page only stops this wait.
+                    onApply = { scope.launch { if (store.startApply().await()) reviewOpen = false } },
                     onRevertAll = { store.revert(); reviewOpen = false },
                 )
             }
@@ -145,7 +146,6 @@ fun SqmScreen(store: SqmStore?, latencyMs: Int, onBack: () -> Unit) {
 /** Everything below the outcome line once sqm-scripts is there. */
 @Composable
 private fun QueueForm(store: SqmStore, s: SqmState) {
-    val scope = rememberCoroutineScope()
     val want = store.draft() ?: return
     val saved = store.saved() ?: return
     val editable = !store.applying
@@ -157,12 +157,7 @@ private fun QueueForm(store: SqmStore, s: SqmState) {
         readBack = readBack(s, saved),
         enabled = editable,
     ) { store.setOn(!want.on) }
-    if (saved.on && !s.bootEnabled) {
-        AmberLine(
-            "uci has this queue on, but /etc/init.d/sqm isn't enabled, so it won't come back after a reboot. " +
-                "Apply enables it."
-        )
-    }
+    store.bootNote()?.let { AmberLine(it) }
     if (s.uncommitted > 0) {
         NoteCard(
             "uci holds ${s.uncommitted} sqm change${if (s.uncommitted == 1) "" else "s"} nobody committed. The " +
@@ -216,7 +211,7 @@ private fun QueueForm(store: SqmStore, s: SqmState) {
     }
     store.problems().forEach { ProblemCard(it) }
 
-    SpeedCard(store, s) { scope.launch { store.runTest() } }
+    SpeedCard(store, s) { store.startTest() }
 
     Text(
         "cake works on every packet, on the CPU. If a test with the queue on pins it at 100%, lower the limits.",
@@ -553,7 +548,13 @@ private fun SqmReviewSheet(store: SqmStore, onApply: () -> Unit, onRevertAll: ()
         )
         val existing = t.existing
         when {
-            existing == null -> ReviewNote("No queue section names ${want.device} yet, so Apply adds sqm.${t.section}.")
+            existing == null -> ReviewNote(
+                "No queue section names ${want.device} yet, so Apply adds sqm.${t.section}." +
+                    s.queues.filter { !it.on && it.tuned }.takeIf { it.isNotEmpty() }?.let { kept ->
+                        " Sections that are off but set up for a link of their own (a link layer or qdisc options) " +
+                            "are left as they are: " + kept.joinToString(", ") { "sqm.${it.section}" } + "."
+                    }.orEmpty()
+            )
             existing.device != want.device -> ReviewNote(
                 "This reuses sqm.${t.section}, which is switched off, rather than adding a second queue: it moves from " +
                     "${existing.device ?: "no interface"} to ${want.device}."

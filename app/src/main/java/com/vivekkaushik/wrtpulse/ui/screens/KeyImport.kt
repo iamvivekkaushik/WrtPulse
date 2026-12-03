@@ -46,7 +46,10 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -79,16 +82,25 @@ internal fun KeyImportCard(
         reveal = false
         inputNote = null
         removeNote = null
-        scope.launch { store.take(bytes) }
+        // Started on the spot, not dispatched: the store owns the bytes from its first line, and
+        // a start left waiting for a dispatch never comes once the card has closed.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { store.take(bytes) }
     }
 
     // Read once, off the main thread, and never more than a key could be: the store says
-    // "too big" for anything over the cap rather than the phone reading a whole movie.
+    // "too big" for anything over the cap rather than the phone reading a whole movie. The read
+    // can't be cancelled, so its bytes always come back: wiped here if the card closed
+    // meanwhile, else handed to the store.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                val bytes = withContext(Dispatchers.IO) { readKeyFile(context, uri) }
-                if (bytes == null) inputNote = "Couldn't read that file." else take(bytes)
+                val bytes = withContext(NonCancellable) { withContext(Dispatchers.IO) { readKeyFile(context, uri) } }
+                when {
+                    bytes == null -> inputNote = "Couldn't read that file."
+                    // Out of NonCancellable: this is the card's own coroutine, cancelled if it closed.
+                    isActive -> take(bytes)
+                    else -> bytes.fill(0)
+                }
             }
         }
     }

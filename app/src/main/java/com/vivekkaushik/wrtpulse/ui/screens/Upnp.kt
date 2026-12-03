@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +54,9 @@ import kotlinx.coroutines.launch
 /** The page re-reads this often while it is open, and not at all once it isn't. */
 const val UPNP_REFRESH_MS = 5_000L
 
+/** After the list of mappings changes, Remove taps are dropped for this long: the rows may have moved. */
+private const val UPNP_ROWS_SETTLE_MS = 1_000L
+
 /**
  * Firewall & security › UPnP & NAT-PMP (design 14): UPnP IGD, NAT-PMP and PCP, and secure mode
  * as staged switches with Review & Apply; the note on what that lets a LAN device do; and the
@@ -63,12 +67,16 @@ fun UpnpScreen(store: UpnpStore?, latencyMs: Int, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var reviewOpen by remember { mutableStateOf(false) }
     var installOpen by remember { mutableStateOf(false) }
+    // Apply and Remove run in this page's scope, and their re-reads are what say how they
+    // ended: leaving the page would cancel those and lose the result. So while one runs, Back
+    // and the arrow stay here, and the review can't be closed from under it.
+    val busy = store?.applying == true
     // Back closes the review first, rather than leaving the page under it.
-    androidx.activity.compose.BackHandler(enabled = reviewOpen) { reviewOpen = false }
+    androidx.activity.compose.BackHandler(enabled = reviewOpen || busy) { if (!busy) reviewOpen = false }
     // The sheet lays itself over the page, so both sit in one box whatever hosts this screen.
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-            FormTopBar("UPnP & NAT-PMP", onBack) {
+            FormTopBar("UPnP & NAT-PMP", onBack = { if (store?.applying != true) onBack() }) {
                 Text(
                     "$latencyMs ms",
                     style = mono(10.5f, 500, Wrt.TextTertiary),
@@ -100,9 +108,31 @@ fun UpnpScreen(store: UpnpStore?, latencyMs: Int, onBack: () -> Unit) {
                         StatusLine(s)
                         store.error?.let { Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red)) }
                         store.outcome?.let { OutcomeLine(it) }
+                        if (s.uncommitted.isNotEmpty()) {
+                            // `uci show` reads what is staged in /tmp/.uci too, so the page shows these as set.
+                            AmberLine(
+                                "uci holds upnpd changes it hasn't committed (uci changes upnpd lists " +
+                                    "${s.uncommitted.size}). The page reads them as set, but they aren't on flash, " +
+                                    "and a reboot loses them."
+                            )
+                        }
                         when {
                             !s.installed -> {
                                 InstallOffer(store.packageName()) { installOpen = true }
+                                ReadCommand()
+                            }
+                            !s.config.present && s.config.otherSection -> {
+                                // The init script reads `config` alone, so it runs miniupnpd on defaults.
+                                NoteCard(
+                                    "While this is on, any device on the LAN can open a port from the internet to " +
+                                        "itself. Nobody is asked."
+                                )
+                                AmberLine(
+                                    "uci has a upnpd section, but none named config, the only one miniupnpd's init " +
+                                        "script reads. So it starts miniupnpd on its defaults: UPnP IGD and NAT-PMP " +
+                                        "on, secure mode on, and no lease file to list ports from. The switches here, " +
+                                        "like LuCI's, set upnpd.config, so there are none to show until it exists."
+                                )
                                 ReadCommand()
                             }
                             !s.config.present -> {
@@ -136,7 +166,7 @@ fun UpnpScreen(store: UpnpStore?, latencyMs: Int, onBack: () -> Unit) {
             }
         }
         if (store != null) {
-            SheetHost(visible = reviewOpen, onDismiss = { reviewOpen = false }) {
+            SheetHost(visible = reviewOpen, onDismiss = { if (!store.applying) reviewOpen = false }) {
                 UpnpReviewSheet(
                     store = store,
                     onApply = { scope.launch { if (store.apply()) reviewOpen = false } },
@@ -219,10 +249,15 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
                 "While this is on, any device on the LAN can open a port from the internet to itself. Nobody is asked."
             }
         )
-        Upnp.wanNote(s)?.let { reach ->
+        Upnp.wanNote(s)?.let { note ->
             AmberLine(
-                "The WAN address is ${reach.label}: ports mapped here can't be reached from the internet, and " +
-                    "miniupnpd refuses to map any."
+                if (note.externalIp) {
+                    "external_ip is ${note.reach.label}: miniupnpd refuses it and doesn't start, so no device " +
+                        "can map a port."
+                } else {
+                    "The WAN address is ${note.reach.label}: ports mapped here can't be reached from the internet, " +
+                        "and miniupnpd refuses to map any."
+                }
             )
         }
     }
@@ -233,9 +268,15 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
     val leaseFile = s.config.leaseFile
     val open = if (s.running) s.leases else emptyList()
     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel("OPEN NOW · ${open.size}", size = 9.5f, tracking = 0.16)
+        SectionLabel("OPEN NOW · ${open.size}${if (s.leasesCut) "+" else ""}", size = 9.5f, tracking = 0.16)
         FlexSpacer()
         Text(leaseFile ?: "no lease file", style = mono(9f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    if (leaseFile != null && s.leasesCut) {
+        AmberLine(
+            "The lease file has ${s.leaseLines} lines, and only the first ${Upnp.LEASE_LINES} were read: " +
+                "mappings after them aren't listed or counted here."
+        )
     }
     when {
         leaseFile == null -> EmptyNote(
@@ -251,6 +292,10 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
         )
         open.isEmpty() -> EmptyNote("No device has opened a port.")
         else -> {
+            // The list is re-read every few seconds, and a mapping that expires or arrives moves
+            // the rows. A tap just after that is dropped, so Remove can't land on a row that slid
+            // under the thumb instead of the one aimed at. Each button stays bound to its own lease.
+            val shiftedAt = remember(open.map { it.key }) { SystemClock.uptimeMillis() }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -266,7 +311,7 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
                         routerNow = s.routerNow,
                         busy = store.removing == lease.key,
                         enabled = !store.applying,
-                    ) { onRemove(lease) }
+                    ) { if (SystemClock.uptimeMillis() - shiftedAt >= UPNP_ROWS_SETTLE_MS) onRemove(lease) }
                 }
             }
             // The exact command, as the design shows it: the first row's.
@@ -322,7 +367,8 @@ private fun MappingRow(lease: UpnpLease, name: String?, routerNow: Long, busy: B
                 MonoTag(lease.proto)
                 if (lease.description.isNotEmpty()) {
                     Text(
-                        lease.description,
+                        // Whatever the device sent: controls and bidi overrides show as U+FFFD.
+                        Upnp.printable(lease.description),
                         style = mono(9.5f, 500, Wrt.TextDim),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -416,6 +462,9 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
     val want = store.switches() ?: return
     val saved = store.saved() ?: return
     val ops = store.ops()
+    // The sheet shows only its own Apply's failure, not a Remove's or an older review's: this
+    // resets each time the sheet opens.
+    var tried by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Review changes", style = sans(16f, 650))
@@ -467,7 +516,7 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
                     "${if (n == 1) "it" else "them"} again when it starts, unless ${if (n == 1) "it has" else "they have"} expired."
             )
         }
-        store.outcome?.takeIf { it.tone == UpnpOutcome.Tone.FAILED }?.let {
+        store.outcome?.takeIf { tried && it.tone == UpnpOutcome.Tone.FAILED }?.let {
             Text(it.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
         }
         Spacer(Modifier.height(14.dp))
@@ -478,7 +527,10 @@ private fun UpnpReviewSheet(store: UpnpStore, onApply: () -> Unit, onRevertAll: 
                 else -> "Apply ${ops.size} changes"
             },
             enabled = !store.applying && ops.isNotEmpty(),
-            onClick = onApply,
+            onClick = {
+                tried = true
+                onApply()
+            },
         )
         Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onRevertAll), contentAlignment = Alignment.Center) {
             Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))

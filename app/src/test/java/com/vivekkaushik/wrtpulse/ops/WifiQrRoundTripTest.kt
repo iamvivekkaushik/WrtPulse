@@ -1,7 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.EncodeHintType
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.Result
 import com.google.zxing.client.result.ResultParser
@@ -9,6 +11,8 @@ import com.google.zxing.client.result.WifiParsedResult
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,8 +54,10 @@ class WifiQrRoundTripTest {
         Case("deadbeef", "psk2", "0123456789abcdef".repeat(4)),
         Case("  spaced out  ", "sae-mixed", " leading and trailing "),
         Case("Attic;5G", "sae", "wpa3-only:pass", hidden = true),
-        // Latin-1 goes without a character-set marker; anything past it as UTF-8 with one.
+        // Anything past ASCII goes as UTF-8 with the character-set marker. Latin-1 sent bare
+        // is guessed at by the reader, and three letters like ÄÖÜ in a row read as Shift_JIS.
         Case("Café Müller", "psk2", "pässwörd-señor"),
+        Case("ÄÖÜ-Netz", "psk2", "ÄÖÜ-1234"),
         Case("Café ☕ 🏠", "psk2", "pässwörd-ünïcode-ключ"),
         Case("家のWi-Fi", "sae", "パスワード123"),
         Case("Open Café", "none", "", expectKey = null, expectType = "nopass"),
@@ -84,6 +90,16 @@ class WifiQrRoundTripTest {
         assertEquals("Casa", wifi.ssid)
         assertEquals("tr0ub4dor&3", wifi.password)
         assertEquals("WPA", wifi.networkEncryption)
+    }
+
+    @Test
+    fun `a plain ASCII code is encoded with no character-set marker, as before`() {
+        val payload = "WIFI:T:WPA;S:home-guest;P:onyx-juniper-granite-harbor;;"
+        val bare = QRCodeWriter().encode(
+            payload, BarcodeFormat.QR_CODE, 0, 0,
+            mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to WifiQr.QUIET_ZONE),
+        )
+        assertEquals(bare, WifiQr.encode(payload))
     }
 
     @Test

@@ -71,6 +71,23 @@ class TermEngine(
      */
     private var submitted: String? = null
 
+    /**
+     * The row an Enter last went out from, by id: its index into scrollback plus grid, plus
+     * [dropped]. The prompt line on it has been handed to the shell, so it no longer counts
+     * as the shell waiting at its prompt: not while the router has yet to answer (the line is
+     * still under the cursor), and not after a command that ended exactly at the edge, which
+     * busybox answers with no newline, so its row sits right above the cursor while it runs.
+     * Only a prompt drawn on another row counts. -1 when no row on screen is spent.
+     */
+    private var spentRow = -1L
+
+    /**
+     * Rows dropped off the top of scrollback, by the trim or a screen clear. A row keeps its
+     * index into scrollback plus grid as rows scroll; adding these keeps its id fixed as rows
+     * above it are dropped too.
+     */
+    private var dropped = 0L
+
     private var shell: SshShell? = null
 
     private val scrollback = mutableListOf<AnnotatedString>()
@@ -149,9 +166,14 @@ class TermEngine(
     }
 
     suspend fun send(text: String) {
-        // Enter on its own: the line the shell is about to run, read off the grid — the keys
-        // that built it (backspace, arrows, history, completion) don't add up to it.
-        if (text == "\r" || text == "\n") submitted = promptLine()?.command?.takeIf { it.isNotEmpty() }
+        if ('\r' in text || '\n' in text) {
+            val found = promptAtCursor()
+            // Enter on its own: the line the shell is about to run, read off the grid — the
+            // keys that built it (backspace, arrows, history, completion) don't add up to it.
+            if (text == "\r" || text == "\n") submitted = found?.second?.command?.takeIf { it.isNotEmpty() }
+            // Any Enter from the prompt hands that line to the shell.
+            if (found != null) spentRow = found.first
+        }
         try {
             shell?.write(text)
         } catch (e: SshException) {
@@ -161,11 +183,30 @@ class TermEngine(
     }
 
     /**
-     * The prompt line the cursor is on, or null when the shell is not at its prompt. Read
-     * from the live grid, so it is current even partway through a chunk of output.
+     * Takes the prompt for a hold whose Enter is about to go out: true when the shell is
+     * connected and waiting at its prompt. The line is spent at once, before the keys are
+     * written, so a second hold can't pass on it in the meantime.
      */
-    fun promptLine(): ShellPrompt.Line? =
-        ShellPrompt.lineAt(scrollback.map { it.text } + grid.map { it.toString() }, scrollback.size + r, cols)
+    fun claimPrompt(): Boolean {
+        if (!connected) return false
+        val found = promptAtCursor()?.takeIf { it.first != spentRow } ?: return false
+        spentRow = found.first
+        return true
+    }
+
+    /**
+     * The prompt line the cursor is on, or null when the shell is not waiting at its prompt:
+     * not at one, or at one an Enter has already gone out from. Read from the live grid, so
+     * it is current even partway through a chunk of output.
+     */
+    fun promptLine(): ShellPrompt.Line? = promptAtCursor()?.takeIf { it.first != spentRow }?.second
+
+    /** The prompt line under the cursor, spent or not, and the id of the row it starts on. */
+    private fun promptAtCursor(): Pair<Long, ShellPrompt.Line>? {
+        val rows = scrollback.map { it.text } + grid.map { it.toString() }
+        val (start, line) = ShellPrompt.find(rows, scrollback.size + r, cols) ?: return null
+        return dropped + start to line
+    }
 
     /**
      * The shell's first newline since Enter. The command goes to [onCommand] only if the
@@ -177,7 +218,8 @@ class TermEngine(
     private fun settleSubmitted() {
         val sent = submitted ?: return
         submitted = null
-        if (promptLine()?.command == sent) onCommand?.invoke(sent)
+        // The line under the cursor is the one Enter spent: read it as it stands.
+        if (promptAtCursor()?.second?.command == sent) onCommand?.invoke(sent)
     }
 
     internal fun feed(chunk: String) {
@@ -292,12 +334,11 @@ class TermEngine(
                 // The UI is one continuous column with no separate scrollback pane, so a
                 // screen-clear that left old rows rendered above would look like `clear`
                 // did nothing. Drop the scrollback with it.
-                2, 3 -> { clearGrid(); scrollback.clear() }
+                2, 3 -> wipe()
                 // Erase-to-end straight after a home is busybox's `clear` (ESC[H ESC[J):
                 // wipe the view. A redraw that merely returned to column 0 with CR is not.
                 else -> if (wasJustHomed) {
-                    clearGrid()
-                    scrollback.clear()
+                    wipe()
                 } else {
                     eraseToEnd()
                     for (i in r + 1 until rows) grid[i].setLength(0)
@@ -352,9 +393,22 @@ class TermEngine(
     }
 
     private fun trimScrollback() {
-        if (scrollback.size > MAX_SCROLLBACK) {
-            repeat(scrollback.size - MAX_SCROLLBACK) { scrollback.removeAt(0) }
+        val extra = scrollback.size - MAX_SCROLLBACK
+        if (extra > 0) {
+            repeat(extra) { scrollback.removeAt(0) }
+            dropped += extra
         }
+    }
+
+    /**
+     * The view and its scrollback, gone. Nothing drawn before is left, so no row is spent:
+     * a prompt drawn after this is a new one, wherever it lands.
+     */
+    private fun wipe() {
+        clearGrid()
+        dropped += scrollback.size
+        scrollback.clear()
+        spentRow = -1
     }
 
     private fun eraseToEnd() {
@@ -372,8 +426,7 @@ class TermEngine(
     }
 
     private fun reset() {
-        clearGrid()
-        scrollback.clear()
+        wipe()
         r = 0
         c = 0
         pen = Attr.Default

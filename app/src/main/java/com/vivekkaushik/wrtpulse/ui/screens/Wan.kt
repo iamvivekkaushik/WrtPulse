@@ -95,17 +95,20 @@ fun WanSection(
     var reviewOpen by remember { mutableStateOf(false) }
     var addOpen by remember { mutableStateOf(false) }
 
-    com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
     // The smart queue keeps the tab bar, as its design draws it; the gateway editors don't.
     LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm) }
     androidx.activity.compose.BackHandler(enabled = page != WanPage.Hub) { page = WanPage.Hub }
 
     // The queue is sqm's, not the network's: its own page, pending bar and review sheet, and none
-    // of the gateway apply's rollback.
+    // of the gateway apply's rollback. It returns before the WAN's refresh, which it doesn't show
+    // and which would share the router's CPU with its speed test; back on the hub, the refresh
+    // starts again with a read.
     if (page == WanPage.Sqm) {
         SqmScreen(sqm, latencyMs, onBack = { page = WanPage.Hub })
         return
     }
+
+    com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
 
     val title = when (page) {
         WanPage.Hub -> "Internet & WAN"

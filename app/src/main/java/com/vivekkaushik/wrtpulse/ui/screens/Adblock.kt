@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
+import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,6 +148,8 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
                                         "this page reads and switches adblock only."
                                 )
                             }
+                            // adblock isn't the one blocking, so AdGuard Home's card and its page as well.
+                            if (Adblock.aghBeside(s)) AghCard(s, store.routerHost)
                         }
                         s.aghPresent -> AghCard(s, store.routerHost)
                         s.lean || s.fast -> OtherBlockerCard(s)
@@ -387,7 +390,7 @@ private fun TopBlockedCard(r: AdblockReport, s: AdblockState, canFill: Boolean, 
 private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onField: (String) -> Unit, onAllow: () -> Unit) {
     val focus = LocalFocusManager.current
     val blocking = s.status == AdblockStatus.ENABLED
-    val check = if (field.isBlank()) null else Adblock.checkDomain(field)
+    val check = if (field.isBlank()) null else Adblock.checkDomain(field, Adblock.lettersOnlyTld(s))
     val ok = check as? DomainCheck.Ok
     val ready = blocking && s.bootEnabled && ok != null && !store.applying
     Card {
@@ -448,6 +451,13 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
                 if (ok.domain in s.allowlist) {
                     Dim("${ok.domain} is in the allowlist already; Allow only reloads adblock.", Modifier.padding(top = 6.dp))
                 }
+                if (Adblock.looksLikeSuffix(ok.domain)) {
+                    Spacer(Modifier.height(8.dp))
+                    AmberLine(
+                        "${ok.domain} looks like a suffix many sites share, not one site: allowing it lets every name " +
+                            "under it through."
+                    )
+                }
             }
         }
         if (store.work == AdblockWork.RELOADING) {
@@ -466,6 +476,8 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
 private fun AghCard(s: AdblockState, routerHost: String) {
     val uri = LocalUriHandler.current
     val page = Adblock.aghPage(s.agh.address, routerHost)
+    // No app on the phone takes http:// links: the tap is told so, instead of crashing the app.
+    var noBrowser by remember { mutableStateOf(false) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(if (s.agh.running) Wrt.Green else Wrt.DotOff, 7.dp)
@@ -490,7 +502,24 @@ private fun AghCard(s: AdblockState, routerHost: String) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(page.url, style = mono(10f, 500, Wrt.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    SmallButton("Open", enabled = s.agh.running, filled = true) { uri.openUri(page.url) }
+                    SmallButton("Open", enabled = s.agh.running, filled = true) {
+                        // Without one, Android throws ActivityNotFoundException; newer Compose wraps it
+                        // in an IllegalArgumentException.
+                        noBrowser = try {
+                            uri.openUri(page.url)
+                            false
+                        } catch (_: ActivityNotFoundException) {
+                            true
+                        } catch (_: IllegalArgumentException) {
+                            true
+                        }
+                    }
+                }
+                if (noBrowser) {
+                    Dim(
+                        "No app on this phone opens http:// links. Type the address above into a browser.",
+                        Modifier.padding(top = 6.dp),
+                    )
                 }
             }
             is AghPage.LocalOnly -> Dim(

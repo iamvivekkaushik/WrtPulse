@@ -96,6 +96,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
         var installOpen by remember { mutableStateOf(false) }
         // The interface as it was when its button was tapped: the dialog states that cost, not a later one.
         var confirming by remember { mutableStateOf<Pair<WgInterface, WgAction>?>(null) }
+        // Leaving the page doesn't cut act() short: it finishes its re-reads and keeps the outcome.
         val run: (String, WgAction) -> Unit = { iface, action -> scope.launch { store.act(iface, action) } }
 
         PullToRefresh(Modifier.weight(1f), onRefresh = { if (!store.applying) store.load() }) {
@@ -193,8 +194,9 @@ private fun InterfaceCard(store: WireGuardStore, iface: WgInterface, path: Sessi
     WgCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("${iface.name.uppercase()} · WIREGUARD", size = 10f, tracking = 0.14, modifier = Modifier.weight(1f))
-            val tone = if (iface.up) Wrt.Green else Wrt.Amber
-            InfoChip(if (iface.up) "Up" else "Down", color = tone, border = tone.copy(alpha = 0.4f), dot = tone)
+            val off = !iface.up && iface.disabled
+            val tone = if (iface.up) Wrt.Green else if (off) Wrt.TextDim else Wrt.Amber
+            InfoChip(if (iface.up) "Up" else if (off) "Disabled" else "Down", color = tone, border = tone.copy(alpha = 0.4f), dot = tone)
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
@@ -253,6 +255,15 @@ private fun Controls(store: WireGuardStore, iface: WgInterface, path: SessionPat
         Text(
             "wg runs ${iface.name}, but uci network doesn't have it, so netifd can't restart or stop it: it " +
                 "was brought up some other way.",
+            style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
+        )
+        return
+    }
+    // netifd skips a disabled section, so ifup and ifdown would only answer "not found".
+    if (iface.disabled) {
+        Text(
+            "${iface.name} is disabled in uci network (option disabled '1'), so netifd leaves it alone: ifup " +
+                "can't start it and ifdown can't stop it.",
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -323,7 +334,7 @@ private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = b
             withStyle(SpanStyle(color = Wrt.Red)) { append("This app comes in over ${iface.name}, so Stop cuts it off. ") }
         path is SessionPath.Unknown ->
             withStyle(SpanStyle(color = Wrt.Amber)) {
-                append("The router didn't say how this phone comes in; if it's over ${iface.name}, Stop cuts the app off. ")
+                append("The app can't tell whether this phone comes in over ${iface.name}; if it does, Stop cuts the app off. ")
             }
         else -> append("This phone isn't coming in over ${iface.name}, so the app keeps working. ")
     }
@@ -484,7 +495,7 @@ private fun ConfirmDialog(iface: WgInterface, action: WgAction, path: SessionPat
                         "drops that connection while it goes down and up, and if ${iface.name} doesn't come back, the " +
                         "app stays cut off." to Wrt.Amber
                 path is SessionPath.Unknown ->
-                    "The router didn't say how this phone comes in. If it's over ${iface.name}, this " +
+                    "The app can't tell whether this phone comes in over ${iface.name}. If it does, this " +
                         (if (action == WgAction.STOP) "cuts the app off." else "drops the app's connection for a moment.") to Wrt.Amber
                 path is SessionPath.Over -> "This phone comes in over ${path.iface}, not ${iface.name}, so the app keeps working." to Wrt.TextSecondary
                 path is SessionPath.Elsewhere -> "This phone comes in from ${path.client}, not over ${iface.name}, so the app keeps working." to Wrt.TextSecondary

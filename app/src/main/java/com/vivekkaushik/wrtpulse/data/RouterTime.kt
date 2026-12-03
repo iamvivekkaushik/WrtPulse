@@ -250,8 +250,9 @@ object TimeText {
         if (list.isEmpty()) return "no servers"
         if (list.size == 1) return list.single()
         val numbered = list.map { NUMBERED.matchEntire(it) }
-        if (numbered.all { it != null }) {
-            val numbers = numbered.map { it!!.groupValues[1].toInt() }
+        // Digits past what an Int holds are no pool run, just a name that starts with them.
+        val numbers = numbered.mapNotNull { it?.groupValues?.get(1)?.toIntOrNull() }
+        if (numbers.size == list.size) {
             val suffix = numbered.map { it!!.groupValues[2] }.distinct().singleOrNull()
             if (suffix != null && numbers == (numbers.first()..numbers.first() + list.size - 1).toList()) {
                 return "${numbers.first()}–${numbers.last()}.$suffix"

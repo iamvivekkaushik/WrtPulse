@@ -177,6 +177,10 @@ fun ScheduleScreen(
                         }
                     }
                     store.scheduleOutcome?.takeIf { m in it.macs }?.let { OutcomeLines(it.ok, it.lines) }
+                    // The watcher put the old firewall back after an Apply nothing confirmed.
+                    if (store.rolledBack) store.notice?.let {
+                        Text(it, style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp))
+                    }
                     RouterClockRow(time, routerNow, onOpenTime)
                     if (time != null) ClockWarnings(time, windows, elapsed, onOpenTime)
                     Text(

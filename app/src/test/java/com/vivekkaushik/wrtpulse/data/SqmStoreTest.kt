@@ -16,6 +16,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -29,6 +31,12 @@ private const val DUMP = """{"interface":[
  {"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan"},
  {"interface":"wan","up":true,"proto":"pppoe","device":"eth1","l3_device":"pppoe-wan","metric":0,
   "route":[{"target":"0.0.0.0","mask":0,"nexthop":"100.64.0.1"}]}
+]}"""
+
+/** The WAN is down: no interface holds a default route, so the page has no device to offer. */
+private const val NO_ROUTE_DUMP = """{"interface":[
+ {"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan"},
+ {"interface":"wan","up":false,"proto":"pppoe","device":"eth1"}
 ]}"""
 
 /**
@@ -53,6 +61,9 @@ private class SqmRouter(override val target: SshTarget) : SshConnection {
 
     /** The netdevs that exist. */
     val devices = mutableSetOf("pppoe-wan")
+
+    /** netifd's interfaces, as `ubus call network.interface dump` prints them. */
+    var dump = DUMP
 
     /** run.sh's state files. */
     val running = mutableSetOf<String>()
@@ -143,7 +154,7 @@ private class SqmRouter(override val target: SshTarget) : SshConnection {
         })
         section("changes", (1..uncommitted).joinToString("") { "sqm.eth1.x$it='1'\n" })
         section("running", running.joinToString("") { "$it\n" })
-        section("dump", DUMP)
+        section("dump", dump)
         section(
             "fw",
             "firewall.@defaults[0]=defaults\nfirewall.@defaults[0].flow_offloading='1'\n" +
@@ -224,8 +235,12 @@ class SqmStoreTest {
     private var tests = 0
     private var testGate: CompletableDeferred<Unit>? = null
 
+    /** The app's scope, where the page starts Apply and the test; a test that uses it runs in it. */
+    private val scope = TestScope()
+
     private val store = SqmStore(
         session,
+        scope,
         speedtest = { onPhase ->
             tests++
             onPhase(SpeedPhase.Download)
@@ -371,6 +386,28 @@ class SqmStoreTest {
     }
 
     @Test
+    fun `the boot note says Apply enables sqm only while a staged Apply would`() = runTest {
+        router.boot = false
+        router.uci.getValue("eth1").apply { put("enabled", "1"); put("interface", "pppoe-wan") }
+        router.running += "pppoe-wan"
+        router.shapers["pppoe-wan"] = 10_000_000L to 85_000_000L
+        store.load()
+        val note = "uci has this queue on, but /etc/init.d/sqm isn't enabled, so it won't come back after a reboot."
+        // Nothing staged: there is no Apply to point at.
+        assertEquals(note, store.bootNote())
+        // Switched off, Apply restarts sqm without enabling it.
+        store.setOn(false)
+        assertEquals(note, store.bootNote())
+        store.setOn(true)
+        store.setDownload("84800")
+        assertEquals("$note Apply enables it.", store.bootNote())
+        // And it does.
+        assertTrue(store.apply())
+        assertTrue(router.boot)
+        assertNull(store.bootNote())
+    }
+
+    @Test
     fun `a device that isn't there says so`() = runTest {
         router.devices.clear()
         store.load()
@@ -458,14 +495,82 @@ class SqmStoreTest {
         assertTrue(store.staged!!.on)
     }
 
+    @Test
+    fun `with no interface to name, Apply asks for one rather than build interface=''`() = runTest {
+        router.dump = NO_ROUTE_DUMP
+        router.uci.clear()
+        store.load()
+        assertEquals(SqmDraft(false, "", "", "", "cake"), store.saved())
+        // The queue off, rates typed: a new section would be written with an empty interface.
+        store.setDownload("84800")
+        store.setUpload("16800")
+        assertFalse(store.apply())
+        assertEquals(listOf("Pick the interface to shape."), store.problems())
+        assertTrue(applies().isEmpty())
+
+        // A section that names no device is the same: interface is written, and would be ''.
+        store.revert()
+        router.uci["q"] = linkedMapOf("enabled" to "0", "download" to "1000", "upload" to "1000")
+        store.load()
+        assertEquals("", store.saved()!!.device)
+        store.setDownload("2000")
+        assertFalse(store.apply())
+        assertEquals(listOf("Pick the interface to shape."), store.problems())
+        assertTrue(applies().isEmpty())
+    }
+
+    @Test
+    fun `a line the whitelist refuses is a failed Apply with nothing sent, not a crash`() = runTest {
+        // uci takes a section name of any length; Apply's whitelist stops at 64 characters.
+        val long = "q".repeat(65)
+        router.uci.clear()
+        router.uci[long] = linkedMapOf(
+            "enabled" to "0", "interface" to "pppoe-wan", "download" to "85000", "upload" to "10000",
+            "qdisc" to "cake", "script" to "piece_of_cake.qos",
+        )
+        var snapshots = 0
+        store.beforeApply = { snapshots++ }
+        store.load()
+        store.setOn(true)
+        assertTrue(store.problems().isEmpty())
+        assertFalse(store.apply())
+        assertTrue(store.outcome!!.message, store.outcome!!.message.startsWith("Nothing was applied: not an sqm queue line"))
+        assertTrue(applies().isEmpty())
+        assertEquals(0, snapshots)
+        assertEquals(listOf(false), kept)
+        assertFalse(store.applying)
+        assertTrue(store.staged!!.on)
+    }
+
+    @Test
+    fun `Cancel does nothing while Apply runs, so a change that doesn't take stays staged`() = runTest {
+        router.commitFails = true
+        store.load()
+        store.setOn(true)
+        // Hold the re-read after the batch: Apply is under way.
+        router.gate = CompletableDeferred()
+        val applying = launch { store.apply() }
+        runCurrent()
+        assertTrue(store.applying)
+        store.revert()
+        assertTrue(store.staged!!.on)
+        router.gate!!.complete(Unit)
+        applying.join()
+        assertFalse(store.outcome!!.ok)
+        assertTrue(store.staged!!.on)
+        // Once Apply has ended, Cancel unstages.
+        store.revert()
+        assertNull(store.staged)
+    }
+
     // ---- the speed test ----
 
     @Test
-    fun `the test re-reads first, and offers 90 percent of what it measured`() = runTest {
+    fun `the test re-reads before and after, and offers 90 percent of what it measured`() = runTest {
         store.load()
         router.execs.clear()
         store.runTest()
-        assertEquals(listOf(Commands.SQM_STATE), router.execs)
+        assertEquals(listOf(Commands.SQM_STATE, Commands.SQM_STATE), router.execs)
         assertEquals(1, tests)
         val t = store.test!!
         assertFalse(t.queueOn)
@@ -510,6 +615,31 @@ class SqmStoreTest {
     }
 
     @Test
+    fun `only a queue on the test's way out voids it, one that starts during the test included`() = runTest {
+        // A queue on a second uplink with no default route: the test's traffic never crosses it.
+        router.devices += "eth2"
+        router.uci["eth2"] = linkedMapOf(
+            "enabled" to "1", "interface" to "eth2", "download" to "50000", "upload" to "5000",
+            "qdisc" to "cake", "script" to "piece_of_cake.qos",
+        )
+        router.running += "eth2"
+        store.load()
+        store.runTest()
+        assertFalse(store.test!!.queueOn)
+        assertEquals(84_800L, store.test!!.downKbit)
+
+        // One on pppoe-wan, the default route's device, that the hotplug script starts while the test runs.
+        testGate = CompletableDeferred()
+        val running = launch { store.runTest() }
+        runCurrent()
+        router.running += "pppoe-wan"
+        testGate!!.complete(Unit)
+        running.join()
+        assertTrue(store.test!!.queueOn)
+        assertNull(store.test!!.downKbit)
+    }
+
+    @Test
     fun `a failed upload offers the download alone, and a failed test nothing`() = runTest {
         store.load()
         speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = "Upload failed — is the router online?")
@@ -545,6 +675,36 @@ class SqmStoreTest {
         running.join()
         assertNull(store.testing)
         assertTrue(store.apply())
+    }
+
+    @Test
+    fun `the page's test and Apply run in the store's scope, so leaving the page doesn't cut them off`() = scope.runTest {
+        store.load()
+        // The page waits on the test in its own scope, and is left during the download.
+        testGate = CompletableDeferred()
+        val page = launch { store.startTest().join() }
+        runCurrent()
+        assertEquals(SpeedPhase.Download, store.testing)
+        page.cancel()
+        testGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(store.testing)
+        assertEquals(84_800L, store.test!!.downKbit)
+
+        // Apply: left while the re-read after the batch is held.
+        store.setOn(true)
+        router.gate = CompletableDeferred()
+        val review = launch { store.startApply().await() }
+        runCurrent()
+        assertTrue(store.applying)
+        assertEquals(1, applies().size)
+        review.cancel()
+        router.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(store.applying)
+        assertTrue(store.outcome!!.message, store.outcome!!.ok)
+        assertEquals(listOf(true), kept)
+        assertNull(store.staged)
     }
 
     // ---- sqm-scripts itself ----

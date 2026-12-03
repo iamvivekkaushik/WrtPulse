@@ -19,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** One step of a switch, with the command it runs on the router when it runs one. */
@@ -158,16 +160,20 @@ class KeyImportStore(
         outcome = null
         steps.clear()
         val taken = ++generation
-        // Not cancellable, so the bytes are never left behind unwiped by a card that closed.
-        val result = withContext(crypto + NonCancellable) { KeyImport.read(bytes) }
-        if (taken != generation || result !is KeyImport.Read.Key) {
-            bytes.fill(0)
-            if (taken == generation) read = result
-            return
+        // The card's scope runs this, and closing the card cancels it. A result handed back to a
+        // cancelled caller is thrown away, and the bytes with it, unwiped. So the read and what
+        // becomes of it are one stretch nothing cancels, back on the caller's thread for the rest.
+        withContext(NonCancellable) {
+            val result = withContext(crypto) { KeyImport.read(bytes) }
+            if (taken != generation || result !is KeyImport.Read.Key) {
+                bytes.fill(0)
+                if (taken == generation) read = result
+                return@withContext
+            }
+            read = result
+            raw = bytes
+            if (!result.encrypted) open(null)
         }
-        read = result
-        raw = bytes
-        if (!result.encrypted) open(null)
     }
 
     /** Decrypts with [passphrase], once. The caller wipes its own array; this copy is wiped here. */
@@ -188,29 +194,33 @@ class KeyImportStore(
         val taken = generation
         unlocking = true
         unlockError = null
-        return try {
-            val result = withContext(crypto + NonCancellable) { KeyImport.unlock(input, passphrase) }
-            when {
-                // The card was closed, or another key taken, while this one was decrypting.
-                taken != generation -> {
-                    (result as? KeyImport.Unlock.Done)?.pem?.fill(0)
-                    false
+        // As in take(): the decrypt and what becomes of its result are one stretch nothing
+        // cancels, so a card closed mid-decrypt can't leave the unlocked key behind unwiped.
+        return withContext(NonCancellable) {
+            try {
+                val result = withContext(crypto) { KeyImport.unlock(input, passphrase) }
+                when {
+                    // The card was closed, or another key taken, while this one was decrypting.
+                    taken != generation -> {
+                        (result as? KeyImport.Unlock.Done)?.pem?.fill(0)
+                        false
+                    }
+                    result is KeyImport.Unlock.Done -> {
+                        pem = result.pem
+                        unlocked = result.public
+                        raw?.fill(0)
+                        raw = null
+                        true
+                    }
+                    else -> {
+                        unlockError = (result as KeyImport.Unlock.Failed).reason
+                        false
+                    }
                 }
-                result is KeyImport.Unlock.Done -> {
-                    pem = result.pem
-                    unlocked = result.public
-                    raw?.fill(0)
-                    raw = null
-                    true
-                }
-                else -> {
-                    unlockError = (result as KeyImport.Unlock.Failed).reason
-                    false
-                }
+            } finally {
+                input.fill(0)
+                unlocking = false
             }
-        } finally {
-            input.fill(0)
-            unlocking = false
         }
     }
 
@@ -230,6 +240,8 @@ class KeyImportStore(
         if (needsPassphrase) {
             val previewed = plan?.add
             if (passphrase == null || !unlock(passphrase)) return null
+            // The decrypt finishes past a cancelled caller; the press it came from doesn't.
+            currentCoroutineContext().ensureActive()
             // A line to add only ever runs from a screen that showed it as it will run.
             if (plan?.add != previewed) return null
         }
@@ -441,9 +453,12 @@ class KeyImportStore(
         SshException.Disconnected()
     }
 
-    /** Takes back out the line this run added. Its blob was nowhere in the file before. */
+    /**
+     * Takes back out the line this run added: that line exactly, so a line that was there
+     * before is kept even if it carries the same blob, or the add's line ended up joined to it.
+     */
     private suspend fun takeBack(key: AuthorizedKey): Boolean {
-        val command = Commands.removeKey(key.blob)
+        val command = Commands.takeBackKey(key.type, key.blob, key.comment) ?: return false
         val at = addStep("Take it back out of authorized_keys", command)
         mark(at, ImportStep.State.Running)
         execOrNull(command)

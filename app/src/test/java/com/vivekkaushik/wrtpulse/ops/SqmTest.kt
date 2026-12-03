@@ -168,8 +168,9 @@ class SqmTest {
     @Test
     fun `the shipped config reads as one queue, off, on eth1`() {
         val q = Parsers.sqmQueues(Parsers.uciShow(UCI_SHIPPED)).single()
-        assertEquals(SqmQueue("eth1", "0", "eth1", "85000", "10000", "cake", "piece_of_cake.qos"), q)
+        assertEquals(SqmQueue("eth1", "0", "eth1", "85000", "10000", "cake", "piece_of_cake.qos", linklayer = "none"), q)
         assertFalse(q.on)
+        assertFalse(q.tuned)
         assertEquals(Sqm.CAKE, Sqm.effectiveQdisc(q))
     }
 
@@ -385,6 +386,32 @@ class SqmTest {
         val uci = queue("a", "enabled" to "0", "interface" to "pppoe-wan") + "\n" +
             queue("b", "enabled" to "1", "interface" to "pppoe-wan")
         assertEquals("b", Sqm.target(state(uci = uci), "pppoe-wan").section)
+    }
+
+    @Test
+    fun `an off section set up for another link isn't moved, and the page starts a new one`() {
+        // Switched off after a move from DSL: run.sh would frame pppoe-wan as ATM with 44 bytes of overhead.
+        val dsl = queue(
+            "dsl", "enabled" to "0", "interface" to "eth0", "download" to "16000", "upload" to "1000",
+            "qdisc" to "cake", "script" to "piece_of_cake.qos", "linklayer" to "atm", "overhead" to "44",
+        )
+        val s = state(uci = dsl)
+        assertEquals(SqmTarget("wan", null), Sqm.target(s, "pppoe-wan"))
+        // The page opens on an empty queue on the default route's device, not on the other link's rates.
+        assertEquals(SqmDraft(false, "pppoe-wan", "", "", "cake"), Sqm.saved(s))
+        assertEquals("set sqm.wan=queue", Sqm.ops(s, SqmDraft(true, "pppoe-wan", "84800", "16800", "cake")).first())
+        // qdisc options are the link's too: run.sh hands them to cake as written.
+        val opts = queue("c", "enabled" to "0", "interface" to "eth0", "eqdisc_opts" to "docsis")
+        assertEquals(SqmTarget("wan", null), Sqm.target(state(uci = opts), "pppoe-wan"))
+        // The shipped stub's linklayer 'none' is no link layer: with it there, it is the one reused.
+        val both = state(uci = dsl + "\n" + UCI_SHIPPED)
+        assertEquals("eth1", Sqm.target(both, "pppoe-wan").section)
+        assertEquals("eth1", Sqm.home(both)!!.section)
+        // On its own device the section keeps its link layer, which was set for that link.
+        assertEquals("dsl", Sqm.target(s, "eth0").section)
+        assertTrue(SqmQueue("q", linklayer = "ethernet").tuned)
+        assertTrue(SqmQueue("q", iqdiscOpts = "nat dual-dsthost ingress").tuned)
+        assertFalse(SqmQueue("q", linklayer = " none ", eqdiscOpts = " ").tuned)
     }
 
     @Test
@@ -615,18 +642,29 @@ class SqmTest {
 
     @Test
     fun `every batch the logic builds passes the whitelist`() {
-        val states = listOf(state(), state(uci = ""), state(uci = applied), state(dump = MULTI_DUMP), state(dump = DSA_DUMP))
+        // The WAN down: no default route, so with no section naming a device the page has none.
+        val noRoute = """{"interface":[{"interface":"wan","up":false,"proto":"pppoe","device":"eth1"}]}"""
+        val states = listOf(
+            state(), state(uci = ""), state(uci = applied), state(dump = MULTI_DUMP), state(dump = DSA_DUMP),
+            state(dump = noRoute), state(uci = "", dump = noRoute), state(uci = queue("q", "enabled" to "0"), dump = noRoute),
+        )
         states.forEach { s ->
-            Sqm.devices(s).forEach { dev ->
+            (Sqm.devices(s) + Sqm.saved(s).device).distinct().forEach { dev ->
                 listOf(true, false).forEach { on ->
                     Sqm.QDISCS.forEach { q ->
                         val want = SqmDraft(on, dev, "84800", "0", q)
                         val ops = Sqm.ops(s, want)
-                        if (ops.isNotEmpty()) Commands.sqmApply(ops, on)
+                        // What Apply would send passes; what it can't send is refused before it is built.
+                        if (ops.isNotEmpty() && Sqm.problems(s, want).isEmpty()) Commands.sqmApply(ops, on)
                     }
                 }
             }
         }
+        // Off, with no device, a batch that writes the interface still needs one picked.
+        val none = state(uci = "", dump = noRoute)
+        assertEquals("", Sqm.saved(none).device)
+        assertEquals(listOf("Pick the interface to shape."), Sqm.problems(none, SqmDraft(false, "", "84800", "0", "cake")))
+        assertEquals(emptyList<String>(), Sqm.problems(SqmDraft(false, "", "84800", "0", "cake")))
     }
 
     @Test

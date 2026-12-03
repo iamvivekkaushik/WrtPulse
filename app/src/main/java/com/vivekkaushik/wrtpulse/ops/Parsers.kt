@@ -3120,12 +3120,15 @@ object Parsers {
     /**
      * `uci show wireless` → flat key/value map, quotes stripped.
      * e.g. wireless.@wifi-iface[0].ssid='Casa'
+     *
+     * uci prints a `'` inside a value as `'\''` (close the quote, an escaped quote, open it
+     * again), so `ssid='Bob'\''s Net'` is the name `Bob's Net`; that escape is undone here.
      */
     fun uciShow(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
         val idx = line.indexOf('=')
         if (idx <= 0) return@mapNotNull null
         val key = line.substring(0, idx).trim()
-        val value = line.substring(idx + 1).trim().removeSurrounding("'")
+        val value = line.substring(idx + 1).trim().removeSurrounding("'").replace("'\\''", "'")
         key to value
     }.toMap()
 
@@ -3173,9 +3176,9 @@ object Parsers {
         val counts = PING_COUNTS.find(line) ?: return null
         val loss = PING_LOSS.find(line) ?: return null
         return PingSummary(
-            transmitted = counts.groupValues[1].toInt(),
-            received = counts.groupValues[2].toInt(),
-            lossPct = loss.groupValues[1].toInt(),
+            transmitted = counts.groupValues[1].toIntOrNull() ?: return null,
+            received = counts.groupValues[2].toIntOrNull() ?: return null,
+            lossPct = loss.groupValues[1].toIntOrNull() ?: return null,
         )
     }
 
@@ -3286,12 +3289,19 @@ object Parsers {
                 fun opt(name: String) = uci["firewall.$section.$name"]
                 val srcMac = opt("src_mac")?.trim()?.lowercase()
                 if (srcMac != null && srcMac != mac) return@mapNotNull null
-                val days = uciList(opt("weekdays").orEmpty())
-                    .flatMap { it.split(' ', '\t') }
+                // fw4's parse_weekdays: a leading `!` means every day but those named, which
+                // rule.uc renders as `meta day !=`.
+                val weekdays = uciList(opt("weekdays").orEmpty()).joinToString(" ").trim()
+                val negated = weekdays.startsWith("!")
+                val named = weekdays.removePrefix("!")
+                    .split(' ', '\t')
                     .mapNotNull { Schedules.day(it) }
                     .toSet()
+                val days = when {
+                    negated -> Schedules.DAYS.toSet() - named
                     // No weekdays is every day to fw4.
-                    .ifEmpty { Schedules.DAYS.toSet() }
+                    else -> named.ifEmpty { Schedules.DAYS.toSet() }
+                }
                 Triple(
                     mac,
                     opt("name").orEmpty(),
@@ -3333,21 +3343,23 @@ object Parsers {
 
     private val LIVE_SCHED = Regex("""comment "!fw4: (wrtpulse-sched-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})-(\d{1,3})([ab]))(?: [^"]*)?"""")
     private val LIVE_HOUR = Regex("""meta hour "(\d{1,2}:\d{2}(?::\d{2})?)"-"(\d{1,2}:\d{2}(?::\d{2})?)"""")
-    private val LIVE_DAY = Regex("""meta day (?:!= )?(\{[^}]*\}|"[A-Za-z]+")""")
+    private val LIVE_DAY = Regex("""meta day (!= )?(\{[^}]*\}|"[A-Za-z]+")""")
     private val LIVE_SADDR = Regex("""ether saddr ((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b""")
 
     /**
      * `nft list table inet fw4` lines → the schedule rules loaded, by token. nft prints an hour
      * without its seconds when they are 0 (`"21:00"-"23:59:59"`), in the zone it lists in, and a
-     * day set in its own order (`{ "Sunday", "Saturday" }`), so both are read as values. The
-     * hours and days are read from ahead of the comment, which holds the label.
+     * day set in its own order (`{ "Sunday", "Saturday" }`), so both are read as values. A
+     * negated day match (`meta day != …`) is read as the days it leaves. The hours and days are
+     * read from ahead of the comment, which holds the label.
      */
     fun liveSchedules(text: String): Map<String, LiveSchedRule> = text.lineSequence().mapNotNull { line ->
         val t = LIVE_SCHED.find(line) ?: return@mapNotNull null
         val body = line.substring(0, t.range.first)
         val hour = LIVE_HOUR.find(body)
-        val days = LIVE_DAY.find(body)?.groupValues?.get(1)?.let { set ->
-            Regex("\"([A-Za-z]+)\"").findAll(set).mapNotNull { Schedules.day(it.groupValues[1]) }.toSet()
+        val days = LIVE_DAY.find(body)?.let { m ->
+            val named = Regex("\"([A-Za-z]+)\"").findAll(m.groupValues[2]).mapNotNull { Schedules.day(it.groupValues[1]) }.toSet()
+            if (m.groupValues[1].isNotEmpty()) Schedules.DAYS.toSet() - named else named
         }
         LiveSchedRule(
             token = t.groupValues[1],
@@ -3454,6 +3466,10 @@ object Parsers {
     /**
      * [Commands.WG_UCI]'s lines → the WireGuard interfaces (`proto 'wireguard'`) and their
      * peers (`wireguard_<iface>` sections, anonymous or named), each in uci's order.
+     *
+     * An interface section whose name isn't one the app puts on a command line is left out: an
+     * anonymous one, which `uci show` calls `@interface[N]` and netifd runs under another name,
+     * or one past 64 characters. The page builds ifup and ifdown from every interface uci has.
      */
     fun wgUci(uci: Map<String, String>): WgUci {
         val types = uci.entries
@@ -3465,9 +3481,17 @@ object Parsers {
             uciList(value.orEmpty()).flatMap { it.split(Regex("\\s+")) }.filter { it.isNotEmpty() }
 
         val interfaces = types
-            .filter { (section, type) -> type == "interface" && opt(section, "proto") == "wireguard" }
+            .filter { (section, type) ->
+                type == "interface" && opt(section, "proto") == "wireguard" && Commands.safeIfaceName(section)
+            }
             .map { (section, _) ->
-                WgUciInterface(section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull())
+                WgUciInterface(
+                    section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull(),
+                    // netifd skips an interface section only for '1', and reads `auto` as off only
+                    // for '0' or 'false'; a peer's `disabled` below is a bool to wireguard.sh.
+                    disabled = opt(section, "disabled") == "1",
+                    autostart = opt(section, "auto") !in WG_AUTO_OFF,
+                )
             }
         val peers = types.mapNotNull { (section, type) ->
             if (!type.startsWith("wireguard_")) return@mapNotNull null
@@ -3475,10 +3499,10 @@ object Parsers {
             WgUciPeer(
                 iface = type.removePrefix("wireguard_"),
                 section = section,
-                description = opt(section, "description")?.ifEmpty { null },
+                description = uciFreeText(opt(section, "description"))?.ifEmpty { null },
                 publicKey = key,
                 allowedIps = words(opt(section, "allowed_ips")),
-                endpoint = opt(section, "endpoint_host")?.ifEmpty { null }?.let { host ->
+                endpoint = uciFreeText(opt(section, "endpoint_host"))?.ifEmpty { null }?.let { host ->
                     val port = opt(section, "endpoint_port")?.ifEmpty { null } ?: "51820"
                     if (host.contains(':')) "[$host]:$port" else "$host:$port"
                 },
@@ -3487,6 +3511,15 @@ object Parsers {
         }
         return WgUci(interfaces, peers)
     }
+
+    /** The values netifd takes for an interface's `auto` being off. */
+    private val WG_AUTO_OFF = setOf("0", "false")
+
+    /**
+     * `uci show` prints a `'` inside a value as `'\''`, and [uciShow] only takes the outer quotes
+     * off. A peer's description and endpoint host are shown as typed, so the escape is undone here.
+     */
+    private fun uciFreeText(value: String?): String? = value?.replace("'\\''", "'")
 
     /** `ifstatus <iface>`; null when netifd doesn't know it ("Interface wg0 not found"). */
     fun ifStatus(text: String): WgIfStatus? {
@@ -3522,12 +3555,18 @@ object Parsers {
             bootEnabled = s["boot"].orEmpty().trim() == "enabled",
             leases = upnpLeases(s["leases"].orEmpty()),
             wanIp = s["wan"].orEmpty().trim().takeIf { IpMath.valid(it) },
+            uncommitted = s["changes"].orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() },
+            leaseLines = s["leaselines"].orEmpty().trim().toIntOrNull(),
         )
     }
 
-    /** `uci show upnpd` lines → the options the page reads from `upnpd.config`. */
+    /**
+     * `uci show upnpd` lines → the options the page reads from `upnpd.config`, and whether a
+     * section of type upnpd has another name (`upnpd.@upnpd[0]=upnpd`, `upnpd.main=upnpd`).
+     */
     fun upnpConfig(uci: Map<String, String>): UpnpConfig {
         fun opt(option: String): String? = uci["upnpd.config.$option"]
+        val sections = uci.filter { (key, _) -> key.startsWith("upnpd.") && key.count { it == '.' } == 1 }
         return UpnpConfig(
             present = uci["upnpd.config"] == "upnpd",
             enabled = opt("enabled"),
@@ -3537,6 +3576,7 @@ object Parsers {
             leaseFile = opt("upnp_lease_file")?.trim()?.ifEmpty { null },
             externalIp = opt("external_ip")?.trim()?.ifEmpty { null },
             useStun = opt("use_stun"),
+            otherSection = sections.any { (key, type) -> type == "upnpd" && key != "upnpd.config" },
         )
     }
 
@@ -3580,7 +3620,21 @@ object Parsers {
         val s = sections(output)
         val installed = s["adblock"].orEmpty().trim() == "present"
         val uci = uciShow(s["uci"].orEmpty())
-        val allow = s["allow"].orEmpty().lines()
+        val runtime = if (installed) adblockRuntime(s["status"].orEmpty()) ?: AdblockRuntime(AdblockStatus.NONE) else null
+        // Each allowlist file on the router, with the names listed after its file= line.
+        val lists = linkedMapOf<String, MutableList<String>>()
+        var file: String? = null
+        s["allow"].orEmpty().lines().forEach { line ->
+            when {
+                line.startsWith("file=") -> file = line.removePrefix("file=").trim()
+                    .takeIf { it == Adblock.ALLOWLIST || it == Adblock.WHITELIST }
+                    ?.also { lists.getOrPut(it) { mutableListOf() } }
+                line.startsWith("name=") -> file?.let { lists[it]?.add(line.removePrefix("name=")) }
+            }
+        }
+        // The one adblock's version reads; with no version to go by, the one on the router.
+        val allowlistFile = Adblock.allowlistOf(runtime?.version) ?: lists.keys.firstOrNull()
+        val lettersOnly = Adblock.lettersOnlyTld(runtime?.version, allowlistFile)
         return AdblockState(
             now = s["now"].orEmpty().trim().takeIf { ROUTER_DATE_TIME.matches(it) },
             installed = installed,
@@ -3588,13 +3642,12 @@ object Parsers {
             uciEnabled = uci["adblock.global.adb_enabled"],
             uciReport = uci["adblock.global.adb_report"],
             tcpdump = s["tcpdump"].orEmpty().isNotBlank(),
-            runtime = if (installed) adblockRuntime(s["status"].orEmpty()) ?: AdblockRuntime(AdblockStatus.NONE) else null,
-            allowlistFile = allow.firstOrNull { it.startsWith("file=") }?.removePrefix("file=")?.trim()
-                ?.takeIf { it == Adblock.ALLOWLIST || it == Adblock.WHITELIST },
+            runtime = runtime,
+            allowlistFile = allowlistFile,
             // As adblock reads the file: trimmed, lower case, and only what it keeps.
-            allowlist = allow.filter { it.startsWith("name=") }
-                .map { it.removePrefix("name=").trim().lowercase(Locale.ROOT) }
-                .filter { Adblock.keeps(it) }
+            allowlist = allowlistFile?.let { lists[it] }.orEmpty()
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { Adblock.keeps(it, lettersOnly) }
                 .distinct(),
             others = s["others"].orEmpty().lines().map { it.trim() }
                 .filter { it == Adblock.LEAN || it == Adblock.FAST || it == Adblock.AGH }
@@ -3642,15 +3695,18 @@ object Parsers {
     }
 
     /**
-     * [Commands.ADBLOCK_REPORT] → the report's window, counts and top blocked names. adblock
-     * prints the report inside an array, with its map's data as a second element when the map
-     * is on, or nothing at all when no report has been built. The report's request list and its
-     * client list aren't kept.
+     * [Commands.ADBLOCK_REPORT] → the report's window, counts and top blocked names. adblock 4.4
+     * and 4.5 print the report inside an array, with its map's data as a second element when
+     * the map is on; 4.2 prints the report object bare. Nothing at all when no report has been
+     * built. The report's request list and its client list aren't kept.
      */
     fun adblockReport(text: String): AdblockReport? {
         val t = text.trim()
-        if (!t.startsWith("[")) return null
-        val o = runCatching { JSONArray(t).optJSONObject(0) }.getOrNull() ?: return null
+        val o = when {
+            t.startsWith("[") -> runCatching { JSONArray(t).optJSONObject(0) }.getOrNull()
+            t.startsWith("{") -> runCatching { JSONObject(t) }.getOrNull()
+            else -> null
+        } ?: return null
         fun str(key: String) = o.optString(key).trim()
         fun count(raw: String): Long? = raw.trim().takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isDigit) }?.toLong()
         val total = count(str("total")) ?: return null
@@ -3739,6 +3795,9 @@ object Parsers {
                 upload = opt("upload"),
                 qdisc = opt("qdisc"),
                 script = opt("script"),
+                linklayer = opt("linklayer"),
+                iqdiscOpts = opt("iqdisc_opts"),
+                eqdiscOpts = opt("eqdisc_opts"),
             )
         }
 
