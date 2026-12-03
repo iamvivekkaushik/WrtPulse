@@ -2238,8 +2238,12 @@ object Commands {
         "uci -q show firewall | grep -E '^firewall\\.[^.=]+=(rule|redirect|nat)\$|" +
             "^firewall\\.[^.=]+\\.(name|src_mac|start_date|stop_date|start_time|stop_time|weekdays|monthdays)=' || true"
 
-    /** When the firewall last loaded: fw4 deletes and rewrites its state file on every start and reload. */
-    const val FW4_STAMP = "stat -c %Y /var/run/fw4.state 2>/dev/null || true"
+    /**
+     * When the firewall last loaded: fw4 deletes and rewrites its state file on every start and
+     * reload. Read with busybox's `date -r`, as [FEED_AGE] reads a file's age: `stat` is not in
+     * every stock busybox (coreutils-stat ships it).
+     */
+    const val FW4_STAMP = "date -r /var/run/fw4.state +%s 2>/dev/null || true"
 
     /**
      * Everything else System › Time shows, in one read, changing nothing: the zone as uci holds

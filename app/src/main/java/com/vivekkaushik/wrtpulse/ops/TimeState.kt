@@ -25,15 +25,19 @@ data class ZoneSettings(
 ) {
     /**
      * The rules the router's clock follows. /tmp/TZ when it is there. Without it the init
-     * script linked /tmp/localtime to the zone's tzdata file, which follows the zone's own
-     * rules. Failing both, the saved string, and failing that what the init script falls
-     * back to.
+     * script linked /tmp/localtime to a zone's tzdata file, which follows that zone's own rules:
+     * the zone the link names, which is uci's zonename only once a change to it was reloaded,
+     * and the zonename when the link names nothing the table has. Failing both, the saved
+     * string, and failing that what the init script falls back to.
      */
     val effective: String
         get() = tmpTz
-            ?: localtime?.let { TimeZones.posix(zonename) }
+            ?: localtime?.let { TimeZones.posix(linkedZone) ?: TimeZones.posix(zonename) }
             ?: timezone
             ?: DEFAULT_TZ
+
+    /** The zone /tmp/localtime links to, by its zoneinfo name; null without a link into zoneinfo. */
+    val linkedZone: String? get() = localtime?.substringAfter("/zoneinfo/", "")?.ifEmpty { null }
 
     /** The zone is saved but is not what the clock reads: the last change was committed without a reload. */
     val notLive: Boolean
@@ -42,6 +46,13 @@ data class ZoneSettings(
             localtime != null -> zonename != null && !localtime.endsWith("/$zonename")
             else -> false
         }
+
+    /**
+     * What to call the zone the clock follows: uci's zonename while it is live; otherwise what
+     * the clock reads instead, the string in /tmp/TZ or the zone /tmp/localtime links to.
+     */
+    val followedName: String
+        get() = if (!notLive) zonename ?: effective else tmpTz ?: linkedZone ?: effective
 
     /**
      * The C library reads [name] now: /tmp/TZ holds [posix], or, with no /tmp/TZ, /tmp/localtime

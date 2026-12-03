@@ -6,9 +6,11 @@ import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
+import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.NtpState
 import com.vivekkaushik.wrtpulse.ops.PosixTz
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import kotlinx.coroutines.CompletableDeferred
@@ -80,6 +82,12 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
 
     /** A restarted or one-shot ntpd reaches its servers and steps the clock. */
     var serversAnswer = true
+
+    /** What the zone's dry run prints instead of this router's own reading of the string; null is its own. */
+    var dryRunLine: String? = null
+
+    /** The link stalls: reads of the clock time out. */
+    var readsFail = false
 
     /** The `firewall` package: the app's pauses, and whatever schedules a test adds. */
     var fw = FakeUci("firewall", emptyList())
@@ -174,6 +182,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
         execs += command
         if (hold(command)) release.await()
         return when {
+            command == Commands.ROUTER_DATE && readsFail -> throw SshException.Timeout("date")
             command == Commands.ROUTER_DATE -> ExecResult(dateLine(posix()) + "\n", "", 0)
             command == Commands.TIME_STATE -> ExecResult(state(), "", 0)
             command == Commands.PAUSE_CLOCK -> ExecResult(
@@ -181,7 +190,8 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
                     "${Commands.SECTION} fw4\n/sbin/fw4\n",
                 "", 0,
             )
-            command.startsWith("TZ='") -> ExecResult(dateLine(command.substringAfter("TZ='").substringBefore("' date")) + "\n", "", 0)
+            command.startsWith("TZ='") ->
+                ExecResult((dryRunLine ?: dateLine(command.substringAfter("TZ='").substringBefore("' date"))) + "\n", "", 0)
             command.startsWith("uci batch") -> batch(command)
             command == Commands.NTP_RESTART -> {
                 val ntp = uci.sections.firstOrNull { it.id == "ntp" }
@@ -802,6 +812,59 @@ class TimeStoreTest {
     }
 
     /**
+     * The tz database carries the ends only while the router's dry run reads the new string the
+     * way it does. A router whose musl reads it as another offset — the zone's rules changed in
+     * one tz database and not the other — gets ends worked out with its own offset, since nft
+     * will read them with its own rules.
+     */
+    @Test
+    fun `when the router reads the new string otherwise, the pauses follow the router's offset`() = runTest {
+        pausedRouter()
+        val s = loaded()
+        s.usePhoneZone()
+        assertEquals(ZoneShift.ByZone(ZoneId.of("UTC"), ZoneId.of("Asia/Kolkata")), s.zoneShift())
+        router.dryRunLine = "1796224266 2026-12-02T21:41:06 +0630 IST"
+        s.dryRunZone()
+        assertTrue(s.dryRunDisagrees())
+        assertEquals(ZoneShift.ByOffset(0, 23_400, "the router's dry run"), s.zoneShift())
+        assertEquals(PauseRewrite(phone, "2026-12-02T16:30:00", "2026-12-02T23:00:00"), s.pauseRewrites().first { it.mac == phone })
+    }
+
+    /** A dry run that got no answer runs again the next time Review asks; Apply waits for an answer. */
+    @Test
+    fun `a dry run that got no answer runs again, and Apply waits for one`() = runTest {
+        val s = loaded()
+        assertFalse(s.dryRunPending)
+        s.usePhoneZone()
+        assertTrue(s.dryRunPending)
+        router.dryRunLine = "sh: date: not found"
+        s.dryRunZone()
+        assertNull(s.dryRun!!.date)
+        // Answered, if not well: Apply goes ahead on this phone's tz database, with the output shown.
+        assertFalse(s.dryRunPending)
+        router.dryRunLine = null
+        s.dryRunZone()
+        assertEquals("+0530", s.dryRun!!.date!!.offset)
+        // One the router answered is not asked again.
+        s.dryRunZone()
+        assertEquals(2, router.execs.count { it.startsWith("TZ='") })
+    }
+
+    /** With no time on fw4.state, nothing shows the firewall reloaded, and the outcome does not claim it. */
+    @Test
+    fun `a firewall reload with no fw4 state time is not claimed`() {
+        val read = RouterTimes.parse(
+            mapOf("date" to "1796224266 2026-12-02T20:41:06 +0530 IST", "firewall" to "firewall.bed=rule\nfirewall.bed.start_time='22:00:00'"),
+            0, 0, 0,
+        )!!
+        assertNull(read.firewallLoadedAt)
+        assertEquals(
+            listOf("Firewall reload ran (not confirmed: no fw4.state time): 1 schedule now follows the new zone."),
+            TimeCheck.applied(read, zone = false, ntp = false, firewall = true),
+        )
+    }
+
+    /**
      * The Clients screen's cleanup of expired pauses stands back while a zone apply runs and for
      * a while after, so no read taken across the change deletes a pause by the old clock.
      */
@@ -882,13 +945,139 @@ class TimeStoreTest {
         assertFalse(s.ntpOn)
         s.setNtpOn(true)
         assertEquals(
-            listOf("set system.ntp=timeserver", "set system.ntp.enabled='1'") +
+            listOf("set system.ntp=timeserver", "set system.ntp.enabled='1'", "delete system.ntp.server") +
                 (0..3).map { "add_list system.ntp.server='$it.openwrt.pool.ntp.org'" },
             s.ops(),
         )
         assertTrue(s.applyScript().endsWith("uci commit system && { /etc/init.d/sysntpd enable; /etc/init.d/sysntpd reload; }"))
         assertTrue(s.apply())
         assertTrue(router.running && router.bootEnabled)
+    }
+
+    /**
+     * A reconnect runs a whole command again (RouterSession.exec), and add_list appends: a batch
+     * that committed before the link dropped must leave the same list when it runs a second time.
+     */
+    @Test
+    fun `a batch that runs twice still leaves one server list`() = runTest {
+        router.uci = FakeUci("system", listOf(FakeUci.Section("system", "system", options = mapOf("timezone" to "GMT0", "zonename" to "UTC"))))
+        router.running = false
+        val s = loaded()
+        s.setNtpOn(true)
+        val script = s.applyScript()
+        router.exec(script, 30_000)
+        router.exec(script, 30_000)
+        assertEquals(NtpState.DEFAULT_SERVERS, router.uci.sections.single { it.id == "ntp" }.lists["server"])
+    }
+
+    /**
+     * sysntpd takes a missing `enabled` as on: a section made only to hold a new server would
+     * start ntpd behind a switch that shows NTP off, and the re-read would call it a failure.
+     */
+    @Test
+    fun `a server added with no ntp section leaves NTP off, as the switch shows`() = runTest {
+        router.uci = FakeUci("system", listOf(FakeUci.Section("system", "system", options = mapOf("timezone" to "GMT0", "zonename" to "UTC"))))
+        router.running = false
+        val s = loaded()
+        assertFalse(s.ntpOn)
+        assertNull(s.addServer("time.example.com"))
+        assertEquals(
+            listOf("set system.ntp=timeserver", "set system.ntp.enabled='0'", "delete system.ntp.server", "add_list system.ntp.server='time.example.com'"),
+            s.ops(),
+        )
+        assertTrue(s.diffLines().contains("+ system.ntp.enabled='0'" to true))
+        assertTrue(s.apply())
+        assertFalse(router.running)
+        assertFalse(s.ntpOn)
+        assertEquals(listOf("time.example.com"), s.time!!.ntp.servers)
+    }
+
+    /** Sync now and an apply never overlap: an NTP change would start procd's ntpd beside the one-shot. */
+    @Test
+    fun `nothing is applied while Sync now runs, and the screen stops reading`() = runTest {
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        router.running = false
+        router.skewSec = 300
+        val s = loaded()
+        router.hold = { it.startsWith("ntpd -n -q") }
+        val sync = launch { s.syncNow() }
+        runCurrent()
+        assertTrue(s.syncing)
+        // LiveRefresh stands back: a read now would count the one-shot as another ntpd.
+        assertTrue(s.refreshPaused)
+        s.setNtpOn(true)
+        assertFalse(s.apply())
+        assertTrue(router.batches.isEmpty())
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(sync.isCompleted)
+        assertFalse(s.syncing || s.refreshPaused)
+        assertTrue(s.syncOutcome!!.ok)
+        // Once it is over, the change goes through.
+        assertTrue(s.apply())
+        assertEquals(1, router.batches.size)
+    }
+
+    /** A second tap while an apply runs is refused, not taken for done: Review stays open for the first. */
+    @Test
+    fun `a second apply while one runs is refused`() = runTest {
+        val s = loaded()
+        s.usePhoneZone()
+        router.hold = { it.startsWith("uci batch") }
+        val first = launch { s.apply() }
+        runCurrent()
+        assertFalse(s.apply())
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(first.isCompleted)
+        assertEquals(1, router.batches.size)
+        assertTrue(s.outcome!!.ok)
+    }
+
+    /** Another client made the same change meanwhile: the next read drops what is staged, Cancel and all. */
+    @Test
+    fun `a read that finds the staged value on the router already drops it`() = runTest {
+        val s = loaded()
+        s.setNtpOn(false)
+        s.usePhoneZone()
+        assertEquals(3, s.pendingCount)
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        s.load()
+        assertNull(s.stagedNtpOn)
+        assertEquals(2, s.pendingCount)
+        router.uci.run(listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"))
+        router.tmpTz = "IST-5:30"
+        s.load()
+        assertNull(s.stagedZone)
+        assertEquals(0, s.pendingCount)
+    }
+
+    /**
+     * Each error where it belongs: an apply's stays until the next apply or a discard, whatever
+     * the 30 s refresh does, and a refresh that fails is the read's, not the apply's.
+     */
+    @Test
+    fun `an apply's error outlasts the reads after it, and a failed read is the read's own`() = runTest {
+        val s = loaded()
+        s.usePhoneZone()
+        s.beforeApply = { throw SshException.CommandFailed("sysupgrade -b", 1, "no space left") }
+        assertFalse(s.apply())
+        val why = s.applyError
+        assertEquals("`sysupgrade -b` exited 1: no space left", why)
+        s.load()
+        assertEquals(why, s.applyError)
+        assertNull(s.error)
+        router.readsFail = true
+        s.load()
+        assertEquals("Timed out: date", s.error)
+        assertEquals(why, s.applyError)
+        // The last read that worked stays up.
+        assertNotNull(s.time)
+        s.revert()
+        assertNull(s.applyError)
+        router.readsFail = false
+        s.load()
+        assertNull(s.error)
     }
 
     // ---- sync now ----
@@ -1021,6 +1210,8 @@ class TimeStoreTest {
         assertEquals("time.cloudflare.com", TimeText.servers(listOf("time.cloudflare.com")))
         assertEquals("0.openwrt.pool.ntp.org +2 more", TimeText.servers(listOf("0.openwrt.pool.ntp.org", "2.openwrt.pool.ntp.org", "time.cloudflare.com")))
         assertEquals("no servers", TimeText.servers(emptyList()))
+        // More digits than an Int holds, from a list set outside the app: a name, not a run, and no crash.
+        assertEquals("12345678901.example +1 more", TimeText.servers(listOf("12345678901.example", "12345678902.example")))
     }
 }
 

@@ -53,7 +53,18 @@ class TimeStore(
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
     var syncing by mutableStateOf(false); private set
+
+    /** Why the last read of the router failed; null once one works. An apply's own trouble is [applyError]. */
     var error by mutableStateOf<String?>(null)
+
+    /** Why the last apply was refused or broke off; kept until the next apply or a discard, whatever the reads do. */
+    var applyError by mutableStateOf<String?>(null)
+
+    /**
+     * Sync now reads the clock back itself. A refresh in the middle of it would also count its
+     * own one-shot ntpd as another one, and say so under the card.
+     */
+    override val refreshPaused: Boolean get() = syncing
 
     /** What the last apply found on the router afterwards. */
     var outcome by mutableStateOf<TimeOutcome?>(null)
@@ -88,7 +99,14 @@ class TimeStore(
 
     override suspend fun load() {
         RouterTimes.read(session, clocks)
-            .onSuccess { time = it; loaded = true; error = null }
+            .onSuccess {
+                time = it
+                loaded = true
+                error = null
+                // A staged value the router holds anyway — another client made the same change —
+                // is no change, and is dropped as one an apply landed would be.
+                if (!applying) prune()
+            }
             .onFailure { error = it.message ?: "The router did not answer" }
     }
 
@@ -239,10 +257,18 @@ class TimeStore(
         // that ended and was deleted meanwhile is not brought back: `uci batch` reports the
         // missing section and carries on.
         pauseRewrites().forEach { add("set firewall.${it.section}.stop_date='${it.to}'") }
-        if (newNtpSection) add("set system.ntp=timeserver")
+        if (newNtpSection) {
+            add("set system.ntp=timeserver")
+            // sysntpd takes a missing `enabled` as on: a section made only to hold a server
+            // keeps NTP off, as the switch shows.
+            if (stagedNtpOn == null) add("set system.ntp.enabled='0'")
+        }
         stagedNtpOn?.let { add("set system.ntp.enabled='${if (it) "1" else "0"}'") }
         serversToWrite?.let { list ->
-            if (time?.ntp?.servers.orEmpty().isNotEmpty()) add("delete system.ntp.server")
+            // Cleared every time, even when nothing is there to clear, so the batch leaves the
+            // same list however often it runs: add_list appends, and a reconnect runs the whole
+            // command again.
+            add("delete system.ntp.server")
             list.forEach { add("add_list system.ntp.server='${Commands.escapeValue(it)}'") }
         }
     }
@@ -267,7 +293,10 @@ class TimeStore(
                 add("+ $SYSTEM.$option='$value'" to true)
             }
         }
-        if (newNtpSection) add("+ system.ntp=timeserver" to true)
+        if (newNtpSection) {
+            add("+ system.ntp=timeserver" to true)
+            if (stagedNtpOn == null) add("+ system.ntp.enabled='0'" to true)
+        }
         stagedNtpOn?.let { on ->
             t.ntp.enabledOption?.let { add("- system.ntp.enabled='$it'" to false) }
             add("+ system.ntp.enabled='${if (on) "1" else "0"}'" to true)
@@ -309,10 +338,10 @@ class TimeStore(
         stagedNtpOn = null
         stagedServers = null
         dryRun = null
-        error = null
+        applyError = null
     }
 
-    /** Drops staged values the router now holds anyway, after an apply that only partly took. */
+    /** Drops staged values the router now holds anyway: after an apply that only partly took, or a read. */
     private fun prune() {
         stagedZone?.let { if (zoneChanges(it).isEmpty() && !reloadOnly(it)) stagedZone = null }
         stagedNtpOn?.let { if (it == (time?.ntp?.enabled == true)) stagedNtpOn = null }
@@ -321,10 +350,14 @@ class TimeStore(
 
     // ---- the zone's dry run ----
 
-    /** Runs [Commands.zoneDryRun] for the staged zone, once per string. */
+    /**
+     * Runs [Commands.zoneDryRun] for the staged zone: once per string that the router answered,
+     * again — the next time Review opens — for one it did not.
+     */
     suspend fun dryRunZone() {
         val posix = stagedZone?.let { TimeZones.posix(it) } ?: return
-        if (dryRun?.posix == posix) return
+        if (dryRun?.posix == posix && dryRun?.date != null) return
+        dryRun = null
         val command = Commands.zoneDryRun(posix)
         dryRun = try {
             val out = session.exec(command, timeoutMs = 10_000)
@@ -351,12 +384,21 @@ class TimeStore(
     }
 
     /**
+     * A zone is staged and the router has not answered its dry run yet. Apply waits for it, so
+     * the pauses' ends are carried, and the zone checked, with the router's own reading of the
+     * string; a dry run that failed counts as answered, and shows why.
+     */
+    val dryRunPending: Boolean
+        get() = stagedZone?.let { TimeZones.posix(it) }?.let { dryRun?.posix != it } == true
+
+    /**
      * How the pauses' ends are carried into the staged zone. The tz database when it can say what
      * the router's clock follows now — the zonename resolves, its string is the one the clock
-     * reads, and its offset now is what `date +%z` printed — and when it knows the new zone.
-     * Otherwise the offsets in force now: `date +%z`, and the dry run's (this phone's tz database
-     * for the new zone until the dry run has run). A reload-only apply always takes the offsets:
-     * the clock follows something other than what uci names.
+     * reads, and its offset now is what `date +%z` printed — when it knows the new zone, and when
+     * the router's dry run, once there is one, reads the new string as it does. Otherwise the
+     * offsets in force now: `date +%z`, and the dry run's (this phone's tz database for the new
+     * zone until the dry run has run). A reload-only apply always takes the offsets: the clock
+     * follows something other than what uci names.
      */
     fun zoneShift(): ZoneShift? {
         val t = time ?: return null
@@ -366,7 +408,7 @@ class TimeStore(
         val old = savedZone
         val from = old?.let { runCatching { ZoneId.of(it) }.getOrNull() }
         val to = runCatching { ZoneId.of(zone) }.getOrNull()
-        if (from != null && to != null && !reloadOnly(zone) &&
+        if (from != null && to != null && !reloadOnly(zone) && !dryRunDisagrees() &&
             TimeZones.sameRules(TimeZones.posix(old), t.zone.effective) &&
             from.rules.getOffset(now).totalSeconds == routerOffset
         ) return ZoneShift.ByZone(from, to)
@@ -422,11 +464,15 @@ class TimeStore(
      * stops waiting, while the router finishes the script and this store still reads it back.
      */
     suspend fun apply(): Boolean {
-        if (pendingCount == 0 || applying) return true
+        // Never beside another apply — a second tap leaves Review open for the first — nor beside
+        // Sync now: an NTP change would start procd's ntpd next to its one-shot, and each re-read
+        // would overwrite the other's.
+        if (applying || syncing) return false
+        if (pendingCount == 0) return true
         val before = time ?: return false
-        problems().firstOrNull()?.let { error = it; return false }
+        problems().firstOrNull()?.let { applyError = it; return false }
         applying = true
-        error = null
+        applyError = null
         outcome = null
         val zone = zoneToApply
         val offset = stagedOffsetSec()
@@ -446,7 +492,7 @@ class TimeStore(
                     delay(NTP_SETTLE_MS)
                     read = RouterTimes.read(session, clocks).getOrNull() ?: read
                 }
-                read?.let { time = it }
+                read?.let { time = it; error = null }
                 // The re-read is the verdict, not the exit code: an init script can return non-zero
                 // having done its job, or zero having printed why it would not.
                 val names = rewrites.associate { it.mac to (clientName(it.mac) ?: it.mac) }
@@ -475,7 +521,7 @@ class TimeStore(
                 afterApply?.invoke(ok)
                 ok
             } catch (e: SshException) {
-                error = e.message
+                applyError = e.message
                 afterApply?.invoke(false)
                 false
             } finally {
@@ -528,7 +574,7 @@ class TimeStore(
                     tries++
                     read = RouterTimes.read(session, clocks).getOrNull() ?: read
                 }
-                read?.let { time = it }
+                read?.let { time = it; error = null }
                 syncOutcome = TimeCheck.sync(restart, result, before, read?.agreement)
             } catch (e: SshException) {
                 syncOutcome = TimeOutcome(false, listOf("Failed: ${e.message}"))
@@ -648,8 +694,9 @@ object TimeCheck {
         }
         if (firewall) {
             val schedules = read.timedRules.count { !it.pause }
+            // Without fw4.state's time there is nothing to show the reload took, so it is not claimed.
             add(
-                "Firewall reloaded" + (if (read.firewallLoadedAt == null) "" else " (fw4.state rewritten)") + ": " +
+                (if (read.firewallLoadedAt == null) "Firewall reload ran (not confirmed: no fw4.state time)" else "Firewall reloaded (fw4.state rewritten)") + ": " +
                     listOfNotNull(
                         schedules.takeIf { it > 0 }?.let { n -> "$n schedule${if (n == 1) " now follows" else "s now follow"} the new zone" },
                         pauses.takeIf { it > 0 }?.let { n -> "$n pause${if (n == 1) " ends" else "s end"} at the same moment as before" },

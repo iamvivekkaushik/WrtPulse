@@ -242,6 +242,9 @@ class TimeTest {
         // nft is listed only when there is a pause to look for.
         assertTrue(read.contains("uci -q show firewall | grep -q '^firewall\\.wrtpulse_pause_' && nft list table inet fw4 2>/dev/null | grep -F 'wrtpulse-pause-'; true"))
         assertTrue(read.contains("echo ${Commands.SECTION} firewall; ${Commands.FIREWALL_TIMES};"))
+        // fw4.state's time through busybox's date, which every stock image has; stat may not be there.
+        assertEquals("date -r /var/run/fw4.state +%s 2>/dev/null || true", Commands.FW4_STAMP)
+        assertTrue(read.endsWith("echo ${Commands.SECTION} fwstamp; ${Commands.FW4_STAMP}"))
         // The clock is not in it: it is read on its own, so its round trip is one command's.
         assertFalse(read.contains("date '"))
         assertEquals("date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.ROUTER_DATE)
@@ -394,6 +397,19 @@ class TimeTest {
         val stale = Parsers.zoneSettings(mapOf("system" to "system.@system[0].timezone='IST-5:30'", "tz" to "GMT0"))
         assertTrue(stale.notLive)
         assertEquals("GMT0", stale.effective)
+
+        // The same with zoneinfo: the clock follows the zone the link names, not the one uci
+        // names since. The screen calls the zone by what the clock follows.
+        val staleLink = ZoneSettings("Asia/Kolkata", "IST-5:30", null, "/usr/share/zoneinfo/Europe/London")
+        assertTrue(staleLink.notLive)
+        assertEquals("Europe/London", staleLink.linkedZone)
+        assertEquals("GMT0BST,M3.5.0/1,M10.5.0", staleLink.effective)
+        assertEquals("Europe/London", staleLink.followedName)
+        assertEquals("GMT0", stale.followedName)
+        assertEquals("UTC", z.followedName)
+        assertEquals("America/New_York", linked.followedName)
+        // A link the table cannot name falls back to the zonename's string.
+        assertEquals("IST-5:30", ZoneSettings("Asia/Kolkata", "IST-5:30", null, "/etc/localtime-custom").effective)
 
         // Nothing at all: the init script's default.
         assertEquals("GMT0", Parsers.zoneSettings(emptyMap()).effective)
