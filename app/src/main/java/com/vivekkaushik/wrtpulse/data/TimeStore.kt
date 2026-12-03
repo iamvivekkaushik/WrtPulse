@@ -69,6 +69,16 @@ class TimeStore(
     /** What the last apply found on the router afterwards. */
     var outcome by mutableStateOf<TimeOutcome?>(null)
 
+    /**
+     * The main screen's word on an apply that broke off — the snapshot or the link failed —
+     * while anything is still staged. Review shows [applyError] too, but Review is closed once
+     * the screen was left mid-apply. With nothing left pending, a read has found it all on the
+     * router, and there is nothing left to explain.
+     */
+    val brokeOff: TimeOutcome?
+        get() = applyError?.takeIf { pendingCount > 0 }
+            ?.let { TimeOutcome(false, listOf("The last apply broke off before the router was read back: $it")) }
+
     /** What the last Sync now found on the router afterwards. */
     var syncOutcome by mutableStateOf<TimeOutcome?>(null)
 
@@ -161,8 +171,13 @@ class TimeStore(
 
     private val zoneChanging: Boolean get() = stagedZone?.let { zoneChanges(it).isNotEmpty() || reloadOnly(it) } == true
 
-    /** Stages [name] (or the zone it is an alias of); picking what uci holds, and the clock follows, unstages. */
+    /**
+     * Stages [name] (or the zone it is an alias of); picking what uci holds, and the clock
+     * follows, unstages. Not while an apply runs: its success clears everything staged, so a
+     * zone picked meanwhile would be lost.
+     */
     fun stageZone(name: String) {
+        if (applying) return
         val zone = TimeZones.canonical(name) ?: return
         stagedZone = if (zoneChanges(zone).isEmpty() && !reloadOnly(zone)) null else zone
         if (dryRun?.posix != TimeZones.posix(zone)) dryRun = null
@@ -333,7 +348,15 @@ class TimeStore(
         }
     }
 
+    /**
+     * Cancel and Discard all. Not while an apply runs — the screen, left and opened again, still
+     * offers Cancel — because what a failed apply leaves staged is what its retry starts from.
+     */
     fun revert() {
+        if (!applying) clearStaged()
+    }
+
+    private fun clearStaged() {
         stagedZone = null
         stagedNtpOn = null
         stagedServers = null
@@ -517,7 +540,7 @@ class TimeStore(
                     ok,
                     if (ok) TimeCheck.applied(read!!, zone != null, ntp, firewall, rewrites.count { it.mac in read.pauses }) else problems,
                 )
-                if (ok) revert() else prune()
+                if (ok) clearStaged() else prune()
                 afterApply?.invoke(ok)
                 ok
             } catch (e: SshException) {

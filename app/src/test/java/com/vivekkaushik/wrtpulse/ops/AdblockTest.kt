@@ -504,11 +504,18 @@ class AdblockTest {
         assertFalse(AdblockState().anyBlocker)
         assertTrue(AdblockState(others = setOf(Adblock.FAST)).anyBlocker)
 
-        // AdGuard Home's card joins adblock's once adblock isn't the one blocking.
+        // AdGuard Home's card joins adblock's once adblock is known not to block.
         val agh = AghInfo("/usr/bin/AdGuardHome", true, "0.0.0.0:3000")
         listOf(AdblockStatus.STOPPED, AdblockStatus.DISABLED, AdblockStatus.ERROR, AdblockStatus.NONE).forEach {
             assertTrue(it.name, Adblock.aghBeside(AdblockState(installed = true, runtime = AdblockRuntime(it), agh = agh)))
         }
+        // Not while adblock builds, as through Allow's reload, which by default keeps the old list
+        // meanwhile, so the card doesn't come and go; nor on a word this app doesn't know.
+        listOf(AdblockStatus.PROCESSING, AdblockStatus.UNKNOWN).forEach {
+            assertFalse(it.name, Adblock.aghBeside(AdblockState(installed = true, runtime = AdblockRuntime(it), agh = agh)))
+        }
+        val running44 = rt(STATUS_44.replace(Regex("""(adblock_status\s+: )\w+""")) { it.groupValues[1] + "running" })
+        assertFalse(Adblock.aghBeside(on.copy(runtime = running44, agh = agh)))
         assertTrue(Adblock.aghBeside(on.copy(runtime = AdblockRuntime(AdblockStatus.STOPPED), others = setOf(Adblock.AGH))))
         assertFalse(Adblock.aghBeside(on.copy(agh = agh)))
         assertFalse(Adblock.aghBeside(on.copy(runtime = rt(STATUS_42_PAUSED), agh = agh)))

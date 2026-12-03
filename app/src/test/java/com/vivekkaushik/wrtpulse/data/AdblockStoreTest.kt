@@ -768,6 +768,75 @@ class AdblockStoreTest {
     }
 
     @Test
+    fun `on 4_2 a resume rebuilds the list past the switch's 60 s, and gets a reload's wait, then a note`() = runTest {
+        router.legacy = "4.2.3"
+        router.status = "paused"
+        router.domains = "0"
+        val s = store()
+        s.load()
+        // 4.2's resume runs f_main again: it reads running from the 2nd re-read to the 72nd, past
+        // the switch's 60 s, and enabled on the 73rd, at 144 s.
+        router.switchNeverTakes = true
+        router.frames.addLast {}
+        router.frames.addLast { router.status = "running" }
+        repeat(70) { router.frames.addLast {} }
+        router.frames.addLast { router.status = "enabled"; router.domains = "76 412" }
+        val o = s.setBlocking(true)
+        assertEquals(listOf("/etc/init.d/adblock resume"), writes())
+        assertEquals(o.message, AdblockOutcome.Tone.OK, o.tone)
+        assertEquals("Blocking is on: adblock reads back enabled, with 76,412 names. It restarted dnsmasq with its list.", o.message)
+        assertEquals(1 + 73, reads())
+
+        // Still building after a reload's 180 s: a note that it goes on, not a failure.
+        router.status = "paused"
+        router.domains = "0"
+        s.load()
+        router.execs.clear()
+        router.frames.addLast { router.status = "running" }
+        val slow = s.setBlocking(true)
+        assertEquals(AdblockOutcome.Tone.NOTE, slow.tone)
+        assertEquals("After 180 s adblock was still resuming (it reads running); pull to refresh to see it finish.", slow.message)
+        // One re-read at 1 s, every 2 s after it to 179 s, and the last at 180 s.
+        assertEquals(91, reads())
+        assertEquals(false, s.applying)
+        assertNull(s.work)
+    }
+
+    @Test
+    fun `only a resume that reads as building waits longer, and an error while it builds is a failure`() = runTest {
+        router.legacy = "4.2.3"
+        router.status = "paused"
+        router.domains = "0"
+        router.switchNeverTakes = true
+        val s = store()
+        s.load()
+        // A resume procd never runs still fails after the switch's own 60 s.
+        val stuck = s.setBlocking(true)
+        assertEquals(AdblockOutcome.Tone.FAILED, stuck.tone)
+        assertEquals("After 60 s adblock still reads paused, not enabled. logread -e adblock says why.", stuck.message)
+        assertEquals(1 + 60, reads())
+
+        // A rebuild that ends in adblock's error state, past the 60 s, is a failure.
+        router.frames.addLast { router.status = "running" }
+        repeat(70) { router.frames.addLast {} }
+        router.frames.addLast { router.status = "error" }
+        val failed = s.setBlocking(true)
+        assertEquals(AdblockOutcome.Tone.FAILED, failed.tone)
+        assertEquals("adblock's resume ended in an error, and it isn't blocking: logread -e adblock says why.", failed.message)
+
+        // A suspend that reads running keeps the switch's 60 s.
+        router.status = "enabled"
+        router.domains = "76 412"
+        s.load()
+        router.execs.clear()
+        router.frames.addLast { router.status = "running" }
+        val off = s.setBlocking(false)
+        assertEquals(AdblockOutcome.Tone.FAILED, off.tone)
+        assertEquals("After 60 s adblock still reads running, not paused. logread -e adblock says why.", off.message)
+        assertEquals(60, reads())
+    }
+
+    @Test
     fun `on 4_2, Build reads the bare report it built`() = runTest {
         router.legacy = "4.2.3"
         router.reportBuilt = false

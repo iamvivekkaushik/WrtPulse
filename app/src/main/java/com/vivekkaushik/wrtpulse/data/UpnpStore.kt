@@ -128,8 +128,21 @@ class UpnpStore(
         return Upnp.ops(s.config, want)
     }
 
-    /** Counted in uci lines, as the review lists them: one switch can take two (see [Upnp.changes]). */
-    val pendingCount: Int get() = ops().size
+    /**
+     * The staged change is in uci already, but only in its delta: the batch landed and the
+     * commit failed (a full overlay, say). `uci show` reads the delta too, so [ops] has no line
+     * left to write, and none of it is on flash. Apply then runs what the failed commit skipped,
+     * the commit and the service line ([Commands.upnpCommit]). Revert drops this offer; the lines
+     * stay in uci, as the page's amber line says, until something commits or reverts them.
+     */
+    val commitOnly: Boolean
+        get() = staged != null && ops().isEmpty() && state?.uncommitted?.isNotEmpty() == true
+
+    /**
+     * Counted in uci lines, as the review lists them: one switch can take two (see [Upnp.changes]).
+     * With only the commit left ([commitOnly]), the lines `uci changes upnpd` lists.
+     */
+    val pendingCount: Int get() = if (commitOnly) state?.uncommitted?.size ?: 0 else ops().size
 
     /**
      * The batch for review: each option as uci has it, then as Apply writes it. An option uci
@@ -165,12 +178,15 @@ class UpnpStore(
      * One batch, then re-reads until uci holds every option written, committed, and procd
      * agrees: running and started at boot when on, with a new pid if it was running already;
      * stopped and not started at boot when off. The exit code doesn't decide; the re-read does.
+     * After a commit that failed, the batch is in uci's delta already, and only the commit and
+     * the service line run ([commitOnly]).
      */
     suspend fun apply(): Boolean {
         val s = state ?: return false
         val want = staged ?: return true
         val ops = Upnp.ops(s.config, want)
-        if (ops.isEmpty()) {
+        val onlyCommit = commitOnly
+        if (ops.isEmpty() && !onlyCommit) {
             staged = null
             return true
         }
@@ -179,9 +195,10 @@ class UpnpStore(
         error = null
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
+        val command = if (onlyCommit) Commands.upnpCommit(want.service) else Commands.upnpApply(ops, want.service)
         try {
             val result = try {
-                session.exec(Commands.upnpApply(ops, want.service), timeoutMs = WRITE_TIMEOUT_MS)
+                session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 // The batch may have run before the answer was lost: what uci holds now says.
                 return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, "Couldn't apply: ${e.message}. ${reread(want)}"))

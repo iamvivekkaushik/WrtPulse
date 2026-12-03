@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.net.ConnectionState
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -117,7 +118,8 @@ class WireGuardStore(
      *
      * Once started it runs to the end, re-reads included, even if the page that asked is left:
      * the command can't be called back, and only the re-reads say how it ended, so [outcome] is
-     * there when the page opens again.
+     * there when the page opens again. The re-reads end early only if the app disconnects the
+     * session meanwhile, as a switch to another router does (see [settle]).
      */
     suspend fun act(iface: String, action: WgAction): WgOutcome {
         val known = state?.interfaces?.firstOrNull { it.name == iface }
@@ -126,7 +128,12 @@ class WireGuardStore(
             !Commands.safeIfaceName(iface) -> "'$iface' isn't a name the app will put on a command line."
             known == null -> "$iface isn't a WireGuard interface on this router."
             !known.inUci -> "$iface isn't in uci network, so netifd can't ${action.verb} it."
-            known.disabled -> "$iface is disabled in uci network, so netifd can't ${action.verb} it."
+            // netifd leaves a disabled section out each time it loads its config, and ifup loads it
+            // first. One still up from before runs until then, and ifdown, which loads nothing, stops it.
+            known.disabled && !known.up -> "$iface is disabled in uci network, so netifd can't ${action.verb} it."
+            known.disabled && action != WgAction.STOP ->
+                "$iface is disabled in uci network: ifup first reloads netifd's config, which leaves $iface out, " +
+                    "so $iface would go down and stay down."
             // netifd's WireGuard handler comes in the same package as wg.
             state?.wgInstalled == false && action != WgAction.STOP ->
                 "$iface can't come up until ${Commands.WG_PACKAGE} is installed."
@@ -151,6 +158,8 @@ class WireGuardStore(
     /** The command, then the re-reads after it: how the write ended. */
     private suspend fun send(iface: String, action: WgAction, rides: Boolean): WgOutcome {
         val command = if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)
+        // Whether the session going Idle later can mean the app let it go: see settle().
+        val live = session.state.value != ConnectionState.Idle
         val started = clocks.elapsedMs()
         val result = try {
             session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -164,13 +173,29 @@ class WireGuardStore(
                 "${action.verb} exited ${result.exitCode}" + (why?.let { ": $it" } ?: "."),
             )
         }
-        return settle(iface, action, started, rides)
+        return settle(iface, action, started, rides, live)
     }
 
-    private suspend fun settle(iface: String, action: WgAction, startedMs: Long, rides: Boolean): WgOutcome {
+    /**
+     * Re-reads until the router shows the write, or [settleTries] have passed.
+     *
+     * They stop early if the app lets the session go meanwhile: a switch to another router
+     * disconnects the old session, which leaves it Idle (a link that merely dropped reads
+     * Reconnecting or Failed instead). [RouterSession.exec] would dial that router again for the
+     * next re-read, and nothing would ever close the connection. [live] says the session was live
+     * when the write went out; one that rides another's connection is Idle throughout, so its
+     * Idle says nothing.
+     */
+    private suspend fun settle(iface: String, action: WgAction, startedMs: Long, rides: Boolean, live: Boolean): WgOutcome {
         var last: WgIfStatus? = null
         repeat(settleTries) {
             delay(settleStepMs)
+            if (live && session.state.value == ConnectionState.Idle) {
+                return WgOutcome(
+                    iface, action, WgOutcome.Tone.FAILED,
+                    "${action.verb} ran, but the app disconnected from the router before the re-reads showed whether it took.",
+                )
+            }
             val out = try {
                 session.exec(Commands.wgSettle(iface), timeoutMs = READ_TIMEOUT_MS).stdout
             } catch (e: SshException) {
