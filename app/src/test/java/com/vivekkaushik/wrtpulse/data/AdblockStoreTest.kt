@@ -15,6 +15,7 @@ import com.vivekkaushik.wrtpulse.ops.AdblockSwitch
 import com.vivekkaushik.wrtpulse.ops.Commands
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -72,6 +73,19 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
     var lastRun = "2026-12-03 21:40:00"
     val allowlist = mutableListOf("good.example.org")
 
+    /**
+     * adblock 4.4 or before, as its version string ("4.4.2-r1", "4.2.3"); null for 4.5. Those
+     * releases put the version under adblock_version, write an ISO last run and say `running`
+     * while they build; 4.2 keeps its allowlist as adblock.whitelist and prints its report as a
+     * bare object.
+     */
+    var legacy: String? = null
+
+    /** The word adblock writes while it builds. */
+    val building: String get() = if (legacy == null) "processing" else "running"
+
+    private val is42: Boolean get() = legacy?.startsWith("4.2.") == true
+
     /** What each state read after a write shows, one frame per read; the last one stays. */
     val frames = ArrayDeque<() -> Unit>()
 
@@ -97,6 +111,15 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
     /** Holds the read until a test lets it go. */
     var gate: CompletableDeferred<Unit>? = null
 
+    /** Holds a `report json` until a test lets it go; its answer is settled when it starts. */
+    var reportGate: CompletableDeferred<Unit>? = null
+
+    /** The init refuses `report json` alone, as when another adblock run starts after a `report gen`. */
+    var refuseReportJson = false
+
+    /** Other blockers' init scripts on the router. */
+    var others = emptyList<String>()
+
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override var isConnected = true
 
@@ -109,13 +132,23 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
                 frames.removeFirstOrNull()?.invoke()
                 ExecResult(state(), "", 0)
             }
-            command == Commands.ADBLOCK_REPORT ->
-                ExecResult(if (installed && reportBuilt && status != "processing") REPORT + "\n" else "", "", 0)
+            // Like the init, `report` is refused (exit 1, nothing printed) while another adblock
+            // run is alive, as during a build; with no report built it prints nothing.
+            command == Commands.ADBLOCK_REPORT -> {
+                val answer = if (installed && (status == building || initRefuses || refuseReportJson)) {
+                    ExecResult("", "", 1)
+                } else {
+                    ExecResult(if (installed && reportBuilt) report() + "\n" else "", "", 0)
+                }
+                reportGate?.await()
+                answer
+            }
             command == Commands.adblockSwitch(AdblockSwitch.SUSPEND) -> switch { status = "paused"; domains = "0" }
             command == Commands.adblockSwitch(AdblockSwitch.RESUME) -> switch { status = "enabled"; domains = "76 412" }
             command.startsWith("f=/etc/adblock/") -> allow(command)
             command == Commands.ADBLOCK_REPORT_GEN -> {
-                if (initRefuses || reportGenExit != 0) return ExecResult("", "", if (initRefuses) 1 else reportGenExit)
+                val refused = initRefuses || status == building
+                if (refused || reportGenExit != 0) return ExecResult("", "", if (refused) 1 else reportGenExit)
                 reportBuilt = true
                 ExecResult("", "", 0)
             }
@@ -136,7 +169,7 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
         if (initRefuses) return ExecResult("", "", 1)
         if (!switchNeverTakes) {
             repeat(lag) { frames.addLast {} }
-            frames.addLast { status = "processing"; domains = "0" }
+            frames.addLast { status = building; domains = "0" }
             frames.addLast(then)
         }
         return ExecResult("", "", 0)
@@ -146,11 +179,13 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
         val name = Regex("echo '([^']+)' >> ").find(command)!!.groupValues[1]
         if (allowWriteFails) return ExecResult("", "sh: can't create /etc/adblock/adblock.allowlist: Read-only file system", 3)
         if (name !in allowlist) allowlist += name
-        if (initRefuses) return ExecResult("", "", 1)
-        if (reloadIgnored) return ExecResult("", "", 0)
+        // The script reads the name back from the whole file before it reloads.
+        val listed = Commands.ADBLOCK_LISTED + "\n"
+        if (initRefuses) return ExecResult(listed, "", 1)
+        if (reloadIgnored) return ExecResult(listed, "", 0)
         repeat(lag) { frames.addLast {} }
-        frames.addLast { status = "processing"; domains = "0" }
-        frames.addLast { status = "processing" }
+        frames.addLast { status = building; domains = "0" }
+        frames.addLast { status = building }
         if (!reloadNeverEnds) {
             frames.addLast {
                 if (reloadEndsInError) {
@@ -162,8 +197,11 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
                 }
             }
         }
-        return ExecResult("", "", 0)
+        return ExecResult(listed, "", 0)
     }
+
+    /** `report json` as this release prints it. */
+    private fun report(): String = if (is42) REPORT.trim().removeSurrounding("[", "]") else REPORT
 
     fun state(): String = buildString {
         fun sec(name: String, vararg lines: String) {
@@ -180,18 +218,27 @@ private class AdblockRouter(override val target: SshTarget) : SshConnection {
                 "status",
                 "::: adblock runtime information",
                 "  + adblock_status  : $status",
-                "  + backend_ver     : 4.5.11-r1",
+                if (legacy == null) "  + backend_ver     : 4.5.11-r1" else "  + adblock_version : $legacy",
                 "  + blocked_domains : $domains",
                 "  + dns_backend     : dnsmasq (2.90-r4), /tmp/dnsmasq.cfg01411c.d, 1.23 MB",
                 "  + run_ifaces      : trigger: -, report: br-lan",
-                "  + last_run        : mode: start, date / time: $lastRun, duration: 0m 25s, memory: 812.34 MB available",
+                "  + last_run        : " + if (legacy == null) {
+                    "mode: start, date / time: $lastRun, duration: 0m 25s, memory: 812.34 MB available"
+                } else {
+                    "mode: reload, ${lastRun.replace(' ', 'T')}+00:00, duration: 0m 25s, 812.34 MB available"
+                },
             )
-            sec("allow", "file=${Adblock.ALLOWLIST}", *allowlist.map { "name=$it" }.toTypedArray())
+            sec(
+                "allow",
+                "file=${if (is42) Adblock.WHITELIST else Adblock.ALLOWLIST}",
+                // As the read does, the file's first 2000 lines only.
+                *allowlist.take(2000).map { "name=$it" }.toTypedArray(),
+            )
         } else {
             sec("status")
             sec("allow")
         }
-        sec("others")
+        sec("others", *others.toTypedArray())
         sec("agh", "bin=", "pid=")
     }
 
@@ -535,6 +582,39 @@ class AdblockStoreTest {
         assertEquals(92, reads())
     }
 
+    @Test
+    fun `when no re-read works during the reload, Allow says the router couldn't be read, not that adblock didn't reload`() = runTest {
+        router.reloadIgnored = true
+        val s = store()
+        s.load()
+        // The link drops right after the re-read that finds the name listed.
+        router.frames.addLast { router.isConnected = false }
+        val o = s.allow("s.youtube.com")
+        assertEquals(AdblockOutcome.Tone.NOTE, o.tone)
+        assertEquals(
+            "/etc/adblock/adblock.allowlist lists s.youtube.com, but the router couldn't be re-read while adblock " +
+                "reloaded: Can't reach 192.168.1.1. Pull to refresh to see how it went.",
+            o.message,
+        )
+    }
+
+    @Test
+    fun `a name past the allowlist's first 2000 lines is found by the script's own read-back, not failed`() = runTest {
+        router.allowlist.addAll((1..2500).map { "n$it.example.com" })
+        val s = store()
+        s.load()
+        assertEquals(2000, s.state!!.allowlist.size)
+        val o = s.allow("s.youtube.com")
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertTrue(
+            o.message,
+            o.message.startsWith("Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded"),
+        )
+        assertTrue("s.youtube.com" !in s.state!!.allowlist)
+        // Again, with the name there already: the script finds it and only reloads.
+        assertEquals(AdblockOutcome.Tone.OK, s.allow("s.youtube.com").tone)
+    }
+
     // ---- the report ----
 
     @Test
@@ -576,6 +656,151 @@ class AdblockStoreTest {
         assertEquals("adblock's init script refused the report (exit 1), as it does while another adblock run is going.", o.message)
     }
 
+    @Test
+    fun `Build waits for a report read already running, then reads the report it built`() = runTest {
+        router.reportBuilt = false
+        val s = store()
+        s.load()
+        // The page's first report read: the router has answered "no report", and it is on its way.
+        router.reportGate = CompletableDeferred()
+        launch { s.loadReport() }
+        runCurrent()
+        val build = async { s.buildReport() }
+        runCurrent()
+        router.reportGate!!.complete(Unit)
+        val o = build.await()
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals(31_460L, s.report?.total)
+        assertEquals(2, router.execs.count { it == Commands.ADBLOCK_REPORT })
+    }
+
+    @Test
+    fun `a report read adblock's init refuses keeps the report there was, whatever the status reads`() = runTest {
+        val s = store()
+        s.load()
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+        // Another adblock run holds the pid while the status still reads enabled.
+        router.initRefuses = true
+        s.load()
+        assertEquals(AdblockStatus.ENABLED, s.state!!.status)
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+        assertNull(s.reportError)
+        // Answered and empty: no report is built.
+        router.initRefuses = false
+        router.reportBuilt = false
+        s.loadReport()
+        assertNull(s.report)
+    }
+
+    @Test
+    fun `a report built but refused on the read after says so, and keeps the report there was`() = runTest {
+        val s = store()
+        s.load()
+        s.loadReport()
+        router.refuseReportJson = true
+        val o = s.buildReport()
+        assertEquals(listOf(Commands.ADBLOCK_REPORT_GEN), writes())
+        assertEquals(AdblockOutcome.Tone.NOTE, o.tone)
+        assertEquals(
+            "The report was built, but adblock's init script refused to print it (exit 1), as it does while another " +
+                "adblock run is going. Pull to refresh once it is done.",
+            o.message,
+        )
+        assertEquals(31_460L, s.report?.total)
+    }
+
+    // ---- adblock 4.4 and 4.2 ----
+
+    @Test
+    fun `on 4_4, running is a build, and the switch, Allow and Build run nothing while it lasts`() = runTest {
+        router.legacy = "4.4.2-r1"
+        router.status = "running"
+        router.domains = "0"
+        val s = store()
+        s.load()
+        assertEquals(AdblockStatus.PROCESSING, s.state!!.status)
+        assertEquals("adblock · building its lists", Adblock.hubSummary(s.state!!))
+        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message)
+        assertEquals(
+            "adblock is building its lists, and would refuse a reload now. Try again once it is done.",
+            s.allow("s.youtube.com").message,
+        )
+        assertEquals(
+            "adblock is building its lists, and would refuse a report now. Try again once it is done.",
+            s.buildReport().message,
+        )
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test
+    fun `on 4_4, the report there was stays while adblock is running a build`() = runTest {
+        router.legacy = "4.4.2-r1"
+        val s = store()
+        s.load()
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+        router.status = "running"
+        s.load()
+        s.loadReport()
+        assertEquals(31_460L, s.report?.total)
+    }
+
+    @Test
+    fun `on 4_4, suspend, resume and Allow wait through running to where they were going`() = runTest {
+        router.legacy = "4.4.2-r1"
+        val s = store()
+        s.load()
+        assertEquals("4.4.2-r1", s.state!!.runtime!!.version)
+        assertEquals(AdblockOutcome.Tone.OK, s.setBlocking(false).tone)
+        assertEquals(AdblockStatus.PAUSED, s.state!!.status)
+        assertEquals(AdblockOutcome.Tone.OK, s.setBlocking(true).tone)
+        assertEquals(AdblockStatus.ENABLED, s.state!!.status)
+        val o = s.allow("s.youtube.com")
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertEquals(
+            "Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded at 21:42 " +
+                "with 76,398 names.",
+            o.message,
+        )
+    }
+
+    @Test
+    fun `on 4_2, Build reads the bare report it built`() = runTest {
+        router.legacy = "4.2.3"
+        router.reportBuilt = false
+        val s = store()
+        s.load()
+        s.loadReport()
+        assertNull(s.report)
+        assertTrue(s.reportRead)
+        val o = s.buildReport()
+        assertEquals(listOf(Commands.ADBLOCK_REPORT_GEN), writes())
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals(listOf("app-measurement.com", "googleads.g.doubleclick.net"), s.report!!.topBlocked.map { it.domain })
+    }
+
+    @Test
+    fun `on 4_4 a name whose last part isn't letters runs nothing, and on 4_2 a name goes to the whitelist`() = runTest {
+        router.legacy = "4.4.2-r1"
+        val s = store()
+        s.load()
+        val idn = s.allow("shop.example.xn--p1ai")
+        assertEquals(AdblockOutcome.Tone.FAILED, idn.tone)
+        assertEquals("This router's adblock takes only letters in the last part, and would skip this name.", idn.message)
+        assertEquals(emptyList<String>(), writes())
+        router.legacy = "4.2.3"
+        s.load()
+        assertEquals(Adblock.WHITELIST, s.state!!.allowlistFile)
+        val o = s.allow("s.youtube.com")
+        assertEquals(listOf(Commands.adblockAllow(Adblock.WHITELIST, "s.youtube.com")), writes())
+        assertEquals(AdblockOutcome.Tone.OK, o.tone)
+        assertTrue(o.message, o.message.startsWith("Allowed s.youtube.com. /etc/adblock/adblock.whitelist lists s.youtube.com"))
+    }
+
     // ---- install ----
 
     @Test
@@ -605,5 +830,21 @@ class AdblockStoreTest {
         s.load()
         assertEquals("Failed: ERROR: unable to select packages: adblock (no such package)", s.install())
         assertEquals(false, s.state!!.installed)
+    }
+
+    @Test
+    fun `install runs nothing when a fresh read finds a blocker there already`() = runTest {
+        router.installed = false
+        val s = store()
+        s.load()
+        // AdGuard Home lands from elsewhere while the install dialog is open.
+        router.others = listOf(Adblock.AGH)
+        assertEquals("Failed: this router has AdGuard Home already, and the app doesn't add a second blocker.", s.install())
+        router.others = emptyList()
+        router.installed = true
+        assertEquals("Failed: adblock is on the router already.", s.install())
+        assertTrue(Commands.ADBLOCK_INSTALL !in router.execs)
+        assertEquals(false, s.applying)
+        assertNull(s.work)
     }
 }

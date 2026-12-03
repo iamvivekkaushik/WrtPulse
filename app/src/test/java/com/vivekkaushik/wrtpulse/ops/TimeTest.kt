@@ -242,6 +242,9 @@ class TimeTest {
         // nft is listed only when there is a pause to look for.
         assertTrue(read.contains("uci -q show firewall | grep -q '^firewall\\.wrtpulse_pause_' && nft list table inet fw4 2>/dev/null | grep -F 'wrtpulse-pause-'; true"))
         assertTrue(read.contains("echo ${Commands.SECTION} firewall; ${Commands.FIREWALL_TIMES};"))
+        // fw4.state's time through busybox's date, which every stock image has; stat may not be there.
+        assertEquals("date -r /var/run/fw4.state +%s 2>/dev/null || true", Commands.FW4_STAMP)
+        assertTrue(read.endsWith("echo ${Commands.SECTION} fwstamp; ${Commands.FW4_STAMP}"))
         // The clock is not in it: it is read on its own, so its round trip is one command's.
         assertFalse(read.contains("date '"))
         assertEquals("date '+%s %Y-%m-%dT%H:%M:%S %z %Z'", Commands.ROUTER_DATE)
@@ -267,6 +270,7 @@ class TimeTest {
 
     @Test
     fun `apply commits system and runs only the reloads the change needs`() {
+        val kolkata = TimeZones.zone("Asia/Kolkata")!!
         val ops = listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'")
         assertEquals(
             "uci batch <<'WRTPULSE_EOF'\n" +
@@ -274,27 +278,59 @@ class TimeTest {
                 "set system.@system[0].timezone='IST-5:30'\n" +
                 "WRTPULSE_EOF\n" +
                 "uci commit system && /etc/init.d/system reload",
-            Commands.timeApply(ops, zone = true, ntp = false, enableAtBoot = false),
+            Commands.timeApply(ops, zone = kolkata, ntp = false, enableAtBoot = false),
         )
-        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = false, ntp = true, enableAtBoot = false)
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = true, enableAtBoot = false)
             .endsWith("\nuci commit system && /etc/init.d/sysntpd reload"))
-        // A zone change with rules on time: firewall committed with system when the batch writes
-        // into it, and reloaded after the zone, so nft reads the new /tmp/TZ as it loads.
+        // A zone change with rules on time: the firewall follows only a zone that took. Then the
+        // pauses' new ends are committed and the firewall reloaded after the zone, so nft reads
+        // the new /tmp/TZ as it loads; otherwise the batch's firewall lines are reverted.
         val firewall = Commands.timeApply(
             listOf("set system.@system[0].timezone='IST-5:30'", "set firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date='2026-12-02T22:00:00'"),
-            zone = true, ntp = false, enableAtBoot = false, firewall = true,
+            zone = kolkata, ntp = false, enableAtBoot = false, firewall = true,
         )
-        assertTrue(firewall.endsWith("\nuci commit system && uci commit firewall && { /etc/init.d/system reload; /etc/init.d/firewall reload; }"))
-        assertTrue(firewall.indexOf("/etc/init.d/system reload") < firewall.indexOf("/etc/init.d/firewall reload"))
-        // Rules on time but nothing written into firewall: reloaded, not committed.
-        assertTrue(Commands.timeApply(listOf("set system.@system[0].timezone='IST-5:30'"), zone = true, ntp = false, enableAtBoot = false, firewall = true)
-            .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/firewall reload; }"))
+        assertEquals(
+            "uci commit system && { /etc/init.d/system reload; " +
+                "if [ \"\$(cat /tmp/TZ 2>/dev/null)\" = 'IST-5:30' ] || " +
+                "{ [ ! -s /tmp/TZ ] && [ \"\$(readlink /tmp/localtime 2>/dev/null)\" = '/usr/share/zoneinfo/Asia/Kolkata' ]; }; " +
+                "then uci commit firewall && /etc/init.d/firewall reload; else uci revert firewall; fi; }",
+            firewall.lines().last(),
+        )
+        // Rules on time but nothing written into firewall: reloaded once the zone took, nothing to commit.
+        assertEquals(
+            "uci commit system && { /etc/init.d/system reload; if ${Commands.zoneLive(kolkata)}; then /etc/init.d/firewall reload; fi; }",
+            Commands.timeApply(listOf("set system.@system[0].timezone='IST-5:30'"), zone = kolkata, ntp = false, enableAtBoot = false, firewall = true)
+                .lines().last(),
+        )
         // No zone change, no firewall reload, whatever the rules.
-        assertFalse(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = false, ntp = true, enableAtBoot = false, firewall = true)
+        assertFalse(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = true, enableAtBoot = false, firewall = true)
             .contains("firewall"))
-        // Only the commit gates the reloads: each runs whatever the one before exited with.
-        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = true, ntp = true, enableAtBoot = true)
+        // Past the zone's own test, only the commit gates the reloads: each runs whatever the one before exited with.
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = kolkata, ntp = true, enableAtBoot = true)
             .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/sysntpd enable; /etc/init.d/sysntpd reload; }"))
+    }
+
+    /** The zone's test reads what the init script leaves, and no value can leave its quotes. */
+    @Test
+    fun `the zone test reads tmp TZ, or the localtime link without it, quoted`() {
+        assertEquals(
+            "[ \"\$(cat /tmp/TZ 2>/dev/null)\" = '<+0545>-5:45' ] || " +
+                "{ [ ! -s /tmp/TZ ] && [ \"\$(readlink /tmp/localtime 2>/dev/null)\" = '/usr/share/zoneinfo/Asia/Kathmandu' ]; }",
+            Commands.zoneLive(TimeZones.zone("Asia/Kathmandu")!!),
+        )
+        assertEquals(
+            "[ \"\$(cat /tmp/TZ 2>/dev/null)\" = 'x'\\''y' ] || " +
+                "{ [ ! -s /tmp/TZ ] && [ \"\$(readlink /tmp/localtime 2>/dev/null)\" = '/usr/share/zoneinfo/a'\\''b' ]; }",
+            Commands.zoneLive(TzZone("a'b", "x'y")),
+        )
+        // A re-read is held to the same test.
+        val kolkata = "/usr/share/zoneinfo/Asia/Kolkata"
+        assertTrue(ZoneSettings("Asia/Kolkata", "IST-5:30", "IST-5:30", null).follows("Asia/Kolkata", "IST-5:30"))
+        assertTrue(ZoneSettings("Asia/Kolkata", "IST-5:30", null, kolkata).follows("Asia/Kolkata", "IST-5:30"))
+        assertFalse(ZoneSettings("Asia/Kolkata", "IST-5:30", "GMT0", null).follows("Asia/Kolkata", "IST-5:30"))
+        // /tmp/TZ is what the C library reads while it is there, whatever the link says.
+        assertFalse(ZoneSettings("Asia/Kolkata", "IST-5:30", "GMT0", kolkata).follows("Asia/Kolkata", "IST-5:30"))
+        assertFalse(ZoneSettings("Asia/Kolkata", "IST-5:30", null, null).follows("Asia/Kolkata", "IST-5:30"))
     }
 
     /** Sync now: a restart of the one ntpd there is, or a one-shot when there is none. */
@@ -361,6 +397,19 @@ class TimeTest {
         val stale = Parsers.zoneSettings(mapOf("system" to "system.@system[0].timezone='IST-5:30'", "tz" to "GMT0"))
         assertTrue(stale.notLive)
         assertEquals("GMT0", stale.effective)
+
+        // The same with zoneinfo: the clock follows the zone the link names, not the one uci
+        // names since. The screen calls the zone by what the clock follows.
+        val staleLink = ZoneSettings("Asia/Kolkata", "IST-5:30", null, "/usr/share/zoneinfo/Europe/London")
+        assertTrue(staleLink.notLive)
+        assertEquals("Europe/London", staleLink.linkedZone)
+        assertEquals("GMT0BST,M3.5.0/1,M10.5.0", staleLink.effective)
+        assertEquals("Europe/London", staleLink.followedName)
+        assertEquals("GMT0", stale.followedName)
+        assertEquals("UTC", z.followedName)
+        assertEquals("America/New_York", linked.followedName)
+        // A link the table cannot name falls back to the zonename's string.
+        assertEquals("IST-5:30", ZoneSettings("Asia/Kolkata", "IST-5:30", null, "/etc/localtime-custom").effective)
 
         // Nothing at all: the init script's default.
         assertEquals("GMT0", Parsers.zoneSettings(emptyMap()).effective)
