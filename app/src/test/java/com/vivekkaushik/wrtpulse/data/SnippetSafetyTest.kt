@@ -173,6 +173,12 @@ class SnippetSafetyTest {
         asks("ip link set br-lan down", "ip route add default via 10.0.0.1", "ip neigh flush all", "ip -batch /tmp/x", "ip", "ip foo")
     }
 
+    /** iproute2 takes a verb by prefix, and for `ip link` it tries `set` before `show`. */
+    @Test
+    fun `ip's bare s is set for a link, so it asks`() {
+        asks("ip link s eth0 down", "ip l s wlan0 up", "ip link s dev eth0 mtu 1400")
+    }
+
     @Test
     fun `nft lists, package tools list`() {
         reads("nft list ruleset", "nft -a list chain inet fw4 input", "apk list -I", "apk info dnsmasq", "opkg list-installed")

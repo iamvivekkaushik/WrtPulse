@@ -96,16 +96,24 @@ object ShellPrompt {
      * (arrowed left into a wrapped command), or on an empty row just past it (a command that
      * ended exactly at the edge).
      */
-    fun lineAt(rows: List<String>, cursor: Int, cols: Int): Line? {
+    fun lineAt(rows: List<String>, cursor: Int, cols: Int): Line? = find(rows, cursor, cols)?.second
+
+    /**
+     * [lineAt], with the index of the row the prompt starts on. Only a row exactly [cols]
+     * wide runs on: one wider than that was drawn before a resize (nothing is re-flowed), so
+     * it ends where it ends.
+     */
+    internal fun find(rows: List<String>, cursor: Int, cols: Int): Pair<Int, Line>? {
         if (cursor !in rows.indices) return null
         var start = cursor
         while (!PROMPT_START.containsMatchIn(rows[start])) {
-            if (start == 0 || cursor - start >= MAX_ROWS || rows[start - 1].length < cols) return null
+            if (start == 0 || cursor - start >= MAX_ROWS || rows[start - 1].length != cols) return null
             start--
         }
         var end = cursor
-        while (end + 1 < rows.size && end - start < MAX_ROWS && rows[end].length >= cols) end++
-        return parse(rows.subList(start, end + 1).joinToString(""))
+        while (end + 1 < rows.size && end - start < MAX_ROWS && rows[end].length == cols) end++
+        val line = parse(rows.subList(start, end + 1).joinToString("")) ?: return null
+        return start to line
     }
 }
 
@@ -440,7 +448,12 @@ object SnippetSafety {
         "a", "addr", "address", "r", "ro", "route", "l", "link", "n", "neigh", "neighbor",
         "neighbour", "ru", "rule", "m", "maddr", "maddress", "tu", "tunnel", "nt", "ntable",
     )
-    private val IP_READS = setOf("show", "sh", "s", "list", "ls", "lst", "get", "g")
+    /**
+     * iproute2 takes a verb by its prefix, trying each object's verbs in a fixed order, so a
+     * short form counts only if no verb that writes starts with it: a bare `s` is `set` for
+     * `ip link`.
+     */
+    private val IP_READS = setOf("show", "sh", "list", "ls", "lst", "get", "g")
 
     /** `ip` reads when it shows or gets an object; any other verb (add, set, flush…) asks. */
     private fun ipReads(args: List<String>): Boolean {
