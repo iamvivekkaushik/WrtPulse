@@ -3645,6 +3645,9 @@ object Parsers {
                 upload = opt("upload"),
                 qdisc = opt("qdisc"),
                 script = opt("script"),
+                linklayer = opt("linklayer"),
+                iqdiscOpts = opt("iqdisc_opts"),
+                eqdiscOpts = opt("eqdisc_opts"),
             )
         }
 

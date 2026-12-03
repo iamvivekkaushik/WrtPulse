@@ -21,6 +21,9 @@ import kotlin.math.roundToLong
 // - piece_of_cake.qos and layer_cake.qos run cake whatever `qdisc` says. simple.qos and
 //   simplest.qos build an HTB tree with `qdisc` under it, the rate on HTB class 1:1, or cake
 //   alone at the root when `qdisc` is cake.
+// - A section's link layer (`linklayer`, with its `overhead` and `tcMPU`) counts only when it
+//   isn't `none` (functions.sh), and `iqdisc_opts`/`eqdisc_opts` go to the qdisc as written.
+//   Both describe the link the section was set up for.
 // - sqm-init (`/etc/init.d/sqm`, START=50) starts every enabled queue at boot. sqm-hotplug
 //   (`/etc/hotplug.d/iface/11-sqm`) restarts a device's queue on ifup, but only while the init
 //   script is enabled. So a queue survives a reboot once uci has it committed and
@@ -38,9 +41,22 @@ data class SqmQueue(
     val upload: String? = null,
     val qdisc: String? = null,
     val script: String? = null,
+    /** `linklayer`: `none` (or unset), `ethernet` or `atm`. */
+    val linklayer: String? = null,
+    /** `iqdisc_opts` and `eqdisc_opts`: words run.sh adds to the qdisc's line, cake's `docsis` among them. */
+    val iqdiscOpts: String? = null,
+    val eqdiscOpts: String? = null,
 ) {
     /** run.sh starts a section only when `enabled` is the number 1 (`-eq 1`). Unset is off. */
     val on: Boolean get() = enabled?.trim()?.toLongOrNull() == 1L
+
+    /**
+     * The section is set up for a link of its own: a link layer other than none, or qdisc
+     * options. Pointed at another device, run.sh would shape that device as this link.
+     */
+    val tuned: Boolean
+        get() = linklayer?.trim().let { !it.isNullOrEmpty() && it != "none" } ||
+            !iqdiscOpts.isNullOrBlank() || !eqdiscOpts.isNullOrBlank()
 }
 
 /** What tc shows on a device sqm names, and on the ifb its downloads go through. */
@@ -184,24 +200,25 @@ object Sqm {
 
     /**
      * The queue the page opens on: one that is on, on the best uplink that has one; else any that
-     * is on; else one on the default-route device; else the first (the shipped `eth1` stub).
+     * is on; else the one Apply would write for the default-route device ([target]), none when
+     * that is a new section; with no default route, the first (the shipped `eth1` stub).
      */
     fun home(s: SqmState): SqmQueue? =
         s.uplinks.firstNotNullOfOrNull { u -> s.queues.firstOrNull { it.on && it.device == u.device } }
             ?: s.queues.firstOrNull { it.on }
-            ?: s.uplinks.firstOrNull()?.let { u -> s.queues.firstOrNull { it.device == u.device } }
-            ?: s.queues.firstOrNull()
+            ?: defaultDevice(s).let { def -> if (def != null) target(s, def).existing else s.queues.firstOrNull() }
 
     /**
      * Where a queue on [device] is written. The section that already names the device (the one
-     * that is on, if two do); else the first that is off, which is the shipped `eth1` stub on a
-     * fresh install; else a new section. Never a queue that is on for another device: a second
-     * WAN's queue keeps shaping its own device.
+     * that is on, if two do); else the first that is off and not set up for a link of its own
+     * ([SqmQueue.tuned]), which is the shipped `eth1` stub on a fresh install; else a new section.
+     * Never a queue that is on for another device: a second WAN's queue keeps shaping its own
+     * device. Nor one tuned for another link, whose link layer would frame this one.
      */
     fun target(s: SqmState, device: String): SqmTarget {
         val q = s.queues.firstOrNull { it.on && it.device == device }
             ?: s.queues.firstOrNull { it.device == device }
-            ?: s.queues.firstOrNull { !it.on }
+            ?: s.queues.firstOrNull { !it.on && !it.tuned }
         return if (q != null) SqmTarget(q.section, q) else SqmTarget(newSection(s, device), null)
     }
 
@@ -241,7 +258,8 @@ object Sqm {
 
     /**
      * The queue as the router has it, as the page shows it before an edit. A queue that is off
-     * is offered on the default-route device, which is where turning it on would put it.
+     * is offered on the default-route device, which is where turning it on would put it; where
+     * that takes a new section, the page starts from an empty one.
      */
     fun saved(s: SqmState): SqmDraft {
         val def = defaultDevice(s)
@@ -308,9 +326,19 @@ object Sqm {
     }
 
     /** Why [want] can't be applied as it stands; empty when it can. */
-    fun problems(want: SqmDraft): List<String> = buildList {
+    fun problems(want: SqmDraft): List<String> = problems(want, needsDevice = want.on)
+
+    /**
+     * [problems], and what [s] adds: a batch that writes `interface` needs a device even with the
+     * queue off. With no default route and no section naming a device the page has none to offer,
+     * and `interface ''` is no device at all.
+     */
+    fun problems(s: SqmState, want: SqmDraft): List<String> =
+        problems(want, needsDevice = want.on || changes(s, want).any { it.first == "interface" })
+
+    private fun problems(want: SqmDraft, needsDevice: Boolean): List<String> = buildList {
         when {
-            want.device.isEmpty() -> if (want.on) add("Pick the interface to shape.")
+            want.device.isEmpty() -> if (needsDevice) add("Pick the interface to shape.")
             !safeDevice(want.device) -> add("“${want.device}” isn't a device name sqm can be given.")
         }
         rateProblem("download", want.download)?.let { add(it) }
@@ -335,6 +363,13 @@ object Sqm {
     }
 
     // ---- the speed test ----
+
+    /**
+     * A queue shapes what the router sends out of its default route, which is the way the speed
+     * test goes: run.sh keeps a state file for the default-route device. A queue on another
+     * uplink never sees the test.
+     */
+    fun shapesDefaultRoute(s: SqmState): Boolean = defaultDevice(s)?.let { it in s.running } == true
 
     /**
      * [SUGGEST_SHARE] of a measured rate, in kbit/s: to the nearest 100, or 10 below 1 Mbit/s, so

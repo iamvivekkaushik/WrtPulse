@@ -246,9 +246,11 @@ private fun WrtPulseApp() {
     // card, and every few seconds while its own page is open; its DNS report only on that page.
     val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
     // Smart queue (SQM): read once each time Internet & WAN's hub shows, for its row, and when its
-    // page opens. Its speed test is the dashboard's, which holds the tick while it runs.
+    // page opens. Its speed test is the dashboard's, which holds the tick while it runs. Apply and
+    // the test run in the app's scope: the page keeps the tab bar, and leaving it mustn't cut
+    // either off before its re-read.
     val sqmStore = remember(session, routerOps) {
-        session?.let { s -> SqmStore(s, speedtest = routerOps?.let { ops -> { onPhase -> ops.speedtest(onPhase) } }) }
+        session?.let { s -> SqmStore(s, scope, speedtest = routerOps?.let { ops -> { onPhase -> ops.speedtest(onPhase) } }) }
     }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
