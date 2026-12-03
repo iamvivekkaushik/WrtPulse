@@ -93,7 +93,7 @@ class TerminalSnippetsTest {
         runCurrent()
         assertTrue(sessions.insert("logread -e dropbear\n| tail -n5\n"))
         runCurrent()
-        assertEquals(listOf("logread -e dropbear | tail -n5"), shell.written)
+        assertEquals(listOf("logread -e dropbear | tail -n5 "), shell.written)
         assertTrue(shell.written.none { '\r' in it || '\n' in it })
         assertTrue(sessions.recents.isEmpty())
     }
@@ -180,6 +180,101 @@ class TerminalSnippetsTest {
         runCurrent()
         assertFalse(sessions.canRun())
         assertTrue(shell.written.isEmpty())
+    }
+
+    /**
+     * On a slow or stalled link the grid shows the old prompt line until the router echoes the
+     * Enter's newline, but the shell already has the line. A hold then would type into
+     * whatever that command reads: here, passwd's new password.
+     */
+    @Test
+    fun `a hold waits until the shell has answered the last enter`() = runTest {
+        val (sessions, shell) = openTerminal()
+        shell.print(prompt)
+        runCurrent()
+        type(sessions, shell, "passwd")
+        sessions.current!!.send("\r")
+        runCurrent()
+        shell.written.clear()
+        assertFalse(sessions.canRun())
+        assertFalse(sessions.run("uptime"))
+        runCurrent()
+        assertTrue(shell.written.isEmpty())
+        shell.print("\r\nChanging password for root\r\nNew password: ")
+        runCurrent()
+        assertFalse(sessions.canRun())
+        // passwd is ended and the shell draws a new prompt: holds run again.
+        shell.print("^C\r\n$prompt")
+        runCurrent()
+        assertTrue(sessions.canRun())
+    }
+
+    /** A hold's own Enter spends the line at once, before its keys have even gone out. */
+    @Test
+    fun `a second hold waits until the shell has answered the first`() = runTest {
+        val (sessions, shell) = openTerminal()
+        shell.print(prompt)
+        runCurrent()
+        assertTrue(sessions.run("uptime"))
+        assertFalse(sessions.run("df -h /overlay"))
+        runCurrent()
+        assertEquals(listOf("\u0005\u0015uptime\r"), shell.written)
+        assertFalse(sessions.canRun())
+        // ash kills the line, echoes the command, runs it and prompts again.
+        shell.print("\r${prompt}uptime\r\n 22:48:36 up 22 days, 21:42,  load average: 0.04\r\n$prompt")
+        runCurrent()
+        assertTrue(sessions.canRun())
+    }
+
+    /**
+     * busybox sends no newline for an Enter at column 0, so a command that ended exactly at the
+     * edge leaves its prompt row right above the cursor while it runs. Before the Enter that
+     * row is the prompt; after it, the command is running.
+     */
+    @Test
+    fun `a command that ended exactly at the edge is running, not at the prompt`() = runTest {
+        val (sessions, shell) = openTerminal()
+        val command = "cat > /tmp/phone-notes-today.txt"
+        assertEquals(TermEngine.COLS, (prompt + command).length)
+        shell.print(prompt)
+        runCurrent()
+        type(sessions, shell, command)
+        shell.print("\r\r\n")
+        runCurrent()
+        assertTrue(sessions.canRun())
+        sessions.current!!.send("\r")
+        runCurrent()
+        shell.written.clear()
+        assertFalse(sessions.canRun())
+        assertFalse(sessions.run("uptime"))
+        runCurrent()
+        assertTrue(shell.written.isEmpty())
+        // cat ends on ^D and the shell prompts on that same row, with no newline before it.
+        shell.print(prompt)
+        runCurrent()
+        assertTrue(sessions.canRun())
+    }
+
+    /**
+     * Rows drawn at a wider width keep their length after a resize (nothing is re-flowed), so
+     * every one of them looks wrapped at the narrower width. A command still running under
+     * them is no prompt.
+     */
+    @Test
+    fun `rows left wider by a resize do not lead back to the prompt`() = runTest {
+        val (sessions, shell) = openTerminal()
+        sessions.resize(90, TermEngine.ROWS)
+        shell.print(prompt)
+        runCurrent()
+        type(sessions, shell, "logread -f -e dnsmasq-dhcp | grep -v DHCPREQUEST")
+        sessions.current!!.send("\r")
+        val entry = "Wed Dec  2 20:51:07 2026 daemon.info dnsmasq-dhcp[1]: DHCPACK(br-lan) 192.168.1.34"
+        shell.print("\r\n$entry\r\n$entry\r\n$entry\r\n")
+        runCurrent()
+        assertFalse(sessions.canRun())
+        sessions.resize(TermEngine.COLS, TermEngine.ROWS)
+        runCurrent()
+        assertFalse(sessions.canRun())
     }
 
     @Test

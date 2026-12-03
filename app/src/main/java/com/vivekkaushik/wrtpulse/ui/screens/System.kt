@@ -400,7 +400,8 @@ private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
         when {
             !isLive -> "Asia/Kolkata"
             t == null -> "…"
-            else -> t.zone.zonename ?: t.zone.effective
+            // The zone the clock follows, which a saved zone never reloaded is not.
+            else -> t.zone.followedName
         },
         valueColor = if (mismatch != ZoneMismatch.NONE || off != null) Wrt.Amber else Wrt.TextTertiary,
         onClick = if (isLive && store != null) onOpen else null,

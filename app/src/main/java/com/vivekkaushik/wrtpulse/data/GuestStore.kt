@@ -29,9 +29,15 @@ data class GuestNetwork(
     val zoneSection: String?,
     val zoneName: String?,
     val address: String?,
-    /** The first AP as uci has it: its encryption, hidden flag and key are what a QR code carries. */
-    val ap: WifiNetwork? = null,
-)
+    /**
+     * Every AP on the zone's networks, as uci has them. A zone made in LuCI can hold more than
+     * one network (another name or password on another band).
+     */
+    val aps: List<WifiNetwork> = emptyList(),
+) {
+    /** The first AP: the network the sheet shows. Its encryption, hidden flag and key are what a QR code carries. */
+    val ap: WifiNetwork? get() = aps.firstOrNull()
+}
 
 /** A mesh node's copy of the primary's guest or IoT SSID — read-only from here. */
 data class MirroredNetwork(
@@ -182,19 +188,14 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
     }
 
     /**
-     * The network as the share sheet shows it: the code for its first AP, which every AP of it
-     * shares, on the bands it broadcasts on. Null when there is no network to share.
+     * The network as the share sheet shows it: the code for its first AP, on the air and on
+     * the bands of that AP's copies. Another network in the zone does not join from the code,
+     * so its APs are not counted. Null when there is no network to share.
      */
     fun share(): WifiShare? {
         val net = existing ?: return null
-        val plan = net.ap?.let { WifiQr.plan(it) }
-            ?: WifiQr.plan(net.ssid, if (net.open) "none" else "psk2", net.key)
-        return WifiShare(
-            ssid = net.ssid,
-            plan = plan,
-            onAir = net.enabled,
-            bands = net.bands.map { device -> radios.firstOrNull { it.section == device }?.band ?: device },
-        )
+        val ap = net.ap ?: return null
+        return WifiShare.of(ap, WifiQr.copies(ap, net.aps), radios)
     }
 
     /** A sensible starting point for the create sheet, computed from what the router has. */
@@ -515,7 +516,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 zoneSection = zone?.section,
                 zoneName = zone?.name,
                 address = null,
-                ap = first,
+                aps = aps,
             )
         }
     }
