@@ -187,6 +187,11 @@ private class WgRouter(override val target: SshTarget) : SshConnection {
         isConnected = false
     }
 
+    /** A fresh dial finds the router answering again. */
+    fun reopen() {
+        isConnected = true
+    }
+
     companion object {
         val PLAN = listOf(
             "${Commands.SECTION} pm", "apk",
@@ -212,12 +217,18 @@ class WireGuardStoreTest {
     private val target = SshTarget("192.168.1.1", identity = "home")
     private val router = WgRouter(target)
     private var reachable = true
+
+    /** Connections the session opened. One opened after the app let the session go is never closed. */
+    private var dials = 0
     private val session = RouterSession(
         target,
         object : SshClient {
             override suspend fun probeHostKey(target: SshTarget) = router.hostKey
-            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection =
-                if (reachable && router.isConnected) router else throw SshException.Unreachable(target, null)
+            override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
+                if (!reachable) throw SshException.Unreachable(target, null)
+                dials++
+                return router.also { it.reopen() }
+            }
         },
         { SshAuth.Password(CharArray(0)) },
     )
@@ -375,6 +386,32 @@ class WireGuardStoreTest {
     }
 
     @Test
+    fun `a session the app lets go mid-change isn't dialled again by the re-reads`() = runTest {
+        router.lag = 3
+        val s = store()
+        s.load()
+        assertEquals(1, dials)
+        // Stop, then a switch to another router: the app disconnects this session while netifd is still on it.
+        val page = launch { s.act("wg0", WgAction.STOP) }
+        runCurrent()
+        assertTrue(s.applying)
+        session.disconnect()
+        page.cancel()
+        advanceUntilIdle()
+        // No re-read dialled the old router again, so no connection is left open behind the app.
+        assertEquals(1, dials)
+        assertFalse(router.isConnected)
+        assertEquals(listOf(Commands.wgDown("wg0")), writes())
+        assertEquals(WgOutcome.Tone.FAILED, s.outcome?.tone)
+        assertEquals(
+            "ifdown ran, but the app disconnected from the router before the re-reads showed whether it took.",
+            s.outcome?.message,
+        )
+        assertFalse(s.applying)
+        assertNull(s.acting)
+    }
+
+    @Test
     fun `a Start that isn't done right after this app installed wireguard-tools says netifd may need a restart`() = runTest {
         router.wgPresent = false
         router.up = false
@@ -493,6 +530,35 @@ class WireGuardStoreTest {
         assertTrue(wg0.inUci)
         assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message)
         assertEquals(listOf(Commands.WG_STATE), router.execs)
+        assertFalse(WireGuard.hubWarns(s.state!!))
+    }
+
+    @Test
+    fun `an interface disabled in uci that netifd still runs can be stopped, but not restarted`() = runTest {
+        // disabled '1' was committed with no reload since, so netifd still runs wg0.
+        router.disabled = true
+        val s = store()
+        s.load()
+        val wg0 = s.state!!.interfaces.single()
+        assertTrue(wg0.up)
+        assertTrue(wg0.disabled)
+        // ifup reloads netifd's config first, and the reload leaves wg0 out: a Restart would only take it down.
+        assertEquals(
+            "wg0 is disabled in uci network: ifup first reloads netifd's config, which leaves wg0 out, so wg0 " +
+                "would go down and stay down.",
+            s.act("wg0", WgAction.RESTART).message,
+        )
+        assertEquals(listOf(Commands.WG_STATE), router.execs)
+        // ifdown reloads nothing, and still reaches the interface netifd runs.
+        val o = s.act("wg0", WgAction.STOP)
+        assertEquals(WgOutcome.Tone.OK, o.tone)
+        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", o.message)
+        assertEquals(Commands.wgDown("wg0"), writes().first())
+        // Down now, it is as any disabled interface: nothing starts it, and the hub stays calm.
+        assertFalse(s.state!!.interfaces.single().up)
+        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message)
+        assertEquals(1, writes().count { it.startsWith("ifdown") })
+        assertEquals(0, writes().count { it.startsWith("ifup") })
         assertFalse(WireGuard.hubWarns(s.state!!))
     }
 

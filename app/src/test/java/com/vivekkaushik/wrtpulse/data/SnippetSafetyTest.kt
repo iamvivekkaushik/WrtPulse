@@ -220,6 +220,35 @@ class SnippetSafetyTest {
         assertEquals(network, SnippetSafety.cost("wifi reload && /etc/init.d/network restart"))
     }
 
+    /**
+     * A line the check can't read (a redirect into a file, a substitution) always asks, and its
+     * cost is still told: the line is read loosely for that alone.
+     */
+    @Test
+    fun `a line the check can't read still says what it costs`() {
+        val wifi = SnippetSafety.cost("wifi reload")
+        val reboot = SnippetSafety.cost("reboot")
+        asks("wifi reload >/tmp/wifi.log", "echo \$(date) >>/tmp/reboots; reboot")
+        assertEquals(wifi, SnippetSafety.cost("wifi reload >/tmp/wifi.log"))
+        assertEquals(wifi, SnippetSafety.cost("wifi reload 2>&1 >>/tmp/wifi.log"))
+        assertEquals(reboot, SnippetSafety.cost("echo \$(date) >>/tmp/reboots; reboot"))
+        assertEquals(reboot, SnippetSafety.cost("(sleep 10; reboot) &"))
+        assertEquals(reboot, SnippetSafety.cost("echo `reboot`"))
+        assertEquals(
+            SnippetSafety.cost("/etc/init.d/network restart"),
+            SnippetSafety.cost(">/tmp/net.log /etc/init.d/network restart"),
+        )
+        assertNull(SnippetSafety.cost("uptime >/tmp/x"))
+        assertNull(SnippetSafety.cost("echo 'reboot' >/tmp/x"))
+        assertNull(SnippetSafety.cost("echo \"wifi reload; reboot\" >/tmp/x"))
+        // The key may go to a file here, so it isn't said to reach the screen.
+        assertNull(SnippetSafety.cost("wg showconf wg0 >/tmp/wg.conf"))
+        // No command at all: no cost, and nothing thrown.
+        listOf(">/tmp/x", ";", "x; >/tmp/y", "|", "`", "(", ")", "echo 'open", "echo \"open\\").forEach {
+            assertNull(it, SnippetSafety.cost(it))
+        }
+    }
+
     /** A redirect's target that the shell would unquote or expand before opening it asks. */
     @Test
     fun `a redirect target the shell would rewrite asks`() {
@@ -272,6 +301,27 @@ class SnippetSafetyTest {
     fun `quoted digits before a redirect stay an argument`() {
         asks("hostname '1234'</dev/null", "hostname \"1234\">/dev/null", "hostname \\1234</dev/null")
         reads("hostname 2>/dev/null", "ls 2>/dev/null")
+    }
+
+    /**
+     * Before an arrow, busybox 1.36's ash takes at most 9 digits as a descriptor (a longer run
+     * is an argument), and 1.37 takes any run as one. The two read the line differently.
+     */
+    @Test
+    fun `ten or more digits before a redirect ask`() {
+        asks(
+            "date 0101120026>/dev/null",
+            "hostname 1234567890>/dev/null",
+            "ls 1234567890>/dev/null",
+            "cat 12345678901234567890</tmp/x",
+        )
+        reads("ls 123456789>/dev/null", "cat 123456789</tmp/x")
+    }
+
+    /** ash's digits are 0 to 9: any other digit is a letter of a word, not a descriptor. */
+    @Test
+    fun `only ascii digits name a descriptor`() {
+        asks("hostname \uff12>/dev/null", "hostname \u0661\u0662</dev/null", "uptime >&\uff12")
     }
 
     /** nft reads all its arguments as one script, where `;` ends a command. */

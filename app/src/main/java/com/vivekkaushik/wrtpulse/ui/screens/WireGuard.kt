@@ -259,11 +259,12 @@ private fun Controls(store: WireGuardStore, iface: WgInterface, path: SessionPat
         )
         return
     }
-    // netifd skips a disabled section, so ifup and ifdown would only answer "not found".
-    if (iface.disabled) {
+    // netifd leaves a disabled section out each time it loads its config, and ifup loads it first.
+    // One still up from before runs until then: ifdown stops it, so Stop is all it offers, below.
+    if (iface.disabled && !iface.up) {
         Text(
             "${iface.name} is disabled in uci network (option disabled '1'), so netifd leaves it alone: ifup " +
-                "can't start it and ifdown can't stop it.",
+                "can't start it.",
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -277,10 +278,14 @@ private fun Controls(store: WireGuardStore, iface: WgInterface, path: SessionPat
         )
         return
     }
-    val actions = if (iface.up) listOf(WgAction.RESTART, WgAction.STOP) else listOf(WgAction.START)
+    val actions = when {
+        !iface.up -> listOf(WgAction.START)
+        iface.disabled -> listOf(WgAction.STOP)
+        else -> listOf(WgAction.RESTART, WgAction.STOP)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(if (iface.up) "Restart or stop" else "Start", style = sans(13f, 600))
+            Text(if (!iface.up) "Start" else if (iface.disabled) "Stop" else "Restart or stop", style = sans(13f, 600))
             // The exact commands the buttons run.
             Text(
                 actions.joinToString(" · ") { if (it == WgAction.STOP) Commands.wgDown(iface.name) else Commands.wgUp(iface.name) },
@@ -321,12 +326,18 @@ private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = b
         append("ifstatus and wg show after it.")
         return@buildAnnotatedString
     }
+    // Disabled in uci with no reload since: netifd still runs it, and once stopped nothing here starts it.
+    if (iface.disabled) {
+        append("${iface.name} is disabled in uci network (option disabled '1'): netifd runs it only until it next ")
+        append("loads its config, which ifup does first, so there's no Restart. ")
+    }
+    val until = if (iface.disabled) ", and ${iface.name} stays down" else " until Start"
     append(
         when (n) {
             0 -> "Stop is ifdown: ${iface.name} has no peers to drop. "
-            1 -> "Stop is ifdown: its one peer drops until Start. "
-            2 -> "Stop is ifdown: both peers drop until Start. "
-            else -> "Stop is ifdown: all $n peers drop until Start. "
+            1 -> "Stop is ifdown: its one peer drops$until. "
+            2 -> "Stop is ifdown: both peers drop$until. "
+            else -> "Stop is ifdown: all $n peers drop$until. "
         }
     )
     when {
@@ -338,7 +349,8 @@ private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = b
             }
         else -> append("This phone isn't coming in over ${iface.name}, so the app keeps working. ")
     }
-    append("Neither has a dry run: the app re-reads ifstatus and wg show after.")
+    append(if (iface.disabled) "ifdown has no dry run" else "Neither has a dry run")
+    append(": the app re-reads ifstatus and wg show after.")
 }
 
 @Composable
@@ -478,14 +490,21 @@ private fun ConfirmDialog(iface: WgInterface, action: WgAction, path: SessionPat
             Text("${action.label} ${iface.name}?", style = sans(15f, 650))
             SectionLabel("RUNS ON THE ROUTER", size = 9f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             CodeLine(command)
+            // A disabled interface isn't offered Start once it is down.
+            val until = if (iface.disabled) ", and ${iface.name} stays down while uci has it disabled"
+            else " until ${iface.name} is started again"
             val cost = when {
                 action == WgAction.RESTART -> "${iface.name} goes down and comes back up; its peers reconnect on their next handshake."
                 n == 0 -> "${iface.name} has no peers, so only the interface goes."
-                n == 1 -> "Its one peer drops until ${iface.name} is started again."
-                else -> "${if (n == 2) "Both" else "All $n"} peers drop until ${iface.name} is started again."
+                n == 1 -> "Its one peer drops$until."
+                else -> "${if (n == 2) "Both" else "All $n"} peers drop$until."
             }
             Text(cost, style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp), modifier = Modifier.padding(top = 10.dp))
             val (ride, color) = when {
+                rides && action == WgAction.STOP && iface.disabled ->
+                    "This app is connected over ${iface.name} (from ${(path as SessionPath.Over).client}). Stopping it " +
+                        "cuts the app off, and uci has ${iface.name} disabled, so neither the app nor a reboot brings " +
+                        "it back: that takes another way in, such as the LAN or Wi-Fi, and enabling it in uci." to Wrt.Red
                 rides && action == WgAction.STOP ->
                     "This app is connected over ${iface.name} (from ${(path as SessionPath.Over).client}). Stopping it " +
                         "cuts the app off, and the app can't start it again: that takes another way in, such as the " +

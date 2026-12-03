@@ -373,6 +373,8 @@ private fun TestResult(store: SqmStore, t: SqmTest, cpus: Int?) {
         }
     }
     val sampled = r.downCpuPct != null || r.upCpuPct != null
+    val offered = t.downKbit != null || t.upKbit != null
+    val fits = store.testFits()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             if (!sampled) "router CPU during the test · not sampled"
@@ -380,7 +382,7 @@ private fun TestResult(store: SqmStore, t: SqmTest, cpus: Int?) {
             style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp),
             modifier = Modifier.weight(1f),
         )
-        if (t.downKbit != null || t.upKbit != null) {
+        if (offered && fits) {
             Box(
                 Modifier
                     .alpha(if (store.applying) 0.5f else 1f)
@@ -406,6 +408,15 @@ private fun TestResult(store: SqmStore, t: SqmTest, cpus: Int?) {
         AmberLine(
             "A queue was running during the test, so this is its limit, not the line's, and nothing is offered from " +
                 "it. Switch the queue off and apply, then test again to size it."
+        )
+    } else if (offered && !fits) {
+        // The page is on another link's queue, a backup uplink's say: the test didn't measure that line.
+        val shapes = store.draft()?.device?.ifEmpty { null } ?: "no interface"
+        AmberLine(
+            t.device?.let {
+                "The test measured $it, which holds the default route, and this queue shapes $shapes, so nothing " +
+                    "is offered for it. Pick $it above to size a queue there."
+            } ?: "The test didn't go out by $shapes, so nothing is offered for it."
         )
     } else if (r.uploadError != null) {
         AmberLine("${r.uploadError} Use these sets the download only.")

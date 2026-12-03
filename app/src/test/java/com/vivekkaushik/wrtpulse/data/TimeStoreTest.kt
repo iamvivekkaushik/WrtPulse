@@ -1080,6 +1080,94 @@ class TimeStoreTest {
         assertNull(s.error)
     }
 
+    /**
+     * The screen, left mid-apply and opened again, offers Cancel while the apply still runs. It
+     * drops nothing then: a zone whose reload does not take stays staged, as the reload to retry.
+     */
+    @Test
+    fun `Cancel while an apply runs drops nothing, so a reload that did not take can be retried`() = runTest {
+        router.reloadTakes = false
+        val s = loaded()
+        s.usePhoneZone()
+        router.hold = { it.startsWith("uci batch") }
+        val screen = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        screen.cancel()
+        s.revert()
+        assertEquals("Asia/Kolkata", s.stagedZone)
+        assertEquals(2, s.pendingCount)
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(s.outcome!!.ok)
+        assertEquals("Asia/Kolkata", s.stagedZone)
+        assertTrue(s.reloadOnly)
+        router.reloadTakes = true
+        assertTrue(s.apply())
+        assertFalse(s.time!!.zone.notLive)
+    }
+
+    /**
+     * Nor does "Use this phone's zone" stage anything under a running apply: the apply's success
+     * clears what is staged, and would take a zone picked meanwhile with it.
+     */
+    @Test
+    fun `the phone's zone is not staged under a running apply`() = runTest {
+        val s = loaded()
+        s.setNtpOn(false)
+        router.hold = { it.startsWith("uci batch") }
+        val screen = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        screen.cancel()
+        s.usePhoneZone()
+        assertNull(s.stagedZone)
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(s.outcome!!.ok)
+        assertEquals(0, s.pendingCount)
+        // Once it has ended, the one-tap fix stages the zone as before.
+        s.usePhoneZone()
+        assertEquals("Asia/Kolkata", s.stagedZone)
+    }
+
+    /**
+     * An apply that breaks off after the screen was left — here the snapshot fails — keeps its
+     * changes staged, and the main screen says why, since Review is closed by then. A read that
+     * finds it all on the router after all leaves nothing pending, and nothing to explain.
+     */
+    @Test
+    fun `an apply that broke off after the screen was left says why beside what is still staged`() = runTest {
+        val s = loaded()
+        s.usePhoneZone()
+        val snapshot = CompletableDeferred<Unit>()
+        s.beforeApply = {
+            snapshot.await()
+            throw SshException.CommandFailed("sysupgrade -b", 1, "no space left")
+        }
+        val screen = launch { s.apply() }
+        runCurrent()
+        assertTrue(s.applying)
+        assertNull(s.brokeOff)
+        screen.cancel()
+        snapshot.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(s.applying)
+        assertTrue(router.batches.isEmpty())
+        // Nothing was read back, so there is no outcome; the changes wait, and the notice says why.
+        assertNull(s.outcome)
+        assertEquals(2, s.pendingCount)
+        assertEquals(
+            TimeOutcome(false, listOf("The last apply broke off before the router was read back: `sysupgrade -b` exited 1: no space left")),
+            s.brokeOff,
+        )
+        router.uci.run(listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"))
+        router.tmpTz = "IST-5:30"
+        s.load()
+        assertEquals(0, s.pendingCount)
+        assertNull(s.brokeOff)
+    }
+
     // ---- sync now ----
 
     @Test

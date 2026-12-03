@@ -2630,6 +2630,13 @@ object Commands {
         return uciBatch(ops, "upnpd", upnpService(on))
     }
 
+    /**
+     * What is left of [upnpApply] once uci holds its batch, but only in the delta: the batch
+     * landed and `uci commit upnpd` failed (a full overlay, say), so the service line never ran.
+     * The commit, then that service line ([upnpService]); it writes no uci line of its own.
+     */
+    fun upnpCommit(on: Boolean): String = "uci commit upnpd && ${upnpService(on)}"
+
     /** [upnpRemove] took the line out and restarted miniupnpd. */
     const val UPNP_REMOVED = "wrtpulse-upnp-removed"
 

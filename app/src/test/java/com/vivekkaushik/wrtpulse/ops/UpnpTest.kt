@@ -288,6 +288,21 @@ class UpnpTest {
         assertEquals("miniupnpd not installed", Upnp.hubSummary(state(UpnpConfig(), running = false).copy(binPath = null)))
     }
 
+    @Test
+    fun `OPEN NOW counts only while miniupnpd runs, and what the file lists keeps its plus`() {
+        val on = UpnpConfig(true, enabled = "1", enableUpnp = "1", enableNatpmp = "0", leaseFile = "/var/run/miniupnpd.leases")
+        val leases = Parsers.upnpLeases(LEASES).take(2)
+        val long = Upnp.LEASE_LINES + 200
+        assertEquals("2", Upnp.openCount(state(on, leases = leases)))
+        assertEquals("2+", Upnp.openCount(state(on, leases = leases).copy(leaseLines = long)))
+        // Stopped, no port is open, however long the lease file is: 0, not "0+".
+        val stopped = state(on, running = false, leases = leases).copy(leaseLines = long)
+        assertEquals("0", Upnp.openCount(stopped))
+        // The stopped note counts what the file still lists, and past the read's cap that is a floor.
+        assertEquals("2+", Upnp.leaseCount(stopped))
+        assertEquals("2", Upnp.leaseCount(stopped.copy(leaseLines = 2)))
+    }
+
     // ---- the commands ----
 
     @Test
@@ -335,6 +350,21 @@ class UpnpTest {
             } catch (_: IllegalArgumentException) {
             }
         }
+    }
+
+    @Test
+    fun `after a failed commit, Apply runs the commit and the service line alone`() {
+        assertEquals(
+            "uci commit upnpd && { /etc/init.d/miniupnpd enable; /etc/init.d/miniupnpd restart; }",
+            Commands.upnpCommit(on = true),
+        )
+        assertEquals(
+            "uci commit upnpd && { /etc/init.d/miniupnpd stop; /etc/init.d/miniupnpd disable; }",
+            Commands.upnpCommit(on = false),
+        )
+        // Word for word the line a whole Apply ends with, after its batch.
+        assertTrue(Commands.upnpApply(listOf("set upnpd.config.enabled='1'"), on = true).endsWith("\n" + Commands.upnpCommit(on = true)))
+        assertTrue(Commands.upnpApply(listOf("set upnpd.config.enabled='0'"), on = false).endsWith("\n" + Commands.upnpCommit(on = false)))
     }
 
     @Test

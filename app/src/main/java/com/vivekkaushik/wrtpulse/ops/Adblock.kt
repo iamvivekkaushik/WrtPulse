@@ -359,10 +359,15 @@ object Adblock {
 
     /**
      * The page shows AdGuard Home's card next to adblock's: AdGuard Home is on the router too,
-     * and adblock isn't the one blocking (neither on nor suspended).
+     * and adblock is known not to block (stopped, disabled, in error, or not run since boot).
+     * Not while adblock is suspended or reads a word this app doesn't know, and not while it
+     * builds its lists, so the card doesn't come and go with a reload, which by default keeps
+     * the old list meanwhile.
      */
-    fun aghBeside(s: AdblockState): Boolean =
-        s.installed && s.aghPresent && s.status != AdblockStatus.ENABLED && s.status != AdblockStatus.PAUSED
+    fun aghBeside(s: AdblockState): Boolean = s.installed && s.aghPresent && when (s.status) {
+        AdblockStatus.STOPPED, AdblockStatus.DISABLED, AdblockStatus.ERROR, AdblockStatus.NONE -> true
+        AdblockStatus.ENABLED, AdblockStatus.PAUSED, AdblockStatus.PROCESSING, AdblockStatus.UNKNOWN -> false
+    }
 
     // ---- AdGuard Home ----
 
