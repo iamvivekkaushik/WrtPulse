@@ -3248,6 +3248,153 @@ object Parsers {
         if (digits.isEmpty() || digits.length > 9 || digits.any { it !in '0'..'9' }) return null
         return digits.toInt().takeIf { it > 1 }
     }
+
+    // -----------------------------------------------------------------------
+    // Time (System › Time)
+    // -----------------------------------------------------------------------
+
+    private val ROUTER_LOCAL = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$""")
+    private val NUMERIC_OFFSET = Regex("""^[+-]\d{4}$""")
+
+    /** [Commands.ROUTER_DATE]'s line → its fields; null when any of the first three is not what `date` prints. */
+    fun routerDate(text: String): RouterDate? {
+        val f = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.split(Regex("\\s+")) ?: return null
+        if (f.size < 3) return null
+        val epoch = f[0].toLongOrNull() ?: return null
+        if (!ROUTER_LOCAL.matches(f[1]) || !NUMERIC_OFFSET.matches(f[2])) return null
+        return RouterDate(epoch, f[1], f[2], f.drop(3).joinToString(" "))
+    }
+
+    /**
+     * [Commands.TIME_STATE]'s zone sections. `uci show` names the section `@system[0]` or by
+     * its `cfgXXXX` id depending on the build, so options are matched by their last part.
+     */
+    fun zoneSettings(s: Map<String, String>): ZoneSettings {
+        val uci = uciShow(s["system"].orEmpty())
+        fun option(name: String) = uci.entries.firstOrNull { it.key.substringAfterLast('.') == name && it.key.count { c -> c == '.' } == 2 }
+            ?.value?.trim()?.ifEmpty { null }
+        return ZoneSettings(
+            zonename = option("zonename")?.replace(' ', '_'),
+            timezone = option("timezone"),
+            tmpTz = s["tz"]?.trim()?.ifEmpty { null },
+            localtime = s["localtime"]?.trim()?.ifEmpty { null },
+        )
+    }
+
+    /**
+     * `uci show firewall` lines → the rule, redirect and nat sections that set a time option, in
+     * file order. Takes [Commands.FIREWALL_TIMES]' filtered lines or the whole package; a
+     * section is known by its type line (`firewall.@rule[2]=rule` or `firewall.name=rule`).
+     */
+    fun timedRules(text: String): List<TimedRule> {
+        val types = linkedMapOf<String, String>()
+        val names = mutableMapOf<String, String>()
+        val times = mutableMapOf<String, MutableMap<String, String>>()
+        text.lineSequence().forEach { line ->
+            val eq = line.indexOf('=')
+            if (eq <= 0 || !line.startsWith("firewall.")) return@forEach
+            val key = line.substring("firewall.".length, eq)
+            val value = line.substring(eq + 1).trim().removeSurrounding("'")
+            val dot = key.indexOf('.')
+            if (dot < 0) {
+                if (value in FirewallTime.TYPES) types[key] = value
+                return@forEach
+            }
+            val section = key.substring(0, dot)
+            val option = key.substring(dot + 1)
+            when {
+                option == "name" -> names[section] = value
+                option in FirewallTime.OPTIONS && value.isNotEmpty() -> times.getOrPut(section) { linkedMapOf() }[option] = value
+            }
+        }
+        return types.mapNotNull { (section, type) ->
+            val options = times[section]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            TimedRule(section, type, names[section], options)
+        }
+    }
+
+    private val LIVE_PAUSE = Regex("""wrtpulse-pause-((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b""")
+    private val LIVE_END = Regex("""meta time <= "([^"]+)"""")
+
+    /**
+     * `nft list table inet fw4` lines → MAC → the end each pause rule carries live, as nft
+     * prints it: `2026-12-02 22:00:00`, in the zone of the process that listed it.
+     */
+    fun livePauseEnds(text: String): Map<String, String> = text.lineSequence().mapNotNull { line ->
+        val mac = LIVE_PAUSE.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+        val end = LIVE_END.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+        mac to end
+    }.toMap()
+
+    /** [Commands.TIME_STATE]'s NTP sections → [NtpState]. */
+    fun ntpState(s: Map<String, String>): NtpState {
+        // Each init script that is there by its name, and "<name> enabled" when it starts at boot.
+        val init = s["ntpinit"].orEmpty().lines().map { it.trim() }.toSet()
+        val uci = uciShow(s["ntp"].orEmpty())
+        // ISC ntpd whenever its package is there: it deletes busybox's /usr/sbin/ntpd link, so a
+        // sysntpd still installed has nothing to start. busybox's ntpd while sysntpd is there and
+        // the link still leads to busybox, the test LuCI makes; with neither, null.
+        val link = s["ntplink"].orEmpty().trim()
+        val daemon = when {
+            NtpDaemon.ISC.service in init && s["ntpbin"].orEmpty().trim() == NtpDaemon.ISC.binary -> NtpDaemon.ISC
+            NtpDaemon.BUSYBOX.service in init && (link == "busybox" || link.endsWith("/busybox")) -> NtpDaemon.BUSYBOX
+            else -> null
+        }
+
+        /** procd's running instances of [service], from `ubus call service list` in [section]. */
+        fun instances(section: String, service: String): List<JSONObject> {
+            val all = runCatching { JSONObject(s[section].orEmpty().ifBlank { "{}" }) }.getOrNull()
+                ?.optJSONObject(service)?.optJSONObject("instances") ?: return emptyList()
+            return all.keys().asSequence().mapNotNull { all.optJSONObject(it) }
+                .filter { it.optBoolean("running") || it.optInt("pid", 0) > 0 }.toList()
+        }
+
+        fun JSONObject.command(): List<String> =
+            optJSONArray("command")?.let { c -> (0 until c.length()).map { c.optString(it) } }.orEmpty()
+
+        // sysntpd's ntpd has its peers on its command line: the uci list, and any a DHCP lease handed over.
+        val busybox = instances("ntpd", NtpDaemon.BUSYBOX.service)
+        val busyboxPeers = busybox.flatMap { i -> i.command().zipWithNext().filter { it.first == "-p" }.map { it.second } }
+        // ISC ntpd's own instance; the other one its init script opens is a hotplug helper that
+        // sets no clock. Its servers are the ones written out for it, read only while it runs:
+        // its `-p` is a pid file.
+        val isc = instances("iscntpd", NtpDaemon.ISC.service).filter { it.command().firstOrNull() == NtpDaemon.ISC.binary }
+        val iscPeers = if (isc.isEmpty()) emptyList() else s["ntpconf"].orEmpty().lines().mapNotNull { line ->
+            line.trim().split(Regex("\\s+")).takeIf { it.size >= 2 && it[0] == "server" }?.get(1)
+        }
+        val running = when (daemon) {
+            NtpDaemon.ISC -> isc.isNotEmpty()
+            NtpDaemon.BUSYBOX -> busybox.isNotEmpty()
+            null -> false
+        }
+        // An ntpd procd runs for the daemon the card does not drive: busybox's, left running under
+        // sysntpd once ISC ntpd took over, until something stops it.
+        val stray = listOfNotNull(
+            NtpDaemon.BUSYBOX.service.takeIf { daemon != NtpDaemon.BUSYBOX && busybox.isNotEmpty() },
+            NtpDaemon.ISC.service.takeIf { daemon != NtpDaemon.ISC && isc.isNotEmpty() },
+        )
+        val othersRunning = stray + s["timed"].orEmpty().lines().map { it.trim() }.filter { it in NtpState.OTHER_DAEMONS }
+        // procd's own instance is one ntpd (under ujail its pid is the jail's, so pids cannot
+        // be matched up); any count past that is a second clock-setter.
+        val ntpds = s["ntppids"].orEmpty().split(Regex("\\s+")).count { it.toIntOrNull() != null }
+        return NtpState(
+            daemon = daemon,
+            bootEnabled = daemon != null && "${daemon.service} enabled" in init,
+            section = uci["system.ntp"] == "timeserver",
+            enabledOption = uci["system.ntp.enabled"],
+            servers = uciList(uci["system.ntp.server"].orEmpty()),
+            running = running,
+            runningPeers = when (daemon) {
+                NtpDaemon.ISC -> iscPeers
+                NtpDaemon.BUSYBOX -> busyboxPeers
+                null -> emptyList()
+            }.distinct(),
+            others = (othersRunning + NtpState.OTHER_DAEMONS.filter { it in init }).distinct(),
+            othersRunning = othersRunning.distinct(),
+            sysntpdInBoot = "${NtpDaemon.BUSYBOX.service} enabled" in init,
+            foreign = ntpds > (if (running) 1 else 0),
+        )
+    }
 }
 
 /** What System › Diagnostics reads when it opens. */

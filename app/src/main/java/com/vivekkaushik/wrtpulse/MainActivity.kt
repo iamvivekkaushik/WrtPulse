@@ -43,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.DiagnosticsStore
 import com.vivekkaushik.wrtpulse.data.RecentTargets
+import com.vivekkaushik.wrtpulse.data.TimeStore
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
@@ -77,6 +78,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.CountryScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DashboardScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DiagnosticsScreen
+import com.vivekkaushik.wrtpulse.ui.screens.TimeScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DiffSheetContent
 import com.vivekkaushik.wrtpulse.ui.screens.FactoryResetScreen
 import com.vivekkaushik.wrtpulse.ui.screens.FirmwareScreen
@@ -199,6 +201,10 @@ private fun WrtPulseApp() {
             })
         }
     }
+    // The router's clock, zone and NTP: read once when the System tab first shows (its row says
+    // when the zone or clock is wrong), then kept live while System › Time is open. Apply and
+    // Sync now run in the app's scope, so leaving the screen does not cut off their re-read.
+    val timeStore = remember(session) { session?.let { TimeStore(it, scope) } }
     // Read on entry rather than on a tick — the installed list only changes when
     // somebody changes it, and reading it sweeps the whole package database.
     val packageStore = remember(session) { session?.let { PackageStore(it) } }
@@ -239,6 +245,7 @@ private fun WrtPulseApp() {
         lanStore?.beforeApply = hook
         wanStore?.beforeApply = hook
         routeStore?.beforeApply = hook
+        timeStore?.beforeApply = hook
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
     // with and refuse to delete it. Derived from the sealed private key, keyed on the saved
@@ -316,13 +323,20 @@ private fun WrtPulseApp() {
     // A day spent on a router counts toward the ask, once per calendar day.
     LaunchedEffect(session) { if (session?.isConnected == true) rate.connected() }
     // A change the router kept arms the ask; one that failed or was rolled back disarms it.
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore) {
+    // A zone change rewrites every pause's end: the client list names them in Review, and its
+    // expired-pause cleanup stands back while the change lands.
+    LaunchedEffect(timeStore, inventory) {
+        timeStore?.clientName = { mac -> inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name }
+        inventory?.holdPauseCleanup = { timeStore?.pauseCleanupHeld() == true }
+    }
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
         wanStore?.afterApply = hook
         routeStore?.afterApply = hook
         firewallStore?.afterApply = hook
+        timeStore?.afterApply = hook
     }
     LaunchedEffect(telemetry) { telemetry?.let { t -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { t.run() } } }
     LaunchedEffect(inventory) { inventory?.let { inv -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inv.run() } } }
@@ -352,6 +366,7 @@ private fun WrtPulseApp() {
     var snippetsOpen by remember { mutableStateOf(false) }
     var logsOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
+    var timeOpen by remember { mutableStateOf(false) }
     var packagesOpen by remember { mutableStateOf(false) }
     var servicesOpen by remember { mutableStateOf(false) }
     var ledsOpen by remember { mutableStateOf(false) }
@@ -930,6 +945,12 @@ private fun WrtPulseApp() {
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { packagesOpen = false },
                                     )
+                                } else if (timeOpen) {
+                                    TimeScreen(
+                                        store = timeStore,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        onBack = { timeOpen = false },
+                                    )
                                 } else if (diagnosticsOpen) {
                                     DiagnosticsScreen(
                                         store = diagStore,
@@ -964,10 +985,12 @@ private fun WrtPulseApp() {
                                         services = serviceStore,
                                         leds = ledStore,
                                         backups = backupStore,
+                                        time = timeStore,
                                         routerName = currentRouter,
                                         onRouterTap = { showSwitcher = true },
                                         onOpenLogs = { logsOpen = true },
                                         onOpenDiagnostics = { diagnosticsOpen = true },
+                                        onOpenTime = { timeOpen = true },
                                         onOpenPackages = { packagesOpen = true },
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
@@ -1009,7 +1032,7 @@ private fun WrtPulseApp() {
                         if (!(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow) {
                             WrtBottomNav(current = tab) { picked ->
                                 if (picked != MainTab.System) {
-                                    logsOpen = false; packagesOpen = false; diagnosticsOpen = false
+                                    logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
                                     rootPwOpen = false
@@ -1138,6 +1161,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && tab == MainTab.System && ledsOpen -> ledsOpen = false
             dest == Dest.Main && tab == MainTab.System && packagesOpen -> packagesOpen = false
             dest == Dest.Main && tab == MainTab.System && diagnosticsOpen -> diagnosticsOpen = false
+            dest == Dest.Main && tab == MainTab.System && timeOpen -> timeOpen = false
             dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }
