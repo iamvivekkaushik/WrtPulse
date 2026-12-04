@@ -294,7 +294,7 @@ private fun TargetField(value: String, enabled: Boolean, onChange: (String) -> U
 private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
     var open by remember { mutableStateOf(false) }
     val chosen = store.sources.firstOrNull { it.device == store.device }
-    // nslookup has no such option.
+    // nslookup has no such option, and nor has tracepath: the picker says so rather than drop it quietly.
     val unused = store.program.interfaceFlag == null
     Box {
         Row(
@@ -466,25 +466,16 @@ private fun statusDetail(store: DiagnosticsStore, phase: DiagPhase, nowMs: Long)
     val end = store.endedAt ?: nowMs
     val seconds = ((end - store.startedAt).coerceAtLeast(0)) / 1000.0
     val parts = mutableListOf<String>()
-    val t = store.runTool
-    when {
-        t == null -> Unit
-        t.isPing -> {
-            val sent = store.stats.summary?.transmitted ?: Commands.DIAG_PING_COUNT
-            parts += "${store.stats.replies} of $sent answered"
-        }
-        t == DiagTool.TRACEROUTE || t == DiagTool.TRACEROUTE6 -> {
-            val hops = store.output.count { HOP.containsMatchIn(it) }
-            parts += "$hops hop${if (hops == 1) "" else "s"}"
-        }
+    if (store.runTool?.isPing == true) {
+        val sent = store.stats.summary?.transmitted ?: Commands.DIAG_PING_COUNT
+        parts += "${store.stats.replies} of $sent answered"
     }
+    // traceroute's hop lines, or tracepath's; none while a tracepath run still holds its first back.
+    store.hops?.let { parts += "$it hop${if (it == 1) "" else "s"}" }
     // A no-break space: the unit never wraps away from its number.
     parts += String.format(Locale.US, "%.1f\u00A0s", seconds)
     return "· " + parts.joinToString(" · ")
 }
-
-/** A traceroute hop line: its number, then an address or the stars of no answer. */
-private val HOP = Regex("""^\s*\d+\s+(\S|\*)""")
 
 /** What the Stop found on the router afterwards. */
 private fun stopNote(store: DiagnosticsStore, phase: DiagPhase): Pair<String, Color>? {

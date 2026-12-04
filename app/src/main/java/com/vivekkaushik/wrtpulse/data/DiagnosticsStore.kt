@@ -94,6 +94,19 @@ class DiagnosticsStore(
     val output = mutableStateListOf<String>()
     var stats by mutableStateOf(PingStats())
         private set
+
+    /**
+     * The hops the current or last traceroute run has printed, for its status line; null for the
+     * other tools. Null too while a tracepath run has printed none: it holds its lines back while
+     * it has no terminal, so none printed yet is not none probed.
+     */
+    val hops: Int?
+        get() {
+            val prog = runProgram ?: return null
+            if (prog.tool != DiagTool.TRACEROUTE && prog.tool != DiagTool.TRACEROUTE6) return null
+            val n = Parsers.traceHops(output)
+            return if (n == 0 && prog == DiagProgram.TRACEPATH && running) null else n
+        }
     var phase by mutableStateOf(DiagPhase.IDLE)
         private set
 
@@ -212,24 +225,34 @@ class DiagnosticsStore(
      * Runs the install the user approved, then reads the router again. The tool has to have
      * something to run now: a clean exit proves nothing, since busybox's ping answers to `ping`
      * whether iputils' went in or not. Nothing is configured or started.
+     *
+     * The router is read again when the install doesn't answer as well: on slow flash it can
+     * outlast the wait and still go in, and the page goes by what the router has.
      */
     suspend fun install(offer: DiagOffer): String {
+        var lost: String? = null
         val result = try {
             session.exec(Commands.installPackage(offer.pkg), timeoutMs = INSTALL_TIMEOUT_MS)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return "Failed: ${e.message}"
+            lost = e.message ?: "no answer"
+            null
         }
-        val after = probe() ?: return "Failed: the install ran, but re-reading the router failed: $loadError"
+        val after = probe()
+            ?: return "Failed: " + (lost ?: "the install ran, but re-reading the router failed: $loadError")
         val now = DiagProgram.of(offer.tool, after)
         if (now == null) {
-            val why = if (result.ok) "${offer.pkg} went in, but ${offer.tool.label} still has nothing to run."
-            else said(result) ?: "exit ${result.exitCode}"
+            val why = when {
+                result == null -> lost
+                result.ok -> "${offer.pkg} went in, but ${offer.tool.label} still has nothing to run."
+                else -> said(result) ?: "exit ${result.exitCode}"
+            }
             return "Failed: $why"
         }
-        if (!after.ipv6Up) return "Installed ${offer.pkg}, but IPv6 no longer routes out, so ${offer.tool.label} stays hidden."
-        return "Installed ${offer.pkg}. ${offer.tool.label} runs ${now.runsAs}."
+        val done = if (result == null) "${offer.pkg} is in, though the install didn't answer ($lost)" else "Installed ${offer.pkg}"
+        if (!after.ipv6Up) return "$done, but IPv6 no longer routes out, so ${offer.tool.label} stays hidden."
+        return "$done. ${offer.tool.label} runs ${now.runsAs}."
     }
 
     fun pick(next: DiagTool) {
@@ -419,15 +442,24 @@ class DiagnosticsStore(
         const val INSTALL_TIMEOUT_MS = 300_000L
 
         /**
-         * The package manager's complaint on one line: apk's `ERROR:` with the package it names
-         * on the next line, or else the last thing it printed.
+         * The package manager's complaint on one line. apk: its `ERROR:`, with the package it
+         * names on the next line when the error ends in a colon. opkg: the package it couldn't
+         * find, which it says on stdout as it goes, or else the first of its collected errors on
+         * stderr, the cause (the last only says it couldn't install). Otherwise the last thing
+         * either printed.
          */
         internal fun said(result: ExecResult): String? {
-            val lines = result.stderr.trim().ifEmpty { result.stdout.trim() }.lines()
-                .map { it.trim() }.filter { it.isNotEmpty() }
+            val lines = (result.stdout + "\n" + result.stderr).lines().map { it.trim() }.filter { it.isNotEmpty() }
             val error = lines.indexOfFirst { it.startsWith("ERROR") }
-            if (error < 0) return lines.lastOrNull()
-            return (listOf(lines[error]) + listOfNotNull(lines.getOrNull(error + 1))).joinToString(" ").removeSuffix(":")
+            if (error >= 0) {
+                val head = lines[error]
+                val next = lines.getOrNull(error + 1)?.takeIf { head.endsWith(":") }
+                return listOfNotNull(head, next).joinToString(" ").removeSuffix(":")
+            }
+            lines.firstOrNull { it.startsWith("Unknown package") }?.let { return it }
+            val collected = lines.indexOf("Collected errors:")
+            if (collected >= 0) lines.getOrNull(collected + 1)?.let { return it.removePrefix("*").trim() }
+            return lines.lastOrNull()
         }
 
         /**

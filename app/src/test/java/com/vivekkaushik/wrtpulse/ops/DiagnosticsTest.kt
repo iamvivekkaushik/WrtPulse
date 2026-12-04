@@ -163,6 +163,52 @@ class DiagnosticsTest {
         assertEquals(DiagProgram.NSLOOKUP, DiagProgram.of(DiagTool.NSLOOKUP, iputils))
     }
 
+    /**
+     * tracepath's options are -4 -6 -n -b -l -m -p -V: no interface to leave by. It waits a
+     * second a probe, up to three a hop, so 30 silent hops end it in about 90 s.
+     */
+    @Test
+    fun `tracepath runs as tracepath -6, numeric, to traceroute's hop limit, and is given no interface`() {
+        assertEquals(
+            "tracepath -6 -n -m 30 '2606:4700:4700::1111'",
+            Commands.diagCommand(DiagProgram.TRACEPATH, "2606:4700:4700::1111", "pppoe-wan"),
+        )
+        assertEquals("tracepath -6 -n -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEPATH, "openwrt.org", null))
+        assertNull(DiagProgram.TRACEPATH.interfaceFlag)
+        assertEquals("tracepath -6", DiagProgram.TRACEPATH.runsAs)
+        // The page says why the interface picker is greyed out, and that hops come in batches.
+        val note = DiagProgram.TRACEPATH.note.orEmpty()
+        listOf("traceroute6", "tracepath -6", "interface", "batches", "Stop").forEach {
+            assertTrue("the note names $it", note.contains(it))
+        }
+        // What a Stop looks for is what was exec'd.
+        assertTrue(Commands.diagStop(79, DiagProgram.TRACEPATH).contains("/comm 2>/dev/null)\" = tracepath ]"))
+    }
+
+    @Test
+    fun `Traceroute6 runs busybox's traceroute6 wherever the router has it, and tracepath only where it doesn't`() {
+        val bare = DiagProbe(setOf("ping", "traceroute", "nslookup"), ipv6Up = true, links = emptyList())
+        assertNull(DiagProgram.of(DiagTool.TRACEROUTE6, bare))
+        val tracepath = bare.copy(tools = bare.tools + "tracepath")
+        assertEquals(DiagProgram.TRACEPATH, DiagProgram.of(DiagTool.TRACEROUTE6, tracepath))
+        assertEquals(DiagProgram.TRACEROUTE6, DiagProgram.of(DiagTool.TRACEROUTE6, tracepath.copy(tools = tracepath.tools + "traceroute6")))
+        // It stands in for traceroute6 alone: the IPv4 Traceroute stays busybox's.
+        assertEquals(DiagProgram.TRACEROUTE, DiagProgram.of(DiagTool.TRACEROUTE, tracepath))
+    }
+
+    @Test
+    fun `the iputils-tracepath offer says what changes on the router, and that ping doesn't`() {
+        assertEquals("iputils-tracepath", DiagOffer.TRACEROUTE6.pkg)
+        assertEquals(DiagTool.TRACEROUTE6, DiagOffer.TRACEROUTE6.tool)
+        assertEquals(DiagProgram.TRACEPATH, DiagOffer.TRACEROUTE6.program)
+        val text = DiagOffer.TRACEROUTE6.consent
+        listOf("/usr/bin/tracepath", "ping, traceroute", "stay as they are", "tracepath -6", "interface", "batches").forEach {
+            assertTrue("the consent text names $it", text.contains(it))
+        }
+        // One offer per package: each goes through the plan on its own.
+        assertEquals(listOf(DiagTool.PING6, DiagTool.TRACEROUTE6), DiagOffer.entries.map { it.tool })
+    }
+
     @Test
     fun `the iputils-ping offer says what changes on the router, ping itself included`() {
         assertEquals("iputils-ping", DiagOffer.PING6.pkg)
@@ -226,7 +272,8 @@ class DiagnosticsTest {
     @Test
     fun `the probe asks for every tool, the v6 default route and the interfaces`() {
         val probe = Commands.DIAG_PROBE
-        assertTrue(probe.contains("for t in ping traceroute nslookup ping6 traceroute6; do command -v \$t"))
+        // Busybox's five applets, and iputils' tracepath, which stands in for traceroute6.
+        assertTrue(probe.contains("for t in ping traceroute nslookup ping6 traceroute6 tracepath; do command -v \$t"))
         assertTrue(probe.contains("ip -6 route show default"))
         assertTrue(probe.contains("ubus call network.interface dump"))
         // Which ping `ping` is: iputils' names itself, busybox's refuses -V.
@@ -292,6 +339,49 @@ class DiagnosticsTest {
         assertNull(Parsers.pingSummary("99999999999 packets transmitted, 1 received, 0% packet loss"))
         assertNull(Parsers.pingSummary("5 packets transmitted, 99999999999 packets received, 0% packet loss"))
         assertNull(Parsers.pingSummary("5 packets transmitted, 5 packets received, 99999999999% packet loss"))
+    }
+
+    @Test
+    fun `busybox traceroute's hops are counted, the header and the stars of no answer as busybox prints them`() {
+        val lines = listOf(
+            "traceroute to 1.1.1.1 (1.1.1.1), 30 hops max, 38 byte packets",
+            " 1  192.168.1.1  0.512 ms",
+            " 2  *",
+            " 3  10.20.0.1  5.101 ms !H",
+        )
+        assertEquals(3, Parsers.traceHops(lines))
+        assertEquals(0, Parsers.traceHops(listOf("traceroute: bad address 'openwrt.org'")))
+    }
+
+    /**
+     * tracepath prints a hop once per probe that came back, again after a path MTU drop, and
+     * its own MTU first as `1?: [LOCALHOST]`, which is no hop. A hop is counted once.
+     */
+    @Test
+    fun `tracepath's hops are counted once each, whether it got there or ran out of hops`() {
+        val reached = listOf(
+            " 1?: [LOCALHOST]                      pmtu 1500",
+            " 1:  2a02:8071:b3c::1                                      0.512ms ",
+            " 1:  2a02:8071:b3c::1                                      0.480ms ",
+            " 2:  2001:db8:1::1                                         8.120ms pmtu 1492",
+            " 2:  2001:db8:1::1                                         8.004ms asymm  3 ",
+            " 3:  no reply",
+            " 4?: 2001:db8:2::1                                         9.211ms ",
+            " 5:  2606:4700:4700::1111                                  9.870ms reached",
+            "     Resume: pmtu 1492 hops 5 back 5 ",
+        )
+        assertEquals(5, Parsers.traceHops(reached))
+
+        val tooFar = listOf(" 1?: [LOCALHOST]                      pmtu 1500") +
+            (1..30).map { String.format(java.util.Locale.US, "%2d:  no reply", it) } +
+            listOf("     Too many hops: pmtu 1500", "     Resume: pmtu 1500 ")
+        assertEquals(30, Parsers.traceHops(tooFar))
+
+        // A LOCALHOST line further on, after an MTU drop, is no hop either.
+        assertEquals(1, Parsers.traceHops(listOf(" 1:  2a02:8071:b3c::1   0.512ms ", "10?: [LOCALHOST]                      pmtu 1280")))
+        // Only its own MTU so far: no hop has answered or been given up on yet.
+        assertEquals(0, Parsers.traceHops(listOf(" 1?: [LOCALHOST]                      pmtu 1500")))
+        assertEquals(0, Parsers.traceHops(listOf("tracepath: openwrt.org: Name does not resolve")))
     }
 
     @Test

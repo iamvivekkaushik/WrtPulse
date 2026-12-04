@@ -740,6 +740,207 @@ class DiagnosticsStoreTest {
         assertEquals(StopCheck.GONE, s.stopCheck)
     }
 
+    /** The existing plan's answer for iputils-tracepath on an opkg router (24.10): it needs libc alone. */
+    private val tracepathPlan = listOf(
+        "___wrt___ pm", "opkg",
+        "___wrt___ plan", "Installing iputils-tracepath (20240905-r1) to root...",
+        "___wrt___ sizes", "iputils-tracepath|71680 B",
+        "___wrt___ df", "/dev/ubi0_3  86392  2532  79476  3% /overlay",
+    ).joinToString("\n")
+
+    @Test
+    fun `with neither ping6 nor traceroute6 each package is offered on its own, and with iputils-tracepath in Traceroute6 runs tracepath -6`() = runTest {
+        val s = store()
+        var tools = "ping traceroute nslookup"
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput(tools, iputils = false), "", 0)
+                Commands.installPlan("iputils-tracepath") -> ExecResult(tracepathPlan, "", 0)
+                Commands.installPackage("iputils-tracepath") -> {
+                    tools += " tracepath"
+                    ExecResult("Installing iputils-tracepath (20240905-r1) to root...\nConfiguring iputils-tracepath.\ninstalled\n", "", 0)
+                }
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(DiagnosticsStore.BASE_TOOLS, s.tools)
+        assertEquals(listOf(DiagTool.PING6, DiagTool.TRACEROUTE6), s.missingV6)
+        assertEquals(listOf(DiagOffer.PING6, DiagOffer.TRACEROUTE6), s.offers)
+
+        val plan = s.planInstall(DiagOffer.TRACEROUTE6)
+        assertNull(plan.problem)
+        assertEquals("opkg", plan.packageManager)
+        assertEquals(listOf("iputils-tracepath"), plan.packages.map { it.first })
+        assertEquals(79_476L, plan.availKb)
+
+        assertEquals("Installed iputils-tracepath. Traceroute6 runs tracepath -6.", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals(Commands.DIAG_PROBE, router.execs.last())
+        assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.TRACEROUTE6, s.tools)
+        // ping6 is still missing and still offered; ping is still busybox's.
+        assertEquals(listOf(DiagOffer.PING6), s.offers)
+        assertEquals(DiagProgram.PING, s.programs[DiagTool.PING])
+
+        s.pick(DiagTool.TRACEROUTE6)
+        assertEquals(DiagProgram.TRACEPATH, s.program)
+        s.device = "pppoe-wan"
+        s.target = "2606:4700:4700::1111"
+        // tracepath has no interface option: the one picked stays out of its command.
+        assertEquals("tracepath -6 -n -m 30 '2606:4700:4700::1111'", s.preview)
+        s.pick(DiagTool.TRACEROUTE)
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'pppoe-wan' '2606:4700:4700::1111'", s.preview)
+    }
+
+    @Test
+    fun `a tracepath run counts its hops from its own lines, which can all come at the end`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup tracepath", iputils = false)))
+        s.pick(DiagTool.TRACEROUTE6)
+        s.target = "2606:4700:4700::1111"
+        assertTrue(s.start())
+        runCurrent()
+        assertEquals(listOf(Commands.diagRun("tracepath -6 -n -m 30 '2606:4700:4700::1111'")), router.streams)
+        router.lines.send("___wrt___ pid 4242")
+        // Its first line comes at once; with no terminal to write to, it holds the rest back.
+        router.lines.send(" 1?: [LOCALHOST]                      pmtu 1500")
+        runCurrent()
+        // None printed yet is not none probed: no count rather than a wrong one.
+        assertNull(s.hops)
+        listOf(
+            " 1:  2a02:8071:b3c::1                                      0.512ms ",
+            " 1:  2a02:8071:b3c::1                                      0.480ms ",
+            " 2:  no reply",
+            " 3:  2606:4700:4700::1111                                  9.870ms reached",
+            "     Resume: pmtu 1500 hops 3 back 3 ",
+        ).forEach { router.lines.send(it) }
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertEquals(3, s.hops)
+    }
+
+    @Test
+    fun `busybox traceroute6 hops count as they land, and other tools have none`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup ping6 traceroute6", iputils = false)))
+        s.pick(DiagTool.TRACEROUTE6)
+        s.target = "2606:4700:4700::1111"
+        assertTrue(s.start())
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.send("traceroute to 2606:4700:4700::1111 (2606:4700:4700::1111), 30 hops max, 64 byte packets")
+        runCurrent()
+        assertEquals(0, s.hops)
+        router.lines.send(" 1  2a02:8071:b3c::1  0.512 ms")
+        runCurrent()
+        assertEquals(1, s.hops)
+        router.lines.close()
+        advanceUntilIdle()
+
+        router.lines = Channel(Channel.UNLIMITED)
+        s.pick(DiagTool.PING6)
+        assertTrue(s.start())
+        runCurrent()
+        assertNull(s.hops)
+    }
+
+    @Test
+    fun `a Stop on tracepath ends tracepath, and the hops it held back go with it`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup tracepath", iputils = false)))
+        s.pick(DiagTool.TRACEROUTE6)
+        s.target = "2606:4700:4700::1111"
+        assertTrue(s.start())
+        runCurrent()
+        router.lines.send("___wrt___ pid 4243")
+        router.lines.send(" 1?: [LOCALHOST]                      pmtu 1500")
+        runCurrent()
+        // SIGINT ends tracepath there and then: it has no handler, and nothing flushes what it held.
+        router.stopLines = emptyList()
+        s.stop()
+        runCurrent()
+        assertEquals(listOf(Commands.diagStop(4243, DiagProgram.TRACEPATH)), router.execs)
+        assertTrue(router.execs.single().contains("/comm 2>/dev/null)\" = tracepath ]"))
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.GONE, s.stopCheck)
+        assertEquals(listOf(" 1?: [LOCALHOST]                      pmtu 1500"), s.output.toList())
+        assertEquals(0, s.hops)
+    }
+
+    @Test
+    fun `an install opkg refuses keeps the offer and says why, from what opkg printed`() = runTest {
+        val s = store()
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput("ping traceroute nslookup ping6", iputils = false), "", 0)
+                // opkg names a package it can't find as it goes, on stdout; its collected errors follow on stderr.
+                Commands.installPackage("iputils-tracepath") -> ExecResult(
+                    "Unknown package 'iputils-tracepath'.\n",
+                    "Collected errors:\n * opkg_install_cmd: Cannot install package iputils-tracepath.\n",
+                    1,
+                )
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
+        assertEquals("Failed: Unknown package 'iputils-tracepath'.", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals(Commands.DIAG_PROBE, router.execs.last())
+        assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
+
+        // Out of room: the first collected error is the cause; the last only says it failed.
+        assertEquals(
+            "verify_pkg_installable: Only have 40kb available on filesystem /, pkg iputils-tracepath needs 70",
+            DiagnosticsStore.said(
+                ExecResult(
+                    "",
+                    "Collected errors:\n * verify_pkg_installable: Only have 40kb available on filesystem /, " +
+                        "pkg iputils-tracepath needs 70\n * opkg_install_cmd: Cannot install package iputils-tracepath.\n",
+                    1,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `an install that doesn't answer still reads the router again, and goes by what it finds`() = runTest {
+        val s = store()
+        var tools = "ping traceroute nslookup ping6"
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput(tools, iputils = false), "", 0)
+                Commands.installPackage("iputils-tracepath") -> {
+                    // It went in on slow flash after all; the app had stopped waiting.
+                    tools += " tracepath"
+                    throw SshException.Timeout("installing")
+                }
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(
+            "iputils-tracepath is in, though the install didn't answer (Timed out: installing). Traceroute6 runs tracepath -6.",
+            s.install(DiagOffer.TRACEROUTE6),
+        )
+        assertEquals(Commands.DIAG_PROBE, router.execs.last())
+        assertTrue(DiagTool.TRACEROUTE6 in s.tools)
+        assertTrue(s.offers.isEmpty())
+
+        // Nothing went in: then it failed, and says how.
+        tools = "ping traceroute nslookup ping6"
+        s.load()
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput(tools, iputils = false), "", 0)
+                Commands.installPackage("iputils-tracepath") -> throw SshException.Timeout("installing")
+                else -> null
+            }
+        }
+        assertEquals("Failed: Timed out: installing", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
+    }
+
     @Test
     fun `interfaces are listed once per device, uplinks first, down ones left out`() {
         val sources = DiagnosticsStore.sourcesOf(Parsers.wanLinks(WAN_DUMP))

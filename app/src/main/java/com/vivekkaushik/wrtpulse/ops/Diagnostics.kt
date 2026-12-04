@@ -50,6 +50,11 @@ enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
  * for a name unless told, so each chip names its own. OpenWrt's iputils-ping installs no `ping6`
  * (that symlink is a build option, off by default), so a router without busybox's ping6 gets
  * `ping -6` on the Ping6 chip.
+ *
+ * A router without busybox's traceroute6 gets iputils' tracepath on the Traceroute6 chip, from
+ * iputils-tracepath, which installs /usr/bin/tracepath alone. It is not traceroute: it has no
+ * interface option, waits a fixed second a probe, and prints its own lines (see
+ * [Parsers.traceHops]).
  */
 enum class DiagProgram(
     val tool: DiagTool,
@@ -79,16 +84,23 @@ enum class DiagProgram(
         DiagTool.PING6, "ping", "-6", PING_OPTIONS, "-I",
         note = "This router's busybox has no ping6, so Ping6 runs iputils' ping -6.",
     ),
+    TRACEPATH(
+        DiagTool.TRACEROUTE6, "tracepath", "-6", TRACEPATH_OPTIONS, null,
+        note = "This router's busybox has no traceroute6, so Traceroute6 runs iputils' tracepath -6. " +
+            "It has no option for the interface to leave by. With no terminal to write to, it holds " +
+            "its hops back and prints them in batches, often all at the end; a Stop loses the ones " +
+            "it hasn't printed.",
+    ),
     ;
 
-    /** The program as the page names it: `ping -6`, `ping6`. */
+    /** The program as the page names it: `ping -6`, `ping6`, `tracepath -6`. */
     val runsAs: String get() = listOfNotNull(binary, family).joinToString(" ")
 
     companion object {
         /**
          * What [tool] runs as on a router the probe read as [probe]: its busybox applet, or
-         * iputils' ping where that is the router's `ping`. Null for an IPv6 tool the router has
-         * nothing for.
+         * iputils' ping where that is the router's `ping`, or tracepath for a missing
+         * traceroute6. Null for an IPv6 tool the router has nothing for.
          */
         fun of(tool: DiagTool, probe: DiagProbe): DiagProgram? = when (tool) {
             DiagTool.PING -> if (probe.iputilsPing) IPUTILS_PING else PING
@@ -100,7 +112,12 @@ enum class DiagProgram(
                 probe.iputilsPing -> IPUTILS_PING6
                 else -> null
             }
-            DiagTool.TRACEROUTE6 -> TRACEROUTE6.takeIf { it.binary in probe.tools }
+            // Likewise busybox's traceroute6 wherever the router has it, and tracepath only without.
+            DiagTool.TRACEROUTE6 -> when {
+                TRACEROUTE6.binary in probe.tools -> TRACEROUTE6
+                TRACEPATH.binary in probe.tools -> TRACEPATH
+                else -> null
+            }
         }
     }
 }
@@ -110,6 +127,12 @@ private const val PING_OPTIONS = "-c ${Commands.DIAG_PING_COUNT}"
 
 /** One probe a hop, a short wait for each, a hop limit, and no reverse lookups. */
 private const val TRACE_OPTIONS = "-n -q 1 -w ${Commands.DIAG_TRACE_WAIT} -m ${Commands.DIAG_TRACE_HOPS}"
+
+/**
+ * The same hop limit and no reverse lookups. The wait isn't tracepath's to change: a second a
+ * probe, up to three a hop.
+ */
+private const val TRACEPATH_OPTIONS = "-n -m ${Commands.DIAG_TRACE_HOPS}"
 
 /**
  * A package the page offers when IPv6 routes out but an IPv6 chip has nothing to run: iputils'
@@ -124,6 +147,14 @@ enum class DiagOffer(val tool: DiagTool, val pkg: String, val program: DiagProgr
             "/usr/bin comes before busybox's /bin on the router's PATH, so from then on ping on this " +
             "router is iputils', in the terminal and in scripts too. On this page Ping runs ping -4 " +
             "and Ping6 ping -6. Busybox's own ping stays at /bin/ping.",
+    ),
+    TRACEROUTE6(
+        DiagTool.TRACEROUTE6, "iputils-tracepath", DiagProgram.TRACEPATH,
+        "Adds iputils' tracepath at /usr/bin/tracepath, and nothing else: ping, traceroute and the " +
+            "rest of busybox stay as they are. Traceroute6 then runs tracepath -6. It has no option " +
+            "for the interface to leave by, so those runs go where the routing table sends them. With " +
+            "no terminal to write to, it prints its hops in batches, often all at the end, and a Stop " +
+            "loses the ones it held back.",
     ),
 }
 

@@ -3177,6 +3177,20 @@ object Parsers {
         )
     }
 
+    /**
+     * A hop line of busybox traceroute (` 2  10.20.0.1  5.101 ms`, ` 3  *`) or of tracepath
+     * (` 2:  2001:db8:1::1  8.120ms`, ` 4?: …` when it can't tell which probe came back,
+     * ` 3:  no reply`). tracepath's ` 1?: [LOCALHOST]  pmtu 1500` is its own MTU, not a hop.
+     */
+    private val TRACE_HOP = Regex("""^\s*(\d+)(?:\??:)?\s+(?!\[LOCALHOST])\S""")
+
+    /**
+     * How many hops a traceroute or tracepath run has printed. tracepath prints a hop once per
+     * probe that came back, and again after a path MTU drop, so each number counts once.
+     */
+    fun traceHops(lines: List<String>): Int =
+        lines.mapNotNullTo(HashSet()) { TRACE_HOP.find(it)?.groupValues?.get(1)?.toIntOrNull() }.size
+
     /** The PID line [Commands.diagRun] prints before the tool starts. Digits only, or nothing. */
     fun diagPid(line: String): Int? {
         val prefix = "${Commands.SECTION} pid "
