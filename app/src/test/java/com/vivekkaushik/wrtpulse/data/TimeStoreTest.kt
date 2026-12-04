@@ -1546,6 +1546,31 @@ class TimeStoreTest {
     }
 
     /**
+     * An installed chrony that is not running keeps no time, and the card says so. It still
+     * blocks the offer: started again, or at boot, it would set the clock beside ntpd. Gone,
+     * the offer comes back.
+     */
+    @Test
+    fun `an installed chrony that is not running keeps no time, and still blocks the offer`() = runTest {
+        router.noNtpd()
+        router.chronyd = true
+        val s = loaded()
+        assertFalse(s.offersNtpd)
+        assertNull(s.syncCommand)
+        assertEquals(
+            "chronyd is installed but not running, so nothing keeps this router's clock. Start it from Services, " +
+                "where it keeps settings of its own; or remove it from Packages, and this card offers ntpd.",
+            s.syncBlocked,
+        )
+        // An ntpd running beside it is what sets the clock now, so that is the reason given.
+        router.extraNtpds = 1
+        assertEquals("Another ntpd is already running; a second would fight it over the clock.", loaded().syncBlocked)
+        router.extraNtpds = 0
+        router.chronyd = false
+        assertTrue(loaded().offersNtpd)
+    }
+
+    /**
      * ntpd installed on a stock image, before a reboot: its package took busybox's link away,
      * but sysntpd's ntpd runs on until something stops it. The card drives ISC's, says the
      * other sets the clock too, and starts nothing a third time.

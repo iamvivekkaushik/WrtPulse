@@ -642,10 +642,15 @@ class TimeStore(
             ?: "Another ntpd is already running; a second would fight it over the clock.".takeIf { n.foreign }
         val usable = n.servers.filter { DiagTarget.check(it) is TargetCheck.Ok }
         return when {
+            // What sets the clock now comes first; an installed daemon that is not running sets nothing.
             d == null -> null to (
-                n.others.firstOrNull { it in NtpState.OTHER_DAEMONS }
+                n.othersRunning.firstOrNull { it in NtpState.OTHER_DAEMONS }
                     ?.let { "$it keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only." }
                     ?: busy
+                    ?: n.others.firstOrNull { it in NtpState.OTHER_DAEMONS }?.let {
+                        "$it is installed but not running, so nothing keeps this router's clock. Start it from Services, " +
+                            "where it keeps settings of its own; or remove it from Packages, and this card offers ntpd."
+                    }
                     ?: "This router's busybox has no ntpd."
             )
             // A restart of the ntpd that runs starts no second one.

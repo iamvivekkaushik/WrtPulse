@@ -579,9 +579,11 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
         ) {
             val d = n.daemon
             val (dot, word) = when {
+                // In the order Sync now gives its reason: what sets the clock now, then what is only installed.
                 d == null -> n.othersRunning.firstOrNull()?.let { Wrt.Green to "$it keeps the clock" }
+                    ?: (Wrt.Amber to "another ntpd running").takeIf { n.foreign }
                     ?: n.others.firstOrNull()?.let { Wrt.DotOff to "$it installed, not running" }
-                    ?: if (n.foreign) Wrt.Amber to "another ntpd running" else Wrt.DotOff to "no NTP daemon on this router"
+                    ?: (Wrt.DotOff to "no NTP daemon on this router")
                 n.running -> Wrt.Green to "${d.service} running"
                 n.enabled -> Wrt.Amber to "${d.service} not running"
                 else -> Wrt.DotOff to "NTP off · ntpd stopped"

@@ -148,6 +148,8 @@ data class NtpState(
     /**
      * Nothing on the router keeps its time: no daemon the card drives, no other time daemon
      * installed, and nothing running that sets the clock. The card offers the feeds' ntpd.
+     * An installed daemon that is not running still counts: started again, or at boot, it
+     * would set the clock beside ntpd.
      */
     val missing: Boolean get() = daemon == null && others.isEmpty() && !foreign
 
