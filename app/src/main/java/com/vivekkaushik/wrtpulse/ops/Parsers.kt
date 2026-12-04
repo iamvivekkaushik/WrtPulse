@@ -1431,7 +1431,9 @@ object Parsers {
     fun installPlan(sections: Map<String, String>, pkg: String = "nlbwmon"): InstallPlan {
         val pm = sections["pm"].orEmpty().trim().ifEmpty { "opkg" }
         val plan = sections["plan"].orEmpty()
+        val kernel = kernelModuleProblem(plan, pkg, pm)
         val problem = when {
+            kernel != null -> kernel
             plan.contains("Unknown package", ignoreCase = true) ||
                 plan.contains("unable to select packages", ignoreCase = true) ||
                 (pm == "apk" && plan.contains("ERROR")) ->
@@ -1459,6 +1461,44 @@ object Parsers {
             problem = problem,
         )
     }
+
+    /**
+     * Why a plan failed, when the reason is a kernel module: null for any other failure, and for
+     * a plan that resolved. A module is built for one kernel, and a source-built or vendor image
+     * runs one the kmods feed it points at has no build for. Both managers word that as a missing
+     * dependency, which would otherwise read as the feed lacking [pkg] or the router being offline.
+     *
+     * apk-tools 3 lists what it couldn't select after "unable to select packages:": a module no
+     * repository has as `kmod-x (no such package):`, and one built for another kernel through the
+     * `kernel=<version>~<vermagic>-r<n>` dependency it breaks. opkg prints "Installing" before it
+     * looks at dependencies, then one collected error per dependency it can't satisfy: the module
+     * by name, or, for a module it did find, only the `kernel (= …)` that module wants.
+     *
+     * A module only counts if it isn't [pkg] itself: that one missing is the feed's problem.
+     */
+    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): String? {
+        val failed = plan.substringAfter("unable to select packages:", "")
+            .ifEmpty { plan.substringAfter("Cannot satisfy the following dependencies", "") }
+        val missing = PLAN_MISSING_KMOD.findAll(failed).map { it.groupValues[1] }.firstOrNull { it != pkg }
+        if (missing == null && !PLAN_KERNEL_DEP.containsMatchIn(failed)) return null
+        val module = missing
+            ?: PLAN_KMOD.findAll(failed).map { it.value.replace(PLAN_KMOD_VERSION, "") }.firstOrNull { it != pkg }
+        return if (module != null) {
+            "$pkg needs the kernel module $module, which the $pm feed has no build of for this router's kernel."
+        } else {
+            "$pkg needs a kernel module the $pm feed has no build of for this router's kernel."
+        }
+    }
+
+    /** apk's `  kmod-x (no such package):`, or opkg's ` * \tkmod-x`: a module the feed hasn't got. */
+    private val PLAN_MISSING_KMOD = Regex("""(?m)^\s*(?:\*\s+)?(kmod-[A-Za-z0-9._+-]+)(?: \(no such package\):)?\s*$""")
+
+    /** apk's `[kernel=6.12.112~…-r1]`, or opkg's `kernel (= 6.6.144~…-r1)`: a module built for another kernel. */
+    private val PLAN_KERNEL_DEP = Regex("""(?<![\w-])kernel(?:=| \()""")
+
+    /** A module named anywhere in the failure, apk's `-<version>-r<n>` after it where it prints one. */
+    private val PLAN_KMOD = Regex("""kmod-[A-Za-z0-9._+-]+""")
+    private val PLAN_KMOD_VERSION = Regex("""-\d[^-]*-r\d+$""")
 
     // apk says "(1/2) Purging nlbwmon (1.2-r3)"; opkg says "Removing package nlbwmon from root...".
     private val PLAN_REMOVE = Regex("(?:Purging|Removing|Deleting)\\s+(?:package\\s+)?([A-Za-z0-9._+-]+)")

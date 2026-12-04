@@ -219,6 +219,76 @@ class DiagnosticsTest {
         }
     }
 
+    private fun plan(pm: String, text: String, pkg: String = "iputils-ping") = Parsers.installPlan(
+        mapOf(
+            "pm" to pm, "plan" to text, "sizes" to "$pkg|71680 B",
+            "df" to "/dev/ubi0_3  86392  2532  79476  3% /overlay",
+        ),
+        pkg,
+    )
+
+    /**
+     * iputils-ping needs kmod-crypto-md5, and a module is built for one kernel. On a source-built
+     * or vendor image the kmods feed the router points at has no build for its kernel: the plan
+     * fails on the module, not on the feed or the connection.
+     */
+    @Test
+    fun `a plan that fails for want of a kernel module names the module, on apk and on opkg`() {
+        val missing = "iputils-ping needs the kernel module kmod-crypto-md5, which the %s feed has no build of " +
+            "for this router's kernel."
+        // apk-tools 3 (25.12), as its error printer words a dependency no repository has.
+        assertEquals(
+            missing.format("apk"),
+            plan(
+                "apk",
+                "ERROR: unable to select packages:\n  kmod-crypto-md5 (no such package):\n" +
+                    "    required by: iputils-ping-20250605-r1[kmod-crypto-md5]",
+            ).problem,
+        )
+        // A module that is there but built for another kernel. Not captured from a router: put
+        // together from what apk-tools' commit.c prints, the kernel=… dependency as 25.12's
+        // kernel.mk writes it.
+        assertEquals(
+            missing.format("apk"),
+            plan(
+                "apk",
+                "ERROR: unable to select packages:\n  kernel-6.12.112~0b4c9e1d2a3f5e6d7c8b9a0f1e2d3c4b-r1:\n" +
+                    "    breaks: kmod-crypto-md5-6.12.112-r1[kernel=6.12.112~f0a7348f9cb959e1bf4d0447669b031e-r1]",
+            ).problem,
+        )
+        // opkg (24.10) says it is installing before it looks at dependencies, so this plan used
+        // to read as fine and offer Install.
+        val opkgHead = "Installing iputils-ping (20240905-r1) to root...\n" +
+            "Downloading https://downloads.openwrt.org/releases/24.10.8/packages/aarch64_cortex-a53/base/" +
+            "iputils-ping_20240905-r1_aarch64_cortex-a53.ipk\n" +
+            "Collected errors:\n * satisfy_dependencies_for: Cannot satisfy the following dependencies for iputils-ping:\n"
+        val opkgTail = "\n * opkg_install_cmd: Cannot install package iputils-ping."
+        assertEquals(missing.format("opkg"), plan("opkg", opkgHead + " * \tkmod-crypto-md5" + opkgTail).problem)
+        // A module the feed has, for another kernel: opkg lists only the kernel it wants.
+        assertEquals(
+            "iputils-ping needs a kernel module the opkg feed has no build of for this router's kernel.",
+            plan("opkg", opkgHead + " * \tkernel (= 6.6.144~43cbcde0affaaf16309bb4ab09799e9a-r1)" + opkgTail).problem,
+        )
+    }
+
+    @Test
+    fun `other plan failures, and plans that pull a module in, are not put down to the kernel`() {
+        // The package itself missing: the feed's, whatever it is called.
+        listOf(
+            plan("apk", "ERROR: unable to select packages:\n  iputils-tracepath (no such package):\n    required by: world[iputils-tracepath]", "iputils-tracepath"),
+            plan("apk", "ERROR: unable to select packages:\n  kmod-wireguard (no such package):\n    required by: world[kmod-wireguard]", "kmod-wireguard"),
+            plan("apk", "ERROR: unable to select packages"),
+            plan("opkg", "Unknown package 'iputils-ping'.\nCollected errors:\n * opkg_install_cmd: Cannot install package iputils-ping."),
+        ).forEach { assertFalse(it.problem!!, it.problem!!.contains("kernel")) }
+        // A module that resolves is just part of the install.
+        assertNull(
+            plan(
+                "apk",
+                "(1/2) Installing kmod-crypto-md5 (6.12.112-r1)\n(2/2) Installing iputils-ping (20250605-r1)\nOK: 33.4 MiB in 193 packages",
+            ).problem,
+        )
+    }
+
     @Test
     fun `the builder refuses a target or interface the validator would`() {
         listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300), "0x7f000001").forEach { target ->

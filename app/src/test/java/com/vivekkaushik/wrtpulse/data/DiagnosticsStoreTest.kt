@@ -717,6 +717,43 @@ class DiagnosticsStoreTest {
         assertFalse(DiagTool.PING6 in s.tools)
     }
 
+    /**
+     * A source-built image's kmods feed has no build for its kernel. opkg says it is installing
+     * before it looks at dependencies, so this plan used to read as fine and offer Install.
+     */
+    @Test
+    fun `on opkg, an iputils-ping plan that fails on its kernel module says so instead of offering Install`() = runTest {
+        val s = store()
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput("ping traceroute nslookup traceroute6", iputils = false), "", 0)
+                Commands.installPlan("iputils-ping") -> ExecResult(
+                    listOf(
+                        "___wrt___ pm", "opkg",
+                        "___wrt___ plan",
+                        "Installing iputils-ping (20240905-r1) to root...",
+                        "Downloading https://downloads.openwrt.org/releases/24.10.8/packages/aarch64_cortex-a53/base/" +
+                            "iputils-ping_20240905-r1_aarch64_cortex-a53.ipk",
+                        "Collected errors:",
+                        " * satisfy_dependencies_for: Cannot satisfy the following dependencies for iputils-ping:",
+                        " * \tkmod-crypto-md5",
+                        " * opkg_install_cmd: Cannot install package iputils-ping.",
+                        "___wrt___ sizes", "iputils-ping|30720 B",
+                        "___wrt___ df", "/dev/ubi0_3  86392  2532  79476  3% /overlay",
+                    ).joinToString("\n"),
+                    "", 0,
+                )
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(
+            "iputils-ping needs the kernel module kmod-crypto-md5, which the opkg feed has no build of " +
+                "for this router's kernel.",
+            s.planInstall(DiagOffer.PING6).problem,
+        )
+    }
+
     @Test
     fun `a Stop on ping -6 looks for ping, the program its run started, whatever a later read says`() = runTest {
         val s = store()
