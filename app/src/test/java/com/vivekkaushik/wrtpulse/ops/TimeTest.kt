@@ -236,7 +236,10 @@ class TimeTest {
             """\bntpd -""",
             """>\s*/(?!dev/null)""",
         ).forEach { assertFalse("the read matches `$it`", Regex(it).containsMatchIn(read)) }
-        listOf("zone", "system", "ntp", "tz", "localtime", "ntpinit", "ntpd", "ntppids", "firewall", "fwlive", "fwstamp").forEach {
+        listOf(
+            "zone", "system", "ntp", "tz", "localtime", "ntpinit", "ntplink", "ntpbin", "ntpd", "iscntpd", "ntpconf", "ntppids", "timed",
+            "firewall", "fwlive", "fwstamp",
+        ).forEach {
             assertTrue(it, read.contains("echo ${Commands.SECTION} $it;"))
         }
         // nft is listed only when there is a pause to look for.
@@ -278,16 +281,29 @@ class TimeTest {
                 "set system.@system[0].timezone='IST-5:30'\n" +
                 "WRTPULSE_EOF\n" +
                 "uci commit system && /etc/init.d/system reload",
-            Commands.timeApply(ops, zone = kolkata, ntp = false, enableAtBoot = false),
+            Commands.timeApply(ops, zone = kolkata, ntp = null, enableAtBoot = false),
         )
-        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = true, enableAtBoot = false)
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.BUSYBOX, enableAtBoot = false)
             .endsWith("\nuci commit system && /etc/init.d/sysntpd reload"))
+        // ISC ntpd keeps the servers it started with through a reload: a change restarts it.
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.ISC, enableAtBoot = false)
+            .endsWith("\nuci commit system && /etc/init.d/ntpd restart"))
+        // busybox's sysntpd left beside it is stopped and taken out of boot first; never with busybox's own ntpd.
+        assertEquals(listOf("/etc/init.d/sysntpd stop", "/etc/init.d/sysntpd disable"), Commands.SYSNTPD_OFF)
+        assertTrue(
+            Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = null, ntp = NtpDaemon.ISC, enableAtBoot = true, stopSysntpd = true)
+                .endsWith("\nuci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd enable; /etc/init.d/ntpd restart; }")
+        )
+        assertTrue(
+            Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.BUSYBOX, enableAtBoot = false, stopSysntpd = true)
+                .endsWith("\nuci commit system && /etc/init.d/sysntpd reload")
+        )
         // A zone change with rules on time: the firewall follows only a zone that took. Then the
         // pauses' new ends are committed and the firewall reloaded after the zone, so nft reads
         // the new /tmp/TZ as it loads; otherwise the batch's firewall lines are reverted.
         val firewall = Commands.timeApply(
             listOf("set system.@system[0].timezone='IST-5:30'", "set firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date='2026-12-02T22:00:00'"),
-            zone = kolkata, ntp = false, enableAtBoot = false, firewall = true,
+            zone = kolkata, ntp = null, enableAtBoot = false, firewall = true,
         )
         assertEquals(
             "uci commit system && { /etc/init.d/system reload; " +
@@ -299,15 +315,22 @@ class TimeTest {
         // Rules on time but nothing written into firewall: reloaded once the zone took, nothing to commit.
         assertEquals(
             "uci commit system && { /etc/init.d/system reload; if ${Commands.zoneLive(kolkata)}; then /etc/init.d/firewall reload; fi; }",
-            Commands.timeApply(listOf("set system.@system[0].timezone='IST-5:30'"), zone = kolkata, ntp = false, enableAtBoot = false, firewall = true)
+            Commands.timeApply(listOf("set system.@system[0].timezone='IST-5:30'"), zone = kolkata, ntp = null, enableAtBoot = false, firewall = true)
                 .lines().last(),
         )
         // No zone change, no firewall reload, whatever the rules.
-        assertFalse(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = true, enableAtBoot = false, firewall = true)
+        assertFalse(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.BUSYBOX, enableAtBoot = false, firewall = true)
             .contains("firewall"))
         // Past the zone's own test, only the commit gates the reloads: each runs whatever the one before exited with.
-        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = kolkata, ntp = true, enableAtBoot = true)
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = kolkata, ntp = NtpDaemon.BUSYBOX, enableAtBoot = true)
             .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/sysntpd enable; /etc/init.d/sysntpd reload; }"))
+        assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = kolkata, ntp = NtpDaemon.ISC, enableAtBoot = true)
+            .endsWith("\nuci commit system && { /etc/init.d/system reload; /etc/init.d/ntpd enable; /etc/init.d/ntpd restart; }"))
+        // NTP changed with no daemon to read it: the settings wait in uci, and no init script is named.
+        assertEquals(
+            "uci batch <<'WRTPULSE_EOF'\nset system.ntp.enabled='1'\nWRTPULSE_EOF\nuci commit system && true",
+            Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = null, ntp = null, enableAtBoot = false),
+        )
     }
 
     /** The zone's test reads what the init script leaves, and no value can leave its quotes. */
@@ -335,12 +358,17 @@ class TimeTest {
 
     /** Sync now: a restart of the one ntpd there is, or a one-shot when there is none. */
     @Test
-    fun `sync now restarts sysntpd, or runs one ntpd with quoted peers`() {
-        assertEquals("/etc/init.d/sysntpd restart", Commands.NTP_RESTART)
+    fun `sync now restarts the daemon's ntpd, or runs one busybox ntpd with quoted peers`() {
+        assertEquals("/etc/init.d/sysntpd restart", Commands.ntpRestart(NtpDaemon.BUSYBOX))
+        assertEquals("/etc/init.d/ntpd restart", Commands.ntpRestart(NtpDaemon.ISC))
+        // busybox's ntpd by the path sysntpd runs it from: these are busybox's flags, and to ISC
+        // ntpd (/sbin/ntpd, which deletes this link as it installs) `-p` is a pid file.
         assertEquals(
-            "ntpd -n -q -p '0.openwrt.pool.ntp.org' -p '192.168.1.5' -p '2001:db8::1'",
+            "/usr/sbin/ntpd -n -q -p '0.openwrt.pool.ntp.org' -p '192.168.1.5' -p '2001:db8::1'",
             Commands.ntpOnce(listOf("0.openwrt.pool.ntp.org", "192.168.1.5", "2001:db8::1")),
         )
+        assertEquals("/usr/sbin/ntpd", NtpDaemon.BUSYBOX.binary)
+        assertEquals("/sbin/ntpd", NtpDaemon.ISC.binary)
         listOf("-q", "a b", "x;reboot", "\$(id)", "pool.ntp.org'").forEach { bad ->
             assertTrue(bad, runCatching { Commands.ntpOnce(listOf("pool.ntp.org", bad)) }.isFailure)
         }
@@ -427,12 +455,15 @@ class TimeTest {
             mapOf(
                 "ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='1'\nsystem.ntp.enable_server='0'\n" +
                     "system.ntp.server='0.openwrt.pool.ntp.org' '1.openwrt.pool.ntp.org'",
-                "ntpinit" to "present\nenabled",
+                "ntpinit" to "sysntpd\nsysntpd enabled",
+                "ntplink" to "../../bin/busybox",
                 "ntpd" to running,
                 "ntppids" to "2051",
             )
         )
         assertTrue(n.available && n.bootEnabled && n.section && n.enabled && n.running)
+        assertEquals(NtpDaemon.BUSYBOX, n.daemon)
+        assertFalse(n.missing)
         assertEquals(listOf("0.openwrt.pool.ntp.org", "1.openwrt.pool.ntp.org"), n.servers)
         // The peers it was started with, the one DHCP handed over included.
         assertEquals(listOf("0.openwrt.pool.ntp.org", "1.openwrt.pool.ntp.org", "192.168.1.5"), n.runningPeers)
@@ -441,7 +472,9 @@ class TimeTest {
 
     @Test
     fun `NTP off, missing, or beside a second ntpd`() {
-        val off = Parsers.ntpState(mapOf("ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='0'", "ntpinit" to "present\nenabled", "ntpd" to "{}"))
+        val off = Parsers.ntpState(
+            mapOf("ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='0'", "ntpinit" to "sysntpd\nsysntpd enabled", "ntplink" to "../../bin/busybox", "ntpd" to "{}")
+        )
         assertFalse(off.enabled || off.running || off.foreign)
         // Unset is on: sysntpd's validation defaults enabled to 1.
         assertTrue(Parsers.ntpState(mapOf("ntp" to "system.ntp=timeserver")).enabled)
@@ -451,9 +484,109 @@ class TimeTest {
         assertFalse(Parsers.ntpState(mapOf("ntpinit" to "")).available)
         // An ntpd procd does not hold for sysntpd.
         assertTrue(Parsers.ntpState(mapOf("ntpd" to "{}", "ntppids" to "3001")).foreign)
-        assertTrue(Parsers.ntpState(mapOf("ntpd" to running, "ntppids" to "2051 3001")).foreign)
+        assertTrue(Parsers.ntpState(mapOf("ntpinit" to "sysntpd", "ntplink" to "../../bin/busybox", "ntpd" to running, "ntppids" to "2051 3001")).foreign)
         // A garbled answer is nothing running, not a crash.
         assertFalse(Parsers.ntpState(mapOf("ntpd" to "Command failed: Not found")).running)
+    }
+
+    /** Which daemon the card drives, as the init scripts, busybox's link and ISC's binary have it. */
+    @Test
+    fun `the card drives busybox's ntpd while its link is there, ISC's ntpd once installed, or nothing`() {
+        fun daemon(vararg s: Pair<String, String>) = Parsers.ntpState(mapOf(*s)).daemon
+        val link = "ntplink" to "../../bin/busybox"
+        // A stock image: sysntpd, and /usr/sbin/ntpd a link to busybox, relative or not.
+        assertEquals(NtpDaemon.BUSYBOX, daemon("ntpinit" to "sysntpd", link))
+        assertEquals(NtpDaemon.BUSYBOX, daemon("ntpinit" to "sysntpd", "ntplink" to "/bin/busybox"))
+        // sysntpd with nothing at /usr/sbin/ntpd, or something not busybox's there: nothing to drive.
+        assertNull(daemon("ntpinit" to "sysntpd"))
+        assertNull(daemon("ntpinit" to "sysntpd", "ntplink" to "/opt/bin/ntpd"))
+        // ISC ntpd on a stock image: both scripts, the link gone, /sbin/ntpd there.
+        assertEquals(NtpDaemon.ISC, daemon("ntpinit" to "sysntpd\nsysntpd enabled\nntpd\nntpd enabled", "ntpbin" to "/sbin/ntpd"))
+        // Its script without its binary is a package half gone: not ISC's.
+        assertEquals(NtpDaemon.BUSYBOX, daemon("ntpinit" to "sysntpd\nntpd", link))
+        // "ntpd" is a line of its own, never part of "sysntpd".
+        assertNull(daemon("ntpinit" to "sysntpd enabled", "ntpbin" to "/sbin/ntpd"))
+        assertEquals(NtpDaemon.ISC.service, "ntpd")
+    }
+
+    /** ntpd is offered only when nothing at all keeps the router's time. */
+    @Test
+    fun `nothing keeps time only with no daemon, no other installed, and no ntpd running`() {
+        assertTrue(Parsers.ntpState(emptyMap()).missing)
+        assertTrue(Parsers.ntpState(mapOf("ntpinit" to "", "ntpd" to "{}", "iscntpd" to "{}", "ntppids" to "", "timed" to "")).missing)
+        // chrony (or chrony-nts) installed, running or not: settings of its own, nothing offered.
+        val chrony = Parsers.ntpState(mapOf("ntpinit" to "chronyd\nchronyd enabled"))
+        assertEquals(listOf("chronyd"), chrony.others)
+        assertEquals(emptyList<String>(), chrony.othersRunning)
+        assertFalse(chrony.missing)
+        // htpdate running, whatever its script says.
+        val htpdate = Parsers.ntpState(mapOf("timed" to "htpdate"))
+        assertEquals(listOf("htpdate"), htpdate.othersRunning)
+        assertFalse(htpdate.missing)
+        // Only the daemons the read asks about count.
+        assertTrue(Parsers.ntpState(mapOf("timed" to "rdate")).missing)
+        // An ntpd no script accounts for.
+        assertFalse(Parsers.ntpState(mapOf("ntppids" to "3001")).missing)
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd", "ntplink" to "../../bin/busybox")).missing)
+    }
+
+    private val isc = """
+        {"ntpd":{"instances":{
+        "instance1":{"running":true,"pid":2061,"command":["/sbin/ntpd","-g","-u","ntp:ntp","-p","/var/run/ntpd.pid","-n","-c","/var/etc/ntpd.conf"]},
+        "instance2":{"running":true,"pid":2062,"command":["/usr/sbin/ntpd.hotplug-helper"]}}}}
+    """.trimIndent()
+
+    private val iscConf = "server 0.openwrt.pool.ntp.org iburst\nserver 192.168.1.5 iburst\n"
+
+    /** ISC ntpd's servers come from the file its init script wrote, never from its command line. */
+    @Test
+    fun `ISC ntpd is read from its own procd instance and the servers written out for it`() {
+        val scripts = "ntpinit" to "sysntpd\nsysntpd enabled\nntpd\nntpd enabled"
+        val bin = "ntpbin" to "/sbin/ntpd"
+        val uci = "ntp" to "system.ntp=timeserver\nsystem.ntp.enabled='1'\nsystem.ntp.server='0.openwrt.pool.ntp.org' '192.168.1.5'"
+        val n = Parsers.ntpState(mapOf(scripts, bin, uci, "ntpd" to "{}", "iscntpd" to isc, "ntpconf" to iscConf, "ntppids" to "2061", "timed" to ""))
+        assertEquals(NtpDaemon.ISC, n.daemon)
+        assertTrue(n.bootEnabled && n.enabled && n.running)
+        // sysntpd is still in boot beside it, to start busybox's ntpd once a busybox upgrade puts its link back.
+        assertTrue(n.sysntpdInBoot && n.sysntpdLeft)
+        // Out of boot and stopped, nothing of it is left; and under busybox's own ntpd it is the daemon, not left.
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nntpd\nntpd enabled", bin, "iscntpd" to isc)).sysntpdLeft)
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nsysntpd enabled", "ntplink" to "../../bin/busybox")).sysntpdLeft)
+        // `-p /var/run/ntpd.pid` is its pid file, not a peer.
+        assertEquals(listOf("0.openwrt.pool.ntp.org", "192.168.1.5"), n.runningPeers)
+        assertFalse(n.foreign)
+        assertEquals(emptyList<String>(), n.others)
+        // Its boot entry is its own: sysntpd's says nothing about it.
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nsysntpd enabled\nntpd", bin)).bootEnabled)
+        // The hotplug helper alone is no ntpd, and a file left by a stopped one names no peer.
+        val helper = """{"ntpd":{"instances":{"instance2":{"running":true,"pid":2062,"command":["/usr/sbin/ntpd.hotplug-helper"]}}}}"""
+        val down = Parsers.ntpState(mapOf(scripts, bin, uci, "iscntpd" to helper, "ntpconf" to iscConf))
+        assertFalse(down.running)
+        assertEquals(emptyList<String>(), down.runningPeers)
+        // Installed on a stock image, before a reboot: busybox's ntpd still runs under sysntpd.
+        val both = Parsers.ntpState(mapOf(scripts, bin, uci, "ntpd" to running, "iscntpd" to isc, "ntpconf" to iscConf, "ntppids" to "2051 2061"))
+        assertEquals(NtpDaemon.ISC, both.daemon)
+        assertEquals(listOf("sysntpd"), both.othersRunning)
+        assertTrue(both.sysntpdLeft)
+        // Running but out of boot is left all the same: its ntpd sets the clock now.
+        assertTrue(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nntpd\nntpd enabled", bin, "ntpd" to running, "iscntpd" to isc)).sysntpdLeft)
+        assertEquals(listOf("sysntpd"), both.others)
+        assertTrue(both.foreign)
+    }
+
+    /** The offer goes through the install-consent plan and the Packages screen's own install. */
+    @Test
+    fun `ntpd is planned and installed the way every package is, and applied the way its script needs`() {
+        assertEquals("ntpd", Commands.NTPD_PACKAGE)
+        assertEquals(Commands.installPlan("ntpd"), Commands.NTPD_PLAN)
+        assertEquals(Commands.installPackage("ntpd"), Commands.NTPD_INSTALL)
+        listOf("apk add 'ntpd'", "opkg install 'ntpd'", "/etc/init.d/ntpd enable", "/etc/init.d/ntpd start").forEach {
+            assertTrue(it, Commands.NTPD_INSTALL.contains(it))
+        }
+        assertEquals("/etc/init.d/sysntpd reload", Commands.ntpApply(NtpDaemon.BUSYBOX))
+        assertEquals("/etc/init.d/ntpd restart", Commands.ntpApply(NtpDaemon.ISC))
+        assertEquals("/etc/init.d/sysntpd enable", Commands.ntpEnable(NtpDaemon.BUSYBOX))
+        assertEquals("/etc/init.d/ntpd enable", Commands.ntpEnable(NtpDaemon.ISC))
     }
 
     /**
