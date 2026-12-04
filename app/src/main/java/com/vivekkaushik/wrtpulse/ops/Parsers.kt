@@ -2421,6 +2421,7 @@ object Parsers {
         val error = when {
             text.contains("bad address", true) || text.contains("unknown host", true) ->
                 "cannot resolve"
+            PING_LOOKUP_FAILED.containsMatchIn(text) -> "cannot resolve"
             text.contains("Network unreachable", true) || text.contains("Network is unreachable", true) ->
                 "no route"
             loss == null -> text.trim().lines().lastOrNull()?.take(60) ?: "no reply"
@@ -2428,6 +2429,14 @@ object Parsers {
         }
         return PingResult(label, target, loss ?: 100, avg, error)
     }
+
+    /**
+     * iputils' ping on a lookup that failed: `ping: <name>: ` and musl's words for it. No such
+     * name; no answer from the resolver (or SERVFAIL); any other refusal; no address in the answer.
+     */
+    private val PING_LOOKUP_FAILED = Regex(
+        """(?m)^ping: \S+: (?:Name does not resolve|Try again|Non-recoverable error|Name has no usable address)\s*$""",
+    )
 
     /**
      * One uci option's value split into list items.

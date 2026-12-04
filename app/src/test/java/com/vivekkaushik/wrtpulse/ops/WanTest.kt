@@ -286,6 +286,17 @@ class PingParseTest {
         )
     }
 
+    /**
+     * iputils' ping, where it is the router's `ping`, says a failed lookup in musl's words:
+     * no such name, no answer from the resolver, an answer refusing, or no address in it.
+     */
+    @Test
+    fun `iputils' lookup failures are named as such too`() {
+        listOf("Name does not resolve", "Try again", "Non-recoverable error", "Name has no usable address").forEach {
+            assertEquals(it, "cannot resolve", Parsers.pingResult("ping: openwrt.org: $it", "dns name", "openwrt.org").error)
+        }
+    }
+
     @Test
     fun `no output at all is not a pass`() {
         val result = Parsers.pingResult("", "gateway", "—")
