@@ -1315,10 +1315,17 @@ object Commands {
     fun cleanComment(raw: String): String =
         raw.filter { it.isLetterOrDigit() || it in "._@- " }.trim().take(120).trim()
 
-    /** Everything the SSH keys screen needs, in one round trip. */
+    /**
+     * Everything the SSH keys screen needs, in one round trip. The bare `echo` ends the file's
+     * last line when it has no newline (a file edited by hand, say). Without it the next marker
+     * joins that line: the section after it never starts, and the key on the line reads as gone,
+     * or with the marker in its label. When the file does end in one, [Parsers.sections] trims
+     * the blank line this leaves.
+     */
     val SSH_KEYS: String = listOf(
         "echo $SECTION keys",
         "cat $AUTHORIZED_KEYS 2>/dev/null",
+        "echo",
         "echo $SECTION perms",
         "ls -l $AUTHORIZED_KEYS 2>/dev/null",
         "echo $SECTION dropbear",

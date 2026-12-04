@@ -249,6 +249,34 @@ class KeyImportStoreTest {
         }
     }
 
+    /**
+     * The key brought is such a file's last line, labeled or not. Read in a real sh and in
+     * busybox's, it is on the router: nothing is written, and the switch goes ahead. Were the
+     * line to run into the next section's marker, the key would read as missing; the add would
+     * find it there and write nothing, and the re-read would miss it again, every time.
+     */
+    @Test
+    fun `a key on a last line with no newline is found there, and nothing is written`() = runBlocking {
+        val bare = "${laptop.keyTypeString} ${blob(laptop)}"
+        for (busybox in listOf(false, true)) {
+            for ((last, label) in listOf(bare to "", line(laptop, "laptop@home") to "laptop@home")) {
+                val router = FakeKeyRouter(line(app, "wrtpulse"), last)
+                router.shell = KeysShell(tmp.newFolder(), busybox)
+                router.finalNewline = false
+                val r = rig(router)
+                r.bring(laptop)
+                val shown = r.store.plan
+
+                val out = r.store.use()
+                val where = "busybox=$busybox, label [$label]"
+                assertTrue("$where: $out", out is ImportOutcome.Switched && !out.added)
+                assertEquals(where, label, shown?.onRouter?.comment)
+                assertTrue("$where, nothing written: ${router.writes}", router.writes.isEmpty())
+                assertEquals(where, listOf(line(app, "wrtpulse"), last), router.file)
+            }
+        }
+    }
+
     @Test
     fun `an add that doesn't land stops before the proof`() = runBlocking {
         val router = FakeKeyRouter(line(app, "wrtpulse"))
