@@ -106,7 +106,9 @@ fun DiagnosticsScreen(
             }
             return@Column
         }
-        LaunchedEffect(store) { if (!store.loaded) store.load() }
+        // On every visit, not once a session: a package put in or taken out elsewhere (System ›
+        // Packages, a terminal) changes what the chips run and what the page offers.
+        LaunchedEffect(store) { store.load() }
         // Back, the bottom bar and a router switch all take this screen away; each of them ends
         // a run that is still going, on the router.
         DisposableEffect(store) { onDispose { store.stop() } }

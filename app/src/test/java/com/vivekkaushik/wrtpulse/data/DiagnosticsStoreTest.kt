@@ -884,6 +884,63 @@ class DiagnosticsStoreTest {
         assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'pppoe-wan' '2606:4700:4700::1111'", s.preview)
     }
 
+    /**
+     * Put in from System › Packages or a terminal since the page last read the router: apk's
+     * simulate then has nothing to do and says only OK, and opkg says it is up to date. Either
+     * is a plan with a problem, so the page reads the router again and goes by what it finds.
+     */
+    @Test
+    fun `a plan that finds the package already there reads the router again, and says what runs now`() = runTest {
+        val s = store()
+        var iputils = false
+        var tools = "ping traceroute nslookup"
+        fun plan(pm: String, text: String) = listOf(
+            "___wrt___ pm", pm, "___wrt___ plan", text, "___wrt___ sizes",
+            "___wrt___ df", "/dev/ubi0_3  86392  2532  79476  3% /overlay",
+        ).joinToString("\n")
+        var pingPlan = plan(
+            "apk",
+            "ERROR: unable to select packages:\n  iputils-ping (no such package):\n    required by: world[iputils-ping]",
+        )
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput(tools, iputils), "", 0)
+                Commands.installPlan("iputils-ping") -> ExecResult(pingPlan, "", 0)
+                Commands.installPlan("iputils-tracepath") -> ExecResult(
+                    plan("opkg", "Package iputils-tracepath (20240905-r1) installed in root is up to date."), "", 0,
+                )
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(listOf(DiagOffer.PING6, DiagOffer.TRACEROUTE6), s.offers)
+
+        // Not in the feed: the read after the plan finds nothing new, and the plan's problem stands.
+        router.execs.clear()
+        assertEquals(
+            Parsers.installPlan(Parsers.sections(pingPlan), "iputils-ping").problem,
+            s.planInstall(DiagOffer.PING6).problem,
+        )
+        assertEquals(listOf(Commands.installPlan("iputils-ping"), Commands.DIAG_PROBE), router.execs)
+        assertEquals(listOf(DiagOffer.PING6, DiagOffer.TRACEROUTE6), s.offers)
+
+        // iputils-ping went in from a terminal meanwhile.
+        iputils = true
+        pingPlan = plan("apk", "OK: 33.4 MiB in 193 packages")
+        assertEquals("Nothing to install: Ping6 already runs ping -6 on this router.", s.planInstall(DiagOffer.PING6).problem)
+        assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
+        assertTrue(DiagTool.PING6 in s.tools)
+
+        // iputils-tracepath from System › Packages.
+        tools += " tracepath"
+        assertEquals(
+            "Nothing to install: Traceroute6 already runs tracepath -6 on this router.",
+            s.planInstall(DiagOffer.TRACEROUTE6).problem,
+        )
+        assertTrue(s.offers.isEmpty())
+        assertTrue(DiagTool.TRACEROUTE6 in s.tools)
+    }
+
     @Test
     fun `a tracepath run counts its hops from its own lines, which can all come at the end`() = runTest {
         val s = store()

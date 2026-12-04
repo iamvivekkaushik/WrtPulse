@@ -212,14 +212,24 @@ class DiagnosticsStore(
     /**
      * What installing [offer]'s package would take, for the consent dialog: the same plan the
      * other offers and System › Packages use, a simulated install and the free space.
+     *
+     * A package put in elsewhere since the page read the router (System › Packages, a terminal)
+     * gives a plan with nothing to do: apk's simulate says only OK, opkg that it is up to date.
+     * Both are a plan with a problem, so after one the router is read again: if the tool has
+     * something to run now, the offer goes and the dialog says so instead.
      */
-    suspend fun planInstall(offer: DiagOffer): InstallPlan = try {
-        val out = session.exec(Commands.installPlan(offer.pkg), timeoutMs = PLAN_TIMEOUT_MS)
-        Parsers.installPlan(Parsers.sections(out.stdout), offer.pkg)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+    suspend fun planInstall(offer: DiagOffer): InstallPlan {
+        val plan = try {
+            val out = session.exec(Commands.installPlan(offer.pkg), timeoutMs = PLAN_TIMEOUT_MS)
+            Parsers.installPlan(Parsers.sections(out.stdout), offer.pkg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        }
+        if (plan.problem == null) return plan
+        val now = probe()?.let { DiagProgram.of(offer.tool, it) } ?: return plan
+        return plan.copy(problem = "Nothing to install: ${offer.tool.label} already runs ${now.runsAs} on this router.")
     }
 
     /**
