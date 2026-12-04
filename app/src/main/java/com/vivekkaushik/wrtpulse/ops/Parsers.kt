@@ -1,6 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /** `ubus call system board`. */
 data class BoardInfo(
@@ -3612,6 +3614,145 @@ object Parsers {
         val int = f[3].takeIf { UPNP_PORT.matches(it) }?.toInt()?.takeIf { it <= 65535 } ?: return null
         val expires = f[4].takeIf { UPNP_EPOCH.matches(it) }?.toLong() ?: return null
         return UpnpLease(proto, ext, addr, int, expires, f[5].trim())
+    }
+
+    // -----------------------------------------------------------------------
+    // DNS ad-blocking (Network › DNS ad-blocking)
+    // -----------------------------------------------------------------------
+
+    private val ROUTER_DATE_TIME = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$""")
+
+    /** [Commands.ADBLOCK_STATE] → what the page and the hub card show. */
+    fun adblockState(output: String): AdblockState {
+        val s = sections(output)
+        val installed = s["adblock"].orEmpty().trim() == "present"
+        val uci = uciShow(s["uci"].orEmpty())
+        val runtime = if (installed) adblockRuntime(s["status"].orEmpty()) ?: AdblockRuntime(AdblockStatus.NONE) else null
+        // Each allowlist file on the router, with the names listed after its file= line.
+        val lists = linkedMapOf<String, MutableList<String>>()
+        var file: String? = null
+        s["allow"].orEmpty().lines().forEach { line ->
+            when {
+                line.startsWith("file=") -> file = line.removePrefix("file=").trim()
+                    .takeIf { it == Adblock.ALLOWLIST || it == Adblock.WHITELIST }
+                    ?.also { lists.getOrPut(it) { mutableListOf() } }
+                line.startsWith("name=") -> file?.let { lists[it]?.add(line.removePrefix("name=")) }
+            }
+        }
+        // The one adblock's version reads; with no version to go by, the one on the router.
+        val allowlistFile = Adblock.allowlistOf(runtime?.version) ?: lists.keys.firstOrNull()
+        val lettersOnly = Adblock.lettersOnlyTld(runtime?.version, allowlistFile)
+        return AdblockState(
+            now = s["now"].orEmpty().trim().takeIf { ROUTER_DATE_TIME.matches(it) },
+            installed = installed,
+            bootEnabled = s["boot"].orEmpty().trim() == "enabled",
+            uciEnabled = uci["adblock.global.adb_enabled"],
+            uciReport = uci["adblock.global.adb_report"],
+            tcpdump = s["tcpdump"].orEmpty().isNotBlank(),
+            runtime = runtime,
+            allowlistFile = allowlistFile,
+            // As adblock reads the file: trimmed, lower case, and only what it keeps.
+            allowlist = allowlistFile?.let { lists[it] }.orEmpty()
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { Adblock.keeps(it, lettersOnly) }
+                .distinct(),
+            others = s["others"].orEmpty().lines().map { it.trim() }
+                .filter { it == Adblock.LEAN || it == Adblock.FAST || it == Adblock.AGH }
+                .toSet(),
+            agh = aghInfo(s["agh"].orEmpty()),
+        )
+    }
+
+    private val ADBLOCK_STATUS_LINE = Regex("""^\s*\+\s+([A-Za-z0-9_]+)\s+:\s?(.*)$""")
+    private val ADBLOCK_RUN_TIME = Regex("""(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)""")
+
+    /**
+     * `/etc/init.d/adblock status`, as every release since 4.2 prints it: "::: adblock runtime
+     * information", then `  + key : value` per key, `-` for an empty value. The keys moved a
+     * little: the version is `backend_ver` in 4.5 and `adblock_version` before, and 4.5 puts
+     * spaces in `blocked_domains` ("76 412"). Null when it printed nothing at all.
+     */
+    fun adblockRuntime(text: String): AdblockRuntime? {
+        val lines = text.lines().map { it.trimEnd() }.filter { it.isNotBlank() }
+        if (lines.isEmpty()) return null
+        val values = linkedMapOf<String, String>()
+        lines.forEach { line ->
+            ADBLOCK_STATUS_LINE.find(line)?.let { m -> values[m.groupValues[1]] = m.groupValues[2].trim() }
+        }
+        if (values.isEmpty()) {
+            return if (lines.any { "no adblock runtime information" in it }) AdblockRuntime(AdblockStatus.NONE) else null
+        }
+        fun v(key: String) = values[key]?.takeIf { it.isNotEmpty() && it != "-" }
+        val word = v("adblock_status")
+        return AdblockRuntime(
+            status = AdblockStatus.of(word),
+            statusWord = word,
+            version = v("backend_ver") ?: v("adblock_version"),
+            domains = v("blocked_domains")?.filter { it.isDigit() }?.takeIf { it.isNotEmpty() && it.length <= 12 }?.toLong(),
+            // "dnsmasq (2.90-r4), /tmp/dnsmasq.cfg01411c.d, 1.23 MB"
+            dns = v("dns_backend")?.substringBefore(' ')?.substringBefore(',')?.takeIf { it.isNotEmpty() && it != "-" },
+            // "trigger: -, report: br-lan"
+            reportIface = v("run_ifaces")?.split(',')?.map { it.trim() }?.firstOrNull { it.startsWith("report:") }
+                ?.removePrefix("report:")?.trim()?.takeIf { it.isNotEmpty() && it != "-" },
+            // 4.5 writes "date / time: 2026-12-03 21:40:00"; 4.2 to 4.4 an ISO time.
+            lastRun = v("last_run")?.let { ADBLOCK_RUN_TIME.find(it) }?.let { m ->
+                m.groupValues[1] + " " + m.groupValues[2].let { if (it.length == 5) "$it:00" else it }
+            },
+        )
+    }
+
+    /**
+     * [Commands.ADBLOCK_REPORT] → the report's window, counts and top blocked names. adblock 4.4
+     * and 4.5 print the report inside an array, with its map's data as a second element when
+     * the map is on; 4.2 prints the report object bare. Nothing at all when no report has been
+     * built. The report's request list and its client list aren't kept.
+     */
+    fun adblockReport(text: String): AdblockReport? {
+        val t = text.trim()
+        val o = when {
+            t.startsWith("[") -> runCatching { JSONArray(t).optJSONObject(0) }.getOrNull()
+            t.startsWith("{") -> runCatching { JSONObject(t) }.getOrNull()
+            else -> null
+        } ?: return null
+        fun str(key: String) = o.optString(key).trim()
+        fun count(raw: String): Long? = raw.trim().takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isDigit) }?.toLong()
+        val total = count(str("total")) ?: return null
+        val top = o.optJSONArray("top_blocked")
+        val names = buildList {
+            if (top != null) for (i in 0 until top.length()) {
+                val e = top.optJSONObject(i) ?: continue
+                val name = e.optString("address").trim().lowercase(Locale.ROOT).trimEnd('.')
+                val n = count(e.optString("count")) ?: continue
+                if (name.isNotEmpty() && name.length <= 253 && name.none { it.isISOControl() || it.isWhitespace() }) {
+                    add(BlockedName(name, n))
+                }
+            }
+        }
+        return AdblockReport(
+            startDate = str("start_date"),
+            startTime = str("start_time"),
+            endDate = str("end_date"),
+            endTime = str("end_time"),
+            total = total,
+            blocked = (count(str("blocked")) ?: 0L).coerceAtMost(total),
+            topBlocked = names,
+        )
+    }
+
+    /**
+     * The `agh` section of [Commands.ADBLOCK_STATE]: `bin=`, `pid=` and `http=` lines. The
+     * address is the only thing of AdGuard Home's config the read prints.
+     */
+    fun aghInfo(text: String): AghInfo {
+        val kv = text.lines().mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }.toMap()
+        return AghInfo(
+            binary = kv["bin"]?.takeIf { it.startsWith("/") },
+            running = (kv["pid"]?.toIntOrNull() ?: 0) > 0,
+            address = kv["http"]?.takeIf { it.isNotEmpty() && it.length <= 64 },
+        )
     }
 }
 

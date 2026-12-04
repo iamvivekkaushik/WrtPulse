@@ -1585,6 +1585,8 @@ fun NetworkHomeScreen(
     meshNodeCount: Int = 0,
     onOpenWireGuard: () -> Unit = {},
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
+    onOpenAdblock: () -> Unit = {},
+    adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
 ) {
     // The LAN card's chips are read state, so the tab's landing page is what pays for the
     // round trip — by the time the LAN screen opens, its data is already there.
@@ -1595,6 +1597,8 @@ fun NetworkHomeScreen(
     // The WireGuard card's line is read once each time this page shows, not on a timer: its
     // own page keeps it live while it is open.
     androidx.compose.runtime.LaunchedEffect(wireguard) { wireguard?.load() }
+    // The same for the ad-blocking card: adblock's status, which is cheap. Its report isn't read here.
+    androidx.compose.runtime.LaunchedEffect(adblock) { adblock?.load() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         com.vivekkaushik.wrtpulse.ui.ConnectionTopBar(
             routerName = routerName,
@@ -1788,6 +1792,33 @@ fun NetworkHomeScreen(
                     .fillMaxWidth()
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenAdblock)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(WrtIcons.Funnel, null, Modifier.size(19.dp), tint = Wrt.Accent)
+                Column(Modifier.weight(1f)) {
+                    Text("DNS ad-blocking", style = sans(14.5f, 650))
+                    val abState = adblock?.state?.takeIf { adblock.loaded }
+                    Text(
+                        adblockSummary(adblock),
+                        style = mono(
+                            10.5f, 500,
+                            if (abState != null && com.vivekkaushik.wrtpulse.ops.Adblock.hubWarns(abState)) Wrt.Amber else Wrt.TextDim,
+                        ),
+                        modifier = Modifier.padding(top = 3.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .background(Wrt.BgCard, RoundedCornerShape(14.dp))
                     .clickable(onClick = onOpenWireGuard)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1875,6 +1906,14 @@ private fun meshSummary(
     parts += if (mesh.roamingOn) "hand-off on" else "hand-off off"
     if (mesh.meshIface != null) parts += if (mesh.meshUp) "mesh link up" else "mesh link down"
     return parts.joinToString(" · ")
+}
+
+/** "adblock · on · 76,412 names", "AdGuard Home · running", or that there is no blocker. */
+private fun adblockSummary(ab: com.vivekkaushik.wrtpulse.data.AdblockStore?): String {
+    if (ab == null) return "not connected"
+    val state = ab.state
+    if (!ab.loaded || state == null) return ab.error ?: "reading…"
+    return com.vivekkaushik.wrtpulse.ops.Adblock.hubSummary(state)
 }
 
 /** "wg0 up · 2 of 3 peers seen in 24 h", or that there is no WireGuard at all. */
@@ -1994,6 +2033,8 @@ private sealed interface WifiRoute {
     data object Lan : WifiRoute
     data object Wan : WifiRoute
     data object Firewall : WifiRoute
+    /** DNS ad-blocking: a hub page, so the tab bar stays. */
+    data object Adblock : WifiRoute
     /** VPN · WireGuard: a hub page, so the tab bar stays. */
     data object WireGuard : WifiRoute
     data object Routes : WifiRoute
@@ -2021,6 +2062,7 @@ fun WifiSection(
     routes: com.vivekkaushik.wrtpulse.data.RouteStore? = null,
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
     upnp: com.vivekkaushik.wrtpulse.data.UpnpStore? = null,
+    adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
     live: com.vivekkaushik.wrtpulse.data.Telemetry?,
     liveLatencyMs: Int?,
     routerName: String,
@@ -2057,7 +2099,8 @@ fun WifiSection(
     // take over the whole display.
     val fullScreen = route !is WifiRoute.Home && route !is WifiRoute.Interfaces &&
         route !is WifiRoute.Lan && route !is WifiRoute.Wan && route !is WifiRoute.Firewall &&
-        route !is WifiRoute.Routes && route !is WifiRoute.Mesh && route !is WifiRoute.WireGuard
+        route !is WifiRoute.Routes && route !is WifiRoute.Mesh && route !is WifiRoute.WireGuard &&
+        route !is WifiRoute.Adblock
     // The join in progress, if any. Lives here so a recomposition of the route does not lose it.
     var join by remember { mutableStateOf<com.vivekkaushik.wrtpulse.data.MeshJoin?>(null) }
     // The cable setup a join through the primary came from, for its persist and its release.
@@ -2139,6 +2182,13 @@ fun WifiSection(
             } ?: 0,
             onOpenWireGuard = { push(WifiRoute.WireGuard) },
             wireguard = wireguard,
+            onOpenAdblock = { push(WifiRoute.Adblock) },
+            adblock = adblock,
+        )
+        is WifiRoute.Adblock -> AdblockScreen(
+            store = adblock,
+            latencyMs = liveLatencyMs ?: ticker.latencyMs,
+            onBack = { pop() },
         )
         is WifiRoute.WireGuard -> WireGuardScreen(
             store = wireguard,
