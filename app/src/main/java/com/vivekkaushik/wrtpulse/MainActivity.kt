@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.activity.compose.LocalActivity
@@ -82,6 +83,7 @@ import com.vivekkaushik.wrtpulse.ui.WrtBottomNav
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNavHeight
 import com.vivekkaushik.wrtpulse.ui.screens.BackupScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
+import com.vivekkaushik.wrtpulse.ui.screens.ScheduleScreen
 import com.vivekkaushik.wrtpulse.ui.screens.CountryScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DashboardScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DiagnosticsScreen
@@ -367,6 +369,10 @@ private fun WrtPulseApp() {
         timeStore?.clientName = { mac -> inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name }
         inventory?.holdPauseCleanup = { timeStore?.pauseCleanupHeld() == true }
     }
+    // A schedule's Apply names its device with the names the Clients tab already has.
+    LaunchedEffect(firewallStore, inventory) {
+        firewallStore?.clientName = { mac -> inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name }
+    }
     // A port mapping names its device by address, with the names the Clients tab already has.
     LaunchedEffect(upnpStore, inventory) {
         upnpStore?.clientName = { ip -> inventory?.clients?.firstOrNull { it.ip == ip }?.name }
@@ -411,6 +417,12 @@ private fun WrtPulseApp() {
     var logsOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
     var timeOpen by remember { mutableStateOf(false) }
+    // The client whose bedtime schedule is open on the Clients tab, by MAC. Held here rather than
+    // in the Clients screen so that a trip to System › Time and back finds it still open.
+    var scheduleMac by remember(session) { mutableStateOf<String?>(null) }
+    // The Clients list's own state (open card, filter, scroll) while a schedule covers it, so Back
+    // returns to the list as it was. Dropped on a switch to another tab, as before.
+    val clientsList = rememberSaveableStateHolder()
     var packagesOpen by remember { mutableStateOf(false) }
     var servicesOpen by remember { mutableStateOf(false) }
     var ledsOpen by remember { mutableStateOf(false) }
@@ -904,7 +916,19 @@ private fun WrtPulseApp() {
                                         },
                                     ),
                                 )
-                                MainTab.Clients -> ClientsScreen(
+                                MainTab.Clients -> scheduleMac?.let { mac ->
+                                    ScheduleScreen(
+                                        mac = mac,
+                                        client = inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) },
+                                        store = firewallStore,
+                                        time = timeStore,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        onBack = { scheduleMac = null },
+                                        // The router's clock decides: its zone and NTP are set in System › Time.
+                                        onOpenTime = { tab = MainTab.System; timeOpen = true },
+                                        onApplied = { inventory?.tickOnce() },
+                                    )
+                                } ?: clientsList.SaveableStateProvider("clients") { ClientsScreen(
                                     ticker = ticker,
                                     live = inventory,
                                     liveLatencyMs = telemetry?.latencyMs,
@@ -918,7 +942,8 @@ private fun WrtPulseApp() {
                                             }
                                         }
                                     },
-                                )
+                                    onSchedule = { scheduleMac = it.mac },
+                                ) }
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }
                                     // Snippets kept "only for" a router key on the identity its pins use.
@@ -1102,6 +1127,9 @@ private fun WrtPulseApp() {
                         }
                         if (!(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow) {
                             WrtBottomNav(current = tab) { picked ->
+                                // Clients again while a schedule is open goes back to the list.
+                                if (picked == MainTab.Clients && tab == MainTab.Clients) scheduleMac = null
+                                if (picked != MainTab.Clients) clientsList.removeState("clients")
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false

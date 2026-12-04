@@ -12,6 +12,8 @@ import com.vivekkaushik.wrtpulse.ops.Lease
 import com.vivekkaushik.wrtpulse.ops.Neigh
 import com.vivekkaushik.wrtpulse.ops.NlbwHost
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.ScheduleState
+import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ops.Station
 import com.vivekkaushik.wrtpulse.ops.WifiIface
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
@@ -223,6 +225,10 @@ class Inventory(private val session: RouterSession) {
             sections["clock"].orEmpty(),
         )
         expiredPauses = expired
+        // Bedtime windows, against the same clock: in effect now, and the next start.
+        val now = Pause.parse(sections["clock"].orEmpty())
+        val schedules = Parsers.schedules(Parsers.uciShow(sections["sched"].orEmpty()))
+            .mapValues { (_, s) -> Schedules.state(s.windows, s.rules, now) }
 
         sections["nlbwbin"]?.let { nlbwPresent = it.isNotBlank() }
         sections["wakebin"]?.let { wolPresent = it.isNotBlank() }
@@ -236,7 +242,7 @@ class Inventory(private val session: RouterSession) {
         val usage = if (nlbwPresent == true) lastUsage else null
 
         val merged =
-            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, totals, reservations, paused)
+            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, totals, reservations, paused, schedules)
         clients.clear(); clients.addAll(merged)
 
         val bySsid = wifi.groupBy { it.ssid }
@@ -314,6 +320,7 @@ class Inventory(private val session: RouterSession) {
             totals: Map<String, NlbwHost> = emptyMap(),
             reservations: Map<String, String> = emptyMap(),
             paused: Map<String, PauseState> = emptyMap(),
+            schedules: Map<String, ScheduleState> = emptyMap(),
         ): List<Client> {
             val leaseByMac = leases.associateBy { it.mac }
             val ifaceInfo = wifi.associateBy { it.ifname }
@@ -351,6 +358,7 @@ class Inventory(private val session: RouterSession) {
                     apps = totals[st.mac]?.topApps.orEmpty(),
                     staticIp = reservations[st.mac],
                     pause = paused[st.mac],
+                    schedule = schedules[st.mac],
                 )
             }
             val wirelessMacs = wireless.map { it.mac }.toSet()
@@ -374,6 +382,7 @@ class Inventory(private val session: RouterSession) {
                         apps = totals[n.mac]?.topApps.orEmpty(),
                         staticIp = reservations[n.mac],
                         pause = paused[n.mac],
+                        schedule = schedules[n.mac],
                     )
                 }
             val onlineMacs = wirelessMacs + wired.map { it.mac }
@@ -395,6 +404,7 @@ class Inventory(private val session: RouterSession) {
                         apps = totals[l.mac]?.topApps.orEmpty(),
                         staticIp = reservations[l.mac],
                         pause = paused[l.mac],
+                        schedule = schedules[l.mac],
                     )
                 }
 

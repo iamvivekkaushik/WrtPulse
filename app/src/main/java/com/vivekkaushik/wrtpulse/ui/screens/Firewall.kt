@@ -1237,8 +1237,12 @@ private fun ToggleRow(title: String, subtitle: String, on: Boolean, onToggle: ()
 // Review
 // ---------------------------------------------------------------------------
 
+/**
+ * The firewall batch for review. Also opened from a client's Schedule, since a schedule is
+ * staged here like every other firewall change; [note] says what else the batch carries then.
+ */
 @Composable
-private fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onRevertAll: () -> Unit) {
+internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onRevertAll: () -> Unit, note: String? = null) {
     if (store == null) return
     val problems = store.problems()
     val exposes = store.dmzDraft?.enabled == true
@@ -1267,9 +1271,39 @@ private fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onRe
             // inside a scrollable is measured with no height limit, which Compose refuses.
             Text("# firewall", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
             store.diffLines().forEach { (line, added) ->
-                Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
+                // The sign keeps to its path: a long section name otherwise left a bare `+` on a line.
+                Text(line.replaceFirst(' ', '\u00A0'), style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
+            }
+            val schedules = store.checksSchedules
+            if (schedules) {
+                // Bedtime rules get fw4's own dry run before the commit, as a pause does.
+                Text(
+                    "${com.vivekkaushik.wrtpulse.ops.Commands.FW4_CHECK}   # dry run; nothing is committed if it fails",
+                    style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
+                )
             }
             Text("uci commit firewall && ${com.vivekkaushik.wrtpulse.ops.Commands.FIREWALL_RELOAD}", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            if (schedules) {
+                Text(
+                    "nft list table inet fw4 | grep -F '${com.vivekkaushik.wrtpulse.ops.Schedules.NAME_PREFIX}'   " +
+                        "# read back: each rule loaded with its hours and days, or the old file goes back",
+                    style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
+                )
+                store.scheduleDrafts.keys.sorted().filter { store.schedulePending(it) > 0 }.forEach { mac ->
+                    Text(
+                        "# if $mac is in a window as this lands, its open connections go:",
+                        style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
+                    )
+                    Text(
+                        com.vivekkaushik.wrtpulse.ops.Commands.dropConnections(mac),
+                        style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
+                    )
+                }
+            }
+        }
+        note?.let {
+            Spacer(Modifier.height(10.dp))
+            NoticeLine(it, Wrt.Amber)
         }
         store.warnings().forEach { note ->
             Row(

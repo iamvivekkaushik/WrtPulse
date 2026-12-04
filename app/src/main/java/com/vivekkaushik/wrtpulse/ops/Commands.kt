@@ -106,6 +106,8 @@ object Commands {
         // Pauses are read back from the rules themselves, with the router's own clock beside
         // them, so the time left on a row never comes from this phone's clock.
         "echo $SECTION paused" to "uci show firewall 2>/dev/null | grep -E '^firewall\\.${PAUSE_PREFIX}[0-9a-f]+\\.(src_mac|stop_date)=' || true",
+        // Bedtime windows, the same way: their rules, read against the router's clock below.
+        "echo $SECTION sched" to SCHED_READ,
         "echo $SECTION clock" to ROUTER_NOW,
         "echo $SECTION fw4" to "command -v fw4 2>/dev/null || true",
         "echo $SECTION resv" to "uci show dhcp 2>/dev/null | grep -i host || true",
@@ -196,6 +198,14 @@ object Commands {
 
     /** Section names of the app's pause rules: `wrtpulse_pause_` and the MAC without colons. */
     const val PAUSE_PREFIX = "wrtpulse_pause_"
+
+    /**
+     * Every bedtime rule's type line and the options a window is read back from — the Clients
+     * list's share of `uci show firewall` ([Parsers.schedules]). Only those lines, since it runs
+     * every few seconds.
+     */
+    const val SCHED_READ =
+        "uci show firewall 2>/dev/null | grep -E '^firewall\\.${Schedules.PREFIX}[0-9a-f]{12}_[0-9]+[ab](=|\\.(name|src_mac|weekdays|start_time|stop_time|enabled)=)' || true"
 
     fun pauseSection(mac: String): String = PAUSE_PREFIX + mac.lowercase().replace(":", "")
 
@@ -985,7 +995,12 @@ object Commands {
      * within [seconds]. A rule that rejects the phone's own session is the one change here
      * that would otherwise need a cable to undo.
      */
-    fun firewallApply(operations: List<String>, seconds: Int = 15): String = buildString {
+    fun firewallApply(operations: List<String>, seconds: Int = 15, check: Boolean = false): String {
+        if (check) return firewallApplyChecked(operations, seconds)
+        return firewallApplyUnchecked(operations, seconds)
+    }
+
+    private fun firewallApplyUnchecked(operations: List<String>, seconds: Int): String = buildString {
         append("mkdir -p $FIREWALL_ROLLBACK_DIR && ")
         append("cp /etc/config/firewall $FIREWALL_ROLLBACK_DIR/firewall && ")
         append("rm -f $FIREWALL_ROLLBACK_DIR/confirm && ")
@@ -999,8 +1014,75 @@ object Commands {
         append("uci commit firewall && $FIREWALL_RELOAD; echo applied")
     }
 
+    /** fw4's own dry run: it renders the ruleset from uci, staged changes included, and nft checks it. */
+    const val FW4_CHECK = "fw4 check"
+
+    /**
+     * [firewallApply] for a batch that carries bedtime rules, with fw4's dry run between the
+     * batch and the commit, as a pause has. The batch is staged into uci first; then `fw4 check`
+     * renders the ruleset with it and nft checks that, so a rule nft would refuse never reaches
+     * the commit. A failed check takes the batch back out of uci, says what fw4 said, and exits
+     * non-zero before the watcher is armed, so no rollback fires for a change never made. Only
+     * then is the file copied, the watcher armed (in the background, after the copy has landed),
+     * and the batch committed and loaded. A router without fw4 skips the check.
+     *
+     * The watcher claims `confirm` as it wakes, creating it only if it is not there yet (noclobber,
+     * in a subshell of its own), as [SCHED_CONFIRM] does: whichever of the two comes first wins,
+     * so a confirm that lands once the watcher is putting the old file back fails instead of
+     * saying `confirmed`. Only a `confirm` already there stops it: if the claim fails for another
+     * reason it rolls back as before. It writes `rolled-back` only once the copy is back and loaded.
+     */
+    private fun firewallApplyChecked(operations: List<String>, seconds: Int): String = buildString {
+        append("uci batch <<'WRTPULSE_EOF'\n")
+        operations.forEach { append(it).append('\n') }
+        append("WRTPULSE_EOF\n")
+        append("# dry run: fw4 renders the ruleset with the batch staged, and nft checks it\n")
+        append("if command -v fw4 >/dev/null 2>&1; then out=\$($FW4_CHECK 2>&1) || ")
+        append("{ uci revert firewall; echo \"\$out\" >&2; echo 'fw4 check refused it, so nothing was committed' >&2; exit 1; }; fi\n")
+        append("mkdir -p $FIREWALL_ROLLBACK_DIR && cp /etc/config/firewall $FIREWALL_ROLLBACK_DIR/firewall && ")
+        append("rm -f $FIREWALL_ROLLBACK_DIR/confirm || ")
+        append("{ uci revert firewall; echo 'could not keep a copy of the firewall to roll back to' >&2; exit 1; }\n")
+        append("(sleep $seconds; (set -C; : > $FIREWALL_ROLLBACK_DIR/confirm) || [ ! -f $FIREWALL_ROLLBACK_DIR/confirm ] || exit 0; ")
+        append("cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall && ")
+        append("$FIREWALL_RELOAD && echo rolled-back > $FIREWALL_ROLLBACK_DIR/last) >/dev/null 2>&1 &\n")
+        append("uci commit firewall && $FIREWALL_RELOAD; echo applied")
+    }
+
     /** Disarms the firewall rollback — sent once the app has re-read the router. */
     const val FIREWALL_CONFIRM = "touch $FIREWALL_ROLLBACK_DIR/confirm && echo confirmed"
+
+    /**
+     * [FIREWALL_CONFIRM] for a batch that carries bedtime rules: it creates `confirm` only if it
+     * is not there yet (noclobber, so O_EXCL), and the watcher of that batch claims it the same
+     * way as it wakes. Exactly one of them gets it. `confirmed` means the watcher will not put the
+     * old file back; no `confirmed` means the watcher woke first and is doing so.
+     */
+    const val SCHED_CONFIRM = "(set -C; : > $FIREWALL_ROLLBACK_DIR/confirm) 2>/dev/null && echo confirmed"
+
+    /**
+     * Puts the firewall back as it was before the last apply, now rather than when the watcher
+     * wakes: the re-read found the router doing something other than what was applied. The
+     * watcher is disarmed first, so it does not restore and reload a second time, and nothing is
+     * written to `last`: the app says why itself. `rolled-back` is printed only once the copy is
+     * back and loaded. If either fails, `confirm` is taken away again, so a watcher that has not
+     * woken yet tries the copy itself when it does, and the script exits non-zero. Its first line
+     * on stderr says what failed: cp's own words, or that the reload did.
+     */
+    const val FIREWALL_ROLLBACK_NOW =
+        "touch $FIREWALL_ROLLBACK_DIR/confirm; " +
+            "if cp $FIREWALL_ROLLBACK_DIR/firewall /etc/config/firewall; then " +
+            "$FIREWALL_RELOAD >/dev/null 2>&1 && { echo rolled-back; exit 0; }; " +
+            "echo 'the old file is back in place, but the firewall reload failed' >&2; fi; " +
+            "rm -f $FIREWALL_ROLLBACK_DIR/confirm; echo 'could not put the old firewall back' >&2; exit 1"
+
+    /**
+     * After a schedule Apply: the router's clock (whether a window is in effect as it lands) and
+     * the bedtime rules the live ruleset holds, as nft prints them ([Parsers.liveSchedules]).
+     */
+    val SCHED_READBACK: String = listOf(
+        "echo $SECTION clock" to ROUTER_NOW,
+        "echo $SECTION live" to "nft list table inet fw4 2>/dev/null | grep -F '${Schedules.NAME_PREFIX}' || true",
+    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
 
     /** Whether the last watcher fired. Read on the next load so a revert is never silent. */
     const val FIREWALL_LAST = "cat $FIREWALL_ROLLBACK_DIR/last 2>/dev/null; rm -f $FIREWALL_ROLLBACK_DIR/last"

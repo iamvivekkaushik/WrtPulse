@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
 import androidx.compose.ui.graphics.Color
+import com.vivekkaushik.wrtpulse.ops.ScheduleState
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 
 enum class RouterStatus { Online, Reconnecting, Offline, Saved }
@@ -40,10 +41,15 @@ data class Client(
     val staticIp: String? = null,
     /** The pause rule's end and the time left, read back from the router; null when not paused. */
     val pause: PauseState? = null,
+    /** Its bedtime windows, read back from the router, and where the router's clock is among them. */
+    val schedule: ScheduleState? = null,
 ) {
     val usageTotal: Long get() = (usageDown ?: 0) + (usageUp ?: 0)
 
     val paused: Boolean get() = pause != null
+
+    /** In a bedtime window now, by the router's clock. */
+    val bedtime: Boolean get() = schedule?.active == true
 
     /**
      * On the LAN cable right now. Wired and offline clients both carry `bars = -1`, so the

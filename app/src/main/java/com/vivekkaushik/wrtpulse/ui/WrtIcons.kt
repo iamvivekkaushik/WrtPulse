@@ -238,6 +238,9 @@ object WrtIcons {
     )
     val Clock = stroked("clock", 1.6f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 7v5l3.5 2")
 
+    /** A client in a bedtime window (design 07). */
+    val Moon = stroked("moon", 1.7f, "M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z")
+
     // Firewall hub (design screens 31–37)
     val Forwarding = stroked("forwarding", 1.6f, "M7 8l-4 4 4 4", "M17 8l4 4-4 4", "M13 5l-2 14")
     val Rules = stroked(

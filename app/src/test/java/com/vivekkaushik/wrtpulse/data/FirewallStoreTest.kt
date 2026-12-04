@@ -602,6 +602,42 @@ class FirewallStoreTest {
     }
 
     @Test
+    fun `a schedule rides in the same batch as every other kind, after them, and the review lists it in order`() {
+        val (s, uci) = used()
+        s.setZonePolicy("@zone[3]", "input", "DROP")
+        s.toggleForwarding("lan", "iot") // @forwarding[4]
+        s.removeRule("@rule[11]") // Guest-Printer
+        s.toggleRule("@rule[13]") // Plex-Out off
+        val rule = s.newRuleDraft().copy(name = "No-Telnet-Out", proto = "tcp", destPort = "23")
+        assertNull(s.stageRule(rule))
+        val bedtime = com.vivekkaushik.wrtpulse.ops.SchedWindow(1, "Bedtime", setOf("Mon", "Tue", "Wed", "Thu", "Fri"), "21:00", "07:00")
+        s.stageSchedule("AA:5C:1E:88:04:2B", listOf(bedtime))
+        assertTrue(s.checksSchedules)
+        assertEquals(5 + 2, s.pendingCount)
+        val ops = s.ops()
+        fun sched(part: String, days: String, start: String, stop: String) = mapOf(
+            "name" to "wrtpulse-sched-aa:5c:1e:88:04:2b-1$part Bedtime", "src" to "*", "dest" to "wan",
+            "src_mac" to "aa:5c:1e:88:04:2b", "proto" to "all", "target" to "REJECT", "weekdays" to days,
+            "start_time" to start, "stop_time" to stop, "enabled" to "1",
+        )
+        uci.run(ops).assertOutcome(
+            deleted = setOf("lanIot", "printer"),
+            edited = mapOf("iotZone" to mapOf("input" to "DROP"), "plexOut" to mapOf("enabled" to "0")),
+            added = mapOf(
+                "wrtpulse_rule_${rule.id}" to mapOf(
+                    "name" to "No-Telnet-Out", "src" to "lan", "dest" to "wan", "proto" to "tcp",
+                    "dest_port" to "23", "target" to "REJECT",
+                ),
+                "wrtpulse_sched_aa5c1e88042b_1a" to sched("a", "Mon Tue Wed Thu Fri", "21:00", "23:59:59"),
+                "wrtpulse_sched_aa5c1e88042b_1b" to sched("b", "Tue Wed Thu Fri Sat", "00:00", "07:00"),
+            ),
+        )
+        assertEquals(steps(ops), reviewSteps(s.diffLines()))
+        // The apply that carries it is the checked one: fw4's dry run before the commit.
+        assertTrue(com.vivekkaushik.wrtpulse.ops.Commands.firewallApply(ops, 15, check = s.checksSchedules).contains("fw4 check"))
+    }
+
+    @Test
     fun `an edit of a forward that is being replaced is left out of the review as it is of the batch`() {
         val s = store()
         s.toggleForward("@redirect[1]")

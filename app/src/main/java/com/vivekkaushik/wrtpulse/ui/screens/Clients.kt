@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,8 @@ import com.vivekkaushik.wrtpulse.data.Inventory
 import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
+import com.vivekkaushik.wrtpulse.ops.ScheduleState
+import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -83,10 +86,14 @@ fun ClientsScreen(
     routerName: String,
     onRouterTap: () -> Unit,
     onRename: (mac: String, name: String) -> Unit = { _, _ -> },
+    /** Opens a client's bedtime schedule. */
+    onSchedule: (Client) -> Unit = {},
 ) {
-    var expandedMac by remember { mutableStateOf<String?>(null) }
-    var filter by remember { mutableIntStateOf(0) }
-    var byUsage by remember { mutableStateOf(false) }
+    // Saveable, so that a trip into a client's schedule and back finds the card, the filter and
+    // the sort as they were (MainActivity holds them only for that trip).
+    var expandedMac by rememberSaveable { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var byUsage by rememberSaveable { mutableStateOf(false) }
     val hasUsage = live?.nlbwPresent == true && live.totals.isNotEmpty()
     val fresh = (if (live != null) live.clients.toList() else Demo.clients)
         .let { if (byUsage && hasUsage) it.sortedByDescending { c -> c.usageTotal } else it }
@@ -191,6 +198,7 @@ fun ClientsScreen(
                                 ExpandedClientCard(
                                     client, ticker, live, onRename,
                                     onPause = { c, report -> pauseFor = c to report; pauseOpenings++; pauseOpen = true },
+                                    onSchedule = onSchedule,
                                 )
                             } else {
                                 ClientRow(client, onClick = { if (expandable) expandedMac = client.mac })
@@ -490,6 +498,7 @@ private fun ExpandedClientCard(
     live: Inventory?,
     onRename: (mac: String, name: String) -> Unit,
     onPause: (Client, report: (String) -> Unit) -> Unit = { _, _ -> },
+    onSchedule: (Client) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var actionMsg by remember(client.mac) { mutableStateOf<String?>(null) }
@@ -553,7 +562,7 @@ private fun ExpandedClientCard(
         Modifier
             .padding(horizontal = 10.dp)
             .fillMaxWidth()
-            .border(1.dp, (if (pause != null) Wrt.Amber else Wrt.Accent).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, (if (pause != null || client.bedtime) Wrt.Amber else Wrt.Accent).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .background(Wrt.BgCard, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
@@ -644,6 +653,10 @@ private fun ExpandedClientCard(
                 softWrap = false,
             )
         }
+        val schedule = client.schedule
+        if (schedule != null && schedule.windows.isNotEmpty()) {
+            SchedulePanel(schedule, onClick = { if (live != null) onSchedule(client) })
+        }
         if (client.usageDown != null || client.usageUp != null) {
             Column(
                 Modifier
@@ -674,8 +687,11 @@ private fun ExpandedClientCard(
         // Access first (whether the device gets out at all), then what is done to the device.
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             when {
-                client.blocked -> ClientAction(Modifier.weight(1f), "Unblock", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
-                    runAction { live!!.setBlocked(client.mac, false) }
+                client.blocked -> {
+                    ClientAction(Modifier.weight(1f), "Unblock", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
+                        runAction { live!!.setBlocked(client.mac, false) }
+                    }
+                    ScheduleAction(Modifier.weight(1f), client) { if (live != null) onSchedule(client) }
                 }
                 pause != null -> {
                     ClientAction(Modifier.weight(1f), "Resume now", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
@@ -702,6 +718,7 @@ private fun ExpandedClientCard(
                             else -> onPause(client) { actionMsg = it }
                         }
                     }
+                    ScheduleAction(Modifier.weight(1f), client) { if (live != null) onSchedule(client) }
                     ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
                         runAction { live!!.setBlocked(client.mac, true) }
                     }
@@ -742,6 +759,73 @@ private fun ExpandedClientCard(
             )
         }
     }
+}
+
+/**
+ * The card's bedtime line (design 07): the window in effect, else the next to start, with when,
+ * on the router's clock. A tap opens the schedule.
+ */
+@Composable
+private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
+    val w = s.focus ?: return
+    val now = s.now
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .border(1.dp, Wrt.BorderHair, RoundedCornerShape(9.dp))
+            .background(Wrt.BgDeep, RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            if (s.active) WrtIcons.Moon else WrtIcons.Clock,
+            null,
+            Modifier.size(13.dp),
+            tint = if (s.active) Wrt.Amber else Wrt.Accent,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                w.label.ifEmpty { "Window ${w.n}" },
+                style = mono(10.5f, 600),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(
+                    Schedules.summary(w),
+                    "off".takeIf { !w.enabled },
+                    (s.windows.size - 1).takeIf { it > 0 }?.let { "$it more" },
+                ).joinToString(" · "),
+                style = mono(9.5f, 500, Wrt.TextDim),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        when {
+            s.until != null && now != null ->
+                Text(Schedules.untilLabel(s.until, now), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
+            s.next != null && now != null ->
+                Text(Schedules.startsIn(s.next, now), style = mono(10f, 500, Wrt.Accent), maxLines = 1, softWrap = false)
+            now != null -> Text("off", style = mono(10f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** The card's Schedule button: accent once the client has a window, as the design draws it. */
+@Composable
+private fun ScheduleAction(modifier: Modifier, client: Client, onClick: () -> Unit) {
+    val has = client.schedule?.windows?.isNotEmpty() == true
+    ClientAction(
+        modifier, "Schedule",
+        if (has) Wrt.Accent else Wrt.TextSecondary,
+        if (has) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderInput,
+        onClick = onClick,
+    )
 }
 
 /** "21:40", or "07:00 tomorrow" when the end is not today on the router's clock. */
@@ -880,6 +964,7 @@ private fun ClientLinkIcon(client: Client) {
     when {
         client.blocked -> Icon(WrtIcons.Blocked, "blocked", Modifier.size(15.dp), tint = Wrt.Red)
         client.paused -> Icon(WrtIcons.Pause, "paused", Modifier.size(15.dp), tint = Wrt.Amber)
+        client.bedtime -> Icon(WrtIcons.Moon, "schedule in effect", Modifier.size(15.dp), tint = Wrt.Amber)
         // The row already carries alpha 0.65 for offline; dimming the tint as well made the
         // glyph almost invisible rather than merely inactive.
         client.offline -> Icon(WrtIcons.Clients, "offline", Modifier.size(15.dp), tint = Wrt.TextTertiary)
@@ -925,8 +1010,32 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
+                    client.bedtime -> {
+                        val s = client.schedule!!
+                        MonoTag("BEDTIME", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                        if (s.until != null && s.now != null) {
+                            Text(
+                                Schedules.untilLabel(s.until, s.now),
+                                style = mono(9.5f, 500, Wrt.Amber),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
                     client.offline -> MonoTag("OFFLINE", color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
                     client.network.isNotEmpty() -> MonoTag(client.network, size = 9f)
+                }
+                // A window later today, on the router's clock: when this device goes to sleep.
+                val sleeps = client.schedule?.takeIf { !client.blocked && pause == null }?.let { Schedules.sleepsLabel(it) }
+                if (sleeps != null) {
+                    Text(
+                        sleeps,
+                        style = mono(9.5f, 500, Wrt.Accent),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
                 if (client.staticIp != null) {
                     Text(
@@ -937,7 +1046,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                if (client.usageTotal > 0) {
+                if (client.usageTotal > 0 && sleeps == null && !client.bedtime) {
                     Text(
                         Telemetry.bytesLabel(client.usageTotal),
                         style = mono(9.5f, 500, Wrt.TextDim),
