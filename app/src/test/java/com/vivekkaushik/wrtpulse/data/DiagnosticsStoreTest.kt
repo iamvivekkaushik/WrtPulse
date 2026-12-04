@@ -621,17 +621,73 @@ class DiagnosticsStoreTest {
         assertEquals(DiagTool.PING, s.tool)
     }
 
+    /** Rule 1: what runs is what the card showed, so nothing picks another tool under a run. */
+    @Test
+    fun `no tool can be picked while a run goes, from a chip or from the install dialog`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup ping6 traceroute6", iputils = false)))
+        s.target = "1.1.1.1"
+        assertTrue(s.canPick(DiagTool.PING6))
+        assertTrue(s.start())
+        runCurrent()
+        DiagTool.entries.forEach { assertFalse("$it can't be picked mid-run", s.canPick(it)) }
+        // The dialog's "Use Ping6" goes through the same pick as the chips.
+        s.pick(DiagTool.PING6)
+        assertEquals(DiagTool.PING, s.tool)
+        router.lines.send("___wrt___ pid 4242")
+        router.lines.close()
+        advanceUntilIdle()
+        assertEquals(DiagPhase.DONE, s.phase)
+        assertTrue(s.canPick(DiagTool.PING6))
+        s.pick(DiagTool.PING6)
+        assertEquals(DiagTool.PING6, s.tool)
+    }
+
     /**
-     * What [Commands.DIAG_PROBE] prints on a router whose IPv6 routes out: [tools] as `command -v`
-     * finds them, and `ping -V`'s first line, which only iputils' ping answers.
+     * After an install the dialog offers "Use Ping6" only if [DiagnosticsStore.canPick] says so:
+     * not when the read after it finds IPv6 no longer routes out, which leaves the chip hidden.
      */
-    private fun probeOutput(tools: String, iputils: Boolean) = (
+    @Test
+    fun `an install that leaves its chip hidden leaves nothing to pick, so the dialog offers no Use`() = runTest {
+        val s = store()
+        var installed = false
+        var v6 = true
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput("ping traceroute nslookup traceroute6", installed, v6), "", 0)
+                Commands.installPackage("iputils-ping") -> {
+                    installed = true
+                    v6 = false
+                    ExecResult("installed\n", "", 0)
+                }
+                else -> null
+            }
+        }
+        s.load()
+        assertFalse(s.canPick(DiagTool.PING6))
+        assertEquals(
+            "Installed iputils-ping, but IPv6 no longer routes out, so Ping6 stays hidden.",
+            s.install(DiagOffer.PING6),
+        )
+        assertFalse(s.canPick(DiagTool.PING6))
+        s.pick(DiagTool.PING6)
+        assertEquals(DiagTool.PING, s.tool)
+        // With IPv6 back, the next read shows the chip again, and it can be picked.
+        v6 = true
+        s.load()
+        assertTrue(s.canPick(DiagTool.PING6))
+    }
+
+    /**
+     * What [Commands.DIAG_PROBE] prints: [tools] as `command -v` finds them, `ping -V`'s first
+     * line, which only iputils' ping answers, and an IPv6 default route unless [v6] is false.
+     */
+    private fun probeOutput(tools: String, iputils: Boolean, v6: Boolean = true) = (
         listOf("___wrt___ tools") + tools.split(' ') +
             listOf("___wrt___ ping") + listOfNotNull("ping from iputils 20250605".takeIf { iputils }) +
-            listOf(
-                "___wrt___ v6", "default from 2a02:8071:b3c::/56 via fe80::1 dev pppoe-wan proto static metric 512",
-                "___wrt___ dump", WAN_DUMP,
-            )
+            listOf("___wrt___ v6") +
+            listOfNotNull("default from 2a02:8071:b3c::/56 via fe80::1 dev pppoe-wan proto static metric 512".takeIf { v6 }) +
+            listOf("___wrt___ dump", WAN_DUMP)
         ).joinToString("\n")
 
     /** The existing plan's answer for iputils-ping on an apk router: the module it pulls in, and the room left. */

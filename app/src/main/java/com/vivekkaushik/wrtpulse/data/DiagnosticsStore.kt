@@ -256,8 +256,15 @@ class DiagnosticsStore(
         return "$done. ${offer.tool.label} runs ${now.runsAs}."
     }
 
+    /**
+     * [next]'s chip is on the page and no run is going. The card shows a run's own command while
+     * it goes, so the tool can't change under it: not from a chip, and not from the install
+     * dialog's "Use Ping6", which is offered only while this holds.
+     */
+    fun canPick(next: DiagTool): Boolean = !running && next in tools
+
     fun pick(next: DiagTool) {
-        if (next in tools) tool = next
+        if (canPick(next)) tool = next
     }
 
     /**

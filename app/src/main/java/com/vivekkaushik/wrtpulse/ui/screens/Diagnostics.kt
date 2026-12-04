@@ -131,14 +131,17 @@ fun DiagnosticsScreen(
         // screen uses, on the plan and install System › Packages runs.
         var offering by remember { mutableStateOf<DiagOffer?>(null) }
         offering?.let { offer ->
+            // "Use Ping6" once the read after the install shows the chip, whatever the result
+            // says: an install that leaves it hidden (IPv6 no longer routes out) ends on Done.
+            val usable = store.canPick(offer.tool)
             PackageInstallDialog(
                 title = "Install ${offer.pkg}?",
                 blurb = offer.consent,
                 plan = { store.planInstall(offer) },
                 install = { store.install(offer) },
                 onDismiss = { offering = null },
-                thenLabel = "Use ${offer.tool.label}",
-                then = { store.pick(offer.tool) },
+                thenLabel = "Use ${offer.tool.label}".takeIf { usable },
+                then = { store.pick(offer.tool) }.takeIf { usable },
                 command = Commands.installPackage(offer.pkg),
             )
         }
@@ -153,7 +156,7 @@ fun DiagnosticsScreen(
             store.tools.forEach { t ->
                 Box(Modifier.alpha(if (locked && t != store.tool) 0.5f else 1f)) {
                     FilterChip(t.label, t == store.tool, size = 12.5f, padH = 14.dp, padV = 7.dp) {
-                        if (!locked) store.pick(t)
+                        store.pick(t)
                     }
                 }
             }
@@ -212,7 +215,8 @@ fun DiagnosticsScreen(
 
 /**
  * IPv6 routes out, but this router's busybox lacks ping6 or traceroute6. Each one missing is
- * named, and the iputils package that stands in for it is offered.
+ * named, and the iputils package that stands in for it is offered: not while a run goes, as an
+ * install, and the read after it, would change the chips under it.
  */
 @Composable
 private fun MissingV6(store: DiagnosticsStore, onSetUp: (DiagOffer) -> Unit) {
@@ -223,16 +227,17 @@ private fun MissingV6(store: DiagnosticsStore, onSetUp: (DiagOffer) -> Unit) {
                 " ${if (missing.size == 1) "isn't" else "aren't"} on this router's busybox.",
             style = mono(9.5f, 500, Wrt.TextDim),
         )
-        store.offers.forEach { offer -> OfferRow(offer, onSetUp = { onSetUp(offer) }) }
+        store.offers.forEach { offer -> OfferRow(offer, enabled = !store.running, onSetUp = { onSetUp(offer) }) }
     }
 }
 
-/** One package offer, drawn as the Clients screen draws its nlbwmon one. */
+/** One package offer, drawn as the Clients screen draws its nlbwmon one; dimmed when [enabled] is false. */
 @Composable
-private fun OfferRow(offer: DiagOffer, onSetUp: () -> Unit) {
+private fun OfferRow(offer: DiagOffer, enabled: Boolean, onSetUp: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
             .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 9.dp),
@@ -250,7 +255,7 @@ private fun OfferRow(offer: DiagOffer, onSetUp: () -> Unit) {
         Box(
             Modifier
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
-                .clickable(onClick = onSetUp)
+                .clickable(enabled = enabled, onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp),
         ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
