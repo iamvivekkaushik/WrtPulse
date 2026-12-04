@@ -272,6 +272,14 @@ object WrtIcons {
         "M15.8 8l2.4 2.4",
         "M18.3 5.5l1.7 1.7",
     )
+
+    /** UPnP & NAT-PMP on the Firewall hub: a plug, for Universal Plug and Play. */
+    val Plug = stroked(
+        "plug", 1.6f,
+        "M9 3v4", "M15 3v4",
+        "M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0V7z",
+        "M12 16v5",
+    )
     val Info = stroked("info", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 11v5.5", "M12 7.8v.2")
 
     // Logs

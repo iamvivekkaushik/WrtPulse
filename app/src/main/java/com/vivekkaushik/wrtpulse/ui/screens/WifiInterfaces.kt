@@ -2020,6 +2020,7 @@ fun WifiSection(
     firewall: com.vivekkaushik.wrtpulse.data.FirewallStore? = null,
     routes: com.vivekkaushik.wrtpulse.data.RouteStore? = null,
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
+    upnp: com.vivekkaushik.wrtpulse.data.UpnpStore? = null,
     live: com.vivekkaushik.wrtpulse.data.Telemetry?,
     liveLatencyMs: Int?,
     routerName: String,
@@ -2199,6 +2200,7 @@ fun WifiSection(
             latencyMs = liveLatencyMs ?: ticker.latencyMs,
             onBack = { pop() },
             onFullScreen = onFullScreen,
+            upnp = upnp,
         )
         is WifiRoute.Wan -> WanSection(
             store = wan,
