@@ -288,6 +288,16 @@ class TimeTest {
         // ISC ntpd keeps the servers it started with through a reload: a change restarts it.
         assertTrue(Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.ISC, enableAtBoot = false)
             .endsWith("\nuci commit system && /etc/init.d/ntpd restart"))
+        // busybox's sysntpd left beside it is stopped and taken out of boot first; never with busybox's own ntpd.
+        assertEquals(listOf("/etc/init.d/sysntpd stop", "/etc/init.d/sysntpd disable"), Commands.SYSNTPD_OFF)
+        assertTrue(
+            Commands.timeApply(listOf("set system.ntp.enabled='1'"), zone = null, ntp = NtpDaemon.ISC, enableAtBoot = true, stopSysntpd = true)
+                .endsWith("\nuci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd enable; /etc/init.d/ntpd restart; }")
+        )
+        assertTrue(
+            Commands.timeApply(listOf("set system.ntp.enabled='0'"), zone = null, ntp = NtpDaemon.BUSYBOX, enableAtBoot = false, stopSysntpd = true)
+                .endsWith("\nuci commit system && /etc/init.d/sysntpd reload")
+        )
         // A zone change with rules on time: the firewall follows only a zone that took. Then the
         // pauses' new ends are committed and the firewall reloaded after the zone, so nft reads
         // the new /tmp/TZ as it loads; otherwise the batch's firewall lines are reverted.
@@ -537,6 +547,11 @@ class TimeTest {
         val n = Parsers.ntpState(mapOf(scripts, bin, uci, "ntpd" to "{}", "iscntpd" to isc, "ntpconf" to iscConf, "ntppids" to "2061", "timed" to ""))
         assertEquals(NtpDaemon.ISC, n.daemon)
         assertTrue(n.bootEnabled && n.enabled && n.running)
+        // sysntpd is still in boot beside it, to start busybox's ntpd once a busybox upgrade puts its link back.
+        assertTrue(n.sysntpdInBoot && n.sysntpdLeft)
+        // Out of boot and stopped, nothing of it is left; and under busybox's own ntpd it is the daemon, not left.
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nntpd\nntpd enabled", bin, "iscntpd" to isc)).sysntpdLeft)
+        assertFalse(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nsysntpd enabled", "ntplink" to "../../bin/busybox")).sysntpdLeft)
         // `-p /var/run/ntpd.pid` is its pid file, not a peer.
         assertEquals(listOf("0.openwrt.pool.ntp.org", "192.168.1.5"), n.runningPeers)
         assertFalse(n.foreign)
@@ -552,6 +567,9 @@ class TimeTest {
         val both = Parsers.ntpState(mapOf(scripts, bin, uci, "ntpd" to running, "iscntpd" to isc, "ntpconf" to iscConf, "ntppids" to "2051 2061"))
         assertEquals(NtpDaemon.ISC, both.daemon)
         assertEquals(listOf("sysntpd"), both.othersRunning)
+        assertTrue(both.sysntpdLeft)
+        // Running but out of boot is left all the same: its ntpd sets the clock now.
+        assertTrue(Parsers.ntpState(mapOf("ntpinit" to "sysntpd\nntpd\nntpd enabled", bin, "ntpd" to running, "iscntpd" to isc)).sysntpdLeft)
         assertEquals(listOf("sysntpd"), both.others)
         assertTrue(both.foreign)
     }

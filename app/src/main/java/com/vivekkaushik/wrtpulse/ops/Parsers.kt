@@ -3297,7 +3297,7 @@ object Parsers {
             null -> false
         }
         // An ntpd procd runs for the daemon the card does not drive: busybox's, left running under
-        // sysntpd once ISC ntpd took over, until a reboot finds its link gone.
+        // sysntpd once ISC ntpd took over, until something stops it.
         val stray = listOfNotNull(
             NtpDaemon.BUSYBOX.service.takeIf { daemon != NtpDaemon.BUSYBOX && busybox.isNotEmpty() },
             NtpDaemon.ISC.service.takeIf { daemon != NtpDaemon.ISC && isc.isNotEmpty() },
@@ -3320,6 +3320,7 @@ object Parsers {
             }.distinct(),
             others = (othersRunning + NtpState.OTHER_DAEMONS.filter { it in init }).distinct(),
             othersRunning = othersRunning.distinct(),
+            sysntpdInBoot = "${NtpDaemon.BUSYBOX.service} enabled" in init,
             foreign = ntpds > (if (running) 1 else 0),
         )
     }

@@ -78,6 +78,9 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     /** busybox's ntpd as sysntpd runs it: /usr/sbin/ntpd, a link to busybox. [initPresent] is sysntpd's script. */
     var busyboxLink = true
 
+    /** sysntpd's `stop` and `disable` do nothing: its ntpd runs on, and it stays in boot. */
+    var sysntpdSticks = false
+
     /**
      * The feeds' ISC ntpd: /etc/init.d/ntpd and /sbin/ntpd. Its init script writes the uci
      * servers to /var/etc/ntpd.conf ([iscConf]) on every start, a reload included; the running
@@ -387,6 +390,8 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
                     loadFirewall()
                 }
                 m.value == "/etc/init.d/sysntpd enable" -> if (initPresent) bootEnabled = true
+                m.value == "/etc/init.d/sysntpd disable" -> if (initPresent && !sysntpdSticks) bootEnabled = false
+                m.value == "/etc/init.d/sysntpd stop" -> if (initPresent && !sysntpdSticks) running = false
                 m.value == "/etc/init.d/sysntpd reload" -> if (initPresent) {
                     val ntp = uci.sections.firstOrNull { it.id == "ntp" }
                     val servers = ntp?.lists?.get("server").orEmpty()
@@ -411,7 +416,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     private companion object {
         /** What the fake acts on in a script's tail, in order; anything else (`uci commit system`) is a no-op here. */
         val STEPS = Regex(
-            """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd|ntpd) (?:reload|restart|enable)"""
+            """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd|ntpd) (?:reload|restart|enable|disable|stop)"""
         )
     }
 
@@ -1471,10 +1476,12 @@ class TimeStoreTest {
         assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
         s.syncNow()
         assertTrue(s.syncOutcome!!.ok)
+        // sysntpd is still in boot, where a busybox upgrade would start it again: the change takes it out.
         s.setNtpOn(false)
-        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
+        assertEquals("$ uci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd restart; }", s.commitLine())
         assertTrue(s.apply())
         assertFalse(router.iscRunning)
+        assertFalse(router.bootEnabled)
         // NTP off: nothing runs, and Sync now starts nothing behind the switch.
         assertNull(s.syncCommand)
         assertEquals("NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts.", s.syncBlocked)
@@ -1559,9 +1566,53 @@ class TimeStoreTest {
         val down = loaded()
         assertNull(down.syncCommand)
         assertEquals("sysntpd is already running; a second would fight it over the clock.", down.syncBlocked)
-        // An NTP change goes to ISC's script alone.
+        // An NTP change stops busybox's ntpd and takes sysntpd out of boot, then restarts ISC's.
         assertNull(down.addServer("time.cloudflare.com"))
-        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", down.commitLine())
+        assertEquals("$ uci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd restart; }", down.commitLine())
+    }
+
+    /**
+     * One process owns the clock: busybox's sysntpd, which ntpd's package leaves running and in
+     * boot, is stopped and taken out of boot by the next NTP change applied here. The change
+     * shows it, and the re-read checks it; with NTP switched off, no ntpd runs at all.
+     */
+    @Test
+    fun `an NTP change with ISC ntpd stops busybox's sysntpd and takes it out of boot`() = runTest {
+        router.installIsc()
+        val s = loaded()
+        assertEquals(
+            "busybox's ntpd still runs under sysntpd: two daemons set this clock. " +
+                "Applying an NTP change here stops sysntpd and takes it out of boot.",
+            s.ntpWarning,
+        )
+        s.setNtpOn(false)
+        assertEquals("$ uci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd restart; }", s.commitLine())
+        assertTrue(s.apply())
+        assertFalse(router.running)
+        assertFalse(router.bootEnabled)
+        assertFalse(router.iscRunning)
+        assertEquals(listOf("NTP is off — ntpd stopped.", "sysntpd stopped and taken out of boot."), s.outcome!!.lines)
+        assertTrue(s.time!!.ntp.othersRunning.isEmpty())
+        assertFalse(s.time!!.ntp.foreign)
+        // Back on, ISC's ntpd starts alone, and there is nothing left to stop.
+        s.setNtpOn(true)
+        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
+        assertTrue(s.apply())
+        assertTrue(router.iscRunning)
+        assertFalse(router.running)
+        assertEquals(listOf("NTP is on — ntpd running with 4 servers."), s.outcome!!.lines)
+        assertNull(s.ntpWarning)
+    }
+
+    /** The re-read is the verdict: a sysntpd still running, or still in boot, fails the apply, which says which. */
+    @Test
+    fun `a sysntpd that will not stop fails the apply, which says what is left`() = runTest {
+        router.installIsc()
+        router.sysntpdSticks = true
+        val s = loaded()
+        s.setNtpOn(false)
+        assertFalse(s.apply())
+        assertEquals(listOf("busybox's ntpd still runs under sysntpd.", "sysntpd is still enabled at boot."), s.outcome!!.lines)
     }
 
     /** The warning is about two clock-setters at once: with the card's own ntpd stopped, the other keeps the clock alone. */

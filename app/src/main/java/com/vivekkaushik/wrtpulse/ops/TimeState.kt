@@ -125,14 +125,25 @@ data class NtpState(
     /**
      * Other time daemons on the router, installed or running: chronyd and htpdate, which keep
      * settings of their own, and busybox's ntpd still running under sysntpd once ISC ntpd has
-     * taken over (until a reboot).
+     * taken over.
      */
     val others: List<String> = emptyList(),
     /** The ones of [others] running now: each sets the clock too. */
     val othersRunning: List<String> = emptyList(),
+    /** busybox's sysntpd is in boot: its script is there, and enabled. */
+    val sysntpdInBoot: Boolean = false,
 ) {
     /** There is a daemon this card drives. */
     val available: Boolean get() = daemon != null
+
+    /**
+     * busybox's sysntpd beside ISC ntpd, running its ntpd or in boot to start it. ISC's package
+     * removes busybox's /usr/sbin/ntpd link but leaves sysntpd as it was, so the ntpd it ran
+     * runs on; and a busybox upgrade puts the link back and starts sysntpd, in boot or not.
+     * An NTP change applied here stops it and takes it out of boot.
+     */
+    val sysntpdLeft: Boolean
+        get() = daemon == NtpDaemon.ISC && (NtpDaemon.BUSYBOX.service in othersRunning || sysntpdInBoot)
 
     /**
      * Nothing on the router keeps its time: no daemon the card drives, no other time daemon

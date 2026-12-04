@@ -2316,6 +2316,13 @@ object Commands {
     fun ntpEnable(daemon: NtpDaemon): String = "${daemon.script} enable"
 
     /**
+     * Stops busybox's sysntpd and takes it out of boot, where ISC ntpd is the daemon: its
+     * package removes busybox's /usr/sbin/ntpd link but leaves sysntpd running and in boot,
+     * and a busybox upgrade puts the link back and starts it. Then one ntpd sets the clock.
+     */
+    val SYSNTPD_OFF: List<String> = listOf("stop", "disable").map { "${NtpDaemon.BUSYBOX.script} $it" }
+
+    /**
      * The feeds' ISC ntpd: what the NTP card offers when nothing on the router keeps its time —
      * busybox built without ntpd, and no other time daemon. It reads `system.ntp` as sysntpd
      * does, so the card's settings carry over to it.
@@ -2345,9 +2352,10 @@ object Commands {
     /**
      * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
      * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
-     * for a [zone]; for an NTP change, [ntpEnable] when NTP comes on with its daemon off at boot,
-     * and [ntpApply]. [ntp] is the daemon that reads the change; null when NTP is not changing,
-     * or when no daemon on the router would read it (the settings wait in uci for one).
+     * for a [zone]; for an NTP change, [SYSNTPD_OFF] when [stopSysntpd] and [ntp] is ISC ntpd,
+     * [ntpEnable] when NTP comes on with its daemon off at boot, and [ntpApply]. [ntp] is the
+     * daemon that reads the change; null when NTP is not changing, or when no daemon on the
+     * router would read it (the settings wait in uci for one).
      *
      * The firewall follows the zone only once the zone has taken ([zoneLive]). Then the pauses'
      * ends the batch carried into the new zone are committed, and [FIREWALL_RELOAD] runs when
@@ -2368,6 +2376,7 @@ object Commands {
         ntp: NtpDaemon?,
         enableAtBoot: Boolean,
         firewall: Boolean = false,
+        stopSysntpd: Boolean = false,
     ): String {
         val writesFirewall = operations.any { it.startsWith("set firewall.") }
         val reloads = buildList {
@@ -2382,6 +2391,8 @@ object Commands {
                 }
             }
             if (ntp != null) {
+                // busybox's sysntpd goes first, so ISC's ntpd starts as the one that sets the clock.
+                if (stopSysntpd && ntp == NtpDaemon.ISC) addAll(SYSNTPD_OFF)
                 if (enableAtBoot) add(ntpEnable(ntp))
                 add(ntpApply(ntp))
             }
