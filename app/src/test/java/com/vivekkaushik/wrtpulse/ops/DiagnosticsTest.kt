@@ -115,9 +115,9 @@ class DiagnosticsTest {
 
     @Test
     fun `each tool's command is bounded and quotes its target`() {
-        assertEquals("ping -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", null))
+        assertEquals("ping -4 -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", null))
         assertEquals("ping6 -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.PING6, "2606:4700:4700::1111", null))
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", null))
+        assertEquals("traceroute -4 -n -q 1 -w 2 -m 30 '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", null))
         assertEquals("traceroute6 -n -q 1 -w 2 -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEROUTE6, "openwrt.org", null))
         assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagProgram.NSLOOKUP, "openwrt.org", null))
     }
@@ -125,12 +125,40 @@ class DiagnosticsTest {
     /** busybox traceroute reads `-I` as "probe with ICMP"; its interface option is `-i`. */
     @Test
     fun `the source interface uses each tool's own letter, and nslookup takes none`() {
-        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", "pppoe-wan"))
+        assertEquals("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", "pppoe-wan"))
         assertEquals("ping6 -c 5 -I 'pppoe-wan' '::1'", Commands.diagCommand(DiagProgram.PING6, "::1", "pppoe-wan"))
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'br-lan' '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", "br-lan"))
+        assertEquals("traceroute -4 -n -q 1 -w 2 -m 30 -i 'br-lan' '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", "br-lan"))
         assertEquals("traceroute6 -n -q 1 -w 2 -m 30 -i 'br-lan' '::1'", Commands.diagCommand(DiagProgram.TRACEROUTE6, "::1", "br-lan"))
         assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagProgram.NSLOOKUP, "openwrt.org", "pppoe-wan"))
-        assertEquals("ping -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.PING, "1.1.1.1", " "))
+        assertEquals("ping -4 -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.PING, "1.1.1.1", " "))
+    }
+
+    /**
+     * A name can have both families, and with IPv6 routing out the resolver can list the IPv6
+     * address first: OpenWrt builds busybox's ping and traceroute with PING6 and TRACEROUTE6 and
+     * without FEATURE_PREFER_IPV4_ADDRESS, so they would go over IPv6, as iputils' ping would.
+     * Both applets take -4 whatever the build: their option strings are
+     * `"qvAc:+s:t:+w:+W:+I:np:i:4" IF_PING6("6")` and `"FIlnrdvt:i:m:p:q:s:w:z:f:" "4"
+     * IF_TRACEROUTE6("6")` in busybox 1.36.1 (24.10) and 1.37.0 (25.12), and built without the
+     * IPv6 half they only know IPv4. An IPv6 address keeps its own family: -4 would refuse it.
+     */
+    @Test
+    fun `the IPv4 chips pin IPv4 for a name or an IPv4 address, and leave an IPv6 address its own family`() {
+        assertEquals("ping -4 -c 5 '192.168.1.1'", Commands.diagCommand(DiagProgram.PING, "192.168.1.1", null))
+        assertEquals("ping -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.PING, "2606:4700:4700::1111", null))
+        assertEquals("traceroute -4 -n -q 1 -w 2 -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEROUTE, "openwrt.org", null))
+        assertEquals(
+            "traceroute -n -q 1 -w 2 -m 30 -i 'pppoe-wan' '2606:4700:4700::1111'",
+            Commands.diagCommand(DiagProgram.TRACEROUTE, "2606:4700:4700::1111", "pppoe-wan"),
+        )
+        // iputils' ping the same, which got -4 even for an IPv6 address and refused it.
+        assertEquals("ping -4 -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "1.1.1.1", null))
+        assertEquals("ping -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "2606:4700:4700::1111", null))
+        // The IPv6 chips keep theirs, as busybox's ping6 and traceroute6 have no other: an IPv4
+        // address fails there either way. nslookup asks for both.
+        assertEquals("ping -6 -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING6, "1.1.1.1", null))
+        assertEquals("tracepath -6 -n -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEPATH, "openwrt.org", null))
+        assertEquals("nslookup '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.NSLOOKUP, "2606:4700:4700::1111", null))
     }
 
     /**
@@ -311,7 +339,7 @@ class DiagnosticsTest {
     fun `a run prints its PID, then becomes the tool, with stderr joined`() {
         val cmd = Commands.diagCommand(DiagProgram.PING, "openwrt.org", "pppoe-wan")
         assertEquals(
-            "echo '___wrt___ pid' \$\$; exec ping -c 5 -I 'pppoe-wan' 'openwrt.org' 2>&1",
+            "echo '___wrt___ pid' \$\$; exec ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org' 2>&1",
             Commands.diagRun(cmd),
         )
         // What the screen shows is in the line verbatim.

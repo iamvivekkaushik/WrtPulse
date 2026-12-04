@@ -42,14 +42,20 @@ enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
 
 /**
  * What a chip runs on this router. [binary] is what the shell execs, and what a Stop checks the
- * PID still belongs to; [family] and [options] go before the interface and the target.
+ * PID still belongs to; the family ([familyFor]) and [options] go before the interface and the
+ * target.
+ *
+ * The IPv4 chips say `-4` for a name or an IPv4 address. OpenWrt builds busybox's ping and
+ * traceroute with their IPv6 half (PING6, TRACEROUTE6) and without FEATURE_PREFER_IPV4_ADDRESS,
+ * so for a name that has both families they take the address the resolver lists first: the
+ * IPv6 one, wherever IPv6 routes out. Both take `-4` however busybox was built; without that
+ * half they only know IPv4 anyway.
  *
  * The busybox applet, unless the router has iputils' ping (from the offer on this page, or
  * System › Packages). Then `ping` is that one: it sits in /usr/bin, ahead of busybox's /bin on
- * OpenWrt's PATH. Unlike a busybox without ping6, which only knows IPv4, it takes either family
- * for a name unless told, so each chip names its own. OpenWrt's iputils-ping installs no `ping6`
- * (that symlink is a build option, off by default), so a router without busybox's ping6 gets
- * `ping -6` on the Ping6 chip.
+ * OpenWrt's PATH, and it too takes either family for a name unless told. OpenWrt's iputils-ping
+ * installs no `ping6` (that symlink is a build option, off by default), so a router without
+ * busybox's ping6 gets `ping -6` on the Ping6 chip.
  *
  * A router without busybox's traceroute6 gets iputils' tracepath on the Traceroute6 chip, from
  * iputils-tracepath, which installs /usr/bin/tracepath alone. It is not traceroute: it has no
@@ -59,7 +65,10 @@ enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
 enum class DiagProgram(
     val tool: DiagTool,
     val binary: String,
-    /** `-4` or `-6` for a program that serves both families; null for one that has its own. */
+    /**
+     * `-4` or `-6` for a program that would otherwise pick the family itself; null for one that
+     * has its own. A run puts it in through [familyFor].
+     */
     val family: String?,
     val options: String,
     /**
@@ -71,14 +80,14 @@ enum class DiagProgram(
     /** Said under the chips while it is the one picked: why the command isn't the applet's. */
     val note: String? = null,
 ) {
-    PING(DiagTool.PING, "ping", null, PING_OPTIONS, "-I"),
-    TRACEROUTE(DiagTool.TRACEROUTE, "traceroute", null, TRACE_OPTIONS, "-i"),
+    PING(DiagTool.PING, "ping", "-4", PING_OPTIONS, "-I"),
+    TRACEROUTE(DiagTool.TRACEROUTE, "traceroute", "-4", TRACE_OPTIONS, "-i"),
     NSLOOKUP(DiagTool.NSLOOKUP, "nslookup", null, "", null),
     PING6(DiagTool.PING6, "ping6", null, PING_OPTIONS, "-I"),
     TRACEROUTE6(DiagTool.TRACEROUTE6, "traceroute6", null, TRACE_OPTIONS, "-i"),
     IPUTILS_PING(
         DiagTool.PING, "ping", "-4", PING_OPTIONS, "-I",
-        note = "ping here is iputils', which can pick IPv6 for a name that has both; -4 keeps Ping on IPv4.",
+        note = "ping here is iputils', from iputils-ping, not busybox's.",
     ),
     IPUTILS_PING6(
         DiagTool.PING6, "ping", "-6", PING_OPTIONS, "-I",
@@ -95,6 +104,13 @@ enum class DiagProgram(
 
     /** The program as the page names it: `ping -6`, `ping6`, `tracepath -6`. */
     val runsAs: String get() = listOfNotNull(binary, family).joinToString(" ")
+
+    /**
+     * [family] for a run against a [kind] of target. An IPv6 address on an IPv4 chip goes without
+     * it: `-4` would only make the tool refuse the address, and an address has no family to
+     * choose. The IPv6 chips keep theirs for an IPv4 address, which fails there either way.
+     */
+    fun familyFor(kind: TargetKind): String? = family?.takeUnless { !tool.v6 && kind == TargetKind.IPV6 }
 
     companion object {
         /**

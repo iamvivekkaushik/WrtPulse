@@ -150,13 +150,13 @@ class DiagnosticsStoreTest {
     fun `a run streams its output without the PID line, and ping's numbers fill in`() = runTest {
         val s = store(recents = listOf("192.168.1.60"))
         s.target = " openwrt.org "
-        assertEquals("ping -c 5 'openwrt.org'", s.preview)
+        assertEquals("ping -4 -c 5 'openwrt.org'", s.preview)
         assertTrue(s.start())
         assertEquals("openwrt.org", s.target)
         assertEquals(listOf("openwrt.org", "192.168.1.60"), s.recents)
         assertEquals(listOf(listOf("openwrt.org", "192.168.1.60")), saved)
         runCurrent()
-        assertEquals(listOf(Commands.diagRun("ping -c 5 'openwrt.org'")), router.streams)
+        assertEquals(listOf(Commands.diagRun("ping -4 -c 5 'openwrt.org'")), router.streams)
 
         router.lines.send("___wrt___ pid 4242")
         router.lines.send("PING openwrt.org (64.226.122.113): 56 data bytes")
@@ -177,7 +177,7 @@ class DiagnosticsStoreTest {
         // A run that ended on its own needs no kill.
         assertTrue(router.execs.isEmpty())
         assertEquals(
-            "$ ping -c 5 'openwrt.org'\nPING openwrt.org (64.226.122.113): 56 data bytes\n" +
+            "$ ping -4 -c 5 'openwrt.org'\nPING openwrt.org (64.226.122.113): 56 data bytes\n" +
                 "64 bytes from 64.226.122.113: seq=0 ttl=52 time=18.412 ms\n" +
                 "64 bytes from 64.226.122.113: seq=1 ttl=52 time=17.936 ms\n" +
                 "5 packets transmitted, 5 packets received, 0% packet loss",
@@ -532,12 +532,12 @@ class DiagnosticsStoreTest {
         advanceUntilIdle()
         assertEquals(DiagPhase.DONE, s.phase)
         // Nothing changed yet: the card is still the run that just ended.
-        assertEquals("ping -c 5 '1.1.1.1'", s.shownCommand)
+        assertEquals("ping -4 -c 5 '1.1.1.1'", s.shownCommand)
         assertEquals(DiagPhase.DONE, s.shownPhase)
 
         s.pick(DiagTool.TRACEROUTE)
         s.target = "openwrt.org"
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 'openwrt.org'", s.shownCommand)
+        assertEquals("traceroute -4 -n -q 1 -w 2 -m 30 'openwrt.org'", s.shownCommand)
         // The ping's "done" is not this command's.
         assertEquals(DiagPhase.IDLE, s.shownPhase)
         s.target = ""
@@ -574,9 +574,9 @@ class DiagnosticsStoreTest {
 
         s.pick(DiagTool.TRACEROUTE)
         assertEquals(DiagPhase.IDLE, s.shownPhase)
-        assertEquals("ping -c 5 '1.1.1.1'", s.outputFrom)
+        assertEquals("ping -4 -c 5 '1.1.1.1'", s.outputFrom)
         s.target = ""
-        assertEquals("ping -c 5 '1.1.1.1'", s.outputFrom)
+        assertEquals("ping -4 -c 5 '1.1.1.1'", s.outputFrom)
         // Back on the same command, the card is that run again.
         s.pick(DiagTool.PING)
         s.target = "1.1.1.1"
@@ -589,9 +589,9 @@ class DiagnosticsStoreTest {
         s.apply(Parsers.diagProbe("___wrt___ tools\nping\ntraceroute\nnslookup\n___wrt___ v6\n___wrt___ dump\n$WAN_DUMP"))
         s.device = "pppoe-wan"
         s.target = "openwrt.org"
-        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
+        assertEquals("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
         s.tool = DiagTool.TRACEROUTE
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'pppoe-wan' 'openwrt.org'", s.preview)
+        assertEquals("traceroute -4 -n -q 1 -w 2 -m 30 -i 'pppoe-wan' 'openwrt.org'", s.preview)
         s.tool = DiagTool.NSLOOKUP
         assertEquals("nslookup 'openwrt.org'", s.preview)
         s.start()

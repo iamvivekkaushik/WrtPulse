@@ -2180,17 +2180,18 @@ object Commands {
 
     /**
      * The tool's own command line: what the screen shows, and what [diagRun] runs verbatim.
-     * [target] must already have passed [DiagTarget.check]; it is quoted all the same.
-     * [device] null or blank leaves the route to the routing table, and so does a [program]
-     * with no interface option.
+     * [target] must already have passed [DiagTarget.check]; it is quoted all the same, and its
+     * kind decides the family option (see [DiagProgram.familyFor]). [device] null or blank leaves
+     * the route to the routing table, and so does a [program] with no interface option.
      */
     fun diagCommand(program: DiagProgram, target: String, device: String?): String {
-        require(DiagTarget.check(target) is TargetCheck.Ok) { "not a diagnostics target: $target" }
+        val check = DiagTarget.check(target)
+        require(check is TargetCheck.Ok) { "not a diagnostics target: $target" }
         val dev = device?.takeIf { it.isNotBlank() && program.interfaceFlag != null }
         require(dev == null || DiagTarget.validDevice(dev)) { "not an interface name: $dev" }
         return buildString {
             append(program.binary)
-            program.family?.let { append(" $it") }
+            program.familyFor(check.kind)?.let { append(" $it") }
             if (program.options.isNotEmpty()) append(" ${program.options}")
             if (dev != null) append(" ${program.interfaceFlag} '${escapeValue(dev)}'")
             append(" '${escapeValue(target)}'")
