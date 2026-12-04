@@ -884,23 +884,81 @@ class ScheduleStoreTest {
         assertFalse(s.apply())
         val lines = s.scheduleOutcome!!.lines
         assertFalse(lines.toString(), lines.any { "put the old firewall back, so nothing changed" in it })
+        // Apply waits for the watcher, which tries the copy itself. This one never gets it back,
+        // so the read once it was due finds the batch still in.
         assertEquals(
-            "The router could not put the old firewall back (cp: can't create '/etc/config/firewall': No space left on device), " +
-                "so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.",
-            lines.last(),
+            listOf(
+                "The router could not put the old firewall back (cp: can't create '/etc/config/firewall': No space left on device), " +
+                    "so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.",
+                "The router kept it in uci, and nothing put the old firewall back, so the rules the read-back found wrong " +
+                    "above are still loaded.",
+            ),
+            lines.takeLast(2),
         )
-        assertTrue(s.scheduleOutcome!!.unsettled)
+        assertFalse(s.scheduleOutcome!!.unsettled)
+    }
+
+    @Test
+    fun `a rollback that fails waits for the watcher, and a forward tapped meanwhile goes only after it`() = runTest {
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        router.now = { testScheduler.currentTime }
+        val original = router.uci.show()
+        // The read-back finds a rule missing, and the copy back fails: `confirm` is gone again, so
+        // the watcher, still asleep, tries the copy itself when it wakes.
+        router.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        router.intercept = { command ->
+            if (command == Commands.FIREWALL_ROLLBACK_NOW) ExecResult("", "cp: can't create '/etc/config/firewall': No space left on device\n", 1) else null
+        }
+        s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
+        val first = async { s.apply() }
+        // 14 s in, a port forward turned off and Apply tapped: the first is still running, so
+        // nothing goes, and the forward stays staged.
+        advanceTimeBy(14_000)
+        s.toggleForward("@redirect[0]")
+        s.apply()
+        assertEquals(1, router.applies.size)
+        assertTrue(s.applying)
+        // The watcher woke and put the old firewall back; the read once it was due says so.
+        assertFalse(first.await())
+        assertTrue(currentTime >= FirewallStore.ROLLBACK_SECONDS * 1_000L)
+        assertTrue(s.rolledBack)
+        assertEquals(original, router.uci.show())
+        assertEquals(
+            listOf(
+                "kids-tablet · Weekend (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$KIDS-2b).",
+                "The router could not put the old firewall back (cp: can't create '/etc/config/firewall': No space left on device), " +
+                    "so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.",
+                "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
+            ),
+            s.scheduleOutcome!!.lines,
+        )
+        assertFalse(s.scheduleOutcome!!.unsettled)
+        assertEquals(2, s.schedulePending(KIDS))
+        // The forward goes once it has settled, on its own.
+        s.revertSchedule(KIDS)
+        assertTrue(s.apply())
+        assertEquals(2, router.applies.size)
+        assertEquals("0", router.uci.options("ha")!!["enabled"])
     }
 
     @Test
     fun `a rollback found later is told in the outcome of the schedule Apply it undid, once, and not after another Apply`() = runTest {
         val (s, router) = setup(listOf(SCHOOL_NIGHTS))
         router.skip = setOf("wrtpulse-sched-$KIDS-2b")
+        // The rollback fails, and the reads after it get no answer, the one once the watcher was due
+        // too: the app cannot tell yet which way it went.
         router.intercept = { command ->
-            if (command == Commands.FIREWALL_ROLLBACK_NOW) ExecResult("", "cp: can't create '/etc/config/firewall': No space left on device\n", 1) else null
+            when {
+                command == Commands.FIREWALL_ROLLBACK_NOW ->
+                    ExecResult("", "cp: can't create '/etc/config/firewall': No space left on device\n", 1)
+                command.startsWith(Commands.FIREWALL_STATE) && Commands.FIREWALL_ROLLBACK_NOW in router.execs ->
+                    throw SshException.Timeout("the firewall read")
+                else -> null
+            }
         }
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
         assertFalse(s.apply())
+        assertTrue(s.scheduleOutcome!!.unsettled)
         // The watcher, still asleep when the rollback failed, gets the copy back when it wakes. The
         // reads after it tell that in this Apply's outcome, once, for the clients it carried.
         router.intercept = null

@@ -318,6 +318,17 @@ class SnippetSafetyTest {
         reads("ls 123456789>/dev/null", "cat 123456789</tmp/x")
     }
 
+    /**
+     * After `>&`, busybox 1.36's ash keeps a digit run that is no valid descriptor (too big
+     * for an int) as a file name and writes both streams to it; 1.37 refuses the line. Up to 9
+     * digits is a descriptor to both, so only that many run on a hold.
+     */
+    @Test
+    fun `ten or more digits after an ampersand redirect ask`() {
+        asks("uptime >&3000000000", "uptime >&12345678901", "uptime >&1234567890")
+        reads("ls >&123456789")
+    }
+
     /** ash's digits are 0 to 9: any other digit is a letter of a word, not a descriptor. */
     @Test
     fun `only ascii digits name a descriptor`() {
