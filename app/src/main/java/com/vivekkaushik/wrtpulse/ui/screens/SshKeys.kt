@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.data.KeyImportStore
 import com.vivekkaushik.wrtpulse.data.SshKeyStore
 import com.vivekkaushik.wrtpulse.ops.AuthorizedKey
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -53,15 +55,26 @@ import kotlinx.coroutines.launch
  * app is currently signed in with.
  */
 @Composable
-fun SshKeysScreen(store: SshKeyStore?, latencyMs: Int, onBack: () -> Unit) {
+fun SshKeysScreen(
+    store: SshKeyStore?,
+    latencyMs: Int,
+    onBack: () -> Unit,
+    /** Use a key you already have (#3); null where there is no live router. */
+    importStore: KeyImportStore? = null,
+    routerName: String = "",
+) {
     val scope = rememberCoroutineScope()
     var paste by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<AuthorizedKey?>(null) }
     var renaming by remember { mutableStateOf<AuthorizedKey?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
+    // Leaving the screen drops any key still held, pasted or unlocked; a switch already
+    // running keeps its own copy and finishes.
+    DisposableEffect(importStore) { onDispose { importStore?.forget() } }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar("SSH keys", onBack) {
@@ -107,6 +120,19 @@ fun SshKeysScreen(store: SshKeyStore?, latencyMs: Int, onBack: () -> Unit) {
                                     toast = store.add(paste)
                                     if (toast?.startsWith("Failed") != true) { adding = false; paste = "" }
                                 }
+                            }
+                        }
+                        if (importStore != null) {
+                            Spacer(Modifier.height(if (importing) 9.dp else 6.dp))
+                            if (importing) {
+                                KeyImportCard(
+                                    store = importStore,
+                                    routerName = routerName,
+                                    onClose = { importing = false; importStore.forget() },
+                                    onRouterChanged = { scope.launch { if (!store.busy && !store.loading) store.load() } },
+                                )
+                            } else {
+                                GhostButton("Use a key you already have", border = Wrt.TextTertiary) { importing = true }
                             }
                         }
                         toast?.let {

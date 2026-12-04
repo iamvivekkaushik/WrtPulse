@@ -1315,10 +1315,17 @@ object Commands {
     fun cleanComment(raw: String): String =
         raw.filter { it.isLetterOrDigit() || it in "._@- " }.trim().take(120).trim()
 
-    /** Everything the SSH keys screen needs, in one round trip. */
+    /**
+     * Everything the SSH keys screen needs, in one round trip. The bare `echo` ends the file's
+     * last line when it has no newline (a file edited by hand, say). Without it the next marker
+     * joins that line: the section after it never starts, and the key on the line reads as gone,
+     * or with the marker in its label. When the file does end in one, [Parsers.sections] trims
+     * the blank line this leaves.
+     */
     val SSH_KEYS: String = listOf(
         "echo $SECTION keys",
         "cat $AUTHORIZED_KEYS 2>/dev/null",
+        "echo",
         "echo $SECTION perms",
         "ls -l $AUTHORIZED_KEYS 2>/dev/null",
         "echo $SECTION dropbear",
@@ -1367,6 +1374,73 @@ object Commands {
             "if [ \$rc -le 1 ]; then mv $f.tmp $f && chmod 600 $f && echo removed; " +
             "else rm -f $f.tmp; echo \"grep failed: \$rc\"; exit 1; fi"
     }
+
+    /**
+     * What a switch to a key the user already has reads first, in one round trip: the keys
+     * screen's read, then the key types this dropbear was built with (`dropbearkey -h` lists
+     * exactly those, ECDSA curves included), then whether root's password is blank — OpenWrt's
+     * dropbear then lets root in with no password at all, and a login proves nothing. Only a
+     * count crosses for root, never the hash. Reads only.
+     */
+    val KEY_IMPORT_READ: String = listOf(
+        SSH_KEYS,
+        "echo $SECTION types",
+        "dropbearkey -h 2>&1",
+        "echo $SECTION rootpw",
+        "grep -c '^root::' /etc/shadow 2>/dev/null",
+    ).joinToString("; ")
+
+    /**
+     * Appends a key the user brought, unless dropbear reads a line with it already. Unlike
+     * [installKey], which matches the whole line, this matches the blob, as a whole field of
+     * any line but two that dropbear never matches: a `#` comment, and the key's own type-then-
+     * blob line out of shape (indented, or a tab or a second space after the type, where
+     * dropbear wants the type at the line's first byte and one space after it). The same key
+     * under another label is the same key, and a second line for it would be a duplicate; a
+     * copy dropbear skips gets a line it reads after it, and stays as it was. It is the test
+     * [KeyImport.RouterKeys.mentions] makes of the file. A file whose last line has no newline
+     * (one edited by hand, say) gets one first, as [adblockAllow] does: the key would otherwise
+     * join that line, and taking it back would take the key that was on it too. The line is
+     * rebuilt from parts that have been through [parsePublicKey]'s alphabets, so single quotes
+     * hold it, type and blob included; null when they don't.
+     */
+    fun authorizeKey(type: String, blob: String, comment: String): String? {
+        val line = authorizedLine(type, blob, comment) ?: return null
+        val f = AUTHORIZED_KEYS
+        return "mkdir -p /etc/dropbear && touch $f && " +
+            "(awk -v t='$type' -v b='$blob' " +
+            "'\$1 ~ /^#/ || (\$1 == t && \$2 == b && \$0 != (t \" \" b) && index(\$0, t \" \" b \" \") != 1) { next } " +
+            "{ for (i = 1; i <= NF; i++) if (\$i == b) seen = 1 } END { exit !seen }' $f || " +
+            "{ [ -n \"\$(tail -c 1 $f)\" ] && echo >> $f; echo '$line' >> $f; }) && chmod 600 $f"
+    }
+
+    /**
+     * Takes back out the line [authorizeKey] appended, and nothing else: matched as that whole
+     * line, so a line that was there before stays even when it carries the same blob, behind
+     * options or after a `#`. Same temp-file-then-move discipline and exit-code check as
+     * [removeKey]. Null where [authorizeKey] is.
+     */
+    fun takeBackKey(type: String, blob: String, comment: String): String? {
+        val line = authorizedLine(type, blob, comment) ?: return null
+        val f = AUTHORIZED_KEYS
+        return "[ -f $f ] || { echo missing; exit 1; }; " +
+            "grep -vxF '$line' $f > $f.tmp; rc=\$?; " +
+            "if [ \$rc -le 1 ]; then mv $f.tmp $f && chmod 600 $f && echo removed; " +
+            "else rm -f $f.tmp; echo \"grep failed: \$rc\"; exit 1; fi"
+    }
+
+    /** The line [authorizeKey] writes and [takeBackKey] matches, or null unless every part holds. */
+    private fun authorizedLine(type: String, blob: String, comment: String): String? {
+        val line = listOf(type, blob, cleanComment(comment)).filter { it.isNotBlank() }.joinToString(" ")
+        val parsed = parsePublicKey(line) ?: return null
+        return line.takeIf { parsed.first == type && parsed.second == blob }
+    }
+
+    /**
+     * What the fresh login that proves an imported key runs: the shell's no-op. The login is
+     * the proof; this shows the new connection can run a command, as every screen will ask it to.
+     */
+    const val KEY_PROOF = ":"
 
 
     // -----------------------------------------------------------------------

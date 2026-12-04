@@ -98,6 +98,12 @@ object WrtIcons {
         "M15 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2",
         "M9 13h6", "M9 16h4",
     )
+
+    /** SSH keys' Choose file: a key file from the phone's own storage. */
+    val Folder = stroked(
+        "folder", 1.7f,
+        "M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z",
+    )
     val Pencil = stroked("pencil", 1.8f, "M4 20l4-1L20 7l-3-3L5 16l-1 4z")
     val RadioWaves = stroked(
         "radio", 1.6f,
