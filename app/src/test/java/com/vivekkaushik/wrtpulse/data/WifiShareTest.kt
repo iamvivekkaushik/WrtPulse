@@ -25,11 +25,11 @@ import org.junit.Test
 
 /**
  * A router that answers every command with the same `uci show` sections and records what it
- * was asked, so a test can say nothing was written. [wireless] can change between reads, as
- * an edit made elsewhere in the app changes the router, and the next [timeouts] commands time
- * out, as a read does while Wi-Fi reloads.
+ * was asked, so a test can say nothing was written. [wireless] and [network] can change between
+ * reads, as an edit made elsewhere in the app changes the router, and the next [timeouts]
+ * commands time out, as a read does while Wi-Fi reloads.
  */
-private class UciRouter(var wireless: String, private val network: String = "", private val firewall: String = "") :
+private class UciRouter(var wireless: String, var network: String = "", private val firewall: String = "") :
     SshClient {
     val commands = mutableListOf<String>()
     var timeouts = 0
@@ -292,6 +292,40 @@ class WifiShareTest {
         assertNull(store.error)
         assertEquals(since + 1, store.reads)
         assertEquals("guest-password", store.share()!!.code!!.key)
+    }
+
+    @Test
+    fun `Create after the opening's read builds on the subnet that read leaves free, with the name and password typed`() = runTest {
+        val wireless = """
+            wireless.radio0=wifi-device
+            wireless.radio0.band='2g'
+        """.trimIndent()
+        val lan = """
+            network.lan=interface
+            network.lan.proto='static'
+            network.lan.ipaddr='192.168.1.1'
+        """.trimIndent()
+        val router = UciRouter(wireless, network = lan)
+        val iot = GuestStore(session(router), NetworkKind.IOT)
+        // The IoT sheet is opened and closed: nothing uses 192.168.3.x, so that is its pick.
+        iot.load()
+        // The guest network is made on 192.168.3.1. The IoT sheet opens again, and its form
+        // shows before the opening's read is back, so it starts from the earlier read.
+        router.network = lan + "\n" + """
+            network.wrtpulse_guest=interface
+            network.wrtpulse_guest.proto='static'
+            network.wrtpulse_guest.ipaddr='192.168.3.1'
+        """.trimIndent()
+        val form = iot.defaults(null)
+        assertEquals("192.168.3.1", form.routerIp)
+        // The opening's read finds the guest network's address, then Create is pressed.
+        iot.load()
+        assertTrue(iot.create(form.copy(ssid = "Test-IoT", key = "test-passphrase")))
+        val batch = router.commands.single { it.startsWith("uci batch") }
+        assertTrue(batch, "set network.wrtpulse_iot.ipaddr='192.168.4.1'" in batch)
+        assertFalse(batch, "192.168.3.1" in batch)
+        assertTrue(batch, "set wireless.wrtpulse_iot.ssid='Test-IoT'" in batch)
+        assertTrue(batch, "set wireless.wrtpulse_iot.key='test-passphrase'" in batch)
     }
 
     @Test
