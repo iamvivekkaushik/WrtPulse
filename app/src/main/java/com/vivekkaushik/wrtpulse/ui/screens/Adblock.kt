@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -79,7 +78,8 @@ private const val TOP_SHOWN = 5
  * Network › DNS ad-blocking (design 10): what the router runs, on or off as adblock reads it
  * back, the switch and the command it runs, the counts from adblock's last DNS report, its top
  * blocked names, and Allow a domain with its command. AdGuard Home, adblock-lean and adblock-fast
- * are named when the router has them; with none of them, the options and the install offer.
+ * are named when the router has them; with none of them, what adblock does and the offer to
+ * install it.
  */
 @Composable
 fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
@@ -550,15 +550,19 @@ private fun OtherBlockerCard(s: AdblockState) {
     }
 }
 
-/** No blocker at all: the three options, and the offer of the lightest. */
+/**
+ * No blocker at all: what adblock does, and the offer to install it. The other blockers are only
+ * named once the router has one: adblock is the one the app installs and then runs.
+ */
 @Composable
 private fun NothingInstalled(onSetUp: () -> Unit) {
     Card {
         Text("Nothing blocks ads on this router", style = sans(13f, 600))
-        Dim("Three projects do it on OpenWrt:", Modifier.padding(top = 4.dp))
-        Option("adblock", "The lightest. It gives the router's DNS server a blocklist built from public feeds, and adds no DNS server of its own.")
-        Option("AdGuard Home", "A DNS server of its own, with a web page, a query log and counts. It needs far more flash and memory.")
-        Option("adblock-lean", "A script for dnsmasq, installed from its own GitHub page rather than the package feed.")
+        Dim(
+            "adblock gives the router's own DNS server a blocklist built from public feeds, so every device on " +
+                "the network is covered. It adds no DNS server of its own.",
+            Modifier.padding(top = 4.dp),
+        )
     }
     Row(
         Modifier
@@ -583,15 +587,6 @@ private fun NothingInstalled(onSetUp: () -> Unit) {
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
         ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
-    }
-}
-
-@Composable
-private fun Option(name: String, text: String) {
-    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // One width for all three names, so the descriptions start in one column.
-        Text(name, style = mono(10.5f, 600, Wrt.TextPrimary), modifier = Modifier.width(84.dp).padding(top = 1.dp))
-        Text(text, style = sans(10.5f, 400, Wrt.TextSecondary, lineHeight = 15.sp), modifier = Modifier.weight(1f))
     }
 }
 
