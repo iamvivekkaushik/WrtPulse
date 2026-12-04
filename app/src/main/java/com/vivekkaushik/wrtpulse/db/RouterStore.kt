@@ -136,6 +136,43 @@ interface ClientNameDao {
     suspend fun delete(mac: String)
 }
 
+/**
+ * A terminal snippet the user saved: one line, inserted at the prompt from the drawer. Kept
+ * on this phone, never on the router.
+ */
+@Entity(tableName = "snippets")
+data class SnippetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val command: String,
+    /**
+     * The one router this is offered on, by [RouterEntity.identity] — the key host-key pins
+     * and mesh rows use too, so it survives a rename or a new address. Null offers it on
+     * every router.
+     */
+    val routerIdentity: String? = null,
+)
+
+@Dao
+interface SnippetDao {
+    /** Oldest first, so a new snippet lands at the end of the list, next to New snippet. */
+    @Query("SELECT * FROM snippets ORDER BY id")
+    fun all(): Flow<List<SnippetEntity>>
+
+    @Insert
+    suspend fun insert(snippet: SnippetEntity): Long
+
+    @Query("UPDATE snippets SET title = :title, command = :command, routerIdentity = :routerIdentity WHERE id = :id")
+    suspend fun update(id: Long, title: String, command: String, routerIdentity: String?)
+
+    @Query("DELETE FROM snippets WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** A forgotten router's own snippets go with it; the ones for every router stay. */
+    @Query("DELETE FROM snippets WHERE routerIdentity = :identity")
+    suspend fun deleteForRouter(identity: String)
+}
+
 @Dao
 interface RouterDao {
     @Query("SELECT * FROM routers ORDER BY lastSeenEpoch DESC")
@@ -207,12 +244,23 @@ interface RouterDao {
     suspend fun setGroup(id: Long, group: String?)
 }
 
-@Database(entities = [RouterEntity::class, ClientName::class], version = 7, exportSchema = false)
+@Database(entities = [RouterEntity::class, ClientName::class, SnippetEntity::class], version = 8, exportSchema = false)
 abstract class WrtDb : RoomDatabase() {
     abstract fun routers(): RouterDao
     abstract fun clientNames(): ClientNameDao
+    abstract fun snippets(): SnippetDao
 
     companion object {
+        /**
+         * The snippets table exactly as Room creates it on a fresh install — copied from the
+         * generated `WrtDb_Impl`. Room checks the table against the entity when it opens an
+         * upgraded database, so any difference here (column order, a NOT NULL, the key) would
+         * crash every upgrade. `MigrationSqlTest` holds the two together.
+         */
+        internal const val CREATE_SNIPPETS =
+            "CREATE TABLE IF NOT EXISTS `snippets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT NOT NULL, `command` TEXT NOT NULL, `routerIdentity` TEXT)"
+
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE routers ADD COLUMN privateKey BLOB")
@@ -277,9 +325,19 @@ abstract class WrtDb : RoomDatabase() {
             }
         }
 
+        /** Terminal snippets: one new table, nothing else touched. */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_SNIPPETS)
+            }
+        }
+
         fun build(context: Context): WrtDb =
             Room.databaseBuilder(context, WrtDb::class.java, "wrtpulse.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+                    MIGRATION_7_8,
+                )
                 .build()
     }
 }

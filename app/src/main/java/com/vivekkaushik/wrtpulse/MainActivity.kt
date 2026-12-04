@@ -62,6 +62,9 @@ import com.vivekkaushik.wrtpulse.data.RootNudge
 import com.vivekkaushik.wrtpulse.data.RootPasswordStore
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.data.ServiceStore
+import com.vivekkaushik.wrtpulse.data.SnippetKeys
+import com.vivekkaushik.wrtpulse.data.SnippetSearch
+import com.vivekkaushik.wrtpulse.data.SnippetStore
 import com.vivekkaushik.wrtpulse.data.SshKeyStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.TerminalSessions
@@ -109,6 +112,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -158,6 +162,10 @@ private fun WrtPulseApp() {
 
     // Saved routers drive the start destination: returning users land on their list.
     val savedRouters by remember { WrtRuntime.db.routers().all() }.collectAsState(initial = null)
+    // The terminal's own snippets, every router's: the drawer shows the ones for the router in
+    // hand, and forgetting a router says how many of its own go with it.
+    val snippetStore = remember { SnippetStore(WrtRuntime.db.snippets()) }
+    val savedSnippets by remember { snippetStore.all }.collectAsState(initial = emptyList())
     LaunchedEffect(savedRouters) {
         if (dest == Dest.Boot && savedRouters != null) {
             dest = if (savedRouters!!.isEmpty()) Dest.Onboarding1 else Dest.RouterList
@@ -559,13 +567,16 @@ private fun WrtPulseApp() {
                         // rebuilt from the saved row, so it has to be told.
                         if (currentRouter == e.name) currentRouter = name
                     },
+                    snippetCounts = savedSnippets.mapNotNull { it.routerIdentity }.groupingBy { it }.eachCount(),
                     onDelete = { e ->
-                        // Local only: the row, its sealed credential and its pinned host key
+                        // Local only: the row, its sealed credential, its pinned host key, its
+                        // recent Diagnostics targets and the terminal snippets kept for it alone
                         // go; the router is never touched. RouterList spells that out before
-                        // confirming. Its recent Diagnostics targets go with it.
+                        // confirming.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
+                            runCatching { snippetStore.forgetRouter(e.identity) }
                         }
                         prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
@@ -879,6 +890,8 @@ private fun WrtPulseApp() {
                                 )
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }
+                                    // Snippets kept "only for" a router key on the identity its pins use.
+                                    val snippetScope = session?.target?.pinScope
                                     TerminalScreen(
                                         sessions = termSessions,
                                         routerName = currentRouter,
@@ -886,11 +899,29 @@ private fun WrtPulseApp() {
                                         pendingCommand = termPending,
                                         snippetsOpen = snippetsOpen,
                                         onToggleSnippets = { snippetsOpen = it },
+                                        // Both go through the shell's own send, as the keys do; with no
+                                        // shell (the design-time screen) they only fill the prompt.
                                         onInsertSnippet = { cmd ->
-                                            val shell = termSessions?.current
-                                            if (shell != null) scope.launch { shell.send(cmd) } else termPending = cmd
+                                            val live = termSessions
+                                            if (live?.current != null) live.insert(cmd)
+                                            else termPending = SnippetKeys.insert(cmd).orEmpty()
                                             snippetsOpen = false
                                         },
+                                        onRunSnippet = { cmd ->
+                                            val live = termSessions
+                                            if (live?.current != null) live.run(cmd)
+                                            else { termPending = SnippetKeys.insert(cmd).orEmpty(); true }
+                                        },
+                                        canRunSnippet = {
+                                            val live = termSessions
+                                            live == null || live.current == null || live.canRun()
+                                        },
+                                        snippets = SnippetSearch.forRouter(savedSnippets, snippetScope),
+                                        snippetScope = snippetScope,
+                                        // In the app's scope, so closing the dialog mid-save can't
+                                        // cancel it; the dialog waits for the answer.
+                                        onSaveSnippet = { draft -> scope.async { snippetStore.save(draft) }.await() },
+                                        onDeleteSnippet = { s -> scope.launch { runCatching { snippetStore.delete(s.id) } } },
                                     )
                                 }
                                 MainTab.System -> if (aboutOpen) {

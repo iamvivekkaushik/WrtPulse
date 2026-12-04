@@ -137,6 +137,22 @@ class ForgetRouterNotesTest {
         val notes = forgetRouterNotes(entity(host = "192.168.2.1"), connectedIdentity = "10.0.0.1:22")
         assertFalse(notes.any { it.contains("session stays open") })
     }
+
+    @Test
+    fun `a router with no snippets of its own says nothing about snippets`() {
+        val notes = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 0)
+        assertFalse(notes.any { it.contains("snippet") })
+    }
+
+    /** They are deleted with the row, so the dialog says so before Forget is pressed. */
+    @Test
+    fun `snippets kept for the router are named before they go`() {
+        val one = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 1)
+        assertTrue(one.any { it.contains("the terminal snippet kept for it are deleted") })
+        val three = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 3)
+        assertTrue(three.any { it.contains("the 3 terminal snippets kept for it are deleted") })
+        assertTrue(three.any { it.contains("Nothing changes on the router") })
+    }
 }
 
 /** The name is the only thing telling two saved routers apart, so a blank one is refused. */
