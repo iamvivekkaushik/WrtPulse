@@ -115,36 +115,76 @@ class DiagnosticsTest {
 
     @Test
     fun `each tool's command is bounded and quotes its target`() {
-        assertEquals("ping -c 5 'openwrt.org'", Commands.diagCommand(DiagTool.PING, "openwrt.org", null))
-        assertEquals("ping6 -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagTool.PING6, "2606:4700:4700::1111", null))
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 '1.1.1.1'", Commands.diagCommand(DiagTool.TRACEROUTE, "1.1.1.1", null))
-        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 'openwrt.org'", Commands.diagCommand(DiagTool.TRACEROUTE6, "openwrt.org", null))
-        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagTool.NSLOOKUP, "openwrt.org", null))
+        assertEquals("ping -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", null))
+        assertEquals("ping6 -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.PING6, "2606:4700:4700::1111", null))
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", null))
+        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEROUTE6, "openwrt.org", null))
+        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagProgram.NSLOOKUP, "openwrt.org", null))
     }
 
     /** busybox traceroute reads `-I` as "probe with ICMP"; its interface option is `-i`. */
     @Test
     fun `the source interface uses each tool's own letter, and nslookup takes none`() {
-        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", Commands.diagCommand(DiagTool.PING, "openwrt.org", "pppoe-wan"))
-        assertEquals("ping6 -c 5 -I 'pppoe-wan' '::1'", Commands.diagCommand(DiagTool.PING6, "::1", "pppoe-wan"))
-        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'br-lan' '1.1.1.1'", Commands.diagCommand(DiagTool.TRACEROUTE, "1.1.1.1", "br-lan"))
-        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 -i 'br-lan' '::1'", Commands.diagCommand(DiagTool.TRACEROUTE6, "::1", "br-lan"))
-        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagTool.NSLOOKUP, "openwrt.org", "pppoe-wan"))
-        assertEquals("ping -c 5 '1.1.1.1'", Commands.diagCommand(DiagTool.PING, "1.1.1.1", " "))
+        assertEquals("ping -c 5 -I 'pppoe-wan' 'openwrt.org'", Commands.diagCommand(DiagProgram.PING, "openwrt.org", "pppoe-wan"))
+        assertEquals("ping6 -c 5 -I 'pppoe-wan' '::1'", Commands.diagCommand(DiagProgram.PING6, "::1", "pppoe-wan"))
+        assertEquals("traceroute -n -q 1 -w 2 -m 30 -i 'br-lan' '1.1.1.1'", Commands.diagCommand(DiagProgram.TRACEROUTE, "1.1.1.1", "br-lan"))
+        assertEquals("traceroute6 -n -q 1 -w 2 -m 30 -i 'br-lan' '::1'", Commands.diagCommand(DiagProgram.TRACEROUTE6, "::1", "br-lan"))
+        assertEquals("nslookup 'openwrt.org'", Commands.diagCommand(DiagProgram.NSLOOKUP, "openwrt.org", "pppoe-wan"))
+        assertEquals("ping -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.PING, "1.1.1.1", " "))
+    }
+
+    /**
+     * iputils' ping serves both families and, given neither -4 nor -6, pings whichever the
+     * resolver lists first; busybox's without ping6 only ever knew IPv4.
+     */
+    @Test
+    fun `iputils' ping is told its family, -4 on Ping and -6 on Ping6, and takes -I`() {
+        assertEquals("ping -4 -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "openwrt.org", null))
+        assertEquals(
+            "ping -6 -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'",
+            Commands.diagCommand(DiagProgram.IPUTILS_PING6, "2606:4700:4700::1111", "pppoe-wan"),
+        )
+        assertEquals("ping -6", DiagProgram.IPUTILS_PING6.runsAs)
+        assertEquals("ping6", DiagProgram.PING6.runsAs)
+    }
+
+    @Test
+    fun `each chip runs busybox's applet where the router has it, and iputils' ping where it is`() {
+        val busybox = DiagProbe(setOf("ping", "traceroute", "nslookup", "ping6", "traceroute6"), ipv6Up = true, links = emptyList())
+        assertEquals(DiagProgram.PING, DiagProgram.of(DiagTool.PING, busybox))
+        assertEquals(DiagProgram.PING6, DiagProgram.of(DiagTool.PING6, busybox))
+        val bare = DiagProbe(setOf("ping", "traceroute", "nslookup"), ipv6Up = true, links = emptyList())
+        assertNull(DiagProgram.of(DiagTool.PING6, bare))
+        val iputils = bare.copy(iputilsPing = true)
+        assertEquals(DiagProgram.IPUTILS_PING, DiagProgram.of(DiagTool.PING, iputils))
+        assertEquals(DiagProgram.IPUTILS_PING6, DiagProgram.of(DiagTool.PING6, iputils))
+        // Busybox's ping6 is kept wherever the router has it.
+        assertEquals(DiagProgram.PING6, DiagProgram.of(DiagTool.PING6, iputils.copy(tools = iputils.tools + "ping6")))
+        assertEquals(DiagProgram.NSLOOKUP, DiagProgram.of(DiagTool.NSLOOKUP, iputils))
+    }
+
+    @Test
+    fun `the iputils-ping offer says what changes on the router, ping itself included`() {
+        assertEquals("iputils-ping", DiagOffer.PING6.pkg)
+        assertEquals(DiagProgram.IPUTILS_PING6, DiagOffer.PING6.program)
+        val text = DiagOffer.PING6.consent
+        listOf("/usr/bin/ping", "kmod-crypto-md5", "/bin/ping", "terminal", "scripts", "ping -4", "ping -6").forEach {
+            assertTrue("the consent text names $it", text.contains(it))
+        }
     }
 
     @Test
     fun `the builder refuses a target or interface the validator would`() {
         listOf("-f", "--help", ";reboot", "\$(x)", "a b", "x".repeat(300), "0x7f000001").forEach { target ->
             try {
-                Commands.diagCommand(DiagTool.PING, target, null)
+                Commands.diagCommand(DiagProgram.PING, target, null)
                 fail("built a command for $target")
             } catch (_: IllegalArgumentException) {
             }
         }
         listOf("-x", "a b", "br-lan;reboot").forEach { device ->
             try {
-                Commands.diagCommand(DiagTool.PING, "1.1.1.1", device)
+                Commands.diagCommand(DiagProgram.PING, "1.1.1.1", device)
                 fail("built a command with interface $device")
             } catch (_: IllegalArgumentException) {
             }
@@ -153,7 +193,7 @@ class DiagnosticsTest {
 
     @Test
     fun `a run prints its PID, then becomes the tool, with stderr joined`() {
-        val cmd = Commands.diagCommand(DiagTool.PING, "openwrt.org", "pppoe-wan")
+        val cmd = Commands.diagCommand(DiagProgram.PING, "openwrt.org", "pppoe-wan")
         assertEquals(
             "echo '___wrt___ pid' \$\$; exec ping -c 5 -I 'pppoe-wan' 'openwrt.org' 2>&1",
             Commands.diagRun(cmd),
@@ -169,12 +209,14 @@ class DiagnosticsTest {
                 "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
                 "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
                 "if ours; then echo running; else echo gone; fi",
-            Commands.diagStop(4242, DiagTool.PING),
+            Commands.diagStop(4242, DiagProgram.PING),
         )
-        assertTrue(Commands.diagStop(77, DiagTool.TRACEROUTE6).contains("= traceroute6 ]"))
+        assertTrue(Commands.diagStop(77, DiagProgram.TRACEROUTE6).contains("= traceroute6 ]"))
+        // What was exec'd, not the chip: a `ping -6` is a ping.
+        assertTrue(Commands.diagStop(78, DiagProgram.IPUTILS_PING6).contains("= ping ]"))
         listOf(0, 1, -5).forEach { pid ->
             try {
-                Commands.diagStop(pid, DiagTool.PING)
+                Commands.diagStop(pid, DiagProgram.PING)
                 fail("signalled pid $pid")
             } catch (_: IllegalArgumentException) {
             }
@@ -187,6 +229,16 @@ class DiagnosticsTest {
         assertTrue(probe.contains("for t in ping traceroute nslookup ping6 traceroute6; do command -v \$t"))
         assertTrue(probe.contains("ip -6 route show default"))
         assertTrue(probe.contains("ubus call network.interface dump"))
+        // Which ping `ping` is: iputils' names itself, busybox's refuses -V.
+        assertTrue(probe.contains("echo ___wrt___ ping; ping -V 2>/dev/null | head -n 1"))
+    }
+
+    @Test
+    fun `the probe tells iputils' ping from busybox's`() {
+        val iputils = Parsers.diagProbe("___wrt___ tools\nping\n___wrt___ ping\nping from iputils 20240905\n___wrt___ v6\n___wrt___ dump\n{}")
+        assertTrue(iputils.iputilsPing)
+        assertFalse(Parsers.diagProbe("___wrt___ tools\nping\n___wrt___ ping\n___wrt___ v6\n___wrt___ dump\n{}").iputilsPing)
+        assertFalse(Parsers.diagProbe("").iputilsPing)
     }
 
     // ---------------------------------------------------------------- parsers

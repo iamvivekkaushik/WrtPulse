@@ -59,6 +59,7 @@ import com.vivekkaushik.wrtpulse.data.DiagPhase
 import com.vivekkaushik.wrtpulse.data.DiagnosticsStore
 import com.vivekkaushik.wrtpulse.data.StopCheck
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagOffer
 import com.vivekkaushik.wrtpulse.ops.DiagTarget
 import com.vivekkaushik.wrtpulse.ops.DiagTool
 import com.vivekkaushik.wrtpulse.ops.PingStats
@@ -126,6 +127,22 @@ fun DiagnosticsScreen(
         }
         val locked = store.running
 
+        // An IPv6 tool the router lacks, offered through the install-consent dialog the Clients
+        // screen uses, on the plan and install System › Packages runs.
+        var offering by remember { mutableStateOf<DiagOffer?>(null) }
+        offering?.let { offer ->
+            PackageInstallDialog(
+                title = "Install ${offer.pkg}?",
+                blurb = offer.consent,
+                plan = { store.planInstall(offer) },
+                install = { store.install(offer) },
+                onDismiss = { offering = null },
+                thenLabel = "Use ${offer.tool.label}",
+                then = { store.pick(offer.tool) },
+                command = Commands.installPackage(offer.pkg),
+            )
+        }
+
         Row(
             Modifier
                 .fillMaxWidth()
@@ -150,11 +167,10 @@ fun DiagnosticsScreen(
                 Text("Couldn't read the router's interfaces: $it", style = mono(9.5f, 500, Wrt.Red))
             }
             if (store.missingV6.isNotEmpty()) {
-                Text(
-                    store.missingV6.joinToString(" and ") { it.binary } +
-                        " ${if (store.missingV6.size == 1) "isn't" else "aren't"} on this router's busybox.",
-                    style = mono(9.5f, 500, Wrt.TextDim),
-                )
+                MissingV6(store, onSetUp = { offering = it })
+            }
+            store.program.note?.let {
+                Text(it, style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
             }
             Column {
                 FieldLabel("TARGET")
@@ -180,7 +196,7 @@ fun DiagnosticsScreen(
             }
             Column {
                 FieldLabel("SOURCE INTERFACE")
-                SourceSelect(store, enabled = !locked && store.tool.interfaceFlag != null)
+                SourceSelect(store, enabled = !locked && store.program.interfaceFlag != null)
             }
             CommandCard(store, nowMs, onRun = run)
         }
@@ -191,6 +207,52 @@ fun DiagnosticsScreen(
         if (shown != null && shown.isPing && store.phase != DiagPhase.IDLE) {
             PingStatsPanel(store.stats, store.phase)
         }
+    }
+}
+
+/**
+ * IPv6 routes out, but this router's busybox lacks ping6 or traceroute6. Each one missing is
+ * named, and the iputils package that stands in for it is offered.
+ */
+@Composable
+private fun MissingV6(store: DiagnosticsStore, onSetUp: (DiagOffer) -> Unit) {
+    val missing = store.missingV6
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            missing.joinToString(" and ") { it.binary } +
+                " ${if (missing.size == 1) "isn't" else "aren't"} on this router's busybox.",
+            style = mono(9.5f, 500, Wrt.TextDim),
+        )
+        store.offers.forEach { offer -> OfferRow(offer, onSetUp = { onSetUp(offer) }) }
+    }
+}
+
+/** One package offer, drawn as the Clients screen draws its nlbwmon one. */
+@Composable
+private fun OfferRow(offer: DiagOffer, onSetUp: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("${offer.tool.label} needs ${offer.pkg}", style = sans(12.5f, 600))
+            Text(
+                "it then runs ${offer.program.runsAs}",
+                style = mono(10f, 500, Wrt.TextSecondary),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Box(
+            Modifier
+                .background(Wrt.Accent, RoundedCornerShape(7.dp))
+                .clickable(onClick = onSetUp)
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -232,14 +294,15 @@ private fun TargetField(value: String, enabled: Boolean, onChange: (String) -> U
 private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
     var open by remember { mutableStateOf(false) }
     val chosen = store.sources.firstOrNull { it.device == store.device }
-    val nslookup = store.tool.interfaceFlag == null
+    // nslookup has no such option.
+    val unused = store.program.interfaceFlag == null
     Box {
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp)
                 .height(46.dp)
-                .alpha(if (nslookup) 0.55f else 1f)
+                .alpha(if (unused) 0.55f else 1f)
                 .border(1.dp, Wrt.BorderInput, RoundedCornerShape(11.dp))
                 .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
                 .clickable(enabled = enabled) { open = true }
@@ -255,7 +318,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
             FlexSpacer()
             Text(
                 when {
-                    nslookup -> "not used by nslookup"
+                    unused -> "not used by ${store.program.binary}"
                     chosen != null -> sourceDetail(chosen.names, chosen.address)
                     store.loading -> "reading…"
                     else -> "routing table"
@@ -273,7 +336,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
                         Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.Accent else Wrt.TextPrimary))
                         // Each tool's own letter: busybox traceroute takes -i, and -I there means ICMP.
                         Text(
-                            store.tool.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
+                            store.program.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
                             style = mono(10f, 500, Wrt.TextDim),
                         )
                     }

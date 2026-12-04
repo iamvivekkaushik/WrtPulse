@@ -2146,13 +2146,15 @@ object Commands {
     // -----------------------------------------------------------------------
 
     /**
-     * What the screen reads when it opens: which of the tools exist, whether IPv6 routes
-     * anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces a run
-     * can be sent out of.
+     * What the screen reads when it opens: which of the tools exist, which ping `ping` is,
+     * whether IPv6 routes anywhere (ping6 and traceroute6 are only offered when it does), and
+     * the interfaces a run can be sent out of. iputils' ping answers `-V` with its name;
+     * busybox's refuses the option, and says so on stderr.
      */
     val DIAG_PROBE = listOf(
         "echo $SECTION tools" to
             "for t in ${DiagTool.entries.joinToString(" ") { it.binary }}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+        "echo $SECTION ping" to "ping -V 2>/dev/null | head -n 1",
         "echo $SECTION v6" to "ip -6 route show default 2>/dev/null | head -n 3",
         "echo $SECTION dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
     ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
@@ -2172,20 +2174,18 @@ object Commands {
     /**
      * The tool's own command line: what the screen shows, and what [diagRun] runs verbatim.
      * [target] must already have passed [DiagTarget.check]; it is quoted all the same.
-     * [device] null or blank leaves the route to the routing table.
+     * [device] null or blank leaves the route to the routing table, and so does a [program]
+     * with no interface option.
      */
-    fun diagCommand(tool: DiagTool, target: String, device: String?): String {
+    fun diagCommand(program: DiagProgram, target: String, device: String?): String {
         require(DiagTarget.check(target) is TargetCheck.Ok) { "not a diagnostics target: $target" }
-        val dev = device?.takeIf { it.isNotBlank() && tool.interfaceFlag != null }
+        val dev = device?.takeIf { it.isNotBlank() && program.interfaceFlag != null }
         require(dev == null || DiagTarget.validDevice(dev)) { "not an interface name: $dev" }
         return buildString {
-            append(tool.binary)
-            when (tool) {
-                DiagTool.PING, DiagTool.PING6 -> append(" -c $DIAG_PING_COUNT")
-                DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> append(" -n -q 1 -w $DIAG_TRACE_WAIT -m $DIAG_TRACE_HOPS")
-                DiagTool.NSLOOKUP -> Unit
-            }
-            if (dev != null) append(" ${tool.interfaceFlag} '${escapeValue(dev)}'")
+            append(program.binary)
+            program.family?.let { append(" $it") }
+            if (program.options.isNotEmpty()) append(" ${program.options}")
+            if (dev != null) append(" ${program.interfaceFlag} '${escapeValue(dev)}'")
             append(" '${escapeValue(target)}'")
         }
     }
@@ -2205,12 +2205,13 @@ object Commands {
      * Ends a [diagRun] on the router, then looks again and prints `gone` or `running`.
      *
      * SIGINT first, as Ctrl-C would: ping prints its summary on it. SIGKILL a second later if
-     * the process is still there. Each step first checks that [pid] is still [tool] — a PID the
-     * kernel has since handed to something else is left alone.
+     * the process is still there. Each step first checks that [pid] is still [program] — the
+     * binary that was exec'd, `ping` for a `ping -6` — so a PID the kernel has since handed to
+     * something else is left alone.
      */
-    fun diagStop(pid: Int, tool: DiagTool): String {
+    fun diagStop(pid: Int, program: DiagProgram): String {
         require(pid > 1) { "not a PID to signal: $pid" }
-        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${tool.binary} ]; }; " +
+        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${program.binary} ]; }; " +
             "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
             "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
             "if ours; then echo running; else echo gone; fi"

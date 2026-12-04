@@ -10,7 +10,9 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagOffer
 import com.vivekkaushik.wrtpulse.ops.DiagProbe
+import com.vivekkaushik.wrtpulse.ops.DiagProgram
 import com.vivekkaushik.wrtpulse.ops.DiagTool
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WAN_DUMP
@@ -54,6 +56,12 @@ private class DiagRouter(override val target: SshTarget) : SshConnection {
     /** A latency read times out, so the session lets go of this link even though it is up. */
     var pingFails = false
 
+    /** What the process prints as it ends on a Stop: ping's summary; a tool that dies quietly prints nothing. */
+    var stopLines = listOf("--- 1.1.1.1 ping statistics ---", "2 packets transmitted, 2 packets received, 0% packet loss")
+
+    /** The router's answer to any other command: the probe, an install plan, an install. Null is an empty success. */
+    var answer: (String) -> ExecResult? = { null }
+
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override val isConnected get() = connected
 
@@ -61,13 +69,12 @@ private class DiagRouter(override val target: SshTarget) : SshConnection {
         execs += command
         if (command.startsWith("p=")) {
             if (afterStop == "gone") {
-                lines.trySend("--- 1.1.1.1 ping statistics ---")
-                lines.trySend("2 packets transmitted, 2 packets received, 0% packet loss")
+                stopLines.forEach { lines.trySend(it) }
                 lines.close()
             }
             return ExecResult("$afterStop\n", "", 0)
         }
-        return ExecResult("", "", 0)
+        return answer(command) ?: ExecResult("", "", 0)
     }
 
     override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = ExecResult("", "", 0)
@@ -191,8 +198,8 @@ class DiagnosticsStoreTest {
         s.stop()
         assertEquals(DiagPhase.STOPPING, s.phase)
         runCurrent()
-        assertEquals(listOf(Commands.diagStop(4242, DiagTool.PING)), router.execs)
-        assertEquals(Commands.diagStop(4242, DiagTool.PING), s.stopCommand)
+        assertEquals(listOf(Commands.diagStop(4242, DiagProgram.PING)), router.execs)
+        assertEquals(Commands.diagStop(4242, DiagProgram.PING), s.stopCommand)
         advanceUntilIdle()
         assertEquals(DiagPhase.STOPPED, s.phase)
         assertEquals(StopCheck.GONE, s.stopCheck)
@@ -220,7 +227,7 @@ class DiagnosticsStoreTest {
         assertTrue(router.execs.isEmpty())
         router.lines.send("___wrt___ pid 31712")
         runCurrent()
-        assertEquals(listOf(Commands.diagStop(31712, DiagTool.TRACEROUTE)), router.execs)
+        assertEquals(listOf(Commands.diagStop(31712, DiagProgram.TRACEROUTE)), router.execs)
         advanceUntilIdle()
         assertEquals(DiagPhase.STOPPED, s.phase)
     }
@@ -237,8 +244,8 @@ class DiagnosticsStoreTest {
         assertTrue(router.execs.isEmpty())
         router.lines.send("___wrt___ pid 4242")
         advanceUntilIdle()
-        assertEquals(listOf(Commands.diagStop(4242, DiagTool.PING)), router.execs)
-        assertEquals(Commands.diagStop(4242, DiagTool.PING), s.stopCommand)
+        assertEquals(listOf(Commands.diagStop(4242, DiagProgram.PING)), router.execs)
+        assertEquals(Commands.diagStop(4242, DiagProgram.PING), s.stopCommand)
         assertEquals(DiagPhase.STOPPED, s.phase)
         assertEquals(StopCheck.GONE, s.stopCheck)
     }
@@ -271,7 +278,7 @@ class DiagnosticsStoreTest {
         runCurrent()
         s.stop() // what the screen's onDispose does
         advanceUntilIdle()
-        assertEquals(listOf(Commands.diagStop(900, DiagTool.TRACEROUTE)), router.execs)
+        assertEquals(listOf(Commands.diagStop(900, DiagProgram.TRACEROUTE)), router.execs)
         assertEquals(StopCheck.GONE, s.stopCheck)
     }
 
@@ -319,7 +326,7 @@ class DiagnosticsStoreTest {
         assertTrue(router.execs.isEmpty())
         advanceTimeBy(2)
         runCurrent()
-        assertEquals(listOf(Commands.diagStop(555, DiagTool.NSLOOKUP)), router.execs)
+        assertEquals(listOf(Commands.diagStop(555, DiagProgram.NSLOOKUP)), router.execs)
         advanceUntilIdle()
         assertTrue(s.timedOut)
         assertEquals(DiagPhase.STOPPED, s.phase)
@@ -612,6 +619,125 @@ class DiagnosticsStoreTest {
         assertEquals(DiagTool.PING, s.tool)
         s.pick(DiagTool.TRACEROUTE6)
         assertEquals(DiagTool.PING, s.tool)
+    }
+
+    /**
+     * What [Commands.DIAG_PROBE] prints on a router whose IPv6 routes out: [tools] as `command -v`
+     * finds them, and `ping -V`'s first line, which only iputils' ping answers.
+     */
+    private fun probeOutput(tools: String, iputils: Boolean) = (
+        listOf("___wrt___ tools") + tools.split(' ') +
+            listOf("___wrt___ ping") + listOfNotNull("ping from iputils 20250605".takeIf { iputils }) +
+            listOf(
+                "___wrt___ v6", "default from 2a02:8071:b3c::/56 via fe80::1 dev pppoe-wan proto static metric 512",
+                "___wrt___ dump", WAN_DUMP,
+            )
+        ).joinToString("\n")
+
+    /** The existing plan's answer for iputils-ping on an apk router: the module it pulls in, and the room left. */
+    private val pingPlan = listOf(
+        "___wrt___ pm", "apk",
+        "___wrt___ plan",
+        "(1/2) Installing kmod-crypto-md5 (6.12.57-r1)",
+        "(2/2) Installing iputils-ping (20250605-r1)",
+        "___wrt___ sizes", "kmod-crypto-md5|12 KiB", "iputils-ping|76 KiB",
+        "___wrt___ df", "/dev/ubi0_3  86392  2532  79476  3% /overlay",
+    ).joinToString("\n")
+
+    @Test
+    fun `with IPv6 out and no ping6, iputils-ping is offered, and once it is in Ping6 runs ping -6`() = runTest {
+        val s = store()
+        var installed = false
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput("ping traceroute nslookup traceroute6", installed), "", 0)
+                Commands.installPlan("iputils-ping") -> ExecResult(pingPlan, "", 0)
+                Commands.installPackage("iputils-ping") -> {
+                    installed = true
+                    ExecResult("installed\n", "", 0)
+                }
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.TRACEROUTE6, s.tools)
+        assertEquals(listOf(DiagTool.PING6), s.missingV6)
+        assertEquals(listOf(DiagOffer.PING6), s.offers)
+
+        // The consent dialog's figures come from the plan the other offers use: the simulate, and df.
+        val plan = s.planInstall(DiagOffer.PING6)
+        assertNull(plan.problem)
+        assertEquals(listOf("kmod-crypto-md5", "iputils-ping"), plan.packages.map { it.first })
+        assertEquals(79_476L, plan.availKb)
+
+        assertEquals("Installed iputils-ping. Ping6 runs ping -6.", s.install(DiagOffer.PING6))
+        // Confirmed by reading the router again, not by the exit code: busybox's ping is there either way.
+        assertEquals(
+            listOf(Commands.DIAG_PROBE, Commands.installPlan("iputils-ping"), Commands.installPackage("iputils-ping"), Commands.DIAG_PROBE),
+            router.execs,
+        )
+        assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.PING6 + DiagTool.TRACEROUTE6, s.tools)
+        assertTrue(s.missingV6.isEmpty())
+        assertTrue(s.offers.isEmpty())
+        s.pick(DiagTool.PING6)
+        s.device = "pppoe-wan"
+        s.target = "2606:4700:4700::1111"
+        assertEquals("ping -6 -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'", s.preview)
+        // The Ping chip's ping is iputils' now as well, which could pick IPv6 for a name that has both.
+        s.pick(DiagTool.PING)
+        s.target = "openwrt.org"
+        assertEquals("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
+        assertTrue(s.start())
+        runCurrent()
+        assertEquals(listOf(Commands.diagRun("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'")), router.streams)
+    }
+
+    @Test
+    fun `an install the router refuses keeps the offer and says why`() = runTest {
+        val s = store()
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> ExecResult(probeOutput("ping traceroute nslookup traceroute6", iputils = false), "", 0)
+                Commands.installPackage("iputils-ping") -> ExecResult(
+                    "",
+                    "ERROR: unable to select packages:\n  kmod-crypto-md5 (no such package):\n" +
+                        "    required by: iputils-ping-20250605-r1[kmod-crypto-md5]\n",
+                    1,
+                )
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(
+            "Failed: ERROR: unable to select packages: kmod-crypto-md5 (no such package)",
+            s.install(DiagOffer.PING6),
+        )
+        assertEquals(Commands.DIAG_PROBE, router.execs.last())
+        assertEquals(listOf(DiagOffer.PING6), s.offers)
+        assertFalse(DiagTool.PING6 in s.tools)
+    }
+
+    @Test
+    fun `a Stop on ping -6 looks for ping, the program its run started, whatever a later read says`() = runTest {
+        val s = store()
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup traceroute6", iputils = true)))
+        s.pick(DiagTool.PING6)
+        s.target = "2606:4700:4700::1111"
+        assertTrue(s.start())
+        runCurrent()
+        router.lines.send("___wrt___ pid 4242")
+        runCurrent()
+        // A read mid-run that finds busybox's ping6 doesn't change what is running.
+        s.apply(Parsers.diagProbe(probeOutput("ping traceroute nslookup ping6 traceroute6", iputils = true)))
+        assertEquals(DiagProgram.PING6, s.program)
+
+        s.stop()
+        runCurrent()
+        assertEquals(listOf(Commands.diagStop(4242, DiagProgram.IPUTILS_PING6)), router.execs)
+        assertTrue(router.execs.single().contains("/comm 2>/dev/null)\" = ping ]"))
+        advanceUntilIdle()
+        assertEquals(DiagPhase.STOPPED, s.phase)
+        assertEquals(StopCheck.GONE, s.stopCheck)
     }
 
     @Test

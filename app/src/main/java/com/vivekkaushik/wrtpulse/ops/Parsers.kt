@@ -3131,6 +3131,8 @@ object Parsers {
             // A default route is what "IPv6 is up" means here: an address alone reaches nothing.
             ipv6Up = s["v6"].orEmpty().lineSequence().any { it.trim().startsWith("default") },
             links = wanLinks(s["dump"].orEmpty().ifBlank { "{}" }),
+            // `ping from iputils 20250605`; busybox's ping prints nothing to stdout for -V.
+            iputilsPing = s["ping"].orEmpty().contains("iputils"),
         )
     }
 
@@ -3181,9 +3183,11 @@ object Parsers {
 
 /** What System › Diagnostics reads when it opens. */
 data class DiagProbe(
-    /** Which of the five tools `command -v` found. */
+    /** Which of the programs the chips can run `command -v` found. */
     val tools: Set<String>,
     /** The kernel holds an IPv6 default route. */
     val ipv6Up: Boolean,
     val links: List<WanLink>,
+    /** `ping` on this router is iputils' (it answered `-V` with its name), not busybox's. */
+    val iputilsPing: Boolean = false,
 )
