@@ -344,6 +344,8 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
 /**
  * Nothing installs until the user has seen the size and the space that will remain. [then]
  * is what the package was wanted for, offered once it lands; without it the dialog just closes.
+ * Also the WireGuard page's offer of wireguard-tools, which passes the [command] Install runs
+ * so it is on screen before it runs.
  */
 @Composable
 internal fun PackageInstallDialog(

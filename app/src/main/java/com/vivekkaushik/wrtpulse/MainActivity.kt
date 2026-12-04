@@ -46,6 +46,7 @@ import com.vivekkaushik.wrtpulse.data.RecentTargets
 import com.vivekkaushik.wrtpulse.data.TimeStore
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
+import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
 import com.vivekkaushik.wrtpulse.data.Inventory
@@ -235,6 +236,9 @@ private fun WrtPulseApp() {
     val firewallStore = remember(session) { session?.let { FirewallStore(it) } }
     // Static routes: read when the section opens, then kept live for the kernel table.
     val routeStore = remember(session) { session?.let { RouteStore(it) } }
+    // WireGuard: read once each time the Network tab's hub shows, for its card, and every few
+    // seconds while its own page is open.
+    val wgStore = remember(session) { session?.let { WireGuardStore(it) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
@@ -654,6 +658,7 @@ private fun WrtPulseApp() {
                                     wan = wanStore,
                                     firewall = firewallStore,
                                     routes = routeStore,
+                                    wireguard = wgStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,

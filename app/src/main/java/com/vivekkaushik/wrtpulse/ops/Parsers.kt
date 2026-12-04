@@ -3405,6 +3405,141 @@ object Parsers {
             foreign = ntpds > (if (running) 1 else 0),
         )
     }
+
+    // -----------------------------------------------------------------------
+    // WireGuard (Network › VPN · WireGuard)
+    // -----------------------------------------------------------------------
+
+    /** [Commands.WG_STATE] → the page's whole state. */
+    fun wgState(output: String): WgState {
+        val s = sections(output)
+        return WgState(
+            routerNow = s["now"].orEmpty().trim().toLongOrNull() ?: 0L,
+            wgPath = s["wg"].orEmpty().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() },
+            client = WireGuard.normalClient(s["client"]),
+            clientDevice = ROUTE_DEV.find(s["route"].orEmpty().lineSequence().firstOrNull().orEmpty())?.groupValues?.get(1),
+            interfaces = WireGuard.merge(wgUci(uciShow(s["uci"].orEmpty())), wgDump(s["dump"].orEmpty())),
+        )
+    }
+
+    private val ROUTE_DEV = Regex("""\bdev\s+(\S+)""")
+
+    /**
+     * `wg show all dump`, after [Commands.WG_DUMP_FILTER] on the router. An interface line is
+     * interface, private key, public key, listen port, fwmark; a peer line is interface, public
+     * key, preshared key, endpoint, allowed IPs, latest handshake, rx, tx, keepalive.
+     *
+     * The private key (field 2 of an interface line) and the preshared key (field 3 of a peer
+     * line) are never read: they arrive as the filter's marker, and an unfiltered dump would
+     * still leave them out of what this returns. A line of any other shape is skipped.
+     */
+    fun wgDump(text: String): WgDump {
+        val interfaces = mutableListOf<WgDumpInterface>()
+        val peers = mutableListOf<WgDumpPeer>()
+        text.lineSequence().forEach { line ->
+            val f = line.split('\t')
+            if (f[0].isBlank()) return@forEach
+            when (f.size) {
+                5 -> interfaces += WgDumpInterface(
+                    name = f[0].trim(),
+                    publicKey = wgValue(f[2]),
+                    listenPort = f[3].trim().toIntOrNull()?.takeIf { it > 0 },
+                )
+                9 -> {
+                    val key = wgValue(f[1]) ?: return@forEach
+                    peers += WgDumpPeer(
+                        iface = f[0].trim(),
+                        publicKey = key,
+                        endpoint = wgValue(f[3]),
+                        allowedIps = wgValue(f[4])?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                        latestHandshake = f[5].trim().toLongOrNull() ?: 0L,
+                        rxBytes = f[6].trim().toLongOrNull() ?: 0L,
+                        txBytes = f[7].trim().toLongOrNull() ?: 0L,
+                    )
+                }
+            }
+        }
+        return WgDump(interfaces, peers)
+    }
+
+    /** wg prints `(none)` for an empty field. */
+    private fun wgValue(field: String): String? = field.trim().takeIf { it.isNotEmpty() && it != "(none)" }
+
+    /**
+     * [Commands.WG_UCI]'s lines → the WireGuard interfaces (`proto 'wireguard'`) and their
+     * peers (`wireguard_<iface>` sections, anonymous or named), each in uci's order.
+     *
+     * An interface section whose name isn't one the app puts on a command line is left out: an
+     * anonymous one, which `uci show` calls `@interface[N]` and netifd runs under another name,
+     * or one past 64 characters. The page builds ifup and ifdown from every interface uci has.
+     */
+    fun wgUci(uci: Map<String, String>): WgUci {
+        val types = uci.entries
+            .filter { (key, _) -> key.startsWith("network.") && key.count { it == '.' } == 1 }
+            .map { (key, type) -> key.removePrefix("network.") to type }
+        fun opt(section: String, option: String): String? = uci["network.$section.$option"]?.trim()
+        // netifd takes a list or one string of words for both, so either is read.
+        fun words(value: String?): List<String> =
+            uciList(value.orEmpty()).flatMap { it.split(Regex("\\s+")) }.filter { it.isNotEmpty() }
+
+        val interfaces = types
+            .filter { (section, type) ->
+                type == "interface" && opt(section, "proto") == "wireguard" && Commands.safeIfaceName(section)
+            }
+            .map { (section, _) ->
+                WgUciInterface(
+                    section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull(),
+                    // netifd skips an interface section only for WG_DISABLED's values, and reads
+                    // `auto` as off only for '0' or 'false'; a peer's `disabled` below is a bool to
+                    // wireguard.sh.
+                    disabled = opt(section, "disabled") in WG_DISABLED,
+                    autostart = opt(section, "auto") !in WG_AUTO_OFF,
+                )
+            }
+        val peers = types.mapNotNull { (section, type) ->
+            if (!type.startsWith("wireguard_")) return@mapNotNull null
+            val key = opt(section, "public_key")?.ifEmpty { null } ?: return@mapNotNull null
+            WgUciPeer(
+                iface = type.removePrefix("wireguard_"),
+                section = section,
+                description = opt(section, "description")?.ifEmpty { null },
+                publicKey = key,
+                allowedIps = words(opt(section, "allowed_ips")),
+                endpoint = opt(section, "endpoint_host")?.ifEmpty { null }?.let { host ->
+                    val port = opt(section, "endpoint_port")?.ifEmpty { null } ?: "51820"
+                    if (host.contains(':')) "[$host]:$port" else "$host:$port"
+                },
+                disabled = opt(section, "disabled") in UCI_TRUE,
+            )
+        }
+        return WgUci(interfaces, peers)
+    }
+
+    /**
+     * The values netifd skips an interface section for. It compares the text, not a bool, so
+     * `yes` or `on` don't count. netifd took only '1' until July 2026, and OpenWrt 25.12 and older
+     * still run a 'true' interface; the page reads 'true' as disabled anyway, since a newer netifd
+     * drops it at the reload a Restart starts with, and would leave it down.
+     */
+    private val WG_DISABLED = setOf("1", "true")
+
+    /** The values netifd takes for an interface's `auto` being off. */
+    private val WG_AUTO_OFF = setOf("0", "false")
+
+    /** `ifstatus <iface>`; null when netifd doesn't know it ("Interface wg0 not found"). */
+    fun ifStatus(text: String): WgIfStatus? {
+        val o = runCatching { JSONObject(text.trim()) }.getOrNull() ?: return null
+        if (!o.has("up")) return null
+        val errors = o.optJSONArray("errors")
+        return WgIfStatus(
+            up = o.optBoolean("up"),
+            pending = o.optBoolean("pending"),
+            uptimeS = if (o.has("uptime")) o.optLong("uptime") else null,
+            errors = (0 until (errors?.length() ?: 0)).mapNotNull { i ->
+                errors?.optJSONObject(i)?.optString("code")?.ifEmpty { null }
+            },
+        )
+    }
 }
 
 /** What System › Diagnostics reads when it opens. */

@@ -2448,4 +2448,97 @@ object Commands {
 
     /** How long [ntpOnce] may take before the app stops waiting: ntpd's own 60 s, and margin. */
     const val NTP_ONCE_TIMEOUT_MS = 75_000L
+
+    // -----------------------------------------------------------------------
+    // WireGuard — Network › VPN · WireGuard
+    // -----------------------------------------------------------------------
+
+    /** What carries `wg`, and the kernel module and netifd handler an interface needs. */
+    const val WG_PACKAGE = "wireguard-tools"
+
+    /** What [WG_DUMP_FILTER] writes where a key was: it is set, and it stayed on the router. */
+    const val WG_HIDDEN = "(hidden)"
+
+    /**
+     * Blanks both secrets in `wg show all dump` before the output leaves the router. An interface
+     * line has 5 tab-separated fields and its private key in field 2; a peer line has 9 and its
+     * preshared key in field 3. Each becomes [WG_HIDDEN], and `(none)` stays `(none)`. A line of
+     * any other shape is dropped rather than passed on, so a format wg changes later can't carry
+     * a key past the filter.
+     */
+    const val WG_DUMP_FILTER =
+        "awk 'BEGIN{FS=OFS=\"\\t\"} " +
+            "NF==5{if(\$2!=\"(none)\")\$2=\"$WG_HIDDEN\";print;next} " +
+            "NF==9{if(\$3!=\"(none)\")\$3=\"$WG_HIDDEN\";print}'"
+
+    /** Every WireGuard interface and peer wg is running, keys blanked: the command the page shows. */
+    const val WG_DUMP = "wg show all dump 2>/dev/null | $WG_DUMP_FILTER"
+
+    /**
+     * The WireGuard part of uci network: every section's type line, and only the options the page
+     * reads. An allow-list, not a filter on two names: `private_key` and `preshared_key` are not
+     * on it, and neither is anything else that might hold a secret.
+     */
+    const val WG_UCI =
+        "uci -q show network | grep -E '^network\\.[^.=]+=|" +
+            "^network\\.[^.=]+\\.(proto|addresses|listen_port|description|public_key|allowed_ips|endpoint_host|endpoint_port|disabled|auto)=' || true"
+
+    /**
+     * The page's one read. The router's clock comes first, since every handshake age is measured
+     * against it; then where `wg` is (missing means wireguard-tools isn't installed); the
+     * address this SSH session comes from and the device the kernel answers it through, so the
+     * page can tell whether stopping an interface would cut the app off; uci's interfaces and
+     * peers; and the dump.
+     *
+     * The route is asked from the router's own end of the session, field 3 of `$SSH_CONNECTION`,
+     * as the kernel routes the session's replies: a rule that picks a table by source applies
+     * only when a source is given. `$SSH_CLIENT` has no such field (its third is a port), so
+     * without `$SSH_CONNECTION` no source is passed. If the kernel won't answer for that source,
+     * nothing is printed and the page compares subnets instead: an answer for a source the
+     * session doesn't use is the one that can be wrong.
+     */
+    val WG_STATE: String = sectioned(
+        listOf(
+            "now" to "date +%s",
+            "wg" to "command -v wg 2>/dev/null || true",
+            "client" to "s=\"\${SSH_CONNECTION:-\$SSH_CLIENT}\"; c=\"\${s%% *}\"; c=\"\${c#::ffff:}\"; echo \"\$c\"",
+            "route" to "set -- \$SSH_CONNECTION; v=\"\${3#::ffff:}\"; " +
+                "[ -n \"\$c\" ] && ip route get \"\$c\" \${v:+from \"\$v\"} 2>/dev/null | head -n 1 || true",
+            "uci" to WG_UCI,
+            "dump" to WG_DUMP,
+        )
+    )
+
+    /** A netifd interface name, which is a uci section name: letters, digits and underscores. */
+    fun safeIfaceName(name: String): Boolean = Regex("^[A-Za-z0-9_]{1,64}$").matches(name)
+
+    /** Starts [iface], or restarts it if it is up: `ifup` takes an interface down first. */
+    fun wgUp(iface: String): String {
+        require(safeIfaceName(iface)) { "not an interface name: $iface" }
+        return "ifup '${escapeValue(iface)}'"
+    }
+
+    /** Stops [iface]. Its peers drop until it is started again. */
+    fun wgDown(iface: String): String {
+        require(safeIfaceName(iface)) { "not an interface name: $iface" }
+        return "ifdown '${escapeValue(iface)}'"
+    }
+
+    /** The re-read after [wgUp] or [wgDown]: netifd's word on [iface], then [WG_STATE]. */
+    fun wgSettle(iface: String): String {
+        require(safeIfaceName(iface)) { "not an interface name: $iface" }
+        return "echo $SECTION status; ifstatus '${escapeValue(iface)}' 2>/dev/null; $WG_STATE"
+    }
+
+    /** The install-consent plan for wireguard-tools. */
+    val WG_PLAN: String = installPlan(WG_PACKAGE)
+
+    /**
+     * Installs wireguard-tools; succeeds only if `wg` lands. It configures nothing and starts
+     * nothing. The package manager's complaint is left on stderr for the failure message.
+     */
+    const val WG_INSTALL: String =
+        "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $WG_PACKAGE >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install $WG_PACKAGE >/dev/null; fi; " +
+            "command -v wg"
 }
