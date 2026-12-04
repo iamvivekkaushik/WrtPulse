@@ -57,7 +57,11 @@ class TimeStore(
     /** Why the last read of the router failed; null once one works. An apply's own trouble is [applyError]. */
     var error by mutableStateOf<String?>(null)
 
-    /** Why the last apply was refused or broke off; kept until the next apply or a discard, whatever the reads do. */
+    /**
+     * Why the last apply was refused or broke off; kept until the next apply, a discard or a
+     * change staged, whatever the reads do. Like [outcome], it speaks for what that apply was
+     * given, and a change staged since was never applied.
+     */
     var applyError by mutableStateOf<String?>(null)
 
     /**
@@ -71,9 +75,10 @@ class TimeStore(
 
     /**
      * The main screen's word on an apply that broke off — the snapshot or the link failed —
-     * while anything is still staged. Review shows [applyError] too, but Review is closed once
-     * the screen was left mid-apply. With nothing left pending, a read has found it all on the
-     * router, and there is nothing left to explain.
+     * while what it left staged still waits. Review shows [applyError] too, but Review is closed
+     * once the screen was left mid-apply. With nothing left pending, a read has found it all on
+     * the router, and there is nothing left to explain. Nor is there beside a change staged
+     * since: staging drops [applyError], so the notice never comes back with it.
      */
     val brokeOff: TimeOutcome?
         get() = applyError?.takeIf { pendingCount > 0 }
@@ -182,6 +187,7 @@ class TimeStore(
         stagedZone = if (zoneChanges(zone).isEmpty() && !reloadOnly(zone)) null else zone
         if (dryRun?.posix != TimeZones.posix(zone)) dryRun = null
         outcome = null
+        applyError = null
     }
 
     /** "Use this phone's zone": the one-tap fix. Stages only; Review & Apply writes it. */
@@ -200,6 +206,7 @@ class TimeStore(
     fun setNtpOn(on: Boolean) {
         stagedNtpOn = if (on == (time?.ntp?.enabled == true)) null else on
         outcome = null
+        applyError = null
     }
 
     /**
@@ -226,6 +233,7 @@ class TimeStore(
     private fun stageServers(list: List<String>) {
         stagedServers = if (list == time?.ntp?.servers.orEmpty()) null else list
         outcome = null
+        applyError = null
     }
 
     private val ntpChanging: Boolean get() = stagedNtpOn != null || stagedServers != null

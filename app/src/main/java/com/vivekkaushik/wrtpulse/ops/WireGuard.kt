@@ -35,8 +35,9 @@ data class WgUciInterface(
     val addresses: List<String>,
     val listenPort: Int?,
     /**
-     * `option disabled '1'`: netifd leaves the section out each time it loads its config, which
-     * ifup does first. One still up from before runs until then, and ifdown still reaches it.
+     * `option disabled '1'`, or 'true', which netifd reads the same since July 2026 (see
+     * [Parsers.wgUci]): netifd leaves the section out each time it loads its config, which ifup
+     * does first. One still up from before runs until then, and ifdown still reaches it.
      */
     val disabled: Boolean = false,
     /** False for `option auto '0'`: netifd doesn't bring it up at boot, but ifup still does. */
@@ -89,8 +90,9 @@ data class WgInterface(
     val inUci: Boolean,
     val peers: List<WgPeer>,
     /**
-     * uci has it with `disabled '1'`: netifd drops it when it next loads its config, which ifup
-     * does first. While it is still up the page offers Stop alone; once it is down, nothing.
+     * uci has it with `disabled '1'` or 'true' (see [WgUciInterface.disabled]): netifd drops it
+     * when it next loads its config, which ifup does first. While it is still up the page offers
+     * Stop alone; once it is down, nothing.
      */
     val disabled: Boolean = false,
     /** False for `auto '0'`: down until someone starts it, so down isn't worth a warning. */

@@ -80,6 +80,9 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     var batchExit = 0
     var batchOutput = ""
 
+    /** The link drops as a batch ends: the script has run, and its exit never comes back. */
+    var batchDrops = false
+
     /** A restarted or one-shot ntpd reaches its servers and steps the clock. */
     var serversAnswer = true
 
@@ -192,7 +195,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
             )
             command.startsWith("TZ='") ->
                 ExecResult((dryRunLine ?: dateLine(command.substringAfter("TZ='").substringBefore("' date"))) + "\n", "", 0)
-            command.startsWith("uci batch") -> batch(command)
+            command.startsWith("uci batch") -> batch(command).also { if (batchDrops) throw SshException.Disconnected() }
             command == Commands.NTP_RESTART -> {
                 val ntp = uci.sections.firstOrNull { it.id == "ntp" }
                 running = ntp != null && ntp.options["enabled"] != "0" && ntp.lists["server"].orEmpty().isNotEmpty()
@@ -1053,8 +1056,8 @@ class TimeStoreTest {
     }
 
     /**
-     * Each error where it belongs: an apply's stays until the next apply or a discard, whatever
-     * the 30 s refresh does, and a refresh that fails is the read's, not the apply's.
+     * Each error where it belongs: an apply's stays, whatever the 30 s refresh does, until the
+     * next apply, a discard or a change staged; a failed refresh is the read's, not the apply's.
      */
     @Test
     fun `an apply's error outlasts the reads after it, and a failed read is the read's own`() = runTest {
@@ -1166,6 +1169,50 @@ class TimeStoreTest {
         s.load()
         assertEquals(0, s.pendingCount)
         assertNull(s.brokeOff)
+    }
+
+    /**
+     * The link drops after the script ran, so the apply breaks off; a read then finds the zone on
+     * the router, and nothing is pending. The next change staged was never applied: it comes
+     * without the notice, and without the error Review shows.
+     */
+    @Test
+    fun `the broke-off notice does not come back with the next change staged`() = runTest {
+        val s = loaded()
+        s.usePhoneZone()
+        router.batchDrops = true
+        assertFalse(s.apply())
+        assertEquals("Connection lost", s.applyError)
+        assertNotNull(s.brokeOff)
+        s.load()
+        assertEquals("Asia/Kolkata", s.time!!.zone.zonename)
+        assertEquals(0, s.pendingCount)
+        assertNull(s.brokeOff)
+        s.setNtpOn(false)
+        assertEquals(1, s.pendingCount)
+        assertNull(s.brokeOff)
+        assertNull(s.applyError)
+    }
+
+    /**
+     * Nor when the change is staged before that read: the read then leaves the change pending,
+     * and could not tell it from what the apply had staged. Staging drops the notice, as it drops
+     * the last outcome.
+     */
+    @Test
+    fun `a change staged before the read finds the broken-off apply drops the notice too`() = runTest {
+        val s = loaded()
+        s.usePhoneZone()
+        router.batchDrops = true
+        assertFalse(s.apply())
+        assertEquals(2, s.pendingCount)
+        assertNotNull(s.brokeOff)
+        s.setNtpOn(false)
+        assertNull(s.brokeOff)
+        s.load()
+        assertEquals(1, s.pendingCount)
+        assertNull(s.brokeOff)
+        assertNull(s.applyError)
     }
 
     // ---- sync now ----
