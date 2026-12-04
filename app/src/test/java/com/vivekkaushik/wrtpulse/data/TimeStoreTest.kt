@@ -106,6 +106,9 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
      */
     var feedLacksNtpd = false
 
+    /** What the ntpd plan prints instead of apk's resolve, when set: opkg's sections, say. */
+    var ntpdPlanOutput: String? = null
+
     /** A router whose busybox was built without ntpd: no sysntpd script, no /usr/sbin/ntpd, nothing running. */
     fun noNtpd() {
         initPresent = false
@@ -321,6 +324,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
             }
             command.startsWith("/usr/sbin/ntpd -n -q") ->
                 if (busyboxLink) oneShot() else ExecResult("", "sh: /usr/sbin/ntpd: not found", 127)
+            command == Commands.NTPD_PLAN && ntpdPlanOutput != null -> ExecResult(ntpdPlanOutput!!, "", 0)
             command == Commands.NTPD_PLAN -> ExecResult(
                 listOf(
                     "pm" to "apk",
@@ -1470,9 +1474,10 @@ class TimeStoreTest {
     }
 
     /**
-     * ISC ntpd on a stock image, after a reboot: sysntpd's script is still there, busybox's
-     * /usr/sbin/ntpd link is not. Every command names /etc/init.d/ntpd, and busybox's flags
-     * never reach ISC's ntpd, which would take `-p` for its pid file and wait minutes.
+     * ISC ntpd on a stock image, after a reboot: sysntpd's script is still there and in boot,
+     * busybox's /usr/sbin/ntpd link is not. /etc/init.d/ntpd drives it, the first NTP change
+     * takes sysntpd out of boot, and busybox's flags never reach ISC's ntpd, which would take
+     * `-p` for its pid file and wait minutes.
      */
     @Test
     fun `ISC ntpd on a stock image is driven by its own script, never with busybox's flags`() = runTest {
@@ -1736,6 +1741,11 @@ class TimeStoreTest {
             "Failed: $clock The package manager said: ERROR: unable to select packages: · ntpd (no such package): · required by: world[ntpd]",
             s.installNtpd(),
         )
+        // The line is a week: an hour past it names the clock, an hour short of it does not.
+        router.skewSec = -(TimeStore.CLOCK_CAUSE_SEC + 3600)
+        assertTrue(loaded().planNtpdInstall().problem!!.startsWith("Couldn't get ntpd from the apk feed. The router's clock is 7 d 1 h behind"))
+        router.skewSec = -(TimeStore.CLOCK_CAUSE_SEC - 3600)
+        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem)
         // 41 s behind is no reason a feed fails: the package manager's own reading stands.
         router.skewSec = -41
         assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem)
@@ -1743,6 +1753,20 @@ class TimeStoreTest {
         router.feedLacksNtpd = false
         router.skewSec = -92 * 86_400L
         assertNull(loaded().planNtpdInstall().problem)
+    }
+
+    /** opkg's "is up to date" is ntpd already there: no clock explains that, however far behind it is. */
+    @Test
+    fun `a plan that finds ntpd already there never blames the clock`() = runTest {
+        router.noNtpd()
+        router.skewSec = -92 * 86_400L
+        router.ntpdPlanOutput = listOf(
+            "pm" to "opkg",
+            "plan" to "Package ntpd (4.2.8p18-3) installed in root is up to date.",
+            "sizes" to "",
+            "df" to "/dev/ubi0_3 111016 3948 102228 4% /overlay",
+        ).joinToString("") { (name, body) -> "${Commands.SECTION} $name\n$body\n" }
+        assertEquals("ntpd is already installed — it only needs to be started.", loaded().planNtpdInstall().problem)
     }
 
     /** The install, an apply and Sync now never overlap: ntpd's package starts it as it lands. */
