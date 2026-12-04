@@ -206,6 +206,12 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         return WifiShare.of(ap, WifiQr.copies(ap, net.aps), radios)
     }
 
+    /**
+     * The router's address on the lowest /24 the latest good read leaves free, `192.168.N.1`:
+     * where [create] puts a new network, and the subnet the create sheet says it gets.
+     */
+    val freeSubnet: String get() = freeGuestSubnet(takenAddresses)
+
     /** A sensible starting point for the create sheet, computed from what the router has. */
     fun defaults(hostname: String?): GuestConfig = GuestConfig(
         ssid = suggestSsid(hostname, kind),
@@ -213,12 +219,18 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         open = false,
         devices = defaultRadios(radios, kind),
         isolate = kind.isolateDefault,
-        routerIp = freeGuestSubnet(takenAddresses),
+        routerIp = freeSubnet,
     )
 
     // ---- applying ----
 
-    suspend fun create(cfg: GuestConfig): Boolean = run(createOps(cfg, kind), "${sentence(kind.noun)} is up.")
+    /**
+     * Builds [cfg] on [freeSubnet], not on the subnet [cfg] carries. On a second opening the
+     * sheet's form starts from the earlier read, and the read it waits for can find that pick
+     * taken since, by the other kind's network made in between.
+     */
+    suspend fun create(cfg: GuestConfig): Boolean =
+        run(createOps(cfg.copy(routerIp = freeSubnet), kind), "${sentence(kind.noun)} is up.")
 
     suspend fun remove(): Boolean {
         // Read again first: anonymous firewall sections are addressed by index, and an index
