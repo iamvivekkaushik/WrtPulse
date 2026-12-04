@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,18 +25,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -59,6 +68,7 @@ import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.dashedBorder
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
@@ -71,7 +81,8 @@ const val WG_REFRESH_MS = 5_000L
 /**
  * Network › VPN · WireGuard (design 13): each interface with its address, port and public key,
  * Start, Restart or Stop with what that costs, then a card per peer with its endpoint, allowed
- * IPs, latest handshake and transfer. Kept live while open; every age is the router's clock.
+ * IPs, latest handshake and transfer, then Add peer. Kept live while open; every age is the
+ * router's clock.
  */
 @Composable
 fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) {
@@ -143,6 +154,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
                         )
                         if (iface.peers.isEmpty()) EmptyNote("${iface.name} has no peers in uci network.")
                         iface.peers.forEach { PeerCard(it, iface, state.routerNow) }
+                        if (WireGuard.showsAddPeer(state, iface)) AddPeerRow()
                     }
                 }
                 ReadCommand()
@@ -429,6 +441,62 @@ private fun PeerCard(peer: WgPeer, iface: WgInterface, routerNow: Long) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** How long the Add peer note stays after a tap: as long as the Terminal's note for a refused hold. */
+private const val ADD_PEER_NOTE_MS = 3_500L
+
+/**
+ * The design's dashed Add peer row, at the end of an interface's peers. Adding a peer from the
+ * app comes in a later update (#20), so for now a tap says so under the row, for a few seconds.
+ * The row has no store and no command: nothing it does reaches the router.
+ */
+@Composable
+private fun AddPeerRow() {
+    var noting by remember { mutableStateOf(false) }
+    // Goes up with every tap, so each one's note lasts its full time from then.
+    var taps by remember { mutableIntStateOf(0) }
+    val noteInView = remember { BringIntoViewRequester() }
+    if (noting) LaunchedEffect(taps) {
+        // Under a row near the bottom edge the note would land out of sight, and the tap would
+        // seem to do nothing, so once it is laid out (a frame on) the page scrolls to it. In a
+        // coroutine of its own, so a scroll request that gets cancelled can't stop the timer and
+        // leave the note up for good.
+        launch {
+            withFrameNanos { }
+            noteInView.bringIntoView()
+        }
+        delay(ADD_PEER_NOTE_MS)
+        noting = false
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .dashedBorder(Wrt.BorderInput, 12.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { taps++; noting = true }
+                .padding(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
+            Text("Add peer", style = sans(12.5f, 600, Wrt.TextTertiary))
+        }
+        if (noting) {
+            Text(
+                "Adding a peer from the app comes in a later update.",
+                style = sans(10.5f, 500, Wrt.TextSecondary),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .bringIntoViewRequester(noteInView)
+                    // Read out as it appears: otherwise the tap seems to do nothing.
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }
