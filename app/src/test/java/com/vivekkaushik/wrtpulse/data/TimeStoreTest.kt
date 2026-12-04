@@ -99,7 +99,11 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     var chronyd = false
     var chronydRunning = false
 
-    /** The feed has no ntpd for this router: the package manager says so and installs nothing. */
+    /**
+     * The package manager finds no ntpd: the feed has none for this router, or its index was
+     * never fetched (by a clock far behind, the feed's certificate is not valid yet). It says
+     * so, the same either way, and installs nothing.
+     */
     var feedLacksNtpd = false
 
     /** A router whose busybox was built without ntpd: no sysntpd script, no /usr/sbin/ntpd, nothing running. */
@@ -320,15 +324,16 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
             command == Commands.NTPD_PLAN -> ExecResult(
                 listOf(
                     "pm" to "apk",
-                    "plan" to "(1/3) Installing ntp-utils (4.2.8_p18-r3)\n(2/3) Installing ntpd (4.2.8_p18-r3)\n(3/3) Installing libopenssl3 (3.5.4-r1)",
-                    "sizes" to "ntp-utils|820 KiB\nntpd|580 KiB\nlibopenssl3|4.9 MiB",
+                    "plan" to if (feedLacksNtpd) NO_NTPD else
+                        "(1/3) Installing ntp-utils (4.2.8_p18-r3)\n(2/3) Installing ntpd (4.2.8_p18-r3)\n(3/3) Installing libopenssl3 (3.5.4-r1)",
+                    "sizes" to if (feedLacksNtpd) "" else "ntp-utils|820 KiB\nntpd|580 KiB\nlibopenssl3|4.9 MiB",
                     "df" to "/dev/ubi0_3 111016 3948 102228 4% /overlay",
                 ).joinToString("") { (name, body) -> "${Commands.SECTION} $name\n$body\n" },
                 "", 0,
             )
             command == Commands.NTPD_INSTALL ->
                 if (feedLacksNtpd) {
-                    ExecResult("", "ERROR: unable to select packages:\n  ntpd (no such package):\n    required by: world[ntpd]", 1)
+                    ExecResult("", NO_NTPD, 1)
                 } else {
                     installIsc()
                     ExecResult("installed\n", "", 0)
@@ -414,6 +419,9 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     }
 
     private companion object {
+        /** apk with no ntpd in its index: what it says to a plan and to an install alike. */
+        const val NO_NTPD = "ERROR: unable to select packages:\n  ntpd (no such package):\n    required by: world[ntpd]"
+
         /** What the fake acts on in a script's tail, in order; anything else (`uci commit system`) is a no-op here. */
         val STEPS = Regex(
             """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd|ntpd) (?:reload|restart|enable|disable|stop)"""
@@ -1706,6 +1714,35 @@ class TimeStoreTest {
         )
         assertTrue(s.offersNtpd)
         assertFalse(s.installing)
+    }
+
+    /**
+     * The feeds are fetched over HTTPS, so a router clock far behind can fail the plan and the
+     * install: by it, the feed's certificate is not valid yet. Both then name the clock, and how
+     * to set it with no ntpd yet. A clock near enough keeps the package manager's own reading,
+     * and a plan that resolved shows no problem however far off the clock is.
+     */
+    @Test
+    fun `a feed that fails with the router's clock far behind names the clock`() = runTest {
+        router.noNtpd()
+        router.feedLacksNtpd = true
+        router.skewSec = -92 * 86_400L
+        val s = loaded()
+        val clock = "The router's clock is 92 d behind this phone's, and the feeds are fetched over HTTPS: by that clock " +
+            "their certificates may not be valid yet, which is likely why this failed. Set the router's clock, then try " +
+            "again; with no ntpd yet, date -s 'YYYY-MM-DD hh:mm' in the Terminal tab sets it."
+        assertEquals("Couldn't get ntpd from the apk feed. $clock", s.planNtpdInstall().problem)
+        assertEquals(
+            "Failed: $clock The package manager said: ERROR: unable to select packages: · ntpd (no such package): · required by: world[ntpd]",
+            s.installNtpd(),
+        )
+        // 41 s behind is no reason a feed fails: the package manager's own reading stands.
+        router.skewSec = -41
+        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem)
+        // A plan that resolved has no problem to explain.
+        router.feedLacksNtpd = false
+        router.skewSec = -92 * 86_400L
+        assertNull(loaded().planNtpdInstall().problem)
     }
 
     /** The install, an apply and Sync now never overlap: ntpd's package starts it as it lands. */

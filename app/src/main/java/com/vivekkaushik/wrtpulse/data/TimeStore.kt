@@ -590,7 +590,14 @@ class TimeStore(
     /** What installing ntpd would take, for the consent dialog: the packages, their size, the space left. */
     suspend fun planNtpdInstall(): InstallPlan = try {
         val out = session.exec(Commands.NTPD_PLAN, timeoutMs = 90_000)
-        Parsers.installPlan(Parsers.sections(out.stdout), pkg = Commands.NTPD_PACKAGE)
+        val sections = Parsers.sections(out.stdout)
+        val plan = Parsers.installPlan(sections, pkg = Commands.NTPD_PACKAGE)
+        // A plan that got nothing from the feed, by a clock far behind: the clock is the likely
+        // reason. opkg's "is up to date" is ntpd already there, which no clock explains.
+        val fetchFailed = plan.problem != null && !sections["plan"].orEmpty().contains("is up to date", ignoreCase = true)
+        clockCause()?.takeIf { fetchFailed }
+            ?.let { plan.copy(problem = "Couldn't get ${Commands.NTPD_PACKAGE} from the ${plan.packageManager} feed. $it") }
+            ?: plan
     } catch (e: SshException) {
         InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
     }
@@ -617,7 +624,10 @@ class TimeStore(
                 val n = read?.ntp
                 when {
                     n == null -> "Failed: couldn't read the router back to check it."
-                    n.daemon != NtpDaemon.ISC -> "Failed: " + (answer(result) ?: "ntpd still isn't on the router.")
+                    n.daemon != NtpDaemon.ISC -> "Failed: " + (
+                        clockCause()?.let { cause -> cause + answer(result)?.let { " The package manager said: $it" }.orEmpty() }
+                            ?: answer(result) ?: "ntpd still isn't on the router."
+                        )
                     n.running -> "Installed — ntpd is running."
                     !n.enabled -> "Installed — NTP is off, so ntpd starts once it is switched on."
                     n.servers.isEmpty() -> "Installed — no time server is set, so ntpd starts once one is added."
@@ -629,6 +639,20 @@ class TimeStore(
                 installing = false
             }
         }.await()
+    }
+
+    /**
+     * Why a fetch from the feeds likely failed, when the router's clock is [CLOCK_CAUSE_SEC] or
+     * more behind this phone's: the feeds are fetched over HTTPS, and by that clock their
+     * certificates may not be valid yet. With no ntpd there is no Sync now to set the clock, so
+     * it says how. Null while the clock is near enough, or unread.
+     */
+    private fun clockCause(): String? {
+        val off = time?.agreement as? ClockAgreement.Off ?: return null
+        if (off.sec > -CLOCK_CAUSE_SEC) return null
+        return "The router's clock is ${TimeCheck.offText(off.sec)}, and the feeds are fetched over HTTPS: by that clock " +
+            "their certificates may not be valid yet, which is likely why this failed. Set the router's clock, then try " +
+            "again; with no ntpd yet, date -s 'YYYY-MM-DD hh:mm' in the Terminal tab sets it."
     }
 
     // ---- sync now ----
@@ -745,6 +769,14 @@ class TimeStore(
         const val SYNC_RETRIES_ISC = 8
 
         const val NTP_SETTLE_MS = 1_500L
+
+        /**
+         * How far behind this phone's the router's clock has to be before it is named as why a
+         * feed failed: a week. Certificates are reissued every month or two, so by a clock that
+         * far behind the one a feed serves may not be valid yet; nearer, a failure more likely
+         * has another cause.
+         */
+        const val CLOCK_CAUSE_SEC = 7 * 86_400L
 
         /**
          * How long the Clients screen's pause cleanup waits after a zone apply: past its 10 s
