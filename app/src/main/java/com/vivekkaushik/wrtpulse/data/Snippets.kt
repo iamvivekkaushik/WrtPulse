@@ -280,7 +280,8 @@ object SnippetSafety {
      * the rest), or what this doesn't read the way the shell does: `$'…'`, a space that isn't
      * a plain one, a redirect target the shell would unquote or expand first, ten or more
      * digits right before a redirect (busybox's ash reads them one way or the other by
-     * version). A `#` that starts a word ends the line, as in the shell.
+     * version) or right after `>&` (busybox 1.36 writes to a file named by a run too big for
+     * an int). A `#` that starts a word ends the line, as in the shell.
      */
     internal fun split(line: String): List<List<String>>? {
         val commands = mutableListOf<List<String>>()
@@ -402,9 +403,11 @@ object SnippetSafety {
                     var j = i + 1
                     if (line.getOrNull(j) == '&') {
                         // 2>&1, >&2, >&-: onto another descriptor, or closing one. Any other
-                        // word there is a file that both streams are written to.
+                        // word there is a file that both streams are written to, and so, to
+                        // busybox 1.36's ash, is a digit run too big for an int (1.37 refuses
+                        // the line). 1 to 9 digits always fit, so only those are vouched for.
                         val (fd, end) = target(j + 1) ?: return null
-                        if (fd != "-" && (fd.isEmpty() || !fd.all { it in '0'..'9' })) return null
+                        if (fd != "-" && (fd.length !in 1..9 || !fd.all { it in '0'..'9' })) return null
                         j = end
                     } else {
                         if (line.getOrNull(j) == '>' || line.getOrNull(j) == '|') j++

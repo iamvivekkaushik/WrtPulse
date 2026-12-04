@@ -912,9 +912,10 @@ class FirewallStore(private val session: RouterSession) {
 
     /**
      * [apply] for a batch that writes bedtime rules, [expected] by client: fw4's dry run before
-     * the commit, then the re-read as the verdict, then the confirm. When the app has no verdict
-     * or does not get its confirm in first (the link drops, the re-read fails, the watcher wakes
-     * before the confirm), the router's watcher decides, and the Apply waits for it (`settle`).
+     * the commit, then the re-read as the verdict, then the confirm. When the app has no verdict,
+     * cannot put the old firewall back itself, or does not get its confirm in first (the link
+     * drops, the re-read or the rollback fails, the watcher wakes before the confirm), the router's
+     * watcher decides, and the Apply waits for it (`settle`).
      */
     private suspend fun applySchedules(expected: Map<String, List<SchedWindow>>, seconds: Int): Boolean {
         // What uci held before the batch: the read-back holds the windows that differ from it.
@@ -1019,11 +1020,12 @@ class FirewallStore(private val session: RouterSession) {
                     return failed(problems + "The router put the old firewall back, so nothing changed.")
                 }
                 val why = undo.stderr.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit ${undo.exitCode}"
-                // `confirm` is gone again, so a watcher still asleep tries the copy itself; a read
-                // that finds it did adds that to this outcome (ingest).
+                // `confirm` is gone again, so a watcher still asleep tries the copy itself when it
+                // wakes. Wait for it as when nothing confirmed the batch: Apply stays held, so a
+                // second one cannot meet that watcher, and the read after it says how it went.
                 val stuck = "The router could not put the old firewall back ($why), so the new rules may still be loaded. " +
                     "If its watcher has not woken yet, it tries again when it does."
-                return failed(problems + stuck, unsettled = true)
+                return settle(problems + stuck, sent)
             }
             verified = true
             val now = Pause.parse(back["clock"].orEmpty())

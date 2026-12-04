@@ -263,7 +263,7 @@ private fun Controls(store: WireGuardStore, iface: WgInterface, path: SessionPat
     // One still up from before runs until then: ifdown stops it, so Stop is all it offers, below.
     if (iface.disabled && !iface.up) {
         Text(
-            "${iface.name} is disabled in uci network (option disabled '1'), so netifd leaves it alone: ifup " +
+            "${iface.name} is disabled in uci network (option disabled), so netifd leaves it alone: ifup " +
                 "can't start it.",
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
@@ -328,7 +328,7 @@ private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = b
     }
     // Disabled in uci with no reload since: netifd still runs it, and once stopped nothing here starts it.
     if (iface.disabled) {
-        append("${iface.name} is disabled in uci network (option disabled '1'): netifd runs it only until it next ")
+        append("${iface.name} is disabled in uci network (option disabled): netifd runs it only until it next ")
         append("loads its config, which ifup does first, so there's no Restart. ")
     }
     val until = if (iface.disabled) ", and ${iface.name} stays down" else " until Start"

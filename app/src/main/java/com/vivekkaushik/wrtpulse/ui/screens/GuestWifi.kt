@@ -197,9 +197,11 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     }
 
     Spacer(Modifier.height(12.dp))
+    // The store's pick, not the form's defaults: the form can start from an earlier read, and
+    // this one follows the read the sheet waits for. Create builds on the same subnet.
     Text(
         (if (kind.lanReaches) "Devices get" else "Guests get") +
-            " ${defaults.routerIp.substringBeforeLast('.')}.0/24 · " +
+            " ${store.freeSubnet.substringBeforeLast('.')}.0/24 · " +
             (if (kind.lanReaches) "internet, reachable from your LAN" else "internet only") +
             " · applied across wireless, network, dhcp, firewall.",
         style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
@@ -221,7 +223,7 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
         PrimaryButton(label) {
             scope.launch {
                 val ok = store.create(
-                    GuestConfig(ssid.trim(), key, open, selected.toList(), isolate, defaults.routerIp),
+                    GuestConfig(ssid.trim(), key, open, selected.toList(), isolate, store.freeSubnet),
                 )
                 if (ok) onDismiss()
             }

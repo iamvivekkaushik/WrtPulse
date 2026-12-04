@@ -673,4 +673,42 @@ class KeyImportCommandTest {
         }
         assertEquals(":", Commands.KEY_PROOF)
     }
+
+    /**
+     * The keys screen's read, which the switch's starts with, in a real sh and in busybox's. A file
+     * edited by hand may end without a newline, and its last line must still end before the next
+     * section's marker. Otherwise that section never starts, and the key on the line reads as gone,
+     * or with the marker in its label. A file that does end in one reads as it did; so do an empty
+     * file and a missing one.
+     */
+    @Test
+    fun `the keys read ends a last line with no newline before the next section`() {
+        val bare = "ssh-ed25519 $blob"
+        val key = AuthorizedKey("ssh-ed25519", blob, "")
+        for (busybox in listOf(false, true)) {
+            val sh = KeysShell(tmp.newFolder(), busybox)
+            for ((before, labels) in listOf(
+                "$laptop\n$bare" to listOf("user@laptop", ""),
+                "$laptop\n$bare\n" to listOf("user@laptop", ""),
+                "$laptop\n$bare me@desk" to listOf("user@laptop", "me@desk"),
+                "$laptop\n$bare me@desk\n" to listOf("user@laptop", "me@desk"),
+                "" to emptyList(),
+                null to emptyList(),
+            )) {
+                if (before == null) sh.file.delete() else sh.file.writeText(before)
+                val where = "busybox=$busybox, $labels, ends in a newline: ${before?.endsWith("\n")}"
+                val sections = Parsers.sections(sh.run(Commands.SSH_KEYS).stdout)
+                assertEquals(where, listOf("keys", "perms", "dropbear"), sections.keys.toList())
+                assertEquals(where, before.orEmpty().removeSuffix("\n"), sections["keys"])
+                // The keys screen: every key with its label, and the file's mode after them.
+                assertEquals(where, labels, Parsers.authorizedKeys(sections["keys"]!!).map { it.comment })
+                val mode = sections["perms"]!!.trim().lines().firstOrNull { it.isNotBlank() }?.trim()?.substringBefore(' ')
+                assertEquals("$where: $mode", before != null, mode?.startsWith("-rw") == true)
+                // The switch: the key on the last line, as dropbear reads it.
+                val router = KeyImport.routerKeys(sections)
+                assertEquals(where, labels.getOrNull(1), router.plainLine(key)?.comment)
+                assertEquals(where, labels.isNotEmpty(), router.mentions(key))
+            }
+        }
+    }
 }

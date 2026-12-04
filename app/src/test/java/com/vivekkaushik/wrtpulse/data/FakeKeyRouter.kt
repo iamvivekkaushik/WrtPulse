@@ -60,7 +60,8 @@ internal class FakeKeyRouter(
 
     /**
      * Runs the writes in a real sh, on [file] written out to a temp authorized_keys and read back
-     * after, rather than imitating them. Null imitates them, as most tests do.
+     * after, rather than imitating them; and the keys screen's part of the read, so its sections
+     * split as a real sh prints them. Null imitates them, as most tests do.
      */
     var shell: KeysShell? = null
 
@@ -76,13 +77,22 @@ internal class FakeKeyRouter(
     val writes: List<String>
         get() = execs.filter { it != Commands.KEY_IMPORT_READ && it != Commands.KEY_PROOF }
 
-    private fun read(): String = listOf(
-        "${Commands.SECTION} keys", text,
-        "${Commands.SECTION} perms", "-rw-------    1 root     root           412 Dec  3 05:00 ${Commands.AUTHORIZED_KEYS}",
-        "${Commands.SECTION} dropbear", dropbear,
-        "${Commands.SECTION} types", help,
-        "${Commands.SECTION} rootpw", if (rootBlank) "1" else "0",
-    ).joinToString("\n")
+    private fun read(): String {
+        // The switch's read starts with the keys screen's. With a real sh, that part runs there,
+        // since only the file's bytes show where a section ends. This machine has no uci, so
+        // dropbear's policy is the fake's, after the real sh's dropbear marker.
+        val keysScreen = shell?.let { sh -> put(sh); sh.run(Commands.SSH_KEYS).stdout + dropbear }
+            ?: listOf(
+                "${Commands.SECTION} keys", text,
+                "${Commands.SECTION} perms", "-rw-------    1 root     root           412 Dec  3 05:00 ${Commands.AUTHORIZED_KEYS}",
+                "${Commands.SECTION} dropbear", dropbear,
+            ).joinToString("\n")
+        return listOf(
+            keysScreen,
+            "${Commands.SECTION} types", help,
+            "${Commands.SECTION} rootpw", if (rootBlank) "1" else "0",
+        ).joinToString("\n")
+    }
 
     fun run(command: String): ExecResult {
         execs += command
@@ -119,8 +129,12 @@ internal class FakeKeyRouter(
         }
     }
 
-    private fun write(sh: KeysShell, command: String): ExecResult {
+    /** [file] written out to [sh]'s temp authorized_keys, its last line ended as [finalNewline] says. */
+    private fun put(sh: KeysShell) =
         sh.file.writeText(file.joinToString("\n") + if (file.isNotEmpty() && finalNewline) "\n" else "")
+
+    private fun write(sh: KeysShell, command: String): ExecResult {
+        put(sh)
         val ran = sh.run(command)
         val after = if (sh.file.exists()) sh.file.readText() else ""
         finalNewline = after.isEmpty() || after.endsWith("\n")
