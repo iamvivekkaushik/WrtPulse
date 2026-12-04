@@ -48,11 +48,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.vivekkaushik.wrtpulse.data.LanV6
 import com.vivekkaushik.wrtpulse.data.Socket
+import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.V6Mode
 import com.vivekkaushik.wrtpulse.data.WanRow
 import com.vivekkaushik.wrtpulse.data.WanStore
 import com.vivekkaushik.wrtpulse.ops.PingResult
+import com.vivekkaushik.wrtpulse.ops.Sqm
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -68,8 +70,8 @@ import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** The pages behind the WAN card — design screens 26 through 29. */
-internal enum class WanPage { Hub, Port, Ipv4, Ipv6 }
+/** The pages behind the WAN card — design screens 26 through 29, and the smart queue (design 08). */
+internal enum class WanPage { Hub, Port, Ipv4, Ipv6, Sqm }
 
 /**
  * Internet & WAN gateways.
@@ -85,21 +87,35 @@ fun WanSection(
     onBack: () -> Unit,
     /** Full-screen pages hide the tab bar, the way the design draws them. */
     onFullScreen: (Boolean) -> Unit,
+    /** The smart queue: its own staging, its own Review & Apply. */
+    sqm: SqmStore? = null,
 ) {
     val scope = rememberCoroutineScope()
     var page by remember(store) { mutableStateOf(WanPage.Hub) }
     var reviewOpen by remember { mutableStateOf(false) }
     var addOpen by remember { mutableStateOf(false) }
 
-    com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
-    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub) }
+    // The smart queue keeps the tab bar, as its design draws it; the gateway editors don't.
+    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm) }
     androidx.activity.compose.BackHandler(enabled = page != WanPage.Hub) { page = WanPage.Hub }
+
+    // The queue is sqm's, not the network's: its own page, pending bar and review sheet, and none
+    // of the gateway apply's rollback. It returns before the WAN's refresh, which it doesn't show
+    // and which would share the router's CPU with its speed test; back on the hub, the refresh
+    // starts again with a read.
+    if (page == WanPage.Sqm) {
+        SqmScreen(sqm, latencyMs, onBack = { page = WanPage.Hub })
+        return
+    }
+
+    com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
 
     val title = when (page) {
         WanPage.Hub -> "Internet & WAN"
         WanPage.Port -> "${store?.selected.orEmpty()} · port & VLAN"
         WanPage.Ipv4 -> "${store?.selected.orEmpty()} · IPv4 protocol"
         WanPage.Ipv6 -> "${store?.selected.orEmpty()} · IPv6"
+        WanPage.Sqm -> "Smart queue (SQM)"
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
@@ -118,7 +134,13 @@ fun WanSection(
             }
             return@Column
         }
-        PullToRefresh(Modifier.weight(1f), onRefresh = { if (!store.applying && !store.refreshPaused) store.load() }) {
+        PullToRefresh(
+            Modifier.weight(1f),
+            onRefresh = {
+                if (!store.applying && !store.refreshPaused) store.load()
+                if (page == WanPage.Hub) sqm?.let { if (!it.applying) it.load() }
+            },
+        ) {
             when (page) {
                 WanPage.Hub -> WanHub(
                     store = store,
@@ -126,10 +148,12 @@ fun WanSection(
                     onOpen = { page = it },
                     onTest = { scope.launch { store.runTest() } },
                     onAdd = { addOpen = true },
+                    sqm = sqm,
                 )
                 WanPage.Port -> PortPage(store)
                 WanPage.Ipv4 -> Ipv4Page(store)
                 WanPage.Ipv6 -> Ipv6Page(store)
+                WanPage.Sqm -> Unit
             }
         }
         if (store.pendingCount > 0) {
@@ -176,6 +200,7 @@ private fun WanHub(
     onOpen: (WanPage) -> Unit,
     onTest: () -> Unit,
     onAdd: () -> Unit,
+    sqm: SqmStore? = null,
 ) {
     val rows = store.wanRows()
     val selected = rows.firstOrNull { it.section == store.selected } ?: rows.firstOrNull()
@@ -250,6 +275,7 @@ private fun WanHub(
                 ) { onOpen(WanPage.Ipv6) }
             }
         }
+        if (sqm != null) SqmRow(sqm) { onOpen(WanPage.Sqm) }
         if (rows.isNotEmpty()) FailoverCard(store, rows)
         // A wired uplink is one batch: the socket leaves the LAN, an interface is created on
         // it, and the firewall's wan zone takes it. Failover between the uplinks that exist is
@@ -676,6 +702,30 @@ private fun PingTile(result: PingResult, modifier: Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Smart queue, a card of its own: the queue is the router's, on whichever uplink holds the
+ * default route, not the selected chip's. Read once each time the hub shows.
+ */
+@Composable
+private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
+    LaunchedEffect(sqm) { sqm.load() }
+    val state = sqm.state
+    val detail = when {
+        !sqm.loaded || state == null -> sqm.error ?: "reading…"
+        sqm.pendingCount > 0 -> "${Sqm.hubSummary(state)} · ±${sqm.pendingCount} unsaved"
+        else -> Sqm.hubSummary(state)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .background(Wrt.BgCard, RoundedCornerShape(13.dp))
+            .padding(horizontal = 14.dp),
+    ) {
+        NavRow("Smart queue", detail, divider = false, onClick = onOpen)
     }
 }
 

@@ -2818,4 +2818,123 @@ object Commands {
         "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add ${Adblock.PACKAGE} >/dev/null; " +
             "else opkg update >/dev/null 2>&1; opkg install ${Adblock.PACKAGE} >/dev/null; fi; " +
             "command -v adblock.sh"
+
+    // -----------------------------------------------------------------------
+    // Smart queue — Internet & WAN › Smart queue (SQM)
+    // -----------------------------------------------------------------------
+
+    /** sqm-scripts' init script: START=50, and no daemon, so procd keeps no instance for it. */
+    const val SQM_INIT = "/etc/init.d/sqm"
+
+    /** What the init script and the hotplug script run to start and stop queues. */
+    const val SQM_RUN = "/usr/lib/sqm/run.sh"
+
+    /** Restarts a device's queue when its interface comes up, while [SQM_INIT] is enabled. */
+    const val SQM_HOTPLUG = "/etc/hotplug.d/iface/11-sqm"
+
+    /** run.sh keeps `<device>.state` here while a queue runs on the device. */
+    const val SQM_STATE_DIR = "/var/run/sqm"
+
+    /** The part of [SQM_STATE] the page's fields show. */
+    const val SQM_UCI = "uci -q show sqm"
+
+    /** The devices sqm names: its sections' `interface`, and its state files. */
+    private const val SQM_DEVICES =
+        "{ $SQM_UCI | sed -n \"s/^sqm\\.[^.=]*\\.interface='\\([^']*\\)'\\\$/\\1/p\"; " +
+            "ls $SQM_STATE_DIR 2>/dev/null | sed -n 's/\\.state\$//p'; } | sort -u"
+
+    /** tc on one device, `$1`-style as [d]: its qdiscs with their counters, and HTB class lines if HTB is the root. */
+    private fun tcShow(d: String): String =
+        "tc -s qdisc show dev \"$d\" 2>/dev/null; " +
+            "tc qdisc show dev \"$d\" 2>/dev/null | grep -q '^qdisc htb' && tc class show dev \"$d\" 2>/dev/null | grep '^class htb'"
+
+    /**
+     * tc on every device sqm names, and on the ifb its downloads go through: the redirect's target
+     * as tc shows it (what run.sh itself looks up), else `ifb4<device>` cut at 15 characters.
+     * Device names come from uci and file names, so each is checked on the router against the
+     * characters a device name here may have, and only ever used in quotes. Each device's block
+     * starts with a `wrtpulse-dev` line saying whether it exists, its ifb's with `wrtpulse-ifb`.
+     */
+    private val SQM_TC =
+        "command -v tc >/dev/null 2>&1 && $SQM_DEVICES | while read -r d; do " +
+            "case \"\$d\" in ''|*[!A-Za-z0-9._-]*) continue ;; esac; " +
+            "if [ -d \"/sys/class/net/\$d\" ]; then echo \"wrtpulse-dev \$d present\"; else echo \"wrtpulse-dev \$d missing\"; fi; " +
+            "${tcShow("\$d")}; " +
+            "i=\$(tc -p filter show parent ffff: dev \"\$d\" 2>/dev/null | grep -o -E 'ifb[^) ]+' | head -n 1); " +
+            "[ -n \"\$i\" ] || i=\$(printf '%s' \"ifb4\$d\" | head -c 15); " +
+            "echo \"wrtpulse-ifb \$i\"; " +
+            "${tcShow("\$i")}; " +
+            "done; true"
+
+    /**
+     * The page's one read, and the hub row's, and the re-read after Apply. It reads whether
+     * sqm-scripts is installed (its init script and run.sh, not /etc/config/sqm, which outlives a
+     * removal), whether rc.d starts it, and its hotplug script. Then uci `sqm` and the changes uci
+     * holds uncommitted (`uci show` reads those too, so matching values alone prove no commit), the
+     * devices with a running queue, netifd's interfaces (which uplink holds the default route, and
+     * its device), the firewall's zones and flow offloading, the live flow table's flags (flows the
+     * offload engine carries skip every qdisc), the cores, and tc ([SQM_TC]). It writes nothing.
+     */
+    val SQM_STATE: String = sectioned(
+        listOf(
+            "sqm" to "[ -x $SQM_INIT ] && [ -x $SQM_RUN ] && echo present || true",
+            "boot" to "[ -x $SQM_INIT ] && $SQM_INIT enabled && echo enabled || true",
+            "hotplug" to "[ -f $SQM_HOTPLUG ] && echo present || true",
+            "uci" to "$SQM_UCI || true",
+            "changes" to "uci -q changes sqm || true",
+            "running" to "ls $SQM_STATE_DIR 2>/dev/null | sed -n 's/\\.state\$//p'; true",
+            "dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
+            "fw" to "uci -q show firewall | grep -E " +
+                "'^firewall\\.[^.]+=(zone|defaults)\$|^firewall\\.[^.]+\\.(name|network|flow_offloading|flow_offloading_hw)=' || true",
+            // What fw4 actually loaded: it builds no flow table while flow_offloading is off, and drops
+            // the hardware flag where the SoC can't offload. Without nft (fw3), uci's defaults decide.
+            "offload" to "command -v nft >/dev/null 2>&1 && " +
+                "{ nft list flowtable inet fw4 ft 2>/dev/null | grep -q 'flags offload' && echo hw || echo none; } || true",
+            "cpus" to "grep -c '^processor' /proc/cpuinfo 2>/dev/null || true",
+            "tc" to SQM_TC,
+        )
+    )
+
+    /**
+     * What Apply runs after `uci commit sqm`. On: enable, so rc.d starts the queue at boot and the
+     * hotplug script restarts it on ifup, then restart, which runs run.sh's stop and start for
+     * every queue in turn and returns once they have run. Off: the restart alone. That stops the
+     * queue and starts only the ones still enabled; the init script stays enabled for them.
+     */
+    fun sqmService(on: Boolean): String =
+        if (on) "{ $SQM_INIT enable; $SQM_INIT restart; }" else "$SQM_INIT restart"
+
+    private const val SQM_SECTION = "(?:[A-Za-z0-9_]{1,64}|@queue\\[[0-9]{1,3}\\])"
+
+    /** The only lines an sqm batch may hold: a new queue, or one of six options with a value of its shape. */
+    private val SQM_OP = Regex(
+        "^set sqm\\.$SQM_SECTION(?:=queue" +
+            "|\\.enabled='[01]'" +
+            "|\\.interface='[A-Za-z0-9][A-Za-z0-9._-]{0,14}'" +
+            "|\\.(?:download|upload)='(?:0|[1-9][0-9]{0,7})'" +
+            "|\\.qdisc='(?:cake|fq_codel|codel|pie|sfq)'" +
+            "|\\.script='(?:piece_of_cake|layer_cake|simple|simplest)\\.qos')$"
+    )
+
+    /**
+     * The staged queue as one batch: written, committed, then sqm run as [sqmService] says. There
+     * is no dry run; the batch's lines are what `uci changes sqm` would list once staged.
+     */
+    fun sqmApply(ops: List<String>, on: Boolean): String {
+        require(ops.isNotEmpty() && ops.all { SQM_OP.matches(it) }) { "not an sqm queue line: $ops" }
+        return uciBatch(ops, "sqm", sqmService(on))
+    }
+
+    /** The install-consent plan for sqm-scripts. */
+    val SQM_PLAN: String = installPlan(Sqm.PACKAGE)
+
+    /**
+     * Installs sqm-scripts; it succeeds only if run.sh and the init script land. OpenWrt's postinst
+     * enables and starts the init script, and the package's one queue ships with `enabled '0'`,
+     * so nothing is shaped until a queue is applied.
+     */
+    val SQM_INSTALL: String =
+        "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add ${Sqm.PACKAGE} >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install ${Sqm.PACKAGE} >/dev/null; fi; " +
+            "[ -x $SQM_RUN ] && [ -x $SQM_INIT ] && echo $SQM_RUN"
 }

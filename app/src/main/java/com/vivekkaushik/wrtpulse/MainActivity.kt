@@ -49,6 +49,7 @@ import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
+import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
 import com.vivekkaushik.wrtpulse.data.Inventory
@@ -247,6 +248,13 @@ private fun WrtPulseApp() {
     // DNS ad-blocking: adblock's status, read once each time the Network tab's hub shows, for its
     // card, and every few seconds while its own page is open; its DNS report only on that page.
     val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
+    // Smart queue (SQM): read once each time Internet & WAN's hub shows, for its row, and when its
+    // page opens. Its speed test is the dashboard's, which holds the tick while it runs. Apply and
+    // the test run in the app's scope: the page keeps the tab bar, and leaving it mustn't cut
+    // either off before its re-read.
+    val sqmStore = remember(session, routerOps) {
+        session?.let { s -> SqmStore(s, scope, speedtest = routerOps?.let { ops -> { onPhase -> ops.speedtest(onPhase) } }) }
+    }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
@@ -275,6 +283,7 @@ private fun WrtPulseApp() {
         wanStore?.beforeApply = hook
         routeStore?.beforeApply = hook
         timeStore?.beforeApply = hook
+        sqmStore?.beforeApply = hook
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
     // with and refuse to delete it. Derived from the sealed private key, keyed on the saved
@@ -362,7 +371,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(upnpStore, inventory) {
         upnpStore?.clientName = { ip -> inventory?.clients?.firstOrNull { it.ip == ip }?.name }
     }
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore) {
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, sqmStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
@@ -371,6 +380,7 @@ private fun WrtPulseApp() {
         firewallStore?.afterApply = hook
         timeStore?.afterApply = hook
         upnpStore?.afterApply = hook
+        sqmStore?.afterApply = hook
     }
     LaunchedEffect(telemetry) { telemetry?.let { t -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { t.run() } } }
     LaunchedEffect(inventory) { inventory?.let { inv -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inv.run() } } }
@@ -674,6 +684,7 @@ private fun WrtPulseApp() {
                                     wireguard = wgStore,
                                     upnp = upnpStore,
                                     adblock = adblockStore,
+                                    sqm = sqmStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,
