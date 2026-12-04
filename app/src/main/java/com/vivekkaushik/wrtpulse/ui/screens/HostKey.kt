@@ -106,7 +106,7 @@ fun HostKeyScreen(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .background(Wrt.Red, RoundedCornerShape(12.dp))
+                .background(Wrt.RedFill, RoundedCornerShape(12.dp))
                 .clickable(onClick = onDisconnect),
             contentAlignment = Alignment.Center,
         ) {

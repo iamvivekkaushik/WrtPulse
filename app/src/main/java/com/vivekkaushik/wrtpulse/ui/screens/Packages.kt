@@ -102,7 +102,7 @@ fun PackagesScreen(
                     if (store.upgrades.isEmpty()) "Updates" else "Updates ${store.upgrades.size}",
                     tab == PkgTab.Updates,
                     size = 11.5f,
-                    selectedColor = if (store.upgrades.isEmpty()) Wrt.Accent else Wrt.Amber,
+                    selectedColor = if (store.upgrades.isEmpty()) Wrt.Accent else Wrt.AmberFill,
                 ) { tab = PkgTab.Updates }
                 FilterChip("Search", tab == PkgTab.Search, size = 11.5f) { tab = PkgTab.Search }
             }
@@ -124,7 +124,7 @@ fun PackagesScreen(
             toast?.let {
                 Text(
                     it,
-                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 8.dp).clickable { toast = null },
                 )
             }
@@ -190,7 +190,7 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("OVERLAY FLASH", size = 9.5f, tracking = 0.14)
             FlexSpacer()
-            MonoTag(store.manager.uppercase(), color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+            MonoTag(store.manager.uppercase(), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
         }
         val used = (live?.flashPct ?: 0).coerceIn(0, 100)
         Box(
@@ -204,7 +204,7 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
                 Modifier
                     .fillMaxWidth((used / 100f).coerceIn(0.02f, 1f))
                     .height(4.dp)
-                    .background(if (used >= 90) Wrt.Red else Wrt.Accent, RoundedCornerShape(2.dp))
+                    .background(if (used >= 90) Wrt.Red else Wrt.AccentInk, RoundedCornerShape(2.dp))
             )
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +219,7 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
             )
             Text(
                 if (store.busy) "working…" else "Refresh list",
-                style = sans(11.5f, 650, if (store.busy) Wrt.TextDim else Wrt.Accent),
+                style = sans(11.5f, 650, if (store.busy) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.busy, onClick = onRefresh),
             )
         }
@@ -241,7 +241,7 @@ private fun SearchField(
                     WrtIcons.Search,
                     "search",
                     Modifier.size(16.dp).clickable(enabled = !busy, onClick = onSubmit),
-                    tint = if (busy) Wrt.TextDim else Wrt.Accent,
+                    tint = if (busy) Wrt.TextDim else Wrt.AccentInk,
                 )
             }
         }
@@ -362,7 +362,7 @@ private fun PackageDialog(
                     Note(PackageStore.UPGRADE_CAUTION, Wrt.Amber)
                     Text(
                         "${pkg.version.ifBlank { "installed" }} → ${pkg.upgradeTo}",
-                        style = mono(12f, 600, Wrt.Accent),
+                        style = mono(12f, 600, Wrt.AccentInk),
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -379,7 +379,7 @@ private fun PackageDialog(
             when (action) {
                 PkgAction.None -> {
                     if (pkg.upgradeTo != null) {
-                        PrimaryButton("Upgrade", color = Wrt.Amber, textColor = Wrt.OnAccent) {
+                        PrimaryButton("Upgrade", color = Wrt.AmberFill, textColor = Wrt.OnAccent) {
                             failure = null; action = PkgAction.Upgrade
                         }
                         Spacer(Modifier.height(6.dp))
@@ -405,8 +405,8 @@ private fun PackageDialog(
                     }
                     if (ready) {
                         val (label, color, textColor) = when (action) {
-                            PkgAction.Remove -> Triple("Remove", Wrt.Red, Wrt.OnRed)
-                            PkgAction.Upgrade -> Triple("Upgrade", Wrt.Amber, Wrt.OnAccent)
+                            PkgAction.Remove -> Triple("Remove", Wrt.RedFill, Wrt.OnRed)
+                            PkgAction.Upgrade -> Triple("Upgrade", Wrt.AmberFill, Wrt.OnAccent)
                             else -> Triple("Install", Wrt.Accent, Wrt.OnAccent)
                         }
                         PrimaryButton(

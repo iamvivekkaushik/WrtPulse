@@ -125,7 +125,7 @@ fun CountryScreen(store: WifiStore?, onBack: () -> Unit) {
                 toast?.let {
                     Text(
                         it,
-                        style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                        style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                         modifier = Modifier.padding(top = 8.dp).clickable { toast = null },
                     )
                 }
@@ -161,8 +161,8 @@ private fun CurrentCard(store: WifiStore, saved: String?, selected: String?) {
             FlexSpacer()
             MonoTag(
                 saved ?: "unset",
-                color = if (saved == null) Wrt.Amber else Wrt.Accent,
-                border = (if (saved == null) Wrt.Amber else Wrt.Accent).copy(alpha = 0.5f),
+                color = if (saved == null) Wrt.Amber else Wrt.AccentInk,
+                border = (if (saved == null) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.5f),
             )
         }
         Text(
@@ -222,14 +222,14 @@ private fun PendingCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
             .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         SectionLabel("WOULD APPLY", size = 9.5f, tracking = 0.14)
         Text(
             "${Regulatory.nameOf(selected)} · $selected",
-            style = sans(13f, 650, Wrt.Accent),
+            style = sans(13f, 650, Wrt.AccentInk),
             modifier = Modifier.padding(top = 8.dp),
         )
         Box(
@@ -281,7 +281,7 @@ private fun CountryRow(domain: RegDomain, selected: Boolean, saved: Boolean, onC
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (selected) Wrt.Accent.copy(alpha = 0.6f) else Wrt.BorderRow,
+                if (selected) Wrt.AccentInk.copy(alpha = 0.6f) else Wrt.BorderRow,
                 RoundedCornerShape(10.dp),
             )
             .background(Wrt.BgCardDim, RoundedCornerShape(10.dp))
@@ -292,13 +292,13 @@ private fun CountryRow(domain: RegDomain, selected: Boolean, saved: Boolean, onC
     ) {
         Text(
             domain.name,
-            style = sans(12.5f, if (selected) 650 else 500, if (selected) Wrt.Accent else Wrt.TextPrimary),
+            style = sans(12.5f, if (selected) 650 else 500, if (selected) Wrt.AccentInk else Wrt.TextPrimary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (saved) MonoTag("CURRENT", Wrt.TextTertiary)
         Text(domain.code, style = mono(10.5f, 600, Wrt.TextDim))
-        if (selected) Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.Accent)
+        if (selected) Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
     }
 }

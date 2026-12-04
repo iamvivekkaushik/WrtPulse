@@ -51,6 +51,7 @@ import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.ThemeChoice
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.sp
@@ -69,6 +70,9 @@ fun SystemScreen(
     sshKeyInstalled: Boolean? = null,
     biometricEnabled: Boolean? = null,
     onBiometricToggle: (Boolean) -> Unit = {},
+    /** The app's own Theme setting. Needs no router, so it is never gated on isLive. */
+    theme: ThemeChoice = ThemeChoice.System,
+    onTheme: (ThemeChoice) -> Unit = {},
     packages: PackageStore? = null,
     services: ServiceStore? = null,
     leds: LedStore? = null,
@@ -242,6 +246,8 @@ fun SystemScreen(
                     } else "IN · India",
                     onClick = if (isLive) onOpenCountry else null,
                 )
+                ThemeRow(theme, onTheme)
+                Divider()
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -489,6 +495,42 @@ private fun HostnameDialog(
             }
             Spacer(Modifier.height(6.dp))
             GhostButton("Cancel", onClick = onDismiss)
+        }
+    }
+}
+
+/**
+ * System / Light / Dark, design 09 screen 2. A tap switches the palette in place: the screen
+ * recomposes, nothing restarts, and the terminal stays dark whichever is picked.
+ */
+@Composable
+private fun ThemeRow(choice: ThemeChoice, onChoice: (ThemeChoice) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text("Theme", style = sans(13f, 600))
+        Text(
+            when (choice) {
+                ThemeChoice.System -> "Follows the phone. The terminal stays dark."
+                ThemeChoice.Light -> "Always light. The terminal stays dark."
+                ThemeChoice.Dark -> "Always dark, whatever the phone is set to."
+            },
+            style = sans(10.5f, 400, Wrt.TextDim),
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            ThemeChoice.entries.forEach { c ->
+                val selected = c == choice
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .background(if (selected) Wrt.Accent else Color.Transparent, RoundedCornerShape(9.dp))
+                        .border(1.dp, if (selected) Color.Transparent else Wrt.BorderInput, RoundedCornerShape(9.dp))
+                        .clickable { if (!selected) onChoice(c) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(c.label, style = mono(9.5f, if (selected) 600 else 500, if (selected) Wrt.OnAccent else Wrt.TextDim))
+                }
+            }
         }
     }
 }

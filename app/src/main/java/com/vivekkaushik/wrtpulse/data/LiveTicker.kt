@@ -49,7 +49,7 @@ class LiveTicker {
         val m = (clock / 60) % 60
         val s = clock % 60
         fun p(n: Int) = n.toString().padStart(2, '0')
-        return LogLine("${p(h)}:${p(m)}:${p(s)}", t.color, t.src, t.msg, t.tok)
+        return LogLine("${p(h)}:${p(m)}:${p(s)}", t.tone, t.src, t.msg, t.tok)
     }
 
     private fun walk(v: Float, amp: Float, lo: Float, hi: Float): Float =

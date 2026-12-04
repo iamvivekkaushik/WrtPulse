@@ -197,11 +197,11 @@ fun FirmwareScreen(
                     message = result?.takeIf { it.first == 1 }?.second,
                 ) {
                     if (store.backupDone) {
-                        InlineAction("Share the backup", Wrt.Accent) { shareBackup(context, store.backupFile) }
+                        InlineAction("Share the backup", Wrt.AccentInk) { shareBackup(context, store.backupFile) }
                     } else if (gate1 == GateState.Skipped) {
                         // Decided, so it loses its controls the way Done does. What stays is the
                         // way back: Skip is one tap, and so is a mistaken one.
-                        InlineAction("Back up after all", Wrt.Accent) {
+                        InlineAction("Back up after all", Wrt.AccentInk) {
                             if (!store.busy) {
                                 scope.launch { result = 1 to store.backUp(File(context.filesDir, "backups")) }
                             }
@@ -260,7 +260,7 @@ fun FirmwareScreen(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
+                                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(11.dp))
                                     .background(Wrt.Accent.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
                                     .padding(horizontal = 11.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -287,7 +287,7 @@ fun FirmwareScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("$ ${Commands.UPGRADE_CHECK.substringBefore(" 2>")}", style = mono(9.5f, 500, Wrt.TextDim))
                         if (store.status.tool == "owut" && (gate2 == GateState.StartHere || store.check != null)) {
-                            InlineAction(if (store.check == null) "run" else "check again", Wrt.Accent) {
+                            InlineAction(if (store.check == null) "run" else "check again", Wrt.AccentInk) {
                                 scope.launch { result = 2 to store.runCheck() }
                             }
                         }
@@ -349,7 +349,7 @@ fun FirmwareScreen(
                     // and without owut they are the gate's own controls, coloured as the next step.
                     // FlowRow, not Row: four labels do not fit 360dp, and a Row makes the last
                     // one spell itself vertically down the edge rather than wrapping.
-                    val manual = if (gate2 == GateState.NoTool && gate3 == GateState.StartHere) Wrt.Accent else Wrt.TextTertiary
+                    val manual = if (gate2 == GateState.NoTool && gate3 == GateState.StartHere) Wrt.AccentInk else Wrt.TextTertiary
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -427,7 +427,7 @@ fun FirmwareScreen(
                 )
 
                 store.progress?.let {
-                    Text(it, style = mono(10.5f, 500, Wrt.Accent), modifier = Modifier.padding(top = 2.dp))
+                    Text(it, style = mono(10.5f, 500, Wrt.AccentInk), modifier = Modifier.padding(top = 2.dp))
                 }
                 store.error?.let {
                     Text(it, style = sans(11f, 500, Wrt.Red))
@@ -447,8 +447,8 @@ private fun RunningCard(store: FirmwareStore) {
             FlexSpacer()
             MonoTag(
                 store.status.tool.uppercase(),
-                color = if (store.status.hasTool) Wrt.Accent else Wrt.TextDim,
-                border = if (store.status.hasTool) Wrt.Accent.copy(alpha = 0.5f) else Wrt.BorderInput,
+                color = if (store.status.hasTool) Wrt.AccentInk else Wrt.TextDim,
+                border = if (store.status.hasTool) Wrt.AccentInk.copy(alpha = 0.5f) else Wrt.BorderInput,
             )
         }
         Row(
@@ -495,7 +495,7 @@ private fun VersionBlock(version: String, revision: String, accent: Boolean) {
     Column {
         Text(
             version,
-            style = mono(14f, 600, if (accent) Wrt.Accent else Wrt.TextPrimary),
+            style = mono(14f, 600, if (accent) Wrt.AccentInk else Wrt.TextPrimary),
         )
         if (revision.isNotBlank()) {
             Text(revision, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
@@ -579,8 +579,8 @@ private fun GateCard(
     val accent = when (state) {
         GateState.Blocked -> Wrt.Red
         GateState.Running -> Wrt.Amber
-        GateState.Done -> Wrt.Accent
-        GateState.StartHere, GateState.Optional -> Wrt.Accent
+        GateState.Done -> Wrt.AccentInk
+        GateState.StartHere, GateState.Optional -> Wrt.AccentInk
         GateState.Skipped, GateState.NoTool -> Wrt.Amber
         GateState.Waiting, GateState.Locked -> Wrt.TextDim
     }
@@ -626,7 +626,7 @@ private fun GateCard(
         message?.let {
             Text(
                 it,
-                style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -645,7 +645,7 @@ private fun AccentChip(text: String, busy: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (busy) com.vivekkaushik.wrtpulse.ui.StatusDot(Wrt.Accent, 8.dp, pulse = true)
+        if (busy) com.vivekkaushik.wrtpulse.ui.StatusDot(Wrt.AccentInk, 8.dp, pulse = true)
         Text(text, style = sans(11.5f, 650, if (busy) Wrt.TextSecondary else Wrt.OnAccent))
     }
 }
@@ -655,7 +655,7 @@ private fun AccentChip(text: String, busy: Boolean, onClick: () -> Unit) {
  * step. In red it is the way past a gate, like the backup gate's Skip.
  */
 @Composable
-private fun OutlineChip(text: String, color: Color = Wrt.Accent, onClick: () -> Unit) {
+private fun OutlineChip(text: String, color: Color = Wrt.AccentInk, onClick: () -> Unit) {
     Text(
         text,
         style = sans(11f, 600, color),
@@ -889,7 +889,7 @@ private fun DownloadProgress(store: FirmwareStore) {
             store.downloadBytes?.let { (done, total) ->
                 Text(
                     "${preciseBytes(done)} / ${preciseBytes(total)}",
-                    style = mono(10f, 600, Wrt.Accent),
+                    style = mono(10f, 600, Wrt.AccentInk),
                 )
             }
         }
@@ -905,7 +905,7 @@ private fun DownloadProgress(store: FirmwareStore) {
                     Modifier
                         .fillMaxWidth(fraction.coerceIn(0f, 1f))
                         .height(3.dp)
-                        .background(Wrt.Accent, RoundedCornerShape(2.dp)),
+                        .background(Wrt.AccentInk, RoundedCornerShape(2.dp)),
                 )
             }
         }
@@ -1025,7 +1025,7 @@ private fun FlashingPanel(store: FirmwareStore) {
                 }
                 if (end == null) {
                     // The caret says the log is still being written to.
-                    Box(Modifier.padding(top = 4.dp).size(width = 7.dp, height = 12.dp).background(Wrt.Accent))
+                    Box(Modifier.padding(top = 4.dp).size(width = 7.dp, height = 12.dp).background(Wrt.AccentInk))
                 }
             }
         }
@@ -1054,7 +1054,7 @@ private fun FlashingPanel(store: FirmwareStore) {
                     }
                 }
                 reinstall?.let {
-                    Text(it, style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent))
+                    Text(it, style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk))
                 }
                 store.reinstallOutput?.let { OutputBox(it, problem = reinstall?.startsWith("Failed") == true) }
             }
@@ -1097,7 +1097,7 @@ private fun WatchStep(
         val tone = when (state) {
             StepState.Failed -> Wrt.Red
             StepState.Done -> Wrt.Green
-            StepState.Running -> Wrt.Accent
+            StepState.Running -> Wrt.AccentInk
             StepState.Pending -> Wrt.DotOff
         }
         Box(
@@ -1199,7 +1199,7 @@ internal fun CodeLine(command: String, onView: (() -> Unit)? = null) {
         if (onView != null) {
             Text(
                 "· view command",
-                style = mono(9.5f, 600, Wrt.Accent),
+                style = mono(9.5f, 600, Wrt.AccentInk),
                 modifier = Modifier.clickable(onClick = onView),
             )
         }

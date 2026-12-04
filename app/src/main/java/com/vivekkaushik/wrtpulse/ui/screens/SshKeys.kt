@@ -138,7 +138,7 @@ fun SshKeysScreen(
                         toast?.let {
                             Text(
                                 it,
-                                style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                                style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                                 modifier = Modifier.padding(top = 10.dp).clickable { toast = null },
                             )
                         }
@@ -207,8 +207,8 @@ private fun AccessCard(store: SshKeyStore) {
             FlexSpacer()
             MonoTag(
                 "${store.keys.size} KEY${if (store.keys.size == 1) "" else "S"}",
-                color = if (store.keys.isEmpty()) Wrt.Amber else Wrt.Accent,
-                border = (if (store.keys.isEmpty()) Wrt.Amber else Wrt.Accent).copy(alpha = 0.5f),
+                color = if (store.keys.isEmpty()) Wrt.Amber else Wrt.AccentInk,
+                border = (if (store.keys.isEmpty()) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.5f),
             )
         }
         Text(
@@ -263,7 +263,7 @@ private fun KeyRow(key: AuthorizedKey, store: SshKeyStore, onRemove: () -> Unit,
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (key.isAppKey) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderRow,
+                if (key.isAppKey) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderRow,
                 RoundedCornerShape(10.dp),
             )
             .background(Wrt.BgCardDim, RoundedCornerShape(10.dp))
@@ -271,7 +271,7 @@ private fun KeyRow(key: AuthorizedKey, store: SshKeyStore, onRemove: () -> Unit,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StatusDot(if (key.isAppKey) Wrt.Accent else Wrt.TextTertiary, size = 7.dp)
+        StatusDot(if (key.isAppKey) Wrt.AccentInk else Wrt.TextTertiary, size = 7.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -284,7 +284,7 @@ private fun KeyRow(key: AuthorizedKey, store: SshKeyStore, onRemove: () -> Unit,
                 // The label is the one editable thing on the line, and this is where it is edited.
                 Icon(WrtIcons.Pencil, "rename", Modifier.size(12.dp).clickable(onClick = onRename), tint = Wrt.TextDim)
                 MonoTag(key.shortType.uppercase(), Wrt.TextTertiary)
-                if (key.isAppKey) MonoTag("THIS APP", Wrt.Accent, Wrt.Accent.copy(alpha = 0.5f))
+                if (key.isAppKey) MonoTag("THIS APP", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f))
             }
             Text(
                 key.fingerprint,
@@ -329,8 +329,8 @@ private fun PasswordCard(store: SshKeyStore) {
             FlexSpacer()
             MonoTag(
                 if (open) "ACCEPTED" else "OFF",
-                color = if (open) Wrt.Amber else Wrt.Accent,
-                border = (if (open) Wrt.Amber else Wrt.Accent).copy(alpha = 0.5f),
+                color = if (open) Wrt.Amber else Wrt.AccentInk,
+                border = (if (open) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.5f),
             )
         }
         Text(
@@ -469,7 +469,7 @@ private fun RemoveKeyDialog(
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
                 if (running) "Removing…" else "Remove",
-                color = if (running) Wrt.BorderCard else Wrt.Red,
+                color = if (running) Wrt.BorderCard else Wrt.RedFill,
                 textColor = if (running) Wrt.TextDim else Wrt.OnRed,
             ) {
                 if (!running) {

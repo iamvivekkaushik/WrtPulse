@@ -267,7 +267,7 @@ fun BackupScreen(
                 )
 
                 store.progress?.let {
-                    Text(it, style = mono(10.5f, 500, Wrt.Accent), modifier = Modifier.padding(top = 2.dp))
+                    Text(it, style = mono(10.5f, 500, Wrt.AccentInk), modifier = Modifier.padding(top = 2.dp))
                 }
                 store.error?.let {
                     Text(it, style = sans(11f, 500, Wrt.Red))
@@ -462,7 +462,7 @@ private fun BackupRow(
                     captionHangs = true, onConfirm = onDelete,
                 )
             } else {
-                ActionChip("Restore", color = Wrt.Accent, onClick = onRestore)
+                ActionChip("Restore", color = Wrt.AccentInk, onClick = onRestore)
             }
         }
     }
@@ -481,7 +481,7 @@ private fun AccentChip(text: String, busy: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (busy) com.vivekkaushik.wrtpulse.ui.StatusDot(Wrt.Accent, 8.dp, pulse = true)
+        if (busy) com.vivekkaushik.wrtpulse.ui.StatusDot(Wrt.AccentInk, 8.dp, pulse = true)
         Text(text, style = sans(11.5f, 650, if (busy) Wrt.TextSecondary else Wrt.OnAccent))
     }
 }
@@ -696,7 +696,7 @@ private fun ResultLine(text: String?) {
     text?.let {
         Text(
             it,
-            style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+            style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
             modifier = Modifier.padding(top = 10.dp),
         )
     }

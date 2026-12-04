@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.WrtPulse" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1413</item>
+    <!-- Light, to match the app's default Theme setting (System) on a phone in light mode, so
+         the window shown before the first frame doesn't flash dark; values-night/ has the
+         dark one. Compose paints over both from the first frame on. -->
+    <style name="Theme.WrtPulse" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F2F5F3</item>
+        <item name="android:statusBarColor">#F2F5F3</item>
+        <item name="android:navigationBarColor">#F2F5F3</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

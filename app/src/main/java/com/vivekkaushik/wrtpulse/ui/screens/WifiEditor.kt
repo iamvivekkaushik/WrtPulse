@@ -106,7 +106,7 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SectionLabel("CHANNEL", size = 9.5f)
-                        if (store.staged.containsKey("${radio.section}.channel")) StatusDot(Wrt.Accent, 5.dp)
+                        if (store.staged.containsKey("${radio.section}.channel")) StatusDot(Wrt.AccentInk, 5.dp)
                     }
                     ChannelSelect(
                         value = channel,
@@ -118,7 +118,7 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SectionLabel("WIDTH", size = 9.5f)
-                        if (store.staged.containsKey("${radio.section}.htmode")) StatusDot(Wrt.Accent, 5.dp)
+                        if (store.staged.containsKey("${radio.section}.htmode")) StatusDot(Wrt.AccentInk, 5.dp)
                     }
                     ChannelSelect(
                         value = ChannelPlan.widthLabel(htmode),
@@ -194,7 +194,7 @@ private fun TxPowerRow(store: WifiStore, radio: WifiRadio, txpower: String) {
     Column(Modifier.padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel("TX POWER", size = 9.5f)
-            if (store.staged.containsKey(key)) StatusDot(Wrt.Accent, 5.dp)
+            if (store.staged.containsKey(key)) StatusDot(Wrt.AccentInk, 5.dp)
         }
         val labels = listOf("Auto (max)") + options.map { "$it dBm" }
         ChannelSelect(
@@ -236,7 +236,7 @@ private fun ChannelSelect(value: String, options: List<String>, highlight: Boole
                 .fillMaxWidth()
                 .padding(top = 6.dp)
                 .height(40.dp)
-                .border(1.dp, if (highlight) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderInput, RoundedCornerShape(10.dp))
+                .border(1.dp, if (highlight) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderInput, RoundedCornerShape(10.dp))
                 .background(Wrt.BgDeep, RoundedCornerShape(10.dp))
                 .clickable { open = true }
                 .padding(horizontal = 12.dp),
@@ -249,7 +249,7 @@ private fun ChannelSelect(value: String, options: List<String>, highlight: Boole
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option, style = mono(12.5f, 500, if (option == value) Wrt.Accent else Wrt.TextPrimary)) },
+                    text = { Text(option, style = mono(12.5f, 500, if (option == value) Wrt.AccentInk else Wrt.TextPrimary)) },
                     onClick = { open = false; onPick(option) },
                 )
             }
@@ -298,7 +298,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
             )
             Text(
                 if (cells == null) "Scan" else "Rescan",
-                style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.Accent),
+                style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.scanning) {
                     scope.launch { store.scan(radio.section) }
                 },
@@ -320,7 +320,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
                 axis.forEach { ch ->
                     Text(
                         "$ch",
-                        style = mono(9.5f, if (ch == ourChannel) 600 else 500, if (ch == ourChannel) Wrt.Accent else Wrt.TextDim),
+                        style = mono(9.5f, if (ch == ourChannel) 600 else 500, if (ch == ourChannel) Wrt.AccentInk else Wrt.TextDim),
                     )
                 }
             }
@@ -331,7 +331,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    StatusDot(Wrt.Accent, 6.dp)
+                    StatusDot(Wrt.AccentInk, 6.dp)
                     Text(
                         advice.headline,
                         style = sans(11.5f, 400, Wrt.TextPrimary.copy(alpha = 0.85f)),
@@ -410,6 +410,6 @@ private fun LiveChannelChart(cells: List<ScanCell>, axis: List<Int>, ourChannel:
         cells.filter { it.channel == ourChannel }.forEach { cell ->
             arc(cell.channel, cell.signalDbm, Wrt.Amber.copy(alpha = 0.14f), Wrt.Amber.copy(alpha = 0.55f), 1.2f)
         }
-        ourChannel?.let { arc(it, -45, Wrt.Accent.copy(alpha = 0.18f), Wrt.Accent, 1.5f) }
+        ourChannel?.let { arc(it, -45, Wrt.AccentInk.copy(alpha = 0.18f), Wrt.AccentInk, 1.5f) }
     }
 }

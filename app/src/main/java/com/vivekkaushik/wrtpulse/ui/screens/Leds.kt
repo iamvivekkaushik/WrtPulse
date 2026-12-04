@@ -97,7 +97,7 @@ fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: () -> Unit) {
             ) {
                 store.error?.let { Text(it, style = sans(11f, 500, Wrt.Red)) }
                 store.notice?.let {
-                    Text(it, style = mono(10.5f, 500, Wrt.Accent), modifier = Modifier.clickable { /* dismiss on reload */ })
+                    Text(it, style = mono(10.5f, 500, Wrt.AccentInk), modifier = Modifier.clickable { /* dismiss on reload */ })
                 }
                 when {
                     store.loading && !store.loaded -> Text("Reading /sys/class/leds…", style = sans(11.5f, 500, Wrt.TextDim))
@@ -291,7 +291,7 @@ private fun StateRow(
             if (chosen != null) {
                 Text(
                     if (previewing) "showing…" else "Preview",
-                    style = mono(10f, 600, if (previewing) Wrt.TextDim else Wrt.Accent),
+                    style = mono(10f, 600, if (previewing) Wrt.TextDim else Wrt.AccentInk),
                     modifier = Modifier
                         .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
                         .clickable(enabled = !previewing) { onPreview(chosen) }
@@ -314,7 +314,7 @@ private fun PatternChip(pattern: LedPattern, selected: Boolean, onClick: () -> U
     val shape = RoundedCornerShape(50)
     Row(
         Modifier
-            .border(1.dp, if (selected) Wrt.Accent else Wrt.BorderCard, shape)
+            .border(1.dp, if (selected) Wrt.AccentInk else Wrt.BorderCard, shape)
             .background(if (selected) Wrt.Accent.copy(alpha = 0.12f) else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -358,7 +358,7 @@ private fun LedCard(store: LedStore, onEdit: (String) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(led.label, style = sans(13f, 600))
                         if (led.multicolor) MonoTag("RGB")
-                        if (watched) MonoTag("WATCH", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+                        if (watched) MonoTag("WATCH", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                     }
                     Text(
                         led.sysfs + " · " + (if (watched) "driven by the connectivity watch" else LedOps.describe(mode)) +
@@ -531,7 +531,7 @@ private fun ModeRow(label: String, body: String?, current: Boolean, onClick: () 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StatusDot(if (current) Wrt.Accent else Wrt.DotOff, size = 6.dp)
+        StatusDot(if (current) Wrt.AccentInk else Wrt.DotOff, size = 6.dp)
         Column(Modifier.weight(1f)) {
             Text(label, style = sans(12.5f, if (current) 650 else 500, if (current) Wrt.TextPrimary else Wrt.TextSecondary))
             body?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis) }

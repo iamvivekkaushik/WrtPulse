@@ -226,7 +226,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..5).forEach { i ->
-                        val c by animateColorAsState(if (i <= idx) Wrt.Accent else Wrt.ProgressTrack, tween(300), label = "seg$i")
+                        val c by animateColorAsState(if (i <= idx) Wrt.AccentInk else Wrt.ProgressTrack, tween(300), label = "seg$i")
                         Box(Modifier.weight(1f).height(3.dp).background(c, RoundedCornerShape(2.dp)))
                     }
                 }
@@ -355,19 +355,19 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             // Pinned footer: the one status line and the one button.
             val status: Triple<String, Color, Boolean>? = when (step) {
                 AddStep.Cable1, AddStep.Cable2 -> when (phase) {
-                    NodeSetup.Phase.Isolating -> Triple("setting a socket apart…", Wrt.Accent, true)
+                    NodeSetup.Phase.Isolating -> Triple("setting a socket apart…", Wrt.AccentInk, true)
                     NodeSetup.Phase.Failed -> Triple(setup.error ?: "failed", Wrt.Red, false)
                     else -> Triple("socket $socket held · waiting for the cable…", Wrt.TextDim, true)
                 }
                 AddStep.Finding -> when (phase) {
                     NodeSetup.Phase.Found, NodeSetup.Phase.Connecting, NodeSetup.Phase.Ready -> Triple("a router answers on $socket", Wrt.Green, false)
-                    NodeSetup.Phase.Finding -> Triple("cable in $socket; looking for the router…", Wrt.Accent, true)
+                    NodeSetup.Phase.Finding -> Triple("cable in $socket; looking for the router…", Wrt.AccentInk, true)
                     NodeSetup.Phase.Failed -> Triple(setup.error ?: "failed", Wrt.Red, false)
                     else -> Triple("socket $socket held · waiting for the cable…", Wrt.TextDim, true)
                 }
                 AddStep.Password -> when {
-                    wiping -> Triple("resetting through $primaryName…", Wrt.Accent, true)
-                    signing -> Triple("signing in through $primaryName…", Wrt.Accent, true)
+                    wiping -> Triple("resetting through $primaryName…", Wrt.AccentInk, true)
+                    signing -> Triple("signing in through $primaryName…", Wrt.AccentInk, true)
                     setup.failsafe -> Triple("failsafe mode · no services running", Wrt.Amber, false)
                     phase == NodeSetup.Phase.Failed -> Triple(setup.error?.removeSuffix(".") ?: "sign-in failed", Wrt.Red, false)
                     else -> Triple("${model ?: "router"} · reached on $socket", Wrt.Green, false)
@@ -392,7 +392,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                 AddStep.Cable1 -> FooterAction("Next", phase != NodeSetup.Phase.Failed, Wrt.Accent) { step = AddStep.Cable2 }
                 AddStep.Cable2 -> FooterAction("I've plugged it in", true, Wrt.Accent) { step = AddStep.Finding }
                 AddStep.Finding ->
-                    if (phase == NodeSetup.Phase.Failed) FooterAction("Try again", true, Wrt.Amber) { retryDiscovery() }
+                    if (phase == NodeSetup.Phase.Failed) FooterAction("Try again", true, Wrt.AmberFill) { retryDiscovery() }
                     else FooterAction("Continue", found, Wrt.Accent) { step = AddStep.Password }
                 AddStep.Password ->
                     if (setup.failsafe) FooterAction(
@@ -414,7 +414,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                     scope.launch { jj.apply { outcome -> hooks.persistVia(setup, jj, outcome) } }
                 }
                 AddStep.Progress ->
-                    if (joinFailed) FooterAction("Try again", true, Wrt.Amber) { step = AddStep.Review }
+                    if (joinFailed) FooterAction("Try again", true, Wrt.AmberFill) { step = AddStep.Review }
                     else FooterAction("Joining…", false, Wrt.Accent) {}
                 AddStep.Done -> FooterAction("Open ${join?.name ?: "the node"}", true, Wrt.Accent) {
                     val row = hooks.saved.firstOrNull { it.identity == setup.identity }
@@ -469,7 +469,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             Text(r.name, style = sans(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOf(r.host, r.model).filter { it.isNotBlank() }.joinToString(" · "), style = mono(10.5f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        GhostButton("Connect & join", Modifier.width(132.dp), border = Wrt.Accent.copy(alpha = 0.5f), textColor = Wrt.Accent) {
+                        GhostButton("Connect & join", Modifier.width(132.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
                             primary?.let { hooks.onConnectToJoin(r, it) }
                         }
                     }
@@ -617,7 +617,7 @@ private fun Spinner(reduced: Boolean) {
     Canvas(Modifier.size(14.dp)) {
         val w = 1.5.dp.toPx()
         drawCircle(Wrt.BorderHair, style = Stroke(w))
-        drawArc(Wrt.Accent, if (reduced) -90f else rot - 90f, 90f, false, style = Stroke(w, cap = StrokeCap.Round))
+        drawArc(Wrt.AccentInk, if (reduced) -90f else rot - 90f, 90f, false, style = Stroke(w, cap = StrokeCap.Round))
     }
 }
 
@@ -697,7 +697,7 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
             val wan = s.role == SocketRole.Wan
             val tgt = i == target
             val free = s.role == SocketRole.Free
-            val col = if (wan) Wrt.Blue else if (tgt) Wrt.Accent else if (isPrimary) Wrt.TextSecondary else Wrt.Accent
+            val col = if (wan) Wrt.Blue else if (tgt) Wrt.AccentInk else if (isPrimary) Wrt.TextSecondary else Wrt.AccentInk
             val op = when {
                 wan -> if (isPrimary) 0.6f else 0.9f
                 tgt -> if (reduced) 1f else breathing
@@ -727,8 +727,8 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
             moveTo((sx(target) - 2f) * u, (sy - 6f) * u); lineTo((sx(target) - 2f) * u, (sy - 9f) * u)
             lineTo((sx(target) + sw + 2f) * u, (sy - 9f) * u); lineTo((sx(target) + sw + 2f) * u, (sy - 6f) * u)
         }
-        drawPath(cb, Wrt.Accent, style = Stroke(1.dp.toPx()))
-        text(measurer, if (isPrimary) "$socketLabel · held for the new router" else "any LAN socket", tx * u, (sy - 14f) * u, labelStyle.copy(color = Wrt.Accent))
+        drawPath(cb, Wrt.AccentInk, style = Stroke(1.dp.toPx()))
+        text(measurer, if (isPrimary) "$socketLabel · held for the new router" else "any LAN socket", tx * u, (sy - 14f) * u, labelStyle.copy(color = Wrt.AccentInk))
         // plug: free → seated over the first quarter, held, then fades out and starts again
         val seat = sy + 4f
         val free = sy + 92f
@@ -752,7 +752,7 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
                 t < 0.42f -> 1f - (t - 0.28f) / 0.14f
                 else -> 0f
             }
-            if (ring > 0f) drawCircle(Wrt.Accent.copy(alpha = ring), 26f * u, Offset(tx * u, (sy + sh / 2f) * u), style = Stroke(stroke))
+            if (ring > 0f) drawCircle(Wrt.AccentInk.copy(alpha = ring), 26f * u, Offset(tx * u, (sy + sh / 2f) * u), style = Stroke(stroke))
         }
     }
 }
@@ -795,7 +795,7 @@ private fun RouterPair(phase: PairPhase, primaryName: String, nodeName: String, 
                 val role = socks[i].role
                 val sx = x + 12f + pitch * i
                 val col = when {
-                    heldIndex == i -> Wrt.Accent
+                    heldIndex == i -> Wrt.AccentInk
                     role == SocketRole.Wan -> Wrt.Blue
                     else -> Wrt.TextSecondary
                 }
@@ -818,7 +818,7 @@ private fun RouterPair(phase: PairPhase, primaryName: String, nodeName: String, 
         // cable: from the primary's held socket to the new router's first LAN socket
         val a = primaryXs.getOrElse(held) { primaryXs.last() }; val b = nodeXs.getOrElse(nodeLit) { nodeXs.last() }
         val cable = Path().apply { moveTo(a * u, 66f * u); cubicTo(a * u, 120f * u, b * u, 120f * u, b * u, 66f * u) }
-        val cableCol = when (phase) { PairPhase.Failed -> Wrt.Red; PairPhase.Signing -> Wrt.Accent; else -> Wrt.TextSecondary }
+        val cableCol = when (phase) { PairPhase.Failed -> Wrt.Red; PairPhase.Signing -> Wrt.AccentInk; else -> Wrt.TextSecondary }
         drawPath(cable, cableCol, style = Stroke(stroke))
         fun plug(x: Float) {
             drawRoundRect(Wrt.BgDeep, Offset((x - 6f) * u, 48f * u), Size(12f * u, 18f * u), CornerRadius(1.5f * u))
@@ -833,7 +833,7 @@ private fun RouterPair(phase: PairPhase, primaryName: String, nodeName: String, 
             val start = pulse * (m.length - segLen)
             val seg = Path()
             m.getSegment(start, start + segLen, seg, true)
-            drawPath(seg, Wrt.Accent, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawPath(seg, Wrt.AccentInk, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         if (isFound && phase != PairPhase.Failed) {
             // ring out of the node's pip, then the tick draws in

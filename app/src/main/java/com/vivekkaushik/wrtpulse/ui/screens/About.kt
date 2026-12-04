@@ -136,7 +136,7 @@ fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
                 Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("WrtPulse", style = sans(17f, 650))
-                        MonoTag("v${BuildConfig.VERSION_NAME}", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+                        MonoTag("v${BuildConfig.VERSION_NAME}", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                         if (BuildConfig.DEBUG) MonoTag(BuildConfig.BUILD_TYPE, color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.5f))
                     }
                     Text(

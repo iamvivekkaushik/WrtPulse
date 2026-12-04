@@ -220,7 +220,7 @@ private fun Settings(store: UpnpStore, s: UpnpState, onRemove: (UpnpLease) -> Un
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (store.pendingCount > 0) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (store.pendingCount > 0) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 2.dp),
     ) {
@@ -351,7 +351,7 @@ private fun SwitchRow(title: String, subtitle: String, on: Boolean, edited: Bool
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = sans(13f, 600))
-                if (edited) MonoTag("EDITED", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+                if (edited) MonoTag("EDITED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
             }
             Text(subtitle, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
         }
@@ -390,7 +390,7 @@ private fun MappingRow(lease: UpnpLease, name: String?, routerNow: Long, busy: B
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("wan :${lease.extPort}", style = mono(10.5f, 500, Wrt.TextTertiary), maxLines = 1)
-                Icon(WrtIcons.ArrowRight, null, Modifier.size(12.dp), tint = Wrt.Accent)
+                Icon(WrtIcons.ArrowRight, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
                 Text("${lease.intAddr} :${lease.intPort}", style = mono(10.5f, 500), maxLines = 1)
             }
             Text(Upnp.expiryLabel(lease, routerNow), style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 3.dp))
@@ -414,7 +414,7 @@ private fun InstallOffer(pkg: String, onSetUp: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

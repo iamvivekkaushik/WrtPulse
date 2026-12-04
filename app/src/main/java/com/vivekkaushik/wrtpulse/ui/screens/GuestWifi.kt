@@ -94,7 +94,7 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
             .verticalScroll(rememberScrollState()),
     ) {
         Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (kind.lanReaches) WrtIcons.IotWifi else WrtIcons.GuestWifi, null, Modifier.size(18.dp), tint = Wrt.Accent)
+            Icon(if (kind.lanReaches) WrtIcons.IotWifi else WrtIcons.GuestWifi, null, Modifier.size(18.dp), tint = Wrt.AccentInk)
             Spacer(Modifier.size(9.dp))
             Text(kind.label, style = sans(16f, 650))
         }
@@ -151,7 +151,7 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
             Icon(
                 WrtIcons.Eye, if (reveal) "hide" else "show",
                 Modifier.size(17.dp).clickable { reveal = !reveal },
-                tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
+                tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
             )
             Icon(
                 WrtIcons.Refresh, "new password",
@@ -313,14 +313,14 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
                 if (reveal) net.key.ifBlank { "—" } else "•".repeat(net.key.length.coerceIn(6, 16)),
                 style = mono(13f, 500), modifier = Modifier.weight(1f),
             )
-            Icon(WrtIcons.Eye, if (reveal) "hide" else "show", Modifier.size(17.dp).clickable { reveal = !reveal }, tint = if (reveal) Wrt.Accent else Wrt.TextTertiary)
+            Icon(WrtIcons.Eye, if (reveal) "hide" else "show", Modifier.size(17.dp).clickable { reveal = !reveal }, tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary)
             Icon(
                 WrtIcons.Copy, "copy",
                 Modifier.size(16.dp).clickable { clipboard.setText(AnnotatedString(net.key)); copied = true },
-                tint = if (copied) Wrt.Accent else Wrt.TextTertiary,
+                tint = if (copied) Wrt.AccentInk else Wrt.TextTertiary,
             )
         }
-        if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.Accent), modifier = Modifier.padding(top = 5.dp))
+        if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
     }
 
     // Null until a read made in this opening is back (see GuestSheet): nothing to share from before it.
@@ -339,7 +339,7 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
         }
     }
 
-    store.notice?.let { Text(it, style = sans(11f, 400, Wrt.Accent, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
+    store.notice?.let { Text(it, style = sans(11f, 400, Wrt.AccentInk, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
     store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
 
     Spacer(Modifier.height(16.dp))

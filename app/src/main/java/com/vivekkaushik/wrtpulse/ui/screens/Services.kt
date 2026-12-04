@@ -101,7 +101,7 @@ fun ServicesScreen(
                     "Stopped ${store.stoppedCount}",
                     tab == SvcTab.Stopped,
                     size = 11.5f,
-                    selectedColor = if (store.stoppedCount == 0) Wrt.Accent else Wrt.Amber,
+                    selectedColor = if (store.stoppedCount == 0) Wrt.Accent else Wrt.AmberFill,
                 ) { tab = SvcTab.Stopped }
                 FilterChip("All ${store.services.size}", tab == SvcTab.All, size = 11.5f) {
                     tab = SvcTab.All
@@ -124,7 +124,7 @@ fun ServicesScreen(
             toast?.let {
                 Text(
                     it,
-                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Accent),
+                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 8.dp).clickable { toast = null },
                 )
             }
@@ -197,7 +197,7 @@ private fun SummaryCard(store: ServiceStore, onReload: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("INIT SCRIPTS", size = 9.5f, tracking = 0.14)
             FlexSpacer()
-            MonoTag("PROCD", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+            MonoTag("PROCD", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
         }
         Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -211,7 +211,7 @@ private fun SummaryCard(store: ServiceStore, onReload: () -> Unit) {
             )
             Text(
                 if (store.busy || store.loading) "working…" else "Re-read",
-                style = sans(11.5f, 650, if (store.busy || store.loading) Wrt.TextDim else Wrt.Accent),
+                style = sans(11.5f, 650, if (store.busy || store.loading) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.busy && !store.loading, onClick = onReload),
             )
         }
@@ -354,7 +354,7 @@ private fun ServiceDialog(
                         ServiceStore.actionBlock(service.name, candidate) != null ->
                             GhostButton(candidate.label, textColor = Wrt.TextDim, onClick = pick)
                         candidate == ServiceAction.Stop || candidate == ServiceAction.Disable ->
-                            PrimaryButton(candidate.label, color = Wrt.Red, textColor = Wrt.OnRed, onClick = pick)
+                            PrimaryButton(candidate.label, color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = pick)
                         candidate == ServiceAction.Start ->
                             PrimaryButton(candidate.label, onClick = pick)
                         else -> GhostButton(candidate.label, onClick = pick)
@@ -369,7 +369,7 @@ private fun ServiceDialog(
                         if (running) "Working…" else "${picked.label} ${service.name}",
                         color = when {
                             running -> Wrt.BorderCard
-                            destructive -> Wrt.Red
+                            destructive -> Wrt.RedFill
                             else -> Wrt.Accent
                         },
                         textColor = when {

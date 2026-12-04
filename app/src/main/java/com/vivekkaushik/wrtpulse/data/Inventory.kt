@@ -16,7 +16,6 @@ import com.vivekkaushik.wrtpulse.ops.ScheduleState
 import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ops.Station
 import com.vivekkaushik.wrtpulse.ops.WifiIface
-import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.delay
 
 /**
@@ -343,7 +342,6 @@ class Inventory(private val session: RouterSession) {
                     mac = st.mac,
                     network = info?.let { "${it.ssid} · ${it.band}" } ?: st.iface,
                     bars = bars,
-                    barColor = if (bars <= 1) Wrt.Amber else Wrt.Green,
                     editable = true,
                     blocked = st.mac in blockedMacs,
                     signalDbm = st.signalDbm,

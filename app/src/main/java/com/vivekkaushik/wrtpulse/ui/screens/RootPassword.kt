@@ -124,7 +124,7 @@ fun RootPasswordScreen(
                         WrtIcons.Eye,
                         if (reveal) "Hide password" else "Show password",
                         Modifier.size(17.dp).clickable { reveal = !reveal },
-                        tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
+                        tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                     )
                 }
                 val strength = RootPassword.strength(password)
@@ -226,7 +226,7 @@ fun RootPasswordScreen(
                     if (outcome.canRetry) {
                         Text(
                             if (store.busy) "Checking…" else "Check again",
-                            style = sans(11.5f, 600, Wrt.Accent),
+                            style = sans(11.5f, 600, Wrt.AccentInk),
                             modifier = Modifier.clickable(enabled = !store.busy) { scope.launch { store.checkAgain() } },
                         )
                     }
@@ -281,7 +281,7 @@ private fun StateNote(store: RootPasswordStore, info: RootPasswordInfo?, outcome
             WrtIcons.Check,
             if (outcome.byLogin) "Password set — verified by a fresh login as root"
             else "Password set — root's entry in /etc/shadow re-read. Dropbear refuses root password logins, so no fresh login could test it.",
-            Wrt.Accent,
+            Wrt.AccentInk,
             detail = when {
                 store.signsInWithKey -> "The app keeps signing in with its own key."
                 outcome.savedLoginUpdated -> "The saved login now uses the new password."
@@ -345,7 +345,7 @@ private fun Note(icon: ImageVector, text: String, tone: Color, detail: String? =
                     11.5f, 400,
                     when (tone) {
                         Wrt.Amber -> Wrt.AmberText
-                        Wrt.Accent -> Wrt.AccentBody
+                        Wrt.AccentInk -> Wrt.AccentBody
                         else -> Wrt.TextSecondary
                     },
                     lineHeight = 17.sp,
@@ -364,7 +364,7 @@ private fun StrengthBar(level: Int) {
     val lit = when (level) {
         1 -> Wrt.Red
         2 -> Wrt.Amber
-        else -> Wrt.Accent
+        else -> Wrt.AccentInk
     }
     Row(Modifier.width(96.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(4) { i ->

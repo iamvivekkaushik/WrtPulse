@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -63,7 +64,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
@@ -108,6 +111,7 @@ import com.vivekkaushik.wrtpulse.ui.dashedBorder
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.ui.theme.WrtPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -205,9 +209,19 @@ private fun strikeGlow(pressed: Boolean): Float {
 }
 private const val DEL = "\u007f"
 
+/**
+ * The terminal is dark in both themes: its screen, tab strip, extra keys and keyboard read
+ * the dark palette whatever the app is painted in. The snippets drawer and its dialogs sit
+ * over it like any other sheet, so they follow the theme ([Wrt]).
+ */
+private val Term = WrtPalette.Dark
+
+/** Long-press selection in the output, in the dark palette's accent like the rest of it. */
+private val TermSelection = TextSelectionColors(handleColor = Term.Accent, backgroundColor = Term.Accent.copy(alpha = 0.4f))
+
 private val promptPrefix: AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = Wrt.Green)) { append("root@home") }
-    withStyle(SpanStyle(color = Wrt.TextDim)) { append(":~# ") }
+    withStyle(SpanStyle(color = Term.Green)) { append("root@home") }
+    withStyle(SpanStyle(color = Term.TextDim)) { append(":~# ") }
 }
 
 /** A rendered terminal line: either a command after the prompt, or program output. */
@@ -220,18 +234,18 @@ fun initialTerminalLines(): List<TermLine> = listOf(
     TermLine(AnnotatedString("GL.iNet GL-MT6000"), false),
     TermLine(buildAnnotatedString { append(promptPrefix); append("logread -f") }, true),
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Wrt.TextDim)) { append("Fri Aug 29 14:02:14 ") }
-        withStyle(SpanStyle(color = Wrt.Blue)) { append("dnsmasq-dhcp") }
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:14 ") }
+        withStyle(SpanStyle(color = Term.Blue)) { append("dnsmasq-dhcp") }
         append("[3121]: DHCPACK(br-lan) 192.168.1.34")
     }, false),
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Wrt.TextDim)) { append("Fri Aug 29 14:02:17 ") }
-        withStyle(SpanStyle(color = Wrt.Amber)) { append("hostapd") }
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:17 ") }
+        withStyle(SpanStyle(color = Term.Amber)) { append("hostapd") }
         append(": wlan1: STA aa:5c:1e:88:04:2b associated")
     }, false),
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Wrt.TextDim)) { append("Fri Aug 29 14:02:21 ") }
-        withStyle(SpanStyle(color = Wrt.Red)) { append("kernel") }
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:21 ") }
+        withStyle(SpanStyle(color = Term.Red)) { append("kernel") }
         append(": [162.44] DROP wan in: tcp dpt:23")
     }, false),
 )
@@ -403,19 +417,19 @@ fun TerminalScreen(
                     if (sessions == null) {
                         Row(
                             Modifier
-                                .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                .border(1.dp, Term.Accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                                 .background(Wrt.TermTabActive, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
-                            Text(routerName, style = mono(11f, 400, Wrt.TextPrimary))
-                            Text("×", style = mono(11f, 400, Wrt.TextDim))
+                            Text(routerName, style = mono(11f, 400, Term.TextPrimary))
+                            Text("×", style = mono(11f, 400, Term.TextDim))
                         }
                         Box(
                             Modifier
                                 .border(1.dp, Wrt.TermTabBorder, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text("bpi-r3-lab", style = mono(11f, 400, Wrt.TextDim)) }
+                        ) { Text("bpi-r3-lab", style = mono(11f, 400, Term.TextDim)) }
                     } else {
                         sessions.tabs.forEachIndexed { i, tab ->
                             val active = i == sessions.selected
@@ -423,7 +437,7 @@ fun TerminalScreen(
                                 Modifier
                                     .border(
                                         1.dp,
-                                        if (active) Wrt.Accent.copy(alpha = 0.35f) else Wrt.TermTabBorder,
+                                        if (active) Term.Accent.copy(alpha = 0.35f) else Wrt.TermTabBorder,
                                         RoundedCornerShape(8.dp),
                                     )
                                     .let { if (active) it.background(Wrt.TermTabActive, RoundedCornerShape(8.dp)) else it }
@@ -434,19 +448,19 @@ fun TerminalScreen(
                             ) {
                                 Text(
                                     if (i == 0) routerName else "$routerName ${i + 1}",
-                                    style = mono(11f, 400, if (active) Wrt.TextPrimary else Wrt.TextDim),
+                                    style = mono(11f, 400, if (active) Term.TextPrimary else Term.TextDim),
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                                 if (!tab.connected) {
                                     Text(
                                         if (tab.error != null) "!" else "…",
-                                        style = mono(11f, 600, Wrt.Amber),
+                                        style = mono(11f, 600, Term.Amber),
                                     )
                                 }
                                 Text(
                                     "×",
-                                    style = mono(12f, 400, Wrt.TextDim),
+                                    style = mono(12f, 400, Term.TextDim),
                                     modifier = Modifier
                                         .keyPress { sessions.close(i) }
                                         .padding(horizontal = 4.dp),
@@ -459,7 +473,7 @@ fun TerminalScreen(
                             .border(1.dp, Wrt.TermTabBorder, RoundedCornerShape(8.dp))
                             .let { if (sessions != null) it.keyPress { sessions.open() } else it }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
-                    ) { Text("+", style = mono(11f, 400, Wrt.TextDim)) }
+                    ) { Text("+", style = mono(11f, 400, Term.TextDim)) }
                 }
                 Spacer(Modifier.width(10.dp))
                 if (engine != null) {
@@ -473,14 +487,14 @@ fun TerminalScreen(
                                 val text = clipboard.getText()?.text?.trimEnd('\n', '\r')
                                 if (!text.isNullOrEmpty()) scope.launch { engine.send(text) }
                             },
-                        tint = Wrt.TextTertiary,
+                        tint = Term.TextTertiary,
                     )
                     Spacer(Modifier.width(14.dp))
                 }
                 Icon(
                     WrtIcons.Lightning, "snippets",
                     Modifier.size(17.dp).clickable { onToggleSnippets(!snippetsOpen) },
-                    tint = if (snippetsOpen) Wrt.Accent else Wrt.TextTertiary,
+                    tint = if (snippetsOpen) Term.Accent else Term.TextTertiary,
                 )
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.TermBorder))
@@ -492,6 +506,7 @@ fun TerminalScreen(
                 }
             }
             // Long-press the output to select and copy it.
+            CompositionLocalProvider(LocalTextSelectionColors provides TermSelection) {
             SelectionContainer(Modifier.weight(1f)) {
             Column(
                 Modifier
@@ -507,7 +522,7 @@ fun TerminalScreen(
                                 Text(line, style = TERM_TEXT)
                                 DisableSelection {
                                     Spacer(Modifier.width(1.dp))
-                                    BlinkingCaret()
+                                    BlinkingCaret(color = Term.Accent)
                                 }
                             }
                         } else {
@@ -517,7 +532,7 @@ fun TerminalScreen(
                     if (engine.error != null) {
                         Text(
                             engine.error!!,
-                            style = mono(10.5f, 500, Wrt.Red, lineHeight = 17.sp),
+                            style = mono(10.5f, 500, Term.Red, lineHeight = 17.sp),
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -535,9 +550,10 @@ fun TerminalScreen(
                             style = TERM_TEXT,
                         )
                         Spacer(Modifier.width(1.dp))
-                        BlinkingCaret()
+                        BlinkingCaret(color = Term.Accent)
                     }
                 }
+            }
             }
             }
             if (metrics.showExtraKeys) {
@@ -577,7 +593,7 @@ fun TerminalScreen(
                 onEnter = { sendKey("\r") },
             )
         }
-        // snippets overlay
+        // snippets overlay — a black scrim in both themes, since what it dims is the terminal
         AnimatedVisibility(snippetsOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(140))) {
             Box(
                 Modifier
@@ -686,7 +702,7 @@ private fun SnippetsDrawer(
                     key(s.id) {
                         SwipeToReveal(
                             actions = listOf(
-                                RevealAction("Edit", WrtIcons.Pencil, Wrt.Accent) {
+                                RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk) {
                                     editing = SnippetDraft(s.id, s.title, s.command, s.routerIdentity)
                                 },
                                 RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { deleting = s },
@@ -794,7 +810,7 @@ private fun SnippetSearchField(query: String, onQuery: (String) -> Unit) {
                 onValueChange = onQuery,
                 singleLine = true,
                 textStyle = sans(11f, 400, Wrt.TextPrimary),
-                cursorBrush = SolidColor(Wrt.Accent),
+                cursorBrush = SolidColor(Wrt.AccentInk),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth(),
@@ -884,12 +900,12 @@ private fun SnippetCard(
     val glow = strikeGlow(hold.ran)
     // Opaque even when lit: a Yours card sits on top of its Edit and Delete panel. The pack's
     // highlighted card keeps its 5% accent wash over the drawer, composited here.
-    val restBorder = if (highlighted) Wrt.Accent.copy(alpha = 0.4f) else Wrt.BorderCard
+    val restBorder = if (highlighted) Wrt.AccentInk.copy(alpha = 0.4f) else Wrt.BorderCard
     val restFill = if (highlighted) lerp(Wrt.BgBar, Wrt.Accent, 0.05f) else Wrt.BgCard
     Column(
         modifier
             .fillMaxWidth()
-            .border(1.dp, lerp(restBorder, Wrt.Accent, glow), RoundedCornerShape(11.dp))
+            .border(1.dp, lerp(restBorder, Wrt.AccentInk, glow), RoundedCornerShape(11.dp))
             .background(lerp(restFill, Wrt.Accent, 0.25f * glow), RoundedCornerShape(11.dp))
             .clip(RoundedCornerShape(11.dp))
             .insertOrRun(hold, onInsert, onRun)
@@ -904,7 +920,7 @@ private fun SnippetCard(
                 modifier = Modifier.weight(1f),
             )
             if (tag != null) MonoTag(tag, size = 8f)
-            if (highlighted || hold.ran) Icon(WrtIcons.PlayFilled, "run", Modifier.size(13.dp), tint = Wrt.Accent)
+            if (highlighted || hold.ran) Icon(WrtIcons.PlayFilled, "run", Modifier.size(13.dp), tint = Wrt.AccentInk)
         }
         Text(command, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
         if (hold.refused) RefusedNote()
@@ -956,7 +972,7 @@ private fun RecentCommandsCard(
                         // Wrapped, never cut short: a hold may run it, so all of it shows.
                         Text(
                             command,
-                            style = mono(10.5f, 500, if (hold.ran) Wrt.Accent else Wrt.TextSecondary),
+                            style = mono(10.5f, 500, if (hold.ran) Wrt.AccentInk else Wrt.TextSecondary),
                             modifier = Modifier
                                 .weight(1f)
                                 .insertOrRun(hold, { onInsert(command) }, { onRun(command) })
@@ -1188,7 +1204,7 @@ private fun DeleteSnippetDialog(snippet: SnippetEntity, onDismiss: () -> Unit, o
                 modifier = Modifier.padding(top = 10.dp),
             )
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Delete", color = Wrt.Red, textColor = Wrt.OnRed, onClick = onDelete)
+            PrimaryButton("Delete", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onDelete)
             Spacer(Modifier.height(6.dp))
             GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
         }
@@ -1211,7 +1227,7 @@ private fun SnippetField(
         textStyle = mono(13f, 500),
         singleLine = singleLine,
         maxLines = if (singleLine) 1 else 4,
-        cursorBrush = SolidColor(Wrt.Accent),
+        cursorBrush = SolidColor(Wrt.AccentInk),
         keyboardOptions = keyboard,
         modifier = modifier
             .fillMaxWidth()
@@ -1224,7 +1240,7 @@ private fun SnippetField(
                     .heightIn(min = 44.dp)
                     .border(
                         1.dp,
-                        if (focused) Wrt.Accent.copy(alpha = 0.6f) else Wrt.BorderInput,
+                        if (focused) Wrt.AccentInk.copy(alpha = 0.6f) else Wrt.BorderInput,
                         RoundedCornerShape(10.dp),
                     )
                     .background(Wrt.BgDeep, RoundedCornerShape(10.dp))
@@ -1278,19 +1294,19 @@ private fun androidx.compose.foundation.layout.RowScope.ExtraKey(
 ) {
     var pressed by remember { mutableStateOf(false) }
     val glow = strikeGlow(pressed)
-    val rest = if (active) Wrt.Accent.copy(alpha = 0.1f) else Wrt.TermExtraKeyBg
-    val restBorder = if (active) Wrt.Accent.copy(alpha = 0.5f) else Wrt.TermExtraKeyBorder
-    val restText = if (active) Wrt.Accent else Wrt.TermExtraKeyText
+    val rest = if (active) Term.Accent.copy(alpha = 0.1f) else Wrt.TermExtraKeyBg
+    val restBorder = if (active) Term.Accent.copy(alpha = 0.5f) else Wrt.TermExtraKeyBorder
+    val restText = if (active) Term.Accent else Wrt.TermExtraKeyText
     Box(
         Modifier
             .weight(weight)
             .height(height)
-            .border(1.dp, lerp(restBorder, Wrt.Accent, glow), RoundedCornerShape(6.dp))
-            .background(lerp(rest, Wrt.Accent, glow), RoundedCornerShape(6.dp))
+            .border(1.dp, lerp(restBorder, Term.Accent, glow), RoundedCornerShape(6.dp))
+            .background(lerp(rest, Term.Accent, glow), RoundedCornerShape(6.dp))
             .keyPress(repeat = repeat, onPressedChange = { pressed = it }, onTap = onTap),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = mono(10.5f, 400, lerp(restText, Wrt.OnAccent, glow)))
+        Text(label, style = mono(10.5f, 400, lerp(restText, Term.OnAccent, glow)))
     }
 }
 
@@ -1359,23 +1375,23 @@ private fun androidx.compose.foundation.layout.RowScope.TermKey(
     var pressed by remember { mutableStateOf(false) }
     val glow = strikeGlow(pressed)
     val rest = when {
-        activeAlt -> Wrt.Accent.copy(alpha = 0.25f)
+        activeAlt -> Term.Accent.copy(alpha = 0.25f)
         alt -> Wrt.TermKeyAltBg
         else -> Wrt.TermKeyBg
     }
-    val restText = if (activeAlt) Wrt.Accent else Wrt.TermKeyText
+    val restText = if (activeAlt) Term.Accent else Wrt.TermKeyText
     Box(
         Modifier
             .weight(weight)
             .height(height)
-            .background(lerp(rest, Wrt.Accent, glow), RoundedCornerShape(5.dp))
+            .background(lerp(rest, Term.Accent, glow), RoundedCornerShape(5.dp))
             .keyPress(repeat = repeat, onPressedChange = { pressed = it }, onTap = onTap),
         contentAlignment = Alignment.Center,
     ) {
         if (label.isNotEmpty()) {
             Text(
                 label,
-                style = mono(if (small) 10f else 11.5f, 400, lerp(restText, Wrt.OnAccent, glow)),
+                style = mono(if (small) 10f else 11.5f, 400, lerp(restText, Term.OnAccent, glow)),
             )
         }
     }
@@ -1393,9 +1409,9 @@ private fun androidx.compose.foundation.layout.RowScope.TermKeyEnter(
         Modifier
             .weight(weight)
             .height(height)
-            .border(1.dp, lerp(Wrt.Accent.copy(alpha = 0.4f), Wrt.Accent, glow), RoundedCornerShape(5.dp))
+            .border(1.dp, lerp(Term.Accent.copy(alpha = 0.4f), Term.Accent, glow), RoundedCornerShape(5.dp))
             .background(
-                lerp(Wrt.Accent.copy(alpha = 0.15f), Wrt.Accent, glow),
+                lerp(Term.Accent.copy(alpha = 0.15f), Term.Accent, glow),
                 RoundedCornerShape(5.dp),
             )
             // Enter commits a command — a firmer tick than a plain keypress.
@@ -1406,6 +1422,6 @@ private fun androidx.compose.foundation.layout.RowScope.TermKeyEnter(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text("⏎", style = mono(11f, 400, lerp(Wrt.Accent, Wrt.OnAccent, glow)))
+        Text("⏎", style = mono(11f, 400, lerp(Term.Accent, Term.OnAccent, glow)))
     }
 }

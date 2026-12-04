@@ -8,22 +8,27 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.ui.theme.WrtPalette
+
+/** The terminal is dark in both themes, so its colours come from the dark palette. */
+private val Term = WrtPalette.Dark
 
 /**
  * The sixteen ANSI colours, pulled towards the app's own palette rather than the usual
  * VGA set — `ls` and `grep` should look like they belong in this terminal, not next to it.
  * Index 0 is lifted off pure black so text written in it is still legible on [Wrt.TermBg].
+ * The hex values here are the terminal's own; like the rest of it they stay dark-theme.
  */
 private val ANSI = arrayOf(
     Color(0xFF24302B), // black
-    Wrt.Red,
-    Wrt.Green,
-    Wrt.Amber,
-    Wrt.Blue,
+    Term.Red,
+    Term.Green,
+    Term.Amber,
+    Term.Blue,
     Color(0xFFC88BF2), // magenta
-    Wrt.Accent,        // cyan
+    Term.Accent,       // cyan
     Wrt.TermText,      // white
-    Wrt.TextDim,       // bright black
+    Term.TextDim,      // bright black
     Color(0xFFFF8F82),
     Color(0xFF6FE89B),
     Color(0xFFFFC978),
@@ -220,8 +225,8 @@ internal fun highlightPrompt(line: String): AnnotatedString {
     val account = m.groups[1]!!.range.last + 1
     val end = m.groups[3]!!.range.last + 1
     return AnnotatedString.Builder(line).apply {
-        addStyle(SpanStyle(color = Wrt.Green), 0, account)
-        addStyle(SpanStyle(color = Wrt.TextDim), account, end)
+        addStyle(SpanStyle(color = Term.Green), 0, account)
+        addStyle(SpanStyle(color = Term.TextDim), account, end)
     }.toAnnotatedString()
 }
 

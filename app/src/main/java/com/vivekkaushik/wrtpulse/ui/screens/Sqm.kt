@@ -249,7 +249,7 @@ private fun ShapeCard(on: Boolean, edited: Boolean, readBack: String, enabled: B
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, if (on || edited) Wrt.Accent.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .border(1.dp, if (on || edited) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(if (on) Wrt.Accent.copy(alpha = 0.05f) else Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,7 +258,7 @@ private fun ShapeCard(on: Boolean, edited: Boolean, readBack: String, enabled: B
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Shape this uplink", style = sans(13.5f, 600))
-                if (edited) MonoTag("EDITED", color = Wrt.Accent, border = Wrt.Accent.copy(alpha = 0.5f))
+                if (edited) MonoTag("EDITED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
             }
             Text(readBack, style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp), modifier = Modifier.padding(top = 2.dp))
         }
@@ -279,7 +279,7 @@ private fun RateField(
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FieldLabel(label)
-            if (edited) StatusDot(Wrt.Accent, 5.dp)
+            if (edited) StatusDot(Wrt.AccentInk, 5.dp)
         }
         FormTextField(value, { if (enabled) onChange(it) }) {
             Text(Sqm.mbpsLabel(value), style = mono(9.5f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
@@ -431,7 +431,7 @@ private fun PlanLine(label: String, down: Double?, up: Double?, strong: Boolean)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = mono(10.5f, 500, if (strong) Wrt.TextSecondary else Wrt.TextDim), maxLines = 1)
         FlexSpacer()
-        Text("↓ ${rate(down)}", style = mono(12.5f, weight, Wrt.Accent), maxLines = 1)
+        Text("↓ ${rate(down)}", style = mono(12.5f, weight, Wrt.AccentInk), maxLines = 1)
         Spacer(Modifier.size(8.dp))
         Text("↑ ${rate(up)}", style = mono(12.5f, weight, Wrt.Blue), maxLines = 1)
         Spacer(Modifier.size(5.dp))
@@ -461,7 +461,7 @@ private fun InstallOffer(onSetUp: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

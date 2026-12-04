@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
@@ -16,7 +17,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,7 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -117,8 +124,11 @@ import com.vivekkaushik.wrtpulse.ui.screens.TerminalRoomyHeight
 import com.vivekkaushik.wrtpulse.ui.screens.TerminalScreen
 import com.vivekkaushik.wrtpulse.ui.screens.WifiSection
 import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
+import com.vivekkaushik.wrtpulse.ui.theme.ThemePrefs
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
+import com.vivekkaushik.wrtpulse.ui.theme.WrtTheme
+import com.vivekkaushik.wrtpulse.ui.theme.isNightMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -131,17 +141,39 @@ private enum class Dest { Boot, Onboarding1, Onboarding2, Onboarding3, RouterLis
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-        )
+        // The palette is settled before the first frame, so a light phone never flashes dark.
+        WrtTheme.choice = ThemePrefs.load(getSharedPreferences(PREFS, MODE_PRIVATE))
+        WrtTheme.systemDark = isNightMode(resources.configuration.uiMode)
+        val style = barStyle(WrtTheme.isDark)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         setContent {
             WrtPulseTheme {
                 WrtPulseApp()
             }
         }
     }
+
+    /**
+     * The manifest lists uiMode in configChanges, so the phone switching dark mode on or off
+     * lands here instead of recreating the activity — the composition, and with it the
+     * screen, typed input and terminal shells, stays. With the Theme setting on System the
+     * palette follows, in place.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        WrtTheme.systemDark = isNightMode(newConfig.uiMode)
+    }
 }
+
+/** The app's own prefs: the biometric gate, pinned groups, recent targets, the Theme setting. */
+private const val PREFS = "wrtpulse"
+
+/** Bar icons that read on what is behind them: light icons over a dark colour, dark over light. */
+private fun barStyle(darkBehind: Boolean): SystemBarStyle =
+    if (darkBehind) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+    else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+
+private fun Color.isDark(): Boolean = luminance() < 0.5f
 
 @Composable
 private fun WrtPulseApp() {
@@ -194,7 +226,7 @@ private fun WrtPulseApp() {
     // Set by the add-a-node guide: once the app connects to the next router, its Network tab
     // opens the join for this primary by itself.
     var pendingJoinPrimary by remember { mutableStateOf<String?>(null) }
-    val prefs = remember { context.getSharedPreferences("wrtpulse", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) }
     var biometricEnabled by remember { mutableStateOf(prefs.getBoolean("biometric_gate", true)) }
     /** Groups kept at the top of the router list. A set of names; a group is not a row of its own. */
     var pinnedGroups by remember { mutableStateOf(prefs.getStringSet("pinned_groups", emptySet()).orEmpty().toSet()) }
@@ -453,6 +485,8 @@ private fun WrtPulseApp() {
     var showSwitcher by remember { mutableStateOf(false) }
     var showDiff by remember { mutableStateOf(false) }
     var snippetsOpen by remember { mutableStateOf(false) }
+    /** The Terminal took the bottom nav's row (landscape), so its keys run down to the nav bar. */
+    var terminalNavHidden by remember { mutableStateOf(false) }
     var logsOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
     var timeOpen by remember { mutableStateOf(false) }
@@ -552,14 +586,33 @@ private fun WrtPulseApp() {
         lan.nodeMoved = { node, host -> runCatching { WrtRuntime.db.routers().rehost(node.id, host, node.port) } }
     }
 
-    val backdrop = when {
+    // What shows behind the system bars: the status bar's strip continues the top of the
+    // screen, the navigation bar's its bottom. The Terminal is dark in both themes, so its
+    // status bar sits on the terminal's own bar colour, and its navigation bar does too once
+    // the keys have taken the bottom nav's row.
+    val onTerminal = dest == Dest.Main && tab == MainTab.Terminal
+    val backdropTop = when {
         dest == Dest.HostKey -> Wrt.DangerBg
-        dest == Dest.Main && tab == MainTab.Terminal -> Wrt.TermBarBg
+        onTerminal -> Wrt.TermBarBg
         dest == Dest.Main -> Wrt.BgBar
         else -> Wrt.BgScreen
     }
+    val backdropBottom = when {
+        dest == Dest.HostKey -> Wrt.DangerBg
+        onTerminal && terminalNavHidden -> Wrt.TermBarBg
+        dest == Dest.Main -> Wrt.BgBar
+        else -> Wrt.BgScreen
+    }
+    // The bar icons follow what is behind them rather than the theme alone: dark icons on a
+    // light bar, and light ones over the Terminal even when the rest of the app is light.
+    val statusOnDark = backdropTop.isDark()
+    val navOnDark = backdropBottom.isDark()
+    LaunchedEffect(statusOnDark, navOnDark) {
+        activity.enableEdgeToEdge(statusBarStyle = barStyle(statusOnDark), navigationBarStyle = barStyle(navOnDark))
+    }
 
-    Box(Modifier.fillMaxSize().background(backdrop)) {
+    Box(Modifier.fillMaxSize().background(backdropBottom)) {
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(backdropTop))
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
             when (dest) {
                 Dest.Onboarding1 -> OnboardingConnectScreen(
@@ -687,6 +740,8 @@ private fun WrtPulseApp() {
                     // is dropped, so the two cannot flip each other back and forth.
                     val terminalNeedsTheRow = tab == MainTab.Terminal &&
                         maxHeight - WrtBottomNavHeight < TerminalRoomyHeight
+                    // The backdrop under the navigation bar is drawn outside this box.
+                    SideEffect { terminalNavHidden = terminalNeedsTheRow }
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) {
                             when (tab) {
@@ -1117,6 +1172,12 @@ private fun WrtPulseApp() {
                                         onBiometricToggle = { on ->
                                             biometricEnabled = on
                                             prefs.edit().putBoolean("biometric_gate", on).apply()
+                                        },
+                                        // Recomposes in place: nothing is recreated, the session stays.
+                                        theme = WrtTheme.choice,
+                                        onTheme = { choice ->
+                                            WrtTheme.choice = choice
+                                            ThemePrefs.save(prefs, choice)
                                         },
                                         packages = packageStore,
                                         services = serviceStore,

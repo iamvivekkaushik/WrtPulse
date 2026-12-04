@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -15,20 +18,43 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
-// WrtPulse is dark-only by design.
-private val DarkColorScheme = darkColorScheme(
-    primary = Wrt.Accent,
-    onPrimary = Wrt.OnAccent,
-    secondary = Wrt.TextTertiary,
-    background = Wrt.BgScreen,
-    onBackground = Wrt.TextPrimary,
-    surface = Wrt.BgCard,
-    onSurface = Wrt.TextPrimary,
-    surfaceVariant = Wrt.BgDeep,
-    onSurfaceVariant = Wrt.TextSecondary,
-    outline = Wrt.BorderCard,
-    error = Wrt.Red,
-)
+// WrtPulse paints in two palettes, dark and light (Color.kt), chosen by System › Theme and
+// following the phone by default. The terminal stays dark in both.
+//
+// Material only draws a few things itself here: the dropdown menus, the pull-to-refresh puck
+// and the text-selection handles, which take `primary` — the accent's ink, so a handle on a
+// white card can be seen. The dark scheme is the one the app always had.
+private fun colorSchemeOf(p: WrtPalette, dark: Boolean): ColorScheme = if (dark) {
+    darkColorScheme(
+        primary = p.AccentInk,
+        onPrimary = p.OnAccent,
+        secondary = p.TextTertiary,
+        background = p.BgScreen,
+        onBackground = p.TextPrimary,
+        surface = p.BgCard,
+        onSurface = p.TextPrimary,
+        surfaceVariant = p.BgDeep,
+        onSurfaceVariant = p.TextSecondary,
+        outline = p.BorderCard,
+        error = p.Red,
+    )
+} else {
+    lightColorScheme(
+        primary = p.AccentInk,
+        onPrimary = p.BgCard,
+        secondary = p.TextTertiary,
+        background = p.BgScreen,
+        onBackground = p.TextPrimary,
+        surface = p.BgCard,
+        onSurface = p.TextPrimary,
+        surfaceVariant = p.BgDeep,
+        onSurfaceVariant = p.TextSecondary,
+        outline = p.BorderCard,
+        error = p.Red,
+        // Menus sit on the dialogs' own surface instead of Material's lavender default.
+        surfaceContainer = p.BgBar,
+    )
+}
 
 /**
  * The dp width the screens were drawn against — the Android baseline, and the width of the
@@ -108,13 +134,18 @@ fun WrtPulseTheme(content: @Composable () -> Unit) {
     val widthScaledDp = if (size.width <= 0) 0f else size.width / scaled.density
     val centred = tablet && widthScaledDp >= MaxContentWidth.value * CentreWhenWiderBy
 
+    // A state read: switching the theme recomposes from here down.
+    val dark = WrtTheme.isDark
+    val palette = WrtTheme.palette
+    val colorScheme = remember(palette, dark) { colorSchemeOf(palette, dark) }
+
     CompositionLocalProvider(LocalDensity provides scaled) {
         MaterialTheme(
-            colorScheme = DarkColorScheme,
+            colorScheme = colorScheme,
             typography = Typography,
         ) {
-            // Painted in the screens' own background so a column's margins are the same dark as
-            // the page beside them, never the window's bare black.
+            // Painted in the screens' own background so a column's margins are the same colour
+            // as the page beside them, never the window's bare background.
             Box(Modifier.fillMaxSize().background(Wrt.BgScreen), contentAlignment = Alignment.TopCenter) {
                 // A phone either way up, and a tablet or foldable not much wider than the column,
                 // get the whole width: the bars reach the edges and the cards stretch.
