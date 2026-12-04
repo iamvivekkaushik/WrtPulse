@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.vivekkaushik.wrtpulse.ui.LocalLiveTelemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.SystemBarStyle
@@ -40,6 +41,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.vivekkaushik.wrtpulse.data.BackupStore
+import com.vivekkaushik.wrtpulse.data.DiagnosticsStore
+import com.vivekkaushik.wrtpulse.data.RecentTargets
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
@@ -73,6 +76,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.BackupScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.CountryScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DashboardScreen
+import com.vivekkaushik.wrtpulse.ui.screens.DiagnosticsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DiffSheetContent
 import com.vivekkaushik.wrtpulse.ui.screens.FactoryResetScreen
 import com.vivekkaushik.wrtpulse.ui.screens.FirmwareScreen
@@ -185,6 +189,16 @@ private fun WrtPulseApp() {
     val guestStore = remember(session) { session?.let { GuestStore(it) } }
     val iotStore = remember(session) { session?.let { GuestStore(it, com.vivekkaushik.wrtpulse.data.NetworkKind.IOT) } }
     val liveLogs = remember(session) { session?.let { LiveLogs(it) } }
+    // Ping, traceroute and nslookup. Runs live in the app's scope so that leaving the screen can
+    // still reach the router to end one; recent targets are kept on this phone, per router.
+    val diagStore = remember(session) {
+        session?.let { s ->
+            val key = RecentTargets.key(s.target.pinScope)
+            DiagnosticsStore(s, scope, RecentTargets.decode(prefs.getString(key, null)), onRecents = { list ->
+                prefs.edit().putString(key, RecentTargets.encode(list)).apply()
+            })
+        }
+    }
     // Read on entry rather than on a tick — the installed list only changes when
     // somebody changes it, and reading it sweeps the whole package database.
     val packageStore = remember(session) { session?.let { PackageStore(it) } }
@@ -337,6 +351,7 @@ private fun WrtPulseApp() {
     var showDiff by remember { mutableStateOf(false) }
     var snippetsOpen by remember { mutableStateOf(false) }
     var logsOpen by remember { mutableStateOf(false) }
+    var diagnosticsOpen by remember { mutableStateOf(false) }
     var packagesOpen by remember { mutableStateOf(false) }
     var servicesOpen by remember { mutableStateOf(false) }
     var ledsOpen by remember { mutableStateOf(false) }
@@ -523,11 +538,12 @@ private fun WrtPulseApp() {
                     onDelete = { e ->
                         // Local only: the row, its sealed credential and its pinned host key
                         // go; the router is never touched. RouterList spells that out before
-                        // confirming.
+                        // confirming. Its recent Diagnostics targets go with it.
                         scope.launch {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                         }
+                        prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
                 )
                 Dest.HostKey -> {
@@ -914,6 +930,12 @@ private fun WrtPulseApp() {
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { packagesOpen = false },
                                     )
+                                } else if (diagnosticsOpen) {
+                                    DiagnosticsScreen(
+                                        store = diagStore,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        onBack = { diagnosticsOpen = false },
+                                    )
                                 } else if (logsOpen) {
                                     LaunchedEffect(Unit) { logsStarted = true }
                                     LogsScreen(
@@ -945,6 +967,7 @@ private fun WrtPulseApp() {
                                         routerName = currentRouter,
                                         onRouterTap = { showSwitcher = true },
                                         onOpenLogs = { logsOpen = true },
+                                        onOpenDiagnostics = { diagnosticsOpen = true },
                                         onOpenPackages = { packagesOpen = true },
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
@@ -986,7 +1009,7 @@ private fun WrtPulseApp() {
                         if (!(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow) {
                             WrtBottomNav(current = tab) { picked ->
                                 if (picked != MainTab.System) {
-                                    logsOpen = false; packagesOpen = false
+                                    logsOpen = false; packagesOpen = false; diagnosticsOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
                                     rootPwOpen = false
@@ -1114,6 +1137,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && tab == MainTab.System && servicesOpen -> servicesOpen = false
             dest == Dest.Main && tab == MainTab.System && ledsOpen -> ledsOpen = false
             dest == Dest.Main && tab == MainTab.System && packagesOpen -> packagesOpen = false
+            dest == Dest.Main && tab == MainTab.System && diagnosticsOpen -> diagnosticsOpen = false
             dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }
