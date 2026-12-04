@@ -2362,16 +2362,22 @@ object Parsers {
     }
 
     /**
-     * busybox `ping -c N` output → loss and average RTT.
+     * `ping -c N` output → loss and average RTT. busybox's, or iputils' once iputils-ping is
+     * installed: it goes to /usr/bin, ahead of busybox's /bin, and is then the router's `ping`.
      *
-     * Sample:
+     * Samples:
      *   3 packets transmitted, 3 packets received, 0% packet loss
      *   round-trip min/avg/max = 12.1/14.7/18.2 ms
+     *
+     *   3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
+     *   rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
      */
     fun pingResult(text: String, label: String, target: String): PingResult {
         if (text.isBlank()) return PingResult(label, target, 100, null, "no output")
-        val loss = Regex("(\\d+)% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
-        val avg = Regex("min/avg/max = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
+        // iputils prints loss with %g (33.3333%); cut to a whole number, as busybox's own is.
+        val loss = Regex("(\\d+)(?:\\.\\d+)?% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        // busybox: `round-trip min/avg/max = …`; iputils: `rtt min/avg/max/mdev = …`.
+        val avg = Regex("min/avg/max(?:/mdev)? = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
         val error = when {
             text.contains("bad address", true) || text.contains("unknown host", true) ->
                 "cannot resolve"

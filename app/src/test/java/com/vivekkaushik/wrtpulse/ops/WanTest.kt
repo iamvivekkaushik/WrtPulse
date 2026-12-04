@@ -236,6 +236,27 @@ class PingParseTest {
         assertNull(result.error)
     }
 
+    /**
+     * iputils' ping, the router's `ping` once iputils-ping is in (System › Diagnostics offers
+     * it): loss printed with %g, so one lost of three is 33.3333%, and an mdev after the max.
+     */
+    @Test
+    fun `iputils' summary is read too, a fractional loss and the mdev included`() {
+        val text = """
+            PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
+
+            --- 1.1.1.1 ping statistics ---
+            3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
+            rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
+        """.trimIndent()
+        val result = Parsers.pingResult(text, "1.1.1.1", "1.1.1.1")
+        // Cut to a whole number, as busybox's own figure is.
+        assertEquals(33, result.lossPct)
+        assertEquals(12.09, result.rttMs!!, 0.001)
+        assertTrue(result.ok)
+        assertNull(result.error)
+    }
+
     /** Total loss is a reachable stack with nothing answering — not a parse failure. */
     @Test
     fun `total loss is reported as loss`() {
