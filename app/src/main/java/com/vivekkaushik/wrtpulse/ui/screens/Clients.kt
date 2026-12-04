@@ -354,6 +354,7 @@ internal fun PackageInstallDialog(
     onDismiss: () -> Unit,
     thenLabel: String? = null,
     then: (() -> Unit)? = null,
+    command: String? = null,
 ) {
     val fetchPlan = plan
     val scope = rememberCoroutineScope()
@@ -417,6 +418,10 @@ internal fun PackageInstallDialog(
                         style = sans(9.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 6.dp),
                     )
+                }
+                if (command != null) {
+                    Spacer(Modifier.height(10.dp))
+                    CodeLine(command)
                 }
             }
             if (result != null) {

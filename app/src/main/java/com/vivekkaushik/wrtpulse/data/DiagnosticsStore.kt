@@ -5,12 +5,16 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagOffer
 import com.vivekkaushik.wrtpulse.ops.DiagProbe
+import com.vivekkaushik.wrtpulse.ops.DiagProgram
 import com.vivekkaushik.wrtpulse.ops.DiagTarget
 import com.vivekkaushik.wrtpulse.ops.DiagTool
+import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.PingStats
 import com.vivekkaushik.wrtpulse.ops.TargetCheck
@@ -52,17 +56,32 @@ class DiagnosticsStore(
     var loading by mutableStateOf(false)
         private set
 
-    /** The tools offered. ping6 and traceroute6 only when IPv6 routes out and the router has them. */
+    /**
+     * The tools offered. Ping6 and Traceroute6 only when IPv6 routes out and the router has
+     * something to run them with.
+     */
     var tools by mutableStateOf(BASE_TOOLS)
         private set
 
-    /** IPv6 is up, but these are not on this router's busybox. */
+    /** What each tool runs as on this router; busybox's applets until it has been read. */
+    var programs by mutableStateOf(BASE_PROGRAMS)
+        private set
+
+    /** IPv6 is up, but these are not on this router's busybox, and nothing stands in for them. */
     var missingV6 by mutableStateOf(emptyList<DiagTool>())
         private set
+
+    /** The packages the page offers: iputils' stand-ins for the tools in [missingV6]. */
+    val offers: List<DiagOffer>
+        get() = DiagOffer.entries.filter { it.tool in missingV6 }
     var sources by mutableStateOf(emptyList<DiagSource>())
         private set
 
     var tool by mutableStateOf(DiagTool.PING)
+
+    /** What the picked tool runs as here. */
+    val program: DiagProgram
+        get() = programs[tool] ?: tool.busybox
 
     var target by mutableStateOf("")
 
@@ -75,12 +94,30 @@ class DiagnosticsStore(
     val output = mutableStateListOf<String>()
     var stats by mutableStateOf(PingStats())
         private set
+
+    /**
+     * The hops the current or last traceroute run has printed, for its status line; null for the
+     * other tools. Null too for a tracepath run that has printed none and didn't finish: it holds
+     * its lines back while it has no terminal, and a Stop loses them, so none printed is not none
+     * probed.
+     */
+    val hops: Int?
+        get() {
+            val prog = runProgram ?: return null
+            if (prog.tool != DiagTool.TRACEROUTE && prog.tool != DiagTool.TRACEROUTE6) return null
+            val n = Parsers.traceHops(output)
+            return if (n == 0 && prog == DiagProgram.TRACEPATH && phase != DiagPhase.DONE) null else n
+        }
     var phase by mutableStateOf(DiagPhase.IDLE)
         private set
 
-    /** The tool and command of the current or last run. */
-    var runTool by mutableStateOf<DiagTool?>(null)
+    /**
+     * The program and command of the current or last run. The program is fixed when Run starts
+     * it: a Stop checks the PID against what was exec'd, whatever a later read of the router says.
+     */
+    var runProgram by mutableStateOf<DiagProgram?>(null)
         private set
+    val runTool: DiagTool? get() = runProgram?.tool
     var command by mutableStateOf<String?>(null)
         private set
     var pid by mutableStateOf<Int?>(null)
@@ -108,7 +145,7 @@ class DiagnosticsStore(
 
     /** The command a Run would start right now, or null while the target is not one. */
     val preview: String?
-        get() = (DiagTarget.check(target) as? TargetCheck.Ok)?.let { Commands.diagCommand(tool, it.target, device) }
+        get() = (DiagTarget.check(target) as? TargetCheck.Ok)?.let { Commands.diagCommand(program, it.target, device) }
 
     /**
      * The command the card shows: a run's own while it goes; otherwise what Run would start now,
@@ -143,28 +180,105 @@ class DiagnosticsStore(
         if (loading) return
         loading = true
         try {
-            apply(Parsers.diagProbe(session.exec(Commands.DIAG_PROBE, timeoutMs = 15_000).stdout))
-            loaded = true
-            loadError = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            loadError = e.message ?: "no answer"
+            probe()
         } finally {
             loading = false
         }
     }
 
+    /** Reads the router and applies what it said. Null, with [loadError] set, when it didn't answer. */
+    private suspend fun probe(): DiagProbe? = try {
+        Parsers.diagProbe(session.exec(Commands.DIAG_PROBE, timeoutMs = 15_000).stdout).also {
+            apply(it)
+            loaded = true
+            loadError = null
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        loadError = e.message ?: "no answer"
+        null
+    }
+
     internal fun apply(probe: DiagProbe) {
-        tools = BASE_TOOLS + DiagTool.entries.filter { it.v6 && probe.ipv6Up && it.binary in probe.tools }
-        missingV6 = if (probe.ipv6Up) DiagTool.entries.filter { it.v6 && it.binary !in probe.tools } else emptyList()
+        programs = DiagTool.entries.mapNotNull { t -> DiagProgram.of(t, probe)?.let { t to it } }.toMap()
+        tools = BASE_TOOLS + DiagTool.entries.filter { it.v6 && probe.ipv6Up && it in programs }
+        missingV6 = if (probe.ipv6Up) DiagTool.entries.filter { it.v6 && it !in programs } else emptyList()
         sources = sourcesOf(probe.links)
         if (tool !in tools) tool = DiagTool.PING
         if (device != null && sources.none { it.device == device }) device = null
     }
 
+    /**
+     * What installing [offer]'s package would take, for the consent dialog: the same plan the
+     * other offers and System › Packages use, a simulated install and the free space.
+     *
+     * A package put in elsewhere since the page read the router (System › Packages, a terminal)
+     * gives a plan with nothing to do: apk's simulate says only OK, opkg that it is up to date.
+     * Both are a plan with a problem, so after one the router is read again: if the tool has
+     * something to run now, the offer goes and the dialog says so instead.
+     */
+    suspend fun planInstall(offer: DiagOffer): InstallPlan {
+        val plan = try {
+            val out = session.exec(Commands.installPlan(offer.pkg), timeoutMs = PLAN_TIMEOUT_MS)
+            Parsers.installPlan(Parsers.sections(out.stdout), offer.pkg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        }
+        if (plan.problem == null) return plan
+        val now = probe()?.let { DiagProgram.of(offer.tool, it) } ?: return plan
+        return plan.copy(problem = "Nothing to install: ${offer.tool.label} already runs ${now.runsAs} on this router.")
+    }
+
+    /**
+     * Runs the install the user approved, then reads the router again. The tool has to have
+     * something to run now: a clean exit proves nothing, since busybox's ping answers to `ping`
+     * whether iputils' went in or not. Nothing is configured or started.
+     *
+     * The router is read again when the install doesn't answer as well: on slow flash it can
+     * outlast the wait and still go in, and the page goes by what the router has.
+     */
+    suspend fun install(offer: DiagOffer): String {
+        var lost: String? = null
+        val result = try {
+            session.exec(Commands.installPackage(offer.pkg), timeoutMs = INSTALL_TIMEOUT_MS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lost = e.message ?: "no answer"
+            null
+        }
+        // A read that fails says nothing either way; the install's own complaint still stands.
+        val after = probe() ?: return "Failed: " + when {
+            result == null -> "$lost; re-reading the router failed too: $loadError"
+            result.ok -> "the install ran, but re-reading the router failed: $loadError"
+            else -> "${said(result) ?: "exit ${result.exitCode}"}; re-reading the router failed too: $loadError"
+        }
+        val now = DiagProgram.of(offer.tool, after)
+        if (now == null) {
+            val why = when {
+                result == null -> lost
+                result.ok -> "${offer.pkg} went in, but ${offer.tool.label} still has nothing to run."
+                else -> said(result) ?: "exit ${result.exitCode}"
+            }
+            return "Failed: $why"
+        }
+        val done = if (result == null) "${offer.pkg} is in, though the install didn't answer ($lost)" else "Installed ${offer.pkg}"
+        if (!after.ipv6Up) return "$done, but IPv6 no longer routes out, so ${offer.tool.label} stays hidden."
+        return "$done. ${offer.tool.label} runs ${now.runsAs}."
+    }
+
+    /**
+     * [next]'s chip is on the page and no run is going. The card shows a run's own command while
+     * it goes, so the tool can't change under it: not from a chip, and not from the install
+     * dialog's "Use Ping6", which is offered only while this holds.
+     */
+    fun canPick(next: DiagTool): Boolean = !running && next in tools
+
     fun pick(next: DiagTool) {
-        if (next in tools) tool = next
+        if (canPick(next)) tool = next
     }
 
     /**
@@ -175,8 +289,9 @@ class DiagnosticsStore(
     fun start(): Boolean {
         if (running) return false
         val check = DiagTarget.check(target) as? TargetCheck.Ok ?: return false
-        val t = tool
-        val cmd = Commands.diagCommand(t, check.target, device)
+        val prog = program
+        val t = prog.tool
+        val cmd = Commands.diagCommand(prog, check.target, device)
         val id = ++runId
         output.clear()
         stats = PingStats()
@@ -185,7 +300,7 @@ class DiagnosticsStore(
         stopCheck = null
         timedOut = false
         error = null
-        runTool = t
+        runProgram = prog
         command = cmd
         phase = DiagPhase.RUNNING
         startedAt = now()
@@ -260,13 +375,13 @@ class DiagnosticsStore(
         // The run's time ends here; ending it on the router takes another second or more.
         endedAt = now()
         val id = runId
-        val t = runTool ?: return
+        val prog = runProgram ?: return
         val pidLine = announced
         val reading = job
         scope.launch {
             // Stop can come before the PID line has; it is the first thing the run prints.
             val p = withTimeoutOrNull(PID_WAIT_MS) { pidLine.await() }
-            var check = if (p != null) endOnRouter(p, t, id) else StopCheck.UNCONFIRMED
+            var check = if (p != null) endOnRouter(p, prog, id) else StopCheck.UNCONFIRMED
             // With the process gone the stream ends by itself, after the summary ping prints on
             // SIGINT. This is for one that has not noticed.
             withTimeoutOrNull(DRAIN_MS) { reading?.join() }
@@ -275,7 +390,7 @@ class DiagnosticsStore(
             // On a slow link the PID line can come after that wait. Nothing more is read now, so
             // a run that announced itself meanwhile is the last that can: it is ended all the same.
             val late = pid
-            if (p == null && late != null) check = endOnRouter(late, t, id)
+            if (p == null && late != null) check = endOnRouter(late, prog, id)
             watchdog?.cancel()
             // Still dialling when the Stop gave up on it: the command never left the phone.
             if (!reached && error == null) error = "Couldn't reach the router; the run didn't start."
@@ -291,8 +406,8 @@ class DiagnosticsStore(
     }
 
     /** Sends [Commands.diagStop] for [p], and reads what the router found afterwards. */
-    private suspend fun endOnRouter(p: Int, t: DiagTool, id: Int): StopCheck {
-        val cmd = Commands.diagStop(p, t)
+    private suspend fun endOnRouter(p: Int, prog: DiagProgram, id: Int): StopCheck {
+        val cmd = Commands.diagStop(p, prog)
         if (runId == id) stopCommand = cmd
         val out = try {
             session.exec(cmd, timeoutMs = 15_000).stdout
@@ -338,6 +453,36 @@ class DiagnosticsStore(
 
     companion object {
         val BASE_TOOLS = listOf(DiagTool.PING, DiagTool.TRACEROUTE, DiagTool.NSLOOKUP)
+
+        /** The base tools' busybox applets: what runs before the router has been read. */
+        val BASE_PROGRAMS = BASE_TOOLS.associateWith { it.busybox }
+
+        /** The plan refreshes the package index first; System › Packages allows it as long. */
+        const val PLAN_TIMEOUT_MS = 90_000L
+
+        /** An index refresh and an install on slow flash, as System › Packages allows. */
+        const val INSTALL_TIMEOUT_MS = 300_000L
+
+        /**
+         * The package manager's complaint on one line. apk: its `ERROR:`, with the package it
+         * names on the next line when the error ends in a colon. opkg: the package it couldn't
+         * find, which it says on stdout as it goes, or else the first of its collected errors on
+         * stderr, the cause (the last only says it couldn't install). Otherwise the last thing
+         * either printed.
+         */
+        internal fun said(result: ExecResult): String? {
+            val lines = (result.stdout + "\n" + result.stderr).lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val error = lines.indexOfFirst { it.startsWith("ERROR") }
+            if (error >= 0) {
+                val head = lines[error]
+                val next = lines.getOrNull(error + 1)?.takeIf { head.endsWith(":") }
+                return listOfNotNull(head, next).joinToString(" ").removeSuffix(":")
+            }
+            lines.firstOrNull { it.startsWith("Unknown package") }?.let { return it }
+            val collected = lines.indexOf("Collected errors:")
+            if (collected >= 0) lines.getOrNull(collected + 1)?.let { return it.removePrefix("*").trim() }
+            return lines.lastOrNull()
+        }
 
         /**
          * How long a Stop waits for a PID line that has not arrived yet, before it moves on to

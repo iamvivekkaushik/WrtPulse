@@ -2155,18 +2155,24 @@ object Commands {
     // -----------------------------------------------------------------------
 
     /**
-     * What the screen reads when it opens: which of the tools exist, whether IPv6 routes
-     * anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces a run
-     * can be sent out of.
+     * What the screen reads when it opens: which of the programs the chips can run exist
+     * (busybox's five applets, and iputils' tracepath), which ping `ping` is, whether IPv6
+     * routes anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces
+     * a run can be sent out of. iputils' ping answers `-V` with its name; busybox's refuses the
+     * option, and says so on stderr.
      */
     val DIAG_PROBE = listOf(
         "echo $SECTION tools" to
-            "for t in ${DiagTool.entries.joinToString(" ") { it.binary }}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+            "for t in ${DiagProgram.entries.map { it.binary }.distinct().joinToString(" ")}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+        "echo $SECTION ping" to "ping -V 2>/dev/null | head -n 1",
         "echo $SECTION v6" to "ip -6 route show default 2>/dev/null | head -n 3",
         "echo $SECTION dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
     ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
 
-    /** Five echo requests, as LuCI sends; then busybox waits at most 10 s for the last reply. */
+    /**
+     * Five echo requests, as LuCI sends; then busybox waits at most 10 s for the last reply.
+     * iputils' ping waits twice the slowest reply so far, at least a second, or 10 s if none came.
+     */
     const val DIAG_PING_COUNT = 5
 
     /**
@@ -2174,27 +2180,29 @@ object Commands {
      * test router's home line), one probe each, [DIAG_TRACE_WAIT] s per probe — at worst a minute.
      * Numeric (`-n`), because a reverse lookup per hop is up to another five seconds each when
      * DNS is the thing that is broken.
+     *
+     * tracepath, where it stands in for traceroute6, takes the same hop limit and `-n`, but its
+     * wait is its own: a second a probe, up to three a hop, so about 90 s for 30 silent hops.
      */
     const val DIAG_TRACE_HOPS = 30
     const val DIAG_TRACE_WAIT = 2
 
     /**
      * The tool's own command line: what the screen shows, and what [diagRun] runs verbatim.
-     * [target] must already have passed [DiagTarget.check]; it is quoted all the same.
-     * [device] null or blank leaves the route to the routing table.
+     * [target] must already have passed [DiagTarget.check]; it is quoted all the same, and its
+     * kind decides the family option (see [DiagProgram.familyFor]). [device] null or blank leaves
+     * the route to the routing table, and so does a [program] with no interface option.
      */
-    fun diagCommand(tool: DiagTool, target: String, device: String?): String {
-        require(DiagTarget.check(target) is TargetCheck.Ok) { "not a diagnostics target: $target" }
-        val dev = device?.takeIf { it.isNotBlank() && tool.interfaceFlag != null }
+    fun diagCommand(program: DiagProgram, target: String, device: String?): String {
+        val check = DiagTarget.check(target)
+        require(check is TargetCheck.Ok) { "not a diagnostics target: $target" }
+        val dev = device?.takeIf { it.isNotBlank() && program.interfaceFlag != null }
         require(dev == null || DiagTarget.validDevice(dev)) { "not an interface name: $dev" }
         return buildString {
-            append(tool.binary)
-            when (tool) {
-                DiagTool.PING, DiagTool.PING6 -> append(" -c $DIAG_PING_COUNT")
-                DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> append(" -n -q 1 -w $DIAG_TRACE_WAIT -m $DIAG_TRACE_HOPS")
-                DiagTool.NSLOOKUP -> Unit
-            }
-            if (dev != null) append(" ${tool.interfaceFlag} '${escapeValue(dev)}'")
+            append(program.binary)
+            program.familyFor(check.kind)?.let { append(" $it") }
+            if (program.options.isNotEmpty()) append(" ${program.options}")
+            if (dev != null) append(" ${program.interfaceFlag} '${escapeValue(dev)}'")
             append(" '${escapeValue(target)}'")
         }
     }
@@ -2213,13 +2221,15 @@ object Commands {
     /**
      * Ends a [diagRun] on the router, then looks again and prints `gone` or `running`.
      *
-     * SIGINT first, as Ctrl-C would: ping prints its summary on it. SIGKILL a second later if
-     * the process is still there. Each step first checks that [pid] is still [tool] — a PID the
-     * kernel has since handed to something else is left alone.
+     * SIGINT first, as Ctrl-C would: ping prints its summary on it (tracepath has no handler and
+     * ends there, with the lines it held back). SIGKILL a second later if the process is still
+     * there. Each step first checks that [pid] is still [program] — the binary that was exec'd,
+     * `ping` for a `ping -6` — so a PID the kernel has since handed to something else is left
+     * alone.
      */
-    fun diagStop(pid: Int, tool: DiagTool): String {
+    fun diagStop(pid: Int, program: DiagProgram): String {
         require(pid > 1) { "not a PID to signal: $pid" }
-        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${tool.binary} ]; }; " +
+        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${program.binary} ]; }; " +
             "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
             "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
             "if ours; then echo running; else echo gone; fi"
