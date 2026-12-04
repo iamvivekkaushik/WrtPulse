@@ -2155,18 +2155,24 @@ object Commands {
     // -----------------------------------------------------------------------
 
     /**
-     * What the screen reads when it opens: which of the tools exist, whether IPv6 routes
-     * anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces a run
-     * can be sent out of.
+     * What the screen reads when it opens: which of the programs the chips can run exist
+     * (busybox's five applets, and iputils' tracepath), which ping `ping` is, whether IPv6
+     * routes anywhere (ping6 and traceroute6 are only offered when it does), and the interfaces
+     * a run can be sent out of. iputils' ping answers `-V` with its name; busybox's refuses the
+     * option, and says so on stderr.
      */
     val DIAG_PROBE = listOf(
         "echo $SECTION tools" to
-            "for t in ${DiagTool.entries.joinToString(" ") { it.binary }}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+            "for t in ${DiagProgram.entries.map { it.binary }.distinct().joinToString(" ")}; do command -v \$t >/dev/null 2>&1 && echo \$t; done",
+        "echo $SECTION ping" to "ping -V 2>/dev/null | head -n 1",
         "echo $SECTION v6" to "ip -6 route show default 2>/dev/null | head -n 3",
         "echo $SECTION dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
     ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
 
-    /** Five echo requests, as LuCI sends; then busybox waits at most 10 s for the last reply. */
+    /**
+     * Five echo requests, as LuCI sends; then busybox waits at most 10 s for the last reply.
+     * iputils' ping waits twice the slowest reply so far, at least a second, or 10 s if none came.
+     */
     const val DIAG_PING_COUNT = 5
 
     /**
@@ -2174,27 +2180,29 @@ object Commands {
      * test router's home line), one probe each, [DIAG_TRACE_WAIT] s per probe — at worst a minute.
      * Numeric (`-n`), because a reverse lookup per hop is up to another five seconds each when
      * DNS is the thing that is broken.
+     *
+     * tracepath, where it stands in for traceroute6, takes the same hop limit and `-n`, but its
+     * wait is its own: a second a probe, up to three a hop, so about 90 s for 30 silent hops.
      */
     const val DIAG_TRACE_HOPS = 30
     const val DIAG_TRACE_WAIT = 2
 
     /**
      * The tool's own command line: what the screen shows, and what [diagRun] runs verbatim.
-     * [target] must already have passed [DiagTarget.check]; it is quoted all the same.
-     * [device] null or blank leaves the route to the routing table.
+     * [target] must already have passed [DiagTarget.check]; it is quoted all the same, and its
+     * kind decides the family option (see [DiagProgram.familyFor]). [device] null or blank leaves
+     * the route to the routing table, and so does a [program] with no interface option.
      */
-    fun diagCommand(tool: DiagTool, target: String, device: String?): String {
-        require(DiagTarget.check(target) is TargetCheck.Ok) { "not a diagnostics target: $target" }
-        val dev = device?.takeIf { it.isNotBlank() && tool.interfaceFlag != null }
+    fun diagCommand(program: DiagProgram, target: String, device: String?): String {
+        val check = DiagTarget.check(target)
+        require(check is TargetCheck.Ok) { "not a diagnostics target: $target" }
+        val dev = device?.takeIf { it.isNotBlank() && program.interfaceFlag != null }
         require(dev == null || DiagTarget.validDevice(dev)) { "not an interface name: $dev" }
         return buildString {
-            append(tool.binary)
-            when (tool) {
-                DiagTool.PING, DiagTool.PING6 -> append(" -c $DIAG_PING_COUNT")
-                DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> append(" -n -q 1 -w $DIAG_TRACE_WAIT -m $DIAG_TRACE_HOPS")
-                DiagTool.NSLOOKUP -> Unit
-            }
-            if (dev != null) append(" ${tool.interfaceFlag} '${escapeValue(dev)}'")
+            append(program.binary)
+            program.familyFor(check.kind)?.let { append(" $it") }
+            if (program.options.isNotEmpty()) append(" ${program.options}")
+            if (dev != null) append(" ${program.interfaceFlag} '${escapeValue(dev)}'")
             append(" '${escapeValue(target)}'")
         }
     }
@@ -2213,13 +2221,15 @@ object Commands {
     /**
      * Ends a [diagRun] on the router, then looks again and prints `gone` or `running`.
      *
-     * SIGINT first, as Ctrl-C would: ping prints its summary on it. SIGKILL a second later if
-     * the process is still there. Each step first checks that [pid] is still [tool] — a PID the
-     * kernel has since handed to something else is left alone.
+     * SIGINT first, as Ctrl-C would: ping prints its summary on it (tracepath has no handler and
+     * ends there, with the lines it held back). SIGKILL a second later if the process is still
+     * there. Each step first checks that [pid] is still [program] — the binary that was exec'd,
+     * `ping` for a `ping -6` — so a PID the kernel has since handed to something else is left
+     * alone.
      */
-    fun diagStop(pid: Int, tool: DiagTool): String {
+    fun diagStop(pid: Int, program: DiagProgram): String {
         require(pid > 1) { "not a PID to signal: $pid" }
-        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${tool.binary} ]; }; " +
+        return "p=$pid; ours() { [ \"\$(cat /proc/\$p/comm 2>/dev/null)\" = ${program.binary} ]; }; " +
             "ours && kill -INT \$p 2>/dev/null; sleep 1; " +
             "ours && kill -KILL \$p 2>/dev/null && sleep 1; " +
             "if ours; then echo running; else echo gone; fi"
@@ -2248,8 +2258,10 @@ object Commands {
     /**
      * Everything else System › Time shows, in one read, changing nothing: the zone as uci holds
      * it and as the C library reads it (/tmp/TZ, or /tmp/localtime when a zoneinfo package had
-     * the zone); NTP as uci, the init script and procd have it, plus a count of every ntpd
-     * process so a second one is never started beside it; the firewall's sections that match on
+     * the zone); NTP as uci, the init scripts and procd have it — which daemon is there (busybox's
+     * ntpd under sysntpd while /usr/sbin/ntpd still links to busybox, ISC ntpd with the servers
+     * its init script wrote out, chronyd or htpdate), plus a count of every ntpd process so a
+     * second one is never started beside it; the firewall's sections that match on
      * time, the app's pauses among them, with their live ends from nft (listed only when there
      * is a pause to look for) and when the firewall last loaded.
      *
@@ -2263,9 +2275,15 @@ object Commands {
             "ntp" to "uci -q show system.ntp || true",
             "tz" to "cat /tmp/TZ 2>/dev/null || true",
             "localtime" to "readlink /tmp/localtime 2>/dev/null || true",
-            "ntpinit" to "[ -x /etc/init.d/sysntpd ] && { echo present; /etc/init.d/sysntpd enabled && echo enabled; }; true",
+            "ntpinit" to "for s in ${(NtpDaemon.entries.map { it.service } + NtpState.OTHER_DAEMONS).joinToString(" ")}; do " +
+                "[ -x /etc/init.d/\$s ] && { echo \"\$s\"; /etc/init.d/\$s enabled && echo \"\$s enabled\"; }; done; true",
+            "ntplink" to "readlink ${NtpDaemon.BUSYBOX.binary} 2>/dev/null || true",
+            "ntpbin" to "[ -x ${NtpDaemon.ISC.binary} ] && echo ${NtpDaemon.ISC.binary}; true",
             "ntpd" to "ubus call service list '{\"name\":\"sysntpd\"}' 2>/dev/null || true",
+            "iscntpd" to "ubus call service list '{\"name\":\"ntpd\"}' 2>/dev/null || true",
+            "ntpconf" to "grep '^server ' $ISC_NTPD_CONF 2>/dev/null || true",
             "ntppids" to "pidof ntpd 2>/dev/null || true",
+            "timed" to "for p in ${NtpState.OTHER_DAEMONS.joinToString(" ")}; do pidof \$p >/dev/null && echo \"\$p\"; done; true",
             "firewall" to FIREWALL_TIMES,
             "fwlive" to "uci -q show firewall | grep -q '^firewall\\.${PAUSE_PREFIX}' && " +
                 "nft list table inet fw4 2>/dev/null | grep -F 'wrtpulse-pause-'; true",
@@ -2283,14 +2301,53 @@ object Commands {
     /** What the zone write runs after its commit: it writes /tmp/TZ, or links /tmp/localtime and removes it. */
     const val SYSTEM_RELOAD = "/etc/init.d/system reload"
 
-    /**
-     * Restarts ntpd only if its command line changed (procd compares), and stops it when
-     * `system.ntp.enabled` is 0: sysntpd then opens no instance, and procd drops the one it had.
-     */
-    const val NTP_RELOAD = "/etc/init.d/sysntpd reload"
+    /** Where ISC ntpd's init script writes the servers out for it, as `server <host> iburst` lines. */
+    const val ISC_NTPD_CONF = "/var/etc/ntpd.conf"
 
-    /** Adds sysntpd to boot again, as LuCI does whenever NTP is switched on. */
-    const val NTP_ENABLE = "/etc/init.d/sysntpd enable"
+    /**
+     * Makes an NTP change live for [daemon]: a bare `uci commit` fires no procd trigger.
+     *
+     * sysntpd takes `reload`. procd restarts busybox's ntpd only if its command line changed —
+     * the servers are on it — and stops it when `system.ntp.enabled` is 0: sysntpd then opens no
+     * instance, and procd drops the one it had.
+     *
+     * ISC ntpd takes `restart`. Its init script writes the servers to [ISC_NTPD_CONF], and its
+     * command line never changes, so procd would leave a reloaded ntpd on the servers it started
+     * with; the package's own hotplug restarts it when the wan comes up for the same reason. A
+     * restart stops it and starts it on the new file, or not at all when NTP is off or no server
+     * is set.
+     */
+    fun ntpApply(daemon: NtpDaemon): String = when (daemon) {
+        NtpDaemon.BUSYBOX -> "${daemon.script} reload"
+        NtpDaemon.ISC -> ntpRestart(daemon)
+    }
+
+    /** Adds [daemon]'s init script to boot again, as LuCI does for sysntpd whenever NTP is switched on. */
+    fun ntpEnable(daemon: NtpDaemon): String = "${daemon.script} enable"
+
+    /**
+     * Stops busybox's sysntpd and takes it out of boot, where ISC ntpd is the daemon: its
+     * package removes busybox's /usr/sbin/ntpd link but leaves sysntpd running and in boot,
+     * and a busybox upgrade puts the link back and starts it. Then one ntpd sets the clock.
+     */
+    val SYSNTPD_OFF: List<String> = listOf("stop", "disable").map { "${NtpDaemon.BUSYBOX.script} $it" }
+
+    /**
+     * The feeds' ISC ntpd: what the NTP card offers when nothing on the router keeps its time —
+     * busybox built without ntpd, and no other time daemon. It reads `system.ntp` as sysntpd
+     * does, so the card's settings carry over to it.
+     */
+    const val NTPD_PACKAGE = "ntpd"
+
+    /** The install-consent plan for [NTPD_PACKAGE]: what it pulls in, its size, the space left. */
+    val NTPD_PLAN: String = installPlan(NTPD_PACKAGE)
+
+    /**
+     * Installs [NTPD_PACKAGE] the way the Packages screen does. The package enables and starts
+     * /etc/init.d/ntpd itself (base-files' default_postinst, under apk and opkg alike), and so
+     * does [installPackage]; the re-read after says whether ntpd runs.
+     */
+    val NTPD_INSTALL: String = installPackage(NTPD_PACKAGE)
 
     /**
      * True in the shell when [zone] is what the C library reads now, as `/etc/init.d/system
@@ -2305,8 +2362,10 @@ object Commands {
     /**
      * System › Time's batch, committed and made live. A bare `uci commit` fires no procd trigger
      * (those run on `reload_config`), so the reload each change needs is run here: [SYSTEM_RELOAD]
-     * for a [zone]; [NTP_ENABLE] when NTP comes on with sysntpd off at boot; [NTP_RELOAD] for
-     * any NTP change.
+     * for a [zone]; for an NTP change, [SYSNTPD_OFF] when [stopSysntpd] and [ntp] is ISC ntpd,
+     * [ntpEnable] when NTP comes on with its daemon off at boot, and [ntpApply]. [ntp] is the
+     * daemon that reads the change; null when NTP is not changing, or when no daemon on the
+     * router would read it (the settings wait in uci for one).
      *
      * The firewall follows the zone only once the zone has taken ([zoneLive]). Then the pauses'
      * ends the batch carried into the new zone are committed, and [FIREWALL_RELOAD] runs when
@@ -2324,9 +2383,10 @@ object Commands {
     fun timeApply(
         operations: List<String>,
         zone: TzZone?,
-        ntp: Boolean,
+        ntp: NtpDaemon?,
         enableAtBoot: Boolean,
         firewall: Boolean = false,
+        stopSysntpd: Boolean = false,
     ): String {
         val writesFirewall = operations.any { it.startsWith("set firewall.") }
         val reloads = buildList {
@@ -2340,8 +2400,12 @@ object Commands {
                     )
                 }
             }
-            if (enableAtBoot) add(NTP_ENABLE)
-            if (ntp) add(NTP_RELOAD)
+            if (ntp != null) {
+                // busybox's sysntpd goes first, so ISC's ntpd starts as the one that sets the clock.
+                if (stopSysntpd && ntp == NtpDaemon.ISC) addAll(SYSNTPD_OFF)
+                if (enableAtBoot) add(ntpEnable(ntp))
+                add(ntpApply(ntp))
+            }
         }
         val after = when (reloads.size) {
             0 -> "true"
@@ -2354,24 +2418,32 @@ object Commands {
     }
 
     /**
-     * Sync now while sysntpd runs: what LuCI's "Sync with NTP-Server" button does. The fresh
-     * ntpd polls every second until it has three samples, then steps the clock if it is more
-     * than a second out. One ntpd owns the clock throughout; a one-shot beside it could step
-     * the clock while the daemon acts on samples it took before the step.
+     * Sync now while [daemon]'s ntpd runs; for sysntpd, what LuCI's "Sync with NTP-Server"
+     * button does. A fresh busybox ntpd polls every second until it has three samples, then
+     * steps the clock if it is more than a second out; ISC ntpd, started with `-g` and `iburst`
+     * servers, sets it in about ten seconds once it hears them. One ntpd owns the clock
+     * throughout; a one-shot beside it could step the clock while the daemon acts on samples it
+     * took before the step.
      */
-    const val NTP_RESTART = "/etc/init.d/sysntpd restart"
+    fun ntpRestart(daemon: NtpDaemon): String = "${daemon.script} restart"
 
     /**
-     * Sync now with no ntpd running (NTP off, or it died): one busybox ntpd that sets the clock
-     * and quits. It gives up by itself — 10 s for a first reply, 50 more to finish — and exits 0
-     * whether it stepped the clock or found it within a second, so only a re-read says which.
-     * Every peer must have passed [DiagTarget.check] — the screen gates the uci list the same
-     * way it gates a typed one — and each is quoted all the same.
+     * Sync now with sysntpd's ntpd not running (NTP off, or it died): one busybox ntpd that sets
+     * the clock and quits. It gives up by itself — 10 s for a first reply, 50 more to finish — and
+     * exits 0 whether it stepped the clock or found it within a second, so only a re-read says
+     * which. Every peer must have passed [DiagTarget.check] — the screen gates the uci list the
+     * same way it gates a typed one — and each is quoted all the same.
+     *
+     * These are busybox's flags, and to ISC ntpd `-p` names a pid file, so the line runs busybox's
+     * ntpd by the path sysntpd runs it from, never a bare `ntpd`. ISC's package puts its own at
+     * /sbin/ntpd and deletes that link, so once it is installed the line finds nothing to run,
+     * even when it was chosen before the install. By that name `pidof ntpd` still counts it, so
+     * no second one starts beside it.
      */
     fun ntpOnce(servers: List<String>): String {
         require(servers.isNotEmpty()) { "no NTP server to ask" }
         servers.forEach { require(DiagTarget.check(it) is TargetCheck.Ok) { "not an NTP server: $it" } }
-        return "ntpd -n -q" + servers.joinToString("") { " -p '${escapeValue(it)}'" }
+        return "${NtpDaemon.BUSYBOX.binary} -n -q" + servers.joinToString("") { " -p '${escapeValue(it)}'" }
     }
 
     /** How long [ntpOnce] may take before the app stops waiting: ntpd's own 60 s, and margin. */

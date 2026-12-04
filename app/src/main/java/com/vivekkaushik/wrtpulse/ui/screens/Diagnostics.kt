@@ -59,6 +59,7 @@ import com.vivekkaushik.wrtpulse.data.DiagPhase
 import com.vivekkaushik.wrtpulse.data.DiagnosticsStore
 import com.vivekkaushik.wrtpulse.data.StopCheck
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.DiagOffer
 import com.vivekkaushik.wrtpulse.ops.DiagTarget
 import com.vivekkaushik.wrtpulse.ops.DiagTool
 import com.vivekkaushik.wrtpulse.ops.PingStats
@@ -105,7 +106,9 @@ fun DiagnosticsScreen(
             }
             return@Column
         }
-        LaunchedEffect(store) { if (!store.loaded) store.load() }
+        // On every visit, not once a session: a package put in or taken out elsewhere (System ›
+        // Packages, a terminal) changes what the chips run and what the page offers.
+        LaunchedEffect(store) { store.load() }
         // Back, the bottom bar and a router switch all take this screen away; each of them ends
         // a run that is still going, on the router.
         DisposableEffect(store) { onDispose { store.stop() } }
@@ -126,6 +129,25 @@ fun DiagnosticsScreen(
         }
         val locked = store.running
 
+        // An IPv6 tool the router lacks, offered through the install-consent dialog the Clients
+        // screen uses, on the plan and install System › Packages runs.
+        var offering by remember { mutableStateOf<DiagOffer?>(null) }
+        offering?.let { offer ->
+            // "Use Ping6" once the read after the install shows the chip, whatever the result
+            // says: an install that leaves it hidden (IPv6 no longer routes out) ends on Done.
+            val usable = store.canPick(offer.tool)
+            PackageInstallDialog(
+                title = "Install ${offer.pkg}?",
+                blurb = offer.consent,
+                plan = { store.planInstall(offer) },
+                install = { store.install(offer) },
+                onDismiss = { offering = null },
+                thenLabel = "Use ${offer.tool.label}".takeIf { usable },
+                then = { store.pick(offer.tool) }.takeIf { usable },
+                command = Commands.installPackage(offer.pkg),
+            )
+        }
+
         Row(
             Modifier
                 .fillMaxWidth()
@@ -136,7 +158,7 @@ fun DiagnosticsScreen(
             store.tools.forEach { t ->
                 Box(Modifier.alpha(if (locked && t != store.tool) 0.5f else 1f)) {
                     FilterChip(t.label, t == store.tool, size = 12.5f, padH = 14.dp, padV = 7.dp) {
-                        if (!locked) store.pick(t)
+                        store.pick(t)
                     }
                 }
             }
@@ -150,11 +172,10 @@ fun DiagnosticsScreen(
                 Text("Couldn't read the router's interfaces: $it", style = mono(9.5f, 500, Wrt.Red))
             }
             if (store.missingV6.isNotEmpty()) {
-                Text(
-                    store.missingV6.joinToString(" and ") { it.binary } +
-                        " ${if (store.missingV6.size == 1) "isn't" else "aren't"} on this router's busybox.",
-                    style = mono(9.5f, 500, Wrt.TextDim),
-                )
+                MissingV6(store, onSetUp = { offering = it })
+            }
+            store.program.note?.let {
+                Text(it, style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
             }
             Column {
                 FieldLabel("TARGET")
@@ -180,7 +201,7 @@ fun DiagnosticsScreen(
             }
             Column {
                 FieldLabel("SOURCE INTERFACE")
-                SourceSelect(store, enabled = !locked && store.tool.interfaceFlag != null)
+                SourceSelect(store, enabled = !locked && store.program.interfaceFlag != null)
             }
             CommandCard(store, nowMs, onRun = run)
         }
@@ -191,6 +212,54 @@ fun DiagnosticsScreen(
         if (shown != null && shown.isPing && store.phase != DiagPhase.IDLE) {
             PingStatsPanel(store.stats, store.phase)
         }
+    }
+}
+
+/**
+ * IPv6 routes out, but this router's busybox lacks ping6 or traceroute6. Each one missing is
+ * named, and the iputils package that stands in for it is offered: not while a run goes, as an
+ * install, and the read after it, would change the chips under it.
+ */
+@Composable
+private fun MissingV6(store: DiagnosticsStore, onSetUp: (DiagOffer) -> Unit) {
+    val missing = store.missingV6
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            missing.joinToString(" and ") { it.binary } +
+                " ${if (missing.size == 1) "isn't" else "aren't"} on this router's busybox.",
+            style = mono(9.5f, 500, Wrt.TextDim),
+        )
+        store.offers.forEach { offer -> OfferRow(offer, enabled = !store.running, onSetUp = { onSetUp(offer) }) }
+    }
+}
+
+/** One package offer, drawn as the Clients screen draws its nlbwmon one; dimmed when [enabled] is false. */
+@Composable
+private fun OfferRow(offer: DiagOffer, enabled: Boolean, onSetUp: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .border(1.dp, Wrt.Accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("${offer.tool.label} needs ${offer.pkg}", style = sans(12.5f, 600))
+            Text(
+                "it then runs ${offer.program.runsAs}",
+                style = mono(10f, 500, Wrt.TextSecondary),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Box(
+            Modifier
+                .background(Wrt.Accent, RoundedCornerShape(7.dp))
+                .clickable(enabled = enabled, onClick = onSetUp)
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -232,14 +301,15 @@ private fun TargetField(value: String, enabled: Boolean, onChange: (String) -> U
 private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
     var open by remember { mutableStateOf(false) }
     val chosen = store.sources.firstOrNull { it.device == store.device }
-    val nslookup = store.tool.interfaceFlag == null
+    // nslookup has no such option, and nor has tracepath: the picker says so rather than drop it quietly.
+    val unused = store.program.interfaceFlag == null
     Box {
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp)
                 .height(46.dp)
-                .alpha(if (nslookup) 0.55f else 1f)
+                .alpha(if (unused) 0.55f else 1f)
                 .border(1.dp, Wrt.BorderInput, RoundedCornerShape(11.dp))
                 .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
                 .clickable(enabled = enabled) { open = true }
@@ -255,7 +325,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
             FlexSpacer()
             Text(
                 when {
-                    nslookup -> "not used by nslookup"
+                    unused -> "not used by ${store.program.binary}"
                     chosen != null -> sourceDetail(chosen.names, chosen.address)
                     store.loading -> "reading…"
                     else -> "routing table"
@@ -273,7 +343,7 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
                         Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.Accent else Wrt.TextPrimary))
                         // Each tool's own letter: busybox traceroute takes -i, and -I there means ICMP.
                         Text(
-                            store.tool.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
+                            store.program.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
                             style = mono(10f, 500, Wrt.TextDim),
                         )
                     }
@@ -403,25 +473,16 @@ private fun statusDetail(store: DiagnosticsStore, phase: DiagPhase, nowMs: Long)
     val end = store.endedAt ?: nowMs
     val seconds = ((end - store.startedAt).coerceAtLeast(0)) / 1000.0
     val parts = mutableListOf<String>()
-    val t = store.runTool
-    when {
-        t == null -> Unit
-        t.isPing -> {
-            val sent = store.stats.summary?.transmitted ?: Commands.DIAG_PING_COUNT
-            parts += "${store.stats.replies} of $sent answered"
-        }
-        t == DiagTool.TRACEROUTE || t == DiagTool.TRACEROUTE6 -> {
-            val hops = store.output.count { HOP.containsMatchIn(it) }
-            parts += "$hops hop${if (hops == 1) "" else "s"}"
-        }
+    if (store.runTool?.isPing == true) {
+        val sent = store.stats.summary?.transmitted ?: Commands.DIAG_PING_COUNT
+        parts += "${store.stats.replies} of $sent answered"
     }
+    // traceroute's hop lines, or tracepath's; none while a tracepath run still holds its first back.
+    store.hops?.let { parts += "$it hop${if (it == 1) "" else "s"}" }
     // A no-break space: the unit never wraps away from its number.
     parts += String.format(Locale.US, "%.1f\u00A0s", seconds)
     return "· " + parts.joinToString(" · ")
 }
-
-/** A traceroute hop line: its number, then an address or the stars of no answer. */
-private val HOP = Regex("""^\s*\d+\s+(\S|\*)""")
 
 /** What the Stop found on the router afterwards. */
 private fun stopNote(store: DiagnosticsStore, phase: DiagPhase): Pair<String, Color>? {
