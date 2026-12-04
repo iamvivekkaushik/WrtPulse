@@ -152,11 +152,11 @@ class DiagnosticsTest {
             Commands.diagCommand(DiagProgram.TRACEROUTE, "2606:4700:4700::1111", "pppoe-wan"),
         )
         // iputils' ping the same, which got -4 even for an IPv6 address and refused it.
-        assertEquals("ping -4 -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "1.1.1.1", null))
-        assertEquals("ping -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "2606:4700:4700::1111", null))
+        assertEquals("ping -4 -n -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "1.1.1.1", null))
+        assertEquals("ping -n -c 5 '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "2606:4700:4700::1111", null))
         // The IPv6 chips keep theirs, as busybox's ping6 and traceroute6 have no other: an IPv4
         // address fails there either way. nslookup asks for both.
-        assertEquals("ping -6 -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING6, "1.1.1.1", null))
+        assertEquals("ping -6 -n -c 5 '1.1.1.1'", Commands.diagCommand(DiagProgram.IPUTILS_PING6, "1.1.1.1", null))
         assertEquals("tracepath -6 -n -m 30 'openwrt.org'", Commands.diagCommand(DiagProgram.TRACEPATH, "openwrt.org", null))
         assertEquals("nslookup '2606:4700:4700::1111'", Commands.diagCommand(DiagProgram.NSLOOKUP, "2606:4700:4700::1111", null))
     }
@@ -164,12 +164,18 @@ class DiagnosticsTest {
     /**
      * iputils' ping serves both families and, given neither -4 nor -6, pings whichever the
      * resolver lists first; busybox's without ping6 only ever knew IPv4.
+     *
+     * Without -n, iputils' ping also asks DNS for a name for each new address that answers,
+     * before it prints the reply, and when DNS is what is broken that wait is the resolver's
+     * timeout. It skips the lookup by itself only for a target typed as an address. Busybox's
+     * ping never looks one up: its option string takes -n and ignores it, so the busybox chips
+     * go without.
      */
     @Test
-    fun `iputils' ping is told its family, -4 on Ping and -6 on Ping6, and takes -I`() {
-        assertEquals("ping -4 -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "openwrt.org", null))
+    fun `iputils' ping is told its family, -4 on Ping and -6 on Ping6, looks up no names, and takes -I`() {
+        assertEquals("ping -4 -n -c 5 'openwrt.org'", Commands.diagCommand(DiagProgram.IPUTILS_PING, "openwrt.org", null))
         assertEquals(
-            "ping -6 -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'",
+            "ping -6 -n -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'",
             Commands.diagCommand(DiagProgram.IPUTILS_PING6, "2606:4700:4700::1111", "pppoe-wan"),
         )
         assertEquals("ping -6", DiagProgram.IPUTILS_PING6.runsAs)
@@ -413,8 +419,12 @@ class DiagnosticsTest {
             PingReply(3, 12.345, false),
             Parsers.pingReply("64 bytes from 2606:4700:4700::1111: seq=3 ttl=57 time=12.345 ms"),
         )
-        // iputils counts from 1.
+        // iputils counts from 1, and names the address that answers unless told -n.
         assertEquals(PingReply(0, 11.1, false), Parsers.pingReply("64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=11.1 ms"))
+        assertEquals(
+            PingReply(1, 11.4, false),
+            Parsers.pingReply("64 bytes from one.one.one.one (1.1.1.1): icmp_seq=2 ttl=57 time=11.4 ms"),
+        )
         assertEquals(PingReply(2, 19.104, true), Parsers.pingReply("64 bytes from 1.1.1.1: seq=2 ttl=52 time=19.104 ms (DUP!)"))
         assertNull(Parsers.pingReply("PING openwrt.org (64.226.122.113): 56 data bytes"))
         assertNull(Parsers.pingReply("5 packets transmitted, 5 packets received, 0% packet loss"))

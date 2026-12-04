@@ -86,12 +86,14 @@ enum class DiagProgram(
     PING6(DiagTool.PING6, "ping6", null, PING_OPTIONS, "-I"),
     TRACEROUTE6(DiagTool.TRACEROUTE6, "traceroute6", null, TRACE_OPTIONS, "-i"),
     IPUTILS_PING(
-        DiagTool.PING, "ping", "-4", PING_OPTIONS, "-I",
-        note = "ping here is iputils', from iputils-ping, not busybox's.",
+        DiagTool.PING, "ping", "-4", IPUTILS_PING_OPTIONS, "-I",
+        note = "ping here is iputils', from iputils-ping, not busybox's. -n stops it looking up names " +
+            "for the addresses that reply.",
     ),
     IPUTILS_PING6(
-        DiagTool.PING6, "ping", "-6", PING_OPTIONS, "-I",
-        note = "This router's busybox has no ping6, so Ping6 runs iputils' ping -6.",
+        DiagTool.PING6, "ping", "-6", IPUTILS_PING_OPTIONS, "-I",
+        note = "This router's busybox has no ping6, so Ping6 runs iputils' ping -6. -n stops it looking " +
+            "up names for the addresses that reply.",
     ),
     TRACEPATH(
         DiagTool.TRACEROUTE6, "tracepath", "-6", TRACEPATH_OPTIONS, null,
@@ -140,6 +142,14 @@ enum class DiagProgram(
 
 /** Five echo requests, as LuCI sends. */
 private const val PING_OPTIONS = "-c ${Commands.DIAG_PING_COUNT}"
+
+/**
+ * The same, and numeric. Without `-n` iputils' ping asks DNS for a name for each new address
+ * that replies, before it prints the reply, so a run stalls on the resolver's timeout when DNS
+ * is what is broken; it skips that by itself only for a target typed as an address. Busybox's
+ * ping never looks names up, and takes `-n` only to ignore it.
+ */
+private const val IPUTILS_PING_OPTIONS = "-n $PING_OPTIONS"
 
 /** One probe a hop, a short wait for each, a hop limit, and no reverse lookups. */
 private const val TRACE_OPTIONS = "-n -q 1 -w ${Commands.DIAG_TRACE_WAIT} -m ${Commands.DIAG_TRACE_HOPS}"

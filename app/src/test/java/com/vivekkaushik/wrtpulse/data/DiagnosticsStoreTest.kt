@@ -738,14 +738,14 @@ class DiagnosticsStoreTest {
         s.pick(DiagTool.PING6)
         s.device = "pppoe-wan"
         s.target = "2606:4700:4700::1111"
-        assertEquals("ping -6 -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'", s.preview)
+        assertEquals("ping -6 -n -c 5 -I 'pppoe-wan' '2606:4700:4700::1111'", s.preview)
         // The Ping chip's ping is iputils' now as well, which could pick IPv6 for a name that has both.
         s.pick(DiagTool.PING)
         s.target = "openwrt.org"
-        assertEquals("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
+        assertEquals("ping -4 -n -c 5 -I 'pppoe-wan' 'openwrt.org'", s.preview)
         assertTrue(s.start())
         runCurrent()
-        assertEquals(listOf(Commands.diagRun("ping -4 -c 5 -I 'pppoe-wan' 'openwrt.org'")), router.streams)
+        assertEquals(listOf(Commands.diagRun("ping -4 -n -c 5 -I 'pppoe-wan' 'openwrt.org'")), router.streams)
     }
 
     @Test
