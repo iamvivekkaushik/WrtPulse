@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Only the backup directory is shared. A config archive carries the router's whole
-    configuration, so nothing else in the app's storage is reachable through the provider.
+    Two directories are shared, and nothing else in the app's storage is reachable through the
+    provider. The backups: a config archive carries the router's whole configuration. And the
+    Wi-Fi QR images "Share as image" writes to the cache: each carries one network's name and
+    password, and is deleted once it is ten minutes old, at the next share or the next app
+    start (WifiQrImages).
 -->
 <paths>
     <files-path name="backups" path="backups/" />
+    <cache-path name="wifi_qr" path="wifi-qr/" />
 </paths>

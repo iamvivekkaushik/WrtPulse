@@ -92,6 +92,10 @@ object AppLibraries {
             "Bouncy Castle", BuildConfig.LIB_BOUNCYCASTLE, "MIT",
             "https://www.bouncycastle.org/java.html", "curve25519 and ed25519 for JSch on Android",
         ),
+        AppLibrary(
+            "ZXing core", BuildConfig.LIB_ZXING, APACHE,
+            "https://github.com/zxing/zxing", "Draws the QR code that shares a Wi-Fi network",
+        ),
     )
 }
 

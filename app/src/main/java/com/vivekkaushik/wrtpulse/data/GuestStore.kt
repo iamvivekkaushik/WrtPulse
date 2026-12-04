@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -9,7 +10,9 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.IpMath
 import com.vivekkaushik.wrtpulse.ops.MeshOps
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
+import com.vivekkaushik.wrtpulse.ops.WifiShare
 
 /** A guest network the router already has — enough to show it, toggle it, or take it down. */
 data class GuestNetwork(
@@ -27,7 +30,15 @@ data class GuestNetwork(
     val zoneSection: String?,
     val zoneName: String?,
     val address: String?,
-)
+    /**
+     * Every AP on the zone's networks, as uci has them. A zone made in LuCI can hold more than
+     * one network (another name or password on another band).
+     */
+    val aps: List<WifiNetwork> = emptyList(),
+) {
+    /** The first AP: the network the sheet shows. Its encryption, hidden flag and key are what a QR code carries. */
+    val ap: WifiNetwork? get() = aps.firstOrNull()
+}
 
 /** A mesh node's copy of the primary's guest or IoT SSID — read-only from here. */
 data class MirroredNetwork(
@@ -142,6 +153,12 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
     var error by mutableStateOf<String?>(null); private set
     var notice by mutableStateOf<String?>(null); private set
 
+    /**
+     * How many reads have come back without an error. The sheet notes it as its own read
+     * starts, so any good read since then, its own or a later one, says the network is current.
+     */
+    var reads by mutableIntStateOf(0); private set
+
     suspend fun load() {
         if (loading) return
         loading = true
@@ -170,12 +187,30 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
             mirrored = mirrored(nets, kind)
             error = null
             loaded = true
+            reads++
         } catch (e: SshException) {
             error = "Couldn't read the ${kind.noun}: ${e.message}"
         } finally {
             loading = false
         }
     }
+
+    /**
+     * The network as the share sheet shows it: the code for its first AP, on the air and on
+     * the bands of that AP's copies. Another network in the zone does not join from the code,
+     * so its APs are not counted. Null when there is no network to share.
+     */
+    fun share(): WifiShare? {
+        val net = existing ?: return null
+        val ap = net.ap ?: return null
+        return WifiShare.of(ap, WifiQr.copies(ap, net.aps), radios)
+    }
+
+    /**
+     * The router's address on the lowest /24 the latest good read leaves free, `192.168.N.1`:
+     * where [create] puts a new network, and the subnet the create sheet says it gets.
+     */
+    val freeSubnet: String get() = freeGuestSubnet(takenAddresses)
 
     /** A sensible starting point for the create sheet, computed from what the router has. */
     fun defaults(hostname: String?): GuestConfig = GuestConfig(
@@ -184,12 +219,18 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         open = false,
         devices = defaultRadios(radios, kind),
         isolate = kind.isolateDefault,
-        routerIp = freeGuestSubnet(takenAddresses),
+        routerIp = freeSubnet,
     )
 
     // ---- applying ----
 
-    suspend fun create(cfg: GuestConfig): Boolean = run(createOps(cfg, kind), "${sentence(kind.noun)} is up.")
+    /**
+     * Builds [cfg] on [freeSubnet], not on the subnet [cfg] carries. On a second opening the
+     * sheet's form starts from the earlier read, and the read it waits for can find that pick
+     * taken since, by the other kind's network made in between.
+     */
+    suspend fun create(cfg: GuestConfig): Boolean =
+        run(createOps(cfg.copy(routerIp = freeSubnet), kind), "${sentence(kind.noun)} is up.")
 
     suspend fun remove(): Boolean {
         // Read again first: anonymous firewall sections are addressed by index, and an index
@@ -495,6 +536,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 zoneSection = zone?.section,
                 zoneName = zone?.name,
                 address = null,
+                aps = aps,
             )
         }
     }

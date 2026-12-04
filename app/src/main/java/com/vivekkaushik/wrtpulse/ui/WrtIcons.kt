@@ -81,6 +81,12 @@ object WrtIcons {
         "qr", 1.6f,
         "M4 4h7v7H4Z", "M13 4h7v7h-7Z", "M4 13h7v7H4Z", "M13 13h3v3h-3z", "M17 17h3v3h-3z",
     )
+    /** A circular arrow: make a new one, e.g. a password. Not [ShareUp], which sends something out. */
+    val Refresh = stroked(
+        "refresh", 1.7f,
+        "M20 12a8 8 0 1 1-2.34-5.66L20 8.5",
+        "M20 4v4.5h-4.5",
+    )
     val Copy = stroked(
         "copy", 1.7f,
         "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z",

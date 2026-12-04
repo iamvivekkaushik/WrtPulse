@@ -154,6 +154,21 @@ class ParsersTest {
     }
 
     @Test
+    fun `uci show's escaped apostrophe comes back as the apostrophe, in a string and in a list`() {
+        // uci show prints a ' inside a value as '\'' (close, escaped quote, open again).
+        val uci = Parsers.uciShow(
+            """
+            wireless.home.ssid='Bob'\''s Net'
+            wireless.home.key=''\''quoted'\'''
+            network.lan.dns='x'\''y' 'z'
+            """.trimIndent()
+        )
+        assertEquals("Bob's Net", uci["wireless.home.ssid"])
+        assertEquals("'quoted'", uci["wireless.home.key"])
+        assertEquals(listOf("x'y", "z"), Parsers.uciList(uci["network.lan.dns"]!!))
+    }
+
+    @Test
     fun `uci batch wraps operations in a heredoc and commits once`() {
         val script = Commands.uciBatch(
             listOf("set wireless.radio0.channel='11'", "set wireless.@wifi-iface[2].disabled='0'"),

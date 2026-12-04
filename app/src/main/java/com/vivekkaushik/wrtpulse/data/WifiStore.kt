@@ -13,7 +13,9 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.ScanCell
 import kotlinx.coroutines.delay
 import com.vivekkaushik.wrtpulse.ops.WifiNetwork
+import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
+import com.vivekkaushik.wrtpulse.ops.WifiShare
 
 /**
  * A wifi-iface that does not exist on the router yet. It lives here until the user applies,
@@ -650,6 +652,21 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         val radio = radios.firstOrNull { it.section == section } ?: return true
         return value(section, "disabled", if (radio.disabled) "1" else "0") != "1"
     }
+
+    /**
+     * A saved AP as the share sheet shows it, or null for anything that is not one (a client,
+     * the mesh backhaul, a draft). The code is for what the router runs now, not for staged
+     * edits. One SSID on several radios is several sections with the same name and password,
+     * and one code joins any of them, so the sheet covers all of those copies.
+     */
+    fun share(section: String): WifiShare? {
+        val net = networks.firstOrNull { it.section == section && it.mode == "ap" } ?: return null
+        val copies = WifiQr.copies(net, networks)
+        return WifiShare.of(net, copies, radios, pendingChanges = copies.any { changedIn(it.section) || it.section in deletions })
+    }
+
+    /** True when [section] is a saved AP a phone camera could join from a code. */
+    fun canShare(section: String): Boolean = share(section)?.code != null
 
     /** The first uplink name nothing else holds — what a new client should default to. */
     fun freeUplinkName(): String = free(Commands.WWAN, (interfaces + drafts.map { it.network }).toSet())

@@ -61,6 +61,7 @@ import com.vivekkaushik.wrtpulse.ops.ChannelPlan
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.ScanCell
 import com.vivekkaushik.wrtpulse.ops.WifiNetwork
+import com.vivekkaushik.wrtpulse.ops.WifiQrPlan
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.InfoChip
@@ -89,6 +90,8 @@ fun InterfacesScreen(
     onEdit: (InterfaceRow) -> Unit,
     onOpenRadio: (String) -> Unit,
     onShowUci: (String) -> Unit,
+    /** Opens the QR share sheet for a saved access point's section. */
+    onShare: (String) -> Unit = {},
 ) {
     val rows = store.interfaceRows()
     Column(Modifier.fillMaxSize()) {
@@ -113,9 +116,11 @@ fun InterfacesScreen(
             }
         }
         Text(
-            if (rows.any { it.deletable || it.deleting }) {
-                "Tap to edit · long-press for UCI · swipe a network to delete"
-            } else "Tap to edit · long-press for UCI config",
+            when {
+                rows.any { shareable(store, it) } -> "Tap to edit · long-press for UCI · swipe to share or delete"
+                rows.any { it.deletable || it.deleting } -> "Tap to edit · long-press for UCI · swipe a network to delete"
+                else -> "Tap to edit · long-press for UCI config"
+            },
             style = sans(11f, 400, Wrt.TextDim),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
         )
@@ -144,7 +149,7 @@ fun InterfacesScreen(
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 }
-                rows.forEach { row -> InterfaceListRow(store, row, onEdit, onShowUci) }
+                rows.forEach { row -> InterfaceListRow(store, row, onEdit, onShowUci, onShare) }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -152,7 +157,16 @@ fun InterfacesScreen(
 }
 
 /**
- * A row that can be swiped aside to reveal Delete, per design screen 3e.
+ * A saved access point a phone camera can join from a QR code: what gets Share behind the
+ * swipe. Not while it is staged for deletion, and not for a client, the mesh backhaul, or an
+ * OWE or enterprise network, whose editor says why instead.
+ */
+private fun shareable(store: WifiStore, row: InterfaceRow): Boolean =
+    !row.deleting && row.section != null && store.canShare(row.section)
+
+/**
+ * A row that can be swiped aside to reveal Delete, per design screen 3e, and Share before it
+ * on an access point a QR code can join.
  *
  * Offered for every saved interface, on the air or not. The tap stages a `uci delete` rather
  * than running one: the row stays put, marked and undoable, and the review sheet names what
@@ -166,6 +180,7 @@ private fun InterfaceListRow(
     row: InterfaceRow,
     onEdit: (InterfaceRow) -> Unit,
     onShowUci: (String) -> Unit,
+    onShare: (String) -> Unit,
 ) {
     if (!row.deletable && !row.deleting) {
         InterfaceRowBody(store, row, onEdit, onShowUci)
@@ -173,7 +188,9 @@ private fun InterfaceListRow(
     }
     val undoing = row.deleting
     SwipeToReveal(
-        actions = listOf(
+        actions = listOfNotNull(
+            // Delete stays last, at the screen edge, where a full swipe lands.
+            if (shareable(store, row)) RevealAction("Share", WrtIcons.Qr, Wrt.Accent) { row.section?.let(onShare) } else null,
             RevealAction(
                 label = if (undoing) "Undo" else "Delete",
                 icon = if (undoing) WrtIcons.Reboot else WrtIcons.Trash,
@@ -771,9 +788,13 @@ fun ApFormScreen(
     startRadio: String,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    /** Opens the QR share sheet for [existing]; a draft is not on the air, so has nothing to share. */
+    onShare: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val editing = existing != null || draft != null
+    // The network as the router runs it, not as this form is editing it.
+    val share = existing?.let { store.share(it.section) }
     var ssid by remember { mutableStateOf(existing?.ssid ?: draft?.ssid ?: "") }
     val devices = remember {
         mutableStateListOf<String>().apply {
@@ -815,7 +836,9 @@ fun ApFormScreen(
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar(if (editing) "Edit access point" else "New access point", onBack)
+        FormTopBar(if (editing) "Edit access point" else "New access point", onBack) {
+            if (share?.code != null && onShare != null) ShareQrChip(onShare)
+        }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -902,6 +925,9 @@ fun ApFormScreen(
                     FormSelect(network, store.interfaces.sorted().ifEmpty { listOf("lan") }) { network = it }
                 }
             }
+            (share?.plan as? WifiQrPlan.NoCode)?.let {
+                Text(it.reason, style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+            }
             if (!open) {
                 Column {
                     FieldLabel("PASSWORD")
@@ -918,8 +944,8 @@ fun ApFormScreen(
                             tint = if (reveal) Wrt.Accent else Wrt.TextTertiary,
                         )
                         Icon(
-                            WrtIcons.ShareUp,
-                            "generate",
+                            WrtIcons.Refresh,
+                            "new password",
                             Modifier.size(17.dp).clickable { password = generatePassphrase(); reveal = true },
                             tint = Wrt.TextTertiary,
                         )
@@ -1974,6 +2000,11 @@ fun WifiSection(
     var addingOn by remember { mutableStateOf<String?>(null) }
     var uciSection by remember { mutableStateOf<String?>(null) }
     var uciText by remember { mutableStateOf<String?>(null) }
+    // The access point on the share sheet. The section outlives the sheet's closing so the
+    // sheet slides away with its content still in it.
+    var shareSection by remember { mutableStateOf<String?>(null) }
+    var shareOpen by remember { mutableStateOf(false) }
+    fun openShare(section: String) { shareSection = section; shareOpen = true }
     val radios = store?.radios?.toList().orEmpty()
 
     fun radioOf(section: String) = radios.firstOrNull { it.section == section } ?: radios.first()
@@ -1990,7 +2021,7 @@ fun WifiSection(
     androidx.compose.runtime.LaunchedEffect(fullScreen) { onFullScreen(fullScreen) }
 
     // A router swap resets the flow — the sections it referred to are gone.
-    androidx.compose.runtime.LaunchedEffect(store) { resetTo(WifiRoute.Home) }
+    androidx.compose.runtime.LaunchedEffect(store) { resetTo(WifiRoute.Home); shareOpen = false }
 
     // The app was sent to this router to make it a node: open the join straight away. After
     // the reset above, so the stack is Home → Mesh → Join and back walks it sensibly.
@@ -2006,9 +2037,10 @@ fun WifiSection(
     }
 
     androidx.activity.compose.BackHandler(
-        enabled = uciSection != null || addingOn != null || stack.size > 1,
+        enabled = shareOpen || uciSection != null || addingOn != null || stack.size > 1,
     ) {
         when {
+            shareOpen -> shareOpen = false
             uciSection != null -> uciSection = null
             addingOn != null -> addingOn = null
             else -> pop()
@@ -2148,6 +2180,7 @@ fun WifiSection(
                         onEdit = { row -> openEdit(row.section, row.draftId, null) },
                         onOpenRadio = { push(WifiRoute.Radio(it)) },
                         onShowUci = { uciSection = it },
+                        onShare = { openShare(it) },
                     )
                 }
                 if (store.pendingCount > 0) {
@@ -2192,6 +2225,7 @@ fun WifiSection(
             startRadio = r.radio,
             onBack = { pop() },
             onDone = { resetTo(WifiRoute.Interfaces) },
+            onShare = r.section?.let { section -> { openShare(section) } },
         )
     }
 
@@ -2208,5 +2242,10 @@ fun WifiSection(
     }
     SheetHost(visible = uciSection != null, onDismiss = { uciSection = null }) {
         UciSheetContent(uciSection.orEmpty(), uciText) { uciSection = null }
+    }
+    SheetHost(visible = shareOpen, onDismiss = { shareOpen = false }) {
+        shareSection?.let { section -> store?.share(section) }?.let { share ->
+            WifiShareSheet(share, onDone = { shareOpen = false })
+        }
     }
 }
