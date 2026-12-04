@@ -8,6 +8,8 @@ import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.DiagTarget
+import com.vivekkaushik.wrtpulse.ops.InstallPlan
+import com.vivekkaushik.wrtpulse.ops.NtpDaemon
 import com.vivekkaushik.wrtpulse.ops.NtpState
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.RouterDate
@@ -54,6 +56,9 @@ class TimeStore(
     override var applying by mutableStateOf(false); private set
     var syncing by mutableStateOf(false); private set
 
+    /** The ntpd the NTP card offered is being installed. */
+    var installing by mutableStateOf(false); private set
+
     /** Why the last read of the router failed; null once one works. An apply's own trouble is [applyError]. */
     var error by mutableStateOf<String?>(null)
 
@@ -66,9 +71,10 @@ class TimeStore(
 
     /**
      * Sync now reads the clock back itself. A refresh in the middle of it would also count its
-     * own one-shot ntpd as another one, and say so under the card.
+     * own one-shot ntpd as another one, and say so under the card. An install of ntpd reads the
+     * router back once the package manager is done, and not halfway through.
      */
-    override val refreshPaused: Boolean get() = syncing
+    override val refreshPaused: Boolean get() = syncing || installing
 
     /** What the last apply found on the router afterwards. */
     var outcome by mutableStateOf<TimeOutcome?>(null)
@@ -245,7 +251,7 @@ class TimeStore(
     private val serversToWrite: List<String>?
         get() = stagedServers ?: if (newNtpSection) NtpState.DEFAULT_SERVERS else null
 
-    /** NTP comes on while sysntpd is left out of boot: enable it, as LuCI does. */
+    /** NTP comes on while its daemon is left out of boot: enable it, as LuCI does for sysntpd. */
     private val enableAtBoot: Boolean
         get() = ntpChanging && ntpOn && time?.ntp?.let { it.available && !it.bootEnabled } == true
 
@@ -298,7 +304,7 @@ class TimeStore(
 
     /** The whole script Apply runs: the batch, its commits, and each reload the change needs. */
     fun applyScript(): String = Commands.timeApply(
-        ops(), zone = zoneToApply, ntp = ntpChanging, enableAtBoot = enableAtBoot, firewall = reloadsFirewall,
+        ops(), zone = zoneToApply, ntp = time?.ntp?.daemon?.takeIf { ntpChanging }, enableAtBoot = enableAtBoot, firewall = reloadsFirewall,
     )
 
     /** The zone the apply makes live, a reload-only one included; null when the zone is not being changed. */
@@ -497,8 +503,8 @@ class TimeStore(
     suspend fun apply(): Boolean {
         // Never beside another apply — a second tap leaves Review open for the first — nor beside
         // Sync now: an NTP change would start procd's ntpd next to its one-shot, and each re-read
-        // would overwrite the other's.
-        if (applying || syncing) return false
+        // would overwrite the other's. Nor while ntpd is being installed: its package starts it.
+        if (applying || syncing || installing) return false
         if (pendingCount == 0) return true
         val before = time ?: return false
         problems().firstOrNull()?.let { applyError = it; return false }
@@ -562,22 +568,95 @@ class TimeStore(
         }.await()
     }
 
+    // ---- the offer: ntpd ----
+
+    /**
+     * Nothing on the router keeps its time — busybox was built without ntpd, and no other time
+     * daemon is there — so the NTP card offers the feeds' ntpd, through the install-consent plan.
+     */
+    val offersNtpd: Boolean get() = time?.ntp?.missing == true
+
+    /** What installing ntpd would take, for the consent dialog: the packages, their size, the space left. */
+    suspend fun planNtpdInstall(): InstallPlan = try {
+        val out = session.exec(Commands.NTPD_PLAN, timeoutMs = 90_000)
+        Parsers.installPlan(Parsers.sections(out.stdout), pkg = Commands.NTPD_PACKAGE)
+    } catch (e: SshException) {
+        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+    }
+
+    /**
+     * Installs ntpd once the user has seen the plan, then reads the router back: the verdict is
+     * the re-read's — ISC ntpd there, and running unless NTP is off or has no server. Like
+     * [apply], it runs in [scope], so leaving the screen does not drop the re-read.
+     */
+    suspend fun installNtpd(): String {
+        if (installing || applying || syncing) return "Failed: wait for the change under way to finish."
+        installing = true
+        return scope.async {
+            try {
+                val result = session.exec(Commands.NTPD_INSTALL, timeoutMs = 300_000)
+                var read = RouterTimes.read(session, clocks).getOrNull()
+                // procd starts ntpd on the package's say-so, a moment after it returns.
+                val starting = read?.ntp?.let { it.daemon == NtpDaemon.ISC && !it.running && it.enabled && it.servers.isNotEmpty() } == true
+                if (starting) {
+                    delay(NTP_SETTLE_MS)
+                    read = RouterTimes.read(session, clocks).getOrNull() ?: read
+                }
+                read?.let { time = it; loaded = true; error = null; prune() }
+                val n = read?.ntp
+                when {
+                    n == null -> "Failed: couldn't read the router back to check it."
+                    n.daemon != NtpDaemon.ISC -> "Failed: " + (answer(result) ?: "ntpd still isn't on the router.")
+                    n.running -> "Installed — ntpd is running."
+                    !n.enabled -> "Installed — NTP is off, so ntpd starts once it is switched on."
+                    n.servers.isEmpty() -> "Installed — no time server is set, so ntpd starts once one is added."
+                    else -> "Installed, but ntpd is not running."
+                }
+            } catch (e: SshException) {
+                "Failed: ${e.message}"
+            } finally {
+                installing = false
+            }
+        }.await()
+    }
+
     // ---- sync now ----
 
     /** What Sync now runs on the router as last read, or why it cannot run anything. */
     private fun syncPlan(): Pair<String?, String?> {
         val n = time?.ntp ?: return null to null
-        if (n.running) return Commands.NTP_RESTART to null
-        if (!n.available) return null to "This router's busybox has no ntpd."
-        if (n.foreign) return null to "Another ntpd is already running; a second would fight it over the clock."
+        val d = n.daemon
+        // Something else sets this clock already: a second clock-setter would fight it.
+        val busy = n.othersRunning.firstOrNull()?.let { "$it is already running; a second would fight it over the clock." }
+            ?: "Another ntpd is already running; a second would fight it over the clock.".takeIf { n.foreign }
         val usable = n.servers.filter { DiagTarget.check(it) is TargetCheck.Ok }
-        if (usable.isEmpty()) {
-            return null to if (n.servers.isEmpty()) "No time servers are set." else "None of the servers is a hostname or an address."
+        return when {
+            d == null -> null to (
+                n.others.firstOrNull { it in NtpState.OTHER_DAEMONS }
+                    ?.let { "$it keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only." }
+                    ?: busy
+                    ?: "This router's busybox has no ntpd."
+            )
+            // A restart of the ntpd that runs starts no second one.
+            n.running -> Commands.ntpRestart(d) to null
+            busy != null -> null to busy
+            // ISC ntpd's own one-shot (-q) has no time limit of its own, and the file it would
+            // read is written only while NTP is on. With NTP off nothing runs: switched on,
+            // ntpd starts and sets the clock.
+            d == NtpDaemon.ISC && !n.enabled ->
+                null to "NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts."
+            usable.isEmpty() -> null to if (n.servers.isEmpty()) "No time servers are set." else "None of the servers is a hostname or an address."
+            // busybox's one-shot sets the clock and quits, within its own alarms.
+            d == NtpDaemon.BUSYBOX -> Commands.ntpOnce(usable) to null
+            // NTP is on and ISC ntpd is down: starting it is what its settings ask for.
+            else -> Commands.ntpRestart(d) to null
         }
-        return Commands.ntpOnce(usable) to null
     }
 
-    /** The exact command Sync now runs: a restart while sysntpd runs, a one-shot ntpd when nothing does. */
+    /**
+     * The exact command Sync now runs: a restart of the daemon's ntpd while it runs (and, for
+     * ISC ntpd with NTP on, to start it), busybox's one-shot ntpd when sysntpd's does not run.
+     */
     val syncCommand: String? get() = syncPlan().first
 
     val syncBlocked: String? get() = syncPlan().second
@@ -590,23 +669,25 @@ class TimeStore(
      */
     suspend fun syncNow() {
         val command = syncCommand ?: return
-        if (syncing || applying) return
+        if (syncing || applying || installing) return
         syncing = true
         syncOutcome = null
         val before = time?.agreement
-        val restart = command == Commands.NTP_RESTART
+        val daemon = time?.ntp?.daemon
+        val restart = daemon != null && command == Commands.ntpRestart(daemon)
+        val retries = if (daemon == NtpDaemon.ISC) SYNC_RETRIES_ISC else SYNC_RETRIES
         scope.launch {
             try {
                 val result = session.exec(command, timeoutMs = if (restart) 30_000 else Commands.NTP_ONCE_TIMEOUT_MS)
                 var read = RouterTimes.read(session, clocks).getOrNull()
                 var tries = 0
-                while (restart && tries < SYNC_RETRIES && read?.agreement !is ClockAgreement.Agree) {
+                while (restart && tries < retries && read?.agreement !is ClockAgreement.Agree) {
                     delay(SYNC_WAIT_MS)
                     tries++
                     read = RouterTimes.read(session, clocks).getOrNull() ?: read
                 }
                 read?.let { time = it; error = null }
-                syncOutcome = TimeCheck.sync(restart, result, before, read?.agreement)
+                syncOutcome = TimeCheck.sync(restart, result, before, read?.agreement, daemon?.service ?: NtpDaemon.BUSYBOX.service)
             } catch (e: SshException) {
                 syncOutcome = TimeOutcome(false, listOf("Failed: ${e.message}"))
             } finally {
@@ -625,6 +706,13 @@ class TimeStore(
          */
         const val SYNC_RETRIES = 5
         const val SYNC_WAIT_MS = 3_000L
+
+        /**
+         * ISC ntpd, restarted, sends a burst to each `iburst` server once its name resolves, and
+         * sets the clock in about ten seconds by its own documentation. Eight looks 3 s apart
+         * leave room for the names and a slow server.
+         */
+        const val SYNC_RETRIES_ISC = 8
 
         const val NTP_SETTLE_MS = 1_500L
 
@@ -747,7 +835,13 @@ object TimeCheck {
     }
 
     /** Sync now's verdict, from the clock read after it. */
-    fun sync(restart: Boolean, result: ExecResult, before: ClockAgreement?, after: ClockAgreement?): TimeOutcome {
+    fun sync(
+        restart: Boolean,
+        result: ExecResult,
+        before: ClockAgreement?,
+        after: ClockAgreement?,
+        service: String = NtpDaemon.BUSYBOX.service,
+    ): TimeOutcome {
         val was = (before as? ClockAgreement.Off)?.let { " It was ${offText(it.sec)}." }.orEmpty()
         return when (after) {
             is ClockAgreement.Agree -> TimeOutcome(true, listOf("The router's clock is within ${after.withinSec} s of this phone's.$was"))
@@ -757,7 +851,7 @@ object TimeCheck {
                     false,
                     listOf(
                         when {
-                            restart -> "sysntpd restarted, but $still. Its time servers may not be answering."
+                            restart -> "$service restarted, but $still. Its time servers may not be answering."
                             !result.ok -> "ntpd gave up without setting the clock, and $still." +
                                 (result.stderr + "\n" + result.stdout).lines().lastOrNull { it.isNotBlank() }?.let { " It said: ${it.trim()}" }.orEmpty()
                             else -> "ntpd finished, but $still."

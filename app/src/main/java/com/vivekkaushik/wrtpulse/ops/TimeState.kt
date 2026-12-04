@@ -71,29 +71,79 @@ data class ZoneSettings(
     }
 }
 
-/** NTP as the router has it: busybox's sysntpd, what uci says, and what procd is running. */
+/**
+ * An NTP daemon the Time screen drives. Both read `system.ntp` (`enabled`, `server`), so the
+ * card edits the same settings for either; each has its own init script, its own ntpd, and its
+ * own way of taking a change ([Commands.ntpApply]).
+ */
+enum class NtpDaemon(
+    /** Its init script, under /etc/init.d. */
+    val service: String,
+    /** The ntpd it runs. */
+    val binary: String,
+) {
+    /**
+     * busybox's ntpd applet, as stock images run it: sysntpd starts /usr/sbin/ntpd, a link to
+     * busybox, with the servers on its command line.
+     */
+    BUSYBOX("sysntpd", "/usr/sbin/ntpd"),
+
+    /**
+     * ISC ntpd, the feeds' `ntpd` package: /sbin/ntpd, with the servers its init script writes
+     * to /var/etc/ntpd.conf. Its postinst deletes busybox's /usr/sbin/ntpd link.
+     */
+    ISC("ntpd", "/sbin/ntpd"),
+    ;
+
+    val script: String get() = "/etc/init.d/$service"
+}
+
+/** NTP as the router has it: which daemon keeps time, what uci says, and what procd is running. */
 data class NtpState(
-    /** /etc/init.d/sysntpd is there, so busybox was built with ntpd. */
-    val available: Boolean = false,
+    /**
+     * The daemon the card drives: ISC ntpd whenever its package is there; busybox's while
+     * sysntpd's script is there and /usr/sbin/ntpd still links to busybox; null for neither.
+     */
+    val daemon: NtpDaemon? = null,
     /** Its init script is enabled, so procd starts it at boot. */
     val bootEnabled: Boolean = false,
     /** `system.ntp` exists. */
     val section: Boolean = false,
-    /** `system.ntp.enabled` as written; null when unset, which sysntpd takes as on. */
+    /** `system.ntp.enabled` as written; null when unset, which both daemons take as on. */
     val enabledOption: String? = null,
     /** `system.ntp.server`, in order. */
     val servers: List<String> = emptyList(),
-    /** procd has sysntpd's ntpd running. */
+    /** procd has the daemon's ntpd running. */
     val running: Boolean = false,
-    /** The peers that ntpd was started with: the uci list, and any a DHCP lease handed over. */
+    /**
+     * The servers that ntpd runs with: on sysntpd's command line, the uci list and any a DHCP
+     * lease handed over; for ISC ntpd, the ones its init script wrote to /var/etc/ntpd.conf.
+     */
     val runningPeers: List<String> = emptyList(),
     /** Some other ntpd is running beside it, or without it: a sync now would be a second one. */
     val foreign: Boolean = false,
-) {
     /**
-     * On as sysntpd's validation reads it: `enabled` is a uci bool that defaults to 1. An empty
-     * value is skipped (the default applies); a word uci does not take fails validation and no
-     * ntpd starts, which is off.
+     * Other time daemons on the router, installed or running: chronyd and htpdate, which keep
+     * settings of their own, and busybox's ntpd still running under sysntpd once ISC ntpd has
+     * taken over (until a reboot).
+     */
+    val others: List<String> = emptyList(),
+    /** The ones of [others] running now: each sets the clock too. */
+    val othersRunning: List<String> = emptyList(),
+) {
+    /** There is a daemon this card drives. */
+    val available: Boolean get() = daemon != null
+
+    /**
+     * Nothing on the router keeps its time: no daemon the card drives, no other time daemon
+     * installed, and nothing running that sets the clock. The card offers the feeds' ntpd.
+     */
+    val missing: Boolean get() = daemon == null && others.isEmpty() && !foreign
+
+    /**
+     * On as the daemons' validation reads it: `enabled` is a uci bool that defaults to 1. An
+     * empty value is skipped (the default applies); a word uci does not take fails validation
+     * and no ntpd starts, which is off.
      */
     val enabled: Boolean
         get() = section && when (val v = enabledOption?.trim()?.lowercase()) {
@@ -107,6 +157,13 @@ data class NtpState(
 
         /** What config_generate writes on first boot, and what LuCI adds back when NTP is turned on. */
         val DEFAULT_SERVERS = (0..3).map { "$it.openwrt.pool.ntp.org" }
+
+        /**
+         * Time daemons in the feeds that keep settings of their own, so the card cannot drive
+         * them, and that set the clock: chrony and chrony-nts (both /etc/init.d/chronyd), and
+         * htpdate. With one of them there, ntpd is not offered beside it.
+         */
+        val OTHER_DAEMONS = listOf("chronyd", "htpdate")
     }
 }
 

@@ -346,7 +346,7 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
  * is what the package was wanted for, offered once it lands; without it the dialog just closes.
  */
 @Composable
-private fun PackageInstallDialog(
+internal fun PackageInstallDialog(
     title: String,
     blurb: String,
     plan: suspend () -> InstallPlan,

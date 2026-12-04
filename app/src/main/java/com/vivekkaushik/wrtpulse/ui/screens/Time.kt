@@ -46,6 +46,8 @@ import com.vivekkaushik.wrtpulse.data.TimeOutcome
 import com.vivekkaushik.wrtpulse.data.TimeStore
 import com.vivekkaushik.wrtpulse.data.TimeText
 import com.vivekkaushik.wrtpulse.data.ZoneMismatch
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.NtpDaemon
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.TzZone
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -494,6 +496,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
     val editable = !store.applying && !store.syncing
     var editing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var installOpen by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -542,7 +545,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     DashedChip("Add server") { if (editable) adding = true }
                 }
-                if (n.runningPeers.any { it !in n.servers }) {
+                if (n.daemon == NtpDaemon.BUSYBOX && n.runningPeers.any { it !in n.servers }) {
                     Text(
                         "ntpd also asks ${n.runningPeers.filter { it !in n.servers }.joinToString(", ")}, handed over by DHCP (use_dhcp).",
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
@@ -551,33 +554,74 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
             }
         }
         val command = store.syncCommand
-        Box(Modifier.padding(top = 11.dp)) {
-            CodeLine(command ?: (store.syncBlocked ?: "—"))
+        // Nothing here keeps the router's time: the feeds' ntpd is offered, its install shown.
+        val offer = store.offersNtpd
+        if (offer) {
+            Text(
+                "This router's busybox has no ntpd, and nothing else here keeps its time. The feeds' ntpd (ISC) " +
+                    "reads the settings on this card; its package starts it at once and at every boot.",
+                style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 11.dp),
+            )
+        }
+        Box(Modifier.padding(top = if (offer) 7.dp else 11.dp)) {
+            when {
+                offer -> CodeLine(Commands.NTPD_INSTALL)
+                command != null -> CodeLine(command)
+                // A reason is not a command, so it gets no `$`.
+                else -> Text(store.syncBlocked ?: "—", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+            }
         }
         Row(
             Modifier.padding(top = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
+            val d = n.daemon
             val (dot, word) = when {
-                !n.available -> Wrt.DotOff to "sysntpd is not on this router"
-                n.running -> Wrt.Green to "sysntpd running"
-                n.enabled -> Wrt.Amber to "sysntpd not running"
+                d == null -> n.othersRunning.firstOrNull()?.let { Wrt.Green to "$it keeps the clock" }
+                    ?: n.others.firstOrNull()?.let { Wrt.DotOff to "$it installed, not running" }
+                    ?: if (n.foreign) Wrt.Amber to "another ntpd running" else Wrt.DotOff to "no NTP daemon on this router"
+                n.running -> Wrt.Green to "${d.service} running"
+                n.enabled -> Wrt.Amber to "${d.service} not running"
                 else -> Wrt.DotOff to "NTP off · ntpd stopped"
             }
             StatusDot(dot, 6.dp)
             Text(word, style = mono(10f, 500, if (dot == Wrt.Amber) Wrt.Amber else Wrt.TextDim), modifier = Modifier.weight(1f))
             // What runs is decided by the router as it is now, so not while a change to it waits.
-            val canSync = command != null && !changing && !store.syncing && !store.applying
+            val idle = !store.syncing && !store.applying && !store.installing
+            val canSync = command != null && !changing && idle
+            val canInstall = offer && idle
             Box(
                 Modifier
-                    .alpha(if (canSync) 1f else 0.45f)
+                    .alpha(if (canSync || canInstall) 1f else 0.45f)
                     .background(Wrt.Accent, RoundedCornerShape(9.dp))
-                    .clickable(enabled = canSync, onClick = onSync)
+                    .clickable(enabled = canSync || canInstall, onClick = { if (offer) installOpen = true else onSync() })
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
-                Text(if (store.syncing) "Syncing…" else "Sync now", style = sans(12.5f, 650, Wrt.OnAccent))
+                Text(
+                    when {
+                        offer -> if (store.installing) "Installing…" else "Install ntpd"
+                        store.syncing -> "Syncing…"
+                        else -> "Sync now"
+                    },
+                    style = sans(12.5f, 650, Wrt.OnAccent),
+                )
             }
+        }
+        // One process owns the clock: say so when another sets it beside the daemon the card drives.
+        if (n.daemon != null && n.othersRunning.isNotEmpty()) {
+            Text(
+                if (n.daemon == NtpDaemon.ISC && NtpDaemon.BUSYBOX.service in n.othersRunning) {
+                    "busybox's ntpd still runs under sysntpd: two daemons set this clock until the router reboots, " +
+                        "as ntpd's package removed busybox's link to it."
+                } else {
+                    "${n.othersRunning.joinToString(" and ")} also ${if (n.othersRunning.size == 1) "runs" else "run"}: " +
+                        "two daemons set this clock."
+                },
+                style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 7.dp),
+            )
         }
         if (changing && command != null) {
             Text(
@@ -602,6 +646,16 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
             error = "A hostname or an IP address that is not on the list yet.",
             onDismiss = { adding = false },
             onDone = { text -> if (store.addServer(text) == null) adding = false },
+        )
+    }
+    if (installOpen) {
+        PackageInstallDialog(
+            title = "Install ntpd?",
+            blurb = "ISC ntpd, from the router's package feed. It reads system.ntp — the switch and the servers on this card — " +
+                "and its package starts it now and at every boot.",
+            plan = store::planNtpdInstall,
+            install = store::installNtpd,
+            onDismiss = { installOpen = false },
         )
     }
 }

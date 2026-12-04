@@ -10,6 +10,7 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.NtpDaemon
 import com.vivekkaushik.wrtpulse.ops.NtpState
 import com.vivekkaushik.wrtpulse.ops.PosixTz
 import com.vivekkaushik.wrtpulse.ops.TimeZones
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -72,6 +74,80 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     var peers = (0..3).map { "$it.openwrt.pool.ntp.org" }
     var extraNtpds = 0
     var skewSec = 0L
+
+    /** busybox's ntpd as sysntpd runs it: /usr/sbin/ntpd, a link to busybox. [initPresent] is sysntpd's script. */
+    var busyboxLink = true
+
+    /**
+     * The feeds' ISC ntpd: /etc/init.d/ntpd and /sbin/ntpd. Its init script writes the uci
+     * servers to /var/etc/ntpd.conf ([iscConf]) on every start, a reload included; the running
+     * daemon keeps the servers it read when it started ([iscPeers]), so only a restart moves it.
+     */
+    var isc = false
+    var iscBootEnabled = false
+    var iscRunning = false
+    var iscConf = listOf<String>()
+    var iscPeers = listOf<String>()
+
+    /** ISC's ntpd was run with busybox's flags: `-p` taken as its pid file, no server, waiting minutes. */
+    var iscGotBusyboxFlags = false
+
+    /** chrony or chrony-nts: /etc/init.d/chronyd, with settings of its own in /etc/config/chrony. */
+    var chronyd = false
+    var chronydRunning = false
+
+    /** The feed has no ntpd for this router: the package manager says so and installs nothing. */
+    var feedLacksNtpd = false
+
+    /** A router whose busybox was built without ntpd: no sysntpd script, no /usr/sbin/ntpd, nothing running. */
+    fun noNtpd() {
+        initPresent = false
+        busyboxLink = false
+        bootEnabled = false
+        running = false
+    }
+
+    /**
+     * What installing the feeds' ntpd does: its postinst deletes busybox's /usr/sbin/ntpd link,
+     * then the default postinst enables /etc/init.d/ntpd and starts it. On a stock image
+     * sysntpd's script stays, and busybox's ntpd keeps running until something stops it.
+     */
+    fun installIsc() {
+        isc = true
+        busyboxLink = false
+        iscBootEnabled = true
+        iscStart()
+    }
+
+    /** The servers ISC's init script starts ntpd with; null when it opens no instance (NTP off, no server). */
+    private fun iscWanted(): List<String>? {
+        val ntp = uci.sections.firstOrNull { it.id == "ntp" } ?: return null
+        if (ntp.options["enabled"] == "0") return null
+        return ntp.lists["server"].orEmpty().takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * ISC's `start`, and its `reload`, which is the same: the conf is rewritten, and procd starts
+     * ntpd if it is not running — but a running one keeps its servers, as its command line,
+     * which is all procd compares, never changes. An instance-less start stops it.
+     */
+    private fun iscStart() {
+        val wanted = iscWanted()
+        if (wanted == null) {
+            iscRunning = false
+            return
+        }
+        iscConf = wanted
+        if (!iscRunning) {
+            iscRunning = true
+            iscPeers = wanted
+        }
+    }
+
+    private fun iscRestart() {
+        iscRunning = false
+        iscStart()
+    }
 
     /** `system reload` writes /tmp/TZ; false is a router where it does not take. */
     var reloadTakes = true
@@ -158,15 +234,34 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
         append("$s ntp\n").append(uci.show().lines().filter { it.startsWith("system.ntp") }.joinToString("\n")).append('\n')
         append("$s tz\n${tmpTz.orEmpty()}\n")
         append("$s localtime\n${localtime.orEmpty()}\n")
+        // Each init script there, and "<name> enabled" for one in boot.
         append("$s ntpinit\n")
-        if (initPresent) append("present\n").append(if (bootEnabled) "enabled\n" else "")
+        if (initPresent) append("sysntpd\n").append(if (bootEnabled) "sysntpd enabled\n" else "")
+        if (isc) append("ntpd\n").append(if (iscBootEnabled) "ntpd enabled\n" else "")
+        if (chronyd) append("chronyd\n")
+        // busybox installs its applet links relative; ISC's postrm puts this one back the same way.
+        append("$s ntplink\n").append(if (busyboxLink) "../../bin/busybox\n" else "")
+        append("$s ntpbin\n").append(if (isc) "/sbin/ntpd\n" else "")
         append("$s ntpd\n")
         if (running) {
             append("{\"sysntpd\":{\"instances\":{\"instance1\":{\"running\":true,\"pid\":2048,\"command\":[\"/usr/sbin/ntpd\",\"-n\",\"-N\"")
             peers.forEach { append(",\"-p\",\"$it\"") }
             append("]}}}}\n")
         } else append("{}\n")
-        append("$s ntppids\n").append(((if (running) listOf(2051) else emptyList()) + (1..extraNtpds).map { 3000 + it }).joinToString(" ")).append('\n')
+        // ISC's init script opens two instances: ntpd itself, and a hotplug helper that sets no clock.
+        append("$s iscntpd\n")
+        if (iscRunning) {
+            append(
+                "{\"ntpd\":{\"instances\":{" +
+                    "\"instance1\":{\"running\":true,\"pid\":2061,\"command\":[\"/sbin/ntpd\",\"-g\",\"-u\",\"ntp:ntp\",\"-p\",\"/var/run/ntpd.pid\",\"-n\",\"-c\",\"/var/etc/ntpd.conf\"]}," +
+                    "\"instance2\":{\"running\":true,\"pid\":2062,\"command\":[\"/usr/sbin/ntpd.hotplug-helper\"]}}}}\n"
+            )
+        } else append("{}\n")
+        // The file outlives the daemon: a stopped ntpd leaves the servers it last had.
+        append("$s ntpconf\n").append(iscConf.joinToString("") { "server $it iburst\n" })
+        val pids = (if (running) listOf(2051) else emptyList()) + (if (iscRunning) listOf(2061) else emptyList()) + (1..extraNtpds).map { 3000 + it }
+        append("$s ntppids\n").append(pids.joinToString(" ")).append('\n')
+        append("$s timed\n").append(if (chronydRunning) "chronyd\n" else "")
         // What FIREWALL_TIMES' grep keeps of `uci show firewall`.
         append("$s firewall\n")
         val keep = Regex("""^firewall\.[^.=]+=(rule|redirect|nat)$|^firewall\.[^.=]+\.(name|src_mac|start_date|stop_date|start_time|stop_time|weekdays|monthdays)=""")
@@ -196,19 +291,54 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
             command.startsWith("TZ='") ->
                 ExecResult((dryRunLine ?: dateLine(command.substringAfter("TZ='").substringBefore("' date"))) + "\n", "", 0)
             command.startsWith("uci batch") -> batch(command).also { if (batchDrops) throw SshException.Disconnected() }
-            command == Commands.NTP_RESTART -> {
-                val ntp = uci.sections.firstOrNull { it.id == "ntp" }
-                running = ntp != null && ntp.options["enabled"] != "0" && ntp.lists["server"].orEmpty().isNotEmpty()
-                if (serversAnswer) skewSec = 0
+            command == Commands.ntpRestart(NtpDaemon.BUSYBOX) -> {
+                // sysntpd runs /usr/sbin/ntpd: with the link gone, procd has nothing to start.
+                running = initPresent && busyboxLink && iscWanted() != null
+                if (serversAnswer && running) skewSec = 0
                 ExecResult("", "", 0)
             }
-            command.startsWith("ntpd -n -q") -> if (serversAnswer) {
-                skewSec = 0
+            command == "/etc/init.d/ntpd restart" -> {
+                if (!isc) return ExecResult("", "sh: /etc/init.d/ntpd: not found", 127)
+                iscRestart()
+                if (serversAnswer && iscRunning) skewSec = 0
                 ExecResult("", "", 0)
-            } else ExecResult("", "ntpd: timed out waiting for 0.openwrt.pool.ntp.org", 142)
+            }
+            // A bare `ntpd` is whichever the shell finds first: /usr/sbin (busybox's link), then /sbin (ISC's).
+            command.startsWith("ntpd -n -q") -> when {
+                busyboxLink -> oneShot()
+                isc -> {
+                    iscGotBusyboxFlags = true
+                    throw SshException.Timeout(command)
+                }
+                else -> ExecResult("", "sh: ntpd: not found", 127)
+            }
+            command.startsWith("/usr/sbin/ntpd -n -q") ->
+                if (busyboxLink) oneShot() else ExecResult("", "sh: /usr/sbin/ntpd: not found", 127)
+            command == Commands.NTPD_PLAN -> ExecResult(
+                listOf(
+                    "pm" to "apk",
+                    "plan" to "(1/3) Installing ntp-utils (4.2.8_p18-r3)\n(2/3) Installing ntpd (4.2.8_p18-r3)\n(3/3) Installing libopenssl3 (3.5.4-r1)",
+                    "sizes" to "ntp-utils|820 KiB\nntpd|580 KiB\nlibopenssl3|4.9 MiB",
+                    "df" to "/dev/ubi0_3 111016 3948 102228 4% /overlay",
+                ).joinToString("") { (name, body) -> "${Commands.SECTION} $name\n$body\n" },
+                "", 0,
+            )
+            command == Commands.NTPD_INSTALL ->
+                if (feedLacksNtpd) {
+                    ExecResult("", "ERROR: unable to select packages:\n  ntpd (no such package):\n    required by: world[ntpd]", 1)
+                } else {
+                    installIsc()
+                    ExecResult("installed\n", "", 0)
+                }
             else -> error("unexpected command: $command")
         }
     }
+
+    /** busybox's one-shot: it reaches its servers and steps the clock, or gives up as busybox's does. */
+    private fun oneShot(): ExecResult = if (serversAnswer) {
+        skewSec = 0
+        ExecResult("", "", 0)
+    } else ExecResult("", "ntpd: timed out waiting for 0.openwrt.pool.ntp.org", 142)
 
     /** Every batch the router ran, its `firewall` lines included. */
     val batches = mutableListOf<List<String>>()
@@ -256,13 +386,16 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
                     fwLoadedAt = phone.wall / 1000 + skewSec
                     loadFirewall()
                 }
-                m.value == "/etc/init.d/sysntpd enable" -> bootEnabled = true
-                m.value == "/etc/init.d/sysntpd reload" -> {
+                m.value == "/etc/init.d/sysntpd enable" -> if (initPresent) bootEnabled = true
+                m.value == "/etc/init.d/sysntpd reload" -> if (initPresent) {
                     val ntp = uci.sections.firstOrNull { it.id == "ntp" }
                     val servers = ntp?.lists?.get("server").orEmpty()
-                    running = ntp != null && ntp.options["enabled"] != "0" && servers.isNotEmpty()
+                    running = busyboxLink && ntp != null && ntp.options["enabled"] != "0" && servers.isNotEmpty()
                     peers = servers
                 }
+                m.value == "/etc/init.d/ntpd enable" -> if (isc) iscBootEnabled = true
+                m.value == "/etc/init.d/ntpd reload" -> if (isc) iscStart()
+                m.value == "/etc/init.d/ntpd restart" -> if (isc) iscRestart()
             }
         }
         stagedFirewall = pending
@@ -278,7 +411,7 @@ private class TimeRouter(override val target: SshTarget, private val phone: Test
     private companion object {
         /** What the fake acts on in a script's tail, in order; anything else (`uci commit system`) is a no-op here. */
         val STEPS = Regex(
-            """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd) (?:reload|enable)"""
+            """if .+?; then|\belse\b|\bfi\b|uci (?:commit|revert) firewall|/etc/init\.d/(?:system|firewall|sysntpd|ntpd) (?:reload|restart|enable)"""
         )
     }
 
@@ -391,7 +524,7 @@ class TimeStoreTest {
         assertEquals(
             READ + Commands.zoneDryRun("IST-5:30") + Commands.timeApply(
                 listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"),
-                zone = TimeZones.zone("Asia/Kolkata"), ntp = false, enableAtBoot = false,
+                zone = TimeZones.zone("Asia/Kolkata"), ntp = null, enableAtBoot = false,
             ) + READ,
             router.execs,
         )
@@ -464,7 +597,7 @@ class TimeStoreTest {
     fun `a sync the screen leaves mid-way still reads the clock back`() = runTest {
         router.skewSec = -41
         val s = loaded()
-        router.hold = { it == Commands.NTP_RESTART }
+        router.hold = { it == Commands.ntpRestart(NtpDaemon.BUSYBOX) }
         val screen = launch { s.syncNow() }
         runCurrent()
         assertTrue(s.syncing)
@@ -1002,7 +1135,7 @@ class TimeStoreTest {
         router.running = false
         router.skewSec = 300
         val s = loaded()
-        router.hold = { it.startsWith("ntpd -n -q") }
+        router.hold = { it.startsWith("/usr/sbin/ntpd -n -q") }
         val sync = launch { s.syncNow() }
         runCurrent()
         assertTrue(s.syncing)
@@ -1222,9 +1355,9 @@ class TimeStoreTest {
         router.skewSec = -41
         val s = loaded()
         assertEquals(ClockAgreement.Off(-41), s.time!!.agreement)
-        assertEquals(Commands.NTP_RESTART, s.syncCommand)
+        assertEquals("/etc/init.d/sysntpd restart", s.syncCommand)
         s.syncNow()
-        assertEquals(READ + Commands.NTP_RESTART + READ, router.execs)
+        assertEquals(READ + Commands.ntpRestart(NtpDaemon.BUSYBOX) + READ, router.execs)
         assertEquals(
             TimeOutcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
             s.syncOutcome,
@@ -1291,6 +1424,224 @@ class TimeStoreTest {
         router.initPresent = true
         router.uci.run(listOf("delete system.ntp.server"))
         assertEquals("No time servers are set.", loaded().syncBlocked)
+    }
+
+    // ---- which NTP daemon: busybox's, ISC's, or none ----
+
+    private val pool = (0..3).map { "$it.openwrt.pool.ntp.org" }
+
+    /**
+     * busybox built without ntpd, and nothing else keeping time: the card offers the feeds' ntpd
+     * through the install-consent plan, then reads the router back and drives what landed.
+     */
+    @Test
+    fun `a router whose busybox has no ntpd is offered ntpd, and the re-read finds it keeping time`() = runTest {
+        router.noNtpd()
+        router.skewSec = -41
+        val s = loaded()
+        assertTrue(s.offersNtpd)
+        assertNull(s.syncCommand)
+        assertEquals("This router's busybox has no ntpd.", s.syncBlocked)
+        val plan = s.planNtpdInstall()
+        assertNull(plan.problem)
+        assertEquals(listOf("ntp-utils", "ntpd", "libopenssl3"), plan.packages.map { it.first })
+        assertEquals("Installed — ntpd is running.", s.installNtpd())
+        assertEquals(READ + Commands.NTPD_PLAN + Commands.NTPD_INSTALL + READ, router.execs)
+        // The re-read: ISC ntpd keeps time now, from the system.ntp the card edits.
+        assertFalse(s.offersNtpd)
+        assertTrue(s.time!!.ntp.running)
+        assertEquals(pool, s.time!!.ntp.runningPeers)
+        assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
+        s.syncNow()
+        assertTrue(s.syncOutcome!!.ok)
+    }
+
+    /**
+     * ISC ntpd on a stock image, after a reboot: sysntpd's script is still there, busybox's
+     * /usr/sbin/ntpd link is not. Every command names /etc/init.d/ntpd, and busybox's flags
+     * never reach ISC's ntpd, which would take `-p` for its pid file and wait minutes.
+     */
+    @Test
+    fun `ISC ntpd on a stock image is driven by its own script, never with busybox's flags`() = runTest {
+        router.running = false
+        router.installIsc()
+        router.skewSec = -41
+        val s = loaded()
+        assertFalse(s.offersNtpd)
+        assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
+        s.syncNow()
+        assertTrue(s.syncOutcome!!.ok)
+        s.setNtpOn(false)
+        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
+        assertTrue(s.apply())
+        assertFalse(router.iscRunning)
+        // NTP off: nothing runs, and Sync now starts nothing behind the switch.
+        assertNull(s.syncCommand)
+        assertEquals("NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts.", s.syncBlocked)
+        s.syncNow()
+        assertFalse(router.iscGotBusyboxFlags)
+        assertTrue(router.execs.none { "-n -q" in it })
+    }
+
+    /**
+     * The read can be 30 s old, and ntpd can land meanwhile from the Packages screen: then the
+     * busybox link is gone and a bare `ntpd` is ISC's. The one-shot names the link itself, so
+     * it fails there instead of running ISC's ntpd.
+     */
+    @Test
+    fun `a one-shot chosen before ntpd was installed cannot reach ISC's ntpd`() = runTest {
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        router.running = false
+        router.skewSec = 300
+        val s = loaded()
+        assertNotNull(s.syncCommand)
+        router.installIsc()
+        s.syncNow()
+        assertFalse(router.iscGotBusyboxFlags)
+        assertFalse(s.syncOutcome!!.ok)
+    }
+
+    /**
+     * ISC's init script writes its servers to /var/etc/ntpd.conf, and procd compares only the
+     * command line, which never changes: a reload rewrites the file and leaves the running ntpd
+     * on its old servers. So an NTP change restarts it.
+     */
+    @Test
+    fun `with ISC ntpd a server change restarts it, since a reload leaves it on its old servers`() = runTest {
+        router.noNtpd()
+        router.installIsc()
+        val s = loaded()
+        assertNull(s.addServer("time.cloudflare.com"))
+        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
+        assertTrue(s.apply())
+        assertEquals(pool + "time.cloudflare.com", router.iscPeers)
+        assertEquals(listOf("NTP is on — ntpd running with 5 servers."), s.outcome!!.lines)
+    }
+
+    /** chrony keeps its own settings: nothing is offered beside it, and no ntpd is started beside it. */
+    @Test
+    fun `with chrony keeping time nothing is offered, and no one-shot runs beside it`() = runTest {
+        router.noNtpd()
+        router.chronyd = true
+        router.chronydRunning = true
+        val s = loaded()
+        assertFalse(s.offersNtpd)
+        assertNull(s.syncCommand)
+        assertEquals("chronyd keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only.", s.syncBlocked)
+        // A stock router with chrony added: sysntpd is off, chronyd runs.
+        router.initPresent = true
+        router.busyboxLink = true
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        val stock = loaded()
+        assertFalse(stock.offersNtpd)
+        assertNull(stock.syncCommand)
+        assertEquals("chronyd is already running; a second would fight it over the clock.", stock.syncBlocked)
+    }
+
+    /**
+     * ntpd installed on a stock image, before a reboot: its package took busybox's link away,
+     * but sysntpd's ntpd runs on until something stops it. The card drives ISC's, says the
+     * other sets the clock too, and starts nothing a third time.
+     */
+    @Test
+    fun `busybox's ntpd left running beside ISC ntpd is named, and nothing runs beside them`() = runTest {
+        router.installIsc()
+        val s = loaded()
+        val n = s.time!!.ntp
+        assertEquals(NtpDaemon.ISC, n.daemon)
+        assertEquals(listOf("sysntpd"), n.othersRunning)
+        assertTrue(n.foreign)
+        assertFalse(s.offersNtpd)
+        // A restart of ISC's ntpd starts no second one.
+        assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
+        // Down, it is not started beside busybox's.
+        router.iscRunning = false
+        val down = loaded()
+        assertNull(down.syncCommand)
+        assertEquals("sysntpd is already running; a second would fight it over the clock.", down.syncBlocked)
+        // An NTP change goes to ISC's script alone.
+        assertNull(down.addServer("time.cloudflare.com"))
+        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", down.commitLine())
+    }
+
+    /** NTP on and ISC ntpd down (it died, or was stopped by hand): Sync now starts it, which is what its settings ask for. */
+    @Test
+    fun `with NTP on and ISC ntpd down, sync now starts it`() = runTest {
+        router.noNtpd()
+        router.installIsc()
+        router.iscRunning = false
+        router.skewSec = 300
+        val s = loaded()
+        assertFalse(s.time!!.ntp.running)
+        assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
+        s.syncNow()
+        assertTrue(router.iscRunning)
+        assertEquals("The router's clock is within 1 s of this phone's. It was 5 min ahead of this phone's.", s.syncOutcome!!.lines.single())
+    }
+
+    /** ISC ntpd sets the clock in about ten seconds once its names resolve: the re-read waits longer for it. */
+    @Test
+    fun `an ISC restart whose servers never answer is reported once ntpd has had its time`() = runTest {
+        router.noNtpd()
+        router.installIsc()
+        router.skewSec = -41
+        router.serversAnswer = false
+        val s = loaded()
+        s.syncNow()
+        assertEquals(2 + TimeStore.SYNC_RETRIES_ISC, router.execs.count { it == Commands.TIME_STATE })
+        assertEquals(
+            TimeOutcome(false, listOf("ntpd restarted, but the router's clock is still 41 s behind this phone's. Its time servers may not be answering.")),
+            s.syncOutcome,
+        )
+    }
+
+    /** A feed without ntpd: the install fails as the package manager says, and the offer stays. */
+    @Test
+    fun `an install the feed cannot satisfy says why, and the offer stays`() = runTest {
+        router.noNtpd()
+        router.feedLacksNtpd = true
+        val s = loaded()
+        assertEquals(
+            "Failed: ERROR: unable to select packages: · ntpd (no such package): · required by: world[ntpd]",
+            s.installNtpd(),
+        )
+        assertTrue(s.offersNtpd)
+        assertFalse(s.installing)
+    }
+
+    /** The install, an apply and Sync now never overlap: ntpd's package starts it as it lands. */
+    @Test
+    fun `nothing is applied while ntpd installs, and the screen stops reading`() = runTest {
+        router.noNtpd()
+        val s = loaded()
+        router.hold = { it == Commands.NTPD_INSTALL }
+        val install = async { s.installNtpd() }
+        runCurrent()
+        assertTrue(s.installing)
+        assertTrue(s.refreshPaused)
+        s.setNtpOn(false)
+        assertFalse(s.apply())
+        assertTrue(router.batches.isEmpty())
+        assertEquals("Failed: wait for the change under way to finish.", s.installNtpd())
+        router.release.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Installed — ntpd is running.", install.await())
+        assertFalse(s.installing || s.refreshPaused)
+    }
+
+    /** Installed with NTP off: nothing starts, and the verdict says when it will. */
+    @Test
+    fun `ntpd installed with NTP off waits for the switch`() = runTest {
+        router.noNtpd()
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        val s = loaded()
+        assertEquals("Installed — NTP is off, so ntpd starts once it is switched on.", s.installNtpd())
+        assertFalse(router.iscRunning)
+        // Switched on: ntpd is already in boot, so the restart alone starts it.
+        s.setNtpOn(true)
+        assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
+        assertTrue(s.apply())
+        assertTrue(router.iscRunning)
     }
 
     // ---- the clocks ----
