@@ -97,15 +97,16 @@ class DiagnosticsStore(
 
     /**
      * The hops the current or last traceroute run has printed, for its status line; null for the
-     * other tools. Null too while a tracepath run has printed none: it holds its lines back while
-     * it has no terminal, so none printed yet is not none probed.
+     * other tools. Null too for a tracepath run that has printed none and didn't finish: it holds
+     * its lines back while it has no terminal, and a Stop loses them, so none printed is not none
+     * probed.
      */
     val hops: Int?
         get() {
             val prog = runProgram ?: return null
             if (prog.tool != DiagTool.TRACEROUTE && prog.tool != DiagTool.TRACEROUTE6) return null
             val n = Parsers.traceHops(output)
-            return if (n == 0 && prog == DiagProgram.TRACEPATH && running) null else n
+            return if (n == 0 && prog == DiagProgram.TRACEPATH && phase != DiagPhase.DONE) null else n
         }
     var phase by mutableStateOf(DiagPhase.IDLE)
         private set

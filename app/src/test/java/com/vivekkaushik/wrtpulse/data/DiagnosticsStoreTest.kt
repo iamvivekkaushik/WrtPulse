@@ -865,7 +865,8 @@ class DiagnosticsStoreTest {
         assertEquals(DiagPhase.STOPPED, s.phase)
         assertEquals(StopCheck.GONE, s.stopCheck)
         assertEquals(listOf(" 1?: [LOCALHOST]                      pmtu 1500"), s.output.toList())
-        assertEquals(0, s.hops)
+        // It probed, but the hops went with it: no count, rather than 0.
+        assertNull(s.hops)
     }
 
     @Test
