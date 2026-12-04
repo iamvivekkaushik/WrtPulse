@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -455,7 +458,19 @@ private fun AddPeerRow() {
     var noting by remember { mutableStateOf(false) }
     // Goes up with every tap, so each one's note lasts its full time from then.
     var taps by remember { mutableIntStateOf(0) }
-    if (noting) LaunchedEffect(taps) { delay(ADD_PEER_NOTE_MS); noting = false }
+    val noteInView = remember { BringIntoViewRequester() }
+    if (noting) LaunchedEffect(taps) {
+        // Under a row near the bottom edge the note would land out of sight, and the tap would
+        // seem to do nothing, so once it is laid out (a frame on) the page scrolls to it. In a
+        // coroutine of its own, so a scroll request that gets cancelled can't stop the timer and
+        // leave the note up for good.
+        launch {
+            withFrameNanos { }
+            noteInView.bringIntoView()
+        }
+        delay(ADD_PEER_NOTE_MS)
+        noting = false
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -478,6 +493,7 @@ private fun AddPeerRow() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp)
+                    .bringIntoViewRequester(noteInView)
                     // Read out as it appears: otherwise the tap seems to do nothing.
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
