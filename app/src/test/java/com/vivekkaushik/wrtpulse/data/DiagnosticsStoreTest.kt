@@ -1092,6 +1092,49 @@ class DiagnosticsStoreTest {
         assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
     }
 
+    /** Neither reason hides the other: what the install said, and that the check after it couldn't be made. */
+    @Test
+    fun `an install that fails, then a read of the router that fails too, says both`() = runTest {
+        val s = store()
+        var readable = true
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE ->
+                    if (readable) ExecResult(probeOutput("ping traceroute nslookup traceroute6", iputils = false), "", 0)
+                    else throw SshException.Timeout("reading the router")
+                Commands.installPackage("iputils-ping") -> {
+                    readable = false
+                    ExecResult(
+                        "",
+                        "ERROR: unable to select packages:\n  kmod-crypto-md5 (no such package):\n" +
+                            "    required by: iputils-ping-20250605-r1[kmod-crypto-md5]\n",
+                        1,
+                    )
+                }
+                else -> null
+            }
+        }
+        s.load()
+        assertEquals(
+            "Failed: ERROR: unable to select packages: kmod-crypto-md5 (no such package); " +
+                "re-reading the router failed too: Timed out: reading the router",
+            s.install(DiagOffer.PING6),
+        )
+        // The same for an install that didn't answer at all.
+        router.answer = { cmd ->
+            when (cmd) {
+                Commands.DIAG_PROBE -> throw SshException.Timeout("reading the router")
+                Commands.installPackage("iputils-ping") -> throw SshException.Timeout("installing")
+                else -> null
+            }
+        }
+        assertEquals(
+            "Failed: Timed out: installing; re-reading the router failed too: Timed out: reading the router",
+            s.install(DiagOffer.PING6),
+        )
+        assertEquals(listOf(DiagOffer.PING6), s.offers)
+    }
+
     @Test
     fun `interfaces are listed once per device, uplinks first, down ones left out`() {
         val sources = DiagnosticsStore.sourcesOf(Parsers.wanLinks(WAN_DUMP))

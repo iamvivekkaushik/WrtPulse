@@ -250,8 +250,12 @@ class DiagnosticsStore(
             lost = e.message ?: "no answer"
             null
         }
-        val after = probe()
-            ?: return "Failed: " + (lost ?: "the install ran, but re-reading the router failed: $loadError")
+        // A read that fails says nothing either way; the install's own complaint still stands.
+        val after = probe() ?: return "Failed: " + when {
+            result == null -> "$lost; re-reading the router failed too: $loadError"
+            result.ok -> "the install ran, but re-reading the router failed: $loadError"
+            else -> "${said(result) ?: "exit ${result.exitCode}"}; re-reading the router failed too: $loadError"
+        }
         val now = DiagProgram.of(offer.tool, after)
         if (now == null) {
             val why = when {
