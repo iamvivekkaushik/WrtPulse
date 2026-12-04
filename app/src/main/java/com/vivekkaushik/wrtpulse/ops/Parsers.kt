@@ -3381,9 +3381,10 @@ object Parsers {
             .map { (section, _) ->
                 WgUciInterface(
                     section, words(opt(section, "addresses")), opt(section, "listen_port")?.toIntOrNull(),
-                    // netifd skips an interface section only for '1', and reads `auto` as off only
-                    // for '0' or 'false'; a peer's `disabled` below is a bool to wireguard.sh.
-                    disabled = opt(section, "disabled") == "1",
+                    // netifd skips an interface section only for WG_DISABLED's values, and reads
+                    // `auto` as off only for '0' or 'false'; a peer's `disabled` below is a bool to
+                    // wireguard.sh.
+                    disabled = opt(section, "disabled") in WG_DISABLED,
                     autostart = opt(section, "auto") !in WG_AUTO_OFF,
                 )
             }
@@ -3405,6 +3406,14 @@ object Parsers {
         }
         return WgUci(interfaces, peers)
     }
+
+    /**
+     * The values netifd skips an interface section for. It compares the text, not a bool, so
+     * `yes` or `on` don't count. netifd took only '1' until July 2026, and OpenWrt 25.12 and older
+     * still run a 'true' interface; the page reads 'true' as disabled anyway, since a newer netifd
+     * drops it at the reload a Restart starts with, and would leave it down.
+     */
+    private val WG_DISABLED = setOf("1", "true")
 
     /** The values netifd takes for an interface's `auto` being off. */
     private val WG_AUTO_OFF = setOf("0", "false")

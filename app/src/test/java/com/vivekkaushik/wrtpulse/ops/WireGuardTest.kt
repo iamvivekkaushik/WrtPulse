@@ -365,7 +365,7 @@ class WireGuardTest {
     }
 
     @Test
-    fun `an interface off on purpose, disabled only for '1' as netifd reads it, or auto '0' and left to be started`() {
+    fun `an interface off on purpose, disabled for '1' or 'true' as netifd reads it, or auto '0' and left to be started`() {
         val uci = Parsers.wgUci(
             Parsers.uciShow(
                 """
@@ -379,18 +379,25 @@ class WireGuardTest {
                 network.wg3.proto='wireguard'
                 network.wg3.disabled='yes'
                 network.wg3.auto='off'
+                network.wg4=interface
+                network.wg4.proto='wireguard'
+                network.wg4.disabled='true'
                 """.trimIndent()
             )
         )
-        assertEquals(listOf(true to true, false to false, false to true), uci.interfaces.map { it.disabled to it.autostart })
+        // wg4: netifd skips 'true' since July 2026, and the page reads it as disabled on any netifd.
+        assertEquals(
+            listOf(true to true, false to false, false to true, true to true),
+            uci.interfaces.map { it.disabled to it.autostart },
+        )
         val merged = WireGuard.merge(uci, WgDump(emptyList(), emptyList()))
-        assertEquals(listOf(true, false, false), merged.map { it.disabled })
-        assertEquals(listOf(true, false, true), merged.map { it.autostart })
-        // Down on purpose, wg1 and wg2 leave the hub calm; wg3, which netifd would run, doesn't.
+        assertEquals(listOf(true, false, false, true), merged.map { it.disabled })
+        assertEquals(listOf(true, false, true, true), merged.map { it.autostart })
+        // Down on purpose, wg1, wg2 and wg4 leave the hub calm; wg3, which netifd would run, doesn't.
         val state = WgState(WG_NOW, "/usr/bin/wg", null, null, merged)
-        assertFalse(WireGuard.hubWarns(state.copy(interfaces = merged.take(2))))
+        assertFalse(WireGuard.hubWarns(state.copy(interfaces = merged.filter { it.name != "wg3" })))
         assertTrue(WireGuard.hubWarns(state))
-        assertEquals("0 of 3 up · no peers", WireGuard.hubSummary(state))
+        assertEquals("0 of 4 up · no peers", WireGuard.hubSummary(state))
     }
 
     @Test
