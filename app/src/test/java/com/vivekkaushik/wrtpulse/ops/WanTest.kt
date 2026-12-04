@@ -236,6 +236,27 @@ class PingParseTest {
         assertNull(result.error)
     }
 
+    /**
+     * iputils' ping, the router's `ping` once iputils-ping is in (System › Diagnostics offers
+     * it): loss printed with %g, so one lost of three is 33.3333%, and an mdev after the max.
+     */
+    @Test
+    fun `iputils' summary is read too, a fractional loss and the mdev included`() {
+        val text = """
+            PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data.
+
+            --- 1.1.1.1 ping statistics ---
+            3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
+            rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
+        """.trimIndent()
+        val result = Parsers.pingResult(text, "1.1.1.1", "1.1.1.1")
+        // Cut to a whole number, as busybox's own figure is.
+        assertEquals(33, result.lossPct)
+        assertEquals(12.09, result.rttMs!!, 0.001)
+        assertTrue(result.ok)
+        assertNull(result.error)
+    }
+
     /** Total loss is a reachable stack with nothing answering — not a parse failure. */
     @Test
     fun `total loss is reported as loss`() {
@@ -263,6 +284,17 @@ class PingParseTest {
             "no route",
             Parsers.pingResult("ping: sendto: Network unreachable", "gateway", "10.0.0.1").error,
         )
+    }
+
+    /**
+     * iputils' ping, where it is the router's `ping`, says a failed lookup in musl's words:
+     * no such name, no answer from the resolver, an answer refusing, or no address in it.
+     */
+    @Test
+    fun `iputils' lookup failures are named as such too`() {
+        listOf("Name does not resolve", "Try again", "Non-recoverable error", "Name has no usable address").forEach {
+            assertEquals(it, "cannot resolve", Parsers.pingResult("ping: openwrt.org: $it", "dns name", "openwrt.org").error)
+        }
     }
 
     @Test

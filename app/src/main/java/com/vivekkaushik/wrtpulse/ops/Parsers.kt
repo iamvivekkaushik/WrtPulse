@@ -1439,7 +1439,9 @@ object Parsers {
     fun installPlan(sections: Map<String, String>, pkg: String = "nlbwmon"): InstallPlan {
         val pm = sections["pm"].orEmpty().trim().ifEmpty { "opkg" }
         val plan = sections["plan"].orEmpty()
+        val kernel = kernelModuleProblem(plan, pkg, pm)
         val problem = when {
+            kernel != null -> kernel
             plan.contains("Unknown package", ignoreCase = true) ||
                 plan.contains("unable to select packages", ignoreCase = true) ||
                 (pm == "apk" && plan.contains("ERROR")) ->
@@ -1467,6 +1469,44 @@ object Parsers {
             problem = problem,
         )
     }
+
+    /**
+     * Why a plan failed, when the reason is a kernel module: null for any other failure, and for
+     * a plan that resolved. A module is built for one kernel, and a source-built or vendor image
+     * runs one the kmods feed it points at has no build for. Both managers word that as a missing
+     * dependency, which would otherwise read as the feed lacking [pkg] or the router being offline.
+     *
+     * apk-tools 3 lists what it couldn't select after "unable to select packages:": a module no
+     * repository has as `kmod-x (no such package):`, and one built for another kernel through the
+     * `kernel=<version>~<vermagic>-r<n>` dependency it breaks. opkg prints "Installing" before it
+     * looks at dependencies, then one collected error per dependency it can't satisfy: the module
+     * by name, or, for a module it did find, only the `kernel (= …)` that module wants.
+     *
+     * A module only counts if it isn't [pkg] itself: that one missing is the feed's problem.
+     */
+    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): String? {
+        val failed = plan.substringAfter("unable to select packages:", "")
+            .ifEmpty { plan.substringAfter("Cannot satisfy the following dependencies", "") }
+        val missing = PLAN_MISSING_KMOD.findAll(failed).map { it.groupValues[1] }.firstOrNull { it != pkg }
+        if (missing == null && !PLAN_KERNEL_DEP.containsMatchIn(failed)) return null
+        val module = missing
+            ?: PLAN_KMOD.findAll(failed).map { it.value.replace(PLAN_KMOD_VERSION, "") }.firstOrNull { it != pkg }
+        return if (module != null) {
+            "$pkg needs the kernel module $module, which the $pm feed has no build of for this router's kernel."
+        } else {
+            "$pkg needs a kernel module the $pm feed has no build of for this router's kernel."
+        }
+    }
+
+    /** apk's `  kmod-x (no such package):`, or opkg's ` * \tkmod-x`: a module the feed hasn't got. */
+    private val PLAN_MISSING_KMOD = Regex("""(?m)^\s*(?:\*\s+)?(kmod-[A-Za-z0-9._+-]+)(?: \(no such package\):)?\s*$""")
+
+    /** apk's `[kernel=6.12.112~…-r1]`, or opkg's `kernel (= 6.6.144~…-r1)`: a module built for another kernel. */
+    private val PLAN_KERNEL_DEP = Regex("""(?<![\w-])kernel(?:=| \()""")
+
+    /** A module named anywhere in the failure, apk's `-<version>-r<n>` after it where it prints one. */
+    private val PLAN_KMOD = Regex("""kmod-[A-Za-z0-9._+-]+""")
+    private val PLAN_KMOD_VERSION = Regex("""-\d[^-]*-r\d+$""")
 
     // apk says "(1/2) Purging nlbwmon (1.2-r3)"; opkg says "Removing package nlbwmon from root...".
     private val PLAN_REMOVE = Regex("(?:Purging|Removing|Deleting)\\s+(?:package\\s+)?([A-Za-z0-9._+-]+)")
@@ -2372,19 +2412,26 @@ object Parsers {
     }
 
     /**
-     * busybox `ping -c N` output → loss and average RTT.
+     * `ping -c N` output → loss and average RTT. busybox's, or iputils' once iputils-ping is
+     * installed: it goes to /usr/bin, ahead of busybox's /bin, and is then the router's `ping`.
      *
-     * Sample:
+     * Samples:
      *   3 packets transmitted, 3 packets received, 0% packet loss
      *   round-trip min/avg/max = 12.1/14.7/18.2 ms
+     *
+     *   3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
+     *   rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
      */
     fun pingResult(text: String, label: String, target: String): PingResult {
         if (text.isBlank()) return PingResult(label, target, 100, null, "no output")
-        val loss = Regex("(\\d+)% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
-        val avg = Regex("min/avg/max = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
+        // iputils prints loss with %g (33.3333%); cut to a whole number, as busybox's own is.
+        val loss = Regex("(\\d+)(?:\\.\\d+)?% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
+        // busybox: `round-trip min/avg/max = …`; iputils: `rtt min/avg/max/mdev = …`.
+        val avg = Regex("min/avg/max(?:/mdev)? = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
         val error = when {
             text.contains("bad address", true) || text.contains("unknown host", true) ->
                 "cannot resolve"
+            PING_LOOKUP_FAILED.containsMatchIn(text) -> "cannot resolve"
             text.contains("Network unreachable", true) || text.contains("Network is unreachable", true) ->
                 "no route"
             loss == null -> text.trim().lines().lastOrNull()?.take(60) ?: "no reply"
@@ -2392,6 +2439,14 @@ object Parsers {
         }
         return PingResult(label, target, loss ?: 100, avg, error)
     }
+
+    /**
+     * iputils' ping on a lookup that failed: `ping: <name>: ` and musl's words for it. No such
+     * name; no answer from the resolver (or SERVFAIL); any other refusal; no address in the answer.
+     */
+    private val PING_LOOKUP_FAILED = Regex(
+        """(?m)^ping: \S+: (?:Name does not resolve|Try again|Non-recoverable error|Name has no usable address)\s*$""",
+    )
 
     /**
      * One uci option's value split into list items.
@@ -3144,6 +3199,8 @@ object Parsers {
             // A default route is what "IPv6 is up" means here: an address alone reaches nothing.
             ipv6Up = s["v6"].orEmpty().lineSequence().any { it.trim().startsWith("default") },
             links = wanLinks(s["dump"].orEmpty().ifBlank { "{}" }),
+            // `ping from iputils 20250605`; busybox's ping prints nothing to stdout for -V.
+            iputilsPing = s["ping"].orEmpty().contains("iputils"),
         )
     }
 
@@ -3181,6 +3238,20 @@ object Parsers {
             lossPct = loss.groupValues[1].toIntOrNull() ?: return null,
         )
     }
+
+    /**
+     * A hop line of busybox traceroute (` 2  10.20.0.1  5.101 ms`, ` 3  *`) or of tracepath
+     * (` 2:  2001:db8:1::1  8.120ms`, ` 4?: …` when it can't tell which probe came back,
+     * ` 3:  no reply`). tracepath's ` 1?: [LOCALHOST]  pmtu 1500` is its own MTU, not a hop.
+     */
+    private val TRACE_HOP = Regex("""^\s*(\d+)(?:\??:)?\s+(?!\[LOCALHOST])\S""")
+
+    /**
+     * How many hops a traceroute or tracepath run has printed. tracepath prints a hop once per
+     * probe that came back, and again after a path MTU drop, so each number counts once.
+     */
+    fun traceHops(lines: List<String>): Int =
+        lines.mapNotNullTo(HashSet()) { TRACE_HOP.find(it)?.groupValues?.get(1)?.toIntOrNull() }.size
 
     /** The PID line [Commands.diagRun] prints before the tool starts. Digits only, or nothing. */
     fun diagPid(line: String): Int? {
@@ -3373,33 +3444,70 @@ object Parsers {
 
     /** [Commands.TIME_STATE]'s NTP sections → [NtpState]. */
     fun ntpState(s: Map<String, String>): NtpState {
-        val init = s["ntpinit"].orEmpty().lines().map { it.trim() }
+        // Each init script that is there by its name, and "<name> enabled" when it starts at boot.
+        val init = s["ntpinit"].orEmpty().lines().map { it.trim() }.toSet()
         val uci = uciShow(s["ntp"].orEmpty())
-        var running = false
-        val peers = mutableListOf<String>()
-        runCatching { JSONObject(s["ntpd"].orEmpty().ifBlank { "{}" }) }.getOrNull()
-            ?.optJSONObject("sysntpd")?.optJSONObject("instances")?.let { instances ->
-                instances.keys().forEach { key ->
-                    val instance = instances.optJSONObject(key) ?: return@forEach
-                    if (!instance.optBoolean("running") && instance.optInt("pid", 0) <= 0) return@forEach
-                    running = true
-                    val command = instance.optJSONArray("command") ?: return@forEach
-                    for (i in 0 until command.length() - 1) {
-                        if (command.optString(i) == "-p") peers += command.optString(i + 1)
-                    }
-                }
-            }
+        // ISC ntpd whenever its package is there: it deletes busybox's /usr/sbin/ntpd link, so a
+        // sysntpd still installed has nothing to start. busybox's ntpd while sysntpd is there and
+        // the link still leads to busybox, the test LuCI makes; with neither, null.
+        val link = s["ntplink"].orEmpty().trim()
+        val daemon = when {
+            NtpDaemon.ISC.service in init && s["ntpbin"].orEmpty().trim() == NtpDaemon.ISC.binary -> NtpDaemon.ISC
+            NtpDaemon.BUSYBOX.service in init && (link == "busybox" || link.endsWith("/busybox")) -> NtpDaemon.BUSYBOX
+            else -> null
+        }
+
+        /** procd's running instances of [service], from `ubus call service list` in [section]. */
+        fun instances(section: String, service: String): List<JSONObject> {
+            val all = runCatching { JSONObject(s[section].orEmpty().ifBlank { "{}" }) }.getOrNull()
+                ?.optJSONObject(service)?.optJSONObject("instances") ?: return emptyList()
+            return all.keys().asSequence().mapNotNull { all.optJSONObject(it) }
+                .filter { it.optBoolean("running") || it.optInt("pid", 0) > 0 }.toList()
+        }
+
+        fun JSONObject.command(): List<String> =
+            optJSONArray("command")?.let { c -> (0 until c.length()).map { c.optString(it) } }.orEmpty()
+
+        // sysntpd's ntpd has its peers on its command line: the uci list, and any a DHCP lease handed over.
+        val busybox = instances("ntpd", NtpDaemon.BUSYBOX.service)
+        val busyboxPeers = busybox.flatMap { i -> i.command().zipWithNext().filter { it.first == "-p" }.map { it.second } }
+        // ISC ntpd's own instance; the other one its init script opens is a hotplug helper that
+        // sets no clock. Its servers are the ones written out for it, read only while it runs:
+        // its `-p` is a pid file.
+        val isc = instances("iscntpd", NtpDaemon.ISC.service).filter { it.command().firstOrNull() == NtpDaemon.ISC.binary }
+        val iscPeers = if (isc.isEmpty()) emptyList() else s["ntpconf"].orEmpty().lines().mapNotNull { line ->
+            line.trim().split(Regex("\\s+")).takeIf { it.size >= 2 && it[0] == "server" }?.get(1)
+        }
+        val running = when (daemon) {
+            NtpDaemon.ISC -> isc.isNotEmpty()
+            NtpDaemon.BUSYBOX -> busybox.isNotEmpty()
+            null -> false
+        }
+        // An ntpd procd runs for the daemon the card does not drive: busybox's, left running under
+        // sysntpd once ISC ntpd took over, until something stops it.
+        val stray = listOfNotNull(
+            NtpDaemon.BUSYBOX.service.takeIf { daemon != NtpDaemon.BUSYBOX && busybox.isNotEmpty() },
+            NtpDaemon.ISC.service.takeIf { daemon != NtpDaemon.ISC && isc.isNotEmpty() },
+        )
+        val othersRunning = stray + s["timed"].orEmpty().lines().map { it.trim() }.filter { it in NtpState.OTHER_DAEMONS }
         // procd's own instance is one ntpd (under ujail its pid is the jail's, so pids cannot
         // be matched up); any count past that is a second clock-setter.
         val ntpds = s["ntppids"].orEmpty().split(Regex("\\s+")).count { it.toIntOrNull() != null }
         return NtpState(
-            available = "present" in init,
-            bootEnabled = "enabled" in init,
+            daemon = daemon,
+            bootEnabled = daemon != null && "${daemon.service} enabled" in init,
             section = uci["system.ntp"] == "timeserver",
             enabledOption = uci["system.ntp.enabled"],
             servers = uciList(uci["system.ntp.server"].orEmpty()),
             running = running,
-            runningPeers = peers.distinct(),
+            runningPeers = when (daemon) {
+                NtpDaemon.ISC -> iscPeers
+                NtpDaemon.BUSYBOX -> busyboxPeers
+                null -> emptyList()
+            }.distinct(),
+            others = (othersRunning + NtpState.OTHER_DAEMONS.filter { it in init }).distinct(),
+            othersRunning = othersRunning.distinct(),
+            sysntpdInBoot = "${NtpDaemon.BUSYBOX.service} enabled" in init,
             foreign = ntpds > (if (running) 1 else 0),
         )
     }
@@ -3913,9 +4021,11 @@ object Parsers {
 
 /** What System › Diagnostics reads when it opens. */
 data class DiagProbe(
-    /** Which of the five tools `command -v` found. */
+    /** Which of the programs the chips can run `command -v` found. */
     val tools: Set<String>,
     /** The kernel holds an IPv6 default route. */
     val ipv6Up: Boolean,
     val links: List<WanLink>,
+    /** `ping` on this router is iputils' (it answered `-V` with its name), not busybox's. */
+    val iputilsPing: Boolean = false,
 )
