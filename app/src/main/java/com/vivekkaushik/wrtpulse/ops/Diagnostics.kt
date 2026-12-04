@@ -1,8 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
 /**
- * The tools on System › Diagnostics. [binary] is what runs on the router, and what a Stop
- * checks the PID still belongs to before it signals it.
+ * The tools on System › Diagnostics, one chip each. [binary] is the busybox applet behind it;
+ * what actually runs on a given router is its [DiagProgram].
  *
  * All five are busybox applets on a stock OpenWrt image. ping, traceroute and nslookup are
  * always built in; the two IPv6 ones are configurable, so the screen asks `command -v` first.
@@ -17,16 +17,14 @@ enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
 
     val isPing: Boolean get() = this == PING || this == PING6
 
-    /**
-     * How the tool is told which interface to leave by. Not the same letter everywhere: in
-     * busybox traceroute `-I` means "probe with ICMP", and the interface is `-i`. nslookup
-     * has no such option at all.
-     */
-    val interfaceFlag: String?
+    /** The busybox applet's own program: what the chip runs until the router is read. */
+    val busybox: DiagProgram
         get() = when (this) {
-            PING, PING6 -> "-I"
-            TRACEROUTE, TRACEROUTE6 -> "-i"
-            NSLOOKUP -> null
+            PING -> DiagProgram.PING
+            TRACEROUTE -> DiagProgram.TRACEROUTE
+            NSLOOKUP -> DiagProgram.NSLOOKUP
+            PING6 -> DiagProgram.PING6
+            TRACEROUTE6 -> DiagProgram.TRACEROUTE6
         }
 
     /**
@@ -40,6 +38,150 @@ enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
             TRACEROUTE, TRACEROUTE6 -> 120_000
             NSLOOKUP -> 45_000
         }
+}
+
+/**
+ * What a chip runs on this router. [binary] is what the shell execs, and what a Stop checks the
+ * PID still belongs to; the family ([familyFor]) and [options] go before the interface and the
+ * target.
+ *
+ * The IPv4 chips say `-4` for a name or an IPv4 address. OpenWrt builds busybox's ping and
+ * traceroute with their IPv6 half (PING6, TRACEROUTE6) and without FEATURE_PREFER_IPV4_ADDRESS,
+ * so for a name that has both families they take the address the resolver lists first: the
+ * IPv6 one, wherever IPv6 routes out. Both take `-4` however busybox was built; without that
+ * half they only know IPv4 anyway.
+ *
+ * The busybox applet, unless the router has iputils' ping (from the offer on this page, or
+ * System › Packages). Then `ping` is that one: it sits in /usr/bin, ahead of busybox's /bin on
+ * OpenWrt's PATH, and it too takes either family for a name unless told. OpenWrt's iputils-ping
+ * installs no `ping6` (that symlink is a build option, off by default), so a router without
+ * busybox's ping6 gets `ping -6` on the Ping6 chip.
+ *
+ * A router without busybox's traceroute6 gets iputils' tracepath on the Traceroute6 chip, from
+ * iputils-tracepath, which installs /usr/bin/tracepath alone. It is not traceroute: it has no
+ * interface option, waits a fixed second a probe, and prints its own lines (see
+ * [Parsers.traceHops]).
+ */
+enum class DiagProgram(
+    val tool: DiagTool,
+    val binary: String,
+    /**
+     * `-4` or `-6` for a program that would otherwise pick the family itself; null for one that
+     * has its own. A run puts it in through [familyFor].
+     */
+    val family: String?,
+    val options: String,
+    /**
+     * How it is told which interface to leave by. Not the same letter everywhere: in busybox
+     * traceroute `-I` means "probe with ICMP", and the interface is `-i`. nslookup has no such
+     * option at all.
+     */
+    val interfaceFlag: String?,
+    /** Said under the chips while it is the one picked: why the command isn't the applet's. */
+    val note: String? = null,
+) {
+    PING(DiagTool.PING, "ping", "-4", PING_OPTIONS, "-I"),
+    TRACEROUTE(DiagTool.TRACEROUTE, "traceroute", "-4", TRACE_OPTIONS, "-i"),
+    NSLOOKUP(DiagTool.NSLOOKUP, "nslookup", null, "", null),
+    PING6(DiagTool.PING6, "ping6", null, PING_OPTIONS, "-I"),
+    TRACEROUTE6(DiagTool.TRACEROUTE6, "traceroute6", null, TRACE_OPTIONS, "-i"),
+    IPUTILS_PING(
+        DiagTool.PING, "ping", "-4", IPUTILS_PING_OPTIONS, "-I",
+        note = "ping here is iputils', from iputils-ping, not busybox's. -n stops it looking up names " +
+            "for the addresses that reply.",
+    ),
+    IPUTILS_PING6(
+        DiagTool.PING6, "ping", "-6", IPUTILS_PING_OPTIONS, "-I",
+        note = "This router's busybox has no ping6, so Ping6 runs iputils' ping -6. -n stops it looking " +
+            "up names for the addresses that reply.",
+    ),
+    TRACEPATH(
+        DiagTool.TRACEROUTE6, "tracepath", "-6", TRACEPATH_OPTIONS, null,
+        note = "This router's busybox has no traceroute6, so Traceroute6 runs iputils' tracepath -6. " +
+            "It has no option for the interface to leave by. With no terminal to write to, it holds " +
+            "its hops back and prints them in batches, often all at the end; a Stop loses the ones " +
+            "it hasn't printed.",
+    ),
+    ;
+
+    /** The program as the page names it: `ping -6`, `ping6`, `tracepath -6`. */
+    val runsAs: String get() = listOfNotNull(binary, family).joinToString(" ")
+
+    /**
+     * [family] for a run against a [kind] of target. An IPv6 address on an IPv4 chip goes without
+     * it: `-4` would only make the tool refuse the address, and an address has no family to
+     * choose. The IPv6 chips keep theirs for an IPv4 address, which fails there either way.
+     */
+    fun familyFor(kind: TargetKind): String? = family?.takeUnless { !tool.v6 && kind == TargetKind.IPV6 }
+
+    companion object {
+        /**
+         * What [tool] runs as on a router the probe read as [probe]: its busybox applet, or
+         * iputils' ping where that is the router's `ping`, or tracepath for a missing
+         * traceroute6. Null for an IPv6 tool the router has nothing for.
+         */
+        fun of(tool: DiagTool, probe: DiagProbe): DiagProgram? = when (tool) {
+            DiagTool.PING -> if (probe.iputilsPing) IPUTILS_PING else PING
+            DiagTool.TRACEROUTE -> TRACEROUTE
+            DiagTool.NSLOOKUP -> NSLOOKUP
+            // Busybox's ping6 wherever the router has it; iputils' ping only stands in for it.
+            DiagTool.PING6 -> when {
+                PING6.binary in probe.tools -> PING6
+                probe.iputilsPing -> IPUTILS_PING6
+                else -> null
+            }
+            // Likewise busybox's traceroute6 wherever the router has it, and tracepath only without.
+            DiagTool.TRACEROUTE6 -> when {
+                TRACEROUTE6.binary in probe.tools -> TRACEROUTE6
+                TRACEPATH.binary in probe.tools -> TRACEPATH
+                else -> null
+            }
+        }
+    }
+}
+
+/** Five echo requests, as LuCI sends. */
+private const val PING_OPTIONS = "-c ${Commands.DIAG_PING_COUNT}"
+
+/**
+ * The same, and numeric. Without `-n` iputils' ping asks DNS for a name for each new address
+ * that replies, before it prints the reply, so a run stalls on the resolver's timeout when DNS
+ * is what is broken; it skips that by itself only for a target typed as an address. Busybox's
+ * ping never looks names up, and takes `-n` only to ignore it.
+ */
+private const val IPUTILS_PING_OPTIONS = "-n $PING_OPTIONS"
+
+/** One probe a hop, a short wait for each, a hop limit, and no reverse lookups. */
+private const val TRACE_OPTIONS = "-n -q 1 -w ${Commands.DIAG_TRACE_WAIT} -m ${Commands.DIAG_TRACE_HOPS}"
+
+/**
+ * The same hop limit and no reverse lookups. The wait isn't tracepath's to change: a second a
+ * probe, up to three a hop.
+ */
+private const val TRACEPATH_OPTIONS = "-n -m ${Commands.DIAG_TRACE_HOPS}"
+
+/**
+ * A package the page offers when IPv6 routes out but an IPv6 chip has nothing to run: iputils'
+ * stand-in for the busybox applet the router was built without. Each goes through the
+ * install-consent plan on its own, so one can be had without the other. [consent] is what the
+ * dialog says the install changes on the router.
+ */
+enum class DiagOffer(val tool: DiagTool, val pkg: String, val program: DiagProgram, val consent: String) {
+    PING6(
+        DiagTool.PING6, "iputils-ping", DiagProgram.IPUTILS_PING6,
+        "Adds iputils' ping at /usr/bin/ping, with kmod-crypto-md5, a kernel module it needs. " +
+            "/usr/bin comes before busybox's /bin on the router's PATH, so from then on ping on this " +
+            "router is iputils', in the terminal and in scripts too. On this page Ping runs ping -4 " +
+            "and Ping6 ping -6. Busybox's own ping stays at /bin/ping.",
+    ),
+    TRACEROUTE6(
+        DiagTool.TRACEROUTE6, "iputils-tracepath", DiagProgram.TRACEPATH,
+        "Adds iputils' tracepath at /usr/bin/tracepath, and nothing else: ping, traceroute and the " +
+            "rest of busybox stay as they are. Traceroute6 then runs tracepath -6. It has no option " +
+            "for the interface to leave by, so those runs go where the routing table sends them. With " +
+            "no terminal to write to, it prints its hops in batches, often all at the end, and a Stop " +
+            "loses the ones it held back.",
+    ),
 }
 
 enum class TargetKind { HOSTNAME, IPV4, IPV6 }
