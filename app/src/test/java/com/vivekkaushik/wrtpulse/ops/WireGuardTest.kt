@@ -572,6 +572,30 @@ class WireGuardTest {
         assertEquals("short", WireGuard.shortKey("short"))
     }
 
+    // ---- Add peer ----
+
+    @Test
+    fun `Add peer ends the peers of each interface the card can bring up, as design 13 ends wg0's`() {
+        val s = state()
+        val (wg0, wg1) = s.interfaces
+        // Up, as in the design, and down: adding a peer writes a wireguard_<iface> section, then ifup.
+        assertTrue(WireGuard.showsAddPeer(s, wg0))
+        assertTrue(WireGuard.showsAddPeer(s, wg1))
+        // Left down on purpose (auto '0'), and with no peers yet: still somewhere to add one.
+        assertTrue(WireGuard.showsAddPeer(s, wg1.copy(autostart = false, peers = emptyList())))
+        // Disabled in uci, down or still up: ifup reloads netifd's config first, which leaves it out.
+        assertFalse(WireGuard.showsAddPeer(s, wg1.copy(disabled = true)))
+        assertFalse(WireGuard.showsAddPeer(s, wg0.copy(disabled = true)))
+        // One wg runs that uci doesn't have: a peer added to uci network never reaches it.
+        val outside = WireGuard.merge(WgUci(emptyList(), emptyList()), Parsers.wgDump(filtered(WG_RAW_DUMP))).single()
+        assertFalse(WireGuard.showsAddPeer(s.copy(interfaces = listOf(outside)), outside))
+        // No wireguard-tools: uci's interfaces read as down, and there is no wg to make a peer's keys.
+        val uci = Parsers.wgUci(Parsers.uciShow(filteredUci()))
+        val noWg = WgState(WG_NOW, null, null, null, WireGuard.merge(uci, WgDump(emptyList(), emptyList())))
+        assertEquals(listOf("wg0", "wg1"), noWg.interfaces.map { it.name })
+        assertTrue(noWg.interfaces.none { WireGuard.showsAddPeer(noWg, it) })
+    }
+
     // ---- whether Stop would cut this app off ----
 
     @Test
