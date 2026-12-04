@@ -610,18 +610,8 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
             }
         }
         // One process owns the clock: say so when another sets it beside the daemon the card drives.
-        if (n.daemon != null && n.othersRunning.isNotEmpty()) {
-            Text(
-                if (n.daemon == NtpDaemon.ISC && NtpDaemon.BUSYBOX.service in n.othersRunning) {
-                    "busybox's ntpd still runs under sysntpd: two daemons set this clock until the router reboots, " +
-                        "as ntpd's package removed busybox's link to it."
-                } else {
-                    "${n.othersRunning.joinToString(" and ")} also ${if (n.othersRunning.size == 1) "runs" else "run"}: " +
-                        "two daemons set this clock."
-                },
-                style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp),
-                modifier = Modifier.padding(top = 7.dp),
-            )
+        store.ntpWarning?.let { warning ->
+            Text(warning, style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 7.dp))
         }
         if (changing && command != null) {
             Text(

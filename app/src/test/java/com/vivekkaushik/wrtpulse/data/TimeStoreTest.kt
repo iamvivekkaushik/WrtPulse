@@ -1564,6 +1564,29 @@ class TimeStoreTest {
         assertEquals("$ uci commit system && /etc/init.d/ntpd restart", down.commitLine())
     }
 
+    /** The warning is about two clock-setters at once: with the card's own ntpd stopped, the other keeps the clock alone. */
+    @Test
+    fun `the two-daemon warning shows only while the card's own ntpd runs beside another`() = runTest {
+        // A stock router with chrony keeping time and NTP off: only chronyd sets the clock.
+        router.chronyd = true
+        router.chronydRunning = true
+        router.uci.run(listOf("set system.ntp.enabled='0'"))
+        router.running = false
+        assertNull(loaded().ntpWarning)
+        // sysntpd's ntpd running too: now two do.
+        router.uci.run(listOf("set system.ntp.enabled='1'"))
+        router.running = true
+        assertEquals("chronyd also runs: two daemons set this clock.", loaded().ntpWarning)
+        // ISC ntpd stopped while busybox's runs on under sysntpd: one clock-setter, which Sync now names.
+        router.chronyd = false
+        router.chronydRunning = false
+        router.installIsc()
+        router.iscRunning = false
+        val iscDown = loaded()
+        assertNull(iscDown.ntpWarning)
+        assertEquals("sysntpd is already running; a second would fight it over the clock.", iscDown.syncBlocked)
+    }
+
     /** NTP on and ISC ntpd down (it died, or was stopped by hand): Sync now starts it, which is what its settings ask for. */
     @Test
     fun `with NTP on and ISC ntpd down, sync now starts it`() = runTest {

@@ -661,6 +661,20 @@ class TimeStore(
 
     val syncBlocked: String? get() = syncPlan().second
 
+    /** The warning under the NTP card when another clock-setter runs beside the card's own ntpd; null otherwise. */
+    val ntpWarning: String?
+        get() {
+            val n = time?.ntp ?: return null
+            // With the card's own ntpd stopped, the other keeps the clock alone; Sync now's reason names it.
+            if (n.daemon == null || !n.running || n.othersRunning.isEmpty()) return null
+            return if (n.daemon == NtpDaemon.ISC && NtpDaemon.BUSYBOX.service in n.othersRunning) {
+                "busybox's ntpd still runs under sysntpd: two daemons set this clock until the router reboots, " +
+                    "as ntpd's package removed busybox's link to it."
+            } else {
+                "${n.othersRunning.joinToString(" and ")} also ${if (n.othersRunning.size == 1) "runs" else "run"}: two daemons set this clock."
+            }
+        }
+
     /**
      * Runs [syncCommand], then reads the clock until it agrees with this phone's or the new
      * ntpd has had its burst. Exit 0 says nothing about the clock — ntpd also exits 0 when it
