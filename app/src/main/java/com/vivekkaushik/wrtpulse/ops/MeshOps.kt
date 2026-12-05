@@ -233,9 +233,10 @@ enum class SocketRole { Wan, Lan, Held, Free }
 
 /**
  * One socket on the case: [id] as the app names ports (`sw:5`, `lan3`), [label] as the case
- * does (`lan2`, `WAN`, `port 5`), and what it carries.
+ * does (`lan2`, `WAN`, `port 5`), and what it carries. The case's own names are shown as they
+ * are; "port 5", for a switch port the board file doesn't name, is a resource (#18).
  */
-data class CaseSocket(val id: String, val label: String, val role: SocketRole)
+data class CaseSocket(val id: String, val label: UiText, val role: SocketRole)
 
 object MeshOps {
 
@@ -436,8 +437,12 @@ object MeshOps {
                         n in lanPorts -> SocketRole.Lan
                         else -> SocketRole.Free
                     }
-                    // "port 5" is still English (#18): AddNode's drawing (batch 3) shows it.
-                    CaseSocket(id, if (role == SocketRole.Wan) "WAN" else onCase ?: "port $n", role)
+                    val label = when {
+                        role == SocketRole.Wan -> UiText.verbatim("WAN")
+                        onCase != null -> UiText.verbatim(onCase)
+                        else -> UiText.res(R.string.addnode_port_switch, n)
+                    }
+                    CaseSocket(id, label, role)
                 }
             }
         }
@@ -458,7 +463,7 @@ object MeshOps {
                 p in lanPorts -> SocketRole.Lan
                 else -> SocketRole.Free
             }
-            CaseSocket(p, if (role == SocketRole.Wan) "WAN" else p, role)
+            CaseSocket(p, UiText.verbatim(if (role == SocketRole.Wan) "WAN" else p), role)
         }
     }
 
@@ -675,11 +680,11 @@ object MeshOps {
     }
 
     /**
-     * "Node 2" for a primary with one node already, and so on. Still English (#18): its one
-     * caller, [com.vivekkaushik.wrtpulse.data.MeshJoin], has no Context and the name becomes the
-     * hostname; the join's batch (3) decides where it is resolved.
+     * The number in the default name, "Node 2" for a primary with one node already. The words
+     * are a resource the caller resolves (#18); the name only reaches the router through
+     * [hostnameOf], which keeps letters, digits and dashes whatever the language.
      */
-    fun defaultNodeName(existing: Int): String = "Node ${existing + 2}"
+    fun defaultNodeNumber(existing: Int): Int = existing + 2
 
     /**
      * The address a node takes: the lowest free host below the DHCP pool, so it never collides

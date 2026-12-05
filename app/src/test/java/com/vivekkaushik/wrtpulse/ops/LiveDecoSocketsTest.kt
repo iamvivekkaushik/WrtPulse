@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -18,7 +19,7 @@ class LiveDecoSocketsTest {
         val board = Parsers.boardSwitchPorts(parts["boardsw"].orEmpty())
         assertEquals("sw:5", MeshOps.heldSetupPort(net))
         assertEquals(
-            listOf(CaseSocket("sw:3", "WAN", SocketRole.Wan), CaseSocket("sw:5", "lan2", SocketRole.Held)),
+            listOf(CaseSocket("sw:3", UiText.verbatim("WAN"), SocketRole.Wan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Held)),
             MeshOps.caseSockets(net, sw, board),
         )
     }

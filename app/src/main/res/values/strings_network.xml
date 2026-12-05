@@ -332,7 +332,6 @@
     <string name="mesh_unplug_linked">linked at %1$d dBm</string>
     <string name="mesh_unplug_note">If the link never comes up, plug the cable back in: the node works wired on any of its sockets now, and its 2.4 GHz SSID is on the air regardless.</string>
     <string name="mesh_open_node">Open the node</string>
-    <string name="mesh_done">Done</string>
     <string name="mesh_back_to_router">Back to the router</string>
 
     <!-- Leave the mesh. -->
@@ -533,4 +532,402 @@
     <string name="network_hub_mesh_handoff_off">hand-off off</string>
     <string name="network_hub_mesh_link_up">mesh link up</string>
     <string name="network_hub_mesh_link_down">mesh link down</string>
+
+    <!-- Internet & WAN › Smart queue (SQM): one sqm-scripts queue on the uplink. OpenWrt's words stay
+         as they are: sqm, sqm-scripts, run.sh, cake, HTB, fq_codel, tc, ifb, uci, rc.d, logread and
+         the uci options enabled, interface, download, upload. -->
+    <string name="sqm_title">Smart queue (SQM)</string>
+    <string name="sqm_journal_screen">Network › Smart queue (SQM)</string>
+    <!-- The journal title's subject when an apply changes several options: "Smart queue · 3 changes". -->
+    <string name="sqm_journal_subject">Smart queue</string>
+    <!-- %1$s: the package, sqm-scripts. -->
+    <string name="sqm_journal_install">Install %1$s</string>
+    <string name="sqm_no_router">Connect to a router to shape its uplink.</string>
+    <string name="sqm_reading">reading sqm over ssh…</string>
+    <!-- %1$s: why, in the transport's words. -->
+    <string name="sqm_error_reread">Couldn\'t re-read the router: %1$s</string>
+    <string name="sqm_unsaved">Unsaved queue</string>
+    <!-- %1$s: the package, sqm-scripts. -->
+    <string name="sqm_install_title">Install %1$s?</string>
+    <string name="sqm_install_blurb">Adds sqm-scripts, which shapes the WAN with cake so a busy line keeps its latency. Its own config has its one queue switched off (enabled \'0\'), so nothing is shaped until a queue here is applied. An older /etc/config/sqm left on the router would apply instead; the page re-reads after.</string>
+    <plurals name="sqm_uncommitted">
+        <item quantity="one">uci holds %1$d sqm change nobody committed. The fields show them; Apply commits them with the queue, and a reboot drops them.</item>
+        <item quantity="other">uci holds %1$d sqm changes nobody committed. The fields show them; Apply commits them with the queue, and a reboot drops them.</item>
+    </plurals>
+    <string name="sqm_label_interface">INTERFACE</string>
+    <string name="sqm_label_qdisc">QUEUE DISCIPLINE</string>
+    <!-- %1$s: a network device, e.g. pppoe-wan. -->
+    <string name="sqm_device_absent">%1$s doesn\'t exist on the router right now. sqm starts its queue when the interface comes up.</string>
+    <string name="sqm_hw_offload">Hardware flow offloading is on (Firewall &amp; security), so the flows its engine takes over skip the queue and aren\'t shaped; only the router\'s own traffic, like the speed test, always goes through it. Switch hardware offloading off there for the queue to shape the LAN.</string>
+    <string name="sqm_no_interface">no interface</string>
+    <!-- %1$s: the other queues, each "sqm.wan2 on eth2, on", joined with "; ". -->
+    <string name="sqm_other_queues">Other queues in uci: %1$s. Apply leaves them as they are.</string>
+    <!-- %1$s: a uci section (sqm.wan2); %2$s: its device. -->
+    <string name="sqm_other_queue_on">%1$s on %2$s, on</string>
+    <string name="sqm_other_queue_off">%1$s on %2$s, off</string>
+    <string name="sqm_label_download">DOWNLOAD · KBIT/S</string>
+    <string name="sqm_label_upload">UPLOAD · KBIT/S</string>
+    <string name="sqm_rate_note">Whole kbit/s, as sqm-scripts takes them. 0 leaves that direction unshaped.</string>
+    <string name="sqm_cpu_note">cake works on every packet, on the CPU. If a test with the queue on pins it at 100%, lower the limits.</string>
+    <!-- A comment under the commands; %1$s: the commands Apply runs after them. -->
+    <string name="sqm_code_on_apply">on apply: %1$s</string>
+    <!-- The switch's subtitle: what the router read back, then sqm_readback_restart. -->
+    <string name="sqm_readback_off">Read back: off.</string>
+    <!-- %1$s: the qdisc (cake); %2$s: the device. -->
+    <string name="sqm_readback_on">Read back: on, %1$s on %2$s.</string>
+    <string name="sqm_readback_idle">Read back: on in uci, but no queue runs on %1$s.</string>
+    <string name="sqm_readback_restart">Applying restarts sqm; no reboot.</string>
+    <string name="sqm_shape">Shape this uplink</string>
+    <string name="sqm_test_title">Size from a speed test</string>
+    <!-- %1$d: megabytes. -->
+    <string name="sqm_test_sub">router-side · up to %1$d MB each way</string>
+    <string name="sqm_test_downloading">Downloading…</string>
+    <string name="sqm_test_uploading">Uploading…</string>
+    <string name="sqm_test_run">Run test</string>
+    <string name="sqm_test_again">Run again</string>
+    <!-- %1$d: megabytes; %2$s: the test server's host name; %3$d: seconds. -->
+    <string name="sqm_test_about">The router downloads up to %1$d MB from %2$s and uploads as much back, %3$d s each at most. This uses your internet data.</string>
+    <string name="sqm_measured_queue">Measured, queue running</string>
+    <string name="sqm_measured">Measured, no queue</string>
+    <string name="sqm_suggested">About 90% of that</string>
+    <string name="sqm_cpu_not_sampled">router CPU during the test · not sampled</string>
+    <!-- %1$d: percent busy. -->
+    <string name="sqm_cpu">router CPU during the test · %1$d%%</string>
+    <!-- %1$d: percent busy; %2$d: the router's CPU cores, always more than one. -->
+    <string name="sqm_cpu_average">router CPU during the test · %1$d%% · average of %2$d cores</string>
+    <string name="sqm_use_these">Use these</string>
+    <!-- %1$d: percent busy. -->
+    <string name="sqm_cpu_all_cores">The router\'s CPU was at %1$d%% during the test, so these numbers may be its own limit, not the line\'s, and it may not shape at these rates: cake needs CPU for every packet too.</string>
+    <!-- %1$d: the router's cores (more than one); %2$d: percent busy across all of them. -->
+    <plurals name="sqm_cpu_one_core">
+        <item quantity="one">The test kept about one of the router\'s %1$d cores busy (%2$d%% across all of them). If that core was at its limit, these numbers may be the router\'s, not the line\'s, and it may not shape at these rates: cake needs CPU for every packet too.</item>
+        <item quantity="other">The test kept about one of the router\'s %1$d cores busy (%2$d%% across all of them). If that core was at its limit, these numbers may be the router\'s, not the line\'s, and it may not shape at these rates: cake needs CPU for every packet too.</item>
+    </plurals>
+    <string name="sqm_test_queue_on">A queue was running during the test, so this is its limit, not the line\'s, and nothing is offered from it. Switch the queue off and apply, then test again to size it.</string>
+    <!-- %1$s: the device the test went out by; %2$s: the device this queue shapes. -->
+    <string name="sqm_test_other_link">The test measured %1$s, which holds the default route, and this queue shapes %2$s, so nothing is offered for it. Pick %1$s above to size a queue there.</string>
+    <string name="sqm_test_no_route">The test didn\'t go out by %1$s, so nothing is offered for it.</string>
+    <!-- After the upload's own error: the button above is "Use these". -->
+    <string name="sqm_test_download_only">Use these sets the download only.</string>
+    <string name="sqm_unit_mbps">Mbps</string>
+    <!-- %1$s: the package, sqm-scripts. -->
+    <string name="sqm_not_installed">%1$s isn\'t installed</string>
+    <string name="sqm_not_installed_body">Without it the router can\'t shape the WAN, and a busy line\'s latency climbs. Install %1$s to set a smart queue here.</string>
+    <string name="sqm_set_up">Set up</string>
+    <plurals name="sqm_review_ops">
+        <item quantity="one">uci batch · %1$d op</item>
+        <item quantity="other">uci batch · %1$d ops</item>
+    </plurals>
+    <!-- %1$s: the device. -->
+    <string name="sqm_review_intro_on">These run on the router when you apply. Then uci commits sqm, /etc/init.d/sqm is enabled so the queue comes back after a reboot, and sqm restarts, which builds the queue on %1$s.</string>
+    <string name="sqm_review_intro_off">These run on the router when you apply. Then uci commits sqm, and sqm restarts, which takes the queue off %1$s.</string>
+    <string name="sqm_review_no_dry_run">No dry run: sqm-scripts has none. These lines are the preview, what uci changes sqm would list once staged. After Apply the app re-reads uci, rc.d and tc until the queue shows at these rates, or says what doesn\'t.</string>
+    <!-- %1$s: the device; %2$s: the new uci section (sqm.wan). -->
+    <string name="sqm_review_new">No queue section names %1$s yet, so Apply adds %2$s.</string>
+    <!-- %1$s: uci sections, comma-separated. -->
+    <string name="sqm_review_kept">Sections that are off but set up for a link of their own (a link layer or qdisc options) are left as they are: %1$s.</string>
+    <!-- %1$s: the uci section; %2$s: the device it named; %3$s: the device it moves to. -->
+    <string name="sqm_review_reuse">This reuses %1$s, which is switched off, rather than adding a second queue: it moves from %2$s to %3$s.</string>
+    <!-- %1$s: a uci section (sqm.wan2); %2$s: its device. -->
+    <string name="sqm_queue_on_device">%1$s on %2$s</string>
+    <!-- %1$s: the other queues that are on, each "sqm.wan2 on eth2", comma-separated. -->
+    <string name="sqm_review_others">The restart rebuilds every queue, so %1$s resets for a moment too, and keeps shaping.</string>
+    <plurals name="sqm_review_uncommitted">
+        <item quantity="one">uci already holds %1$d uncommitted sqm change from outside the app. The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted sqm changes from outside the app. The commit writes them too.</item>
+    </plurals>
+    <!-- The line under the interface picker, after the uci interface's name. -->
+    <string name="sqm_hint_no_route">no interface holds a default route</string>
+    <string name="sqm_hint_route">holds the default route</string>
+    <!-- %1$d: how many interfaces hold a default route. -->
+    <string name="sqm_hint_route_lowest">holds the default route, lowest metric of %1$d</string>
+    <!-- %1$s: the device whose route wins. -->
+    <string name="sqm_hint_route_other">has a default route, but %1$s\'s metric is lower</string>
+    <string name="sqm_hint_route_none">no default route</string>
+    <string name="sqm_problem_pick_device">Pick the interface to shape.</string>
+    <!-- %1$s: what was typed. -->
+    <string name="sqm_problem_bad_device">“%1$s” isn\'t a device name sqm can be given.</string>
+    <string name="sqm_problem_download_empty">Type the download rate in kbit/s, or 0 to leave downloads unshaped.</string>
+    <string name="sqm_problem_upload_empty">Type the upload rate in kbit/s, or 0 to leave uploads unshaped.</string>
+    <string name="sqm_problem_download_format">The download rate is whole kbit/s, like 84800, and at most 8 digits.</string>
+    <string name="sqm_problem_upload_format">The upload rate is whole kbit/s, like 84800, and at most 8 digits.</string>
+    <string name="sqm_problem_both_zero">At 0 both ways the queue shapes nothing. Set a rate, or switch the queue off.</string>
+    <!-- %1$s: the qdisc uci names. -->
+    <string name="sqm_problem_bad_qdisc">“%1$s” isn\'t a qdisc sqm-scripts runs.</string>
+    <!-- Beside a rate field. %1$s: the rate, already formatted (84.8). -->
+    <string name="sqm_rate_mbps">%1$s Mbps</string>
+    <string name="sqm_rate_gbps">%1$s Gbps</string>
+    <string name="sqm_rate_unshaped">not shaped</string>
+    <!-- A rate tc read back. -->
+    <string name="sqm_shaper_none">no shaper</string>
+    <string name="sqm_rate_kbit">%1$d kbit/s</string>
+    <string name="sqm_rate_bit">%1$d bit/s</string>
+    <!-- What a read-back after Apply didn't find yet: clauses joined with "; " (sqm_list_semicolon). -->
+    <!-- %1$s: a uci section (sqm.wan). -->
+    <string name="sqm_missing_section">uci has no %1$s</string>
+    <!-- %1$s: a uci option (enabled, download…); %2$s: its value, quoted, or "unset". -->
+    <string name="sqm_missing_reads">%1$s reads %2$s</string>
+    <!-- %1$s: the qdisc it runs; %2$s: the one written. -->
+    <string name="sqm_missing_qdisc">it runs %1$s, not %2$s</string>
+    <plurals name="sqm_missing_uncommitted">
+        <item quantity="one">uci changes sqm still lists %1$d line, so the commit didn\'t take</item>
+        <item quantity="other">uci changes sqm still lists %1$d lines, so the commit didn\'t take</item>
+    </plurals>
+    <string name="sqm_missing_boot">/etc/init.d/sqm isn\'t enabled, so nothing would start the queue after a reboot</string>
+    <!-- %1$s: the device. -->
+    <string name="sqm_missing_device">%1$s doesn\'t exist on the router right now, so run.sh started no queue on it</string>
+    <string name="sqm_missing_state">run.sh keeps no state file for %1$s, so no queue runs there</string>
+    <!-- %1$s: what tc shows (a rate, or "no shaper"); %2$s: the device; %3$d: the rate written. -->
+    <string name="sqm_missing_shaper">tc shows %1$s on %2$s, not %3$d kbit/s</string>
+    <!-- %1$s: the device; %2$s: its ifb device. -->
+    <string name="sqm_missing_ingress">%1$s has no ingress hook sending its downloads to %2$s</string>
+    <string name="sqm_missing_still_state">run.sh still keeps a state file for %1$s</string>
+    <!-- %1$s: a rate; %2$s: the ifb device. -->
+    <string name="sqm_missing_still_shaper">tc still shows %1$s on %2$s</string>
+    <!-- A uci option with no value. -->
+    <string name="sqm_value_unset">unset</string>
+    <!-- In place of a reason when none was given. -->
+    <string name="sqm_value_unknown">no reason given</string>
+    <!-- The hub row. -->
+    <string name="sqm_hub_not_installed">sqm-scripts not installed</string>
+    <string name="sqm_hub_off">off</string>
+    <string name="sqm_hub_not_running">on in uci · not running</string>
+    <!-- %1$s: the qdisc; %2$s, %3$s: download and upload in Mbit/s. -->
+    <string name="sqm_hub_running">%1$s · ↓ %2$s ↑ %3$s Mbps</string>
+    <!-- The boot line when uci has the queue on but rc.d doesn't start sqm. -->
+    <string name="sqm_boot_note">uci has this queue on, but /etc/init.d/sqm isn\'t enabled, so it won\'t come back after a reboot.</string>
+    <string name="sqm_boot_note_apply">Apply enables it.</string>
+    <!-- How an Apply ended. %1$s: the reason. -->
+    <string name="sqm_outcome_refused">Nothing was applied: %1$s</string>
+    <string name="sqm_outcome_snapshot_failed">The snapshot before Apply failed, so nothing was applied: %1$s</string>
+    <string name="sqm_outcome_exec_failed">Couldn\'t apply: %1$s</string>
+    <!-- A uci option and its value as read back: "enabled '1'". -->
+    <string name="sqm_option_value">%1$s %2$s</string>
+    <!-- %1$s: the uci section; %2$s–%5$s: its options as read back. -->
+    <string name="sqm_applied_uci">uci reads %1$s %2$s, %3$s, %4$s, %5$s</string>
+    <!-- %1$s: sqm_applied_uci; %2$s: the device. -->
+    <string name="sqm_applied_off">Applied. %1$s; no queue runs on %2$s.</string>
+    <!-- %1$s: sqm_applied_uci; %2$s: sqm_applied_tc_*; %3$s: sqm_applied_boot*. -->
+    <string name="sqm_applied_on">Applied. %1$s; %2$s; %3$s.</string>
+    <!-- %1$s: a rate; %2$s: the device. -->
+    <string name="sqm_applied_shaper_on">%1$s on %2$s</string>
+    <string name="sqm_applied_and">%1$s and %2$s</string>
+    <!-- %1$s: the rates and devices. -->
+    <string name="sqm_applied_tc_cake">tc shows cake at %1$s</string>
+    <!-- %1$s: the qdisc under HTB; %2$s: the rates and devices. -->
+    <string name="sqm_applied_tc_htb">tc shows HTB with %1$s at %2$s</string>
+    <string name="sqm_applied_boot">sqm starts at boot</string>
+    <!-- %1$s: the uci interface (wan). -->
+    <string name="sqm_applied_boot_hotplug">sqm starts at boot, and its hotplug script restarts the queue whenever %1$s comes up</string>
+    <string name="sqm_applied_offload">Hardware flow offloading is on, though, so the flows it takes over skip the queue.</string>
+    <!-- %1$d: seconds waited; %2$s: what is missing, clauses joined by sqm_list_semicolon. -->
+    <string name="sqm_not_applied">After %1$d s, %2$s.</string>
+    <string name="sqm_list_semicolon">%1$s; %2$s</string>
+    <!-- %1$s: why the re-read failed. -->
+    <string name="sqm_not_applied_reread">The batch ran, but the router couldn\'t be re-read: %1$s.</string>
+    <!-- %1$d: the exit code. -->
+    <string name="sqm_not_applied_exit">The command exited %1$d.</string>
+    <!-- %1$d: the exit code; %2$s: what it printed (left as is). -->
+    <string name="sqm_not_applied_exit_said">The command exited %1$d: %2$s</string>
+    <string name="sqm_not_applied_log">logread -e SQM says what run.sh did.</string>
+    <!-- Install results, inside "Failed: …" when they failed. -->
+    <string name="sqm_install_busy">another change is still running.</string>
+    <string name="sqm_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <!-- %1$s: the package; %2$d: the exit code. -->
+    <string name="sqm_install_missing">%1$s still isn\'t on the router (exit %2$d).</string>
+    <!-- %1$s: the path of run.sh. -->
+    <string name="sqm_installed">Installed — %1$s is there.</string>
+    <string name="sqm_installed_running">A queue an older /etc/config/sqm had on is running.</string>
+    <string name="sqm_installed_idle">Nothing is shaped until a queue here is applied.</string>
+
+    <!-- Network › Mesh › Add a node: the cable-first guide on the primary's side. "LAN", "WAN",
+         "root" and "failsafe" are OpenWrt's words. -->
+    <string name="addnode_title">Add a node</string>
+    <!-- The name field's starting value. %1$d: the node's number, 2 for the first node. -->
+    <string name="addnode_default_name">Node %1$d</string>
+    <!-- The name a blank name field stands for. -->
+    <string name="addnode_blank_name">Node</string>
+    <!-- A switch port the board file doesn't name. %1$s: its number. -->
+    <string name="addnode_port_switch">port %1$s</string>
+    <string name="addnode_this_router">this router</string>
+    <string name="addnode_new_router">new router</string>
+    <string name="addnode_node">node</string>
+    <!-- Above the step's progress bar. -->
+    <string name="addnode_stage_joining">JOINING</string>
+    <string name="addnode_stage_done">DONE</string>
+    <!-- %1$d: this step; %2$d: how many. -->
+    <string name="addnode_stage_step">STEP %1$d OF %2$d</string>
+    <string name="addnode_not_connected">Not connected.</string>
+    <!-- %1$s: the held socket (lan2, port 3); %2$s: the primary router's name. -->
+    <string name="addnode_cable1_title">Plug a cable into socket %1$s of %2$s</string>
+    <string name="addnode_cable1_body">It is held apart for the new router. Any Ethernet cable will do.</string>
+    <string name="addnode_cable2_title">Plug the other end into any LAN socket of the new router</string>
+    <string name="addnode_cable2_body">Not its WAN socket — usually the odd-coloured one.</string>
+    <string name="addnode_find_failed">Could not find it</string>
+    <!-- %1$s: the socket. -->
+    <string name="addnode_find_failed_body">Nothing answered on %1$s.</string>
+    <!-- %1$s: the router's model. -->
+    <string name="addnode_found_model">Found a %1$s</string>
+    <string name="addnode_found">Found a router</string>
+    <string name="addnode_found_body">It answers on %1$s. Leave the cable in from here on.</string>
+    <string name="addnode_finding">Looking for the router…</string>
+    <!-- %1$s: the primary router's name; %2$s: the socket. -->
+    <string name="addnode_finding_body">%1$s is listening on %2$s. This takes a few seconds.</string>
+    <string name="addnode_waiting">Waiting for the cable…</string>
+    <string name="addnode_waiting_body">Nothing on %1$s yet. Check both ends are seated; the light on the socket comes on when it is.</string>
+    <plurals name="addnode_candidates">
+        <item quantity="one">%1$d device answers on that socket; the first is tried. Unplug anything else on it.</item>
+        <item quantity="other">%1$d devices answer on that socket; the first is tried. Unplug anything else on it.</item>
+    </plurals>
+    <string name="addnode_failsafe_title">It booted into failsafe mode</string>
+    <string name="addnode_failsafe_body">The reset button was held while it started, so it is running with no services and none of its saved settings: nothing can join from there. Power it off and on to boot normally — or, if it should start over as a fresh install, reset it from here.</string>
+    <!-- %1$s: the primary router's name. -->
+    <string name="addnode_failsafe_note">Resetting wipes every setting on it. The cable stays in and %1$s finds it again once it is back up.</string>
+    <string name="addnode_password_title">Enter its root password</string>
+    <string name="addnode_password_body">%1$s signs in over the cable. A fresh OpenWrt install has none: leave this empty. The password never leaves your network.</string>
+    <string name="addnode_password_label">ROOT PASSWORD</string>
+    <string name="addnode_ready">Ready to join</string>
+    <string name="addnode_reading">Reading the router…</string>
+    <!-- %1$s: the node's name; %2$s: the primary router's name. -->
+    <string name="addnode_ready_body">%1$s becomes a node of %2$s with the same Wi-Fi everywhere.</string>
+    <string name="addnode_ready_body_unnamed">It becomes a node of %1$s with the same Wi-Fi everywhere.</string>
+    <string name="addnode_failed">Could not finish</string>
+    <!-- %1$s: the primary router's name; %2$s: the node's name. -->
+    <string name="addnode_failed_rolled_back">Nothing changed on %1$s. %2$s put its own config back and is exactly as it was.</string>
+    <string name="addnode_failed_stopped">The join stopped.</string>
+    <string name="addnode_joining">Joining…</string>
+    <string name="addnode_joining_body">Everything runs through %1$s over the cable; this phone stays where it is.</string>
+    <!-- %1$s: the node's name; %2$s: the primary router's name. -->
+    <string name="addnode_done_title">%1$s is now a node of %2$s</string>
+    <string name="addnode_done_title_unnamed">It is now a node of %1$s</string>
+    <string name="addnode_done_wired">Leave the cable in — that is its wired backhaul.</string>
+    <string name="addnode_done_wireless">Unplug the cable and place it where it should live. Its mesh point finds %1$s on its own; if the link never comes up, plug the cable back in — it works wired on any socket now.</string>
+    <!-- The footer's status line. -->
+    <string name="addnode_status_isolating">setting a socket apart…</string>
+    <string name="addnode_status_failed">failed</string>
+    <!-- %1$s: the socket. -->
+    <string name="addnode_status_held">socket %1$s held · waiting for the cable…</string>
+    <string name="addnode_status_answers">a router answers on %1$s</string>
+    <string name="addnode_status_finding">cable in %1$s; looking for the router…</string>
+    <!-- %1$s: the primary router's name. -->
+    <string name="addnode_status_resetting">resetting through %1$s…</string>
+    <string name="addnode_status_signing">signing in through %1$s…</string>
+    <string name="addnode_status_failsafe">failsafe mode · no services running</string>
+    <string name="addnode_status_sign_in_failed">sign-in failed</string>
+    <!-- %1$s: the router's model; %2$s: the socket. -->
+    <string name="addnode_status_reached_model">%1$s · reached on %2$s</string>
+    <string name="addnode_status_reached">router · reached on %1$s</string>
+    <!-- %1$s: the node's new address. -->
+    <string name="addnode_status_wired">%1$s · wired · Wi-Fi up to date</string>
+    <string name="addnode_status_checking">%1$s · wireless · checking the mesh link…</string>
+    <string name="addnode_status_no_peer">%1$s · wireless · no mesh peer yet</string>
+    <!-- %1$s: the node's new address; %2$d: signal in dBm. -->
+    <string name="addnode_status_weak">%1$s · wireless · %2$d dBm, move it closer</string>
+    <string name="addnode_status_signal">%1$s · wireless · %2$d dBm</string>
+    <string name="addnode_next">Next</string>
+    <string name="addnode_plugged_in">I\'ve plugged it in</string>
+    <string name="addnode_try_again">Try again</string>
+    <string name="addnode_reset">Reset it and reboot</string>
+    <string name="addnode_resetting">Resetting…</string>
+    <string name="addnode_reset_hold">Keep holding — wipes its settings</string>
+    <string name="addnode_sign_in">Sign in</string>
+    <string name="addnode_signing_in">Signing in…</string>
+    <string name="addnode_join">Join</string>
+    <!-- %1$s: the node's name. -->
+    <string name="addnode_open_named">Open %1$s</string>
+    <string name="addnode_open_node">Open the node</string>
+    <string name="addnode_join_saved">Join a router already in this app</string>
+    <string name="addnode_wrong_router">That\'s not the right router</string>
+    <string name="addnode_back_to_mesh">Back to Mesh</string>
+    <string name="addnode_saved_title">Already in this app?</string>
+    <string name="addnode_saved_body">A router this app can already reach joins from its own Mesh page: the app connects to it and opens the join for %1$s there.</string>
+    <string name="addnode_connect_join">Connect &amp; join</string>
+    <string name="addnode_backhaul_wired">The cable stays in. The node gets its own 5 GHz channel.</string>
+    <!-- %1$s: the mesh ID; %2$s: its band; %3$s: the primary router's name. -->
+    <string name="addnode_backhaul_wireless">Joins %1$s on %2$s once the cable comes out at the end. Wireless nodes share %3$s\'s channel.</string>
+    <string name="addnode_backhaul_no_link">%1$s has no mesh link yet. Turn it on from its Mesh page first.</string>
+    <string name="addnode_review_wifi">Wi-Fi</string>
+    <plurals name="addnode_review_ssids">
+        <item quantity="one">%1$d SSID copied</item>
+        <item quantity="other">%1$d SSIDs copied</item>
+    </plurals>
+    <string name="addnode_review_backup">backup</string>
+    <string name="addnode_review_backup_value">saved first</string>
+    <!-- %1$s: the node's name; %2$s: the primary router's name; %3$d: seconds. -->
+    <string name="addnode_review_note">DHCP, DNS and the firewall turn off on %1$s; %2$s keeps doing that. If it can\'t be reached within %3$d s it restores itself.</string>
+    <string name="addnode_review_note_unnamed">DHCP, DNS and the firewall turn off on the node; %1$s keeps doing that. If it can\'t be reached within %2$d s it restores itself.</string>
+    <string name="addnode_step_running">running…</string>
+    <!-- The drawing's callout over the held socket. %1$s: the socket. -->
+    <string name="addnode_socket_held">%1$s · held for the new router</string>
+    <string name="addnode_socket_any">any LAN socket</string>
+    <!-- Finding the new router on the primary (NodeSetup). -->
+    <string name="addnode_error_no_socket">Every LAN socket on the primary has something in it. Free one up for the new router.</string>
+    <!-- %1$s: the socket the cable went into; %2$s: the one held for it. -->
+    <string name="addnode_note_moved">The cable went into %1$s, not %2$s. Moving the hold there.</string>
+    <string name="addnode_note_waiting">Nothing answers on %1$s yet. Give the router a minute to boot.</string>
+    <string name="addnode_error_no_answer">No router answered on %1$s. Is the cable in one of its LAN sockets, and is it powered?</string>
+    <string name="addnode_error_primary_gone">the primary stopped answering</string>
+    <string name="addnode_error_not_lan">%1$s is not in the LAN, so it cannot be held apart.</string>
+    <string name="addnode_error_refused">The router refused that password.</string>
+    <!-- %1$s: the board's name, as the router reports it. -->
+    <string name="addnode_error_failsafe">%1$s is in failsafe mode.</string>
+    <string name="addnode_error_failsafe_unnamed">The router is in failsafe mode.</string>
+    <!-- %1$s: what the hop printed, or addnode_nothing_back. -->
+    <string name="addnode_error_hop_silent">No answer over the cable: %1$s</string>
+    <string name="addnode_nothing_back">nothing came back</string>
+    <string name="addnode_error_hop_failed">the hop failed</string>
+    <!-- %1$s: why, or addnode_no_answer. -->
+    <string name="addnode_error_wipe">Could not reset it: %1$s</string>
+    <string name="addnode_no_answer">no answer</string>
+    <string name="addnode_note_wiping">Resetting and rebooting; it answers again in a minute or two.</string>
+    <string name="addnode_error_start">Could not start the join from here. Try again.</string>
+    <!-- The join's checklist (MeshJoin). -->
+    <string name="addnode_step_key">Install the app\'s SSH key</string>
+    <string name="addnode_step_backup">Save a backup to this phone and the router</string>
+    <!-- %1$s: a package name (wpad-mesh-mbedtls). -->
+    <string name="addnode_step_install">Install %1$s</string>
+    <string name="addnode_step_write">Write the node config</string>
+    <!-- %1$s: the primary router's name. -->
+    <string name="addnode_step_return_socket">Return the socket to %1$s\'s LAN</string>
+    <!-- %1$s: the node's new address. -->
+    <string name="addnode_step_find">Find the node at %1$s</string>
+    <string name="addnode_step_services">Switch off DHCP, DNS and the firewall on the node</string>
+    <string name="addnode_detail_key_installed">installed</string>
+    <string name="addnode_detail_key_there">already there</string>
+    <!-- %1$s: the backup's file name. -->
+    <string name="addnode_detail_backup_kept">%1$s · copy kept on the router</string>
+    <string name="addnode_detail_backup_phone">%1$s · no copy on the router</string>
+    <!-- %1$s: why the backup failed. -->
+    <string name="addnode_error_backup">No backup, no join: %1$s</string>
+    <string name="addnode_detail_downloading_wifi">downloading; Wi-Fi here drops for about a minute</string>
+    <!-- %1$s: the wpad package it kept. -->
+    <string name="addnode_detail_router_kept">the router kept %1$s</string>
+    <string name="addnode_detail_node_kept">the node kept %1$s</string>
+    <!-- %1$s: the package that should have been installed. -->
+    <string name="addnode_error_swap">%1$s did not install. Nothing else was changed.</string>
+    <string name="addnode_error_swap_later">%1$s did not install, so the node has no mesh point yet. It works wired; retry the swap from its Mesh page.</string>
+    <!-- %1$d: seconds. -->
+    <string name="addnode_detail_committed">committed; the node keeps it only if the app finds it within %1$d s</string>
+    <string name="addnode_detail_confirming">confirming over the cable</string>
+    <string name="addnode_detail_reloading">waiting for the node to reload…</string>
+    <string name="addnode_detail_not_reached">not reached in %1$d s</string>
+    <string name="addnode_error_cable_timeout">The node did not answer over the cable in time, so it put its old config back on its own. The socket stays held; unplug the cable, plug it in again, and retry.</string>
+    <string name="addnode_detail_socket_back">socket back in the LAN</string>
+    <!-- %1$s: the primary router's name. -->
+    <string name="addnode_detail_over_cable">over the cable, on %1$s\'s LAN</string>
+    <!-- %1$s: the home SSID; %2$s: the primary router's name. -->
+    <string name="addnode_detail_phone_joins">your phone joins %1$s on its own — stay near %2$s</string>
+    <string name="addnode_detail_phone_joins_home">your phone joins the home Wi-Fi on its own — stay near %1$s</string>
+    <!-- %1$s: the node's new address. -->
+    <string name="addnode_error_find_cable">The node was not reachable at %1$s in time, so it put its old config back on its own. It is as it was, on the cable; unplug it, plug it in again, and retry.</string>
+    <!-- %1$s: the node's new address; %2$s: its old one. -->
+    <string name="addnode_error_find">The node was not reachable at %1$s in time, so it put its old config back on its own. It is still at %2$s.</string>
+    <string name="addnode_detail_confirmed">confirmed</string>
+    <string name="addnode_detail_downloading_via">downloading through %1$s</string>
+    <string name="addnode_detail_installing">installing…</string>
+    <string name="addnode_detail_radios">waiting for the radios to come back…</string>
+    <!-- %1$s: an address. -->
+    <string name="addnode_error_host_key">Something else answers at %1$s with a different host key.</string>
+    <!-- %1$d: seconds so far; %2$s: an address. -->
+    <string name="addnode_detail_waiting">%1$ds — waiting for %2$s to answer</string>
 </resources>

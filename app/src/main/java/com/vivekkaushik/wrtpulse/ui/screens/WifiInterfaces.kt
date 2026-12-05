@@ -193,7 +193,7 @@ private fun InterfaceListRow(
         return
     }
     val undoing = row.deleting
-    val shareLabel = stringResource(R.string.wifi_action_share)
+    val shareLabel = stringResource(R.string.common_share)
     val label = stringResource(if (undoing) R.string.wifi_action_undo else R.string.wifi_action_delete)
     SwipeToReveal(
         actions = listOfNotNull(
@@ -956,7 +956,7 @@ fun ApFormScreen(
             }
             if (!open) {
                 Column {
-                    FieldLabel(stringResource(R.string.wifi_label_password))
+                    FieldLabel(stringResource(R.string.common_label_password))
                     FormTextField(
                         value = password,
                         onChange = { password = it },
@@ -965,7 +965,7 @@ fun ApFormScreen(
                     ) {
                         Icon(
                             WrtIcons.Eye,
-                            stringResource(if (reveal) R.string.wifi_cd_hide else R.string.wifi_cd_show),
+                            stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                             Modifier.size(17.dp).clickable { reveal = !reveal },
                             tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
@@ -1355,7 +1355,7 @@ fun ClientJoinScreen(
             }
             if (!open) {
                 Column {
-                    FieldLabel(stringResource(R.string.wifi_label_password))
+                    FieldLabel(stringResource(R.string.common_label_password))
                     FormTextField(
                         value = password,
                         onChange = { password = it },
@@ -1364,7 +1364,7 @@ fun ClientJoinScreen(
                     ) {
                         Icon(
                             WrtIcons.Eye,
-                            stringResource(if (reveal) R.string.wifi_cd_hide else R.string.wifi_cd_show),
+                            stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                             Modifier.size(17.dp).clickable { reveal = !reveal },
                             tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
@@ -2343,7 +2343,7 @@ fun WifiSection(
                     FormActionBar(
                         pendingCount = store.pendingCount,
                         countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
-                        saveLabel = stringResource(R.string.wifi_review_apply),
+                        saveLabel = stringResource(R.string.common_review_apply),
                         saveEnabled = true,
                         onCancel = onRevert,
                         onSave = onReviewApply,

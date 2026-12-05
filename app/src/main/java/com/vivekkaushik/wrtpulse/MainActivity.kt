@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.ContextCompat
@@ -218,6 +219,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(ticker) { ticker.run(1000L) }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val flow = remember {
         WrtRuntime.init(context.applicationContext)
@@ -1009,7 +1011,11 @@ private fun WrtPulseApp() {
                                                 entity = row,
                                                 backups = File(context.filesDir, "backups"),
                                                 existingKeyPem = runCatching { row.privateKey?.let { WrtRuntime.vault.open(it) } }.getOrNull(),
-                                                existingNodes = savedRouters.orEmpty().count { it.meshPrimary == primary.identity },
+                                                defaultName = resources.getString(
+                                                    R.string.addnode_default_name,
+                                                    com.vivekkaushik.wrtpulse.ops.MeshOps.defaultNodeNumber(savedRouters.orEmpty().count { it.meshPrimary == primary.identity }),
+                                                ),
+                                                blankName = resources.getString(R.string.addnode_blank_name),
                                             )
                                         },
                                         // The row follows the node: its new address, its mesh
@@ -1111,7 +1117,11 @@ private fun WrtPulseApp() {
                                                 ),
                                                 backups = File(context.filesDir, "backups"),
                                                 existingKeyPem = null,
-                                                existingNodes = savedRouters.orEmpty().count { it.meshPrimary == savedEntity?.identity },
+                                                defaultName = resources.getString(
+                                                    R.string.addnode_default_name,
+                                                    com.vivekkaushik.wrtpulse.ops.MeshOps.defaultNodeNumber(savedRouters.orEmpty().count { it.meshPrimary == savedEntity?.identity }),
+                                                ),
+                                                blankName = resources.getString(R.string.addnode_blank_name),
                                             )
                                         },
                                         persistVia = { setup, join, outcome ->

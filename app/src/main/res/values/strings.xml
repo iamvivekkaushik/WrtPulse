@@ -13,11 +13,29 @@
     <string name="common_back">Back</string>
     <string name="common_reread">Re-read</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_done">Done</string>
     <string name="common_continue">Continue</string>
     <string name="common_add">Add</string>
     <string name="common_save">Save</string>
     <string name="common_scan">Scan</string>
     <string name="common_rescan">Rescan</string>
+    <string name="common_label_password">PASSWORD</string>
+    <string name="common_cd_show">show</string>
+    <string name="common_cd_hide">hide</string>
+    <string name="common_share">Share</string>
+    <string name="common_copied">Copied to the clipboard.</string>
+    <string name="common_applying">Applying…</string>
+    <string name="common_review_apply">Review &amp; Apply</string>
+    <string name="common_review_changes">Review changes</string>
+    <string name="common_discard_all">Discard all</string>
+    <!-- Tag beside a field or card the user has changed but not applied yet. -->
+    <string name="common_tag_edited">EDITED</string>
+    <plurals name="common_apply_changes">
+        <item quantity="one">Apply %1$d change</item>
+        <item quantity="other">Apply %1$d changes</item>
+    </plurals>
+    <!-- The journal's rollback line when an apply arms no rollback. -->
+    <string name="common_rollback_none">none armed</string>
     <!-- The SSH round trip shown in a screen's top bar. -->
     <string name="common_latency_ms">%1$d ms</string>
     <!-- Wraps a reason: an error message, or a line the router printed (left in English). -->

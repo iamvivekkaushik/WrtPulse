@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.HostKeyStore
@@ -15,6 +16,8 @@ import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.MeshOps
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.delay
 import java.util.Base64
 
@@ -41,8 +44,8 @@ class NodeSetup(
     var nodeAddress by mutableStateOf<String?>(null)
     var password by mutableStateOf("")
     var board by mutableStateOf<BoardInfo?>(null); private set
-    var error by mutableStateOf<String?>(null); private set
-    var note by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+    var note by mutableStateOf<UiText?>(null); private set
     var released by mutableStateOf(false); private set
 
     /** The router answered from failsafe mode: no services, no saved config, nothing to join with. */
@@ -54,7 +57,9 @@ class NodeSetup(
     var jump: JumpSession? = null; private set
 
     /** The socket as the case labels it, when the board file says; else the netdev or port number. */
-    val portLabel: String get() = port?.let { p -> if (p.startsWith("sw:")) "port ${p.removePrefix("sw:")}" else p } ?: "?"
+    val portLabel: UiText get() = port?.let { p ->
+        if (p.startsWith("sw:")) UiText.res(R.string.addnode_port_switch, p.removePrefix("sw:")) else UiText.verbatim(p)
+    } ?: UiText.verbatim("?")
 
     /**
      * Watches for the cable, isolates the socket, finds the router. Runs until [Phase.Found]
@@ -70,7 +75,7 @@ class NodeSetup(
             var networkUci = Parsers.uciShow(primary.exec(Commands.NETWORK_CONFIG, timeoutMs = 10_000).stdout)
             var links = readLinks()
             val held = MeshOps.heldSetupPort(networkUci) ?: MeshOps.freeLanSockets(links.first, links.second, networkUci).firstOrNull()
-                ?: run { fail("Every LAN socket on the primary has something in it. Free one up for the new router."); return }
+                ?: run { fail(UiText.res(R.string.addnode_error_no_socket)); return }
             if (MeshOps.heldSetupPort(networkUci) == null) {
                 hold(networkUci, held) ?: return
                 networkUci = Parsers.uciShow(primary.exec(Commands.NETWORK_CONFIG, timeoutMs = 10_000).stdout)
@@ -87,7 +92,7 @@ class NodeSetup(
                 val other = MeshOps.newlyUpPort(links.first, now.first, links.second, now.second, networkUci)
                 links = now
                 if (other != null && other != held) {
-                    note = "The cable went into $other, not ${portLabel}. Moving the hold there."
+                    note = UiText.res(R.string.addnode_note_moved, other, portLabel)
                     runCatching { primary.exec(Commands.SETUP_RELEASE_KEEP_CABLE, timeoutMs = 40_000) }
                     networkUci = Parsers.uciShow(primary.exec(Commands.NETWORK_CONFIG, timeoutMs = 10_000).stdout)
                     hold(networkUci, other) ?: return
@@ -107,18 +112,18 @@ class NodeSetup(
                     phase = Phase.Found
                     return
                 }
-                note = "Nothing answers on $portLabel yet. Give the router a minute to boot."
+                note = UiText.res(R.string.addnode_note_waiting, portLabel)
             }
-            fail("No router answered on $portLabel. Is the cable in one of its LAN sockets, and is it powered?")
+            fail(UiText.res(R.string.addnode_error_no_answer, portLabel))
         } catch (e: SshException) {
-            fail(e.message ?: "the primary stopped answering")
+            fail(e.message?.let { e.uiText() } ?: UiText.res(R.string.addnode_error_primary_gone))
         }
     }
 
     /** Isolates one socket on the primary, with the router's own carrier-gated undo armed. */
     private suspend fun hold(networkUci: Map<String, String>, socket: String): Unit? {
         val isolate = MeshOps.setupPortOps(networkUci, socket)
-            ?: run { fail("$socket is not in the LAN, so it cannot be held apart."); return null }
+            ?: run { fail(UiText.res(R.string.addnode_error_not_lan, socket)); return null }
         val release = MeshOps.setupReleaseOps(MeshOps.afterIsolation(networkUci, socket), socket)
         primary.exec(Commands.setupApply(isolate, release, Commands.socketLinkCheck(socket)), timeoutMs = 40_000)
             .requireOk("isolate setup port")
@@ -146,13 +151,16 @@ class NodeSetup(
             val out = session.exec(Commands.HOP_PROBE, timeoutMs = 15_000)
             val json = when (val v = hopVerdict(out)) {
                 is HopVerdict.Board -> v.json
-                HopVerdict.Refused -> { fail("The router refused that password."); return null }
+                HopVerdict.Refused -> { fail(UiText.res(R.string.addnode_error_refused)); return null }
                 is HopVerdict.Failsafe -> {
                     failsafe = true
-                    fail("${v.boardName.ifBlank { "The router" }} is in failsafe mode.")
+                    fail(
+                        if (v.boardName.isBlank()) UiText.res(R.string.addnode_error_failsafe_unnamed)
+                        else UiText.res(R.string.addnode_error_failsafe, v.boardName),
+                    )
                     return null
                 }
-                is HopVerdict.NoAnswer -> { fail("No answer over the cable: ${v.detail}"); return null }
+                is HopVerdict.NoAnswer -> { fail(UiText.res(R.string.addnode_error_hop_silent, v.detail)); return null }
             }
             board = Parsers.board(json)
             val keys = session.exec(Commands.HOST_KEY_LINES, timeoutMs = 10_000).stdout
@@ -161,7 +169,7 @@ class NodeSetup(
             phase = Phase.Ready
             session
         } catch (e: SshException) {
-            fail(e.message ?: "the hop failed")
+            fail(e.message?.let { e.uiText() } ?: UiText.res(R.string.addnode_error_hop_failed))
             null
         }
     }
@@ -176,7 +184,8 @@ class NodeSetup(
         val target = SshTarget("$addr%${MeshOps.SETUP_BRIDGE}", 22, "root", identity)
         val out = runCatching { JumpSession(primary, target, password).exec(Commands.FAILSAFE_WIPE, timeoutMs = 30_000) }.getOrNull()
         if (out?.stdout?.contains("wiped") != true) {
-            fail("Could not reset it: ${out?.stderr?.trim()?.lines()?.lastOrNull().orEmpty().ifBlank { "no answer" }}")
+            val why = out?.stderr?.trim()?.lines()?.lastOrNull().orEmpty()
+            fail(UiText.res(R.string.addnode_error_wipe, if (why.isBlank()) UiText.res(R.string.addnode_no_answer) else UiText.verbatim(why)))
             return false
         }
         failsafe = false
@@ -184,7 +193,7 @@ class NodeSetup(
         board = null
         nodeAddress = null
         candidates.clear()
-        note = "Resetting and rebooting; it answers again in a minute or two."
+        note = UiText.res(R.string.addnode_note_wiping)
         phase = Phase.Watching
         return true
     }
@@ -206,7 +215,7 @@ class NodeSetup(
         released = true
     }
 
-    private fun fail(why: String) {
+    private fun fail(why: UiText) {
         error = why
         phase = Phase.Failed
     }
@@ -217,7 +226,7 @@ class NodeSetup(
         /** dropbear on the far side closed the session: the password was wrong. */
         data object Refused : HopVerdict
         data class Failsafe(val boardName: String) : HopVerdict
-        data class NoAnswer(val detail: String) : HopVerdict
+        data class NoAnswer(val detail: UiText) : HopVerdict
     }
 
     companion object {
@@ -240,7 +249,8 @@ class NodeSetup(
             }
             val err = out.stderr.trim()
             if (out.stdout.isBlank() && (err.contains("closed", ignoreCase = true) || err.contains("auth", ignoreCase = true))) return HopVerdict.Refused
-            return HopVerdict.NoAnswer(err.lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty().ifBlank { "nothing came back" })
+            val said = err.lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
+            return HopVerdict.NoAnswer(if (said.isBlank()) UiText.res(R.string.addnode_nothing_back) else UiText.verbatim(said))
         }
 
         /** `ssh-ed25519 AAAA… comment` lines → pinnable keys. */

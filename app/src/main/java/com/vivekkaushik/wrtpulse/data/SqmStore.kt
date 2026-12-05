@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -14,6 +15,9 @@ import com.vivekkaushik.wrtpulse.ops.SqmDraft
 import com.vivekkaushik.wrtpulse.ops.SqmQueue
 import com.vivekkaushik.wrtpulse.ops.SqmState
 import com.vivekkaushik.wrtpulse.ops.SqmTarget
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -23,7 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How an Apply ended, as the re-read after it found the router. */
-data class SqmOutcome(val ok: Boolean, val message: String)
+data class SqmOutcome(val ok: Boolean, val message: UiText)
 
 /** Why a speed test's CPU figure says the router, not the line, may have set its numbers. */
 enum class SqmCpu {
@@ -99,7 +103,7 @@ class SqmStore(
     var state by mutableStateOf<SqmState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** The queue as staged; null while it is as the router has it. */
     var staged by mutableStateOf<SqmDraft?>(null); private set
@@ -141,7 +145,7 @@ class SqmStore(
             error = null
         }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -198,7 +202,7 @@ class SqmStore(
     val pendingCount: Int get() = ops().size
 
     /** Why the staged queue can't be applied; empty when it can, or when nothing is staged. */
-    fun problems(): List<String> {
+    fun problems(): List<UiText> {
         val want = staged ?: return emptyList()
         return state?.let { Sqm.problems(it, want) } ?: Sqm.problems(want)
     }
@@ -208,11 +212,13 @@ class SqmStore(
      * after a reboot. Only an Apply that writes the queue on runs `enable`, so the line says
      * Apply fixes it only while such an Apply is staged.
      */
-    fun bootNote(): String? {
+    fun bootNote(): UiText? {
         val s = state ?: return null
         if (saved()?.on != true || s.bootEnabled) return null
-        val note = "uci has this queue on, but /etc/init.d/sqm isn't enabled, so it won't come back after a reboot."
-        return if (staged?.on == true && ops().isNotEmpty()) "$note Apply enables it." else note
+        val note = UiText.res(R.string.sqm_boot_note)
+        return if (staged?.on == true && ops().isNotEmpty()) {
+            UiText.res(R.string.common_sentences_2, note, UiText.res(R.string.sqm_boot_note_apply))
+        } else note
     }
 
     /**
@@ -324,7 +330,7 @@ class SqmStore(
         val command = try {
             Commands.sqmApply(ops, want.on)
         } catch (e: IllegalArgumentException) {
-            return applied(false, "Nothing was applied: ${e.message}")
+            return applied(false, UiText.res(R.string.sqm_outcome_refused, e.message.orEmpty()))
         }
         applying = true
         error = null
@@ -334,15 +340,21 @@ class SqmStore(
             try {
                 beforeApply?.invoke()
             } catch (e: SshException) {
-                return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
+                return applied(false, UiText.res(R.string.sqm_outcome_snapshot_failed, e.uiText()))
             }
             val diff = JournalTitles.diff(diffLines())
-            journal = session.journal?.begin(JournalArea.Network, "Network › Smart queue (SQM)", JournalTitles.of("Smart queue", diff), diff, listOf(command))
+            // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
+            journal = session.journal?.let { j ->
+                j.begin(
+                    JournalArea.Network, j.text(UiText.res(R.string.sqm_journal_screen)),
+                    JournalTitles.of(j.text(UiText.res(R.string.sqm_journal_subject)), diff), diff, listOf(command),
+                )
+            }
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return applied(false, "Couldn't apply: ${e.message}")
+                return applied(false, UiText.res(R.string.sqm_outcome_exec_failed, e.uiText()))
             }
             var last: SqmState? = null
             for (i in 0 until settleTries) {
@@ -351,7 +363,7 @@ class SqmStore(
                 last = now
                 if (Sqm.missing(now, section, want).isEmpty()) {
                     staged = null
-                    return applied(true, "Applied. ${appliedLine(now, section, want)}")
+                    return applied(true, appliedLine(now, section, want))
                 }
             }
             val after = last
@@ -377,48 +389,72 @@ class SqmStore(
     /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
     private var journal: JournalHandle? = null
 
-    private fun applied(kept: Boolean, message: String): Boolean {
+    private fun applied(kept: Boolean, message: UiText): Boolean {
         outcome = SqmOutcome(kept, message)
-        journal?.let { if (kept) it.kept(readBack = message, rollback = "none armed") else it.failed(message) }
+        journal?.let { if (kept) it.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none)) else it.failed(message) }
         journal = null
         afterApply?.invoke(kept)
         return kept
     }
 
-    private fun appliedLine(now: SqmState, section: String, want: SqmDraft): String {
+    /**
+     * "Applied. uci reads …; tc shows …; sqm starts at boot…" — each clause a resource, joined by
+     * the resources' own "; " and "and", so a language can reorder them.
+     */
+    private fun appliedLine(now: SqmState, section: String, want: SqmDraft): UiText {
         val q = now.queues.first { it.section == section }
-        val uci = "uci reads sqm.$section " +
-            listOf("enabled", "interface", "download", "upload").joinToString(", ") { "$it ${Sqm.readBack(q, it)}" }
-        if (!want.on) return "$uci; no queue runs on ${want.device}."
+        val values = listOf("enabled", "interface", "download", "upload").map { option ->
+            UiText.res(R.string.sqm_option_value, option, Sqm.readBack(q, option))
+        }
+        val uci = UiText.res(R.string.sqm_applied_uci, "sqm.$section", values[0], values[1], values[2], values[3])
+        if (!want.on) return UiText.res(R.string.sqm_applied_off, uci, want.device)
         val tc = now.tc[want.device]
         val shaped = buildList {
-            if ((want.upload.toLongOrNull() ?: 0L) > 0L) add("${Sqm.shaperText(tc?.shaperBits)} on ${want.device}")
+            if ((want.upload.toLongOrNull() ?: 0L) > 0L) {
+                add(UiText.res(R.string.sqm_applied_shaper_on, Sqm.shaperText(tc?.shaperBits), want.device))
+            }
             if ((want.download.toLongOrNull() ?: 0L) > 0L) {
-                add("${Sqm.shaperText(tc?.ifbShaperBits)} on ${tc?.ifb ?: Sqm.ifbName(want.device)}")
+                add(UiText.res(R.string.sqm_applied_shaper_on, Sqm.shaperText(tc?.ifbShaperBits), tc?.ifb ?: Sqm.ifbName(want.device)))
             }
         }
-        val boot = if (now.hotplug) {
-            "sqm starts at boot, and its hotplug script restarts the queue whenever ${Sqm.ifaceOf(now, want.device) ?: want.device} comes up"
+        val rates = shaped.reduceOrNull { a, b -> UiText.res(R.string.sqm_applied_and, a, b) } ?: UiText.res(R.string.sqm_shaper_none)
+        val shaper = if (want.qdisc == Sqm.CAKE) {
+            UiText.res(R.string.sqm_applied_tc_cake, rates)
         } else {
-            "sqm starts at boot"
+            UiText.res(R.string.sqm_applied_tc_htb, want.qdisc, rates)
         }
-        val shaper = if (want.qdisc == Sqm.CAKE) "cake" else "HTB with ${want.qdisc}"
-        val offload = if (now.hwOffload) " Hardware flow offloading is on, though, so the flows it takes over skip the queue." else ""
-        return "$uci; tc shows $shaper at ${shaped.joinToString(" and ")}; $boot.$offload"
+        val boot = if (now.hotplug) {
+            UiText.res(R.string.sqm_applied_boot_hotplug, Sqm.ifaceOf(now, want.device) ?: want.device)
+        } else {
+            UiText.res(R.string.sqm_applied_boot)
+        }
+        val line = UiText.res(R.string.sqm_applied_on, uci, shaper, boot)
+        return if (now.hwOffload) UiText.res(R.string.common_sentences_2, line, UiText.res(R.string.sqm_applied_offload)) else line
     }
 
-    private fun notApplied(after: SqmState?, section: String, want: SqmDraft, result: ExecResult): String {
-        val waited = (settleTries - 1) * settleStepMs / 1000
-        val exit = if (result.ok) "" else " The command exited ${result.exitCode}" + (said(result)?.let { ": $it" } ?: ".")
-        if (after == null) return "The batch ran, but the router couldn't be re-read: $error.$exit"
-        val missing = Sqm.missing(after, section, want)
-        val log = if (want.on) " logread -e SQM says what run.sh did." else ""
-        return "After $waited s, " + missing.joinToString("; ") + ".$exit$log"
+    private fun notApplied(after: SqmState?, section: String, want: SqmDraft, result: ExecResult): UiText {
+        val waited = ((settleTries - 1) * settleStepMs / 1000).toInt()
+        val exit = when {
+            result.ok -> null
+            else -> said(result)?.let { UiText.res(R.string.sqm_not_applied_exit_said, result.exitCode, it) }
+                ?: UiText.res(R.string.sqm_not_applied_exit, result.exitCode)
+        }
+        val head = if (after == null) {
+            UiText.res(R.string.sqm_not_applied_reread, error ?: UiText.res(R.string.sqm_value_unknown))
+        } else {
+            val missing = Sqm.missing(after, section, want)
+            UiText.res(R.string.sqm_not_applied, waited, missing.reduceOrNull { a, b -> UiText.res(R.string.sqm_list_semicolon, a, b) } ?: UiText.res(R.string.sqm_value_unknown))
+        }
+        val log = if (after != null && want.on) UiText.res(R.string.sqm_not_applied_log) else null
+        return listOfNotNull(head, exit, log).reduce { a, b -> UiText.res(R.string.common_sentences_2, a, b) }
     }
 
     // ---- sqm-scripts itself ----
 
-    /** What installing sqm-scripts would take, for the consent dialog. */
+    /**
+     * What installing sqm-scripts would take, for the consent dialog. [InstallPlan.problem] is a
+     * String every install offer shares (ops/Parsers.kt): it stays English until that type moves.
+     */
     suspend fun planInstall(): InstallPlan = try {
         val out = session.exec(Commands.SQM_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout), pkg = Sqm.PACKAGE)
@@ -431,25 +467,32 @@ class SqmStore(
      * on the router now, not just a clean exit. It shapes nothing itself.
      */
     /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(): String =
-        session.journal.action(JournalArea.System, "Network › Smart queue (SQM)", "Install sqm-scripts", listOf(Commands.SQM_INSTALL)) { installRun() }
+    suspend fun install(): Outcome =
+        session.journal.action(
+            JournalArea.System, UiText.res(R.string.sqm_journal_screen),
+            UiText.res(R.string.sqm_journal_install, Sqm.PACKAGE), listOf(Commands.SQM_INSTALL),
+        ) { installRun() }
 
-    private suspend fun installRun(): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(): Outcome {
+        if (applying) return Outcome.failed(failed(UiText.res(R.string.sqm_install_busy)))
         applying = true
         try {
             val result = try {
                 session.exec(Commands.SQM_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            val after = read() ?: return Outcome.failed(
+                failed(UiText.res(R.string.sqm_install_reread_failed, error ?: UiText.res(R.string.sqm_value_unknown))),
+            )
             if (!after.installed) {
-                return "Failed: " + (said(result) ?: "sqm-scripts still isn't on the router (exit ${result.exitCode}).")
+                return Outcome.failed(
+                    failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.sqm_install_missing, Sqm.PACKAGE, result.exitCode)),
+                    exitCode = result.exitCode,
+                )
             }
-            return "Installed — ${Commands.SQM_RUN} is there. " +
-                if (after.running.isNotEmpty()) "A queue an older /etc/config/sqm had on is running."
-                else "Nothing is shaped until a queue here is applied."
+            val then = UiText.res(if (after.running.isNotEmpty()) R.string.sqm_installed_running else R.string.sqm_installed_idle)
+            return Outcome.done(UiText.res(R.string.common_sentences_2, UiText.res(R.string.sqm_installed, Commands.SQM_RUN), then))
         } finally {
             applying = false
         }
@@ -462,6 +505,9 @@ class SqmStore(
             .joinToString(" ").takeLast(240).ifEmpty { null }
 
     companion object {
+        /** "Failed: …" around a reason. The [Outcome]'s kind carries the failure; this is only the words. */
+        private fun failed(why: UiText): UiText = UiText.res(R.string.common_failed, why)
+
         const val READ_TIMEOUT_MS = 20_000L
 
         /** run.sh waits up to 10 s for its run lock, and the first start checks every qdisc it knows. */

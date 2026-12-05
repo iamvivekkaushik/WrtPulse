@@ -33,9 +33,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.GuestConfig
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.ops.WifiQrPlan
@@ -97,11 +99,11 @@ fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, nod
         Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (kind.lanReaches) WrtIcons.IotWifi else WrtIcons.GuestWifi, null, Modifier.size(18.dp), tint = Wrt.AccentInk)
             Spacer(Modifier.size(9.dp))
-            Text(kind.label, style = sans(16f, 650))
+            Text(stringResource(kind.words.label), style = sans(16f, 650))
         }
         when {
             !store.loaded && store.error == null ->
-                Text("Reading the router…", style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 20.dp))
+                Text(stringResource(R.string.guest_reading), style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 20.dp))
             store.existing != null -> ManageGuest(store, onDismiss, onShare = if (readNow) ({ sharing = true }) else null)
             // A node carries the primary's copy, or nothing until the primary has one to push.
             store.mirrored != null || node != null -> MirroredGuest(store, node)
@@ -124,48 +126,42 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     val kind = store.kind
 
     Text(
-        if (kind.lanReaches) {
-            "A separate SSID for smart-home devices. They reach the internet, your LAN can " +
-                "reach them, and they cannot reach your LAN — own subnet, own DHCP, firewalled off."
-        } else {
-            "A separate SSID that reaches the internet but not your LAN — its own subnet, its own " +
-                "DHCP, firewalled off from everything else."
-        },
+        stringResource(if (kind.lanReaches) R.string.iot_create_intro else R.string.guest_create_intro),
         style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
         modifier = Modifier.padding(top = 6.dp),
     )
 
-    FieldLabel("NETWORK NAME")
+    FieldLabel(stringResource(R.string.guest_label_name))
     FormTextField(ssid, { ssid = it })
 
     Spacer(Modifier.height(11.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FieldLabel(if (open) "OPEN — NO PASSWORD" else "PASSWORD")
+        FieldLabel(stringResource(if (open) R.string.guest_label_open else R.string.common_label_password))
         FlexSpacer()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("Open", style = sans(11f, 600, if (open) Wrt.Amber else Wrt.TextDim))
+            Text(stringResource(R.string.wifi_security_open), style = sans(11f, 600, if (open) Wrt.Amber else Wrt.TextDim))
             WToggle(open) { open = !open }
         }
     }
     if (!open) {
         FormTextField(key, { key = it }, password = true, masked = !reveal) {
             Icon(
-                WrtIcons.Eye, if (reveal) "hide" else "show",
+                WrtIcons.Eye, stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                 Modifier.size(17.dp).clickable { reveal = !reveal },
                 tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
             )
             Icon(
-                WrtIcons.Refresh, "new password",
+                WrtIcons.Refresh, stringResource(R.string.wifi_cd_new_password),
                 Modifier.size(17.dp).clickable { key = GuestStore.passphrase(); reveal = true },
                 tint = Wrt.TextTertiary,
             )
         }
         if (key.length < 8) {
-            Text("A WPA password must be 8–63 characters.", style = sans(10.5f, 400, Wrt.Amber), modifier = Modifier.padding(top = 5.dp))
+            Text(stringResource(R.string.wifi_problem_wpa_length), style = sans(10.5f, 400, Wrt.Amber), modifier = Modifier.padding(top = 5.dp))
         }
     } else {
         Text(
-            "Anyone in range can join. Fine for a café-style network; keep isolation on.",
+            stringResource(R.string.guest_open_note),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(top = 5.dp),
         )
@@ -173,7 +169,7 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
 
     if (store.radios.size > 1) {
         Spacer(Modifier.height(12.dp))
-        FieldLabel(if (kind.preferBand != null) "BANDS — 2.4 GHz ONLY BY DEFAULT" else "BANDS")
+        FieldLabel(stringResource(if (kind.preferBand != null) R.string.guest_label_bands_24 else R.string.guest_label_bands))
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             store.radios.forEach { radio ->
                 val on = radio.section in selected
@@ -187,10 +183,9 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("Isolate clients", style = sans(12.5f, 600))
+            Text(stringResource(R.string.guest_isolate), style = sans(12.5f, 600))
             Text(
-                if (kind.lanReaches) "Devices can't see each other. Off by default — hubs, casting and bulbs often need to."
-                else "Guests can't see each other — only the internet.",
+                stringResource(if (kind.lanReaches) R.string.iot_isolate_note else R.string.guest_isolate_note),
                 style = sans(10f, 400, Wrt.TextDim, lineHeight = 14.sp), modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -201,14 +196,14 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     // The store's pick, not the form's defaults: the form can start from an earlier read, and
     // this one follows the read the sheet waits for. Create builds on the same subnet.
     Text(
-        (if (kind.lanReaches) "Devices get" else "Guests get") +
-            " ${store.freeSubnet.substringBeforeLast('.')}.0/24 · " +
-            (if (kind.lanReaches) "internet, reachable from your LAN" else "internet only") +
-            " · applied across wireless, network, dhcp, firewall.",
+        stringResource(
+            if (kind.lanReaches) R.string.iot_create_summary else R.string.guest_create_summary,
+            "${store.freeSubnet.substringBeforeLast('.')}.0/24",
+        ),
         style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
     )
 
-    store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+    store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
 
     Spacer(Modifier.height(14.dp))
     // Held while the sheet's read is under way, as the switch and Remove are: that read may
@@ -216,9 +211,9 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
     val ready = ssid.isNotBlank() && selected.isNotEmpty() && (open || key.length in 8..63) &&
         !store.applying && !store.loading
     val label = when {
-        store.applying -> "Creating…"
-        selected.isEmpty() -> "Pick a band"
-        else -> "Create ${kind.noun}"
+        store.applying -> stringResource(R.string.guest_creating)
+        selected.isEmpty() -> stringResource(R.string.guest_pick_band)
+        else -> stringResource(kind.words.create)
     }
     if (ready) {
         PrimaryButton(label) {
@@ -233,44 +228,43 @@ private fun CreateGuest(store: GuestStore, hostname: String?, onDismiss: () -> U
         DisabledButton(label)
     }
     Spacer(Modifier.height(6.dp))
-    GhostButton("Cancel", onClick = onDismiss)
+    GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
 }
 
 @Composable
 private fun MirroredGuest(store: GuestStore, node: NodeOf?) {
     val kind = store.kind
     val net = store.mirrored
-    val primary = node?.primaryName ?: "its primary"
+    val primary = node?.primaryName
     if (net != null) {
         Column(Modifier.padding(top = 8.dp)) {
-            Text(net.ssid.ifBlank { kind.noun.replaceFirstChar { it.uppercase() } }, style = sans(15f, 650))
+            Text(net.ssid.ifBlank { stringResource(kind.words.name) }, style = sans(15f, 650))
             Text(
-                (if (net.enabled) "on the air" else "switched off") +
-                    (if (net.open) " · open" else " · WPA2") +
-                    " · " + net.bands.joinToString(", ") { d -> store.radios.firstOrNull { it.section == d }?.band ?: d },
+                listOf(
+                    stringResource(if (net.enabled) R.string.guest_state_on_air else R.string.guest_state_off),
+                    if (net.open) stringResource(R.string.guest_state_open) else "WPA2", // i18n-keep: security standard
+                    net.bands.joinToString(", ") { d -> store.radios.firstOrNull { it.section == d }?.band ?: d },
+                ).joinToString(" · "),
                 style = sans(11f, 400, if (net.enabled) Wrt.Green else Wrt.TextDim),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
         Text(
-            "A copy of $primary's ${kind.noun}. This router is a mesh node, so the SSID, password " +
-                "and firewall are set on $primary and pushed here; devices on it get their address from $primary.",
+            if (primary != null) stringResource(kind.words.mirrored, primary) else stringResource(kind.words.mirroredUnnamed),
             style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 12.dp),
         )
     } else {
         Text(
-            "This router is a mesh node of $primary, so it does not run a ${kind.noun} of its own. " +
-                "Create one on $primary and push Wi-Fi to the nodes from its Mesh page; it appears here " +
-                "on the bands this router has.",
+            if (primary != null) stringResource(kind.words.none, primary) else stringResource(kind.words.noneUnnamed),
             style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 12.dp),
         )
     }
-    store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+    store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
     node?.openPrimary?.let { open ->
         Spacer(Modifier.height(16.dp))
-        GhostButton("Open $primary", Modifier.fillMaxWidth(), onClick = open)
+        GhostButton(stringResource(R.string.guest_open_primary, node.primaryName), Modifier.fillMaxWidth(), onClick = open)
     }
 }
 
@@ -285,10 +279,12 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
 
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(net.ssid.ifBlank { kind.noun.replaceFirstChar { it.uppercase() } }, style = sans(15f, 650))
+            Text(net.ssid.ifBlank { stringResource(kind.words.name) }, style = sans(15f, 650))
             Text(
-                (if (net.enabled) "on the air" else "switched off") +
-                    (if (net.open) " · open" else " · WPA2"),
+                listOf(
+                    stringResource(if (net.enabled) R.string.guest_state_on_air else R.string.guest_state_off),
+                    if (net.open) stringResource(R.string.guest_state_open) else "WPA2", // i18n-keep: security standard
+                ).joinToString(" · "),
                 style = sans(11f, 400, if (net.enabled) Wrt.Green else Wrt.TextDim),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -299,7 +295,7 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
 
     if (!net.open) {
         Spacer(Modifier.height(12.dp))
-        FieldLabel("PASSWORD")
+        FieldLabel(stringResource(R.string.common_label_password))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -314,14 +310,14 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
                 if (reveal) net.key.ifBlank { "—" } else "•".repeat(net.key.length.coerceIn(6, 16)),
                 style = mono(13f, 500), modifier = Modifier.weight(1f),
             )
-            Icon(WrtIcons.Eye, if (reveal) "hide" else "show", Modifier.size(17.dp).clickable { reveal = !reveal }, tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary)
+            Icon(WrtIcons.Eye, stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show), Modifier.size(17.dp).clickable { reveal = !reveal }, tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary)
             Icon(
-                WrtIcons.Copy, "copy",
+                WrtIcons.Copy, stringResource(R.string.guest_cd_copy),
                 Modifier.size(16.dp).clickable { clipboard.setText(AnnotatedString(net.key)); copied = true },
                 tint = if (copied) Wrt.AccentInk else Wrt.TextTertiary,
             )
         }
-        if (copied) Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
+        if (copied) Text(stringResource(R.string.common_copied), style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
     }
 
     // Null until a read made in this opening is back (see GuestSheet): nothing to share from before it.
@@ -340,24 +336,24 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
         }
     }
 
-    store.notice?.let { Text(it, style = sans(11f, 400, Wrt.AccentInk, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
-    store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+    store.notice?.let { Text(it.resolve(), style = sans(11f, 400, Wrt.AccentInk, lineHeight = 16.sp), modifier = Modifier.padding(top = 12.dp)) }
+    store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
 
     Spacer(Modifier.height(16.dp))
     // Not while the sheet's read is under way: remove() reads the router again first, and a
     // read already running would make that one return without reading.
     HoldButton(
-        if (store.applying) "Removing…" else "Remove ${kind.noun}",
-        "Hold — removes the whole network",
+        if (store.applying) stringResource(R.string.guest_removing) else stringResource(kind.words.remove),
+        stringResource(R.string.guest_remove_hold),
         Modifier.fillMaxWidth(), danger = true, enabled = !store.applying && !store.loading, height = 46.dp,
     ) { scope.launch { if (store.remove()) onDismiss() } }
     Text(
-        "Deletes the ${kind.ssidSuffix} SSID, its subnet, DHCP pool and firewall zone.",
+        stringResource(kind.words.removeNote),
         style = sans(10f, 400, Wrt.TextDim, lineHeight = 14.sp),
         modifier = Modifier.padding(top = 6.dp),
     )
     Spacer(Modifier.height(6.dp))
-    GhostButton("Done", onClick = onDismiss)
+    GhostButton(stringResource(R.string.common_done), onClick = onDismiss)
 }
 
 @Composable

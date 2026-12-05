@@ -63,6 +63,10 @@ import com.vivekkaushik.wrtpulse.data.Client
 import com.vivekkaushik.wrtpulse.data.Demo
 import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.data.Inventory
+import com.vivekkaushik.wrtpulse.data.installFailed
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.resolve
+import androidx.compose.ui.platform.LocalContext
 import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
@@ -407,12 +411,52 @@ internal fun PackageInstallDialog(
     thenLabel: String? = null,
     then: (() -> Unit)? = null,
     command: String? = null,
+) = InstallDialog(
+    title, blurb, plan, { install().let { InstallResult(it, failed = installFailed(it)) } },
+    onDismiss, thenLabel, then, command,
+)
+
+/**
+ * [PackageInstallDialog] for a store whose install returns an [Outcome] (#18): its kind, not its
+ * words, says whether the install failed.
+ */
+@Composable
+internal fun PackageInstallDialogOutcome(
+    title: String,
+    blurb: String,
+    plan: suspend () -> InstallPlan,
+    install: suspend () -> Outcome,
+    onDismiss: () -> Unit,
+    thenLabel: String? = null,
+    then: (() -> Unit)? = null,
+    command: String? = null,
+) {
+    val resources = LocalContext.current.resources
+    InstallDialog(
+        title, blurb, plan, { install().let { InstallResult(it.text.resolve(resources), failed = !it.ok) } },
+        onDismiss, thenLabel, then, command,
+    )
+}
+
+/** What an install came to, as the dialog shows it. */
+private class InstallResult(val text: String, val failed: Boolean)
+
+@Composable
+private fun InstallDialog(
+    title: String,
+    blurb: String,
+    plan: suspend () -> InstallPlan,
+    install: suspend () -> InstallResult,
+    onDismiss: () -> Unit,
+    thenLabel: String?,
+    then: (() -> Unit)?,
+    command: String?,
 ) {
     val fetchPlan = plan
     val scope = rememberCoroutineScope()
     var plan by remember { mutableStateOf<InstallPlan?>(null) }
     var installing by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<InstallResult?>(null) }
     LaunchedEffect(Unit) { plan = fetchPlan() }
 
     Dialog(onDismissRequest = { if (!installing) onDismiss() }) {
@@ -478,13 +522,13 @@ internal fun PackageInstallDialog(
             }
             if (result != null) {
                 Text(
-                    result!!,
-                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                    result!!.text,
+                    style = mono(10.5f, 500, if (result!!.failed) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
-            if (result?.startsWith("Failed") == false) {
+            if (result?.failed == false) {
                 if (then != null && thenLabel != null) {
                     PrimaryButton(thenLabel, onClick = { then(); onDismiss() })
                     Spacer(Modifier.height(6.dp))

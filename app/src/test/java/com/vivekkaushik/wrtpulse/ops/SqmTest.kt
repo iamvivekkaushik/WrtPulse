@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -316,7 +317,7 @@ class SqmTest {
         assertEquals("eth1", Sqm.target(s, "pppoe-wan").section)
         assertEquals(listOf("enabled" to "1", "interface" to "pppoe-wan"), Sqm.changes(s, on))
         assertEquals(listOf("set sqm.eth1.enabled='1'", "set sqm.eth1.interface='pppoe-wan'"), Sqm.ops(s, on))
-        assertEquals("wan · holds the default route", Sqm.deviceHint(s, "pppoe-wan"))
+        assertEquals("wan · holds the default route", Sqm.deviceHint(s, "pppoe-wan").joinToString(" · ") { it.en() })
         assertEquals("piece_of_cake.qos", Sqm.scriptOf(s, on))
     }
 
@@ -324,16 +325,16 @@ class SqmTest {
     fun `a DSA board's wan socket is the device`() {
         val s = state(dump = DSA_DUMP)
         assertEquals("wan", Sqm.saved(s).device)
-        assertEquals("wan · holds the default route", Sqm.deviceHint(s, "wan"))
+        assertEquals("wan · holds the default route", Sqm.deviceHint(s, "wan").joinToString(" · ") { it.en() })
     }
 
     @Test
     fun `with two default routes the lowest metric wins and the line says so`() {
         val s = state(dump = MULTI_DUMP)
         assertEquals("eth1", Sqm.defaultDevice(s))
-        assertEquals("wan · holds the default route, lowest metric of 2", Sqm.deviceHint(s, "eth1"))
-        assertEquals("wwan · has a default route, but eth1's metric is lower", Sqm.deviceHint(s, "phy0-sta0"))
-        assertEquals("lte · no default route", Sqm.deviceHint(s, "usb0"))
+        assertEquals("wan · holds the default route, lowest metric of 2", Sqm.deviceHint(s, "eth1").joinToString(" · ") { it.en() })
+        assertEquals("wwan · has a default route, but eth1's metric is lower", Sqm.deviceHint(s, "phy0-sta0").joinToString(" · ") { it.en() })
+        assertEquals("lte · no default route", Sqm.deviceHint(s, "usb0").joinToString(" · ") { it.en() })
         // The routed uplinks best first, then the wan zone's, then what a queue names. Never the LAN.
         assertEquals(listOf("eth1", "phy0-sta0", "usb0"), Sqm.devices(s))
         assertEquals(listOf("pppoe-wan", "eth1"), Sqm.devices(state(dump = PPPOE_DUMP)))
@@ -420,7 +421,7 @@ class SqmTest {
         val s = state(uci = "")
         val saved = Sqm.saved(s)
         assertEquals(SqmDraft(false, "pppoe-wan", "", "", "cake"), saved)
-        assertTrue(Sqm.problems(saved.copy(on = true)).any { "download" in it })
+        assertTrue(Sqm.problems(saved.copy(on = true)).any { "download" in it.en() })
         val want = saved.copy(on = true, download = "84800", upload = "16800")
         assertEquals(emptyList<String>(), Sqm.problems(want))
         assertEquals("set sqm.wan=queue", Sqm.ops(s, want).first())
@@ -462,7 +463,7 @@ class SqmTest {
         assertEquals(1, Sqm.problems(ok.copy(download = "0", upload = "0")).size)
         // Off, both 0 is only what's written.
         assertEquals(emptyList<String>(), Sqm.problems(ok.copy(on = false, download = "0", upload = "0")))
-        assertEquals("Type the upload rate in kbit/s, or 0 to leave uploads unshaped.", Sqm.problems(ok.copy(upload = "")).single())
+        assertEquals("Type the upload rate in kbit/s, or 0 to leave uploads unshaped.", Sqm.problems(ok.copy(upload = "")).single().en())
         assertEquals(1, Sqm.problems(ok.copy(download = "123456789")).size)
         assertEquals(1, Sqm.problems(ok.copy(download = "08")).size)
         assertEquals(1, Sqm.problems(ok.copy(device = "")).size)
@@ -483,11 +484,11 @@ class SqmTest {
 
     @Test
     fun `the field shows its rate in Mbit per second`() {
-        assertEquals("84.8 Mbps", Sqm.mbpsLabel("84800"))
-        assertEquals("0.5 Mbps", Sqm.mbpsLabel("500"))
-        assertEquals("not shaped", Sqm.mbpsLabel("0"))
-        assertEquals("1.50 Gbps", Sqm.mbpsLabel("1500000"))
-        assertEquals("", Sqm.mbpsLabel(""))
+        assertEquals("84.8 Mbps", Sqm.mbpsLabel("84800")?.en().orEmpty())
+        assertEquals("0.5 Mbps", Sqm.mbpsLabel("500")?.en().orEmpty())
+        assertEquals("not shaped", Sqm.mbpsLabel("0")?.en().orEmpty())
+        assertEquals("1.50 Gbps", Sqm.mbpsLabel("1500000")?.en().orEmpty())
+        assertEquals("", Sqm.mbpsLabel("")?.en().orEmpty())
     }
 
     @Test
@@ -567,29 +568,29 @@ class SqmTest {
     @Test
     fun `a queue is confirmed by uci, rc dot d, its state file and tc at both rates`() {
         val s = state(uci = applied, running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to shaped))
-        assertEquals(emptyList<String>(), Sqm.missing(s, "eth1", want))
+        assertEquals(emptyList<String>(), missingEn(s, "eth1", want))
         assertEquals(
             listOf("/etc/init.d/sqm isn't enabled, so nothing would start the queue after a reboot"),
-            Sqm.missing(s.copy(bootEnabled = false), "eth1", want),
+            missingEn(s.copy(bootEnabled = false), "eth1", want),
         )
         assertEquals(
             listOf("uci changes sqm still lists 2 lines, so the commit didn't take"),
-            Sqm.missing(s.copy(uncommitted = 2), "eth1", want),
+            missingEn(s.copy(uncommitted = 2), "eth1", want),
         )
         assertEquals(
             listOf("run.sh keeps no state file for pppoe-wan, so no queue runs there"),
-            Sqm.missing(s.copy(running = emptySet()), "eth1", want),
+            missingEn(s.copy(running = emptySet()), "eth1", want),
         )
         assertEquals(
             listOf("tc shows no shaper on ifb4pppoe-wan, not 85000 kbit/s", "pppoe-wan has no ingress hook sending its downloads to ifb4pppoe-wan"),
-            Sqm.missing(s.copy(tc = mapOf("pppoe-wan" to shaped.copy(ingress = false, ifbShaperBits = null))), "eth1", want),
+            missingEn(s.copy(tc = mapOf("pppoe-wan" to shaped.copy(ingress = false, ifbShaperBits = null))), "eth1", want),
         )
         assertEquals(
             listOf("tc shows 10000 kbit/s on pppoe-wan, not 16800 kbit/s"),
-            Sqm.missing(s.copy(tc = mapOf("pppoe-wan" to shaped.copy(shaperBits = 10_000_000L))), "eth1", want),
+            missingEn(s.copy(tc = mapOf("pppoe-wan" to shaped.copy(shaperBits = 10_000_000L))), "eth1", want),
         )
-        assertEquals(listOf("download reads '85000'"), Sqm.missing(s, "eth1", want.copy(download = "84800")).take(1))
-        assertEquals(listOf("uci has no sqm.wan"), Sqm.uciMissing(s, "wan", want))
+        assertEquals(listOf("download reads '85000'"), missingEn(s, "eth1", want.copy(download = "84800")).take(1))
+        assertEquals(listOf("uci has no sqm.wan"), uciMissingEn(s, "wan", want))
     }
 
     @Test
@@ -599,7 +600,7 @@ class SqmTest {
         // tc prints 1234567 kbit/s as 1234Mbit, and 2345678 as 2345Mbit.
         val tc = shaped.copy(shaperBits = Parsers.tcRateBits("2345Mbit"), ifbShaperBits = Parsers.tcRateBits("1234Mbit"))
         val s = state(uci = uci, running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to tc))
-        assertEquals(emptyList<String>(), Sqm.missing(s, "eth1", fast))
+        assertEquals(emptyList<String>(), missingEn(s, "eth1", fast))
     }
 
     @Test
@@ -607,20 +608,20 @@ class SqmTest {
         val upOnly = shaped.copy(ingress = false, ifbShaperBits = null)
         val uci = applied.replace("download='85000'", "download='0'")
         val s = state(uci = uci, running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to upOnly))
-        assertEquals(emptyList<String>(), Sqm.missing(s, "eth1", want.copy(download = "0")))
+        assertEquals(emptyList<String>(), missingEn(s, "eth1", want.copy(download = "0")))
         val downOnly = shaped.copy(shaperBits = null)
         val s2 = state(uci = applied.replace("upload='16800'", "upload='0'"), running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to downOnly))
-        assertEquals(emptyList<String>(), Sqm.missing(s2, "eth1", want.copy(upload = "0")))
+        assertEquals(emptyList<String>(), missingEn(s2, "eth1", want.copy(upload = "0")))
     }
 
     @Test
     fun `off is confirmed by no state file and no shaper left on the ifb`() {
         val off = want.copy(on = false)
         val uci = applied.replace("enabled='1'", "enabled='0'")
-        assertEquals(emptyList<String>(), Sqm.missing(state(uci = uci, boot = false), "eth1", off))
+        assertEquals(emptyList<String>(), missingEn(state(uci = uci, boot = false), "eth1", off))
         assertEquals(
             listOf("run.sh still keeps a state file for pppoe-wan", "tc still shows 85000 kbit/s on ifb4pppoe-wan"),
-            Sqm.missing(state(uci = uci, running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to shaped)), "eth1", off),
+            missingEn(state(uci = uci, running = setOf("pppoe-wan"), tc = mapOf("pppoe-wan" to shaped)), "eth1", off),
         )
     }
 
@@ -628,7 +629,7 @@ class SqmTest {
     fun `a device that doesn't exist says so`() {
         val gone = SqmTc("pppoe-wan", present = false, ifb = "ifb4pppoe-wan")
         val s = state(uci = applied, tc = mapOf("pppoe-wan" to gone))
-        assertTrue(Sqm.missing(s, "eth1", want).contains("pppoe-wan doesn't exist on the router right now, so run.sh started no queue on it"))
+        assertTrue(missingEn(s, "eth1", want).contains("pppoe-wan doesn't exist on the router right now, so run.sh started no queue on it"))
         assertFalse(Sqm.present(s, "pppoe-wan"))
         assertTrue(Sqm.present(state(), "pppoe-wan"))
         assertFalse(Sqm.present(state(), "eth1"))
@@ -636,13 +637,13 @@ class SqmTest {
 
     @Test
     fun `the hub row`() {
-        assertEquals("sqm-scripts not installed", Sqm.hubSummary(SqmState()))
-        assertEquals("off", Sqm.hubSummary(state()))
-        assertEquals("on in uci · not running", Sqm.hubSummary(state(uci = applied)))
-        assertEquals("cake · ↓ 85.0 ↑ 16.8 Mbps", Sqm.hubSummary(state(uci = applied, running = setOf("pppoe-wan"))))
+        assertEquals("sqm-scripts not installed", Sqm.hubSummary(SqmState()).en())
+        assertEquals("off", Sqm.hubSummary(state()).en())
+        assertEquals("on in uci · not running", Sqm.hubSummary(state(uci = applied)).en())
+        assertEquals("cake · ↓ 85.0 ↑ 16.8 Mbps", Sqm.hubSummary(state(uci = applied, running = setOf("pppoe-wan"))).en())
         assertEquals(
             "cake · ↓ 85.0 ↑ — Mbps",
-            Sqm.hubSummary(state(uci = applied.replace("upload='16800'", "upload='0'"), running = setOf("pppoe-wan"))),
+            Sqm.hubSummary(state(uci = applied.replace("upload='16800'", "upload='0'"), running = setOf("pppoe-wan"))).en(),
         )
     }
 
@@ -713,7 +714,7 @@ class SqmTest {
         // Off, with no device, a batch that writes the interface still needs one picked.
         val none = state(uci = "", dump = noRoute)
         assertEquals("", Sqm.saved(none).device)
-        assertEquals(listOf("Pick the interface to shape."), Sqm.problems(none, SqmDraft(false, "", "84800", "0", "cake")))
+        assertEquals(listOf("Pick the interface to shape."), Sqm.problems(none, SqmDraft(false, "", "84800", "0", "cake")).map { it.en() })
         assertEquals(emptyList<String>(), Sqm.problems(SqmDraft(false, "", "84800", "0", "cake")))
     }
 
@@ -992,3 +993,8 @@ class SqmTest {
         val TC_WORD = Regex("(?<![\\w/.-])tc(?= )")
     }
 }
+
+/** The read-back clauses in English (#18). */
+private fun missingEn(s: SqmState, section: String, want: SqmDraft): List<String> = Sqm.missing(s, section, want).map { it.en() }
+
+private fun uciMissingEn(s: SqmState, section: String, want: SqmDraft): List<String> = Sqm.uciMissing(s, section, want).map { it.en() }

@@ -1064,7 +1064,7 @@ private fun NameStep(
             },
             Wrt.TextSecondary,
         )
-        join.error?.let { NoteLine(it, Wrt.Red) }
+        join.error?.let { NoteLine(it.resolve(), Wrt.Red) }
         if (!join.loaded && join.error == null) NoteLine(stringResource(R.string.mesh_join_reading_router), Wrt.TextDim)
         val wirelessBlocked = join.backhaul == Backhaul.Wireless && !join.profile.wirelessReady
         if (wirelessBlocked) {
@@ -1222,13 +1222,13 @@ private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit
                         if (s.state == JoinStep.State.Running) StatusDot(tone, 6.dp, pulse = true, periodMs = 1200)
                     }
                     Column {
-                        Text(s.label, style = sans(12f, 600, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
-                        s.detail?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        Text(s.label.resolve(), style = sans(12f, 600, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
+                        (s.detail?.resolve() ?: s.archiveDetail)?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
         }
-        join.error?.let { NoteLine(it, Wrt.Red) }
+        join.error?.let { NoteLine(it.resolve(), Wrt.Red) }
         if (!join.applying && !join.done) {
             GhostButton(stringResource(R.string.common_back), Modifier.padding(top = 12.dp), onClick = onBack)
         }
@@ -1251,7 +1251,7 @@ private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit
             stringResource(
                 when {
                     join.done && !join.viaPrimary -> R.string.mesh_open_node
-                    join.done -> R.string.mesh_done
+                    join.done -> R.string.common_done
                     join.viaPrimary -> R.string.common_back
                     else -> R.string.mesh_back_to_router
                 },
@@ -1308,7 +1308,7 @@ fun LeaveMeshScreen(
                 val lan = if (routerRestored) store?.onRouterSnapshotLan else candidate?.lanAddress
                 MeshCard(stringResource(R.string.mesh_leave_rebooting_title), stringResource(R.string.mesh_leave_rebooting_body)) {
                     lan?.let { NoteLine(stringResource(R.string.mesh_leave_comes_back_note, it), Wrt.Amber) }
-                    PrimaryButton(stringResource(R.string.mesh_done), Modifier.padding(top = 12.dp)) { onLeft(lan) }
+                    PrimaryButton(stringResource(R.string.common_done), Modifier.padding(top = 12.dp)) { onLeft(lan) }
                 }
                 return@Column
             }

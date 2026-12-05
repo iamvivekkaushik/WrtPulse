@@ -8,11 +8,9 @@
 2 ui/Modifiers.kt
 70 ui/screens/About.kt
 107 ui/screens/Adblock.kt
-131 ui/screens/AddNode.kt
 42 ui/screens/Alerts.kt
 85 ui/screens/Backup.kt
-154 ui/screens/Clients.kt
-34 ui/screens/Country.kt
+152 ui/screens/Clients.kt
 101 ui/screens/Cron.kt
 84 ui/screens/Dashboard.kt
 121 ui/screens/Ddns.kt
@@ -21,7 +19,6 @@
 35 ui/screens/FactoryReset.kt
 263 ui/screens/Firewall.kt
 155 ui/screens/Firmware.kt
-53 ui/screens/GuestWifi.kt
 9 ui/screens/HostKey.kt
 29 ui/screens/Journal.kt
 56 ui/screens/KeyImport.kt
@@ -36,7 +33,6 @@
 97 ui/screens/Routes.kt
 62 ui/screens/Schedule.kt
 29 ui/screens/Sheets.kt
-105 ui/screens/Sqm.kt
 51 ui/screens/SshKeys.kt
 99 ui/screens/System.kt
 66 ui/screens/Terminal.kt
@@ -45,7 +41,6 @@
 129 ui/screens/Usage.kt
 187 ui/screens/Wan.kt
 59 ui/screens/WgAddPeer.kt
-32 ui/screens/WifiShare.kt
 99 ui/screens/WireGuard.kt
 7 ui/theme/ThemeSetting.kt
 14 widget/WidgetConfigActivity.kt

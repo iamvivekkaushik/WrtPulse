@@ -45,6 +45,7 @@ import com.vivekkaushik.wrtpulse.data.ZoneMismatch
 import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Regulatory
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
 import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
@@ -282,7 +283,7 @@ fun SystemScreen(
                     "Country / regulatory domain",
                     "Sets which Wi-Fi channels & TX power are legal",
                     if (isLive) {
-                        country?.ifBlank { null }?.let { "$it · ${Regulatory.nameOf(it)}" } ?: "unset"
+                        country?.ifBlank { null }?.let { "$it · ${Regulatory.nameOf(it).resolve()}" } ?: "unset"
                     } else "IN · India",
                     onClick = if (isLive) onOpenCountry else null,
                 )

@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -312,8 +314,8 @@ class MeshAddressTest {
         assertEquals("Node-2", MeshOps.hostnameOf("Node 2"))
         assertEquals("Attic-Node", MeshOps.hostnameOf("  Attic / Node! "))
         assertEquals("node", MeshOps.hostnameOf("***"))
-        assertEquals("Node 2", MeshOps.defaultNodeName(0))
-        assertEquals("Node 4", MeshOps.defaultNodeName(2))
+        assertEquals("Node 2", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(0)).en())
+        assertEquals("Node 4", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(2)).en())
     }
 
     @Test
@@ -869,7 +871,7 @@ class CaseSocketsTest {
     fun `a two-socket deco is drawn with two sockets, wan and held`() {
         val sockets = MeshOps.caseSockets(decoMidSetup, listOf(decoSwitch), decoBoard)
         assertEquals(
-            listOf(CaseSocket("sw:3", "WAN", SocketRole.Wan), CaseSocket("sw:5", "lan2", SocketRole.Held)),
+            listOf(CaseSocket("sw:3", UiText.verbatim("WAN"), SocketRole.Wan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Held)),
             sockets,
         )
         // The setup's own reading of the held port wins over the config's.
@@ -893,7 +895,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         assertEquals(
-            listOf(CaseSocket("sw:3", "lan1", SocketRole.Lan), CaseSocket("sw:5", "lan2", SocketRole.Lan)),
+            listOf(CaseSocket("sw:3", UiText.verbatim("lan1"), SocketRole.Lan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Lan)),
             MeshOps.caseSockets(idle, listOf(decoSwitch), decoBoard, held = null),
         )
     }
@@ -922,7 +924,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         val sockets = MeshOps.caseSockets(uci, listOf(SwitchDev("switch0", 6, 0, "rtl8367", emptyMap(), emptyMap())), emptyMap(), held = "sw:3")
-        assertEquals(listOf("port 1", "port 2", "port 3", "port 4", "WAN"), sockets.map { it.label })
+        assertEquals(listOf("port 1", "port 2", "port 3", "port 4", "WAN"), sockets.map { it.label.en() })
         assertEquals(listOf(SocketRole.Lan, SocketRole.Lan, SocketRole.Held, SocketRole.Lan, SocketRole.Wan), sockets.map { it.role })
     }
 
@@ -946,7 +948,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         val sockets = MeshOps.caseSockets(uci, emptyList(), emptyMap())
-        assertEquals(listOf("WAN", "lan1", "lan2", "lan3", "lan4"), sockets.map { it.label })
+        assertEquals(listOf("WAN", "lan1", "lan2", "lan3", "lan4"), sockets.map { it.label.en() })
         assertEquals(SocketRole.Wan, sockets[0].role)
         assertEquals(SocketRole.Held, sockets[3].role)
         assertEquals("lan3", sockets[3].id)

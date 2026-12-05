@@ -501,3 +501,12 @@ class Inventory(private val session: RouterSession) {
         }
     }
 }
+
+/**
+ * Bridge (#18): whether a String install result is a failure, for the install dialog's callers
+ * that still return words. Stores converted to [com.vivekkaushik.wrtpulse.text.Outcome] use
+ * `PackageInstallDialogOutcome` instead. Delete it, and the dialog's String entry, once no
+ * String install is left (the batches converting Clients, DNS, DDNS, UPnP, WireGuard,
+ * Diagnostics and Time each move theirs).
+ */
+fun installFailed(message: String): Boolean = message.startsWith("Failed")

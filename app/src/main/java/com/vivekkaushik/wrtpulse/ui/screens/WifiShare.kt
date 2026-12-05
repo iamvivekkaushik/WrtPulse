@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +87,7 @@ private const val QR_PAPER = 0xFFFFFFFF.toInt()
 fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
     val code = share.code ?: return
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // A password in clear and a code that joins the network: on Android 13+, keep them out of
     // the recents thumbnail while the sheet is up. Screenshots and screen casting still work,
@@ -109,13 +112,13 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
         Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(WrtIcons.Qr, null, Modifier.size(18.dp), tint = Wrt.AccentInk)
             Spacer(Modifier.size(9.dp))
-            Text("Share ${code.ssid}", style = sans(16f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.share_title, code.ssid), style = sans(16f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
             if (qr != null) {
                 Image(
                     qr,
-                    "QR code for ${code.ssid}",
+                    stringResource(R.string.share_cd_qr, code.ssid),
                     // One bitmap pixel per module, scaled up unfiltered: sharp module edges,
                     // which is what a camera locks on to. The quiet zone is the white border.
                     Modifier.size(208.dp).clip(RoundedCornerShape(12.dp)),
@@ -123,7 +126,7 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
                 )
             } else {
                 Text(
-                    "The code could not be drawn.",
+                    stringResource(R.string.share_error_draw),
                     style = mono(10.5f, 500, Wrt.Red),
                     modifier = Modifier.padding(vertical = 20.dp),
                 )
@@ -146,8 +149,8 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
         }
         Text(
             listOfNotNull(
-                if (share.onAir) "on the air" else "switched off",
-                if (code.hidden) "hidden" else null,
+                stringResource(if (share.onAir) R.string.guest_state_on_air else R.string.guest_state_off),
+                if (code.hidden) stringResource(R.string.share_state_hidden) else null,
                 share.bands.joinToString(", ").ifEmpty { null },
             ).joinToString(" · "),
             style = sans(11f, 400, if (share.onAir) Wrt.Green else Wrt.Amber),
@@ -157,7 +160,7 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
 
         if (!code.open) {
             Spacer(Modifier.height(10.dp))
-            FieldLabel("PASSWORD")
+            FieldLabel(stringResource(R.string.common_label_password))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -170,29 +173,28 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
             ) {
                 Text(code.key, style = mono(13f, 500), modifier = Modifier.weight(1f))
                 Icon(
-                    WrtIcons.Copy, "Copy the password",
+                    WrtIcons.Copy, stringResource(R.string.share_cd_copy),
                     Modifier.size(16.dp).clickable { copySecret(context, code.key); copied = true },
                     tint = if (copied) Wrt.AccentInk else Wrt.TextTertiary,
                 )
             }
             if (copied) {
-                Text("Copied to the clipboard.", style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
+                Text(stringResource(R.string.common_copied), style = sans(10f, 400, Wrt.AccentInk), modifier = Modifier.padding(top = 5.dp))
             }
         }
 
         Text(
-            "Point a phone camera at the code to join. Nothing is typed.",
+            stringResource(R.string.share_hint),
             style = sans(11f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            if (code.open) "It's an open network: the shared image carries its name and no password."
-            else "The shared image carries the password in plain text.",
+            stringResource(if (code.open) R.string.share_image_open else R.string.share_image_key),
             style = sans(11f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
         )
         if (share.pendingChanges) {
             Text(
-                "Changes to this network are waiting to be applied. The code is for the network as it runs now.",
+                stringResource(R.string.share_pending),
                 style = sans(11f, 400, Wrt.Amber, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -203,7 +205,7 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
 
         Spacer(Modifier.height(12.dp))
         PrimaryButton(
-            if (busy) "Making the image…" else "Share as image",
+            stringResource(if (busy) R.string.share_making else R.string.share_as_image),
             enabled = !busy && qr != null,
         ) {
             scope.launch {
@@ -216,14 +218,14 @@ fun WifiShareSheet(share: WifiShare, onDone: () -> Unit) {
                     throw e
                 } catch (e: Exception) {
                     // The message names a file or a format problem, never the password.
-                    failure = "Couldn't make the image: ${e.message ?: e.javaClass.simpleName}"
+                    failure = resources.getString(R.string.share_error_image, e.message ?: e.javaClass.simpleName)
                 } finally {
                     busy = false
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        GhostButton("Done", onClick = onDone)
+        GhostButton(stringResource(R.string.common_done), onClick = onDone)
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -243,7 +245,7 @@ fun ShareQrButton(onClick: () -> Unit) {
     ) {
         Icon(WrtIcons.Qr, null, Modifier.size(16.dp), tint = Wrt.AccentInk)
         Spacer(Modifier.size(8.dp))
-        Text("Share", style = sans(13.5f, 650, Wrt.AccentInk))
+        Text(stringResource(R.string.common_share), style = sans(13.5f, 650, Wrt.AccentInk))
     }
 }
 
@@ -260,7 +262,7 @@ fun ShareQrChip(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(WrtIcons.Qr, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
-        Text("Share", style = sans(11.5f, 600, Wrt.AccentInk))
+        Text(stringResource(R.string.common_share), style = sans(11.5f, 600, Wrt.AccentInk))
     }
 }
 
@@ -270,8 +272,8 @@ fun ShareQrChip(onClick: () -> Unit) {
  * because its constant, ClipDescription.EXTRA_IS_SENSITIVE, only exists from API 33.
  */
 private fun copySecret(context: Context, secret: String) {
-    val clip = ClipData.newPlainText("Wi-Fi password", secret)
-    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    val clip = ClipData.newPlainText(context.getString(R.string.share_clip_label), secret)
+    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } // i18n-keep: Android's extra key
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
 }
 
@@ -297,12 +299,12 @@ internal object WifiQrImage {
         val now = System.currentTimeMillis()
         WifiQrImages.sweep(context.cacheDir, now)
         val folder = WifiQrImages.folderFor(context.cacheDir, now)
-        if (!folder.mkdirs() && !folder.isDirectory) throw IOException("can't create ${folder.path}")
+        if (!folder.mkdirs() && !folder.isDirectory) throw IOException(context.getString(R.string.share_error_folder, folder.path))
         val file = File(folder, WifiQrImages.fileName(code.ssid))
         val card = render(context, code)
         try {
             file.outputStream().use { out ->
-                if (!card.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IOException("PNG encoding failed")
+                if (!card.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IOException(context.getString(R.string.share_error_png))
             }
         } finally {
             card.recycle()
@@ -312,15 +314,15 @@ internal object WifiQrImage {
 
     /** Android's share sheet with the PNG, readable by whichever app the user picks. */
     fun share(context: Context, file: File, ssid: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file) // i18n-keep: provider authority
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
+            type = "image/png" // i18n-keep: MIME type
             putExtra(Intent.EXTRA_STREAM, uri)
             // Lets the share sheet show the card itself in its preview.
             clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Share $ssid"))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_title, ssid)))
     }
 
     private fun render(context: Context, code: WifiCode): Bitmap {
@@ -333,17 +335,21 @@ internal object WifiQrImage {
         val monoFace = font(context, R.font.red_hat_mono_var, Typeface.MONOSPACE)
 
         val kicker = block(
-            listOfNotNull("WI-FI", code.label, if (code.hidden) "HIDDEN" else null).joinToString(" · "),
+            listOfNotNull(
+                context.getString(R.string.share_card_kicker),
+                code.label,
+                if (code.hidden) context.getString(R.string.share_card_hidden) else null,
+            ).joinToString(" · "),
             paint(sansFace, 30f, DIM, 600, tracking = 0.12f), inner,
         )
         val name = block(code.ssid, paint(sansFace, 60f, QR_INK, 650), inner)
-        val keyLabel = if (code.open) null else block("PASSWORD", paint(sansFace, 28f, DIM, 600, tracking = 0.12f), inner)
+        val keyLabel = if (code.open) null else block(context.getString(R.string.common_label_password), paint(sansFace, 28f, DIM, 600, tracking = 0.12f), inner)
         val key = if (code.open) {
-            block("Open network, no password", paint(sansFace, 36f, DIM, 500), inner)
+            block(context.getString(R.string.share_card_open), paint(sansFace, 36f, DIM, 500), inner)
         } else {
             block(code.key, paint(monoFace, 46f, QR_INK, 500), inner)
         }
-        val hint = block("Point a phone camera at the code to join.", paint(sansFace, 30f, DIM, 400), inner)
+        val hint = block(context.getString(R.string.share_card_hint), paint(sansFace, 30f, DIM, 400), inner)
 
         val height = PAD + kicker.height + 14 + name.height + 44 + qrSize + 44 +
             (keyLabel?.let { it.height + 12 } ?: 0) + key.height + 40 + hint.height + PAD
@@ -383,7 +389,7 @@ internal object WifiQrImage {
             textSize = size
             this.color = color
             letterSpacing = tracking
-            setFontVariationSettings("'wght' $weight")
+            setFontVariationSettings("'wght' $weight") // i18n-keep: font axis tag
         }
 
     /** Centred and wrapped, never hyphenated: a hyphen added to a password would read as part of it. */

@@ -23,11 +23,9 @@
     <string name="wifi_interfaces_none">This router has no wireless interfaces yet.</string>
     <string name="wifi_interfaces_reading">Reading wireless config…</string>
     <!-- Behind a swiped row. -->
-    <string name="wifi_action_share">Share</string>
     <string name="wifi_action_delete">Delete</string>
     <string name="wifi_action_undo">Undo</string>
     <string name="wifi_cd_edit">edit</string>
-    <string name="wifi_review_apply">Review &amp; Apply</string>
     <plurals name="wifi_pending_changes">
         <item quantity="one">%1$d pending change</item>
         <item quantity="other">%1$d pending changes</item>
@@ -115,13 +113,10 @@
     <string name="wifi_label_txpower">TX POWER</string>
     <string name="wifi_label_security">SECURITY</string>
     <string name="wifi_label_network">NETWORK</string>
-    <string name="wifi_label_password">PASSWORD</string>
     <string name="wifi_label_interface_name">INTERFACE NAME</string>
     <string name="wifi_label_firewall_zone">FIREWALL ZONE</string>
     <!-- The security choice with no password, beside WPA2-PSK and WPA3-SAE. -->
     <string name="wifi_security_open">Open</string>
-    <string name="wifi_cd_show">show</string>
-    <string name="wifi_cd_hide">hide</string>
     <string name="wifi_cd_new_password">new password</string>
     <string name="wifi_password_generate">Tap the arrow to generate one.</string>
     <string name="wifi_password_short">Too short — WPA needs 8 characters.</string>
@@ -283,4 +278,141 @@
     <string name="wifi_qr_no_eap">No QR code: WPA-Enterprise signs each device in through a RADIUS server with its own login, so there is no shared password for a code to carry.</string>
     <!-- %1$s: the uci encryption value (left as is). -->
     <string name="wifi_qr_no_unknown">No QR code: WrtPulse doesn\'t know the encryption \"%1$s\", so it can\'t say how to join.</string>
+
+    <!-- System › Country: the Wi-Fi regulatory domain, set on every radio at once. -->
+    <string name="country_title">Country</string>
+    <string name="country_no_router">Connect to a router to set the domain.</string>
+    <!-- mac80211's "00" domain, listed first among the countries. -->
+    <string name="country_world">World (most restrictive)</string>
+    <string name="country_search_hint">search countries</string>
+    <!-- %1$s: the two-letter code the radios now report, e.g. IN. -->
+    <string name="country_applied">Applied · radios now report %1$s</string>
+    <string name="country_applied_nothing">Applied · radios now report nothing</string>
+    <!-- Inside "Failed: …" when the store has no reason of its own. -->
+    <string name="country_failed_refused">the router refused the change</string>
+    <string name="country_section_now">ON THE ROUTER NOW</string>
+    <string name="country_tag_unset">unset</string>
+    <string name="country_unset_body">No domain is set. The driver falls back to the world domain, which is the most restrictive one there is.</string>
+    <string name="country_no_radios">no radios</string>
+    <string name="country_warn_disagree">The radios do not agree on a domain. One router sits in one country, so this is worth fixing whichever value is right.</string>
+    <string name="country_warn_partial">Some radios have no domain set. Those fall back to the world domain, so they run more restricted than the ones beside them — picking a country here sets all of them.</string>
+    <string name="country_already_set">Already set to this.</string>
+    <string name="country_section_pending">WOULD APPLY</string>
+    <plurals name="country_other_pending">
+        <item quantity="one">There is also %1$d other pending wireless change. Applying here commits those too — review them under Network first if that is not what you want.</item>
+        <item quantity="other">There are also %1$d other pending wireless changes. Applying here commits those too — review them under Network first if that is not what you want.</item>
+    </plurals>
+    <string name="country_apply">Apply</string>
+    <string name="country_discard">Discard this change</string>
+    <!-- Tag on the country the router carries now. -->
+    <string name="country_tag_current">CURRENT</string>
+    <!-- %1$s: a radio's uci section (radio0); %2$d: the channel; %3$s: the country's name. -->
+    <string name="country_warn_channel_illegal">%1$s is pinned to channel %2$d, which %3$s does not allow. Set it to auto, or the radio will not come back up.</string>
+    <!-- %1$s: a radio's uci section (radio0). -->
+    <string name="country_warn_channel_14">%1$s is pinned to channel 14, which only Japan allows.</string>
+    <!-- %1$s: a radio's uci section (radio0); %2$d: the channel; %3$s: the country's name. "auto" is the uci value. -->
+    <string name="country_warn_channel_pinned">%1$s is pinned to channel %2$d. If %3$s does not allow it the radio stays down — auto is the safe choice when changing domain.</string>
+    <string name="country_warn_world">The world domain is the intersection of every country\'s rules, so it is the most restrictive setting and may drop channels you use today.</string>
+    <string name="country_warn_power">The domain also caps transmit power, so range can change either way.</string>
+    <string name="country_warn_no_database">This app does not carry a channel-by-channel legal database — the router\'s driver decides. If a radio does not come back, put its channel on auto.</string>
+
+    <!-- Dashboard › Guest Wi-Fi and IoT Wi-Fi: an isolated SSID with its own subnet, DHCP pool
+         and firewall zone. Guest keys say "guest network", IoT keys "IoT network". -->
+    <string name="guest_label">Guest Wi-Fi</string>
+    <string name="iot_label">IoT Wi-Fi</string>
+    <!-- A heading when the network's SSID is blank. -->
+    <string name="guest_name">Guest network</string>
+    <string name="iot_name">IoT network</string>
+    <string name="guest_journal_screen">Network › Wireless › Guest network</string>
+    <string name="iot_journal_screen">Network › Wireless › IoT network</string>
+    <!-- %1$s: why, in the transport's words. -->
+    <string name="guest_error_load">Couldn\'t read the guest network: %1$s</string>
+    <string name="iot_error_load">Couldn\'t read the IoT network: %1$s</string>
+    <string name="guest_done_up">Guest network is up.</string>
+    <string name="iot_done_up">IoT network is up.</string>
+    <string name="guest_done_removed">Guest network removed.</string>
+    <string name="iot_done_removed">IoT network removed.</string>
+    <string name="guest_done_on">Guest network switched on.</string>
+    <string name="iot_done_on">IoT network switched on.</string>
+    <string name="guest_done_off">Guest network switched off.</string>
+    <string name="iot_done_off">IoT network switched off.</string>
+    <!-- Follows a done sentence when the reload cut the app's own Wi-Fi link. -->
+    <string name="guest_notice_link_dropped">The link dropped during the reload, which is expected on Wi-Fi.</string>
+    <!-- Journal titles. -->
+    <string name="guest_title_create">Create the guest network</string>
+    <string name="iot_title_create">Create the IoT network</string>
+    <string name="guest_title_remove">Remove the guest network</string>
+    <string name="iot_title_remove">Remove the IoT network</string>
+    <string name="guest_title_on">Switch on the guest network</string>
+    <string name="iot_title_on">Switch on the IoT network</string>
+    <string name="guest_title_off">Switch off the guest network</string>
+    <string name="iot_title_off">Switch off the IoT network</string>
+    <string name="guest_reading">Reading the router…</string>
+    <string name="guest_create_intro">A separate SSID that reaches the internet but not your LAN — its own subnet, its own DHCP, firewalled off from everything else.</string>
+    <string name="iot_create_intro">A separate SSID for smart-home devices. They reach the internet, your LAN can reach them, and they cannot reach your LAN — own subnet, own DHCP, firewalled off.</string>
+    <string name="guest_label_name">NETWORK NAME</string>
+    <string name="guest_label_open">OPEN — NO PASSWORD</string>
+    <string name="guest_open_note">Anyone in range can join. Fine for a café-style network; keep isolation on.</string>
+    <string name="guest_label_bands">BANDS</string>
+    <string name="guest_label_bands_24">BANDS — 2.4 GHz ONLY BY DEFAULT</string>
+    <string name="guest_isolate">Isolate clients</string>
+    <string name="guest_isolate_note">Guests can\'t see each other — only the internet.</string>
+    <string name="iot_isolate_note">Devices can\'t see each other. Off by default — hubs, casting and bulbs often need to.</string>
+    <!-- %1$s: the new subnet, e.g. 192.168.3.0/24. "wireless, network, dhcp, firewall" are uci config names. -->
+    <string name="guest_create_summary">Guests get %1$s · internet only · applied across wireless, network, dhcp, firewall.</string>
+    <string name="iot_create_summary">Devices get %1$s · internet, reachable from your LAN · applied across wireless, network, dhcp, firewall.</string>
+    <string name="guest_creating">Creating…</string>
+    <string name="guest_pick_band">Pick a band</string>
+    <string name="guest_action_create">Create guest network</string>
+    <string name="iot_action_create">Create IoT network</string>
+    <!-- The network's state line: parts joined with " · ". -->
+    <string name="guest_state_on_air">on the air</string>
+    <string name="guest_state_off">switched off</string>
+    <string name="guest_state_open">open</string>
+    <!-- On a mesh node. %1$s: the primary router's name. -->
+    <string name="guest_mirrored">A copy of %1$s\'s guest network. This router is a mesh node, so the SSID, password and firewall are set on %1$s and pushed here; devices on it get their address from %1$s.</string>
+    <string name="iot_mirrored">A copy of %1$s\'s IoT network. This router is a mesh node, so the SSID, password and firewall are set on %1$s and pushed here; devices on it get their address from %1$s.</string>
+    <string name="guest_mirrored_unnamed">A copy of its primary\'s guest network. This router is a mesh node, so the SSID, password and firewall are set on its primary and pushed here; devices on it get their address from its primary.</string>
+    <string name="iot_mirrored_unnamed">A copy of its primary\'s IoT network. This router is a mesh node, so the SSID, password and firewall are set on its primary and pushed here; devices on it get their address from its primary.</string>
+    <!-- On a mesh node with no copy yet. %1$s: the primary router's name. -->
+    <string name="guest_node_none">This router is a mesh node of %1$s, so it does not run a guest network of its own. Create one on %1$s and push Wi-Fi to the nodes from its Mesh page; it appears here on the bands this router has.</string>
+    <string name="iot_node_none">This router is a mesh node of %1$s, so it does not run an IoT network of its own. Create one on %1$s and push Wi-Fi to the nodes from its Mesh page; it appears here on the bands this router has.</string>
+    <string name="guest_node_none_unnamed">This router is a mesh node of its primary, so it does not run a guest network of its own. Create one on its primary and push Wi-Fi to the nodes from its Mesh page; it appears here on the bands this router has.</string>
+    <string name="iot_node_none_unnamed">This router is a mesh node of its primary, so it does not run an IoT network of its own. Create one on its primary and push Wi-Fi to the nodes from its Mesh page; it appears here on the bands this router has.</string>
+    <!-- %1$s: the primary router's name. -->
+    <string name="guest_open_primary">Open %1$s</string>
+    <string name="guest_cd_copy">copy</string>
+    <string name="guest_removing">Removing…</string>
+    <string name="guest_action_remove">Remove guest network</string>
+    <string name="iot_action_remove">Remove IoT network</string>
+    <string name="guest_remove_hold">Hold — removes the whole network</string>
+    <string name="guest_remove_note">Deletes the Guest SSID, its subnet, DHCP pool and firewall zone.</string>
+    <string name="iot_remove_note">Deletes the IoT SSID, its subnet, DHCP pool and firewall zone.</string>
+
+    <!-- Share as QR: a network's join code, its password, and a picture of both to send. -->
+    <!-- %1$s: the SSID. Also the title of Android's share chooser. -->
+    <string name="share_title">Share %1$s</string>
+    <!-- Content description of the code. %1$s: the SSID. -->
+    <string name="share_cd_qr">QR code for %1$s</string>
+    <string name="share_error_draw">The code could not be drawn.</string>
+    <string name="share_state_hidden">hidden</string>
+    <string name="share_cd_copy">Copy the password</string>
+    <string name="share_hint">Point a phone camera at the code to join. Nothing is typed.</string>
+    <string name="share_image_open">It\'s an open network: the shared image carries its name and no password.</string>
+    <string name="share_image_key">The shared image carries the password in plain text.</string>
+    <string name="share_pending">Changes to this network are waiting to be applied. The code is for the network as it runs now.</string>
+    <string name="share_making">Making the image…</string>
+    <string name="share_as_image">Share as image</string>
+    <!-- %1$s: why, a file or format problem. -->
+    <string name="share_error_image">Couldn\'t make the image: %1$s</string>
+    <!-- %1$s: a folder in the app's cache. -->
+    <string name="share_error_folder">can\'t create %1$s</string>
+    <string name="share_error_png">PNG encoding failed</string>
+    <!-- The clipboard entry's label; the password itself is marked sensitive. -->
+    <string name="share_clip_label">Wi-Fi password</string>
+    <!-- The shared picture: a small heading over the network's name, then the password. -->
+    <string name="share_card_kicker">WI-FI</string>
+    <string name="share_card_hidden">HIDDEN</string>
+    <string name="share_card_open">Open network, no password</string>
+    <string name="share_card_hint">Point a phone camera at the code to join.</string>
 </resources>

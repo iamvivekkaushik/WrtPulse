@@ -59,6 +59,7 @@ import com.vivekkaushik.wrtpulse.ops.PingResult
 import com.vivekkaushik.wrtpulse.ops.Ddns
 import com.vivekkaushik.wrtpulse.ops.Dns
 import com.vivekkaushik.wrtpulse.ops.Sqm
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -750,9 +751,9 @@ private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
     LaunchedEffect(sqm) { sqm.load() }
     val state = sqm.state
     val detail = when {
-        !sqm.loaded || state == null -> sqm.error ?: "reading…"
-        sqm.pendingCount > 0 -> "${Sqm.hubSummary(state)} · ±${sqm.pendingCount} unsaved"
-        else -> Sqm.hubSummary(state)
+        !sqm.loaded || state == null -> sqm.error?.resolve() ?: "reading…"
+        sqm.pendingCount > 0 -> "${Sqm.hubSummary(state).resolve()} · ±${sqm.pendingCount} unsaved"
+        else -> Sqm.hubSummary(state).resolve()
     }
     Column(
         Modifier

@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -13,6 +15,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ops.WifiShare
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /** A guest network the router already has — enough to show it, toggle it, or take it down. */
 data class GuestNetwork(
@@ -58,10 +62,8 @@ data class MirroredNetwork(
  * the bulbs cannot see the phone.
  */
 data class NetworkKind(
-    /** "Guest Wi-Fi" — the sheet's title and the dashboard button. */
-    val label: String,
-    /** "guest network" — how prose refers to it. */
-    val noun: String,
+    /** Every sentence that names the kind, whole (#18): "guest network" is never glued into one. */
+    val words: Words,
     /** The interface / network name. */
     val net: String,
     /** The bridge device section. */
@@ -87,19 +89,89 @@ data class NetworkKind(
 ) {
     companion object {
         val GUEST = NetworkKind(
-            label = "Guest Wi-Fi", noun = "guest network",
+            words = Words(
+                label = R.string.guest_label,
+                name = R.string.guest_name,
+                journalScreen = R.string.guest_journal_screen,
+                errorLoad = R.string.guest_error_load,
+                up = R.string.guest_done_up,
+                removed = R.string.guest_done_removed,
+                switchedOn = R.string.guest_done_on,
+                switchedOff = R.string.guest_done_off,
+                titleCreate = R.string.guest_title_create,
+                titleRemove = R.string.guest_title_remove,
+                titleOn = R.string.guest_title_on,
+                titleOff = R.string.guest_title_off,
+                create = R.string.guest_action_create,
+                remove = R.string.guest_action_remove,
+                removeNote = R.string.guest_remove_note,
+                mirrored = R.string.guest_mirrored,
+                mirroredUnnamed = R.string.guest_mirrored_unnamed,
+                none = R.string.guest_node_none,
+                noneUnnamed = R.string.guest_node_none_unnamed,
+            ),
             net = "wrtpulse_guest", dev = "wrtpulse_guest_dev", bridge = "br-guest",
             zone = "wrtpulse_guest", zoneName = "guest", ap = "wrtpulse_guest",
             ssidSuffix = "Guest", lanReaches = false, isolateDefault = true, leaseTime = "1h",
         )
         val IOT = NetworkKind(
-            label = "IoT Wi-Fi", noun = "IoT network",
+            words = Words(
+                label = R.string.iot_label,
+                name = R.string.iot_name,
+                journalScreen = R.string.iot_journal_screen,
+                errorLoad = R.string.iot_error_load,
+                up = R.string.iot_done_up,
+                removed = R.string.iot_done_removed,
+                switchedOn = R.string.iot_done_on,
+                switchedOff = R.string.iot_done_off,
+                titleCreate = R.string.iot_title_create,
+                titleRemove = R.string.iot_title_remove,
+                titleOn = R.string.iot_title_on,
+                titleOff = R.string.iot_title_off,
+                create = R.string.iot_action_create,
+                remove = R.string.iot_action_remove,
+                removeNote = R.string.iot_remove_note,
+                mirrored = R.string.iot_mirrored,
+                mirroredUnnamed = R.string.iot_mirrored_unnamed,
+                none = R.string.iot_node_none,
+                noneUnnamed = R.string.iot_node_none_unnamed,
+            ),
             net = "wrtpulse_iot", dev = "wrtpulse_iot_dev", bridge = "br-iot",
             zone = "wrtpulse_iot", zoneName = "iot", ap = "wrtpulse_iot",
             ssidSuffix = "IoT", lanReaches = true, isolateDefault = false, leaseTime = "12h",
             preferBand = "2.4G",
         )
     }
+
+    /** The kind's sentences, one resource each, so a language can inflect "guest network" in place. */
+    data class Words(
+        /** "Guest Wi-Fi" — the sheet's title and the dashboard button. */
+        @param:StringRes val label: Int,
+        /** "Guest network" — a heading when the SSID is blank. */
+        @param:StringRes val name: Int,
+        @param:StringRes val journalScreen: Int,
+        /** "Couldn't read the guest network: %1$s". */
+        @param:StringRes val errorLoad: Int,
+        @param:StringRes val up: Int,
+        @param:StringRes val removed: Int,
+        @param:StringRes val switchedOn: Int,
+        @param:StringRes val switchedOff: Int,
+        @param:StringRes val titleCreate: Int,
+        @param:StringRes val titleRemove: Int,
+        @param:StringRes val titleOn: Int,
+        @param:StringRes val titleOff: Int,
+        /** The create button. */
+        @param:StringRes val create: Int,
+        /** The remove hold-button. */
+        @param:StringRes val remove: Int,
+        @param:StringRes val removeNote: Int,
+        /** On a mesh node: "A copy of %1$s's guest network…", the primary's name. */
+        @param:StringRes val mirrored: Int,
+        @param:StringRes val mirroredUnnamed: Int,
+        /** On a mesh node with no copy yet; %1$s the primary's name. */
+        @param:StringRes val none: Int,
+        @param:StringRes val noneUnnamed: Int,
+    )
 }
 
 /** What a new guest network should be, as the sheet collects it. */
@@ -150,8 +222,8 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
-    var notice by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+    var notice by mutableStateOf<UiText?>(null); private set
 
     /**
      * How many reads have come back without an error. The sheet notes it as its own read
@@ -189,7 +261,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
             loaded = true
             reads++
         } catch (e: SshException) {
-            error = "Couldn't read the ${kind.noun}: ${e.message}"
+            error = UiText.res(kind.words.errorLoad, e.uiText())
         } finally {
             loading = false
         }
@@ -231,8 +303,8 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
      */
     suspend fun create(cfg: GuestConfig): Boolean =
         run(
-            createOps(cfg.copy(routerIp = freeSubnet), kind), "${sentence(kind.noun)} is up.",
-            title = "Create the ${kind.noun}", secrets = listOf(cfg.key),
+            createOps(cfg.copy(routerIp = freeSubnet), kind), UiText.res(kind.words.up),
+            title = UiText.res(kind.words.titleCreate), secrets = listOf(cfg.key),
         )
 
     suspend fun remove(): Boolean {
@@ -242,8 +314,8 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         if (error != null) return false
         val net = existing ?: return true
         return run(
-            removeOps(net, kind, networkUci, firewallCfg), "${sentence(kind.noun)} removed.", reload = removeReload(kind),
-            title = "Remove the ${kind.noun}",
+            removeOps(net, kind, networkUci, firewallCfg), UiText.res(kind.words.removed), reload = removeReload(kind),
+            title = UiText.res(kind.words.titleRemove),
         )
     }
 
@@ -251,21 +323,18 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
     suspend fun setEnabled(on: Boolean): Boolean {
         val net = existing ?: return false
         val ops = net.apSections.map { "set wireless.$it.disabled='${if (on) "0" else "1"}'" }
-        val what = sentence(kind.noun)
         return run(
-            ops, if (on) "$what switched on." else "$what switched off.", listOf("wireless"), "wifi reload",
-            title = "${if (on) "Switch on" else "Switch off"} the ${kind.noun}",
+            ops, UiText.res(if (on) kind.words.switchedOn else kind.words.switchedOff), listOf("wireless"), "wifi reload",
+            title = UiText.res(if (on) kind.words.titleOn else kind.words.titleOff),
         )
     }
 
-    private fun sentence(noun: String): String = noun.replaceFirstChar { it.uppercase() }
-
     private suspend fun run(
         ops: List<String>,
-        done: String,
+        done: UiText,
         packages: List<String> = listOf("wireless", "network", "dhcp", "firewall"),
         reload: String = RELOAD,
-        title: String,
+        title: UiText,
         secrets: List<String> = emptyList(),
     ): Boolean {
         if (ops.isEmpty() || applying) return true
@@ -273,7 +342,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         error = null
         notice = null
         val journal = session.journal?.begin(
-            JournalArea.Wireless, "Network › Wireless › ${sentence(kind.noun)}", title, JournalTitles.batch(ops),
+            JournalArea.Wireless, UiText.res(kind.words.journalScreen), title, JournalTitles.batch(ops),
             listOf(packages.joinToString(" && ") { "uci commit $it" } + " && $reload"), secrets,
         )
         return try {
@@ -281,18 +350,19 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 .requireOk("uci batch")
             load()
             notice = done
-            journal?.kept(readBack = done, rollback = "none armed")
+            journal?.kept(readBack = done, rollback = UiText.res(R.string.common_rollback_none))
             true
         } catch (e: SshException) {
             // A wifi reload can drop the app's own Wi-Fi for a moment; a lost link right after
             // a committed batch is the reload biting, not a failure to apply.
             if (e is SshException.Disconnected || e is SshException.Timeout) {
-                notice = "$done The link dropped during the reload, which is expected on Wi-Fi."
-                journal?.kept(readBack = notice, rollback = "none armed", exitCode = null)
+                val dropped = UiText.res(R.string.common_sentences_2, done, UiText.res(R.string.guest_notice_link_dropped))
+                notice = dropped
+                journal?.kept(readBack = dropped, rollback = UiText.res(R.string.common_rollback_none), exitCode = null)
                 true
             } else {
-                error = e.message
-                journal?.failed(e.message)
+                error = e.uiText()
+                journal?.failed(e.uiText())
                 false
             }
         } finally {
