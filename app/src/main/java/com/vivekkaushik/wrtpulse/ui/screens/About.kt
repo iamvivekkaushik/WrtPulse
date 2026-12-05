@@ -96,6 +96,10 @@ object AppLibraries {
             "ZXing core", BuildConfig.LIB_ZXING, APACHE,
             "https://github.com/zxing/zxing", "Draws the QR code that shares a Wi-Fi network",
         ),
+        AppLibrary(
+            "AndroidX WorkManager", BuildConfig.LIB_WORK, APACHE,
+            "https://developer.android.com/jetpack/androidx/releases/work", "The 15-minute background check behind alerts",
+        ),
     )
 }
 

@@ -225,10 +225,40 @@ interface JournalDao {
     suspend fun deleteForRouter(router: String)
 }
 
+/**
+ * A device the background alerts (#17) have seen on a router, by MAC. The new-device alert
+ * fires for a MAC not in this set; the first check fills it without alerting. On this phone only.
+ */
+@Entity(tableName = "known_macs", primaryKeys = ["router", "mac"])
+data class KnownMacEntity(
+    /** [RouterEntity.identity], as snippets and the journal key on it. */
+    val router: String,
+    val mac: String,
+    val firstSeenMs: Long,
+)
+
+@Dao
+interface KnownMacDao {
+    @Query("SELECT mac FROM known_macs WHERE router = :router")
+    suspend fun macs(router: String): List<String>
+
+    /** Already known stays as it was, first-seen time included. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addAll(macs: List<KnownMacEntity>)
+
+    /** A forgotten router's devices go with it. */
+    @Query("DELETE FROM known_macs WHERE router = :router")
+    suspend fun deleteForRouter(router: String)
+}
+
 @Dao
 interface RouterDao {
     @Query("SELECT * FROM routers ORDER BY lastSeenEpoch DESC")
     fun all(): Flow<List<RouterEntity>>
+
+    /** Every saved router, once — what the background check walks. */
+    @Query("SELECT * FROM routers")
+    suspend fun list(): List<RouterEntity>
 
     @Query("SELECT COUNT(*) FROM routers")
     suspend fun count(): Int
@@ -297,8 +327,8 @@ interface RouterDao {
 }
 
 @Database(
-    entities = [RouterEntity::class, ClientName::class, SnippetEntity::class, JournalEntity::class],
-    version = 9,
+    entities = [RouterEntity::class, ClientName::class, SnippetEntity::class, JournalEntity::class, KnownMacEntity::class],
+    version = 10,
     exportSchema = false,
 )
 abstract class WrtDb : RoomDatabase() {
@@ -306,6 +336,7 @@ abstract class WrtDb : RoomDatabase() {
     abstract fun clientNames(): ClientNameDao
     abstract fun snippets(): SnippetDao
     abstract fun journal(): JournalDao
+    abstract fun knownMacs(): KnownMacDao
 
     companion object {
         /**
@@ -324,6 +355,11 @@ abstract class WrtDb : RoomDatabase() {
                 "`router` TEXT NOT NULL, `epochMs` INTEGER NOT NULL, `area` TEXT NOT NULL, `title` TEXT NOT NULL, " +
                 "`screen` TEXT NOT NULL, `result` TEXT NOT NULL, `why` TEXT, `exitCode` INTEGER, `readBack` TEXT, " +
                 "`rollback` TEXT, `diff` TEXT NOT NULL, `commands` TEXT NOT NULL)"
+
+        /** The alerts' known devices; `MigrationSqlTest` holds this to the table Room generates. */
+        internal const val CREATE_KNOWN_MACS =
+            "CREATE TABLE IF NOT EXISTS `known_macs` (`router` TEXT NOT NULL, `mac` TEXT NOT NULL, " +
+                "`firstSeenMs` INTEGER NOT NULL, PRIMARY KEY(`router`, `mac`))"
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -403,11 +439,18 @@ abstract class WrtDb : RoomDatabase() {
             }
         }
 
+        /** Background alerts' known devices: one new table, nothing else touched. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_KNOWN_MACS)
+            }
+        }
+
         fun build(context: Context): WrtDb =
             Room.databaseBuilder(context, WrtDb::class.java, "wrtpulse.db")
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8, MIGRATION_8_9,
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                 )
                 .build()
     }

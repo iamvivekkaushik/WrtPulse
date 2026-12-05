@@ -144,9 +144,30 @@ import android.graphics.Color as AndroidColor
 
 private enum class Dest { Boot, Onboarding1, Onboarding2, Onboarding3, RouterList, Main, HostKey }
 
+/**
+ * A notification's tap (#17), waiting for the app to act on it. [seq] tells two taps on the same
+ * alert apart, so the second still opens its screen.
+ */
+internal object AlertInbox {
+    var pending by mutableStateOf<Pair<Int, com.vivekkaushik.wrtpulse.ops.AlertLink>?>(null)
+    private var seq = 0
+
+    fun take(intent: android.content.Intent?) {
+        if (intent?.action != com.vivekkaushik.wrtpulse.ops.AlertLinks.ACTION) return
+        val link = com.vivekkaushik.wrtpulse.ops.AlertLinks.parse(
+            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_ROUTER),
+            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_TARGET),
+            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_MAC),
+        ) ?: return
+        pending = ++seq to link
+    }
+}
+
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A recreated activity (process death) re-delivers the old intent; act on it only the first time.
+        if (savedInstanceState == null) AlertInbox.take(intent)
         // The palette is settled before the first frame, so a light phone never flashes dark.
         WrtTheme.choice = ThemePrefs.load(getSharedPreferences(PREFS, MODE_PRIVATE))
         WrtTheme.systemDark = isNightMode(resources.configuration.uiMode)
@@ -165,6 +186,13 @@ class MainActivity : FragmentActivity() {
      * screen, typed input and terminal shells, stays. With the Theme setting on System the
      * palette follows, in place.
      */
+    /** singleTop: an alert tapped while the app is open lands here, not in a second activity. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AlertInbox.take(intent)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         WrtTheme.systemDark = isNightMode(newConfig.uiMode)
@@ -546,6 +574,29 @@ private fun WrtPulseApp() {
     var ledsOpen by remember { mutableStateOf(false) }
     var schedulesOpen by remember { mutableStateOf(false) }
     var journalOpen by remember { mutableStateOf(false) }
+    // System › Alerts (#17): settings on this phone, per router identity; the demo's stay on screen.
+    var alertsOpen by remember { mutableStateOf(false) }
+    val alertStore = remember { com.vivekkaushik.wrtpulse.data.AlertStore.of(context) }
+    // Bumped when the store changes (a toggle here, or a check in the background), so what is read from it is fresh.
+    var alertTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(alertStore) {
+        val l = alertStore.listen { alertTick++ }
+        onDispose { alertStore.unlisten(l) }
+    }
+    var demoAlerts by remember {
+        mutableStateOf(
+            com.vivekkaushik.wrtpulse.ops.AlertSettings(
+                enabled = setOf(
+                    com.vivekkaushik.wrtpulse.ops.AlertKind.Offline,
+                    com.vivekkaushik.wrtpulse.ops.AlertKind.NewDevice,
+                    com.vivekkaushik.wrtpulse.ops.AlertKind.Flash,
+                ),
+            )
+        )
+    }
+    // A new-device alert's tap and Block (#17): the card to open and the block review to show in Clients.
+    var clientFocusMac by remember { mutableStateOf<String?>(null) }
+    var blockReviewMac by remember { mutableStateOf<String?>(null) }
     // This router's change journal (#25), newest first; the demo router's when there is no session.
     val journalEntries by remember(session) {
         session?.let { journalSink.entries(it.target.pinScope) } ?: kotlinx.coroutines.flow.flowOf(null)
@@ -624,6 +675,55 @@ private fun WrtPulseApp() {
             doConnect(entity)
         } else {
             biometricUnlock(activity) { unlocked = true; doConnect(entity) }
+        }
+    }
+
+    // A notification's tap (#17): open its router the way a tap on the list does (screen-lock
+    // gate included), then the screen the alert is about. A router-level alert ends at the
+    // connection: the dashboard, or the host-key screen when the key changed.
+    var linkDialed by remember { mutableIntStateOf(0) }
+    val inbox = AlertInbox.pending
+    LaunchedEffect(inbox, savedRouters, dest) {
+        val (seq, link) = inbox ?: return@LaunchedEffect
+        val rows = savedRouters ?: return@LaunchedEffect
+        // Never in the middle of onboarding or on the host-key screen.
+        if (dest != Dest.RouterList && dest != Dest.Main) return@LaunchedEffect
+        val row = rows.firstOrNull { it.identity == link.router }
+        if (row == null) { AlertInbox.pending = null; return@LaunchedEffect }
+        val s = WrtRuntime.session
+        val live = s != null && s.isConnected && s.target.identity == row.identity
+        when {
+            live && dest == Dest.RouterList -> { currentRouter = row.name; dest = Dest.Main }
+            live -> {
+                AlertInbox.pending = null
+                showSwitcher = false
+                currentRouter = row.name
+                logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
+                servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
+                schedulesOpen = false; journalOpen = false; alertsOpen = false
+                countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
+                when (link.target) {
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> tab = MainTab.Dashboard
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Clients -> {
+                        tab = MainTab.Clients; usageOpen = false; scheduleMac = null; clientFocusMac = link.mac
+                    }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Block -> {
+                        tab = MainTab.Clients; usageOpen = false; scheduleMac = null
+                        clientFocusMac = link.mac; blockReviewMac = link.mac
+                    }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Firmware -> { tab = MainTab.System; firmwareOpen = true }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Packages -> { tab = MainTab.System; packagesOpen = true }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Alerts -> { tab = MainTab.System; alertsOpen = true }
+                }
+            }
+            linkDialed != seq && !flow.busy -> {
+                linkDialed = seq
+                pendingJoinPrimary = null
+                // As the switcher does before connecting to another router.
+                if (dest == Dest.Main) dest = Dest.RouterList
+                connectSaved(row)
+                if (link.target == com.vivekkaushik.wrtpulse.ops.LinkTarget.Router) AlertInbox.pending = null
+            }
         }
     }
 
@@ -760,6 +860,10 @@ private fun WrtPulseApp() {
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                             runCatching { snippetStore.forgetRouter(e.identity) }
                             runCatching { WrtRuntime.db.journal().deleteForRouter(e.identity) }
+                            runCatching { WrtRuntime.db.knownMacs().deleteForRouter(e.identity) }
+                            // Its alerts go too; with none left anywhere, the background job stops.
+                            alertStore.forget(e.identity)
+                            com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
                         }
                         prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
@@ -1098,6 +1202,9 @@ private fun WrtPulseApp() {
                                     onSchedule = { scheduleMac = it.mac },
                                     onUsage = { usageOpen = true },
                                     loadPeriodBase = { usageStore?.load() },
+                                    focusMac = clientFocusMac,
+                                    blockReviewMac = blockReviewMac,
+                                    onBlockReviewClosed = { blockReviewMac = null },
                                 ) }
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }
@@ -1184,6 +1291,43 @@ private fun WrtPulseApp() {
                                         store = serviceStore,
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { servicesOpen = false },
+                                    )
+                                } else if (alertsOpen) {
+                                    val ident = session?.target?.identity
+                                    val demo = session == null
+                                    val stored = remember(alertTick, ident) { ident?.let { alertStore.settings(it) } }
+                                    val alertState = remember(alertTick, ident) { ident?.let { alertStore.state(it) } }
+                                    // owut decides whether the firmware alert is offered: asked once per visit.
+                                    var owut by remember(session) {
+                                        mutableStateOf(if (demo) true else ident?.let { alertStore.snapshot(it)?.owut })
+                                    }
+                                    LaunchedEffect(session) {
+                                        val s = session ?: return@LaunchedEffect
+                                        runCatching { s.exec(com.vivekkaushik.wrtpulse.ops.Commands.DETECT_UPGRADE_TOOL) }.getOrNull()
+                                            ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" }
+                                    }
+                                    val net = remember(alertTick, session) {
+                                        session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context, it.target.host) }
+                                    }
+                                    com.vivekkaushik.wrtpulse.ui.screens.AlertsScreen(
+                                        routerName = currentRouter,
+                                        routerHost = session?.target?.host ?: "192.168.1.1",
+                                        settings = if (demo) demoAlerts else stored ?: com.vivekkaushik.wrtpulse.ops.AlertSettings(),
+                                        onSettings = { next ->
+                                            if (demo) demoAlerts = next
+                                            else if (ident != null) {
+                                                alertStore.setSettings(ident, next)
+                                                // Every alert off on every router cancels the job outright.
+                                                com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
+                                            }
+                                        },
+                                        owut = owut,
+                                        state = alertState,
+                                        net = net,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        demo = demo,
+                                        onBack = { alertsOpen = false },
+                                        onCheckNow = { com.vivekkaushik.wrtpulse.data.WorkAlertScheduler(context).checkNow() },
                                     )
                                 } else if (journalOpen) {
                                     com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
@@ -1276,6 +1420,10 @@ private fun WrtPulseApp() {
                                         onOpenSchedules = { schedulesOpen = true },
                                         journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0).size else journalEntries?.size,
                                         onOpenJournal = { journalOpen = true },
+                                        alertsOn = if (session == null) demoAlerts.enabled.size else remember(alertTick, session) {
+                                            session.target.identity?.let { alertStore.settings(it).enabled.size }
+                                        },
+                                        onOpenAlerts = { alertsOpen = true },
                                         onOpenFirmware = { firmwareOpen = true },
                                         onOpenReset = { resetOpen = true },
                                         onOpenCountry = { countryOpen = true },
@@ -1326,7 +1474,7 @@ private fun WrtPulseApp() {
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
-                                    schedulesOpen = false; journalOpen = false
+                                    schedulesOpen = false; journalOpen = false; alertsOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
                                     rootPwOpen = false
                                     aboutOpen = false
@@ -1443,6 +1591,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && showDiff -> showDiff = false
             dest == Dest.Main && showSwitcher -> showSwitcher = false
             dest == Dest.Main && snippetsOpen -> snippetsOpen = false
+            dest == Dest.Main && tab == MainTab.Clients && blockReviewMac != null -> blockReviewMac = null
             dest == Dest.Main && tab == MainTab.System && aboutOpen -> aboutOpen = false
             dest == Dest.Main && tab == MainTab.System && sshKeysOpen -> sshKeysOpen = false
             dest == Dest.Main && tab == MainTab.System && rootPwOpen -> rootPwOpen = false
@@ -1457,6 +1606,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && tab == MainTab.System && timeOpen -> timeOpen = false
             dest == Dest.Main && tab == MainTab.System && schedulesOpen -> schedulesOpen = false
             dest == Dest.Main && tab == MainTab.System && journalOpen -> journalOpen = false
+            dest == Dest.Main && tab == MainTab.System && alertsOpen -> alertsOpen = false
             dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }
