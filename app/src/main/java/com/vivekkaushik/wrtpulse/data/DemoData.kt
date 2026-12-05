@@ -145,6 +145,29 @@ object Demo {
         LogTemplate(LogTone.Red, "firewall", "REJECT lan→wan udp dpt:445 src", "192.168.1.62"),
     )
 
+    /** What [com.vivekkaushik.wrtpulse.ops.Commands.TEMPS] prints on a GL-MT6000 (MT7986). */
+    val tempsRaw = """
+        /sys/class/thermal/thermal_zone0/type:cpu-thermal
+        /sys/class/thermal/thermal_zone0/temp:54012
+        /sys/class/hwmon/hwmon0/name:cpu_thermal
+        /sys/class/hwmon/hwmon0/temp1_input:54012
+        /sys/class/hwmon/hwmon1/name:mt7915_phy0
+        /sys/class/hwmon/hwmon1/temp1_input:47000
+        /sys/class/hwmon/hwmon2/name:mt7915_phy1
+        /sys/class/hwmon/hwmon2/temp1_input:51000
+        /sys/class/thermal/thermal_zone0/hwmon0/name:cpu_thermal
+        /sys/class/ieee80211/phy0/hwmon1/name:mt7915_phy0
+        /sys/class/ieee80211/phy1/hwmon2/name:mt7915_phy1
+        /sys/class/net/phy0-ap0/phy80211/name:phy0
+        /sys/class/net/phy1-ap0/phy80211/name:phy1
+    """.trimIndent()
+
+    /** The demo router's sensors, read the way a live one's are: the mock's three. */
+    val temps = com.vivekkaushik.wrtpulse.ops.Thermal.parse(
+        tempsRaw,
+        mapOf("phy0-ap0" to "2.4G", "phy1-ap0" to "5G"),
+    )
+
     /** The Logs screen's Kernel buffer source in demo mode: `dmesg` as a router prints it. */
     val dmesg = listOf(
         "[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd034]",
