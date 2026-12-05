@@ -2066,6 +2066,7 @@ fun WifiSection(
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
     sqm: com.vivekkaushik.wrtpulse.data.SqmStore? = null,
     ddns: com.vivekkaushik.wrtpulse.data.DdnsStore? = null,
+    dns: com.vivekkaushik.wrtpulse.data.DnsStore? = null,
     live: com.vivekkaushik.wrtpulse.data.Telemetry?,
     liveLatencyMs: Int?,
     routerName: String,
@@ -2264,6 +2265,7 @@ fun WifiSection(
             onFullScreen = onFullScreen,
             sqm = sqm,
             ddns = ddns,
+            dns = dns,
         )
         is WifiRoute.Lan -> LanScreen(
             store = lan,

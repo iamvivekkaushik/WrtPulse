@@ -249,6 +249,51 @@ object Demo {
     /** The demo router's dynamic DNS, parsed the way a live read is. */
     val ddns = com.vivekkaushik.wrtpulse.ops.Ddns.state(ddnsRaw)
 
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.DNS_STATE] prints on the demo router, as the
+     * design draws it: a PPPoE uplink taking its ISP's two resolvers, no https-dns-proxy.
+     */
+    val dnsRaw: String = sectioned(
+        listOf(
+            "pkg" to "",
+            "pids" to "",
+            "boot" to "",
+            "hdp" to "",
+            "net" to """
+                network.loopback=interface
+                network.loopback.proto='static'
+                network.lan=interface
+                network.lan.proto='static'
+                network.wan=interface
+                network.wan.proto='pppoe'
+                network.wan6=interface
+                network.wan6.proto='dhcpv6'
+            """.trimIndent(),
+            "dhcp" to "dhcp.cfg01411c=dnsmasq\ndhcp.cfg01411c.resolvfile='/tmp/resolv.conf.d/resolv.conf.auto'",
+            "resolv" to "# file /tmp/resolv.conf.d/resolv.conf.auto\n# Interface wan\nnameserver 194.168.4.100\nnameserver 194.168.8.100",
+            "changes" to "0",
+            "dump" to """{"interface":[{"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan","ipv4-address":[{"address":"192.168.1.1","mask":24}]},""" +
+                """{"interface":"wan","up":true,"proto":"pppoe","device":"eth1","l3_device":"pppoe-wan","metric":0,"ipv4-address":[{"address":"82.44.19.7","mask":32}],"route":[{"target":"0.0.0.0","mask":0,"nexthop":"82.44.19.1"}],"dns-server":["194.168.4.100","194.168.8.100"]}]}""",
+            "fw" to "firewall.@zone[1]=zone\nfirewall.@zone[1].name='wan'\nfirewall.@zone[1].network='wan' 'wan6'",
+        )
+    )
+
+    /** The demo router's DNS, parsed the way a live read is. */
+    val dns = com.vivekkaushik.wrtpulse.ops.Dns.state(dnsRaw)
+
+    /** The lookup the demo's card shows, parsed from what busybox nslookup prints. */
+    val dnsLookup = com.vivekkaushik.wrtpulse.ops.Dns.lookup(
+        "openwrt.org",
+        sectioned(
+            listOf(
+                "t0" to "300000.12",
+                "out" to "Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\nNon-authoritative answer:\nName:\topenwrt.org\nAddress: 64.226.122.113\n",
+                "t1" to "300000.43",
+                "rc" to "0",
+            )
+        ),
+    )
+
     private fun sectioned(parts: List<Pair<String, String>>): String =
         parts.joinToString("") { (name, body) -> "${com.vivekkaushik.wrtpulse.ops.Commands.SECTION} $name\n$body\n" }
 

@@ -58,6 +58,7 @@ import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
 import com.vivekkaushik.wrtpulse.data.DdnsStore
+import com.vivekkaushik.wrtpulse.data.DnsStore
 import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.data.ImportedKeys
@@ -299,6 +300,9 @@ private fun WrtPulseApp() {
     // opens. Apply and Update now run in the app's scope, so leaving the page doesn't cut off
     // their re-read.
     val ddnsStore = remember(session) { session?.let { DdnsStore(it, scope) } }
+    // Upstream DNS and DNS over HTTPS: read once each time Internet & WAN's hub shows, for its
+    // row, and when its page opens. Apply and the lookup run in the app's scope, like DDNS's.
+    val dnsStore = remember(session) { session?.let { DnsStore(it, scope) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
@@ -329,6 +333,7 @@ private fun WrtPulseApp() {
         timeStore?.beforeApply = hook
         sqmStore?.beforeApply = hook
         ddnsStore?.beforeApply = hook
+        dnsStore?.beforeApply = hook
         wgStore?.beforeApply = hook
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
@@ -458,7 +463,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(upnpStore, inventory) {
         upnpStore?.clientName = { ip -> inventory?.clients?.firstOrNull { it.ip == ip }?.name }
     }
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, sqmStore, ddnsStore) {
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, sqmStore, ddnsStore, dnsStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
@@ -469,6 +474,7 @@ private fun WrtPulseApp() {
         upnpStore?.afterApply = hook
         sqmStore?.afterApply = hook
         ddnsStore?.afterApply = hook
+        dnsStore?.afterApply = hook
     }
     LaunchedEffect(telemetry) { telemetry?.let { t -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { t.run() } } }
     LaunchedEffect(inventory) { inventory?.let { inv -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inv.run() } } }
@@ -803,6 +809,7 @@ private fun WrtPulseApp() {
                                     adblock = adblockStore,
                                     sqm = sqmStore,
                                     ddns = ddnsStore,
+                                    dns = dnsStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,
