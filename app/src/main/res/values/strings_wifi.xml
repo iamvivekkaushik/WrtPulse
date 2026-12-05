@@ -22,9 +22,6 @@
     <string name="wifi_section_networks">NETWORKS</string>
     <string name="wifi_interfaces_none">This router has no wireless interfaces yet.</string>
     <string name="wifi_interfaces_reading">Reading wireless config…</string>
-    <!-- Behind a swiped row. -->
-    <string name="wifi_action_delete">Delete</string>
-    <string name="wifi_action_undo">Undo</string>
     <string name="wifi_cd_edit">edit</string>
     <plurals name="wifi_pending_changes">
         <item quantity="one">%1$d pending change</item>
@@ -35,7 +32,6 @@
     <string name="wifi_row_no_name">(no name)</string>
     <string name="wifi_badge_client">CLIENT</string>
     <string name="wifi_badge_uplink">UPLINK</string>
-    <string name="wifi_badge_new">NEW</string>
     <string name="wifi_badge_will_delete">WILL DELETE</string>
     <string name="wifi_badge_radio_off">RADIO OFF</string>
     <string name="wifi_badge_off">OFF</string>
@@ -220,9 +216,6 @@
     <string name="wifi_uci_reading">reading…</string>
     <string name="wifi_uci_show_key">Show passphrase</string>
     <string name="wifi_uci_hide_key">Hide passphrase</string>
-    <!-- %1$s: a uci path (wireless.default_radio0). -->
-    <string name="wifi_uci_empty">%1$s has no options set.</string>
-    <string name="wifi_uci_unreadable">could not read %1$s</string>
 
     <!-- What the review sheet says about a staged delete. -->
     <!-- %1$s: a uci section (wwan). -->

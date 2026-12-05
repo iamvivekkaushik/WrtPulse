@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -26,6 +28,8 @@ import com.vivekkaushik.wrtpulse.ops.BoardPort
 import com.vivekkaushik.wrtpulse.ops.SwitchDev
 import com.vivekkaushik.wrtpulse.ops.SwitchVlan
 import com.vivekkaushik.wrtpulse.ops.VlanPort
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /** A static lease the user has drawn up. Nothing exists on the router until apply. */
 data class ResvDraft(
@@ -45,6 +49,15 @@ data class VlanDraft(
 
 /** How a port sits in a VLAN. The matrix cycles through these in order. */
 enum class PortState { Off, Untagged, Tagged }
+
+/** Where an address sits in the LAN, for the reservation sheet's line under the field. */
+enum class AddressPlacement(@param:StringRes val label: Int) {
+    Outside(R.string.lan_place_outside),
+    Router(R.string.lan_place_router),
+    Pool(R.string.lan_place_pool),
+    Below(R.string.lan_place_below),
+    Above(R.string.lan_place_above),
+}
 
 /**
  * The LAN: its subnet, the DHCP server on it, the static leases, and the switch VLANs behind
@@ -87,7 +100,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
 
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
 
     /**
      * Set once an apply has moved the router's own address. The session is gone at that
@@ -136,7 +149,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
             loaded = true
             error = null
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         }
     }
 
@@ -163,11 +176,12 @@ class LanStore(private val session: RouterSession) : Refreshable {
     }
 
     /** The raw uci behind a section — what "view command" opens. */
-    suspend fun showUci(path: String): String = try {
+    suspend fun showUci(path: String): UiText = try {
         session.exec(Commands.showUci(path), timeoutMs = 8_000).stdout.trim()
-            .ifEmpty { "$path has no options set." }
+            .ifEmpty { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(R.string.common_uci_empty, path)
     } catch (e: SshException) {
-        e.message ?: "could not read $path"
+        if (e.message == null) UiText.res(R.string.common_uci_unreadable, path) else e.uiText()
     }
 
     // -----------------------------------------------------------------------
@@ -277,7 +291,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
     var nodeMoved: (suspend (RouterEntity, String) -> Unit)? = null
 
     /** Nodes the last apply could not take along, with why. The subnet stayed put; [apply] with `leaveBehind` moves it anyway. */
-    val unreachableNodes = mutableStateListOf<String>()
+    val unreachableNodes = mutableStateListOf<UiText>()
 
     /** name → the address each node took, for the moved panel. */
     val followedNodes = mutableStateListOf<Pair<String, String>>()
@@ -457,16 +471,16 @@ class LanStore(private val session: RouterSession) : Refreshable {
     }
 
     /** Where an address sits, for the sheet's line under the field. */
-    fun addressPlacement(ip: String): String? {
+    fun addressPlacement(ip: String): AddressPlacement? {
         val value = IpMath.parse(ip) ?: return null
         val network = networkAddress ?: return null
-        if (IpMath.networkOf(value, prefix) != network) return "outside the LAN subnet"
+        if (IpMath.networkOf(value, prefix) != network) return AddressPlacement.Outside
         val range = poolRange
         return when {
-            value == IpMath.parse(routerIp) -> "the router's own address"
-            range != null && value in range -> "inside the DHCP pool"
-            range != null && value < range.first -> "in the static range below the pool"
-            else -> "in the static range above the pool"
+            value == IpMath.parse(routerIp) -> AddressPlacement.Router
+            range != null && value in range -> AddressPlacement.Pool
+            range != null && value < range.first -> AddressPlacement.Below
+            else -> AddressPlacement.Above
         }
     }
 
@@ -574,10 +588,10 @@ class LanStore(private val session: RouterSession) : Refreshable {
      * removing it takes away the netdev the router's own address is on, and nothing left in
      * the app could put it back.
      */
-    fun vlanDeleteBlock(row: VlanRow): String? = when {
+    fun vlanDeleteBlock(row: VlanRow): UiText? = when {
         row.draftId != null -> null
         row.vlan == lanVlan && row.device == lanBridge ->
-            "VLAN ${row.vlan} carries ${net?.device} — the LAN interface itself sits on it."
+            UiText.res(R.string.lan_vlan_block, row.vlan, net?.device.toString())
         else -> null
     }
 
@@ -629,16 +643,24 @@ class LanStore(private val session: RouterSession) : Refreshable {
     fun socketLabel(port: Int, device: String? = null): String =
         boardPortsOf(device).firstOrNull { it.num == port }?.label ?: "P$port"
 
-    /** [socketLabel] as prose wants it: `LAN 1`, or `port 3`. */
-    fun socketName(port: Int, device: String? = null): String =
-        boardPortsOf(device).firstOrNull { it.num == port }?.label ?: "port $port"
+    /** [socketLabel] as prose wants it: `LAN 1`, or `port 3` — `Port 3` at the head of a sentence. */
+    fun socketName(port: Int, device: String? = null, capital: Boolean = false): UiText =
+        boardPortsOf(device).firstOrNull { it.num == port }?.label?.let { UiText.verbatim(it) }
+            ?: UiText.res(if (capital) R.string.lan_port_n_capital else R.string.lan_port_n, port)
 
     /** `CPU (eth0)` when the board names the netdev, else `CPU`. */
     fun cpuLabel(device: String? = null): String =
         boardPortsOf(device).firstOrNull { it.cpu }?.label ?: "CPU"
 
-    /** A chip's name as prose wants it when there is more than one: ` on switch1`, else nothing. */
-    private fun onChip(device: String): String = if (swDevs.size > 1) " on $device" else ""
+    /**
+     * The chip to name in a sentence when there is more than one, else null. Each message has a
+     * plain sentence and an `_on` one that names the chip — never a fragment glued in.
+     */
+    private fun onChip(device: String): String? = if (swDevs.size > 1) device else null
+
+    /** One sentence, or its `_on` twin with the chip's name last: `args…, device`. */
+    private fun chipText(plain: Int, on: Int, device: String?, vararg args: Any): UiText =
+        if (device == null) UiText.res(plain, *args) else UiText.res(on, *args, device)
 
     /**
      * The VLAN the LAN rides on a swconfig board.
@@ -784,19 +806,22 @@ class LanStore(private val session: RouterSession) : Refreshable {
      * Why a swconfig VLAN cannot be deleted from its row: the LAN rides one of them, and
      * removing it takes the netdev the router's own address sits on.
      */
-    fun swVlanDeleteBlock(row: SwVlanRow): String? = when {
+    fun swVlanDeleteBlock(row: SwVlanRow): UiText? = when {
         row.draftId != null -> null
         row.vlan == lanSwVlan ->
-            "VLAN ${row.vlan} carries ${net?.device} through ${lanMember()} — the LAN itself is on it."
+            UiText.res(R.string.lan_swvlan_block, row.vlan, net?.device.toString(), lanMember())
         else -> null
     }
 
     /** `eth0.1` — the bridge member that ties the LAN to its VLAN, for the refusal's wording. */
-    private fun lanMember(): String {
-        val vlan = lanSwVlan ?: return "the LAN bridge"
-        val base = swVlans.firstOrNull()?.device?.let { if (it.startsWith("switch")) "eth0" else it }
-        return "${base ?: "eth0"}.$vlan"
+    private fun lanMember(): UiText {
+        val vlan = lanSwVlan ?: return UiText.res(R.string.lan_the_lan_bridge)
+        return UiText.verbatim("${lanMemberBase()}.$vlan")
     }
+
+    /** The netdev the chip's VLANs hang off: `eth0` on a `switch0` board. */
+    private fun lanMemberBase(): String =
+        swVlans.firstOrNull()?.device?.let { if (it.startsWith("switch")) "eth0" else it } ?: "eth0"
 
     /** Whether a socket is up right now — the only way to tell which number is which case hole. */
     fun socketUp(port: Int, device: String? = null): Boolean = chip(chipName(device))?.links?.get(port)?.up == true
@@ -984,7 +1009,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
     // -----------------------------------------------------------------------
 
     /** Changes the router would reject, or that would leave nothing able to fix them. */
-    fun problems(): List<String> = buildList {
+    fun problems(): List<UiText> = buildList {
         addAll(subnetProblems())
         addAll(dhcpProblems())
         addAll(reservationProblems())
@@ -992,94 +1017,93 @@ class LanStore(private val session: RouterSession) : Refreshable {
         addAll(swVlanProblems())
     }
 
-    private fun subnetProblems(): List<String> = buildList {
+    private fun subnetProblems(): List<UiText> = buildList {
         val ip = routerIp
         if (ip.isEmpty()) return@buildList
         val parsed = IpMath.parse(ip)
         if (parsed == null) {
-            add("$ip is not an IPv4 address — four numbers, 0 to 255, no leading zeros.")
+            add(UiText.res(R.string.lan_problem_ip, ip))
             return@buildList
         }
         val mask = netmask
         val bits = IpMath.prefixOf(mask)
         if (bits == null) {
-            add("$mask is not a usable netmask: it has to be a run of ones then zeros.")
+            add(UiText.res(R.string.lan_problem_netmask, mask))
             return@buildList
         }
         if (bits > 30) {
-            add("A /$bits leaves no addresses for clients. A LAN needs /30 or wider.")
+            add(UiText.res(R.string.lan_problem_prefix, bits))
             return@buildList
         }
         val network = IpMath.networkOf(parsed, bits)
-        if (parsed == network) add("$ip is the subnet's network address; a host cannot hold it.")
+        if (parsed == network) add(UiText.res(R.string.lan_problem_network_address, ip))
         if (parsed == IpMath.broadcastOf(parsed, bits)) {
-            add("$ip is the subnet's broadcast address; a host cannot hold it.")
+            add(UiText.res(R.string.lan_problem_broadcast_address, ip))
         }
         // A LAN with a gateway is a mesh node's, or an access point's behind another router:
         // the gateway is its only way out, and this app's way in. Its subnet is that router's.
         val gateway = net?.gateway.orEmpty()
         val gw = IpMath.parse(gateway)
         if (movesSubnet && gw != null && IpMath.networkOf(gw, bits) != network) {
-            add(
-                "This router's LAN goes out through $gateway — it is a mesh node, or an access point behind " +
-                    "that router. $ip/$bits leaves $gateway outside the subnet, and this router cut off from it " +
-                    "and from this app. Change the subnet on $gateway instead: its nodes follow it."
-            )
+            add(UiText.res(R.string.lan_problem_behind_gateway, gateway, ip, bits))
         }
-        dns.filterNot { IpMath.valid(it) }.forEach { add("DNS $it is not an IPv4 address.") }
+        dns.filterNot { IpMath.valid(it) }.forEach { add(UiText.res(R.string.lan_problem_dns, it)) }
     }
 
-    private fun dhcpProblems(): List<String> = buildList {
+    private fun dhcpProblems(): List<UiText> = buildList {
         if (!dhcpOn) return@buildList
         val network = networkAddress ?: return@buildList
-        if (poolStart <= 0) add("The DHCP pool has to start at 1 or more.")
-        if (poolLimit <= 0) add("A DHCP pool of $poolLimit addresses would serve nobody.")
+        if (poolStart <= 0) add(UiText.res(R.string.lan_problem_pool_start))
+        if (poolLimit <= 0) add(UiText.plural(R.plurals.lan_problem_pool_empty, poolLimit))
         if (poolStart <= 0 || poolLimit <= 0) return@buildList
         val range = IpMath.poolRange(network, prefix, poolStart, poolLimit)
         if (range == null) {
-            add("The pool starts past the end of ${IpMath.format(network)}/$prefix.")
+            add(UiText.res(R.string.lan_problem_pool_past_end, IpMath.format(network), prefix))
             return@buildList
         }
         val wanted = network + poolStart + poolLimit - 1
         if (wanted > IpMath.broadcastOf(network, prefix) - 1) {
             add(
-                "$poolLimit addresses from .$poolStart runs past " +
-                    "${IpMath.format(IpMath.broadcastOf(network, prefix))} — the subnet only " +
-                    "holds ${IpMath.usableHosts(prefix)} hosts."
+                UiText.plural(
+                    R.plurals.lan_problem_pool_overrun, poolLimit,
+                    poolLimit, poolStart, IpMath.format(IpMath.broadcastOf(network, prefix)),
+                    IpMath.usableHosts(prefix).toString(),
+                )
             )
         }
         IpMath.parse(routerIp)?.let { router ->
             if (router in range) {
-                add("The pool covers the router's own address ${IpMath.format(router)}.")
+                add(UiText.res(R.string.lan_problem_pool_router, IpMath.format(router)))
             }
         }
         if (Parsers.leaseSeconds(leaseTime) == null) {
-            add("$leaseTime is not a lease time dnsmasq understands — try 12h, 24h, 7d or infinite.")
+            add(UiText.res(R.string.lan_problem_lease_time, leaseTime))
         }
     }
 
-    private fun reservationProblems(): List<String> = buildList {
+    private fun reservationProblems(): List<UiText> = buildList {
         val network = networkAddress
         val rows = reservationRows().filterNot { it.deleting }
-        val seenIp = mutableMapOf<String, String>()
-        val seenMac = mutableMapOf<String, String>()
+        val seenIp = mutableMapOf<String, UiText>()
+        val seenMac = mutableMapOf<String, UiText>()
         rows.forEach { row ->
-            val label = row.name.ifBlank { row.mac.ifBlank { "a reservation" } }
+            val label = row.name.ifBlank { row.mac }.ifBlank { null }?.let { UiText.verbatim(it) }
+                ?: UiText.res(R.string.lan_resv_unnamed)
             if (!validMac(row.mac)) {
-                add("$label needs a MAC address in the form aa:bb:cc:dd:ee:ff.")
+                add(UiText.res(R.string.lan_problem_resv_mac, label))
             }
             val ip = IpMath.parse(row.ip)
             if (ip == null) {
-                add("$label needs an IPv4 address.")
+                add(UiText.res(R.string.lan_problem_resv_ip, label))
             } else {
                 if (network != null && IpMath.networkOf(ip, prefix) != network) {
-                    add("$label is on ${row.ip}, outside ${IpMath.format(network)}/$prefix.")
+                    add(UiText.res(R.string.lan_problem_resv_outside, label, row.ip, IpMath.format(network), prefix))
                 }
-                if (row.ip == routerIp) add("$label is on the router's own address.")
-                seenIp.put(row.ip, label)?.let { add("$it and $label both reserve ${row.ip}.") }
+                if (row.ip == routerIp) add(UiText.res(R.string.lan_problem_resv_router, label))
+                seenIp.put(row.ip, label)?.let { add(UiText.res(R.string.lan_problem_resv_same_ip, it, label, row.ip)) }
             }
             if (validMac(row.mac)) {
-                seenMac.put(row.mac, label)?.let { add("$it and $label are both ${row.mac}.") }
+                seenMac.put(row.mac, label)?.let { add(UiText.res(R.string.lan_problem_resv_same_mac, it, label, row.mac)) }
             }
         }
     }
@@ -1090,7 +1114,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
      * These are the mistakes that take a board off the network with nothing left to fix it
      * from, which is why the matrix was read-only until now.
      */
-    private fun swVlanProblems(): List<String> = buildList {
+    private fun swVlanProblems(): List<UiText> = buildList {
         val all = swVlanRows().filterNot { it.deleting }
         if (all.isEmpty()) return@buildList
         // Every check is a fact about ONE chip: its CPU port, its port numbers, its VLAN
@@ -1105,22 +1129,20 @@ class LanStore(private val session: RouterSession) : Refreshable {
             val cpu = dev?.cpuPort
             val where = onChip(device)
             rows.forEach { row ->
-                if (row.vlan !in 1..4094) add("VLAN ${row.vlan}$where is outside the 1-4094 the standard allows.")
-                if (row.ports.isEmpty()) add("VLAN ${row.vlan}$where has no ports, so it does nothing.")
+                if (row.vlan !in 1..4094) {
+                    add(chipText(R.string.lan_problem_vlan_range, R.string.lan_problem_vlan_range_on, where, row.vlan))
+                }
+                if (row.ports.isEmpty()) {
+                    add(chipText(R.string.lan_problem_vlan_no_ports, R.string.lan_problem_vlan_no_ports_on, where, row.vlan))
+                }
                 // The CPU port is the wire to the router itself. A VLAN without it exists
                 // only between the sockets; the router cannot see it, so nothing can route
                 // or serve DHCP on it.
                 if (cpu != null && rows.size > 1 && row.ports.none { it.port == cpu }) {
-                    add(
-                        "VLAN ${row.vlan}$where does not include the CPU port ($cpu) — the router " +
-                            "itself cannot see that VLAN, so nothing on it reaches the internet."
-                    )
+                    add(chipText(R.string.lan_problem_vlan_no_cpu, R.string.lan_problem_vlan_no_cpu_on, where, row.vlan, cpu))
                 }
                 if (cpu != null && rows.size > 1 && row.ports.any { it.port == cpu && !it.tagged }) {
-                    add(
-                        "With more than one VLAN$where the CPU port has to be tagged (${cpu}t), " +
-                            "or the router cannot tell the VLANs apart."
-                    )
+                    add(chipText(R.string.lan_problem_cpu_untagged, R.string.lan_problem_cpu_untagged_on, where, cpu))
                 }
             }
             // A socket can only be untagged in one VLAN: that is what its ingress VLAN is.
@@ -1128,10 +1150,8 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 .groupBy({ it.first }, { it.second })
                 .filter { it.value.size > 1 }
                 .forEach { (port, vlans) ->
-                    add(
-                        "Port $port$where is untagged in VLAN ${vlans.joinToString(" and ")} — " +
-                            "it can only be untagged in one."
-                    )
+                    val list = andList(vlans.map { UiText.verbatim(it.toString()) })
+                    add(chipText(R.string.lan_problem_port_untagged_twice, R.string.lan_problem_port_untagged_twice_on, where, port, list))
                 }
             lanSwVlan?.let { lanVlan ->
                 // Only a chip that carried the LAN's VLAN can lose it. On a two-chip board
@@ -1142,24 +1162,15 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 val lanRow = rows.firstOrNull { it.vlan == lanVlan }
                 if (lanRow == null && carried) {
                     add(
-                        if (swDevs.size > 1) {
-                            "VLAN $lanVlan on $device carries the LAN, and this change removes " +
-                                "it: every socket on $device drops off the LAN, and if $device " +
-                                "feeds the router's own port, its address goes with it."
-                        } else {
-                            "VLAN $lanVlan carries the LAN, and this change removes it. The " +
-                                "router's own address goes with it."
-                        }
+                        if (swDevs.size > 1) UiText.res(R.string.lan_problem_lan_vlan_removed_chip, lanVlan, device)
+                        else UiText.res(R.string.lan_problem_lan_vlan_removed, lanVlan)
                     )
                 } else if (lanRow != null && cpu != null && lanRow.ports.none { it.port == cpu }) {
-                    add(
-                        "VLAN $lanVlan$where carries the LAN. Without the CPU port the router " +
-                            "drops off its own network, including this app."
-                    )
+                    add(chipText(R.string.lan_problem_lan_vlan_no_cpu, R.string.lan_problem_lan_vlan_no_cpu_on, where, lanVlan))
                 }
             }
             if (!vlanModeOn(device) && rows.size > 1) {
-                add("VLAN mode is off on ${dev?.name ?: device}, so these VLANs would do nothing.")
+                add(UiText.res(R.string.lan_problem_vlan_mode_off, dev?.name ?: device))
             }
         }
     }
@@ -1172,24 +1183,21 @@ class LanStore(private val session: RouterSession) : Refreshable {
      */
     val cpuPortUnknown: Boolean get() = swDevs.any { it.cpuPort == null }
 
-    private fun vlanProblems(): List<String> = buildList {
+    private fun vlanProblems(): List<UiText> = buildList {
         val rows = vlanRows().filterNot { it.deleting }
         rows.groupBy { it.device to it.vlan }
             .filter { it.value.size > 1 }
-            .forEach { (key, _) -> add("${key.first} already has a VLAN ${key.second}.") }
+            .forEach { (key, _) -> add(UiText.res(R.string.lan_problem_vlan_twice, key.first, key.second)) }
         rows.forEach { row ->
-            if (row.vlan !in 1..4094) add("VLAN ${row.vlan} is outside the 1-4094 the standard allows.")
+            if (row.vlan !in 1..4094) add(UiText.res(R.string.lan_problem_vlan_range, row.vlan))
             if (row.vlan == lanVlan && row.device == lanBridge && row.ports.isEmpty()) {
-                add(
-                    "VLAN ${row.vlan} carries ${net?.device}. With no ports it stops existing, " +
-                        "and the router's LAN address goes with it."
-                )
+                add(UiText.res(R.string.lan_problem_lan_vlan_empty, row.vlan, net?.device.toString()))
             }
         }
         deletions.filter { it.startsWith("network.") }.forEach { path ->
             val vlan = vlans.firstOrNull { "network.${it.section}" == path } ?: return@forEach
             if (vlan.vlan == lanVlan && vlan.device == lanBridge) {
-                add("Deleting VLAN ${vlan.vlan} removes ${net?.device}, the LAN's own netdev.")
+                add(UiText.res(R.string.lan_problem_lan_vlan_deleted, vlan.vlan, net?.device.toString()))
             }
         }
     }
@@ -1198,78 +1206,56 @@ class LanStore(private val session: RouterSession) : Refreshable {
      * What the user has to read before applying. None of these stop an apply — they are the
      * consequences the router will not warn about, said before the fact rather than after.
      */
-    fun notes(): List<String> = buildList {
+    fun notes(): List<UiText> = buildList {
         if (movesAddress) {
             val from = net?.ipaddr.orEmpty()
-            add(
-                "The router moves from $from to $routerIp. This connection ends the moment " +
-                    "netifd reloads — the app cannot follow it, because this phone still holds " +
-                    "an address on the old subnet until its lease renews."
-            )
-            add(
-                "Reconnect at $routerIp once the phone has a new lease — turning Wi-Fi off and " +
-                    "on is usually enough. The saved router is updated to the new address."
-            )
-            add(
-                // The pinned host key belongs to the saved entry, not to the address, so it
-                // follows the router across the move. Keyed by address it did not: a router
-                // moved to an address a different router had once answered on met that
-                // router's stale pin and the red interception warning.
-                "The saved host key moves with the router's entry, so reconnecting at " +
-                    "$routerIp is not a first contact. A changed-key warning there would " +
-                    "mean a different router is answering, not a stale pin."
-            )
+            add(UiText.res(R.string.lan_note_moves, from, routerIp))
+            add(UiText.res(R.string.lan_note_reconnect, routerIp))
+            // The pinned host key belongs to the saved entry, not to the address, so it
+            // follows the router across the move. Keyed by address it did not: a router
+            // moved to an address a different router had once answered on met that
+            // router's stale pin and the red interception warning.
+            add(UiText.res(R.string.lan_note_host_key, routerIp))
         }
         val moves = nodeMoves()
         if (moves.isNotEmpty()) {
-            val plan = moves.joinToString(", ") { (node, to) -> "${node.name} ${node.host} → ${to ?: "no free address"}" }
+            val plan = commaList(
+                moves.map { (node, to) ->
+                    if (to != null) UiText.verbatim("${node.name} ${node.host} → $to")
+                    else UiText.res(R.string.lan_node_plan_nowhere, node.name, node.host)
+                },
+            )
             add(
-                "${moves.size} mesh node${if (moves.size == 1) "" else "s"} move${if (moves.size == 1) "s" else ""} " +
-                    "with it: $plan. Each is told before this router moves and switches " +
-                    (if (movesAddress) "the moment ${net?.ipaddr} goes quiet" else "once this router has applied") +
-                    "; one that cannot see $routerIp within three minutes of switching puts its old address back."
+                if (movesAddress) {
+                    UiText.plural(R.plurals.lan_note_nodes_move, moves.size, moves.size, plan, net?.ipaddr.toString(), routerIp)
+                } else {
+                    UiText.plural(R.plurals.lan_note_nodes_move_after, moves.size, moves.size, plan, routerIp)
+                }
             )
         }
         strandedNodes().takeIf { it.isNotEmpty() }?.let { lost ->
-            add(
-                "${lost.joinToString(", ") { "${it.name} (${it.host})" }} " +
-                    "${if (lost.size == 1) "is" else "are"} saved at an address outside this LAN, so " +
-                    "${if (lost.size == 1) "it cannot" else "they cannot"} be told about the move."
-            )
+            val names = commaList(lost.map { UiText.verbatim("${it.name} (${it.host})") })
+            add(UiText.plural(R.plurals.lan_note_nodes_stranded, lost.size, lost.size, names))
         }
         if (!dhcpOn && pool?.ignore == false) {
-            add(
-                "With the DHCP server off, clients keep the addresses they hold until the lease " +
-                    "expires and then have none. Anything with a static address is unaffected."
-            )
+            add(UiText.res(R.string.lan_note_dhcp_off))
         }
         poolRange?.let { range ->
             val dropped = leases.mapNotNull { IpMath.parse(it.ip) }.count { it !in range }
             val poolChanged = staged.keys.any { it.endsWith(".start") || it.endsWith(".limit") }
             if (poolChanged && dropped > 0) {
-                add(
-                    "$dropped device${if (dropped == 1) "" else "s"} currently hold an address " +
-                        "outside the new pool. They keep it until the lease expires, then get one " +
-                        "inside it — which changes the address anything pointing at them by number uses."
-                )
+                add(UiText.plural(R.plurals.lan_note_outside_pool, dropped))
             }
         }
         reservationRows().filterNot { it.deleting }.forEach { row ->
             val ip = IpMath.parse(row.ip) ?: return@forEach
             if (row.isNew && poolRange?.contains(ip) == true) {
-                add(
-                    "${row.name.ifBlank { row.mac }} is reserved inside the DHCP pool. dnsmasq " +
-                        "honours that, but the address is also one it could offer another device " +
-                        "before this one asks."
-                )
+                add(UiText.res(R.string.lan_note_resv_in_pool, row.name.ifBlank { row.mac }))
             }
         }
         deletions.filter { it.startsWith("dhcp.") }.forEach { path ->
             val resv = reservations.firstOrNull { "dhcp.${it.section}" == path } ?: return@forEach
-            add(
-                "${resv.name.ifBlank { resv.mac }} goes back to a pool address at its next renewal, " +
-                    "so ${resv.ip} stops being where it answers."
-            )
+            add(UiText.res(R.string.lan_note_resv_deleted, resv.name.ifBlank { resv.mac }, resv.ip))
         }
         // Which chips this change touches; each gets its own word, since the sockets and
         // their links are the chip's.
@@ -1278,16 +1264,25 @@ class LanStore(private val session: RouterSession) : Refreshable {
         touchedChips.forEach { device ->
             val where = onChip(device)
             val up = switchSockets(device).filter { socketUp(it, device) }
-            val linked = if (up.isEmpty()) "no socket$where has a link"
-            else "${up.joinToString(" and ") { socketName(it, device) }}$where ${if (up.size == 1) "has" else "have"} a link"
+            // The board file maps the chip's numbers to the case, so the names there are the
+            // ones printed beside the holes; without it the note says how to tell them apart.
+            val named = socketsNamed(device)
             add(
-                if (socketsNamed(device)) {
-                    // The board file maps the chip's numbers to the case, so the names here
-                    // are the ones printed beside the holes.
-                    "Right now $linked."
+                if (up.isEmpty()) {
+                    when {
+                        named -> chipText(R.string.lan_note_links_none, R.string.lan_note_links_none_on, where)
+                        else -> chipText(R.string.lan_note_chip_links_none, R.string.lan_note_chip_links_none_on, where)
+                    }
                 } else {
-                    "Switch port numbers are the chip's, not the case's. Right now $linked — " +
-                        "plug a cable in and re-read this screen to tell which number is which hole."
+                    val sockets = andList(up.map { socketName(it, device) })
+                    val id = when {
+                        named && where == null -> R.plurals.lan_note_links
+                        named -> R.plurals.lan_note_links_on
+                        where == null -> R.plurals.lan_note_chip_links
+                        else -> R.plurals.lan_note_chip_links_on
+                    }
+                    if (where == null) UiText.plural(id, up.size, up.size, sockets)
+                    else UiText.plural(id, up.size, up.size, sockets, where)
                 }
             )
             // Only ports this change strands. A board can have ports that were never in any
@@ -1302,44 +1297,28 @@ class LanStore(private val session: RouterSession) : Refreshable {
                         .none { row -> row.ports.any { it.port == port } }
             }
             if (orphaned.isNotEmpty()) {
-                add(
-                    "${orphaned.joinToString(", ") { socketName(it, device) }.replaceFirstChar { it.uppercase() }}$where " +
-                        "would be in no VLAN at all. A socket in no VLAN is dead — nothing " +
-                        "plugged into it reaches anything."
-                )
+                val sockets = commaList(orphaned.mapIndexed { i, port -> socketName(port, device, capital = i == 0) })
+                add(chipText(R.string.lan_note_orphaned, R.string.lan_note_orphaned_on, where, sockets))
             }
             val dev = chip(device)
             if (dev != null && dev.cpuPort == null) {
-                add(
-                    "${dev.name} did not report which port is the CPU, so the app cannot warn " +
-                        "you about removing it. A VLAN missing the CPU port is invisible to the " +
-                        "router — usually the tagged one in the existing list."
-                )
+                add(UiText.res(R.string.lan_note_cpu_unknown, dev.name))
             }
         }
         if (swVlanDrafts.isNotEmpty()) {
             // The reason someone splits a swconfig VLAN in the first place.
-            add(
-                "A new VLAN is a socket separated from the others, and nothing more. To make it " +
-                    "an internet uplink it still needs an interface on " +
-                    "${lanMember().substringBefore('.')}.${swVlanDrafts.first().vlan} and a place " +
-                    "in the firewall's wan zone — neither of which this screen writes yet."
-            )
+            val vlan = swVlanDrafts.first().vlan
+            val netdev = if (lanSwVlan == null) UiText.res(R.string.lan_the_lan_bridge_vlan, vlan)
+            else UiText.verbatim("${lanMemberBase()}.$vlan")
+            add(UiText.res(R.string.lan_note_new_swvlan, netdev))
         }
         if (stagedLists.keys.any { it.startsWith("network.") && it.endsWith(".ports") } ||
             vlanDrafts.isNotEmpty()
         ) {
-            add(
-                "Port changes take effect on the wired sockets only. Wireless clients ride the " +
-                    "bridge, so they stay up — but a machine on a port this VLAN no longer covers " +
-                    "loses the LAN until it is moved back."
-            )
+            add(UiText.res(R.string.lan_note_port_changes))
         }
         if (stagedLists.containsKey(dnsPath)) {
-            add(
-                "These resolvers are the ones the router itself uses. Clients still ask the " +
-                    "router, which is what dnsmasq advertises over DHCP."
-            )
+            add(UiText.res(R.string.lan_note_dns))
         }
     }
 
@@ -1361,7 +1340,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
         try {
             beforeApply?.invoke()
         } catch (e: SshException) {
-            error = "Snapshot before apply failed: ${e.message}"
+            error = UiText.res(R.string.lan_error_snapshot, e.uiText())
             applying = false
             return false
         }
@@ -1380,10 +1359,14 @@ class LanStore(private val session: RouterSession) : Refreshable {
             armNodes(leaveBehind) ?: run { applying = false; return false }
         } else emptyList()
         val diff = JournalTitles.diff(diffLines())
-        val journal = session.journal?.begin(
-            JournalArea.Network, "Network › LAN & local network", JournalTitles.of("LAN", diff), diff,
-            listOf(commitLine().removePrefix("$ ")),
-        )
+        // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
+        val journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Network, j.text(UiText.res(R.string.lan_journal_screen)),
+                JournalTitles.of(j.text(UiText.res(R.string.lan_journal_subject)), diff), diff,
+                listOf(commitLine().removePrefix("$ ")),
+            )
+        }
         return try {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             settleNodes(following)
@@ -1396,8 +1379,8 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 load()
             }
             journal?.kept(
-                readBack = if (moves) "the router moves to $target; the app follows it there" else "LAN re-read as staged",
-                rollback = "none armed",
+                readBack = if (moves) UiText.res(R.string.lan_journal_moves, target) else UiText.res(R.string.lan_journal_reread),
+                rollback = UiText.res(R.string.common_rollback_none),
             )
             afterApply?.invoke(true)
             true
@@ -1408,16 +1391,16 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 settleNodes(following)
                 movedTo = target
                 journal?.kept(
-                    readBack = "the link dropped as the router moved to $target, as expected",
-                    rollback = "none armed",
+                    readBack = UiText.res(R.string.lan_journal_dropped, target),
+                    rollback = UiText.res(R.string.common_rollback_none),
                     exitCode = null,
                 )
                 afterApply?.invoke(true)
                 true
             } else {
                 cancelNodes(following)
-                error = e.message
-                journal?.failed(e.message, rollback = "none armed")
+                error = e.uiText()
+                journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_none)))
                 afterApply?.invoke(false)
                 false
             }
@@ -1442,12 +1425,12 @@ class LanStore(private val session: RouterSession) : Refreshable {
         val armed = mutableListOf<Following>()
         for ((node, address) in nodeMoves()) {
             if (address == null) {
-                unreachableNodes += "${node.name}: no free address in the new subnet"
+                unreachableNodes += UiText.res(R.string.lan_node_no_address, node.name)
                 continue
             }
             val s = openNode?.invoke(node)
             if (s == null) {
-                unreachableNodes += "${node.name}: no saved key or password"
+                unreachableNodes += UiText.res(R.string.lan_node_no_credentials, node.name)
                 continue
             }
             try {
@@ -1458,17 +1441,17 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 val ops = MeshOps.followOps(lan, address, prefix, routerIp, gateway)
                 val out = s.exec(Commands.nodeFollow(ops, gone, routerIp, id), timeoutMs = 15_000).requireOk("arm node").stdout
                 if (out.contains("armed")) armed += Following(node, address, needsGo = gone == null)
-                else unreachableNodes += "${node.name}: did not take the change"
+                else unreachableNodes += UiText.res(R.string.lan_node_not_taken, node.name)
             } catch (e: SshException) {
-                unreachableNodes += "${node.name}: ${e.message ?: "did not answer"}"
+                unreachableNodes += if (e.message == null) UiText.res(R.string.lan_node_no_answer, node.name)
+                else UiText.res(R.string.lan_node_error, node.name, e.uiText())
             } finally {
                 runCatching { s.disconnect() }
             }
         }
         if (unreachableNodes.isEmpty() || leaveBehind) return armed
         cancelNodes(armed)
-        error = "Nothing was moved. ${unreachableNodes.joinToString("; ")}. A node left behind stays on the old " +
-            "subnet, where nothing answers — no internet, and no way for this app to reach it."
+        error = UiText.res(R.string.lan_error_nothing_moved, join(unreachableNodes.toList(), R.string.lan_list_semicolon))
         return null
     }
 
@@ -1513,16 +1496,26 @@ class LanStore(private val session: RouterSession) : Refreshable {
         val LEASE_CHOICES = listOf("1h", "12h", "24h", "7d", "infinite")
 
         /** "11 h left", or "expired" — what a lease row shows next to the name. */
-        fun leaseLeft(expiry: Long, nowS: Long): String {
-            if (expiry == 0L) return "no lease"
+        fun leaseLeft(expiry: Long, nowS: Long): UiText {
+            if (expiry == 0L) return UiText.res(R.string.lan_lease_none)
             val left = expiry - nowS
             return when {
-                left <= 0 -> "expired"
-                left < 3600 -> "${left / 60} m left"
-                left < 86400 -> "${left / 3600} h left"
-                else -> "${left / 86400} d left"
+                left <= 0 -> UiText.res(R.string.lan_lease_expired)
+                left < 3600 -> UiText.plural(R.plurals.lan_lease_minutes_left, (left / 60).toInt())
+                left < 86400 -> UiText.plural(R.plurals.lan_lease_hours_left, (left / 3600).toInt())
+                else -> UiText.plural(R.plurals.lan_lease_days_left, (left / 86400).toInt())
             }
         }
+
+        /** Parts of a sentence joined by a two-slot resource, left to right: `a, b, c`. */
+        fun join(parts: List<UiText>, @StringRes pair: Int): UiText =
+            parts.reduceOrNull { acc, next -> UiText.res(pair, acc, next) } ?: UiText.verbatim("")
+
+        /** `LAN 1, LAN 2` — names in a sentence, one after another. */
+        fun commaList(parts: List<UiText>): UiText = join(parts, R.string.lan_list_comma)
+
+        /** `LAN 1 and LAN 2`, `VLAN 1 and 2`: every part joined by "and", as the original wording has it. */
+        fun andList(parts: List<UiText>): UiText = join(parts, R.string.lan_list_and)
     }
 }
 

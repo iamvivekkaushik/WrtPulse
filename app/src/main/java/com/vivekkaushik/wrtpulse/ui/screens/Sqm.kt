@@ -517,7 +517,7 @@ private fun SqmReviewSheet(store: SqmStore, onApply: () -> Unit, onRevertAll: ()
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text(pluralStringResource(R.plurals.sqm_review_ops, ops.size, ops.size), style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.common_review_ops, ops.size, ops.size), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
             stringResource(if (want.on) R.string.sqm_review_intro_on else R.string.sqm_review_intro_off, want.device),

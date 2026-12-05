@@ -614,10 +614,6 @@
     <string name="sqm_not_installed">%1$s isn\'t installed</string>
     <string name="sqm_not_installed_body">Without it the router can\'t shape the WAN, and a busy line\'s latency climbs. Install %1$s to set a smart queue here.</string>
     <string name="sqm_set_up">Set up</string>
-    <plurals name="sqm_review_ops">
-        <item quantity="one">uci batch · %1$d op</item>
-        <item quantity="other">uci batch · %1$d ops</item>
-    </plurals>
     <!-- %1$s: the device. -->
     <string name="sqm_review_intro_on">These run on the router when you apply. Then uci commits sqm, /etc/init.d/sqm is enabled so the queue comes back after a reboot, and sqm restarts, which builds the queue on %1$s.</string>
     <string name="sqm_review_intro_off">These run on the router when you apply. Then uci commits sqm, and sqm restarts, which takes the queue off %1$s.</string>
@@ -930,4 +926,465 @@
     <string name="addnode_error_host_key">Something else answers at %1$s with a different host key.</string>
     <!-- %1$d: seconds so far; %2$s: an address. -->
     <string name="addnode_detail_waiting">%1$ds — waiting for %2$s to answer</string>
+
+    <!-- Network › LAN & local network: the screen -->
+    <string name="lan_tab_subnet">Subnet</string>
+    <string name="lan_tab_dhcp">DHCP</string>
+    <string name="lan_tab_leases">Leases</string>
+    <string name="lan_tab_vlans">VLANs</string>
+    <string name="lan_no_router">Connect to a router to manage its LAN.</string>
+    <plurals name="lan_unsaved">
+        <item quantity="one">%1$d unsaved change</item>
+        <item quantity="other">%1$d unsaved changes</item>
+    </plurals>
+    <string name="lan_reading_config">reading network config over ssh…</string>
+    <string name="lan_fact_ipv4">IPV4</string>
+    <string name="lan_fact_netmask">NETMASK</string>
+    <string name="lan_fact_broadcast">BROADCAST</string>
+    <string name="lan_fact_gateway_mac">GATEWAY MAC</string>
+    <!-- The router\'s own LAN address (network.lan.ipaddr), not a gateway option. -->
+    <string name="lan_label_router_ip">ROUTER IP</string>
+    <string name="lan_ip_valid">Valid — each octet 0–255</string>
+    <string name="lan_ip_invalid">Four numbers 0–255, separated by dots.</string>
+    <string name="lan_label_mask">SUBNET MASK</string>
+    <string name="lan_mask_custom">Custom</string>
+    <!-- %1$d: a prefix length; %2$s: the usable addresses in it (the count). -->
+    <plurals name="lan_mask_hosts">
+        <item quantity="one">/%1$d · %2$s usable address</item>
+        <item quantity="other">/%1$d · %2$s usable addresses</item>
+    </plurals>
+    <string name="lan_mask_invalid">A netmask is a run of ones then zeros — 255.255.255.0, not 255.0.255.0.</string>
+    <string name="lan_label_dns">DNS OVERRIDE</string>
+    <string name="lan_add_dns">Add DNS</string>
+    <string name="lan_dns_hint">The resolvers the router itself uses. Clients still ask the router.</string>
+    <!-- %1$s: the router\'s new address. -->
+    <string name="lan_moves_note">Changing the router IP ends this connection. The phone keeps an address on the old subnet until its lease renews, so reconnect at %1$s after that — the app cannot follow the router across subnets on its own.</string>
+    <!-- After the uci command line; opens the section\'s raw uci. -->
+    <string name="lan_view_command">· view command</string>
+    <string name="lan_add_dns_title">Add DNS server</string>
+    <string name="lan_add_dns_error">Not an IPv4 address.</string>
+    <string name="lan_dhcp_server">DHCP server</string>
+    <!-- %1$s: the interface (lan). -->
+    <string name="lan_dhcp_no_section">no dhcp section for %1$s</string>
+    <!-- %1$s: the LAN\'s device (br-lan). -->
+    <string name="lan_dhcp_dnsmasq_on">dnsmasq on %1$s</string>
+    <string name="lan_dhcp_dnsmasq_stopped">dnsmasq stopped · %1$s</string>
+    <plurals name="lan_dhcp_active_leases">
+        <item quantity="one">%1$d active lease</item>
+        <item quantity="other">%1$d active leases</item>
+    </plurals>
+    <string name="lan_label_pool_start">START OFFSET</string>
+    <string name="lan_label_pool_limit">MAX LEASES</string>
+    <string name="lan_label_lease_time">LEASE TIME</string>
+    <string name="lan_dhcp_advanced">Advanced — DHCP options</string>
+    <plurals name="lan_dhcp_custom_options">
+        <item quantity="one">%1$d custom option</item>
+        <item quantity="other">%1$d custom options</item>
+    </plurals>
+    <!-- A DHCP option\'s number, short for "option". %1$s: the number (42). -->
+    <string name="lan_dhcp_opt">opt %1$s</string>
+    <!-- An option dnsmasq has no name for here. %1$s: its number. -->
+    <string name="lan_dhcp_option_n">option %1$s</string>
+    <string name="lan_cd_remove">remove</string>
+    <string name="lan_add_option">Add option</string>
+    <string name="lan_add_option_title">Add DHCP option</string>
+    <!-- "code,value" is dnsmasq\'s own format. -->
+    <string name="lan_add_option_error">dnsmasq wants code,value — e.g. 42,192.168.1.10.</string>
+    <!-- %1$s: the subnet (192.168.1.0/24), or — when there is none. -->
+    <string name="lan_pool_label">ADDRESS POOL — %1$s</string>
+    <string name="lan_pool_no_fit">The pool does not fit inside this subnet.</string>
+    <!-- The pool as offsets in the subnet: .100–.249 pool. -->
+    <string name="lan_pool_range">.%1$d–.%2$d pool</string>
+    <!-- %1$d: addresses in the pool; %2$d: leases handed out. -->
+    <plurals name="lan_pool_size">
+        <item quantity="one">%1$d address · %2$d used</item>
+        <item quantity="other">%1$d addresses · %2$d used</item>
+    </plurals>
+    <!-- %1$s: the router\'s address. -->
+    <string name="lan_pool_gateway">%1$s gateway (reserved)</string>
+    <!-- Segment tabs. %1$d: how many. -->
+    <string name="lan_seg_active">Active clients · %1$d</string>
+    <string name="lan_seg_reservations">Reservations · %1$d</string>
+    <string name="lan_reading_leases">reading leases over ssh…</string>
+    <string name="lan_leases_empty">Nothing has taken a lease and nothing is in the neighbour table.</string>
+    <string name="lan_resv_empty">No static leases. The + button adds one.</string>
+    <string name="lan_cd_add_reservation">add reservation</string>
+    <!-- A device that gave no hostname. -->
+    <string name="lan_client_unknown">Unknown</string>
+    <string name="lan_reserve_ip">Reserve IP</string>
+    <string name="lan_resv_name_unnamed">unnamed</string>
+    <string name="lan_badge_reserved">RESERVED</string>
+    <string name="lan_resv_add_title">Add IP reservation</string>
+    <string name="lan_resv_edit_title">Edit IP reservation</string>
+    <string name="lan_label_device_name">DEVICE NAME</string>
+    <string name="lan_label_mac">MAC ADDRESS</string>
+    <string name="lan_pick_device">Pick from active devices</string>
+    <string name="lan_label_ip">IP ADDRESS</string>
+    <string name="lan_resv_ip_invalid">Not an IPv4 address</string>
+    <string name="lan_resv_ip_clash">Already held by another device or reservation</string>
+    <string name="lan_resv_no_subnet">No LAN subnet to check against</string>
+    <!-- %1$s: where the address sits (lan_place_*). -->
+    <string name="lan_resv_free">Free · %1$s</string>
+    <string name="lan_resv_save">Save reservation</string>
+    <string name="lan_resv_update">Update reservation</string>
+    <string name="lan_resv_need_mac">Enter a MAC address</string>
+    <string name="lan_resv_need_ip">Pick a free address in the subnet</string>
+    <string name="lan_staged_only">Staged only — nothing runs until you apply.</string>
+    <string name="lan_vlan_legend">tap a port chip to cycle:</string>
+    <!-- The legend for the port chips\' marks: lan_port_mark_untagged and lan_port_mark_tagged. -->
+    <string name="lan_vlan_legend_untagged">U untagged</string>
+    <string name="lan_vlan_legend_tagged">T tagged</string>
+    <!-- One letter after a port\'s name on its chip (LAN 1 U). -->
+    <string name="lan_port_mark_untagged">U</string>
+    <string name="lan_port_mark_tagged">T</string>
+    <string name="lan_vlan_swconfig_note">These are port numbers on a switch chip, not sockets on the case. The CPU port is the router\'s own wire into the chip — a VLAN without it tagged is one the router cannot see at all.</string>
+    <!-- %1$s: the LAN bridge (br-lan), or lan_the_lan_bridge. `bridge-vlan` is uci\'s section type. -->
+    <string name="lan_vlan_flat_note">This router has no VLAN configuration — every port is in one flat bridge. Creating a VLAN here adds a `bridge-vlan` section on %1$s; it carries no addresses until an interface names it as its device.</string>
+    <string name="lan_create_vlan">Create VLAN</string>
+    <string name="lan_switch_ports">SWITCH PORTS</string>
+    <!-- %1$s: the switch chip (SWITCH0). -->
+    <string name="lan_switch_ports_chip">SWITCH PORTS — %1$s</string>
+    <!-- %1$d: sockets with a link; %2$d: without. -->
+    <string name="lan_ports_up_down">%1$d up · %2$d down</string>
+    <string name="lan_no_switch_ports">No switch ports — this board\'s netdevs are all virtual.</string>
+    <string name="lan_ports_swconfig_note">The sockets sit behind the switch chip and are not netdevs — the kernel exposes only the CPU port. `swconfig dev switch0 show` has the per-socket link state.</string>
+    <string name="lan_switch_no_ports">The switch reported no ports.</string>
+    <!-- The board file named the sockets. %1$d: the CPU port; %2$s: its name (CPU (eth0)); %3$d: ports on the chip; %4$d: sockets on the case. -->
+    <plurals name="lan_cpu_named">
+        <item quantity="one">Port %1$d is %2$s — the wire to the router itself, not a socket. %3$d port on the chip, %4$d wired to the case.</item>
+        <item quantity="other">Port %1$d is %2$s — the wire to the router itself, not a socket. %3$d ports on the chip, %4$d wired to the case.</item>
+    </plurals>
+    <!-- The same with the chip\'s model. %3$s: the model (Atheros AR8337); %4$d: ports on the chip; %5$d: sockets on the case. -->
+    <plurals name="lan_cpu_named_model">
+        <item quantity="one">Port %1$d is %2$s — the wire to the router itself, not a socket. %3$s, %4$d port on the chip, %5$d wired to the case.</item>
+        <item quantity="other">Port %1$d is %2$s — the wire to the router itself, not a socket. %3$s, %4$d ports on the chip, %5$d wired to the case.</item>
+    </plurals>
+    <!-- No board file. %1$d: the CPU port; %2$s: the chip\'s model. -->
+    <string name="lan_cpu_unnamed">Port %1$d is the CPU port — the wire to the router itself, not a socket. Plug a cable in and re-read to learn which number is which hole.</string>
+    <string name="lan_cpu_unnamed_model">Port %1$d is the CPU port — the wire to the router itself, not a socket. %2$s. Plug a cable in and re-read to learn which number is which hole.</string>
+    <string name="lan_vlan_n">VLAN %1$d</string>
+    <!-- Beside the VLAN the LAN rides. -->
+    <string name="lan_vlan_lan">LAN</string>
+    <!-- The switch chip\'s CPU port, beside its chip. -->
+    <string name="lan_cpu">CPU</string>
+    <string name="lan_vlan_undo_delete">Undo delete</string>
+    <string name="lan_vlan_discard">Discard</string>
+    <string name="lan_vlan_delete">Delete VLAN</string>
+    <!-- %1$s: the VLAN\'s netdev (br-lan.10); %2$d: devices seen on it. -->
+    <plurals name="lan_vlan_clients">
+        <item quantity="one">%1$s · %2$d client</item>
+        <item quantity="other">%1$s · %2$d clients</item>
+    </plurals>
+    <!-- Where a VLAN goes when no chip is named. -->
+    <string name="lan_the_switch">the switch</string>
+    <string name="lan_switch_chip">Switch chip</string>
+    <!-- %1$s: the switch chip, or lan_the_switch. -->
+    <string name="lan_create_on_switch">On %1$s. It carries nothing until ports are added and an interface names the VLAN\'s netdev as its device.</string>
+    <!-- %1$s: the bridge; %2$s: the new VLAN\'s netdev (br-lan.10). -->
+    <string name="lan_create_on_bridge">On %1$s. It appears as %2$s and carries nothing until ports are added and an interface names it.</string>
+    <string name="lan_label_vlan_id">VLAN ID</string>
+    <string name="lan_vlan_id_nan">A VLAN id is a number.</string>
+    <string name="lan_vlan_id_range">The standard allows 1 to 4094.</string>
+    <!-- %1$s: the bridge or chip; %2$d: the VLAN id. -->
+    <string name="lan_vlan_id_taken">%1$s already has VLAN %2$d.</string>
+    <string name="lan_vlan_id_free">Free on %1$s.</string>
+    <string name="lan_stage_vlan">Stage VLAN %1$d</string>
+    <string name="lan_vlan_id_pick">Pick a free VLAN id</string>
+    <string name="lan_review_intro">These commands run on the router when you apply.</string>
+    <!-- Moves the subnet although some mesh nodes could not be told. -->
+    <plurals name="lan_move_anyway">
+        <item quantity="one">Move anyway, leaving that node behind</item>
+        <item quantity="other">Move anyway, leaving %1$d nodes behind</item>
+    </plurals>
+    <string name="lan_revert_all">Revert all</string>
+    <string name="lan_nothing_runs">Nothing runs until you apply.</string>
+    <!-- After a subnet move; %1$s: the router\'s new address. -->
+    <string name="lan_moved_title">The router moved to %1$s</string>
+    <string name="lan_moved_body">The uci batch committed and netifd reloaded, which took this connection with it. This phone still holds a lease on the old subnet — turn Wi-Fi off and on to get one on the new one, then connect to %1$s.</string>
+    <string name="lan_moved_host_key">The saved host key moves with this router\'s entry, so reconnecting at %1$s is not a first contact. A changed-key warning there would mean a different router is answering, not a stale pin.</string>
+    <!-- %1$s: a node\'s name; %2$s: its new address. -->
+    <string name="lan_moved_node">%1$s to %2$s</string>
+    <!-- %1$s: the nodes (lan_moved_node), joined with lan_list_comma. -->
+    <string name="lan_moved_nodes">Its mesh nodes follow it: %1$s. Their saved entries already point there.</string>
+    <string name="lan_back_to_routers">Back to routers</string>
+
+    <!-- Network › LAN & local network: the store's refusals, notes and results (title: lan_title) -->
+    <string name="lan_place_outside">outside the LAN subnet</string>
+    <string name="lan_place_router">the router\'s own address</string>
+    <string name="lan_place_pool">inside the DHCP pool</string>
+    <string name="lan_place_below">in the static range below the pool</string>
+    <string name="lan_place_above">in the static range above the pool</string>
+    <!-- Lists inside a sentence: names, sockets, nodes. -->
+    <string name="lan_list_comma">%1$s, %2$s</string>
+    <string name="lan_list_and">%1$s and %2$s</string>
+    <string name="lan_list_semicolon">%1$s; %2$s</string>
+    <!-- A switch-chip port without a name from the board file, inside a sentence. -->
+    <string name="lan_port_n">port %1$d</string>
+    <!-- The same at the head of a sentence. -->
+    <string name="lan_port_n_capital">Port %1$d</string>
+    <!-- Where the LAN's VLAN would be named, when the app could not tell which netdev carries it. -->
+    <string name="lan_the_lan_bridge">the LAN bridge</string>
+    <!-- %1$d: a VLAN id, as if it were a netdev suffix (eth0.5). -->
+    <string name="lan_the_lan_bridge_vlan">the LAN bridge.%1$d</string>
+    <!-- %1$d: a VLAN id; %2$s: a netdev (br-lan.1). -->
+    <string name="lan_vlan_block">VLAN %1$d carries %2$s — the LAN interface itself sits on it.</string>
+    <!-- %1$d: a VLAN id; %2$s: the LAN\'s device (br-lan); %3$s: the bridge member (eth0.1). -->
+    <string name="lan_swvlan_block">VLAN %1$d carries %2$s through %3$s — the LAN itself is on it.</string>
+    <string name="lan_problem_ip">%1$s is not an IPv4 address — four numbers, 0 to 255, no leading zeros.</string>
+    <string name="lan_problem_netmask">%1$s is not a usable netmask: it has to be a run of ones then zeros.</string>
+    <!-- %1$d: a prefix length (31). -->
+    <string name="lan_problem_prefix">A /%1$d leaves no addresses for clients. A LAN needs /30 or wider.</string>
+    <string name="lan_problem_network_address">%1$s is the subnet\'s network address; a host cannot hold it.</string>
+    <string name="lan_problem_broadcast_address">%1$s is the subnet\'s broadcast address; a host cannot hold it.</string>
+    <!-- %1$s: the gateway this router\'s LAN points at; %2$s/%3$d: the new address and prefix. -->
+    <string name="lan_problem_behind_gateway">This router\'s LAN goes out through %1$s — it is a mesh node, or an access point behind that router. %2$s/%3$d leaves %1$s outside the subnet, and this router cut off from it and from this app. Change the subnet on %1$s instead: its nodes follow it.</string>
+    <string name="lan_problem_dns">DNS %1$s is not an IPv4 address.</string>
+    <string name="lan_problem_pool_start">The DHCP pool has to start at 1 or more.</string>
+    <!-- %1$d: the pool size typed, 0 or less. -->
+    <plurals name="lan_problem_pool_empty">
+        <item quantity="one">A DHCP pool of %1$d address would serve nobody.</item>
+        <item quantity="other">A DHCP pool of %1$d addresses would serve nobody.</item>
+    </plurals>
+    <!-- %1$s/%2$d: the subnet. -->
+    <string name="lan_problem_pool_past_end">The pool starts past the end of %1$s/%2$d.</string>
+    <!-- %1$d: pool size; %2$d: its start offset; %3$s: the broadcast address; %4$s: how many hosts the subnet holds. -->
+    <plurals name="lan_problem_pool_overrun">
+        <item quantity="one">%1$d address from .%2$d runs past %3$s — the subnet only holds %4$s hosts.</item>
+        <item quantity="other">%1$d addresses from .%2$d runs past %3$s — the subnet only holds %4$s hosts.</item>
+    </plurals>
+    <string name="lan_problem_pool_router">The pool covers the router\'s own address %1$s.</string>
+    <!-- 12h, 24h, 7d and infinite are dnsmasq\'s own spellings. -->
+    <string name="lan_problem_lease_time">%1$s is not a lease time dnsmasq understands — try 12h, 24h, 7d or infinite.</string>
+    <!-- Stands for a reservation with neither name nor MAC in the sentences below. -->
+    <string name="lan_resv_unnamed">a reservation</string>
+    <!-- %1$s: a reservation\'s name or MAC. -->
+    <string name="lan_problem_resv_mac">%1$s needs a MAC address in the form aa:bb:cc:dd:ee:ff.</string>
+    <string name="lan_problem_resv_ip">%1$s needs an IPv4 address.</string>
+    <!-- %1$s: a reservation; %2$s: its address; %3$s/%4$d: the subnet. -->
+    <string name="lan_problem_resv_outside">%1$s is on %2$s, outside %3$s/%4$d.</string>
+    <string name="lan_problem_resv_router">%1$s is on the router\'s own address.</string>
+    <!-- %1$s and %2$s: two reservations; %3$s: the address both hold. -->
+    <string name="lan_problem_resv_same_ip">%1$s and %2$s both reserve %3$s.</string>
+    <!-- %1$s and %2$s: two reservations; %3$s: the MAC both name. -->
+    <string name="lan_problem_resv_same_mac">%1$s and %2$s are both %3$s.</string>
+    <!-- VLAN checks. The _on forms name the switch chip last, on boards with more than one. -->
+    <string name="lan_problem_vlan_range">VLAN %1$d is outside the 1-4094 the standard allows.</string>
+    <string name="lan_problem_vlan_range_on">VLAN %1$d on %2$s is outside the 1-4094 the standard allows.</string>
+    <string name="lan_problem_vlan_no_ports">VLAN %1$d has no ports, so it does nothing.</string>
+    <string name="lan_problem_vlan_no_ports_on">VLAN %1$d on %2$s has no ports, so it does nothing.</string>
+    <!-- %1$d: a VLAN id; %2$d: the CPU port\'s number. -->
+    <string name="lan_problem_vlan_no_cpu">VLAN %1$d does not include the CPU port (%2$d) — the router itself cannot see that VLAN, so nothing on it reaches the internet.</string>
+    <string name="lan_problem_vlan_no_cpu_on">VLAN %1$d on %3$s does not include the CPU port (%2$d) — the router itself cannot see that VLAN, so nothing on it reaches the internet.</string>
+    <!-- %1$d: the CPU port; "%1$dt" is how swconfig writes it tagged (0t). -->
+    <string name="lan_problem_cpu_untagged">With more than one VLAN the CPU port has to be tagged (%1$dt), or the router cannot tell the VLANs apart.</string>
+    <string name="lan_problem_cpu_untagged_on">With more than one VLAN on %2$s the CPU port has to be tagged (%1$dt), or the router cannot tell the VLANs apart.</string>
+    <!-- %1$d: a port; %2$s: the VLANs it is untagged in (1 and 2). -->
+    <string name="lan_problem_port_untagged_twice">Port %1$d is untagged in VLAN %2$s — it can only be untagged in one.</string>
+    <string name="lan_problem_port_untagged_twice_on">Port %1$d on %3$s is untagged in VLAN %2$s — it can only be untagged in one.</string>
+    <!-- %1$d: the LAN\'s VLAN; %2$s: the switch chip. -->
+    <string name="lan_problem_lan_vlan_removed_chip">VLAN %1$d on %2$s carries the LAN, and this change removes it: every socket on %2$s drops off the LAN, and if %2$s feeds the router\'s own port, its address goes with it.</string>
+    <string name="lan_problem_lan_vlan_removed">VLAN %1$d carries the LAN, and this change removes it. The router\'s own address goes with it.</string>
+    <string name="lan_problem_lan_vlan_no_cpu">VLAN %1$d carries the LAN. Without the CPU port the router drops off its own network, including this app.</string>
+    <string name="lan_problem_lan_vlan_no_cpu_on">VLAN %1$d on %2$s carries the LAN. Without the CPU port the router drops off its own network, including this app.</string>
+    <string name="lan_problem_vlan_mode_off">VLAN mode is off on %1$s, so these VLANs would do nothing.</string>
+    <!-- %1$s: a bridge (br-lan); %2$d: a VLAN id. -->
+    <string name="lan_problem_vlan_twice">%1$s already has a VLAN %2$d.</string>
+    <!-- %1$d: a VLAN id; %2$s: the LAN\'s netdev (br-lan.1). -->
+    <string name="lan_problem_lan_vlan_empty">VLAN %1$d carries %2$s. With no ports it stops existing, and the router\'s LAN address goes with it.</string>
+    <string name="lan_problem_lan_vlan_deleted">Deleting VLAN %1$d removes %2$s, the LAN\'s own netdev.</string>
+    <!-- Notes in the review sheet. %1$s: the old address; %2$s: the new one. -->
+    <string name="lan_note_moves">The router moves from %1$s to %2$s. This connection ends the moment netifd reloads — the app cannot follow it, because this phone still holds an address on the old subnet until its lease renews.</string>
+    <string name="lan_note_reconnect">Reconnect at %1$s once the phone has a new lease — turning Wi-Fi off and on is usually enough. The saved router is updated to the new address.</string>
+    <string name="lan_note_host_key">The saved host key moves with the router\'s entry, so reconnecting at %1$s is not a first contact. A changed-key warning there would mean a different router is answering, not a stale pin.</string>
+    <!-- One node\'s line in the move plan when the new subnet has no room for it. %1$s: its name; %2$s: its address. -->
+    <string name="lan_node_plan_nowhere">%1$s %2$s → no free address</string>
+    <!-- The router\'s own address moves too. %1$d: nodes; %2$s: the plan (Node 2 192.168.1.2 → 192.168.2.2, …); %3$s: the old address; %4$s: the new one. -->
+    <plurals name="lan_note_nodes_move">
+        <item quantity="one">%1$d mesh node moves with it: %2$s. Each is told before this router moves and switches the moment %3$s goes quiet; one that cannot see %4$s within three minutes of switching puts its old address back.</item>
+        <item quantity="other">%1$d mesh nodes move with it: %2$s. Each is told before this router moves and switches the moment %3$s goes quiet; one that cannot see %4$s within three minutes of switching puts its old address back.</item>
+    </plurals>
+    <!-- Only the prefix changes. %1$d: nodes; %2$s: the plan; %3$s: the router\'s address. -->
+    <plurals name="lan_note_nodes_move_after">
+        <item quantity="one">%1$d mesh node moves with it: %2$s. Each is told before this router moves and switches once this router has applied; one that cannot see %3$s within three minutes of switching puts its old address back.</item>
+        <item quantity="other">%1$d mesh nodes move with it: %2$s. Each is told before this router moves and switches once this router has applied; one that cannot see %3$s within three minutes of switching puts its old address back.</item>
+    </plurals>
+    <!-- %1$d: nodes; %2$s: their names and addresses. -->
+    <plurals name="lan_note_nodes_stranded">
+        <item quantity="one">%2$s is saved at an address outside this LAN, so it cannot be told about the move.</item>
+        <item quantity="other">%2$s are saved at an address outside this LAN, so they cannot be told about the move.</item>
+    </plurals>
+    <string name="lan_note_dhcp_off">With the DHCP server off, clients keep the addresses they hold until the lease expires and then have none. Anything with a static address is unaffected.</string>
+    <plurals name="lan_note_outside_pool">
+        <item quantity="one">%1$d device currently holds an address outside the new pool. It keeps it until the lease expires, then gets one inside it — which changes the address anything pointing at it by number uses.</item>
+        <item quantity="other">%1$d devices currently hold an address outside the new pool. They keep it until the lease expires, then get one inside it — which changes the address anything pointing at them by number uses.</item>
+    </plurals>
+    <!-- %1$s: a reservation\'s name or MAC. -->
+    <string name="lan_note_resv_in_pool">%1$s is reserved inside the DHCP pool. dnsmasq honours that, but the address is also one it could offer another device before this one asks.</string>
+    <!-- %1$s: a reservation\'s name or MAC; %2$s: its address. -->
+    <string name="lan_note_resv_deleted">%1$s goes back to a pool address at its next renewal, so %2$s stops being where it answers.</string>
+    <!-- Which sockets have a link. The board file named them, so the names are the case\'s.
+         %1$d: sockets with a link; %2$s: them (LAN 1 and LAN 2); %3$s (the _on forms): the switch chip. -->
+    <string name="lan_note_links_none">Right now no socket has a link.</string>
+    <string name="lan_note_links_none_on">Right now no socket on %1$s has a link.</string>
+    <plurals name="lan_note_links">
+        <item quantity="one">Right now %2$s has a link.</item>
+        <item quantity="other">Right now %2$s have a link.</item>
+    </plurals>
+    <plurals name="lan_note_links_on">
+        <item quantity="one">Right now %2$s on %3$s has a link.</item>
+        <item quantity="other">Right now %2$s on %3$s have a link.</item>
+    </plurals>
+    <!-- The same where the board file says nothing, so the numbers are the chip\'s (port 3 and port 4). -->
+    <string name="lan_note_chip_links_none">Switch port numbers are the chip\'s, not the case\'s. Right now no socket has a link — plug a cable in and re-read this screen to tell which number is which hole.</string>
+    <string name="lan_note_chip_links_none_on">Switch port numbers are the chip\'s, not the case\'s. Right now no socket on %1$s has a link — plug a cable in and re-read this screen to tell which number is which hole.</string>
+    <plurals name="lan_note_chip_links">
+        <item quantity="one">Switch port numbers are the chip\'s, not the case\'s. Right now %2$s has a link — plug a cable in and re-read this screen to tell which number is which hole.</item>
+        <item quantity="other">Switch port numbers are the chip\'s, not the case\'s. Right now %2$s have a link — plug a cable in and re-read this screen to tell which number is which hole.</item>
+    </plurals>
+    <plurals name="lan_note_chip_links_on">
+        <item quantity="one">Switch port numbers are the chip\'s, not the case\'s. Right now %2$s on %3$s has a link — plug a cable in and re-read this screen to tell which number is which hole.</item>
+        <item quantity="other">Switch port numbers are the chip\'s, not the case\'s. Right now %2$s on %3$s have a link — plug a cable in and re-read this screen to tell which number is which hole.</item>
+    </plurals>
+    <!-- %1$s: sockets (Port 5, port 6), the first capitalised; %2$s: the switch chip. -->
+    <string name="lan_note_orphaned">%1$s would be in no VLAN at all. A socket in no VLAN is dead — nothing plugged into it reaches anything.</string>
+    <string name="lan_note_orphaned_on">%1$s on %2$s would be in no VLAN at all. A socket in no VLAN is dead — nothing plugged into it reaches anything.</string>
+    <!-- %1$s: a switch chip (switch0). -->
+    <string name="lan_note_cpu_unknown">%1$s did not report which port is the CPU, so the app cannot warn you about removing it. A VLAN missing the CPU port is invisible to the router — usually the tagged one in the existing list.</string>
+    <!-- %1$s: the new VLAN\'s netdev (eth0.3). "wan" is the firewall zone\'s name. -->
+    <string name="lan_note_new_swvlan">A new VLAN is a socket separated from the others, and nothing more. To make it an internet uplink it still needs an interface on %1$s and a place in the firewall\'s wan zone — neither of which this screen writes yet.</string>
+    <string name="lan_note_port_changes">Port changes take effect on the wired sockets only. Wireless clients ride the bridge, so they stay up — but a machine on a port this VLAN no longer covers loses the LAN until it is moved back.</string>
+    <string name="lan_note_dns">These resolvers are the ones the router itself uses. Clients still ask the router, which is what dnsmasq advertises over DHCP.</string>
+    <!-- %1$s: why (the transport\'s message). -->
+    <string name="lan_error_snapshot">Snapshot before apply failed: %1$s</string>
+    <!-- %1$s: each node that could not be told, and why (lan_node_*), joined with "; ". -->
+    <string name="lan_error_nothing_moved">Nothing was moved. %1$s. A node left behind stays on the old subnet, where nothing answers — no internet, and no way for this app to reach it.</string>
+    <!-- A mesh node the move could not take along. %1$s: its name. -->
+    <string name="lan_node_no_address">%1$s: no free address in the new subnet</string>
+    <string name="lan_node_no_credentials">%1$s: no saved key or password</string>
+    <string name="lan_node_not_taken">%1$s: did not take the change</string>
+    <string name="lan_node_no_answer">%1$s: did not answer</string>
+    <!-- %2$s: the transport\'s message. -->
+    <string name="lan_node_error">%1$s: %2$s</string>
+    <!-- The journal (#25). -->
+    <string name="lan_journal_screen">Network › LAN &amp; local network</string>
+    <!-- The journal title\'s subject: "LAN: …". -->
+    <string name="lan_journal_subject">LAN</string>
+    <string name="lan_journal_reread">LAN re-read as staged</string>
+    <string name="lan_journal_moves">the router moves to %1$s; the app follows it there</string>
+    <string name="lan_journal_dropped">the link dropped as the router moved to %1$s, as expected</string>
+    <!-- Beside a lease. -->
+    <string name="lan_lease_none">no lease</string>
+    <string name="lan_lease_expired">expired</string>
+    <plurals name="lan_lease_minutes_left">
+        <item quantity="one">%1$d m left</item>
+        <item quantity="other">%1$d m left</item>
+    </plurals>
+    <plurals name="lan_lease_hours_left">
+        <item quantity="one">%1$d h left</item>
+        <item quantity="other">%1$d h left</item>
+    </plurals>
+    <plurals name="lan_lease_days_left">
+        <item quantity="one">%1$d d left</item>
+        <item quantity="other">%1$d d left</item>
+    </plurals>
+
+    <!-- Network › Static routes (the title is routes_title above) -->
+    <string name="routes_tab_configured">Configured</string>
+    <string name="routes_tab_kernel">Kernel table</string>
+    <string name="routes_no_router">Connect to a router to manage its routes.</string>
+    <string name="routes_unsaved">Unsaved route changes</string>
+    <string name="routes_reading">reading routes over ssh…</string>
+    <string name="routes_empty">No static routes. Everything not on a local subnet follows the default route out of the primary uplink; a route here sends one destination somewhere else.</string>
+    <!-- Swipe action: take a route staged for deletion off the list of deletions. -->
+    <string name="routes_action_keep">Keep</string>
+    <string name="routes_swipe_hint">Swipe left for edit · delete. Toggles apply after review.</string>
+    <string name="routes_add">Add route</string>
+    <string name="routes_edit">Edit route</string>
+    <!-- Under a route's destination. %1$s: the gateway address; %2$s: an interface (lan, wan). -->
+    <string name="routes_row_via_on">via %1$s on %2$s</string>
+    <!-- %1$s: an interface (lan, wan). -->
+    <string name="routes_row_on">on %1$s</string>
+    <!-- A route's metric, shown after " · ". %1$s: a number. -->
+    <string name="routes_row_metric">metric %1$s</string>
+    <string name="routes_status_in_kernel">in kernel</string>
+    <string name="routes_status_after_apply">after apply</string>
+    <string name="routes_status_disabled">disabled</string>
+    <string name="routes_status_not_in_kernel">not in kernel</string>
+    <!-- %1$d: seconds between refreshes. -->
+    <string name="routes_kernel_intro">What the kernel holds right now, from `ip route show` — static routes, the ones netifd adds for each interface, and what DHCP handed over. Refreshes every %1$d s.</string>
+    <string name="routes_kernel_empty">The kernel reported no routes.</string>
+    <!-- A kernel route a configured static route put there. -->
+    <string name="routes_tag_static">STATIC</string>
+    <!-- %1$s: a uci section (@route[0], wrtpulse_route_1). -->
+    <string name="routes_edit_note">Rewrites %1$s in place. The family cannot change — a route6 is a different section type.</string>
+    <string name="routes_label_destination">DESTINATION</string>
+    <string name="routes_label_gateway">GATEWAY</string>
+    <string name="routes_label_interface">INTERFACE</string>
+    <string name="routes_label_metric">METRIC</string>
+    <string name="routes_label_mtu">MTU</string>
+    <string name="routes_label_table">TABLE</string>
+    <string name="routes_label_type">TYPE</string>
+    <string name="routes_hint_target_v6">A prefix — 2001:db8::/32 — or ::/0 for everything.</string>
+    <string name="routes_hint_target_v4">A network in CIDR form — 10.20.0.0/16 — a bare address for one host, or 0.0.0.0/0 for everything.</string>
+    <string name="routes_hint_gateway_unicast">The next hop, on the interface\'s own subnet. Leave empty for a route straight out of the interface, or for a blackhole or unreachable route.</string>
+    <!-- %1$s: a route type as the kernel names it (blackhole, unreachable). -->
+    <string name="routes_hint_gateway_type">The next hop, on the interface\'s own subnet. Leave empty for a route straight out of the interface, or for a %1$s route.</string>
+    <string name="routes_no_interfaces">No interfaces read yet.</string>
+    <string name="routes_hint_metric">Lower wins when two routes cover the same destination. Empty is 0.</string>
+    <string name="routes_advanced">Advanced</string>
+    <string name="routes_advanced_body">MTU, routing table, route type, onlink</string>
+    <string name="routes_type_unicast">A normal route: forward towards the gateway or out of the interface.</string>
+    <string name="routes_type_blackhole">Packets are dropped silently.</string>
+    <string name="routes_type_unreachable">Packets are dropped and the sender is told so (ICMP unreachable).</string>
+    <string name="routes_type_prohibit">Packets are dropped with an ICMP administratively-prohibited.</string>
+    <string name="routes_type_throw">Stop this table\'s lookup and fall through to the next rule.</string>
+    <string name="routes_type_other">Rarely needed outside the kernel\'s own local table.</string>
+    <string name="routes_onlink">Gateway is on-link</string>
+    <string name="routes_onlink_body">Pretend the gateway is directly reachable even when it is outside the subnet</string>
+    <string name="routes_disabled">Disabled</string>
+    <string name="routes_disabled_body">Keep the route in the config without installing it</string>
+    <string name="routes_stage_change">Stage change</string>
+    <string name="routes_stage_route">Stage route</string>
+    <string name="routes_review_title">Review route changes</string>
+    <string name="routes_review_intro">These commands run on the router when you apply, then the network reloads — netifd re-evaluates every interface\'s routes, so the uplinks blink for a second.</string>
+    <!-- %1$d: seconds. -->
+    <string name="routes_review_rollback">Rollback armed — the router keeps a copy of /etc/config/network and puts it back unless WrtPulse reaches it again within %1$d s. A route that sends the phone\'s own traffic the wrong way is exactly what this is for.</string>
+    <!-- Refusals while writing a route. -->
+    <string name="routes_problem_no_target_v4">A route needs a destination — 10.20.0.0/16, or 0.0.0.0/0 for everything.</string>
+    <string name="routes_problem_no_target_v6">A route needs a destination — 2001:db8::/32, or ::/0 for everything.</string>
+    <!-- %1$s: what was typed. The route is set to IPv6 and this is an IPv4 address. -->
+    <string name="routes_problem_family_v4">\'%1$s\' is an IPv4 destination — switch the route to IPv4.</string>
+    <!-- %1$s: what was typed. The route is set to IPv4 and this is an IPv6 address. -->
+    <string name="routes_problem_family_v6">\'%1$s\' is an IPv6 destination — switch the route to IPv6.</string>
+    <string name="routes_problem_not_network_v4">\'%1$s\' is not an IPv4 network — 10.20.0.0/16, or 0.0.0.0/0 for everything.</string>
+    <string name="routes_problem_not_prefix_v6">\'%1$s\' is not an IPv6 prefix — 2001:db8::/32, or ::/0 for everything.</string>
+    <string name="routes_problem_no_iface">Pick the interface the route leaves through.</string>
+    <string name="routes_problem_unknown_iface">There is no interface called \'%1$s\' — netifd would ignore the route without a word.</string>
+    <!-- %1$s: what was typed; %2$s: IPv4 or IPv6. -->
+    <string name="routes_problem_gateway">\'%1$s\' is not an %2$s address.</string>
+    <!-- %1$s: a route type as the kernel names it (blackhole). -->
+    <string name="routes_problem_type_gateway">A %1$s route has no gateway — the kernel answers for the destination itself.</string>
+    <string name="routes_problem_type">\'%1$s\' is not a route type.</string>
+    <string name="routes_problem_metric">\'%1$s\' is not a metric. Lower wins; 0 to a few hundred is usual.</string>
+    <string name="routes_problem_mtu">\'%1$s\' is not an MTU.</string>
+    <string name="routes_problem_mtu_low">An MTU below 576 breaks IPv4 — 1500 is standard.</string>
+    <!-- %1$d: the MTU typed. -->
+    <string name="routes_problem_mtu_high">%1$d is past what the drivers here will take.</string>
+    <string name="routes_problem_table">\'%1$s\' is not a routing table — a number, or main, local, default.</string>
+    <!-- Warnings in the review sheet. %1$s: gateway; %2$s: interface; %3$s: its address in CIDR form. -->
+    <string name="routes_warn_gateway_outside">%1$s is not inside %2$s\'s subnet (%3$s), so the kernel will reject the route as unreachable. Turn on onlink, or pick the interface that owns it.</string>
+    <!-- %1$s: the existing default route's gateway or device; %2$s: its metric; %3$s: the new route's metric. -->
+    <string name="routes_warn_second_default">This is a second default route. The kernel already has one via %1$s (metric %2$s); the lower metric wins, and this one has metric %3$s.</string>
+    <!-- %1$s: a destination (192.168.0.0/16). -->
+    <string name="routes_warn_covers_lan">%1$s covers the LAN\'s own subnet. Clients on the LAN would be routed away from it.</string>
+    <string name="routes_warn_delete_live">The kernel carries %1$s right now; without it, that traffic follows the default route instead.</string>
+    <string name="routes_notice_applied">Applied — rollback disarmed</string>
+    <string name="routes_notice_rolled_back">The router put the old routes back — the app could not reach it in time.</string>
+    <!-- The journal (#25). -->
+    <string name="routes_journal_screen">Network › Static routes</string>
+    <string name="routes_journal_reread">re-read after the reload, as staged</string>
+    <!-- %1$d: the rollback window in seconds. -->
+    <string name="routes_journal_rollback_disarmed">armed %1$d s · disarmed</string>
+    <string name="routes_journal_rollback_armed">armed %1$d s</string>
+    <string name="routes_journal_rollback_put_back">armed %1$d s · the router put the old config back</string>
 </resources>

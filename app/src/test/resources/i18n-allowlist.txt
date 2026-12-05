@@ -22,7 +22,6 @@
 9 ui/screens/HostKey.kt
 29 ui/screens/Journal.kt
 56 ui/screens/KeyImport.kt
-210 ui/screens/Lan.kt
 58 ui/screens/Leds.kt
 35 ui/screens/Logs.kt
 49 ui/screens/Onboarding.kt
@@ -30,7 +29,6 @@
 59 ui/screens/Packages.kt
 45 ui/screens/RootPassword.kt
 74 ui/screens/RouterList.kt
-97 ui/screens/Routes.kt
 62 ui/screens/Schedule.kt
 29 ui/screens/Sheets.kt
 51 ui/screens/SshKeys.kt

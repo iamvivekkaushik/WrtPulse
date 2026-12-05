@@ -194,7 +194,7 @@ private fun InterfaceListRow(
     }
     val undoing = row.deleting
     val shareLabel = stringResource(R.string.common_share)
-    val label = stringResource(if (undoing) R.string.wifi_action_undo else R.string.wifi_action_delete)
+    val label = stringResource(if (undoing) R.string.common_action_undo else R.string.common_action_delete)
     SwipeToReveal(
         actions = listOfNotNull(
             // Delete stays last, at the screen edge, where a full swipe lands.
@@ -273,7 +273,7 @@ private fun InterfaceRowBody(
                 }
                 val bands = row.bands.resolve()
                 if (bands.isNotEmpty()) MonoTag(bands, size = 9f)
-                if (row.isNew) Badge(stringResource(R.string.wifi_badge_new), Wrt.Green)
+                if (row.isNew) Badge(stringResource(R.string.common_tag_new), Wrt.Green)
                 if (row.deleting) Badge(stringResource(R.string.wifi_badge_will_delete), Wrt.Red)
                 if (!row.radioOn) Badge(stringResource(R.string.wifi_badge_radio_off), Wrt.Amber)
             }
@@ -1969,7 +1969,7 @@ private fun wireguardSummary(wg: com.vivekkaushik.wrtpulse.data.WireGuardStore?)
 @Composable
 private fun routesSummary(routes: com.vivekkaushik.wrtpulse.data.RouteStore?): String {
     if (routes == null) return stringResource(R.string.network_hub_not_connected)
-    if (!routes.loaded) return routes.error ?: stringResource(R.string.network_hub_opens_to_read)
+    if (!routes.loaded) return routes.error?.resolve() ?: stringResource(R.string.network_hub_opens_to_read)
     val rows = routes.rows().filter { !it.deleting }
     if (rows.isEmpty()) {
         return pluralStringResource(R.plurals.network_hub_routes_none, routes.kernel.size, routes.kernel.size)

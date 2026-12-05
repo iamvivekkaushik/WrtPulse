@@ -236,9 +236,9 @@ class WifiStore(private val session: RouterSession) : Refreshable {
     suspend fun showSection(section: String): UiText = try {
         session.exec(Commands.showSection(section), timeoutMs = 8_000).stdout.trim()
             .ifEmpty { null }?.let { UiText.verbatim(it) }
-            ?: UiText.res(R.string.wifi_uci_empty, "wireless.$section")
+            ?: UiText.res(R.string.common_uci_empty, "wireless.$section")
     } catch (e: SshException) {
-        if (e.message.isNullOrEmpty()) UiText.res(R.string.wifi_uci_unreadable, "wireless.$section") else e.uiText()
+        if (e.message.isNullOrEmpty()) UiText.res(R.string.common_uci_unreadable, "wireless.$section") else e.uiText()
     }
 
     /** Neighbour survey on one radio. Takes a few seconds; the radio stays up. */

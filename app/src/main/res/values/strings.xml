@@ -30,6 +30,21 @@
     <string name="common_discard_all">Discard all</string>
     <!-- Tag beside a field or card the user has changed but not applied yet. -->
     <string name="common_tag_edited">EDITED</string>
+    <!-- Swipe actions on a list row. -->
+    <string name="common_action_edit">Edit</string>
+    <string name="common_action_delete">Delete</string>
+    <string name="common_action_undo">Undo</string>
+    <string name="common_tag_new">NEW</string>
+    <!-- Tag on a row staged for deletion. -->
+    <string name="common_tag_deleting">DELETING</string>
+    <!-- The review sheet's count of uci operations. -->
+    <plurals name="common_review_ops">
+        <item quantity="one">uci batch · %1$d op</item>
+        <item quantity="other">uci batch · %1$d ops</item>
+    </plurals>
+    <!-- %1$s: a uci path (wireless.wifinet0) whose section has no options. -->
+    <string name="common_uci_empty">%1$s has no options set.</string>
+    <string name="common_uci_unreadable">could not read %1$s</string>
     <plurals name="common_apply_changes">
         <item quantity="one">Apply %1$d change</item>
         <item quantity="other">Apply %1$d changes</item>
