@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Network tab's Wireless pages (#18). Keys: <screen>_<element>_<purpose>.
+    OpenWrt's words stay as they are: uci sections and values (radio0, wwan, lan, psk2), band
+    names (2.4G, 5G), standard names (SSID, AP, WPA2, WPA3, 802.11r, 802.11s), "hostapd", "LuCI"
+    and LuCI's own message "Wireless is disabled". "ch" is short for channel.
+-->
+<resources>
+
+    <!-- Network › Wireless: the radios and every wireless interface on them. -->
+    <string name="wifi_title">Wireless</string>
+    <string name="wifi_journal_screen">Network › Wireless</string>
+    <!-- The journal title's subject when an apply changes several options: "Wireless · 3 changes". -->
+    <string name="wifi_journal_subject">Wireless</string>
+    <string name="wifi_journal_reread">wireless re-read after wifi reload</string>
+    <string name="wifi_journal_no_rollback">none: a wireless apply arms no rollback</string>
+    <string name="wifi_interfaces_title">Wireless interfaces</string>
+    <string name="wifi_interfaces_hint_share">Tap to edit · long-press for UCI · swipe to share or delete</string>
+    <string name="wifi_interfaces_hint_delete">Tap to edit · long-press for UCI · swipe a network to delete</string>
+    <string name="wifi_interfaces_hint">Tap to edit · long-press for UCI config</string>
+    <string name="wifi_section_radios">RADIOS</string>
+    <string name="wifi_section_networks">NETWORKS</string>
+    <string name="wifi_interfaces_none">This router has no wireless interfaces yet.</string>
+    <string name="wifi_interfaces_reading">Reading wireless config…</string>
+    <!-- Behind a swiped row. -->
+    <string name="wifi_action_share">Share</string>
+    <string name="wifi_action_delete">Delete</string>
+    <string name="wifi_action_undo">Undo</string>
+    <string name="wifi_cd_edit">edit</string>
+    <string name="wifi_review_apply">Review &amp; Apply</string>
+    <plurals name="wifi_pending_changes">
+        <item quantity="one">%1$d pending change</item>
+        <item quantity="other">%1$d pending changes</item>
+    </plurals>
+
+    <!-- One interface row: badges in small capitals, then the line under the name. -->
+    <string name="wifi_row_no_name">(no name)</string>
+    <string name="wifi_badge_client">CLIENT</string>
+    <string name="wifi_badge_uplink">UPLINK</string>
+    <string name="wifi_badge_new">NEW</string>
+    <string name="wifi_badge_will_delete">WILL DELETE</string>
+    <string name="wifi_badge_radio_off">RADIO OFF</string>
+    <string name="wifi_badge_off">OFF</string>
+    <!-- %1$s: the mesh id. -->
+    <string name="wifi_row_mesh_link">Mesh link · %1$s</string>
+    <!-- %1$s: band (5G), %2$s: channel number. -->
+    <string name="wifi_row_band_channel">%1$s · ch %2$s</string>
+    <!-- %1$s: a radio (radio0). -->
+    <string name="wifi_row_radio_off">%1$s is off</string>
+    <!-- %1$s: a firewall zone name (guest, wan). -->
+    <string name="wifi_row_zone">%1$s zone</string>
+    <string name="wifi_row_mesh_backhaul">802.11s backhaul</string>
+    <string name="wifi_row_not_up">not up</string>
+    <plurals name="wifi_row_peers">
+        <item quantity="one">%1$d peer</item>
+        <item quantity="other">%1$d peers</item>
+    </plurals>
+    <string name="wifi_row_mesh_managed">managed from Network · Mesh</string>
+    <string name="wifi_row_disabled">disabled</string>
+    <plurals name="wifi_row_clients">
+        <item quantity="one">%1$d client</item>
+        <item quantity="other">%1$d clients</item>
+    </plurals>
+    <string name="wifi_row_isolated">isolated</string>
+    <!-- %1$s: one or more radios (wifi_names_and). -->
+    <string name="wifi_row_draft_radios_off">%1$s off</string>
+    <string name="wifi_row_nothing_broadcasts">nothing will broadcast</string>
+    <string name="wifi_row_not_applied">not applied yet</string>
+    <!-- Radio names in a sentence: %1$s is all but the last, joined with ", ". -->
+    <string name="wifi_names_and">%1$s and %2$s</string>
+
+    <!-- A radio's row on the Wireless page. %1$s: channel, %2$s: width (80 MHz), %3$d: networks. -->
+    <plurals name="wifi_radio_row_on">
+        <item quantity="one">ch %1$s · %2$s · %3$d network</item>
+        <item quantity="other">ch %1$s · %2$s · %3$d networks</item>
+    </plurals>
+    <plurals name="wifi_radio_row_off">
+        <item quantity="one">switched off · %1$d network silent</item>
+        <item quantity="other">switched off · %1$d networks silent</item>
+    </plurals>
+
+    <!-- The sheet that adds an interface. -->
+    <string name="wifi_add_title">Add wireless interface</string>
+    <!-- %1$s: radio, %2$s: band. -->
+    <string name="wifi_add_radio_off">%1$s · %2$s · off</string>
+    <string name="wifi_add_ap">Access point</string>
+    <string name="wifi_add_ap_body">Broadcast a new network from this router.</string>
+    <string name="wifi_add_client">Client (join a network)</string>
+    <string name="wifi_add_client_body">Connect to another Wi-Fi — use it as internet uplink (wwan) or extend it.</string>
+
+    <!-- Joining another network as a client: the survey. -->
+    <string name="wifi_join_title">Join a network</string>
+    <string name="wifi_scan_scanning">SCANNING</string>
+    <plurals name="wifi_scan_found">
+        <item quantity="one">FOUND %1$d</item>
+        <item quantity="other">FOUND %1$d</item>
+    </plurals>
+    <string name="wifi_scan_nothing">Nothing heard on this radio.</string>
+    <string name="wifi_join_hidden">Join a hidden network</string>
+    <!-- %1$s: band (5G). -->
+    <string name="wifi_scan_pulse">scanning %1$s</string>
+    <!-- %1$s: channel number. -->
+    <string name="wifi_channel_short">ch %1$s</string>
+    <string name="wifi_scan_no_interface">This radio has no interface to scan with, and one couldn\'t be created.</string>
+    <string name="wifi_scan_not_up">The scan interface couldn\'t be brought up — this driver may not run a second interface beside a live AP. Scan through an SSID on this radio instead.</string>
+    <!-- %1$s: the driver's last line, or the connection error (left in English). -->
+    <string name="wifi_scan_failed">Scan failed: %1$s</string>
+    <string name="wifi_survey_too_long">The survey is taking too long. The radio comes back up on its own when it finishes.</string>
+    <string name="wifi_survey_failed">Survey failed: %1$s</string>
+
+    <!-- Form fields, in small capitals. -->
+    <string name="wifi_label_broadcast_on">BROADCAST ON</string>
+    <string name="wifi_label_channel">CHANNEL</string>
+    <string name="wifi_label_width">WIDTH</string>
+    <string name="wifi_label_txpower">TX POWER</string>
+    <string name="wifi_label_security">SECURITY</string>
+    <string name="wifi_label_network">NETWORK</string>
+    <string name="wifi_label_password">PASSWORD</string>
+    <string name="wifi_label_interface_name">INTERFACE NAME</string>
+    <string name="wifi_label_firewall_zone">FIREWALL ZONE</string>
+    <!-- The security choice with no password, beside WPA2-PSK and WPA3-SAE. -->
+    <string name="wifi_security_open">Open</string>
+    <string name="wifi_cd_show">show</string>
+    <string name="wifi_cd_hide">hide</string>
+    <string name="wifi_cd_new_password">new password</string>
+    <string name="wifi_password_generate">Tap the arrow to generate one.</string>
+    <string name="wifi_password_short">Too short — WPA needs 8 characters.</string>
+    <plurals name="wifi_password_strong">
+        <item quantity="one">Strong — %1$d char.</item>
+        <item quantity="other">Strong — %1$d chars.</item>
+    </plurals>
+    <plurals name="wifi_password_chars">
+        <item quantity="one">%1$d char.</item>
+        <item quantity="other">%1$d chars.</item>
+    </plurals>
+    <string name="wifi_password_reveal">Reveal to edit.</string>
+    <string name="wifi_problem_wpa_length">A WPA password must be 8–63 characters.</string>
+    <!-- Review sheet: %1$s is the network's name, or its uci section. -->
+    <string name="wifi_problem_no_name">%1$s: a network needs a name.</string>
+    <string name="wifi_problem_key_length">%1$s: a WPA password must be 8–63 characters.</string>
+
+    <!-- An access point, new or existing. -->
+    <string name="wifi_ap_new_title">New access point</string>
+    <string name="wifi_ap_edit_title">Edit access point</string>
+    <string name="wifi_ap_problem_no_name">Give the network a name.</string>
+    <string name="wifi_ap_problem_ssid_long">An SSID can be at most 32 bytes.</string>
+    <string name="wifi_ap_problem_no_radio">Pick at least one radio to broadcast on.</string>
+    <string name="wifi_ap_hidden">Hidden SSID</string>
+    <string name="wifi_ap_isolation">Client isolation</string>
+    <string name="wifi_ap_isolation_body">Devices on this SSID can\'t see each other</string>
+    <string name="wifi_ap_ft">Fast roaming (802.11r)</string>
+    <string name="wifi_ap_ft_body">Hands clients off to any other AP or mesh node with this SSID and password instead of dropping them. A few very old smart-home devices refuse an SSID with it on.</string>
+    <string name="wifi_ap_ft_impossible">Needs WPA2-PSK or WPA3: an open or WPA1-mixed network cannot do the hand-off.</string>
+    <string name="wifi_ap_mobility_domain">Mobility domain</string>
+    <!-- %1$s: the SSID. -->
+    <string name="wifi_ap_domain_moves">Derived from the SSID, the way hostapd does it. This AP still carries the domain of an earlier name; saving moves it, and every other AP or node named \"%1$s\" will match.</string>
+    <string name="wifi_ap_domain_derived">Derived from the SSID, the way hostapd does it. Every AP or mesh node named \"%1$s\" with the same password lands in this domain and hands clients off to this one.</string>
+
+    <!-- A radio that is off under a form. %1$s: one or more radios (wifi_names_and); the count is how many. -->
+    <plurals name="wifi_radio_off_notice">
+        <item quantity="one">%1$s is switched off. A network on it is saved but never broadcasts — this is what LuCI calls \"Wireless is disabled\".</item>
+        <item quantity="other">%1$s are switched off. A network on them is saved but never broadcasts — this is what LuCI calls \"Wireless is disabled\".</item>
+    </plurals>
+    <string name="wifi_radio_off_turn_on">Turn %1$s on</string>
+    <string name="wifi_radio_off_adds">Adds it to this change</string>
+    <string name="wifi_radio_off_included">Included in this change</string>
+
+    <!-- Channel advice from the last survey. %1$s: channel number; %2$s: wifi_advice_summary_*. -->
+    <string name="wifi_advice_clear">ch %1$s is clear</string>
+    <string name="wifi_advice_least_busy">ch %1$s least busy — %2$s</string>
+    <plurals name="wifi_advice_summary_clean">
+        <item quantity="one">%1$d neighbor, no overlap</item>
+        <item quantity="other">%1$d neighbors, no overlap</item>
+    </plurals>
+    <!-- %1$d: neighbors on the channel, %2$d: neighbors overlapping it. -->
+    <plurals name="wifi_advice_summary_overlap">
+        <item quantity="one">%1$d neighbor, %2$d overlapping</item>
+        <item quantity="other">%1$d neighbors, %2$d overlapping</item>
+    </plurals>
+    <!-- %1$s: band (5G). -->
+    <string name="wifi_advice_surveying">Surveying %1$s…</string>
+    <string name="wifi_advice_nothing_heard">Nothing heard — any channel is clear.</string>
+    <string name="wifi_advice_survey_hint">Survey %1$s to find the clearest channel.</string>
+    <string name="wifi_use_best">Use best</string>
+    <!-- %1$s: band (5G). -->
+    <string name="wifi_partial_note">Only %1$s\'s own channel was heard. This driver may not leave its channel while the AP is up, so the rating covers one channel. A survey with the radio off hears everything.</string>
+    <string name="wifi_partial_survey">Survey with radio off (~20 s)</string>
+    <!-- %1$s: radio (radio1). -->
+    <string name="wifi_partial_confirm_title">Take %1$s down to survey?</string>
+    <!-- %1$s: band (5G). -->
+    <string name="wifi_partial_confirm_body">Every device on %1$s drops for about 20 seconds and rejoins by itself. If this phone is on it, the app reconnects when the radio is back. Nothing is saved to the router.</string>
+    <string name="wifi_partial_survey_now">Survey now</string>
+
+    <!-- Joining another network: the form. -->
+    <string name="wifi_client_problem_no_network">Pick a network to join.</string>
+    <string name="wifi_client_problem_no_name">The uplink needs an interface name.</string>
+    <!-- %1$s: the SSID. -->
+    <string name="wifi_client_edit_title">Edit %1$s</string>
+    <string name="wifi_client_edit_title_blank">Edit client</string>
+    <string name="wifi_client_join_title">Join %1$s</string>
+    <string name="wifi_client_none_chosen">No network chosen</string>
+    <string name="wifi_client_change">Change</string>
+    <!-- Shown where the firewall zone would be, when the uplink sits in none. -->
+    <string name="wifi_client_no_zone">none</string>
+    <!-- %1$s: an interface name (wwan). -->
+    <string name="wifi_client_exists">%1$s already exists — applying this rewrites that interface.</string>
+    <string name="wifi_client_no_move">The interface and its zone are set up already — changing where an active uplink is bridged is a move, not an edit, so it isn\'t offered here.</string>
+    <string name="wifi_client_uplink">Use as internet uplink</string>
+    <string name="wifi_client_uplink_body">Route WAN traffic through this network</string>
+    <string name="wifi_client_repeater">Rebroadcast as repeater</string>
+    <!-- %1$s: radio (radio0). -->
+    <string name="wifi_client_repeater_body">Also serve this SSID from %1$s</string>
+    <!-- A comment line above the uci lines it introduces. -->
+    <string name="wifi_client_will_run"># this will run</string>
+    <plurals name="wifi_client_more_ops">
+        <item quantity="one">… %1$d more · shown in full when you review</item>
+        <item quantity="other">… %1$d more · shown in full when you review</item>
+    </plurals>
+    <!-- %1$s: radio (radio0), %2$s: the SSID being joined. -->
+    <string name="wifi_client_channel_warning">%1$s follows this network\'s channel, so any AP on it moves too. If %2$s can\'t be reached the station just stays down — the router won\'t undo this on its own.</string>
+    <string name="wifi_client_channel_warning_blank">%1$s follows this network\'s channel, so any AP on it moves too. If it can\'t be reached the station just stays down — the router won\'t undo this on its own.</string>
+
+    <!-- The long-press sheet: one section as uci has it. -->
+    <string name="wifi_uci_title">UCI config</string>
+    <string name="wifi_uci_reading">reading…</string>
+    <string name="wifi_uci_show_key">Show passphrase</string>
+    <string name="wifi_uci_hide_key">Hide passphrase</string>
+    <!-- %1$s: a uci path (wireless.default_radio0). -->
+    <string name="wifi_uci_empty">%1$s has no options set.</string>
+    <string name="wifi_uci_unreadable">could not read %1$s</string>
+
+    <!-- What the review sheet says about a staged delete. -->
+    <!-- %1$s: a uci section (wwan). -->
+    <string name="wifi_delete_uplink">%1$s is this router\'s upstream link. Deleting it takes the router\'s internet with it, and everything behind the router loses access.</string>
+    <!-- %1$s: the SSID, or the section when it has none. -->
+    <string name="wifi_delete_on_air">%1$s is on the air. Deleting it removes the network and its clients lose it — including this phone, if it is on that SSID.</string>
+    <string name="wifi_delete_connected">%1$s is connected right now. Deleting it drops that link.</string>
+    <!-- %1$s: the section, %2$s: its network (network.wwan). -->
+    <string name="wifi_delete_leaves_network">Deleting %1$s leaves %2$s and its firewall zone behind — remove those by hand if nothing else uses them.</string>
+
+    <!-- Network › Wireless › a radio. -->
+    <string name="wifi_radio_enabled">Radio enabled</string>
+    <string name="wifi_radio_enabled_on">Networks on this radio can broadcast</string>
+    <string name="wifi_radio_enabled_off">Every network on this radio is saved but silent</string>
+    <!-- %1$s: radio (radio0). -->
+    <string name="wifi_radio_off_warning">This is what LuCI reports as \"Wireless is disabled\". Nothing on %1$s reaches the air until it is switched on.</string>
+    <string name="wifi_beamforming">Beamforming</string>
+    <!-- su/mu_beamformer and beamformee are the uci options. -->
+    <string name="wifi_beamforming_on">Transmissions are steered toward each client · su/mu_beamformer, beamformee</string>
+    <string name="wifi_beamforming_off">Off — every frame is sent omnidirectionally</string>
+    <string name="wifi_beamforming_restart">Takes effect when the radio restarts on apply.</string>
+    <plurals name="wifi_radio_networks">
+        <item quantity="one">%1$d network on this radio.</item>
+        <item quantity="other">%1$d networks on this radio.</item>
+    </plurals>
+    <!-- TX power: "Auto" is the driver's maximum for the channel and country. -->
+    <string name="wifi_txpower_auto_max">Auto (max)</string>
+    <string name="wifi_txpower_auto">Auto</string>
+    <!-- %1$d: what the radio is transmitting at, in dBm. -->
+    <string name="wifi_txpower_auto_at">Auto · %1$d dBm</string>
+    <string name="wifi_txpower_fixed_later">Fixed values appear once the radio is up.</string>
+    <!-- %1$d: dBm asked for, %2$d: dBm actually transmitted. -->
+    <string name="wifi_txpower_capped">Set to %1$d dBm, transmitting at %2$d — the driver\'s calibration caps it there.</string>
+    <!-- %1$s: band (5 GHZ). -->
+    <string name="wifi_chart_title">CHANNEL — %1$s</string>
+    <string name="wifi_chart_scanning">scanning…</string>
+    <plurals name="wifi_chart_heard_partial">
+        <item quantity="one">%1$d heard · partial</item>
+        <item quantity="other">%1$d heard · partial</item>
+    </plurals>
+    <plurals name="wifi_chart_heard">
+        <item quantity="one">%1$d neighbor heard</item>
+        <item quantity="other">%1$d neighbors heard</item>
+    </plurals>
+    <string name="wifi_chart_not_scanned">not scanned yet</string>
+    <string name="wifi_chart_hint">Survey nearby access points to judge how crowded this channel is.</string>
+
+    <!-- Why a network has no QR code to share. -->
+    <string name="wifi_qr_no_name">No QR code: this network has no name to put in one.</string>
+    <string name="wifi_qr_no_key">No QR code: the router has no password saved for this network.</string>
+    <string name="wifi_qr_no_owe">No QR code: an Enhanced Open (OWE) network has no password to carry, and an iPhone reads such a code as a plain open network and fails to join. Guests pick it from the Wi-Fi list instead.</string>
+    <string name="wifi_qr_no_dpp">No QR code: a DPP (Wi-Fi Easy Connect) network enrolls each device through a configurator, so there is no password for a code to carry.</string>
+    <string name="wifi_qr_no_eap">No QR code: WPA-Enterprise signs each device in through a RADIUS server with its own login, so there is no shared password for a code to carry.</string>
+    <!-- %1$s: the uci encryption value (left as is). -->
+    <string name="wifi_qr_no_unknown">No QR code: WrtPulse doesn\'t know the encryption \"%1$s\", so it can\'t say how to join.</string>
+</resources>

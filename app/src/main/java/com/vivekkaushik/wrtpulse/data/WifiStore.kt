@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -16,6 +17,8 @@ import com.vivekkaushik.wrtpulse.ops.WifiNetwork
 import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ops.WifiShare
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
  * A wifi-iface that does not exist on the router yet. It lives here until the user applies,
@@ -51,16 +54,19 @@ data class InterfaceRow(
     val key: String,
     val section: String?,
     val draftId: Int?,
-    val ssid: String,
+    /** The SSID as the router has it, or the mesh link's own line. */
+    val ssid: UiText,
     val isClient: Boolean,
     val isUplink: Boolean,
     val isNew: Boolean,
-    val bands: String,
+    /** "5G · ch 36", "2.4G + 5G"; empty when the radio is unknown. */
+    val bands: UiText,
     val enabled: Boolean,
     /** False when the radio itself is off, whatever this interface says. */
     val radioOn: Boolean,
     val changed: Boolean,
-    val detail: String,
+    /** The line under the name, in parts the screen joins with " · " (#18). */
+    val detail: List<UiText>,
     /** Staged for `uci delete` — shown in place, still undoable, applied with everything else. */
     val deleting: Boolean = false,
 
@@ -153,7 +159,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
 
     /** A scan may add a temporary station interface; a refresh mid-scan would list it. */
     override val refreshPaused: Boolean get() = scanning
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
 
     val pendingCount: Int get() = staged.size + drafts.size + deletions.size
 
@@ -222,16 +228,17 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             loaded = true
             error = null
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         }
     }
 
     /** The raw uci lines for one section — what a long-press shows. */
-    suspend fun showSection(section: String): String = try {
+    suspend fun showSection(section: String): UiText = try {
         session.exec(Commands.showSection(section), timeoutMs = 8_000).stdout.trim()
-            .ifEmpty { "wireless.$section has no options set." }
+            .ifEmpty { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(R.string.wifi_uci_empty, "wireless.$section")
     } catch (e: SshException) {
-        e.message ?: "could not read wireless.$section"
+        if (e.message.isNullOrEmpty()) UiText.res(R.string.wifi_uci_unreadable, "wireless.$section") else e.uiText()
     }
 
     /** Neighbour survey on one radio. Takes a few seconds; the radio stays up. */
@@ -257,13 +264,15 @@ class WifiStore(private val session: RouterSession) : Refreshable {
                     partial[radio] = ifname != null && onlyOwnChannel(cells, live[ifname]?.channel)
                 }
                 out.stdout.contains("ERR add") ->
-                    error = "This radio has no interface to scan with, and one couldn't be created."
+                    error = UiText.res(R.string.wifi_scan_no_interface)
                 out.stdout.contains("ERR up") ->
-                    error = "The scan interface couldn't be brought up — this driver may not run a " +
-                        "second interface beside a live AP. Scan through an SSID on this radio instead."
+                    error = UiText.res(R.string.wifi_scan_not_up)
                 !out.ok || out.stdout.contains("Not supported", true) || out.stdout.contains("failed", true) ||
                     out.stdout.contains("Netlink error", true) -> {
-                    error = "Scan failed: ${out.stdout.trim().lines().lastOrNull()?.take(90).orEmpty()}"
+                    error = UiText.res(
+                        R.string.wifi_scan_failed,
+                        UiText.verbatim(out.stdout.trim().lines().lastOrNull()?.take(90)),
+                    )
                     // A live AP that cannot scan is the case the radio-off survey exists for.
                     if (ifname != null) partial[radio] = true
                 }
@@ -273,7 +282,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
                 }
             }
         } catch (e: SshException) {
-            error = "Scan failed: ${e.message}"
+            error = UiText.res(R.string.wifi_scan_failed, e.uiText())
         } finally {
             scanning = false
         }
@@ -303,14 +312,14 @@ class WifiStore(private val session: RouterSession) : Refreshable {
                 if (text.contains("${Commands.SECTION} done")) break
             }
             if (!text.contains("${Commands.SECTION} done")) {
-                error = "The survey is taking too long. The radio comes back up on its own when it finishes."
+                error = UiText.res(R.string.wifi_survey_too_long)
                 return
             }
             scans[radio] = withoutOwn(Parsers.scanCells(text), ownBssids())
             partial[radio] = false
             runCatching { session.exec(Commands.forgetSurvey(radio), timeoutMs = 5_000) }
         } catch (e: SshException) {
-            error = "Survey failed: ${e.message}"
+            error = UiText.res(R.string.wifi_survey_failed, e.uiText())
         } finally {
             scanning = false
         }
@@ -450,7 +459,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
      * client interface that is a whole uplink stanza orphaned, so the sheet says so instead
      * of the app silently reaching into two more config files.
      */
-    fun deletionNotes(): List<String> = removals().flatMap { section ->
+    fun deletionNotes(): List<UiText> = removals().flatMap { section ->
         val net = networks.firstOrNull { it.section == section } ?: return@flatMap emptyList()
         val live = !net.disabled && radioEnabled(net.device)
         val uplink = net.isClient && zoneFor(net.network) == "wan"
@@ -460,24 +469,14 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             // An uplink only carries the internet while it is actually up: claiming a
             // switched-off one would take the router offline is simply false.
             if (uplink && live) {
-                add(
-                    "$section is this router's upstream link. Deleting it takes the router's " +
-                        "internet with it, and everything behind the router loses access."
-                )
+                add(UiText.res(R.string.wifi_delete_uplink, section))
             } else if (live && !net.isClient) {
-                add(
-                    "${net.ssid.ifBlank { section }} is on the air. Deleting it removes the " +
-                        "network and its clients lose it — including this phone, if it is on " +
-                        "that SSID."
-                )
+                add(UiText.res(R.string.wifi_delete_on_air, net.ssid.ifBlank { section }))
             } else if (live) {
-                add("$section is connected right now. Deleting it drops that link.")
+                add(UiText.res(R.string.wifi_delete_connected, section))
             }
             if (net.isClient) {
-                add(
-                    "Deleting $section leaves network.${net.network} and its firewall zone " +
-                        "behind — remove those by hand if nothing else uses them."
-                )
+                add(UiText.res(R.string.wifi_delete_leaves_network, section, "network.${net.network}"))
             }
         }
     }
@@ -682,12 +681,12 @@ class WifiStore(private val session: RouterSession) : Refreshable {
      * Where an SSID lands. "lan" is the unremarkable answer and reads better bare; every
      * other zone is worth naming, because that is what decides who the clients can reach.
      */
-    private fun placeLabel(network: String): String {
+    private fun placeLabel(network: String): UiText {
         val zone = zoneFor(network)
         return when {
-            zone.isEmpty() -> network.ifEmpty { "—" }
-            zone == "lan" -> "lan"
-            else -> "$zone zone"
+            zone.isEmpty() -> UiText.verbatim(network.ifEmpty { "—" })
+            zone == "lan" -> UiText.verbatim(zone)
+            else -> UiText.res(R.string.wifi_row_zone, zone)
         }
     }
 
@@ -707,15 +706,18 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             val enabled = value(net.section, "disabled", if (net.disabled) "1" else "0") != "1"
             val radioOn = radioEnabled(net.device)
             val signal = live[ifname]?.signalDbm
+            val encryptionText = UiText.verbatim(encryption)
             InterfaceRow(
                 key = net.section,
                 section = net.section,
                 draftId = null,
-                ssid = if (net.isMesh) "Mesh link · ${net.meshId}" else value(net.section, "ssid", net.ssid),
+                ssid = if (net.isMesh) UiText.res(R.string.wifi_row_mesh_link, net.meshId)
+                    else UiText.verbatim(value(net.section, "ssid", net.ssid)),
                 isClient = net.isClient,
                 isUplink = net.isClient && zoneFor(net.network) == "wan",
                 isNew = false,
-                bands = band + if (showChannel) " · ch ${channelOf[net.device].orEmpty()}" else "",
+                bands = if (showChannel) UiText.res(R.string.wifi_row_band_channel, band, channelOf[net.device].orEmpty())
+                    else UiText.verbatim(band),
                 enabled = enabled,
                 radioOn = radioOn,
                 changed = changedIn(net.section),
@@ -723,26 +725,26 @@ class WifiStore(private val session: RouterSession) : Refreshable {
                 detail = when {
                     // The radio being off outranks everything else this row could say: the
                     // network is configured and nothing is on the air.
-                    !radioOn -> listOf("${net.device} is off", encryption, placeLabel(net.network))
-                        .joinToString(" · ")
-                    net.isMesh -> listOfNotNull(
-                        "802.11s backhaul",
-                        if (ifname.isEmpty()) "not up" else "${clientCounts[ifname] ?: 0} peers",
-                        "managed from Network · Mesh",
-                    ).joinToString(" · ")
+                    !radioOn -> listOf(UiText.res(R.string.wifi_row_radio_off, net.device), encryptionText, placeLabel(net.network))
+                    net.isMesh -> listOf(
+                        UiText.res(R.string.wifi_row_mesh_backhaul),
+                        if (ifname.isEmpty()) UiText.res(R.string.wifi_row_not_up)
+                        else (clientCounts[ifname] ?: 0).let { UiText.plural(R.plurals.wifi_row_peers, it) },
+                        UiText.res(R.string.wifi_row_mesh_managed),
+                    )
                     net.isClient -> listOfNotNull(
-                        "→ ${value(net.section, "ssid", net.ssid)}",
-                        if (!enabled) "disabled" else signal?.let { "$it dBm" },
+                        UiText.verbatim("→ ${value(net.section, "ssid", net.ssid)}"),
+                        if (!enabled) UiText.res(R.string.wifi_row_disabled) else signal?.let { UiText.verbatim("$it dBm") },
                         placeLabel(net.network),
-                    ).joinToString(" · ")
-                    !enabled -> listOf("disabled", encryption, placeLabel(net.network)).joinToString(" · ")
+                    )
+                    !enabled -> listOf(UiText.res(R.string.wifi_row_disabled), encryptionText, placeLabel(net.network))
                     else -> listOfNotNull(
-                        "${clientCounts[ifname] ?: 0} clients",
-                        encryption,
+                        (clientCounts[ifname] ?: 0).let { UiText.plural(R.plurals.wifi_row_clients, it) },
+                        encryptionText,
                         placeLabel(net.network),
-                        if (value(net.section, "isolate", if (net.isolate) "1" else "0") == "1") "isolated" else null,
-                        if (net.ieee80211r) "FT" else null,
-                    ).joinToString(" · ")
+                        if (value(net.section, "isolate", if (net.isolate) "1" else "0") == "1") UiText.res(R.string.wifi_row_isolated) else null,
+                        if (net.ieee80211r) UiText.verbatim("FT") else null,
+                    )
                 },
             )
         }
@@ -751,25 +753,32 @@ class WifiStore(private val session: RouterSession) : Refreshable {
                 key = "draft:${draft.id}",
                 section = null,
                 draftId = draft.id,
-                ssid = draft.ssid,
+                ssid = UiText.verbatim(draft.ssid),
                 isClient = draft.isClient,
                 isUplink = draft.isClient && draft.zone == "wan",
                 isNew = true,
-                bands = draft.devices.mapNotNull { bandOf[it] }.joinToString(" + "),
+                bands = UiText.verbatim(draft.devices.mapNotNull { bandOf[it] }.joinToString(" + ")),
                 enabled = true,
                 radioOn = draft.devices.all { radioEnabled(it) },
                 changed = true,
                 detail = if (draft.devices.none { radioEnabled(it) }) {
-                    "${draft.devices.joinToString(" and ")} off · nothing will broadcast"
+                    listOf(
+                        UiText.res(R.string.wifi_row_draft_radios_off, names(draft.devices)),
+                        UiText.res(R.string.wifi_row_nothing_broadcasts),
+                    )
                 } else if (draft.isClient) {
-                    "→ ${draft.ssid} · not applied yet · ${draft.zone.ifEmpty { draft.network }}"
+                    listOf(
+                        UiText.verbatim("→ ${draft.ssid}"),
+                        UiText.res(R.string.wifi_row_not_applied),
+                        UiText.verbatim(draft.zone.ifEmpty { draft.network }),
+                    )
                 } else {
                     listOfNotNull(
-                        "0 clients",
-                        Parsers.encryptionLabel(draft.encryption),
+                        UiText.plural(R.plurals.wifi_row_clients, 0),
+                        UiText.verbatim(Parsers.encryptionLabel(draft.encryption)),
                         placeLabel(draft.network),
-                        if (draft.isolate) "isolated" else null,
-                    ).joinToString(" · ")
+                        if (draft.isolate) UiText.res(R.string.wifi_row_isolated) else null,
+                    )
                 },
             )
         }
@@ -781,7 +790,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
      * passphrase is outside 8..63 characters, so applying one silently takes that SSID
      * off the air — worth stopping before it runs rather than explaining afterwards.
      */
-    fun problems(): List<String> = networks.mapNotNull { net ->
+    fun problems(): List<UiText> = networks.mapNotNull { net ->
         // A mesh point has a mesh id where an SSID would be, and the Mesh page owns its key.
         if (net.isMesh) return@mapNotNull null
         val name = value(net.section, "ssid", net.ssid)
@@ -789,9 +798,9 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         val key = value(net.section, "key", net.key)
         val label = name.ifBlank { net.section }
         when {
-            name.isBlank() -> "$label: a network needs a name."
+            name.isBlank() -> UiText.res(R.string.wifi_problem_no_name, label)
             encryption == "none" || encryption.isEmpty() -> null
-            key.length !in 8..63 -> "$label: a WPA password must be 8–63 characters."
+            key.length !in 8..63 -> UiText.res(R.string.wifi_problem_key_length, label)
             else -> null
         }
     }
@@ -811,12 +820,17 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         // The journal (#25) gets the sheet's diff, keys already masked there, and the typed keys
         // themselves to mask anywhere else they might turn up.
         val diff = JournalTitles.diff(diffLines()) + networkOps().map { "+ ${it.removePrefix("set ")}" } + firewallLines()
-        val journal = session.journal?.begin(
-            JournalArea.Wireless, "Network › Wireless", JournalTitles.of("Wireless", diff), diff,
-            listOf(commitLine().removePrefix("$ ")),
-            secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
-                drafts.map { it.key },
-        )
+        // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
+        val journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Wireless, j.text(UiText.res(R.string.wifi_journal_screen)),
+                JournalTitles.of(j.text(UiText.res(R.string.wifi_journal_subject)), diff), diff,
+                listOf(commitLine().removePrefix("$ ")),
+                secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
+                    drafts.map { it.key },
+            )
+        }
+        val noRollback = session.journal?.text?.invoke(UiText.res(R.string.wifi_journal_no_rollback))
         return try {
             beforeApply?.invoke()
             val netOps = networkOps()
@@ -828,12 +842,12 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             drafts.clear()
             deletions.clear()
             load()
-            journal?.kept(readBack = "wireless re-read after wifi reload", rollback = "none: a wireless apply arms no rollback")
+            journal?.kept(readBack = UiText.res(R.string.wifi_journal_reread), rollback = UiText.res(R.string.wifi_journal_no_rollback))
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
-            error = e.message
-            journal?.failed(e.message, rollback = "none: a wireless apply arms no rollback")
+            error = e.uiText()
+            journal?.failed(e.message, rollback = noRollback)
             afterApply?.invoke(false)
             false
         } finally {
@@ -889,6 +903,12 @@ class WifiStore(private val session: RouterSession) : Refreshable {
 
         /** uci values travel single-quoted; a quote inside the value must not break out. */
         fun escape(value: String): String = value.replace("'", "'\\''")
+
+        /** "radio0", "radio0 and radio1", "radio0, radio1 and radio2": names in a sentence. */
+        fun names(list: List<String>): UiText = when (list.size) {
+            0, 1 -> UiText.verbatim(list.firstOrNull())
+            else -> UiText.res(R.string.wifi_names_and, list.dropLast(1).joinToString(", "), list.last())
+        }
 
         fun mask(value: String): String =
             if (value.length <= 2) "••" else value.first() + "•".repeat(value.length - 2) + value.last()

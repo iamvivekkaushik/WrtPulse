@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.data.GuestConfig
 import com.vivekkaushik.wrtpulse.data.GuestStore
 import com.vivekkaushik.wrtpulse.ops.WifiQrPlan
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
@@ -331,7 +332,7 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
                 ShareQrButton(onShare)
             }
             is WifiQrPlan.NoCode -> Text(
-                plan.reason,
+                plan.reason.resolve(),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 12.dp),
             )

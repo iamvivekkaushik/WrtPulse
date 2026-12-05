@@ -465,4 +465,72 @@
     <string name="mesh_drift_ssids_differ">SSIDs differ: %1$s → %2$s</string>
     <string name="mesh_drift_domain">hand-off domain does not match the SSID</string>
     <string name="mesh_drift_other">password, security or hand-off differs</string>
+
+    <!-- The Network tab's own page: one card per section. The card titles are the sections'
+         titles too (their screens' top bars). -->
+    <string name="lan_title">LAN &amp; local network</string>
+    <string name="wan_title">Internet &amp; WAN gateways</string>
+    <string name="firewall_title">Firewall &amp; security</string>
+    <string name="adblock_title">DNS ad-blocking</string>
+    <string name="wireguard_title">VPN · WireGuard</string>
+    <string name="routes_title">Static routes</string>
+    <string name="network_hub_not_connected">not connected</string>
+    <string name="network_hub_reading">reading…</string>
+    <!-- A card whose section reads its data only when it is opened. -->
+    <string name="network_hub_opens_to_read">opens to read</string>
+    <string name="network_hub_lan_body">Subnet · DHCP · leases · VLANs</string>
+    <string name="network_hub_dhcp_off">DHCP off</string>
+    <string name="network_hub_dnsmasq_stopped">dnsmasq stopped</string>
+    <string name="network_hub_dhcp_active">DHCP active</string>
+    <plurals name="network_hub_leases">
+        <item quantity="one">%1$d lease</item>
+        <item quantity="other">%1$d leases</item>
+    </plurals>
+    <string name="network_hub_wan_connected">Connected</string>
+    <string name="network_hub_wan_down">Down</string>
+    <string name="network_hub_wan_none">no uplink of its own</string>
+    <!-- %1$s: an uplink and its protocol (wan pppoe). -->
+    <string name="network_hub_wan_primary">%1$s (primary)</string>
+    <plurals name="network_hub_wifi_interfaces">
+        <item quantity="one">%1$d interface</item>
+        <item quantity="other">%1$d interfaces</item>
+    </plurals>
+    <plurals name="network_hub_wifi_radios">
+        <item quantity="one">%1$d radio</item>
+        <item quantity="other">%1$d radios</item>
+    </plurals>
+    <!-- %1$s: radios, joined with ", ". -->
+    <string name="network_hub_wifi_off">%1$s off</string>
+    <plurals name="network_hub_forwards">
+        <item quantity="one">%1$d forward</item>
+        <item quantity="other">%1$d forwards</item>
+    </plurals>
+    <plurals name="network_hub_rules">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+    <string name="network_hub_dmz_on">DMZ on</string>
+    <!-- %1$d: routes in the kernel table. -->
+    <plurals name="network_hub_routes_none">
+        <item quantity="one">none configured · %1$d in kernel table</item>
+        <item quantity="other">none configured · %1$d in kernel table</item>
+    </plurals>
+    <!-- %1$d: configured routes, %2$d: how many of them are in the kernel table. -->
+    <plurals name="network_hub_routes">
+        <item quantity="one">%1$d route · %2$d in kernel</item>
+        <item quantity="other">%1$d routes · %2$d in kernel</item>
+    </plurals>
+    <!-- %1$s: how the node reaches its primary, as the router list saved it (wired, wireless). -->
+    <string name="network_hub_mesh_node">this router is a node · %1$s backhaul</string>
+    <string name="network_hub_mesh_node_unknown">this router is a node</string>
+    <string name="network_hub_mesh_idle">nodes · hand-off · mesh link</string>
+    <string name="network_hub_mesh_no_nodes">no nodes</string>
+    <plurals name="network_hub_mesh_nodes">
+        <item quantity="one">%1$d node</item>
+        <item quantity="other">%1$d nodes</item>
+    </plurals>
+    <string name="network_hub_mesh_handoff_on">hand-off on</string>
+    <string name="network_hub_mesh_handoff_off">hand-off off</string>
+    <string name="network_hub_mesh_link_up">mesh link up</string>
+    <string name="network_hub_mesh_link_down">mesh link down</string>
 </resources>

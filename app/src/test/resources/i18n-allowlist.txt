@@ -45,8 +45,6 @@
 129 ui/screens/Usage.kt
 187 ui/screens/Wan.kt
 59 ui/screens/WgAddPeer.kt
-59 ui/screens/WifiEditor.kt
-294 ui/screens/WifiInterfaces.kt
 32 ui/screens/WifiShare.kt
 99 ui/screens/WireGuard.kt
 7 ui/theme/ThemeSetting.kt

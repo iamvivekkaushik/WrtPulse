@@ -34,6 +34,7 @@ import com.vivekkaushik.wrtpulse.data.WifiStore
 import com.vivekkaushik.wrtpulse.ops.RegDomain
 import com.vivekkaushik.wrtpulse.ops.Regulatory
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -56,6 +57,8 @@ fun CountryScreen(store: WifiStore?, onBack: () -> Unit) {
     var filter by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<String?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
+    // WifiStore's error is translated text (#18); the toast is built in a coroutine, off composition.
+    val resources = androidx.compose.ui.platform.LocalContext.current.resources
 
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
 
@@ -110,7 +113,7 @@ fun CountryScreen(store: WifiStore?, onBack: () -> Unit) {
                                     "Applied · radios now report " +
                                         (Regulatory.current(store.radios) ?: "nothing")
                                 } else {
-                                    "Failed: ${store.error ?: "the router refused the change"}"
+                                    "Failed: ${store.error?.resolve(resources) ?: "the router refused the change"}"
                                 }
                                 picked = null
                             }

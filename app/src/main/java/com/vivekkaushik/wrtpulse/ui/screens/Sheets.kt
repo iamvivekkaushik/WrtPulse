@@ -43,6 +43,7 @@ import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.Router
 import com.vivekkaushik.wrtpulse.data.RouterStatus
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
@@ -281,7 +282,7 @@ fun DiffSheetContent(
                 style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp),
             )
         }
-        (store?.deletionNotes().orEmpty() + listOfNotNull(meshNote)).forEach { note ->
+        (store?.deletionNotes().orEmpty().map { it.resolve() } + listOfNotNull(meshNote)).forEach { note ->
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -308,12 +309,12 @@ fun DiffSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Red)
-                Text(problem, style = sans(12f, 500, Wrt.Red, lineHeight = 18.sp))
+                Text(problem.resolve(), style = sans(12f, 500, Wrt.Red, lineHeight = 18.sp))
             }
         }
         if (store?.error != null) {
             Text(
-                store.error!!,
+                store.error!!.resolve(),
                 style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )

@@ -12,6 +12,12 @@
     <string name="common_close">Close</string>
     <string name="common_back">Back</string>
     <string name="common_reread">Re-read</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_add">Add</string>
+    <string name="common_save">Save</string>
+    <string name="common_scan">Scan</string>
+    <string name="common_rescan">Rescan</string>
     <!-- The SSH round trip shown in a screen's top bar. -->
     <string name="common_latency_ms">%1$d ms</string>
     <!-- Wraps a reason: an error message, or a line the router printed (left in English). -->
