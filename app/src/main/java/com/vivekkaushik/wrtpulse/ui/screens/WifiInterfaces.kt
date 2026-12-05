@@ -1982,7 +1982,7 @@ private fun routesSummary(routes: com.vivekkaushik.wrtpulse.data.RouteStore?): S
 @Composable
 private fun firewallSummary(fw: com.vivekkaushik.wrtpulse.data.FirewallStore?): String {
     if (fw == null) return stringResource(R.string.network_hub_not_connected)
-    if (!fw.loaded) return fw.error ?: stringResource(R.string.network_hub_opens_to_read)
+    if (!fw.loaded) return fw.error?.resolve() ?: stringResource(R.string.network_hub_opens_to_read)
     val f = fw.forwardRows().count { it.enabled }
     val r = fw.ruleRows().size
     return listOfNotNull(

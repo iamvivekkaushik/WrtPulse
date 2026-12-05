@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -19,6 +20,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers.FwZone
 import com.vivekkaushik.wrtpulse.ops.ClientSchedule
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -65,7 +68,7 @@ data class RuleDraft(
  */
 data class ScheduleOutcome(
     val ok: Boolean,
-    val lines: List<String>,
+    val lines: List<UiText>,
     val macs: Set<String> = emptySet(),
     val unsettled: Boolean = false,
 )
@@ -100,8 +103,11 @@ class FirewallStore(private val session: RouterSession) {
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
-    var notice by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+    var notice by mutableStateOf<UiText?>(null); private set
+
+    /** Why the last read failed, without the words around it: what a schedule's Apply quotes. */
+    private var readFailure: UiText? = null
 
     /** The watcher fired on the last apply: the router put the old rules back. */
     var rolledBack by mutableStateOf(false); private set
@@ -194,7 +200,8 @@ class FirewallStore(private val session: RouterSession) {
             ingest(Parsers.sections(out.stdout))
             true
         } catch (e: SshException) {
-            error = "Couldn't read the firewall: ${e.message}"
+            readFailure = e.uiText()
+            error = UiText.res(R.string.firewall_error_read, e.uiText())
             false
         } finally {
             loading = false
@@ -224,7 +231,7 @@ class FirewallStore(private val session: RouterSession) {
         listening = Parsers.listeningPorts(parts["listen"].orEmpty())
         if (parts["last"].orEmpty().contains("rolled-back")) {
             rolledBack = true
-            notice = "The router put the old rules back after the last apply — the app could not reach it in time."
+            notice = UiText.res(R.string.firewall_notice_rolled_back_last)
             // When the last Apply was a schedule's and ended without the router's word, this read
             // has it. It is told with that Apply's outcome, so only its clients' editors show it.
             scheduleOutcome?.takeIf { it.unsettled }?.let {
@@ -404,7 +411,7 @@ class FirewallStore(private val session: RouterSession) {
     )
 
     /** Stages a forward once it passes [forwardProblem]. Returns the problem otherwise. */
-    fun stageForward(draft: ForwardDraft): String? {
+    fun stageForward(draft: ForwardDraft): UiText? {
         forwardProblem(draft)?.let { return it }
         forwardDrafts.removeAll { it.id == draft.id }
         forwardDrafts.add(draft)
@@ -417,7 +424,7 @@ class FirewallStore(private val session: RouterSession) {
         weekdays = emptyList(), startTime = "", stopTime = "",
     )
 
-    fun stageRule(draft: RuleDraft): String? {
+    fun stageRule(draft: RuleDraft): UiText? {
         ruleProblem(draft)?.let { return it }
         ruleDrafts.removeAll { it.id == draft.id }
         ruleDrafts.add(draft)
@@ -640,26 +647,24 @@ class FirewallStore(private val session: RouterSession) {
      * an external port the router itself listens on is taken from the router, and if that
      * port is SSH the app is what gets locked out.
      */
-    fun forwardProblem(draft: ForwardDraft): String? {
+    fun forwardProblem(draft: ForwardDraft): UiText? {
         val ext = draft.srcPort.trim().toIntOrNull()
-        if (ext == null || ext !in 1..65535) return "External port has to be 1–65535."
+        if (ext == null || ext !in 1..65535) return UiText.res(R.string.firewall_problem_ext_port)
         val int = draft.destPort.trim().ifEmpty { draft.srcPort.trim() }.toIntOrNull()
-        if (int == null || int !in 1..65535) return "Internal port has to be 1–65535."
-        if (IpMath.parse(draft.destIp.trim()) == null) return "Internal IP is not an IPv4 address."
-        if (ext in listening) {
-            return if (ext == SSH_PORT) {
-                "Port $ext is the router's own SSH (Dropbear). Forwarding it will lock this app out — pick another external port."
-            } else {
-                "Port $ext is one the router itself listens on — forwarding it takes it from the router."
-            }
-        }
+        if (int == null || int !in 1..65535) return UiText.res(R.string.firewall_problem_int_port)
+        if (IpMath.parse(draft.destIp.trim()) == null) return UiText.res(R.string.firewall_problem_int_ip)
+        if (ext in listening) return portTaken(ext)
         val clash = forwardRows().firstOrNull {
             it.section != draft.replaces && it.section != draftSection(draft) &&
                 it.srcPort == draft.srcPort.trim() && it.src == draft.src && protoOverlap(it.proto, draft.proto)
         }
-        if (clash != null) return "Port ${draft.srcPort} is already forwarded by ${clash.name.ifEmpty { clash.section }}."
+        if (clash != null) return UiText.res(R.string.firewall_problem_clash, draft.srcPort, clash.name.ifEmpty { clash.section })
         return null
     }
+
+    /** Why [port] can't be forwarded: the router itself listens on it, and on 22 that is the app's own way in. */
+    fun portTaken(port: Int): UiText =
+        UiText.res(if (port == SSH_PORT) R.string.firewall_port_ssh else R.string.firewall_port_router, port)
 
     /** The port to offer instead when the chosen one collides — the design's "use 2222". */
     fun suggestPort(taken: Int): Int {
@@ -669,29 +674,33 @@ class FirewallStore(private val session: RouterSession) {
         return candidate
     }
 
-    fun ruleProblem(draft: RuleDraft): String? {
-        if (draft.src.isEmpty() && draft.dest.isEmpty()) return "A rule needs a source or a destination zone."
+    fun ruleProblem(draft: RuleDraft): UiText? {
+        if (draft.src.isEmpty() && draft.dest.isEmpty()) return UiText.res(R.string.firewall_problem_rule_zone)
         if (draft.destPort.isNotEmpty() && draft.destPort.split(' ', ',').any { p ->
                 val range = p.trim().split('-')
                 range.size !in 1..2 || range.any { it.toIntOrNull()?.let { n -> n !in 1..65535 } ?: true }
             }
-        ) return "Ports have to be 1–65535, or a range like 6000-6010."
-        if (draft.srcIp.isNotEmpty() && !cidrOk(draft.srcIp)) return "Source IP is not an IPv4 address or CIDR."
-        if (draft.destIp.isNotEmpty() && !cidrOk(draft.destIp)) return "Destination IP is not an IPv4 address or CIDR."
-        val start = draft.startTime.takeIf { it.isNotEmpty() }?.let { Parsers.clockMinutes(it) ?: return "Start time has to be HH:MM." }
-        val stop = draft.stopTime.takeIf { it.isNotEmpty() }?.let { Parsers.clockMinutes(it) ?: return "Stop time has to be HH:MM." }
-        if ((start == null) != (stop == null)) return "A schedule needs both a start and a stop time."
-        if (draft.weekdays.any { it !in WEEKDAYS }) return "Weekdays have to be Mon–Sun."
+        ) return UiText.res(R.string.firewall_problem_rule_ports)
+        if (draft.srcIp.isNotEmpty() && !cidrOk(draft.srcIp)) return UiText.res(R.string.firewall_problem_rule_src_ip)
+        if (draft.destIp.isNotEmpty() && !cidrOk(draft.destIp)) return UiText.res(R.string.firewall_problem_rule_dest_ip)
+        val start = draft.startTime.takeIf { it.isNotEmpty() }?.let {
+            Parsers.clockMinutes(it) ?: return UiText.res(R.string.firewall_problem_rule_start)
+        }
+        val stop = draft.stopTime.takeIf { it.isNotEmpty() }?.let {
+            Parsers.clockMinutes(it) ?: return UiText.res(R.string.firewall_problem_rule_stop)
+        }
+        if ((start == null) != (stop == null)) return UiText.res(R.string.firewall_problem_rule_both_times)
+        if (draft.weekdays.any { it !in WEEKDAYS }) return UiText.res(R.string.firewall_problem_rule_weekdays)
         return null
     }
 
     /** What stops the batch from being sent at all. */
-    fun problems(): List<String> = buildList {
+    fun problems(): List<UiText> = buildList {
         val d = dmzDraft
-        if (d != null && d.enabled && IpMath.parse(d.targetIp) == null) add("The DMZ host is not an IPv4 address.")
+        if (d != null && d.enabled && IpMath.parse(d.targetIp) == null) add(UiText.res(R.string.firewall_problem_dmz_host))
         scheduleDrafts.entries.sortedBy { it.key }.forEach { (mac, windows) ->
             windows.forEach { w ->
-                Schedules.problem(w)?.let { add("${clientName(mac) ?: mac} · ${w.label.ifEmpty { "window ${w.n}" }}: $it") }
+                Schedules.problem(w)?.let { add(UiText.res(R.string.firewall_problem_window, clientName(mac) ?: mac, Schedules.title(w), it)) }
             }
         }
     }
@@ -824,45 +833,31 @@ class FirewallStore(private val session: RouterSession) {
     }
 
     /** What the reviewer should know that the diff does not say. */
-    fun warnings(): List<String> = buildList {
+    fun warnings(): List<UiText> = buildList {
         val d = defaults()
-        if (d.input == "ACCEPT") add("Default input ACCEPT answers every unsolicited connection from every zone, the WAN included.")
+        if (d.input == "ACCEPT") add(UiText.res(R.string.firewall_warn_input_accept))
         zoneRows().filter { it.name == "wan" }.forEach {
-            if (it.input == "ACCEPT") add("The wan zone accepts input — the router's own services face the internet.")
-            if (!it.masq) add("Masquerade is off on wan: LAN clients lose internet unless the ISP routes your subnet.")
+            if (it.input == "ACCEPT") add(UiText.res(R.string.firewall_warn_wan_input))
+            if (!it.masq) add(UiText.res(R.string.firewall_warn_wan_masq))
         }
-        dmzDraft?.let { if (it.enabled) add("The DMZ host takes every inbound WAN connection not forwarded elsewhere, except ports ${it.except.joinToString(", ")}.") }
+        dmzDraft?.let { if (it.enabled) add(UiText.res(R.string.firewall_warn_dmz, it.except.joinToString(", "))) }
         if (deletions.any { path -> config.forwardings.any { "firewall.${it.section}" == path && it.src == "lan" && it.dest == "wan" } }) {
-            add("Blocking lan → wan cuts every LAN client off the internet.")
+            add(UiText.res(R.string.firewall_warn_lan_wan))
         }
         if (checksSchedules) {
             val d = defaults()
-            add(
-                "A window does not cut a connection already open when it starts: fw4 lets established " +
-                    "connections through ahead of every rule" +
-                    // fw4 builds no flow table while flow_offloading is off; the hardware switch rides on it.
-                    (if (d.flowOffloading) ", and offloaded flows skip the rules altogether" else "") +
-                    ". A stream started before a window carries on until it ends. Apply drops a device's open " +
-                    "connections only when one of its windows is in effect as it lands, as a pause does."
-            )
+            // fw4 builds no flow table while flow_offloading is off; the hardware switch rides on it.
+            add(UiText.res(if (d.flowOffloading) R.string.firewall_warn_sched_established_offload else R.string.firewall_warn_sched_established))
         }
         // A staged schedule is the client's whole list as it was then: Apply writes it as it is.
         scheduleDrafts.keys.sorted().filter { m -> schedulePending(m) > 0 && scheduleBase[m]?.let { it != savedSchedule(m) } == true }
-            .forEach { mac ->
-                add(
-                    "${clientName(mac) ?: mac}'s windows on the router changed after this schedule was staged. Apply " +
-                        "writes the staged list as it stands, so a window added or changed there since is removed or rewritten."
-                )
-            }
+            .forEach { mac -> add(UiText.res(R.string.firewall_warn_sched_changed, clientName(mac) ?: mac)) }
         // Edits from Firewall › Rules of rules a staged schedule changes: the schedule decides those.
         val leftOut = (staged.keys + deletions).filter { owned(it) }
             .map { it.removePrefix("firewall.").substringBefore('.') }.distinct().sorted()
         if (leftOut.isNotEmpty()) {
-            add(
-                "Left out of this batch, and dropped by Apply: what Firewall › Rules staged for " +
-                    "${leftOut.joinToString(", ")}. A staged schedule changes " +
-                    "${if (leftOut.size == 1) "that rule" else "those rules"}, so its windows decide."
-            )
+            // Section names, as uci has them.
+            add(UiText.plural(R.plurals.firewall_warn_sched_left_out, leftOut.size, leftOut.joinToString(", ")))
         }
     }
 
@@ -893,10 +888,10 @@ class FirewallStore(private val session: RouterSession) {
             val schedules = expected.isNotEmpty()
             j.begin(
                 area = if (schedules) JournalArea.Clients else JournalArea.Firewall,
-                screen = if (schedules) "Clients › Schedule" else "Network › Firewall & security",
+                screen = j.text(UiText.res(if (schedules) R.string.firewall_journal_screen_schedule else R.string.firewall_journal_screen)),
                 title = if (schedules) {
-                    "Bedtime schedule for " + expected.keys.sorted().joinToString(", ") { clientName(it) ?: it }
-                } else JournalTitles.of("Firewall", diff),
+                    j.text(UiText.res(R.string.firewall_journal_schedule, expected.keys.sorted().joinToString(", ") { clientName(it) ?: it }))
+                } else JournalTitles.of(j.text(UiText.res(R.string.firewall_journal_subject)), diff),
                 diff = diff,
                 commands = buildList {
                     if (schedules) add("${Commands.FW4_CHECK}   # dry run; nothing is committed if it fails")
@@ -916,15 +911,15 @@ class FirewallStore(private val session: RouterSession) {
             load()
             session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
             revert()
-            notice = "Applied — rollback disarmed"
-            journal?.kept(readBack = "firewall re-read as staged", rollback = "armed $seconds s · disarmed")
+            notice = UiText.res(R.string.common_applied_disarmed)
+            journal?.kept(readBack = UiText.res(R.string.firewall_journal_reread), rollback = UiText.res(R.string.common_rollback_disarmed, seconds))
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.message, rollback = "armed $seconds s · the router put the old file back")
-            else journal?.failed(e.message, rollback = "armed $seconds s")
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.firewall_rollback_old_file, seconds))
+            else journal?.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message), rollback = UiText.res(R.string.common_rollback_armed, seconds))
             afterApply?.invoke(false)
             false
         } finally {
@@ -944,21 +939,27 @@ class FirewallStore(private val session: RouterSession) {
         val before = expected.keys.associateWith { savedSchedule(it) }
         val script = Commands.firewallApply(ops(), seconds, check = true)
         val name: (String) -> String = { mac -> clientName(mac) ?: mac }
-        fun failed(lines: List<String>, unsettled: Boolean = false): Boolean {
+        // [oldBack]: the lines speak of the old firewall going back. The journal used to find that
+        // in the English itself ("old firewall back", "has the old firewall"); each caller now
+        // says it, true exactly where those words were among its lines.
+        fun failed(lines: List<UiText>, oldBack: Boolean, unsettled: Boolean = false): Boolean {
             error = lines.first()
             scheduleOutcome = ScheduleOutcome(false, lines, expected.keys, unsettled)
-            val why = lines.joinToString(" ")
-            if (rolledBack || lines.any { "old firewall back" in it || "has the old firewall" in it }) {
-                journal?.rolledBack(why, rollback = "armed $seconds s · the old firewall is back")
+            val why = lines.reduce { a, b -> UiText.res(R.string.common_sentences_2, a, b) }
+            if (rolledBack || oldBack) {
+                journal?.rolledBack(why, UiText.res(R.string.firewall_rollback_old_back, seconds))
             } else {
-                journal?.failed(why, exitCode = null, rollback = if (unsettled) "armed $seconds s · outcome unknown" else "armed $seconds s")
+                journal?.failed(
+                    why, exitCode = null,
+                    rollback = UiText.res(if (unsettled) R.string.firewall_rollback_unknown else R.string.common_rollback_armed, seconds),
+                )
             }
             afterApply?.invoke(false)
             return false
         }
         // What the read-back found wrong, once it has run; and whether it ran and found nothing.
         // Only a batch that passed it is good news when the router turns out to have kept it.
-        var problems = emptyList<String>()
+        var problems = emptyList<UiText>()
         var verified = false
 
         // Nothing confirmed the batch, which may be committed, so the router's watcher decides: it
@@ -968,11 +969,11 @@ class FirewallStore(private val session: RouterSession) {
         // both by `applying`: a read meanwhile cannot let the draft go, and a second Apply cannot
         // copy this batch over the file the watcher puts back. Then one read says which way it
         // went, from uci itself: `last` is read once, and another read may have taken it.
-        suspend fun settle(lead: List<String>, since: TimeMark): Boolean {
+        // [leadBack]: [lead] already speaks of the old firewall going back (see failed()).
+        suspend fun settle(lead: List<UiText>, since: TimeMark, leadBack: Boolean = false): Boolean {
             val wait = (seconds + SETTLE_MARGIN_SECONDS).toDuration(DurationUnit.SECONDS) - since.elapsedNow()
-            val waiting = "Waiting for the router's watcher, which puts the old firewall back $seconds s after Apply " +
-                "unless the confirm got there, then reading the firewall again."
-            error = "${lead.first()} $waiting"
+            val waiting = UiText.res(R.string.firewall_sched_waiting, seconds)
+            error = UiText.res(R.string.common_sentences_2, lead.first(), waiting)
             scheduleOutcome = ScheduleOutcome(false, lead + waiting, expected.keys)
             if (wait.isPositive()) delay(wait)
             while (loading) delay(50)
@@ -980,35 +981,30 @@ class FirewallStore(private val session: RouterSession) {
             return when {
                 read && windowsHeld(expected, before, want = expected) && verified -> {
                     // Read back clean, committed, and nothing put it back: in, as after a confirm.
-                    val kept = "The router kept it: a read once its watcher was due finds the schedule in uci, " +
-                        "and nothing put the old firewall back."
+                    val kept = UiText.res(R.string.firewall_sched_kept)
                     scheduleOutcome = ScheduleOutcome(true, lead + kept, expected.keys)
                     revert()
-                    notice = "Applied — the router kept it"
-                    journal?.kept(readBack = kept, rollback = "armed $seconds s · the watcher found it kept")
+                    notice = UiText.res(R.string.firewall_notice_kept)
+                    journal?.kept(readBack = kept, rollback = UiText.res(R.string.firewall_rollback_watcher_kept, seconds))
                     afterApply?.invoke(true)
                     true
                 }
                 read && windowsHeld(expected, before, want = expected) -> {
                     // In uci, as staged, so nothing is left to apply; but no read-back passed it.
-                    val unchecked = if (problems.isEmpty()) {
-                        "The router kept it in uci, and nothing put the old firewall back, but the live ruleset was not " +
-                            "read back, so it is not confirmed that fw4 loaded it."
-                    } else {
-                        "The router kept it in uci, and nothing put the old firewall back, so the rules the read-back " +
-                            "found wrong above are still loaded."
-                    }
+                    val unchecked = UiText.res(
+                        if (problems.isEmpty()) R.string.firewall_sched_kept_unchecked else R.string.firewall_sched_kept_wrong
+                    )
                     revert()
-                    failed(lead + unchecked)
+                    // Both say "nothing put the old firewall back", which the journal's old word
+                    // test read as a rollback: kept as it was (see the batch 6 note in #18).
+                    failed(lead + unchecked, oldBack = true)
                 }
                 read && windowsHeld(expected, before, want = before) -> {
-                    val who = if (rolledBack) "The router's watcher put the old firewall back" else "The router has the old firewall"
-                    failed(lead + "$who, so nothing changed. The schedule stays staged, to apply again.")
+                    val back = UiText.res(if (rolledBack) R.string.firewall_sched_watcher_put_back else R.string.firewall_sched_has_old)
+                    failed(lead + back, oldBack = true)
                 }
                 else -> {
-                    val unknown = "The app cannot tell yet whether the router kept the change. The schedule stays staged; " +
-                        "the next read of the firewall shows which."
-                    failed(lead + unknown, unsettled = true)
+                    failed(lead + UiText.res(R.string.firewall_sched_unknown), oldBack = leadBack, unsettled = true)
                 }
             }
         }
@@ -1024,9 +1020,18 @@ class FirewallStore(private val session: RouterSession) {
                 // fw4's dry run refused the batch: it was taken back out of uci, nothing was
                 // committed, and no watcher was armed.
                 val said = (result.stderr + "\n" + result.stdout).lines().map { it.trim() }.filter { it.isNotEmpty() }
-                error = said.lastOrNull() ?: "The dry run failed (exit ${result.exitCode})."
-                scheduleOutcome = ScheduleOutcome(false, said.take(8).ifEmpty { listOf("fw4 check failed (exit ${result.exitCode}).") }, expected.keys)
-                journal?.failed("fw4's dry run refused the batch: ${error.orEmpty()}", exitCode = result.exitCode, rollback = "not armed: nothing was committed")
+                // What fw4 printed is the router's own, as it is.
+                val why = said.lastOrNull()?.let { UiText.verbatim(it) } ?: UiText.res(R.string.firewall_sched_dry_run_failed, result.exitCode)
+                error = why
+                scheduleOutcome = ScheduleOutcome(
+                    false,
+                    said.take(8).map { UiText.verbatim(it) }.ifEmpty { listOf(UiText.res(R.string.firewall_sched_check_failed, result.exitCode)) },
+                    expected.keys,
+                )
+                journal?.failed(
+                    UiText.res(R.string.firewall_journal_dry_run_refused, why), exitCode = result.exitCode,
+                    rollback = UiText.res(R.string.firewall_rollback_not_armed),
+                )
                 afterApply?.invoke(false)
                 return false
             }
@@ -1035,8 +1040,8 @@ class FirewallStore(private val session: RouterSession) {
             // watcher decides.
             while (loading) delay(50)
             if (!load()) {
-                val why = error?.substringAfter("Couldn't read the firewall: ") ?: "no answer"
-                return settle(listOf("The firewall could not be read back after the commit ($why), so there is no verdict."), sent)
+                val why = readFailure ?: UiText.res(R.string.common_no_answer)
+                return settle(listOf(UiText.res(R.string.firewall_sched_unread, why)), sent)
             }
             // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
             // that is on, with its hours and days. Anything else puts the old file back now.
@@ -1047,15 +1052,15 @@ class FirewallStore(private val session: RouterSession) {
                 load()
                 // The drafts are still staged, to try again: ingest leaves them while applying.
                 if (undo.ok && undo.stdout.lines().any { it.trim() == "rolled-back" }) {
-                    return failed(problems + "The router put the old firewall back, so nothing changed.")
+                    return failed(problems + UiText.res(R.string.firewall_sched_put_back), oldBack = true)
                 }
-                val why = undo.stderr.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit ${undo.exitCode}"
+                val why = undo.stderr.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.common_exit_code, undo.exitCode)
                 // `confirm` is gone again, so a watcher still asleep tries the copy itself when it
                 // wakes. Wait for it as when nothing confirmed the batch: Apply stays held, so a
                 // second one cannot meet that watcher, and the read after it says how it went.
-                val stuck = "The router could not put the old firewall back ($why), so the new rules may still be loaded. " +
-                    "If its watcher has not woken yet, it tries again when it does."
-                return settle(problems + stuck, sent)
+                val stuck = UiText.res(R.string.firewall_sched_stuck, why)
+                return settle(problems + stuck, sent, leadBack = true)
             }
             verified = true
             val now = Pause.parse(back["clock"].orEmpty())
@@ -1068,13 +1073,7 @@ class FirewallStore(private val session: RouterSession) {
             // No `confirmed` means the watcher was first and is putting the old file back.
             val confirm = session.exec(Commands.SCHED_CONFIRM, timeoutMs = 15_000)
             if (confirm.stdout.lines().none { it.trim() == "confirmed" }) {
-                return settle(
-                    listOf(
-                        "The router's watcher woke before the confirm got there: the commit, the reload and the reads " +
-                            "took longer than $seconds s.",
-                    ),
-                    sent,
-                )
+                return settle(listOf(UiText.res(R.string.firewall_sched_watcher_first, seconds)), sent)
             }
             // As a pause does once its rule is loaded: a device in a window now loses the
             // connections it already has, which fw4 would otherwise let carry on.
@@ -1087,15 +1086,14 @@ class FirewallStore(private val session: RouterSession) {
             }
             scheduleOutcome = ScheduleOutcome(true, Schedules.appliedLines(held, dropped, name), expected.keys)
             revert()
-            notice = "Applied — rollback disarmed"
-            journal?.kept(readBack = "each rule loaded in fw4 with its hours and days", rollback = "armed $seconds s · disarmed")
+            notice = UiText.res(R.string.common_applied_disarmed)
+            journal?.kept(readBack = UiText.res(R.string.firewall_journal_sched_loaded), rollback = UiText.res(R.string.common_rollback_disarmed, seconds))
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
             // Whether the batch got there at all is unknown; the watcher decides if it did.
-            val lost = if (problems.isEmpty()) "The link dropped before the app confirmed the change: ${e.message}"
-            else "The link dropped while the app put the old firewall back: ${e.message}"
-            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow())
+            val lost = UiText.res(if (problems.isEmpty()) R.string.firewall_sched_link_dropped else R.string.firewall_sched_link_dropped_undo, e.uiText())
+            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow(), leadBack = problems.isNotEmpty())
         } finally {
             applying = false
         }
@@ -1123,7 +1121,7 @@ class FirewallStore(private val session: RouterSession) {
             session.exec(Commands.FIREWALL_LAST, timeoutMs = 15_000).stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
-            notice = "The router put the old rules back — the app could not reach it in time."
+            notice = UiText.res(R.string.firewall_notice_rolled_back)
             revert()
             runCatching { load() }
         }
@@ -1139,7 +1137,7 @@ class FirewallStore(private val session: RouterSession) {
         const val SETTLE_MARGIN_SECONDS = 5
 
         /** Added to a schedule's outcome that was left unsettled, by the read that finds the watcher's rollback. */
-        const val WATCHER_PUT_IT_BACK = "The router's watcher has since put the old firewall back."
+        val WATCHER_PUT_IT_BACK: UiText = UiText.res(R.string.firewall_sched_watcher_since)
 
         const val SSH_PORT = 22
 

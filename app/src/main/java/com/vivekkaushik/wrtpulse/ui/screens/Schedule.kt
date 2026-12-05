@@ -52,6 +52,7 @@ import com.vivekkaushik.wrtpulse.data.TimeText
 import com.vivekkaushik.wrtpulse.data.ZoneMismatch
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
@@ -139,7 +140,7 @@ fun ScheduleScreen(
             val engine = store.engine?.engine
             when {
                 !store.loaded -> Text(
-                    store.error ?: "reading the firewall over ssh…",
+                    store.error?.resolve() ?: "reading the firewall over ssh…",
                     style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                 )
                 engine == "fw3" -> Text(
@@ -178,7 +179,7 @@ fun ScheduleScreen(
                     }
                     // What the last Apply found, when it carried this client's schedule; a rollback
                     // by the router's watcher is told there too, so another Apply's never shows here.
-                    store.scheduleOutcome?.takeIf { m in it.macs }?.let { OutcomeLines(it.ok, it.lines) }
+                    store.scheduleOutcome?.takeIf { m in it.macs }?.let { o -> OutcomeLines(o.ok, o.lines.map { it.resolve() }) }
                     RouterClockRow(time, routerNow, onOpenTime)
                     if (time != null) ClockWarnings(time, windows, elapsed, onOpenTime)
                     Text(
@@ -343,7 +344,7 @@ private fun WindowEditor(
             TimeField("TO", w.to, Modifier.weight(1f)) { picking = "to" }
         }
         if (problem != null) {
-            Text(problem, style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 9.dp))
+            Text(problem.resolve(), style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 9.dp))
         } else {
             val lead = when {
                 Schedules.pastMidnight(w) -> "→ runs past midnight, so it is written as two rules"

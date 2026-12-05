@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -317,15 +319,23 @@ object Schedules {
     // ---- validation ----
 
     /** Why [w] cannot be staged, or null. */
-    fun problem(w: SchedWindow): String? {
-        if (w.days.isEmpty()) return "Pick at least one day."
-        val from = minutes(w.from) ?: return "From has to be a time like 21:00."
-        val to = minutes(w.to) ?: return "To has to be a time like 07:00."
-        if (from == to) return "From and to are the same time."
-        if (w.days.any { it !in DAYS }) return "Days have to be Mon–Sun."
-        if (cleanLabel(w.label) != w.label) return "The name can hold letters, digits, spaces and - _ . , : + & ( ) /, up to $LABEL_MAX."
+    fun problem(w: SchedWindow): UiText? {
+        if (w.days.isEmpty()) return UiText.res(R.string.schedule_problem_no_day)
+        val from = minutes(w.from) ?: return UiText.res(R.string.schedule_problem_from)
+        val to = minutes(w.to) ?: return UiText.res(R.string.schedule_problem_to)
+        if (from == to) return UiText.res(R.string.schedule_problem_same)
+        if (w.days.any { it !in DAYS }) return UiText.res(R.string.schedule_problem_days)
+        if (cleanLabel(w.label) != w.label) return UiText.res(R.string.schedule_problem_label, LABEL_MAX)
         return null
     }
+
+    /** A window as a sentence names it: its own label, or "window 3" when it has none. */
+    fun title(w: SchedWindow): UiText =
+        if (w.label.isEmpty()) UiText.res(R.string.schedule_window_n, w.n) else UiText.verbatim(w.label)
+
+    /** A list inside a sentence, folded through [R.string.common_list_comma]. */
+    private fun commaList(items: List<UiText>): UiText =
+        items.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) } ?: UiText.verbatim("")
 
     /** The minutes of the week each window covers, Monday 00:00 = 0; a window over Sunday night wraps. */
     private fun weekSpans(w: SchedWindow): List<IntRange> {
@@ -471,7 +481,7 @@ object Schedules {
         live: Map<String, LiveSchedRule>,
         name: (String) -> String = { it },
         before: Map<String, List<SchedWindow>> = emptyMap(),
-    ): List<String> = buildList {
+    ): List<UiText> = buildList {
         expected.forEach { (mac, all) ->
             val who = name(mac)
             val was = before[mac].orEmpty().associateBy { it.n }
@@ -482,38 +492,51 @@ object Schedules {
             windows.forEach { w ->
                 val s = saved[w.n]
                 when {
-                    s == null -> add("$who · ${w.label.ifEmpty { "window ${w.n}" }}: uci has no rule for it.")
-                    s != w -> add("$who · ${w.label.ifEmpty { "window ${w.n}" }}: uci holds ${summary(s)}${if (s.enabled) "" else " (off)"}, not ${summary(w)}${if (w.enabled) "" else " (off)"}.")
+                    s == null -> add(UiText.res(R.string.schedule_verify_no_rule, who, title(w)))
+                    s != w -> add(
+                        UiText.res(
+                            when {
+                                s.enabled && w.enabled -> R.string.schedule_verify_holds
+                                s.enabled -> R.string.schedule_verify_holds_want_off
+                                w.enabled -> R.string.schedule_verify_holds_off
+                                else -> R.string.schedule_verify_holds_both_off
+                            },
+                            // summary() is "Su–Th 21:00–07:00"; its day names are batch 10's to translate.
+                            who, title(w), summary(s), summary(w),
+                        )
+                    )
                 }
             }
             saved.values.filter { s -> s.n in changed && s.n !in wanted }.forEach { s ->
-                add("$who · ${s.label.ifEmpty { "window ${s.n}" }}: uci still holds it.")
+                add(UiText.res(R.string.schedule_verify_still_held, who, title(s)))
             }
             // Every token checked below: a rule of this client's in the live ruleset that is none
             // of them, from a window the batch changed, belongs to a window Apply took away.
             val checked = mutableSetOf<String>()
             windows.forEach { w ->
-                val title = "$who · ${w.label.ifEmpty { "window ${w.n}" }}"
                 rules(mac, w).forEach { r ->
                     val token = token(mac, w.n, r.part)
                     checked += token
                     val l = live[token]
-                    val half = if (r.part == 'b') " (the morning after)" else ""
+                    // The rule as the sentence names it: the window, or its morning half.
+                    val named = if (r.part == 'b') UiText.res(R.string.schedule_verify_title_morning, who, title(w))
+                    else UiText.res(R.string.schedule_verify_title, who, title(w))
                     when {
-                        !w.enabled -> if (l != null) add("$title$half is off, but fw4 still has its rule loaded.")
-                        l == null -> add("$title$half: fw4 loaded no rule for it ($token).")
+                        !w.enabled -> if (l != null) add(UiText.res(R.string.schedule_verify_off_loaded, named))
+                        l == null -> add(UiText.res(R.string.schedule_verify_not_loaded, named, token))
                         l.fromSec == null || l.toSec == null || l.days == null ->
-                            add("$title$half: fw4 loaded it without its hours or days, so it would block at all hours.")
+                            add(UiText.res(R.string.schedule_verify_no_time, named))
                         l.fromSec != seconds(r.start) || l.toSec != seconds(r.stop) ->
-                            add("$title$half: fw4 loaded it for ${hms(l.fromSec)}–${hms(l.toSec)}, not ${r.start}–${r.stop}.")
+                            add(UiText.res(R.string.schedule_verify_hours, named, "${hms(l.fromSec)}–${hms(l.toSec)}", "${r.start}–${r.stop}"))
+                        // fw4's own day names (Mon, Tue), as uci and nft spell them.
                         l.days != r.days.toSet() ->
-                            add("$title$half: fw4 loaded it on ${order(l.days).joinToString(" ")}, not ${r.days.joinToString(" ")}.")
-                        l.saddr != mac -> add("$title$half: fw4 loaded it without the device's MAC.")
+                            add(UiText.res(R.string.schedule_verify_days, named, order(l.days).joinToString(" "), r.days.joinToString(" ")))
+                        l.saddr != mac -> add(UiText.res(R.string.schedule_verify_no_mac, named))
                     }
                 }
             }
             live.values.filter { it.mac == mac && it.token !in checked && windowOf(it.token) in changed }.forEach { l ->
-                add("$who: fw4 still has ${l.token} loaded.")
+                add(UiText.res(R.string.schedule_verify_leftover, who, l.token))
             }
         }
     }
@@ -530,7 +553,7 @@ object Schedules {
         held: Map<String, ClientSchedule?>,
         dropped: List<String>,
         name: (String) -> String = { it },
-    ): List<String> = buildList {
+    ): List<UiText> = buildList {
         held.entries.sortedBy { it.key }.forEach { (mac, schedule) ->
             val who = name(mac)
             val windows = schedule?.windows.orEmpty()
@@ -539,16 +562,15 @@ object Schedules {
             val off = windows - on.toSet()
             add(
                 when {
-                    windows.isEmpty() -> "Applied. $who has no windows now, and fw4 holds none of its rules."
-                    on.isEmpty() -> "Applied. Every window of $who's is off; uci keeps them, and fw4 has none loaded."
-                    else -> "Applied, and read back: fw4 has loaded $loaded rule${if (loaded == 1) "" else "s"} for $who (" +
-                        on.joinToString(", ") { it.label.ifEmpty { "window ${it.n}" } } + ")."
+                    windows.isEmpty() -> UiText.res(R.string.schedule_applied_none, who)
+                    on.isEmpty() -> UiText.res(R.string.schedule_applied_all_off, who)
+                    else -> UiText.plural(R.plurals.schedule_applied_loaded, loaded, loaded, who, commaList(on.map(::title)))
                 }
             )
             if (on.isNotEmpty() && off.isNotEmpty()) {
-                add("Off, kept in uci, not loaded: " + off.joinToString(", ") { it.label.ifEmpty { "window ${it.n}" } } + ".")
+                add(UiText.res(R.string.schedule_applied_off_kept, commaList(off.map(::title))))
             }
-            if (mac in dropped) add("$who is in a window now, so its open connections were dropped.")
+            if (mac in dropped) add(UiText.res(R.string.schedule_applied_dropped, who))
         }
     }
 

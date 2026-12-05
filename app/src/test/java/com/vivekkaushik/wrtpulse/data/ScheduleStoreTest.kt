@@ -13,6 +13,8 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -395,12 +397,12 @@ class ScheduleStoreTest {
         )
         assertEquals(3, s.pendingCount)
         // The review names the edit it leaves out.
-        val leftOut = s.warnings().last()
+        val leftOut = s.warnings().en().last()
         assertTrue(leftOut, leftOut.startsWith("Left out of this batch, and dropped by Apply: what Firewall › Rules staged for wrtpulse_sched_aa5c1e88042b_2b."))
         // Unstaged, the Rules tab's edits are back.
         s.revertSchedule(KIDS)
         assertEquals(listOf("set firewall.wrtpulse_sched_aa5c1e88042b_1a.enabled='0'", "delete firewall.wrtpulse_sched_aa5c1e88042b_2b"), s.ops())
-        assertTrue(s.warnings().none { it.startsWith("Left out") })
+        assertTrue(s.warnings().en().none { it.startsWith("Left out") })
     }
 
     @Test
@@ -448,7 +450,7 @@ class ScheduleStoreTest {
     fun `a window that cannot be written stops the batch before anything runs`() = runTest {
         val (s, router) = setup()
         s.stageSchedule(KIDS, listOf(WEEKNIGHTS.copy(to = "21:00")))
-        assertEquals(listOf("kids-tablet · Bedtime: From and to are the same time."), s.problems())
+        assertEquals(listOf("kids-tablet · Bedtime: From and to are the same time."), s.problems().en())
         assertFalse(s.apply())
         assertTrue(router.execs.isEmpty())
     }
@@ -456,18 +458,18 @@ class ScheduleStoreTest {
     @Test
     fun `the review says an open connection outlives a window starting, and names offloading only when it is on`() {
         val (plain, _) = setup()
-        assertTrue(plain.warnings().isEmpty())
+        assertTrue(plain.warnings().en().isEmpty())
         plain.stageSchedule(KIDS, listOf(WEEKNIGHTS))
-        val note = plain.warnings().single()
+        val note = plain.warnings().en().single()
         assertTrue(note, note.startsWith("A window does not cut a connection already open when it starts"))
         assertFalse(note, note.contains("offloaded"))
         // The hardware switch alone builds no flow table in fw4: nothing is offloaded.
         val (hwOnly, _) = setup(defaults = mapOf("flow_offloading_hw" to "1"))
         hwOnly.stageSchedule(KIDS, listOf(WEEKNIGHTS))
-        assertFalse(hwOnly.warnings().single().contains("offloaded"))
+        assertFalse(hwOnly.warnings().en().single().contains("offloaded"))
         val (offload, _) = setup(defaults = mapOf("flow_offloading" to "1", "flow_offloading_hw" to "1"))
         offload.stageSchedule(KIDS, listOf(WEEKNIGHTS))
-        assertTrue(offload.warnings().single().contains("offloaded flows skip the rules altogether"))
+        assertTrue(offload.warnings().en().single().contains("offloaded flows skip the rules altogether"))
     }
 
     @Test
@@ -476,19 +478,19 @@ class ScheduleStoreTest {
         val earlier = SCHOOL_NIGHTS.copy(to = "06:30")
         s.stageSchedule(KIDS, listOf(earlier))
         s.stageSchedule(KIDS, listOf(earlier.copy(label = "Bedtime")))
-        assertTrue(s.warnings().none { "changed after this schedule was staged" in it })
+        assertTrue(s.warnings().en().none { "changed after this schedule was staged" in it })
         // Window 2 is added on the router, and the firewall is read again: Apply would delete it.
         router.uci = FakeUci("firewall", firewallWith(listOf(SCHOOL_NIGHTS, WEEKEND)))
         s.ingest(Parsers.sections(router.state()))
         assertEquals(
             "kids-tablet's windows on the router changed after this schedule was staged. Apply writes the staged list " +
                 "as it stands, so a window added or changed there since is removed or rewritten.",
-            s.warnings().last(),
+            s.warnings().en().last(),
         )
         // Started again from what the router holds, there is nothing to say.
         s.revertSchedule(KIDS)
         s.stageSchedule(KIDS, listOf(earlier, WEEKEND))
-        assertTrue(s.warnings().none { "changed after this schedule was staged" in it })
+        assertTrue(s.warnings().en().none { "changed after this schedule was staged" in it })
     }
 
     // ---- Apply ----
@@ -509,7 +511,7 @@ class ScheduleStoreTest {
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
         assertEquals(
             listOf("Applied, and read back: fw4 has loaded 4 rules for kids-tablet (School nights, Weekend)."),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
         assertTrue(s.scheduleOutcome!!.ok)
     }
@@ -523,7 +525,7 @@ class ScheduleStoreTest {
         assertTrue(s.apply())
         assertEquals(Commands.SCHED_CONFIRM, router.execs[router.execs.size - 2])
         assertEquals(Commands.dropConnections(KIDS), router.execs.last())
-        assertTrue(s.scheduleOutcome!!.lines.last().contains("open connections were dropped"))
+        assertTrue(s.scheduleOutcome!!.lines.en().last().contains("open connections were dropped"))
     }
 
     @Test
@@ -536,7 +538,7 @@ class ScheduleStoreTest {
         assertEquals("", router.live)
         assertEquals(
             listOf("Applied. Every window of kids-tablet's is off; uci keeps them, and fw4 has none loaded."),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -562,7 +564,7 @@ class ScheduleStoreTest {
                 "kids-tablet · Weekend (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$KIDS-2b).",
                 "The router put the old firewall back, so nothing changed.",
             ),
-            outcome.lines,
+            outcome.lines.en(),
         )
         assertEquals(outcome.lines.first(), s.error)
     }
@@ -577,8 +579,8 @@ class ScheduleStoreTest {
         assertEquals(1, router.execs.size)
         assertTrue(router.execs.single().contains("fw4 check"))
         assertEquals(before, router.uci.show())
-        assertEquals("fw4 check refused it, so nothing was committed", s.error)
-        assertTrue(s.scheduleOutcome!!.lines.first().startsWith("Error: Could not process rule"))
+        assertEquals("fw4 check refused it, so nothing was committed", s.error?.en())
+        assertTrue(s.scheduleOutcome!!.lines.en().first().startsWith("Error: Could not process rule"))
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.schedule(KIDS))
     }
 
@@ -601,7 +603,7 @@ class ScheduleStoreTest {
             val (s, router) = setup()
             s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS))
             val applied = s.apply()
-            assertTrue(s.scheduleOutcome?.lines.toString(), applied)
+            assertTrue(s.scheduleOutcome?.lines?.en().toString(), applied)
             assertFalse(Commands.FIREWALL_ROLLBACK_NOW in router.execs)
             assertEquals(listOf(SCHOOL_NIGHTS), s.savedSchedule(KIDS))
             assertEquals(0, s.pendingCount)
@@ -688,7 +690,7 @@ class ScheduleStoreTest {
                 "The link dropped before the app confirmed the change: Timed out: the read-back",
                 "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
             ),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -703,13 +705,13 @@ class ScheduleStoreTest {
         advanceTimeBy(5_000)
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
         // The read once the watcher was due finds the batch in uci and no rollback: it was kept.
-        assertTrue(s.scheduleOutcome?.lines.toString(), applying.await())
+        assertTrue(s.scheduleOutcome?.lines?.en().toString(), applying.await())
         assertTrue(currentTime >= FirewallStore.ROLLBACK_SECONDS * 1_000L)
         assertFalse(s.rolledBack)
         assertTrue(s.scheduleDrafts.isEmpty())
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
         assertTrue(s.scheduleOutcome!!.ok)
-        assertTrue(s.scheduleOutcome!!.lines.toString(), s.scheduleOutcome!!.lines.last().startsWith("The router kept it"))
+        assertTrue(s.scheduleOutcome!!.lines.en().toString(), s.scheduleOutcome!!.lines.en().last().startsWith("The router kept it"))
     }
 
     @Test
@@ -732,7 +734,7 @@ class ScheduleStoreTest {
                 "The router's watcher woke before the confirm got there: the commit, the reload and the reads took longer than 15 s.",
                 "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
             ),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -753,7 +755,7 @@ class ScheduleStoreTest {
                 "The link dropped before the app confirmed the change: Timed out: the apply",
                 "The router has the old firewall, so nothing changed. The schedule stays staged, to apply again.",
             ),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -774,7 +776,7 @@ class ScheduleStoreTest {
         assertEquals(
             "The router kept it in uci, and nothing put the old firewall back, but the live ruleset was not read back, " +
                 "so it is not confirmed that fw4 loaded it.",
-            s.scheduleOutcome!!.lines.last(),
+            s.scheduleOutcome!!.lines.en().last(),
         )
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
         assertEquals(0, s.pendingCount)
@@ -792,7 +794,7 @@ class ScheduleStoreTest {
                 "The router kept it in uci, and nothing put the old firewall back, so the rules the read-back found wrong " +
                     "above are still loaded.",
             ),
-            t.scheduleOutcome!!.lines,
+            t.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -824,7 +826,7 @@ class ScheduleStoreTest {
         assertFalse(s.apply())
         assertEquals(2, router.applies.size)
         assertEquals(original, router.uci.show())
-        assertEquals("The router put the old firewall back, so nothing changed.", s.scheduleOutcome!!.lines.last())
+        assertEquals("The router put the old firewall back, so nothing changed.", s.scheduleOutcome!!.lines.en().last())
     }
 
     @Test
@@ -838,7 +840,7 @@ class ScheduleStoreTest {
         assertTrue(s.ops().toString(), "set firewall.wrtpulse_sched_aa5c1e88042b_1a.enabled='0'" in s.ops())
         assertEquals(3, s.pendingCount)
         val applied = s.apply()
-        assertTrue(s.scheduleOutcome?.lines.toString(), applied)
+        assertTrue(s.scheduleOutcome?.lines?.en().toString(), applied)
         assertEquals("0", router.uci.options("wrtpulse_sched_aa5c1e88042b_1a")!!["enabled"])
         assertEquals(0, s.pendingCount)
         // What landed is read from the router, not from the draft: that evening blocks nothing
@@ -846,7 +848,7 @@ class ScheduleStoreTest {
         assertFalse(Commands.dropConnections(KIDS) in router.execs)
         assertEquals(
             listOf("Applied, and read back: fw4 has loaded 3 rules for kids-tablet (School nights, Weekend)."),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
     }
 
@@ -868,7 +870,7 @@ class ScheduleStoreTest {
         // The watcher decided, and the read once it was due says how: the schedule is staged again.
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.scheduleDrafts[KIDS])
         assertEquals(2, s.schedulePending(KIDS))
-        val lines = s.scheduleOutcome!!.lines
+        val lines = s.scheduleOutcome!!.lines.en()
         assertTrue(lines.toString(), lines.first().startsWith("The firewall could not be read back after the commit (Timed out: the firewall read)"))
         assertTrue(lines.toString(), lines.last().startsWith("The router's watcher put the old firewall back"))
     }
@@ -882,7 +884,7 @@ class ScheduleStoreTest {
         }
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
         assertFalse(s.apply())
-        val lines = s.scheduleOutcome!!.lines
+        val lines = s.scheduleOutcome!!.lines.en()
         assertFalse(lines.toString(), lines.any { "put the old firewall back, so nothing changed" in it })
         // Apply waits for the watcher, which tries the copy itself. This one never gets it back,
         // so the read once it was due finds the batch still in.
@@ -930,7 +932,7 @@ class ScheduleStoreTest {
                     "so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.",
                 "The router's watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.",
             ),
-            s.scheduleOutcome!!.lines,
+            s.scheduleOutcome!!.lines.en(),
         )
         assertFalse(s.scheduleOutcome!!.unsettled)
         assertEquals(2, s.schedulePending(KIDS))
@@ -1026,3 +1028,6 @@ class ScheduleStoreTest {
 
     private fun LocalDateTimeOf(s: String) = java.time.LocalDateTime.parse(s)
 }
+
+/** The English of a list of lines, to compare word for word (#18). */
+private fun List<UiText>.en(): List<String> = map { it.en() }

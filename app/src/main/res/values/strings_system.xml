@@ -89,4 +89,47 @@
     <string name="services_warn_log">The system log buffer is lost, and the Live logs screen goes quiet.</string>
     <string name="services_warn_firewall">The ruleset is flushed and rebuilt — traffic is unfiltered for the moment that takes.</string>
     <string name="services_warn_disable">It also stays stopped after a reboot until it is enabled again.</string>
+
+    <!-- Clients › Schedule: the window problems and what the read-back after a schedule's Apply says. Turned into resources early, with Firewall (batch 6), because the firewall's Apply shows them; the rest of the Schedule screen is batch 10. %1$s is a client's name; a window is named by its label or schedule_window_n. "uci", "fw4" and the MAC stay as they are. -->
+    <string name="schedule_problem_no_day">Pick at least one day.</string>
+    <string name="schedule_problem_from">From has to be a time like 21:00.</string>
+    <string name="schedule_problem_to">To has to be a time like 07:00.</string>
+    <string name="schedule_problem_same">From and to are the same time.</string>
+    <string name="schedule_problem_days">Days have to be Mon–Sun.</string>
+    <!-- %1$d: the longest name. -->
+    <string name="schedule_problem_label">The name can hold letters, digits, spaces and - _ . , : + &amp; ( ) /, up to %1$d.</string>
+    <!-- A window that has no name of its own. %1$d: its number. -->
+    <string name="schedule_window_n">window %1$d</string>
+    <!-- %1$s: the client; %2$s: the window. %3$s and %4$s: a window as uci holds it and as staged, "Su–Th 21:00–07:00". -->
+    <string name="schedule_verify_no_rule">%1$s · %2$s: uci has no rule for it.</string>
+    <string name="schedule_verify_holds">%1$s · %2$s: uci holds %3$s, not %4$s.</string>
+    <string name="schedule_verify_holds_off">%1$s · %2$s: uci holds %3$s (off), not %4$s.</string>
+    <string name="schedule_verify_holds_want_off">%1$s · %2$s: uci holds %3$s, not %4$s (off).</string>
+    <string name="schedule_verify_holds_both_off">%1$s · %2$s: uci holds %3$s (off), not %4$s (off).</string>
+    <string name="schedule_verify_still_held">%1$s · %2$s: uci still holds it.</string>
+    <!-- One rule of a window: the client and the window, or the window's morning half (a window past midnight is two rules). -->
+    <string name="schedule_verify_title">%1$s · %2$s</string>
+    <string name="schedule_verify_title_morning">%1$s · %2$s (the morning after)</string>
+    <!-- %1$s: schedule_verify_title or _morning. %2$s: the rule's token in the ruleset. -->
+    <string name="schedule_verify_off_loaded">%1$s is off, but fw4 still has its rule loaded.</string>
+    <string name="schedule_verify_not_loaded">%1$s: fw4 loaded no rule for it (%2$s).</string>
+    <string name="schedule_verify_no_time">%1$s: fw4 loaded it without its hours or days, so it would block at all hours.</string>
+    <!-- %2$s and %3$s: hours, 21:00–23:59:59. -->
+    <string name="schedule_verify_hours">%1$s: fw4 loaded it for %2$s, not %3$s.</string>
+    <!-- %2$s and %3$s: days as fw4 spells them, "Mon Tue". -->
+    <string name="schedule_verify_days">%1$s: fw4 loaded it on %2$s, not %3$s.</string>
+    <string name="schedule_verify_no_mac">%1$s: fw4 loaded it without the device\'s MAC.</string>
+    <!-- %1$s: the client; %2$s: the rule's token. -->
+    <string name="schedule_verify_leftover">%1$s: fw4 still has %2$s loaded.</string>
+    <!-- After a clean read-back. %1$s: the client. -->
+    <string name="schedule_applied_none">Applied. %1$s has no windows now, and fw4 holds none of its rules.</string>
+    <string name="schedule_applied_all_off">Applied. Every window of %1$s\'s is off; uci keeps them, and fw4 has none loaded.</string>
+    <!-- %1$d: rules loaded; %2$s: the client; %3$s: its windows that are on. -->
+    <plurals name="schedule_applied_loaded">
+        <item quantity="one">Applied, and read back: fw4 has loaded %1$d rule for %2$s (%3$s).</item>
+        <item quantity="other">Applied, and read back: fw4 has loaded %1$d rules for %2$s (%3$s).</item>
+    </plurals>
+    <!-- %1$s: the windows that are off. -->
+    <string name="schedule_applied_off_kept">Off, kept in uci, not loaded: %1$s.</string>
+    <string name="schedule_applied_dropped">%1$s is in a window now, so its open connections were dropped.</string>
 </resources>

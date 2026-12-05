@@ -16,7 +16,6 @@
 121 ui/screens/Ddns.kt
 68 ui/screens/Diagnostics.kt
 35 ui/screens/FactoryReset.kt
-263 ui/screens/Firewall.kt
 155 ui/screens/Firmware.kt
 9 ui/screens/HostKey.kt
 29 ui/screens/Journal.kt
@@ -34,7 +33,6 @@
 99 ui/screens/System.kt
 66 ui/screens/Terminal.kt
 103 ui/screens/Time.kt
-104 ui/screens/Upnp.kt
 129 ui/screens/Usage.kt
 59 ui/screens/WgAddPeer.kt
 99 ui/screens/WireGuard.kt

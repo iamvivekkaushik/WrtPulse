@@ -208,8 +208,12 @@ class JournalHandle internal constructor(
     fun rolledBack(why: UiText, rollback: UiText) =
         rolledBack(why = journal.text(why), rollback = journal.text(rollback))
 
-    /** [failed] for a store that speaks [UiText] (#18). The exit code is the caller's, never read out of the words. */
-    fun failed(why: UiText, exitCode: Int? = null) = failed(why = journal.text(why), exitCode = exitCode)
+    /**
+     * [failed] for a store that speaks [UiText] (#18). The exit code is the caller's, never read out of the words;
+     * [rollback] is the rollback line of an armed apply (common_rollback_armed).
+     */
+    fun failed(why: UiText, exitCode: Int? = null, rollback: UiText? = null) =
+        failed(why = journal.text(why), exitCode = exitCode, rollback = rollback?.let(journal.text))
 
     /** A Boolean apply's verdict, the way its `afterApply(kept)` gets it. */
     fun outcome(kept: Boolean, why: String?, readBack: String? = null, rollback: String? = null) {

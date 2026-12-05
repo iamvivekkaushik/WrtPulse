@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -13,12 +14,15 @@ import com.vivekkaushik.wrtpulse.ops.Upnp
 import com.vivekkaushik.wrtpulse.ops.UpnpLease
 import com.vivekkaushik.wrtpulse.ops.UpnpState
 import com.vivekkaushik.wrtpulse.ops.UpnpSwitches
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 
 /** How an Apply or a Remove ended, as the re-read after it found the router. */
-data class UpnpOutcome(val tone: Tone, val message: String) {
+data class UpnpOutcome(val tone: Tone, val message: UiText) {
     enum class Tone {
         /** The router now shows what was asked for. */
         OK,
@@ -51,7 +55,7 @@ class UpnpStore(
     var state by mutableStateOf<UpnpState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** The switches as staged; null while they are as the router has them. */
     var staged by mutableStateOf<UpnpSwitches?>(null); private set
@@ -94,7 +98,7 @@ class UpnpStore(
             error = null
         }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -197,16 +201,20 @@ class UpnpStore(
         val pidBefore = s.pid.takeIf { s.running }
         val command = if (onlyCommit) Commands.upnpCommit(want.service) else Commands.upnpApply(ops, want.service)
         val diff = JournalTitles.diff(diffLines())
-        journal = session.journal?.begin(
-            JournalArea.Network, "Network › UPnP & NAT-PMP",
-            if (onlyCommit) "UPnP: commit what uci already holds" else JournalTitles.of("UPnP", diff), diff, listOf(command),
-        )
+        journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Network, j.text(UiText.res(R.string.upnp_journal_screen)),
+                // "UPnP" is the protocol's name; the title around it is the journal's (JournalTitles).
+                if (onlyCommit) j.text(UiText.res(R.string.upnp_journal_commit_only)) else JournalTitles.of("UPnP", diff),
+                diff, listOf(command),
+            )
+        }
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 // The batch may have run before the answer was lost: what uci holds now says.
-                return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, "Couldn't apply: ${e.message}. ${reread(want)}"))
+                return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_outcome_exec_failed, e.uiText(), reread(want))))
             }
             var last: UpnpState? = null
             repeat(settleTries) {
@@ -215,13 +223,16 @@ class UpnpStore(
                 last = now
                 if (settled(now, want, pidBefore)) {
                     staged = null
-                    return applied(true, UpnpOutcome(UpnpOutcome.Tone.OK, "Applied. ${appliedLine(now, want)}"))
+                    return applied(true, UpnpOutcome(UpnpOutcome.Tone.OK, appliedLine(now, want)))
                 }
             }
             val after = last
             // uci holding the change, committed, is what keeps it staged or not; the service is told apart.
             if (after != null && holds(after, want)) staged = null
-            return applied(false, UpnpOutcome(UpnpOutcome.Tone.FAILED, notApplied(after, want, pidBefore, result)))
+            return applied(
+                false, UpnpOutcome(UpnpOutcome.Tone.FAILED, notApplied(after, want, pidBefore, result)),
+                exitCode = result.exitCode.takeUnless { result.ok },
+            )
         } finally {
             applying = false
         }
@@ -231,20 +242,27 @@ class UpnpStore(
      * After an Apply whose answer was lost: one re-read, and what it says of uci. A change uci
      * holds, committed, is unstaged; how miniupnpd took it is only reported.
      */
-    private suspend fun reread(want: UpnpSwitches): String {
-        val now = read() ?: return "The router couldn't be re-read either, so the change stays staged."
-        if (!holds(now, want)) return "Re-read: ${readBack(now)}, so the change didn't land and stays staged."
+    private suspend fun reread(want: UpnpSwitches): UiText {
+        val now = read() ?: return UiText.res(R.string.upnp_reread_failed)
+        if (!holds(now, want)) return UiText.res(R.string.upnp_reread_not_held, readBack(now))
         staged = null
-        val daemon = if (now.running) "miniupnpd runs" + (now.pid?.let { " as pid $it" } ?: "") else "miniupnpd isn't running"
-        return "Re-read: ${readBack(now)}, so uci has the change; $daemon."
+        val pid = now.pid
+        return when {
+            !now.running -> UiText.res(R.string.upnp_reread_held_stopped, readBack(now))
+            pid != null -> UiText.res(R.string.upnp_reread_held_pid, readBack(now), pid)
+            else -> UiText.res(R.string.upnp_reread_held_running, readBack(now))
+        }
     }
 
     /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
     private var journal: JournalHandle? = null
 
-    private fun applied(kept: Boolean, o: UpnpOutcome): Boolean {
+    private fun applied(kept: Boolean, o: UpnpOutcome, exitCode: Int? = null): Boolean {
         outcome = o
-        journal?.let { if (kept) it.kept(readBack = o.message, rollback = "none armed") else it.failed(o.message) }
+        journal?.let {
+            if (kept) it.kept(readBack = o.message, rollback = UiText.res(R.string.common_rollback_none))
+            else it.failed(o.message, exitCode = exitCode)
+        }
         journal = null
         afterApply?.invoke(kept)
         return kept
@@ -263,44 +281,52 @@ class UpnpStore(
             now.bootEnabled == want.service &&
             (!want.service || pidBefore == null || now.pid != pidBefore)
 
-    private fun readBack(now: UpnpState): String =
-        "uci reads " + Upnp.OPTIONS.joinToString(", ") { Upnp.readBack(now.config, it) }
+    /** "uci reads enabled='1', enable_upnp='1', …": each option as uci holds it. */
+    private fun readBack(now: UpnpState): UiText =
+        UiText.res(R.string.upnp_readback, commaList(Upnp.OPTIONS.map { Upnp.readBack(now.config, it) }))
 
-    private fun appliedLine(now: UpnpState, want: UpnpSwitches): String =
-        if (want.service) {
-            "${readBack(now)}; miniupnpd is running" + (now.pid?.let { " (pid $it)" } ?: "") + " and starts at boot."
-        } else {
-            "${readBack(now)}; miniupnpd is stopped and no longer starts at boot."
+    private fun appliedLine(now: UpnpState, want: UpnpSwitches): UiText {
+        val pid = now.pid
+        return when {
+            !want.service -> UiText.res(R.string.upnp_applied_off, readBack(now))
+            pid != null -> UiText.res(R.string.upnp_applied_on_pid, readBack(now), pid)
+            else -> UiText.res(R.string.upnp_applied_on, readBack(now))
         }
+    }
 
-    private fun notApplied(after: UpnpState?, want: UpnpSwitches, pidBefore: Int?, result: ExecResult): String {
+    private fun notApplied(after: UpnpState?, want: UpnpSwitches, pidBefore: Int?, result: ExecResult): UiText {
         val waited = settleTries * settleStepMs / 1000
-        val exit = if (result.ok) "" else " The command exited ${result.exitCode}" + (said(result)?.let { ": $it" } ?: ".")
-        if (after == null) return "The batch ran, but the router couldn't be re-read: $error.$exit"
+        val exit = if (result.ok) null else said(result)?.let { UiText.res(R.string.upnp_exit_said, result.exitCode, UiText.verbatim(it)) }
+            ?: UiText.res(R.string.upnp_exit, result.exitCode)
+        if (after == null) {
+            return withExit(UiText.res(R.string.upnp_notapplied_unread, error ?: UiText.res(R.string.common_no_answer)), exit)
+        }
         val missing = Upnp.changes(after.config, want)
         if (missing.isNotEmpty()) {
-            return "After $waited s, uci still doesn't hold " +
-                missing.joinToString(", ") { (o, v) -> "$o='$v'" } + ": ${readBack(after)}.$exit"
+            val lines = commaList(missing.map { (o, v) -> UiText.verbatim("$o='$v'") })
+            return withExit(UiText.res(R.string.upnp_notapplied_missing, waited, lines, readBack(after)), exit)
         }
         // The batch landed in /tmp/.uci, which `uci show` reads too, but the commit failed (a full
         // overlay, say). The service line runs only after a commit, so miniupnpd wasn't touched.
         if (after.uncommitted.isNotEmpty()) {
-            return "uci holds the lines but didn't commit them: uci changes upnpd still lists " +
-                after.uncommitted.take(4).joinToString(", ") + ". Nothing is on flash, so a reboot loses " +
-                "them, and miniupnpd wasn't touched.$exit"
+            val lines = commaList(after.uncommitted.take(4).map { UiText.verbatim(it) })
+            return withExit(UiText.res(R.string.upnp_notapplied_uncommitted, lines), exit)
         }
+        val back = readBack(after)
         val service = when {
-            want.service && !after.running ->
-                "miniupnpd isn't running. It may have exited at start: logread -e miniupnpd says why"
+            want.service && !after.running -> UiText.res(R.string.upnp_notapplied_not_running, back, waited)
             want.service && pidBefore != null && after.pid == pidBefore ->
-                "miniupnpd still runs as pid $pidBefore, so it didn't restart and hasn't loaded the change"
-            want.service && !after.bootEnabled -> "miniupnpd runs, but rc.d doesn't start it at boot"
-            !want.service && after.running -> "miniupnpd is still running"
-            !want.service && after.bootEnabled -> "miniupnpd is stopped, but rc.d still starts it at boot"
-            else -> "procd doesn't agree yet"
+                UiText.res(R.string.upnp_notapplied_same_pid, back, waited, pidBefore)
+            want.service && !after.bootEnabled -> UiText.res(R.string.upnp_notapplied_no_boot, back, waited)
+            !want.service && after.running -> UiText.res(R.string.upnp_notapplied_still_running, back, waited)
+            !want.service && after.bootEnabled -> UiText.res(R.string.upnp_notapplied_still_boot, back, waited)
+            else -> UiText.res(R.string.upnp_notapplied_procd, back, waited)
         }
-        return "${readBack(after)}, but after $waited s $service.$exit"
+        return withExit(service, exit)
     }
+
+    private fun withExit(head: UiText, exit: UiText?): UiText =
+        if (exit == null) head else UiText.res(R.string.common_sentences_2, head, exit)
 
     // ---- removing a mapping ----
 
@@ -312,13 +338,13 @@ class UpnpStore(
     suspend fun remove(lease: UpnpLease): UpnpOutcome {
         // A second tap while one runs is turned away quietly, as apply() does: the outcome on the
         // page stays the running one's.
-        if (applying) return UpnpOutcome(UpnpOutcome.Tone.FAILED, "Another change is still running.")
+        if (applying) return UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_remove_busy))
         val s = state
-            ?: return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, "The router hasn't been read yet."))
+            ?: return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_remove_unread)))
         val refusal = when {
-            !s.running -> "miniupnpd isn't running, so no port is open to remove."
-            s.config.leaseFile == null -> "upnpd has no lease file, so there is no mapping to remove."
-            !Upnp.removable(lease) -> "This mapping's fields aren't ones the app will put in a command."
+            !s.running -> UiText.res(R.string.upnp_remove_not_running)
+            s.config.leaseFile == null -> UiText.res(R.string.upnp_remove_no_file)
+            !Upnp.removable(lease) -> UiText.res(R.string.upnp_remove_unsafe)
             else -> null
         }
         if (refusal != null) return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, refusal))
@@ -327,8 +353,8 @@ class UpnpStore(
         outcome = null
         val pidBefore = s.pid
         removeJournal = session.journal?.begin(
-            JournalArea.Network, "Network › UPnP & NAT-PMP",
-            "Remove mapping ${lease.proto} ${lease.extPort} → ${lease.intAddr}:${lease.intPort}",
+            JournalArea.Network, UiText.res(R.string.upnp_journal_screen),
+            UiText.res(R.string.upnp_journal_remove, label(lease)),
             commands = listOf(Commands.upnpRemove(lease)),
         )
         try {
@@ -336,30 +362,22 @@ class UpnpStore(
                 session.exec(Commands.upnpRemove(lease), timeoutMs = REMOVE_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, "Couldn't remove ${label(lease)}: ${e.message}"))
+                return finish(UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_remove_exec_failed, label(lease), e.uiText())))
             }
             val out = result.stdout
             return finish(
                 when {
                     Commands.UPNP_NOT_RUNNING in out -> {
                         read()
-                        UpnpOutcome(UpnpOutcome.Tone.NOTE, "miniupnpd had stopped, so no port was open and nothing was changed.")
+                        UpnpOutcome(UpnpOutcome.Tone.NOTE, UiText.res(R.string.upnp_remove_had_stopped))
                     }
                     Commands.UPNP_GONE in out -> {
                         read()
-                        UpnpOutcome(
-                            UpnpOutcome.Tone.NOTE,
-                            "${label(lease)} was already gone from the lease file: it expired, or the device closed it. " +
-                                "Nothing was restarted.",
-                        )
+                        UpnpOutcome(UpnpOutcome.Tone.NOTE, UiText.res(R.string.upnp_remove_gone, label(lease)))
                     }
                     Commands.UPNP_STILL_RUNNING in out -> {
                         read()
-                        UpnpOutcome(
-                            UpnpOutcome.Tone.FAILED,
-                            "miniupnpd was still running 5 s after the stop, so ${label(lease)} was left in the " +
-                                "lease file, and miniupnpd was started again.",
-                        )
+                        UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_remove_still_running, label(lease)))
                     }
                     Commands.UPNP_REMOVED in out -> settleRemove(lease, pidBefore)
                     // It ran to the end, but the edit printed nothing: sed failed.
@@ -367,8 +385,8 @@ class UpnpStore(
                         read()
                         UpnpOutcome(
                             UpnpOutcome.Tone.FAILED,
-                            "The lease file couldn't be edited" + (said(result)?.let { ": $it" } ?: ".") +
-                                " miniupnpd was started again either way.",
+                            said(result)?.let { UiText.res(R.string.upnp_remove_edit_failed_said, UiText.verbatim(it)) }
+                                ?: UiText.res(R.string.upnp_remove_edit_failed),
                         )
                     }
                     else -> settleUnknown(lease, pidBefore, result)
@@ -386,10 +404,15 @@ class UpnpStore(
     private fun finish(o: UpnpOutcome): UpnpOutcome = o.also {
         outcome = it
         removeJournal?.let { j ->
-            if (o.tone == UpnpOutcome.Tone.FAILED) j.failed(o.message) else j.kept(readBack = o.message, rollback = "none armed")
+            if (o.tone == UpnpOutcome.Tone.FAILED) j.failed(o.message, exitCode = removeExit)
+            else j.kept(readBack = o.message, rollback = UiText.res(R.string.common_rollback_none))
         }
         removeJournal = null
+        removeExit = null
     }
+
+    /** The exit code of a Remove that ended without its marker, for the journal: it is no longer read out of the words. */
+    private var removeExit: Int? = null
 
     private suspend fun settleRemove(lease: UpnpLease, pidBefore: Int?): UpnpOutcome {
         repeat(settleTries) {
@@ -397,27 +420,19 @@ class UpnpStore(
             val now = read() ?: return@repeat
             if (now.running && (pidBefore == null || now.pid != pidBefore)) {
                 val back = now.leases.firstOrNull { it.proto == lease.proto && it.extPort == lease.extPort }
-                return if (back == null) {
-                    UpnpOutcome(
-                        UpnpOutcome.Tone.OK,
-                        "Removed ${label(lease)}. miniupnpd restarted" + (now.pid?.let { " (pid $it)" } ?: "") +
-                            " and its lease file no longer lists it.",
-                    )
-                } else {
-                    UpnpOutcome(
+                val pid = now.pid
+                return when {
+                    back != null -> UpnpOutcome(
                         UpnpOutcome.Tone.NOTE,
-                        "Removed ${label(lease)}, and miniupnpd restarted, but ${back.intAddr} has asked for " +
-                            "${back.proto} ${back.extPort} again.",
+                        UiText.res(R.string.upnp_removed_asked_again, label(lease), back.intAddr, "${back.proto} ${back.extPort}"),
                     )
+                    pid != null -> UpnpOutcome(UpnpOutcome.Tone.OK, UiText.res(R.string.upnp_removed_pid, label(lease), pid))
+                    else -> UpnpOutcome(UpnpOutcome.Tone.OK, UiText.res(R.string.upnp_removed, label(lease)))
                 }
             }
         }
         val waited = settleTries * settleStepMs / 1000
-        return UpnpOutcome(
-            UpnpOutcome.Tone.FAILED,
-            "${label(lease)} is out of the lease file, but after $waited s miniupnpd isn't running again: " +
-                "logread -e miniupnpd says why.",
-        )
+        return UpnpOutcome(UpnpOutcome.Tone.FAILED, UiText.res(R.string.upnp_removed_not_back, label(lease), waited))
     }
 
     /**
@@ -428,39 +443,54 @@ class UpnpStore(
      * device asking again.
      */
     private suspend fun settleUnknown(lease: UpnpLease, pidBefore: Int?, result: ExecResult): UpnpOutcome {
-        val lost = "Remove didn't report back (exit ${result.exitCode}): the link may have dropped mid-command."
+        removeExit = result.exitCode
+        val lost = UiText.res(R.string.upnp_lost, result.exitCode)
+        fun withLost(rest: UiText) = UiText.res(R.string.common_sentences_2, lost, rest)
         var last: UpnpState? = null
         repeat(settleTries) {
             delay(settleStepMs)
             val now = read() ?: return@repeat
             last = now
             if (now.running && (pidBefore == null || now.pid != pidBefore)) {
-                val pid = now.pid?.let { " (pid $it)" } ?: ""
+                val pid = now.pid
                 return if (now.leases.none { it.key == lease.key }) {
                     UpnpOutcome(
                         UpnpOutcome.Tone.OK,
-                        "Removed ${label(lease)}. $lost The re-read shows miniupnpd running again$pid and its " +
-                            "lease file no longer lists it.",
+                        if (pid != null) UiText.res(R.string.upnp_lost_removed_pid, label(lease), lost, pid)
+                        else UiText.res(R.string.upnp_lost_removed, label(lease), lost),
                     )
                 } else {
                     UpnpOutcome(
                         UpnpOutcome.Tone.FAILED,
-                        "$lost miniupnpd runs again$pid, but its lease file still lists ${label(lease)}.",
+                        withLost(
+                            if (pid != null) UiText.res(R.string.upnp_lost_still_listed_pid, pid, label(lease))
+                            else UiText.res(R.string.upnp_lost_still_listed, label(lease))
+                        ),
                     )
                 }
             }
         }
-        val after = last ?: return UpnpOutcome(UpnpOutcome.Tone.FAILED, "$lost The router couldn't be re-read: $error.")
+        val after = last ?: return UpnpOutcome(
+            UpnpOutcome.Tone.FAILED,
+            withLost(UiText.res(R.string.upnp_lost_unread, error ?: UiText.res(R.string.common_no_answer))),
+        )
         val waited = settleTries * settleStepMs / 1000
-        val daemon = when {
-            after.running -> "miniupnpd still runs as pid ${after.pid}, so it didn't restart"
-            else -> "miniupnpd isn't running (logread -e miniupnpd says why)"
+        val listed = after.leases.any { it.key == lease.key }
+        val rest = when {
+            after.running && listed -> UiText.res(R.string.upnp_lost_same_pid_listed, waited, "${after.pid}", label(lease))
+            after.running -> UiText.res(R.string.upnp_lost_same_pid_gone, waited, "${after.pid}", label(lease))
+            listed -> UiText.res(R.string.upnp_lost_stopped_listed, waited, label(lease))
+            else -> UiText.res(R.string.upnp_lost_stopped_gone, waited, label(lease))
         }
-        val file = if (after.leases.any { it.key == lease.key }) "still lists" else "no longer lists"
-        return UpnpOutcome(UpnpOutcome.Tone.FAILED, "$lost After $waited s, $daemon, and the lease file $file ${label(lease)}.")
+        return UpnpOutcome(UpnpOutcome.Tone.FAILED, withLost(rest))
     }
 
+    /** A mapping as the outcome names it: `TCP 8080 → 192.168.1.5:80`, the same in every language. */
     private fun label(lease: UpnpLease) = "${lease.proto} ${lease.extPort} → ${lease.intAddr}:${lease.intPort}"
+
+    /** A list inside a sentence, folded through [R.string.common_list_comma]. */
+    private fun commaList(items: List<UiText>): UiText =
+        items.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) } ?: UiText.verbatim("")
 
     // ---- miniupnpd itself ----
 
@@ -483,30 +513,41 @@ class UpnpStore(
      * not just a clean exit. It turns nothing on; the re-read says whether an older config did.
      */
     /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(): String =
-        session.journal.action(JournalArea.System, "Network › UPnP & NAT-PMP", "Install ${packageName()}", listOf(Commands.upnpInstall(packageName()))) { installRun() }
+    suspend fun install(): Outcome =
+        session.journal.action(
+            JournalArea.System, UiText.res(R.string.upnp_journal_screen),
+            UiText.res(R.string.upnp_journal_install, packageName()), listOf(Commands.upnpInstall(packageName())),
+        ) { installRun() }
 
-    private suspend fun installRun(): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(): Outcome {
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.upnp_install_busy)))
         applying = true
         try {
             val pkg = packageName()
             val result = try {
                 session.exec(Commands.upnpInstall(pkg), timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            val after = read() ?: return Outcome.failed(
+                failed(UiText.res(R.string.upnp_install_reread_failed, error ?: UiText.res(R.string.common_no_answer))),
+            )
             if (!after.installed) {
-                return "Failed: " + (said(result) ?: "miniupnpd still isn't on the router (exit ${result.exitCode}).")
+                return Outcome.failed(
+                    failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.upnp_install_missing, result.exitCode)),
+                    exitCode = result.exitCode.takeUnless { result.ok },
+                )
             }
-            return "Installed — miniupnpd is at ${after.binPath}. " +
-                if (after.running) "It is running, with the settings an older /etc/config/upnpd had."
-                else "It stays off until a switch here is applied."
+            val at = after.binPath.orEmpty()
+            return Outcome.done(
+                if (after.running) UiText.res(R.string.upnp_installed_running, at) else UiText.res(R.string.upnp_installed_off, at)
+            )
         } finally {
             applying = false
         }
     }
+
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
 
     /** What a command said about itself, on one line: apk's "ERROR: …" and the like. */
     private fun said(result: ExecResult): String? =

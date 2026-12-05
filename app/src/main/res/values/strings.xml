@@ -73,4 +73,8 @@
     <string name="common_rollback_disarmed">armed %1$d s · disarmed</string>
     <string name="common_rollback_armed">armed %1$d s</string>
     <string name="common_rollback_put_back">armed %1$d s · the router put the old config back</string>
+    <!-- A switch or feature that is off (a hub row, a status tile). -->
+    <string name="common_off">off</string>
+    <!-- Where a reason would go and the router gave none. -->
+    <string name="common_no_answer">no answer</string>
 </resources>

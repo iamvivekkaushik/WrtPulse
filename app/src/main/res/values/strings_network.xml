@@ -1843,4 +1843,465 @@
     <!-- %1$s: the uplink. -->
     <string name="wan_journal_stop">Stop %1$s</string>
     <string name="wan_journal_restart">Restart %1$s</string>
+
+    <!-- Firewall & security › UPnP & NAT-PMP (design 14). "miniupnpd", "procd", "rc.d", "uci", "upnpd", "logread", option names (enable_upnp, upnp_lease_file, external_ip) and the protocols (UPnP IGD, NAT-PMP, PCP) stay as they are. -->
+    <string name="upnp_title">UPnP &amp; NAT-PMP</string>
+    <string name="upnp_not_connected">Connect to a router to see its UPnP.</string>
+    <string name="upnp_reading">reading miniupnpd over ssh…</string>
+    <!-- %1$s: why the read failed. -->
+    <string name="upnp_reread_error">Couldn\'t re-read the router: %1$s</string>
+    <!-- %1$d: how many lines `uci changes upnpd` lists. -->
+    <string name="upnp_uncommitted">uci holds upnpd changes it hasn\'t committed (uci changes upnpd lists %1$d). The page reads them as set, but they aren\'t on flash, and a reboot loses them.</string>
+    <string name="upnp_uncommitted_commit">uci holds upnpd changes it hasn\'t committed (uci changes upnpd lists %1$d). The page reads them as set, but they aren\'t on flash, and a reboot loses them. Review &amp; Apply commits them.</string>
+    <string name="upnp_note_lan">While this is on, any device on the LAN can open a port from the internet to itself. Nobody is asked.</string>
+    <string name="upnp_note_lan_others">While this is on, any device on the LAN can open a port from the internet to itself, or to any other device on the LAN. Nobody is asked.</string>
+    <string name="upnp_other_section">uci has a upnpd section, but none named config, the only one miniupnpd\'s init script reads. So it starts miniupnpd on its defaults: UPnP IGD and NAT-PMP on, secure mode on, and no lease file to list ports from. The switches here, like LuCI\'s, set upnpd.config, so there are none to show until it exists.</string>
+    <string name="upnp_no_config">miniupnpd is installed, but uci has no upnpd.config section for the switches to set. Reinstalling the package puts its default config back.</string>
+    <!-- %1$d: seconds between re-reads. -->
+    <string name="upnp_footer">Re-read every %1$d s while open. Names are the Clients tab\'s, from DHCP leases and the names you gave; expiry is on the router\'s clock.</string>
+    <!-- The action bar beside the count: lines a failed commit left in uci, or changes staged here. -->
+    <plurals name="upnp_pending_uncommitted">
+        <item quantity="one">Uncommitted line</item>
+        <item quantity="other">Uncommitted lines</item>
+    </plurals>
+    <plurals name="upnp_pending_unsaved">
+        <item quantity="one">Unsaved change</item>
+        <item quantity="other">Unsaved changes</item>
+    </plurals>
+    <!-- %1$s: the package (miniupnpd-nftables). -->
+    <string name="upnp_install_title">Install %1$s?</string>
+    <string name="upnp_install_blurb">Adds miniupnpd, which answers UPnP IGD, NAT-PMP and PCP. The package\'s own config has the service off (enabled \'0\'), so no port opens until a switch here is applied. An older /etc/config/upnpd left on the router would apply instead; the page re-reads after.</string>
+    <!-- The status line, in capitals as a section label. -->
+    <string name="upnp_status_not_installed">MINIUPNPD NOT INSTALLED</string>
+    <string name="upnp_status_running">MINIUPNPD RUNNING</string>
+    <string name="upnp_status_not_running">MINIUPNPD NOT RUNNING</string>
+    <string name="upnp_status_stopped">MINIUPNPD STOPPED</string>
+    <!-- %1$s: a uci option as read: enabled='1', or upnp_readback_unset. -->
+    <string name="upnp_read_back">read back: %1$s</string>
+    <!-- %1$s: a uci option uci does not have (enabled). -->
+    <string name="upnp_readback_unset">%1$s unset</string>
+    <string name="upnp_switch_igd_sub">What consoles and games ask with · enable_upnp</string>
+    <string name="upnp_switch_natpmp">NAT-PMP and PCP</string>
+    <string name="upnp_switch_natpmp_sub">Apple devices and newer apps · enable_natpmp</string>
+    <string name="upnp_switch_secure">Secure mode</string>
+    <string name="upnp_switch_secure_sub">Ports only to the device that asks · secure_mode</string>
+    <!-- The WAN note: the address miniupnpd would hand out isn't public. One sentence per reason. -->
+    <string name="upnp_wan_private">The WAN address is private (RFC 1918): ports mapped here can\'t be reached from the internet, and miniupnpd refuses to map any.</string>
+    <string name="upnp_wan_cgnat">The WAN address is CGNAT (100.64.0.0/10): ports mapped here can\'t be reached from the internet, and miniupnpd refuses to map any.</string>
+    <string name="upnp_wan_reserved">The WAN address is in a reserved range, not public: ports mapped here can\'t be reached from the internet, and miniupnpd refuses to map any.</string>
+    <string name="upnp_external_private">external_ip is private (RFC 1918): miniupnpd refuses it and doesn\'t start, so no device can map a port.</string>
+    <string name="upnp_external_cgnat">external_ip is CGNAT (100.64.0.0/10): miniupnpd refuses it and doesn\'t start, so no device can map a port.</string>
+    <string name="upnp_external_reserved">external_ip is in a reserved range, not public: miniupnpd refuses it and doesn\'t start, so no device can map a port.</string>
+    <string name="upnp_not_running_note">uci has miniupnpd on, but procd has no miniupnpd running. logread -e miniupnpd says why.</string>
+    <!-- %1$s: how many ports are open, "1000+" when the lease file runs past the read. -->
+    <string name="upnp_open_now">OPEN NOW · %1$s</string>
+    <string name="upnp_no_lease_file">no lease file</string>
+    <!-- %1$d: the lease file's lines; %2$d: how many were read. -->
+    <plurals name="upnp_leases_cut">
+        <item quantity="one">The lease file has %1$d line, and only the first %2$d were read: mappings after them aren\'t listed or counted here.</item>
+        <item quantity="other">The lease file has %1$d lines, and only the first %2$d were read: mappings after them aren\'t listed or counted here.</item>
+    </plurals>
+    <string name="upnp_lease_file_empty">upnp_lease_file is empty, so miniupnpd keeps no list of the ports it opens and the app has nothing to read.</string>
+    <string name="upnp_stopped_none">miniupnpd isn\'t running, so no port is open.</string>
+    <!-- %1$s: how many mappings the lease file lists, "1000+" when it runs past the read. -->
+    <plurals name="upnp_stopped_leases">
+        <item quantity="one">miniupnpd isn\'t running, so no port is open. The lease file still lists %1$s mapping, and miniupnpd opens it again when it starts, unless it has expired by then.</item>
+        <item quantity="other">miniupnpd isn\'t running, so no port is open. The lease file still lists %1$s mappings, and miniupnpd opens them again when it starts, unless they have expired by then.</item>
+    </plurals>
+    <string name="upnp_no_mappings">No device has opened a port.</string>
+    <!-- Comments over the Remove command, shown after a "#". -->
+    <string name="upnp_remove_comment_runs">Remove on the first row runs at once.</string>
+    <string name="upnp_remove_comment_restarts">It restarts miniupnpd, so every open port drops for a moment.</string>
+    <string name="upnp_remove_comment_again">The device can ask for the port again.</string>
+    <string name="upnp_unknown_device">unknown device</string>
+    <string name="upnp_remove">Remove</string>
+    <string name="upnp_removing">Removing…</string>
+    <!-- A mapping's expiry, on the router's clock. %1$d: the router's epoch seconds. -->
+    <string name="upnp_expiry_none">no expiry</string>
+    <string name="upnp_expiry_at">expires at %1$d (router clock)</string>
+    <string name="upnp_expiry_expired">expired, miniupnpd drops it next</string>
+    <plurals name="upnp_left_s">
+        <item quantity="one">%1$d s left</item>
+        <item quantity="other">%1$d s left</item>
+    </plurals>
+    <plurals name="upnp_left_min">
+        <item quantity="one">%1$d min left</item>
+        <item quantity="other">%1$d min left</item>
+    </plurals>
+    <!-- %1$d: hours, %2$d: minutes. upnp_left_d: %1$d days, %2$d hours. -->
+    <string name="upnp_left_h">%1$d h %2$d min left</string>
+    <string name="upnp_left_d">%1$d d %2$d h left</string>
+    <string name="upnp_offer_title">miniupnpd isn\'t installed</string>
+    <string name="upnp_offer_body">Without it the router answers no UPnP or NAT-PMP, and no device can open a port. Install %1$s to switch them on here.</string>
+    <string name="upnp_offer_set_up">Set up</string>
+    <!-- The review sheet. %1$d: lines `uci changes upnpd` lists. -->
+    <plurals name="upnp_review_commit_lines">
+        <item quantity="one">uci commit · %1$d line</item>
+        <item quantity="other">uci commit · %1$d lines</item>
+    </plurals>
+    <string name="upnp_review_lead_commit_on">uci holds these lines but hasn\'t committed them, so they aren\'t on flash. Apply commits them, and miniupnpd is set to start at boot and restarted, which is what loads the change.</string>
+    <string name="upnp_review_lead_commit_off">uci holds these lines but hasn\'t committed them, so they aren\'t on flash. Apply commits them, and miniupnpd is stopped and no longer started at boot.</string>
+    <string name="upnp_review_lead_batch_on">These run on the router when you apply. Then uci commits upnpd, and miniupnpd is set to start at boot and restarted, which is what loads the change.</string>
+    <string name="upnp_review_lead_batch_off">These run on the router when you apply. Then uci commits upnpd, and miniupnpd is stopped and no longer started at boot.</string>
+    <!-- A comment line in the review's code box. -->
+    <string name="upnp_review_uncommitted"># uci changes upnpd: not on flash yet, and the commit takes them</string>
+    <string name="upnp_review_dry_commit">No dry run: miniupnpd has none. The lines are what uci changes upnpd lists now. After Apply the app re-reads uci and procd until miniupnpd shows the change, for up to 10 s.</string>
+    <string name="upnp_review_dry_batch">No dry run: miniupnpd has none. These lines are the preview, what uci changes upnpd would list once staged. After Apply the app re-reads uci and procd until miniupnpd shows the change, for up to 10 s.</string>
+    <string name="upnp_review_restart">The restart drops every open port for a moment; miniupnpd opens again the ones its lease file lists.</string>
+    <string name="upnp_review_fw4">On a first start, as after an install, the init script runs fw4 reload if fw4 hasn\'t loaded miniupnpd\'s chains yet.</string>
+    <!-- %1$s: how many mappings, "1000+" when the file runs past the read. -->
+    <plurals name="upnp_review_leases">
+        <item quantity="one">The lease file still lists %1$s mapping from before. miniupnpd opens it again when it starts, unless it has expired.</item>
+        <item quantity="other">The lease file still lists %1$s mappings from before. miniupnpd opens them again when it starts, unless they have expired.</item>
+    </plurals>
+    <!-- The Firewall hub's row. %1$s: the protocols that are on ("IGD + NAT-PMP"); %2$s: ports open, "1000+" past the read. -->
+    <string name="upnp_hub_not_installed">miniupnpd not installed</string>
+    <string name="upnp_hub_not_running">%1$s on · not running</string>
+    <string name="upnp_hub_running">%1$s on · running</string>
+    <string name="upnp_hub_open">%1$s on · %2$s open</string>
+
+    <!-- Firewall & security › UPnP & NAT-PMP: the store's outcomes. A mapping shows as "TCP 8080 → 192.168.1.5:80"; %1$s of upnp_readback is each option as uci holds it (enabled='1'), joined with common_list_comma. -->
+    <string name="upnp_journal_screen">Network › UPnP &amp; NAT-PMP</string>
+    <string name="upnp_journal_commit_only">UPnP: commit what uci already holds</string>
+    <string name="upnp_journal_remove">Remove mapping %1$s</string>
+    <string name="upnp_journal_install">Install %1$s</string>
+    <string name="upnp_readback">uci reads %1$s</string>
+    <!-- %1$s: why; %2$s: what the re-read after it found (upnp_reread_*). -->
+    <string name="upnp_outcome_exec_failed">Couldn\'t apply: %1$s. %2$s</string>
+    <string name="upnp_reread_failed">The router couldn\'t be re-read either, so the change stays staged.</string>
+    <string name="upnp_reread_not_held">Re-read: %1$s, so the change didn\'t land and stays staged.</string>
+    <string name="upnp_reread_held_stopped">Re-read: %1$s, so uci has the change; miniupnpd isn\'t running.</string>
+    <string name="upnp_reread_held_running">Re-read: %1$s, so uci has the change; miniupnpd runs.</string>
+    <string name="upnp_reread_held_pid">Re-read: %1$s, so uci has the change; miniupnpd runs as pid %2$d.</string>
+    <string name="upnp_applied_off">Applied. %1$s; miniupnpd is stopped and no longer starts at boot.</string>
+    <string name="upnp_applied_on">Applied. %1$s; miniupnpd is running and starts at boot.</string>
+    <string name="upnp_applied_on_pid">Applied. %1$s; miniupnpd is running (pid %2$d) and starts at boot.</string>
+    <!-- After a sentence of why it was not applied. %1$d: the exit code; %2$s: what the command printed (left in English). -->
+    <string name="upnp_exit">The command exited %1$d.</string>
+    <string name="upnp_exit_said">The command exited %1$d: %2$s</string>
+    <string name="upnp_notapplied_unread">The batch ran, but the router couldn\'t be re-read: %1$s.</string>
+    <!-- %1$d: seconds waited; %2$s: the options missing (enable_upnp='1'); %3$s: upnp_readback. -->
+    <string name="upnp_notapplied_missing">After %1$d s, uci still doesn\'t hold %2$s: %3$s.</string>
+    <!-- %1$s: the lines `uci changes upnpd` lists. -->
+    <string name="upnp_notapplied_uncommitted">uci holds the lines but didn\'t commit them: uci changes upnpd still lists %1$s. Nothing is on flash, so a reboot loses them, and miniupnpd wasn\'t touched.</string>
+    <!-- %1$s: upnp_readback; %2$d: seconds waited. -->
+    <string name="upnp_notapplied_not_running">%1$s, but after %2$d s miniupnpd isn\'t running. It may have exited at start: logread -e miniupnpd says why.</string>
+    <string name="upnp_notapplied_same_pid">%1$s, but after %2$d s miniupnpd still runs as pid %3$d, so it didn\'t restart and hasn\'t loaded the change.</string>
+    <string name="upnp_notapplied_no_boot">%1$s, but after %2$d s miniupnpd runs, but rc.d doesn\'t start it at boot.</string>
+    <string name="upnp_notapplied_still_running">%1$s, but after %2$d s miniupnpd is still running.</string>
+    <string name="upnp_notapplied_still_boot">%1$s, but after %2$d s miniupnpd is stopped, but rc.d still starts it at boot.</string>
+    <string name="upnp_notapplied_procd">%1$s, but after %2$d s procd doesn\'t agree yet.</string>
+    <!-- Remove. %1$s: the mapping. -->
+    <string name="upnp_remove_busy">Another change is still running.</string>
+    <string name="upnp_remove_unread">The router hasn\'t been read yet.</string>
+    <string name="upnp_remove_not_running">miniupnpd isn\'t running, so no port is open to remove.</string>
+    <string name="upnp_remove_no_file">upnpd has no lease file, so there is no mapping to remove.</string>
+    <string name="upnp_remove_unsafe">This mapping\'s fields aren\'t ones the app will put in a command.</string>
+    <string name="upnp_remove_exec_failed">Couldn\'t remove %1$s: %2$s</string>
+    <string name="upnp_remove_had_stopped">miniupnpd had stopped, so no port was open and nothing was changed.</string>
+    <string name="upnp_remove_gone">%1$s was already gone from the lease file: it expired, or the device closed it. Nothing was restarted.</string>
+    <string name="upnp_remove_still_running">miniupnpd was still running 5 s after the stop, so %1$s was left in the lease file, and miniupnpd was started again.</string>
+    <!-- %1$s: what sed printed (left in English). -->
+    <string name="upnp_remove_edit_failed_said">The lease file couldn\'t be edited: %1$s miniupnpd was started again either way.</string>
+    <string name="upnp_remove_edit_failed">The lease file couldn\'t be edited. miniupnpd was started again either way.</string>
+    <!-- %2$s: the device's address; %3$s: the protocol and port it asked for (TCP 8080). -->
+    <string name="upnp_removed_asked_again">Removed %1$s, and miniupnpd restarted, but %2$s has asked for %3$s again.</string>
+    <string name="upnp_removed">Removed %1$s. miniupnpd restarted and its lease file no longer lists it.</string>
+    <string name="upnp_removed_pid">Removed %1$s. miniupnpd restarted (pid %2$d) and its lease file no longer lists it.</string>
+    <!-- %2$d: seconds waited. -->
+    <string name="upnp_removed_not_back">%1$s is out of the lease file, but after %2$d s miniupnpd isn\'t running again: logread -e miniupnpd says why.</string>
+    <!-- Remove printed no marker. %1$d: its exit status. -->
+    <string name="upnp_lost">Remove didn\'t report back (exit %1$d): the link may have dropped mid-command.</string>
+    <!-- %1$s: the mapping; %2$s: upnp_lost; %3$d: the new pid. -->
+    <string name="upnp_lost_removed">Removed %1$s. %2$s The re-read shows miniupnpd running again and its lease file no longer lists it.</string>
+    <string name="upnp_lost_removed_pid">Removed %1$s. %2$s The re-read shows miniupnpd running again (pid %3$d) and its lease file no longer lists it.</string>
+    <!-- After upnp_lost. %1$d: the pid; %2$s: the mapping. -->
+    <string name="upnp_lost_still_listed_pid">miniupnpd runs again (pid %1$d), but its lease file still lists %2$s.</string>
+    <string name="upnp_lost_still_listed">miniupnpd runs again, but its lease file still lists %1$s.</string>
+    <string name="upnp_lost_unread">The router couldn\'t be re-read: %1$s.</string>
+    <!-- After upnp_lost. %1$d: seconds waited; %2$s: the pid; %3$s (or %2$s): the mapping. -->
+    <string name="upnp_lost_same_pid_listed">After %1$d s, miniupnpd still runs as pid %2$s, so it didn\'t restart, and the lease file still lists %3$s.</string>
+    <string name="upnp_lost_same_pid_gone">After %1$d s, miniupnpd still runs as pid %2$s, so it didn\'t restart, and the lease file no longer lists %3$s.</string>
+    <string name="upnp_lost_stopped_listed">After %1$d s, miniupnpd isn\'t running (logread -e miniupnpd says why), and the lease file still lists %2$s.</string>
+    <string name="upnp_lost_stopped_gone">After %1$d s, miniupnpd isn\'t running (logread -e miniupnpd says why), and the lease file no longer lists %2$s.</string>
+    <!-- Install. Wrapped in common_failed when it failed. -->
+    <string name="upnp_install_busy">another change is still running.</string>
+    <string name="upnp_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <string name="upnp_install_missing">miniupnpd still isn\'t on the router (exit %1$d).</string>
+    <!-- %1$s: where miniupnpd is (/usr/sbin/miniupnpd). -->
+    <string name="upnp_installed_running">Installed — miniupnpd is at %1$s. It is running, with the settings an older /etc/config/upnpd had.</string>
+    <string name="upnp_installed_off">Installed — miniupnpd is at %1$s. It stays off until a switch here is applied.</string>
+
+    <!-- Firewall & security (design screens 31–37; the title is firewall_title above). fw4's words stay as they are: zone names (lan, wan), targets (ACCEPT, REJECT, DROP), chains (INPUT, OUTPUT, FORWARD), uci options (syn_flood, masq), "fw4", "nftables", "DNAT", "dhcp.leases", "Dropbear". -->
+    <string name="firewall_not_connected">Connect to a router to manage its firewall.</string>
+    <!-- The hub's rows. -->
+    <string name="firewall_hub_forwards">Port forwarding</string>
+    <plurals name="firewall_hub_forwards_active">
+        <item quantity="one">%1$d active · DNAT</item>
+        <item quantity="other">%1$d active · DNAT</item>
+    </plurals>
+    <string name="firewall_hub_rules">Traffic rules</string>
+    <plurals name="firewall_hub_rules_count">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+    <!-- %1$d: rules; %2$d: how many of them have a schedule. -->
+    <plurals name="firewall_hub_rules_scheduled">
+        <item quantity="one">%1$d rule · %2$d scheduled</item>
+        <item quantity="other">%1$d rules · %2$d scheduled</item>
+    </plurals>
+    <string name="firewall_hub_zones">Zones &amp; NAT</string>
+    <plurals name="firewall_hub_zones_count">
+        <item quantity="one">%1$d zone</item>
+        <item quantity="other">%1$d zones</item>
+    </plurals>
+    <!-- %2$s: the zones that masquerade, by name (wan). -->
+    <plurals name="firewall_hub_zones_masq">
+        <item quantity="one">%1$d zone · masq on %2$s</item>
+        <item quantity="other">%1$d zones · masq on %2$s</item>
+    </plurals>
+    <string name="firewall_hub_dmz">DMZ — exposed host</string>
+    <!-- %1$s: the exposed host's address. -->
+    <string name="firewall_hub_dmz_on">on · %1$s</string>
+    <string name="firewall_hub_defaults">Defaults &amp; DoS defense</string>
+    <!-- %1$s: the default input policy, lowercase (reject). -->
+    <string name="firewall_hub_defaults_syn_on">input %1$s · syn-flood on</string>
+    <string name="firewall_hub_defaults_syn_off">input %1$s · syn-flood off</string>
+    <string name="firewall_engine_reading">Reading…</string>
+    <string name="firewall_engine_unknown">Engine state unknown</string>
+    <string name="firewall_engine_active">Engine active</string>
+    <string name="firewall_engine_stopped">Engine stopped</string>
+    <!-- When fw4 last loaded its rules. -->
+    <plurals name="firewall_reload_s">
+        <item quantity="one">reload %1$ds ago</item>
+        <item quantity="other">reload %1$ds ago</item>
+    </plurals>
+    <plurals name="firewall_reload_min">
+        <item quantity="one">reload %1$d min ago</item>
+        <item quantity="other">reload %1$d min ago</item>
+    </plurals>
+    <plurals name="firewall_reload_h">
+        <item quantity="one">reload %1$d h ago</item>
+        <item quantity="other">reload %1$d h ago</item>
+    </plurals>
+    <plurals name="firewall_reload_d">
+        <item quantity="one">reload %1$d d ago</item>
+        <item quantity="other">reload %1$d d ago</item>
+    </plurals>
+    <!-- The hub's three tiles: a label in capitals, and its value. -->
+    <string name="firewall_stat_syn_flood">SYN-FLOOD</string>
+    <string name="firewall_stat_protected">protected</string>
+    <string name="firewall_stat_wan_ping">WAN PING</string>
+    <string name="firewall_stat_answers">answers</string>
+    <string name="firewall_stat_hidden">hidden</string>
+    <string name="firewall_stat_forwards">FORWARDS</string>
+    <plurals name="firewall_stat_active">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <!-- The tabs. -->
+    <string name="firewall_tab_forwards">Forwards</string>
+    <string name="firewall_tab_rules">Rules</string>
+    <string name="firewall_tab_zones">Zones</string>
+    <string name="firewall_tab_dmz">DMZ</string>
+    <string name="firewall_tab_defaults">Defaults</string>
+    <!-- The action bar beside the count of staged changes. -->
+    <string name="firewall_pending_exposes">Exposes a host</string>
+    <string name="firewall_pending_unsaved">Unsaved firewall rules</string>
+    <!-- Port forwards. -->
+    <string name="firewall_forwards_empty">No port forwards. Nothing from the WAN reaches a LAN device until one is added.</string>
+    <string name="firewall_forwards_hint">Swipe left for edit · delete. Toggles apply after review.</string>
+    <string name="firewall_forward_add">Add port forward</string>
+    <string name="firewall_forward_edit">Edit port forward</string>
+    <!-- A forward with no internal address goes to the router itself. -->
+    <string name="firewall_this_router">this router</string>
+    <string name="firewall_presets">Presets</string>
+    <string name="firewall_field_name">NAME</string>
+    <string name="firewall_field_protocol">PROTOCOL</string>
+    <string name="firewall_field_ext_port">EXTERNAL PORT</string>
+    <string name="firewall_field_int_port">INTERNAL PORT</string>
+    <!-- Beside an empty internal port: it is the same as the external one. -->
+    <string name="firewall_same_as_external">= external</string>
+    <!-- %1$d: a free port to take instead. -->
+    <string name="firewall_use_port">use %1$d</string>
+    <string name="firewall_field_int_ip">INTERNAL IP</string>
+    <string name="firewall_pick_device">Pick connected device</string>
+    <string name="firewall_pick_from_leases">· from dhcp.leases</string>
+    <string name="firewall_stage_change">Stage change</string>
+    <string name="firewall_stage_forward">Stage forward</string>
+    <string name="firewall_leases_title">Connected devices</string>
+    <string name="firewall_leases_empty">No leases — the router\'s DHCP has handed out nothing.</string>
+    <string name="firewall_lease_unnamed">unnamed</string>
+    <!-- A protocol tag for a forward or rule that matches every protocol. -->
+    <string name="firewall_proto_any_tag">ANY</string>
+    <!-- Traffic rules: the filter tabs, with the count of rules they hold. -->
+    <string name="firewall_filter_wan_in">WAN in</string>
+    <string name="firewall_filter_wan_in_count">WAN in %1$d</string>
+    <string name="firewall_filter_lan_out">LAN out</string>
+    <string name="firewall_filter_lan_out_count">LAN out %1$d</string>
+    <string name="firewall_filter_lan_out_blocking">LAN out · blocking</string>
+    <string name="firewall_filter_custom">Custom</string>
+    <string name="firewall_rules_empty_wan_in">No rules on WAN input — the zone\'s own policy decides.</string>
+    <string name="firewall_rules_empty_lan_out">Nothing blocked from the LAN outwards.</string>
+    <string name="firewall_rules_empty_custom">No zone-to-zone or device rules.</string>
+    <string name="firewall_rule_create">Create traffic rule</string>
+    <!-- The router itself, as a rule's source or destination (fw4 leaves the zone empty). -->
+    <string name="firewall_device">device</string>
+    <string name="firewall_any_port">any port</string>
+    <string name="firewall_schedule_label">SCHEDULE</string>
+    <string name="firewall_time_from">FROM</string>
+    <string name="firewall_time_to">TO</string>
+    <!-- A rule's action: the badge on its card, and the choice when writing one. -->
+    <string name="firewall_target_allow">ALLOW</string>
+    <string name="firewall_target_reject">REJECT</string>
+    <string name="firewall_target_block">BLOCK</string>
+    <string name="firewall_field_action">ACTION</string>
+    <string name="firewall_action_allow">Allow</string>
+    <string name="firewall_action_reject">Reject</string>
+    <string name="firewall_action_block">Block</string>
+    <string name="firewall_field_from_zone">FROM ZONE</string>
+    <string name="firewall_field_to_zone">TO ZONE</string>
+    <!-- %1$s: firewall_device, as the zone lists show it. -->
+    <string name="firewall_device_note">\"%1$s\" is the router itself — a rule to it governs input, from it governs output.</string>
+    <string name="firewall_field_src_ip">SOURCE IP</string>
+    <string name="firewall_field_dest_ip">DESTINATION IP</string>
+    <!-- Any protocol, any port. -->
+    <string name="firewall_proto_any">any</string>
+    <string name="firewall_field_dest_port">DEST PORT</string>
+    <string name="firewall_rule_every_day">No day picked = every day.</string>
+    <!-- %1$s: the uci options the schedule writes (option weekdays 'Mon Tue' · start_time '21:00'). -->
+    <string name="firewall_rule_options">→ %1$s · router-local time</string>
+    <string name="firewall_rule_options_none">→ no schedule options · router-local time</string>
+    <string name="firewall_stage_rule">Stage rule</string>
+    <!-- Zones. -->
+    <string name="firewall_zones_empty">No zones — fw4 has nothing to attach networks to.</string>
+    <string name="firewall_zone_no_networks">no networks</string>
+    <!-- %1$s and %2$s: the zone's input and forward policies, lowercase (accept). -->
+    <string name="firewall_zone_summary">input %1$s · fwd %2$s</string>
+    <string name="firewall_zone_masq">Masquerade (NAT)</string>
+    <string name="firewall_zone_mss">MSS clamp</string>
+    <!-- Beside a policy tile: the recommended setting. -->
+    <string name="firewall_policy_recommended">REC</string>
+    <string name="firewall_matrix_title">INTER-ZONE FORWARDING</string>
+    <!-- The matrix's corner: sources down, destinations across. -->
+    <string name="firewall_matrix_axes">from ↓ to →</string>
+    <string name="firewall_matrix_allow">✓ allow</string>
+    <string name="firewall_matrix_block">× block</string>
+    <string name="firewall_matrix_hint">Tap a cell to toggle · maps to config forwarding</string>
+    <!-- DMZ. -->
+    <string name="firewall_dmz_enable">Enable DMZ</string>
+    <string name="firewall_dmz_enable_sub">All unmatched inbound WAN traffic → one host</string>
+    <string name="firewall_dmz_warning">Exposing a host bypasses inbound NAT firewall protection. Use only for game consoles or isolated servers — never for a NAS with your data.</string>
+    <string name="firewall_dmz_target">TARGET HOST</string>
+    <string name="firewall_dmz_pick">Select from active clients</string>
+    <string name="firewall_dmz_source">SOURCE INTERFACE</string>
+    <string name="firewall_dmz_except">EXCEPT PORTS</string>
+    <!-- %1$d: the router's SSH port. -->
+    <string name="firewall_dmz_ssh_note">Port %1$d stays with the router whatever is typed — it is how this app gets in. Ports with their own forward already win over the DMZ.</string>
+    <!-- Comment lines in the DMZ's code box. -->
+    <string name="firewall_dmz_stages_as"># stages as</string>
+    <string name="firewall_dmz_stage_remove">- every wrtpulse_dmz_* redirect</string>
+    <!-- Defaults & DoS defense. -->
+    <string name="firewall_default_ping">Respond to ping from WAN</string>
+    <string name="firewall_default_ping_sub">Off = stealth · toggles Allow-Ping rule</string>
+    <string name="firewall_default_syn">SYN-flood protection</string>
+    <string name="firewall_default_syn_sub">Rate-limits TCP handshakes · syn_flood</string>
+    <string name="firewall_default_invalid">Drop invalid packets</string>
+    <string name="firewall_default_invalid_sub">Discards malformed conntrack states · drop_invalid</string>
+    <string name="firewall_default_offload">Flow offloading</string>
+    <string name="firewall_default_offload_sub">Established connections bypass the rule walk · flow_offloading</string>
+    <string name="firewall_default_hw_offload">Hardware flow offloading</string>
+    <string name="firewall_default_hw_offload_sub">This SoC\'s offload engine carries established flows · flow_offloading_hw</string>
+    <string name="firewall_default_policies">GLOBAL DEFAULT POLICIES</string>
+    <string name="firewall_default_recommended">Recommended: reject unsolicited input &amp; forward, allow output. Tap a tile to cycle.</string>
+    <!-- %1$d: the rollback window in seconds. -->
+    <string name="firewall_default_failsafe">Lockout failsafe — applying runs firewall reload; if SSH can\'t reconnect in %1$d s, rules auto-revert.</string>
+    <!-- The review sheet. %1$s: the reload command; %2$d: the rollback window in seconds. -->
+    <string name="firewall_review_lead">These commands run on the router when you apply, then `%1$s`. If the app cannot reconnect within %2$d s the router restores the old file itself.</string>
+    <!-- Comments in the review's code box, after a command. %1$s: a device's MAC. -->
+    <string name="firewall_review_readback_comment"># read back: each rule loaded with its hours and days, or the old file goes back</string>
+    <string name="firewall_review_drop_comment"># if %1$s is in a window as this lands, its open connections go:</string>
+    <!-- A DMZ is confirmed by typing a word: firewall_expose_word, typed in capitals. %1$s: that word. -->
+    <string name="firewall_expose_word">EXPOSE</string>
+    <string name="firewall_expose_label">TYPE %1$s TO CONFIRM</string>
+    <string name="firewall_expose_hint">Type %1$s above</string>
+
+    <!-- Firewall & security: the store's problems, warnings and outcomes. -->
+    <!-- %1$s: why the read failed. -->
+    <string name="firewall_error_read">Couldn\'t read the firewall: %1$s</string>
+    <string name="firewall_notice_rolled_back_last">The router put the old rules back after the last apply — the app could not reach it in time.</string>
+    <string name="firewall_notice_rolled_back">The router put the old rules back — the app could not reach it in time.</string>
+    <string name="firewall_notice_kept">Applied — the router kept it</string>
+    <string name="firewall_problem_ext_port">External port has to be 1–65535.</string>
+    <string name="firewall_problem_int_port">Internal port has to be 1–65535.</string>
+    <string name="firewall_problem_int_ip">Internal IP is not an IPv4 address.</string>
+    <!-- %1$d: the port. -->
+    <string name="firewall_port_ssh">Port %1$d is the router\'s own SSH (Dropbear). Forwarding it will lock this app out — pick another external port.</string>
+    <string name="firewall_port_router">Port %1$d is one the router itself listens on — forwarding it takes it from the router.</string>
+    <!-- %1$s: the port; %2$s: the forward that has it. -->
+    <string name="firewall_problem_clash">Port %1$s is already forwarded by %2$s.</string>
+    <string name="firewall_problem_rule_zone">A rule needs a source or a destination zone.</string>
+    <string name="firewall_problem_rule_ports">Ports have to be 1–65535, or a range like 6000-6010.</string>
+    <string name="firewall_problem_rule_src_ip">Source IP is not an IPv4 address or CIDR.</string>
+    <string name="firewall_problem_rule_dest_ip">Destination IP is not an IPv4 address or CIDR.</string>
+    <string name="firewall_problem_rule_start">Start time has to be HH:MM.</string>
+    <string name="firewall_problem_rule_stop">Stop time has to be HH:MM.</string>
+    <string name="firewall_problem_rule_both_times">A schedule needs both a start and a stop time.</string>
+    <string name="firewall_problem_rule_weekdays">Weekdays have to be Mon–Sun.</string>
+    <string name="firewall_problem_dmz_host">The DMZ host is not an IPv4 address.</string>
+    <!-- A bedtime window that can't be written. %1$s: the client; %2$s: the window; %3$s: why (schedule_problem_*). -->
+    <string name="firewall_problem_window">%1$s · %2$s: %3$s</string>
+    <!-- Warnings in the review. -->
+    <string name="firewall_warn_input_accept">Default input ACCEPT answers every unsolicited connection from every zone, the WAN included.</string>
+    <string name="firewall_warn_wan_input">The wan zone accepts input — the router\'s own services face the internet.</string>
+    <string name="firewall_warn_wan_masq">Masquerade is off on wan: LAN clients lose internet unless the ISP routes your subnet.</string>
+    <!-- %1$s: the ports the DMZ leaves alone (22, 8123). -->
+    <string name="firewall_warn_dmz">The DMZ host takes every inbound WAN connection not forwarded elsewhere, except ports %1$s.</string>
+    <string name="firewall_warn_lan_wan">Blocking lan → wan cuts every LAN client off the internet.</string>
+    <string name="firewall_warn_sched_established">A window does not cut a connection already open when it starts: fw4 lets established connections through ahead of every rule. A stream started before a window carries on until it ends. Apply drops a device\'s open connections only when one of its windows is in effect as it lands, as a pause does.</string>
+    <string name="firewall_warn_sched_established_offload">A window does not cut a connection already open when it starts: fw4 lets established connections through ahead of every rule, and offloaded flows skip the rules altogether. A stream started before a window carries on until it ends. Apply drops a device\'s open connections only when one of its windows is in effect as it lands, as a pause does.</string>
+    <!-- %1$s: the client. -->
+    <string name="firewall_warn_sched_changed">%1$s\'s windows on the router changed after this schedule was staged. Apply writes the staged list as it stands, so a window added or changed there since is removed or rewritten.</string>
+    <!-- %1$s: the rule sections, as uci names them. -->
+    <plurals name="firewall_warn_sched_left_out">
+        <item quantity="one">Left out of this batch, and dropped by Apply: what Firewall › Rules staged for %1$s. A staged schedule changes that rule, so its windows decide.</item>
+        <item quantity="other">Left out of this batch, and dropped by Apply: what Firewall › Rules staged for %1$s. A staged schedule changes those rules, so its windows decide.</item>
+    </plurals>
+    <!-- The journal (#25). %1$s of firewall_journal_schedule: the clients, by name. -->
+    <string name="firewall_journal_screen">Network › Firewall &amp; security</string>
+    <string name="firewall_journal_screen_schedule">Clients › Schedule</string>
+    <!-- The journal title's subject: "Firewall · 2 changes". -->
+    <string name="firewall_journal_subject">Firewall</string>
+    <string name="firewall_journal_schedule">Bedtime schedule for %1$s</string>
+    <string name="firewall_journal_reread">firewall re-read as staged</string>
+    <string name="firewall_journal_sched_loaded">each rule loaded in fw4 with its hours and days</string>
+    <!-- %1$s: what fw4 printed. -->
+    <string name="firewall_journal_dry_run_refused">fw4\'s dry run refused the batch: %1$s</string>
+    <!-- The journal's rollback line. %1$d: the rollback window in seconds. -->
+    <string name="firewall_rollback_old_file">armed %1$d s · the router put the old file back</string>
+    <string name="firewall_rollback_old_back">armed %1$d s · the old firewall is back</string>
+    <string name="firewall_rollback_unknown">armed %1$d s · outcome unknown</string>
+    <string name="firewall_rollback_watcher_kept">armed %1$d s · the watcher found it kept</string>
+    <string name="firewall_rollback_not_armed">not armed: nothing was committed</string>
+    <!-- A schedule's Apply, line by line under the client's windows. %1$d: the rollback window in seconds. -->
+    <string name="firewall_sched_waiting">Waiting for the router\'s watcher, which puts the old firewall back %1$d s after Apply unless the confirm got there, then reading the firewall again.</string>
+    <string name="firewall_sched_kept">The router kept it: a read once its watcher was due finds the schedule in uci, and nothing put the old firewall back.</string>
+    <string name="firewall_sched_kept_unchecked">The router kept it in uci, and nothing put the old firewall back, but the live ruleset was not read back, so it is not confirmed that fw4 loaded it.</string>
+    <string name="firewall_sched_kept_wrong">The router kept it in uci, and nothing put the old firewall back, so the rules the read-back found wrong above are still loaded.</string>
+    <string name="firewall_sched_watcher_put_back">The router\'s watcher put the old firewall back, so nothing changed. The schedule stays staged, to apply again.</string>
+    <string name="firewall_sched_has_old">The router has the old firewall, so nothing changed. The schedule stays staged, to apply again.</string>
+    <string name="firewall_sched_unknown">The app cannot tell yet whether the router kept the change. The schedule stays staged; the next read of the firewall shows which.</string>
+    <!-- %1$d: fw4 check's exit status. -->
+    <string name="firewall_sched_dry_run_failed">The dry run failed (exit %1$d).</string>
+    <string name="firewall_sched_check_failed">fw4 check failed (exit %1$d).</string>
+    <!-- %1$s: why the read failed. -->
+    <string name="firewall_sched_unread">The firewall could not be read back after the commit (%1$s), so there is no verdict.</string>
+    <string name="firewall_sched_put_back">The router put the old firewall back, so nothing changed.</string>
+    <!-- %1$s: what the router printed, or common_exit_code. -->
+    <string name="firewall_sched_stuck">The router could not put the old firewall back (%1$s), so the new rules may still be loaded. If its watcher has not woken yet, it tries again when it does.</string>
+    <string name="firewall_sched_watcher_first">The router\'s watcher woke before the confirm got there: the commit, the reload and the reads took longer than %1$d s.</string>
+    <!-- %1$s: why the link dropped. -->
+    <string name="firewall_sched_link_dropped">The link dropped before the app confirmed the change: %1$s</string>
+    <string name="firewall_sched_link_dropped_undo">The link dropped while the app put the old firewall back: %1$s</string>
+    <string name="firewall_sched_watcher_since">The router\'s watcher has since put the old firewall back.</string>
 </resources>

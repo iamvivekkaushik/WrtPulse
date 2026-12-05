@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -174,12 +175,12 @@ class SchedulesTest {
 
     @Test
     fun `from equal to to, no day, or a time that is not one is refused`() {
-        assertNull(Schedules.problem(schoolNights))
-        assertEquals("From and to are the same time.", Schedules.problem(schoolNights.copy(to = "21:00")))
-        assertEquals("Pick at least one day.", Schedules.problem(schoolNights.copy(days = emptySet())))
-        assertNotNull(Schedules.problem(schoolNights.copy(from = "24:00")))
-        assertNotNull(Schedules.problem(schoolNights.copy(to = "7")))
-        assertNotNull(Schedules.problem(schoolNights.copy(label = "a\"b")))
+        assertNull(problemEn(schoolNights))
+        assertEquals("From and to are the same time.", problemEn(schoolNights.copy(to = "21:00")))
+        assertEquals("Pick at least one day.", problemEn(schoolNights.copy(days = emptySet())))
+        assertNotNull(problemEn(schoolNights.copy(from = "24:00")))
+        assertNotNull(problemEn(schoolNights.copy(to = "7")))
+        assertNotNull(problemEn(schoolNights.copy(label = "a\"b")))
         assertTrue(Schedules.rules(mac, schoolNights.copy(to = "21:00")).isEmpty())
         assertTrue(Schedules.rules(mac, schoolNights.copy(days = emptySet())).isEmpty())
     }
@@ -310,7 +311,7 @@ class SchedulesTest {
             val shifted = LIVE.replace("\"21:00\"-\"23:59:59\"", "\"15:30\"-\"18:29:59\"")
             assertEquals(
                 "$mac · School nights: fw4 loaded it for 15:30–18:29:59, not 21:00–23:59:59.",
-                Schedules.verify(mapOf(mac to listOf(schoolNights)), read, Parsers.liveSchedules(shifted)).first(),
+                verifyEn(mapOf(mac to listOf(schoolNights)), read, Parsers.liveSchedules(shifted)).first(),
             )
         } finally {
             Locale.setDefault(phone)
@@ -477,14 +478,14 @@ class SchedulesTest {
     fun `the read-back passes when uci and the live ruleset hold every window as staged`() {
         val windows = listOf(schoolNights, weekend)
         val read = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, windows)))
-        assertEquals(emptyList<String>(), Schedules.verify(mapOf(mac to windows), read, Parsers.liveSchedules(LIVE)))
+        assertEquals(emptyList<String>(), verifyEn(mapOf(mac to windows), read, Parsers.liveSchedules(LIVE)))
     }
 
     @Test
     fun `a rule fw4 did not load, or loaded without its hours or days, fails the read-back`() {
         val windows = listOf(schoolNights, weekend)
         val read = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, windows)))
-        fun problems(live: String) = Schedules.verify(mapOf(mac to windows), read, Parsers.liveSchedules(live), { "kids-tablet" })
+        fun problems(live: String) = verifyEn(mapOf(mac to windows), read, Parsers.liveSchedules(live), { "kids-tablet" })
         val dropped = problems(LIVE.lines().filterNot { it.contains("-1b ") }.joinToString("\n"))
         assertEquals(listOf("kids-tablet · School nights (the morning after): fw4 loaded no rule for it (wrtpulse-sched-aa:5c:1e:88:04:2b-1b)."), dropped)
         val noDay = problems(LIVE.replace("meta day { \"Friday\", \"Saturday\" } ", ""))
@@ -504,7 +505,7 @@ class SchedulesTest {
     fun `a window that is off, or gone, must not be loaded, and uci must hold what was staged`() {
         val off = listOf(schoolNights, weekend.copy(enabled = false))
         val readOff = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, off)))
-        val stillLoaded = Schedules.verify(mapOf(mac to off), readOff, Parsers.liveSchedules(LIVE))
+        val stillLoaded = verifyEn(mapOf(mac to off), readOff, Parsers.liveSchedules(LIVE))
         assertEquals(
             listOf(
                 "$mac · Weekend is off, but fw4 still has its rule loaded.",
@@ -515,7 +516,7 @@ class SchedulesTest {
         // Weekend deleted, but its rules are still in the ruleset (no reload), and uci still has it.
         val gone = listOf(schoolNights)
         val readBoth = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend))))
-        val problems = Schedules.verify(
+        val problems = verifyEn(
             mapOf(mac to gone), readBoth, Parsers.liveSchedules(LIVE),
             before = mapOf(mac to listOf(schoolNights, weekend)),
         )
@@ -529,7 +530,7 @@ class SchedulesTest {
         )
         // uci holding another time than staged.
         val staged = listOf(schoolNights.copy(to = "06:30"), weekend)
-        val held = Schedules.verify(mapOf(mac to staged), readBoth, Parsers.liveSchedules(LIVE))
+        val held = verifyEn(mapOf(mac to staged), readBoth, Parsers.liveSchedules(LIVE))
         assertTrue(held.first(), held.first().contains("uci holds Su–Th 21:00–07:00, not Su–Th 21:00–06:30"))
     }
 
@@ -539,11 +540,11 @@ class SchedulesTest {
         val read = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend))))
         val live = Parsers.liveSchedules(LIVE.lines().filterNot { it.contains("-1b ") }.joinToString("\n"))
         val staged = mapOf(mac to listOf(schoolNights, weekend))
-        assertEquals(emptyList<String>(), Schedules.verify(staged, read, live, before = mapOf(mac to listOf(schoolNights))))
+        assertEquals(emptyList<String>(), verifyEn(staged, read, live, before = mapOf(mac to listOf(schoolNights))))
         // Had the batch written School nights, its missing morning is a failure.
         assertEquals(
             listOf("$mac · School nights (the morning after): fw4 loaded no rule for it (wrtpulse-sched-$mac-1b)."),
-            Schedules.verify(staged, read, live, before = mapOf(mac to listOf(schoolNights.copy(from = "20:30"), weekend))),
+            verifyEn(staged, read, live, before = mapOf(mac to listOf(schoolNights.copy(from = "20:30"), weekend))),
         )
         // A morning left without its evening reads as a window of its own, loaded as `-1b`: left
         // alone by the batch, neither the `-1a` it would be written as nor its `-1b` is reported.
@@ -554,14 +555,14 @@ class SchedulesTest {
         val liveMorning = Parsers.liveSchedules(LIVE.lines().filterNot { it.contains("-1a ") }.joinToString("\n"))
         assertEquals(
             emptyList<String>(),
-            Schedules.verify(mapOf(mac to listOf(morning, weekend)), readMorning, liveMorning, before = mapOf(mac to listOf(morning))),
+            verifyEn(mapOf(mac to listOf(morning, weekend)), readMorning, liveMorning, before = mapOf(mac to listOf(morning))),
         )
     }
 
     @Test
     fun `the applied lines name what is loaded, what is off, and a dropped device`() {
         val held = Parsers.schedules(Parsers.uciShow(uciShowOf(mac, listOf(schoolNights, weekend.copy(enabled = false)))))
-        val lines = Schedules.appliedLines(held, listOf(mac)) { "kids-tablet" }
+        val lines = appliedLinesEn(held, listOf(mac)) { "kids-tablet" }
         assertEquals(
             listOf(
                 "Applied, and read back: fw4 has loaded 2 rules for kids-tablet (School nights).",
@@ -572,13 +573,13 @@ class SchedulesTest {
         )
         assertEquals(
             listOf("Applied. kids-tablet has no windows now, and fw4 holds none of its rules."),
-            Schedules.appliedLines(mapOf(mac to null), emptyList()) { "kids-tablet" },
+            appliedLinesEn(mapOf(mac to null), emptyList()) { "kids-tablet" },
         )
         // Its evening switched off in Firewall › Rules: School nights still loads, by its morning.
         val half = uciShowOf(mac, listOf(schoolNights)).replace("_1a.enabled='1'", "_1a.enabled='0'")
         assertEquals(
             listOf("Applied, and read back: fw4 has loaded 1 rule for kids-tablet (School nights)."),
-            Schedules.appliedLines(Parsers.schedules(Parsers.uciShow(half)), emptyList()) { "kids-tablet" },
+            appliedLinesEn(Parsers.schedules(Parsers.uciShow(half)), emptyList()) { "kids-tablet" },
         )
     }
 
@@ -600,3 +601,17 @@ internal fun uciShowOf(mac: String, windows: List<SchedWindow>): String = buildS
         }
     }
 }
+
+// The English of what Schedules says, to compare word for word (#18).
+private fun problemEn(w: SchedWindow): String? = Schedules.problem(w)?.en()
+
+private fun verifyEn(
+    expected: Map<String, List<SchedWindow>>,
+    read: Map<String, ClientSchedule>,
+    live: Map<String, LiveSchedRule>,
+    name: (String) -> String = { it },
+    before: Map<String, List<SchedWindow>> = emptyMap(),
+): List<String> = Schedules.verify(expected, read, live, name, before).map { it.en() }
+
+private fun appliedLinesEn(held: Map<String, ClientSchedule?>, dropped: List<String>, name: (String) -> String = { it }): List<String> =
+    Schedules.appliedLines(held, dropped, name).map { it.en() }
