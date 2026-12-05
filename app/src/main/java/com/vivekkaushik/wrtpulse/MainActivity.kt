@@ -168,6 +168,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity (process death) re-delivers the old intent; act on it only the first time.
         if (savedInstanceState == null) AlertInbox.take(intent)
+        // The widget picker's drawn preview (#22, Android 15+), once per app version.
+        WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.publishPreviewOnce(applicationContext) } }
         // The palette is settled before the first frame, so a light phone never flashes dark.
         WrtTheme.choice = ThemePrefs.load(getSharedPreferences(PREFS, MODE_PRIVATE))
         WrtTheme.systemDark = isNightMode(resources.configuration.uiMode)
@@ -863,7 +865,10 @@ private fun WrtPulseApp() {
                             runCatching { WrtRuntime.db.knownMacs().deleteForRouter(e.identity) }
                             // Its alerts go too; with none left anywhere, the background job stops.
                             alertStore.forget(e.identity)
+                            // Its widgets (#22) fall back to "no router"; with no alert and no widget left, the job stops.
+                            com.vivekkaushik.wrtpulse.widget.WidgetStore.of(context).forgetRouter(e.identity)
                             com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
+                            WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.redraw(context.applicationContext) } }
                         }
                         prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },

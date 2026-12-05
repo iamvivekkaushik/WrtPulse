@@ -98,7 +98,11 @@ object AppLibraries {
         ),
         AppLibrary(
             "AndroidX WorkManager", BuildConfig.LIB_WORK, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/work", "The 15-minute background check behind alerts",
+            "https://developer.android.com/jetpack/androidx/releases/work", "The 15-minute background check behind alerts and the widget",
+        ),
+        AppLibrary(
+            "Jetpack Glance", BuildConfig.LIB_GLANCE, APACHE,
+            "https://developer.android.com/jetpack/androidx/releases/glance", "Draws the home-screen widget",
         ),
     )
 }
