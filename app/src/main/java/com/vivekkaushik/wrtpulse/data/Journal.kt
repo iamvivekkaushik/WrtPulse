@@ -2,6 +2,8 @@ package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.db.JournalDao
 import com.vivekkaushik.wrtpulse.db.JournalEntity
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -111,12 +113,17 @@ interface JournalSink {
  * One router's journal. [scope] outlives the screen that applied the change: the insert runs
  * there, after the store has finished, so writing the journal can neither hold an apply up nor
  * fail one.
+ *
+ * [text] turns a store's [UiText] into the words stored with the entry (#18): an entry is kept
+ * in the language the app was showing when the change was made, like any log. The app passes
+ * its resources; tests that only use the String API can leave the default.
  */
 class Journal(
     val router: String,
     private val sink: JournalSink,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    internal val text: (UiText) -> String = { (it as? UiText.Verbatim)?.text ?: it.toString() },
 ) {
     /**
      * Opens an entry for a change that is about to be sent. [diff] and [commands] are what the
@@ -131,6 +138,16 @@ class Journal(
         commands: List<String> = emptyList(),
         secrets: Collection<String> = emptyList(),
     ): JournalHandle = JournalHandle(this, area, screen, title, diff, commands, secrets, clock())
+
+    /** [begin] for a store that speaks [UiText] (#18). */
+    fun begin(
+        area: JournalArea,
+        screen: UiText,
+        title: UiText,
+        diff: List<String> = emptyList(),
+        commands: List<String> = emptyList(),
+        secrets: Collection<String> = emptyList(),
+    ): JournalHandle = begin(area, text(screen), text(title), diff, commands, secrets)
 
     internal fun finish(entry: JournalEntry, secrets: Collection<String>) {
         // Never thrown into the apply that reported it. Should masking fail, the entry keeps its
@@ -197,6 +214,16 @@ class JournalHandle internal constructor(
             notSent(message) -> discard()
             isFailure(message) -> failed(message)
             else -> kept(readBack = message)
+        }
+    }
+
+    /** [judge] for an [Outcome]: its kind decides, never its words (#18). */
+    fun judge(outcome: Outcome) {
+        val words = journal.text(outcome.text)
+        when (outcome.kind) {
+            Outcome.Kind.NotSent -> discard()
+            Outcome.Kind.Failed -> failed(words, exitCode = outcome.exitCode)
+            Outcome.Kind.Done -> kept(readBack = words)
         }
     }
 
@@ -281,6 +308,34 @@ suspend fun Journal?.action(
     }
     handle.judge(message)
     return message
+}
+
+/**
+ * [action] for a store that returns an [Outcome] (#18): the outcome's kind, not its wording,
+ * decides the entry. [screen] and [title] are stored in the language shown at the time.
+ * The String overload above goes once the last store is converted.
+ */
+suspend fun Journal?.action(
+    area: JournalArea,
+    screen: UiText,
+    title: UiText,
+    commands: List<String>,
+    diff: List<String> = emptyList(),
+    secrets: Collection<String> = emptyList(),
+    block: suspend () -> Outcome,
+): Outcome {
+    val handle = this?.begin(area, screen, title, diff, commands, secrets) ?: return block()
+    val outcome = try {
+        block()
+    } catch (e: CancellationException) {
+        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        throw e
+    } catch (e: Exception) {
+        handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))
+        throw e
+    }
+    handle.judge(outcome)
+    return outcome
 }
 
 /** [action] for a Boolean-returning one: true is kept; [why] reads the store's error after a false. */

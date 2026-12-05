@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+// i18n-keep-file: SVG path data and icon names, no user-facing text (#18).
 // Icon glyphs traced from the design's inline SVGs (24x24 viewBox, round stroked paths).
 // All are drawn white and tinted at the call site.
 

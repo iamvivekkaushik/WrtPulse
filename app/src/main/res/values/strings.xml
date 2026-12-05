@@ -1,3 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Words shared by every screen (#18). Keys: common_<purpose>. Before adding a key to an area
+    file, look here: "Working…", "Close", "Back" and "Failed: …" exist once.
+    Area files: strings_<area>.xml, keys <screen>_<element>_<purpose>. Rules for the sweep:
+    ~/.cache/wrtpulse/p2-stack/i18n-plan.md (and the KDoc on text/UiText.kt).
+-->
 <resources>
-    <string name="app_name">WrtPulse</string>
+    <string name="app_name" translatable="false">WrtPulse</string>
+
+    <string name="common_working">Working…</string>
+    <string name="common_close">Close</string>
+    <string name="common_back">Back</string>
+    <string name="common_reread">Re-read</string>
+    <!-- The SSH round trip shown in a screen's top bar. -->
+    <string name="common_latency_ms">%1$d ms</string>
+    <!-- Wraps a reason: an error message, or a line the router printed (left in English). -->
+    <string name="common_failed">Failed: %1$s</string>
+    <!-- When the router printed nothing: the command's exit status. -->
+    <string name="common_exit_code">exit %1$d</string>
+    <!-- Two sentences shown as one paragraph. Languages written without spaces drop the space. -->
+    <string name="common_sentences_2">%1$s %2$s</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -467,14 +469,17 @@ data class RouterPackage(
     val upgradeTo: String? = null,
 )
 
-/** The verbs an OpenWrt init script understands, and what a button calls them. */
-enum class ServiceAction(val verb: String, val label: String) {
-    Start("start", "Start"),
-    Stop("stop", "Stop"),
-    Restart("restart", "Restart"),
-    Reload("reload", "Reload"),
-    Enable("enable", "Enable at boot"),
-    Disable("disable", "Disable at boot"),
+/**
+ * The verbs an OpenWrt init script understands ([verb], sent as is), what a button calls them
+ * ([label]), and the same with the service's name ([named], `%1$s`).
+ */
+enum class ServiceAction(val verb: String, @param:StringRes val label: Int, @param:StringRes val named: Int) {
+    Start("start", R.string.services_action_start, R.string.services_action_start_named),
+    Stop("stop", R.string.services_action_stop, R.string.services_action_stop_named),
+    Restart("restart", R.string.services_action_restart, R.string.services_action_restart_named),
+    Reload("reload", R.string.services_action_reload, R.string.services_action_reload_named),
+    Enable("enable", R.string.services_action_enable, R.string.services_action_enable_named),
+    Disable("disable", R.string.services_action_disable, R.string.services_action_disable_named),
 }
 
 /**
@@ -498,10 +503,11 @@ data class RouterService(
     /** A boot script has nothing to stop, so the screen offers it nothing to stop with. */
     val oneShot: Boolean get() = !procd
 
-    val statusLabel: String get() = when {
-        running -> "running"
-        procd -> "stopped"
-        else -> "boot script"
+    @get:StringRes
+    val statusLabel: Int get() = when {
+        running -> R.string.services_status_running
+        procd -> R.string.services_status_stopped
+        else -> R.string.services_status_boot_script
     }
 }
 
