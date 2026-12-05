@@ -3384,4 +3384,151 @@ object Commands {
         return "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $pkg >/dev/null; " +
             "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi"
     }
+
+    // -----------------------------------------------------------------------
+    // DNS — Internet & WAN › DNS (uplinks' resolvers, https-dns-proxy)
+    // -----------------------------------------------------------------------
+
+    /** https-dns-proxy's init script: procd, one instance per `config https-dns-proxy`. */
+    const val DOH_INIT = "/etc/init.d/https-dns-proxy"
+
+    /** The proxy itself, as its package installs it. */
+    const val DOH_BIN = "/usr/sbin/https-dns-proxy"
+
+    /** The resolv files netifd writes, newest layout first; dnsmasq reads its `resolvfile` before either. */
+    const val RESOLV_AUTO = "/tmp/resolv.conf.d/resolv.conf.auto"
+    const val RESOLV_AUTO_OLD = "/tmp/resolv.conf.auto"
+
+    /**
+     * The page's one read, the hub row's, and every re-read after a change. Whether
+     * https-dns-proxy is there (and its version, from its init script), whether it runs and
+     * starts at boot, its uci, the uplinks' proto/peerdns/dns, dnsmasq's resolver options and
+     * what https-dns-proxy keeps in them, the resolv file dnsmasq reads, uncommitted lines,
+     * netifd's interfaces and the wan zone. Everything goes through an allow-list: no PPPoE
+     * password and no proxy login comes back. It writes nothing.
+     */
+    val DNS_STATE: String = sectioned(
+        listOf(
+            "pkg" to "[ -x $DOH_BIN ] && echo \"present \$(sed -n \"s/^readonly PKG_VERSION='\\([^']*\\)'.*/\\1/p\" $DOH_INIT 2>/dev/null | tr -cd '0-9A-Za-z.~+-')\" || true",
+            "pids" to "pidof https-dns-proxy 2>/dev/null || true",
+            "boot" to "[ -x $DOH_INIT ] && $DOH_INIT enabled && echo enabled || true",
+            "hdp" to "uci -q -X show https-dns-proxy 2>/dev/null | grep -E " +
+                "\"^https-dns-proxy\\.[^.=]+=[a-z-]+\\\$|^https-dns-proxy\\.[^.=]+\\.(resolver_url|bootstrap_dns|listen_addr|listen_port|dnsmasq_config_update|force_dns)=\" || true",
+            "net" to "uci -q show network | grep -E \"^network\\.[^.=]+=interface\\\$|^network\\.[^.=]+\\.(proto|peerdns|dns|disabled)=\" || true",
+            "dhcp" to "uci -q -X show dhcp | grep -E " +
+                "\"^dhcp\\.[^.=]+=dnsmasq\\\$|^dhcp\\.[^.=]+\\.(noresolv|server|doh_server|doh_backup_server|doh_backup_noresolv|resolvfile)=\" || true",
+            "resolv" to "for f in \$(uci -q get dhcp.@dnsmasq[0].resolvfile) $RESOLV_AUTO $RESOLV_AUTO_OLD; do " +
+                "[ -f \"\$f\" ] && { echo \"# file \$f\"; grep -E '^(# Interface |nameserver )' \"\$f\"; break; }; done; true",
+            "changes" to "{ uci -q changes network; uci -q changes https-dns-proxy; uci -q changes dhcp; } | wc -l",
+            "dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
+            "fw" to "uci -q show firewall | grep -E '^firewall\\.[^.]+=zone\$|^firewall\\.[^.]+\\.(name|network)=' || true",
+        )
+    )
+
+    private const val DNS_SEC = "[A-Za-z0-9_]{1,64}"
+
+    /** The only lines a DNS batch may hold, each value of its shape ([Dns.validServer], [DnsPreset]). */
+    private val DNS_OP = Regex(
+        "^(?:set network\\.$DNS_SEC\\.peerdns='0'" +
+            "|delete network\\.$DNS_SEC\\.(?:peerdns|dns)" +
+            "|add_list network\\.$DNS_SEC\\.dns='[0-9A-Fa-f:.]{2,45}'" +
+            "|add https-dns-proxy https-dns-proxy" +
+            "|set https-dns-proxy\\.(?:$DNS_SEC|@https-dns-proxy\\[-1])\\.resolver_url='https://[a-z0-9.-]{1,253}/[A-Za-z0-9._/-]{0,128}'" +
+            "|set https-dns-proxy\\.(?:$DNS_SEC|@https-dns-proxy\\[-1])\\.bootstrap_dns='[0-9A-Fa-f:.,]{1,256}'" +
+            "|delete https-dns-proxy\\.(?!config$)$DNS_SEC)$"
+    )
+
+    /** A DNS batch line the whitelist takes. */
+    fun dnsOpAllowed(op: String): Boolean = DNS_OP.matches(op)
+
+    /**
+     * What Apply runs; the batch, when there is one, goes to `uci batch` on stdin ([dnsBatch]).
+     *
+     * https-dns-proxy rewrites dnsmasq itself: its start backs up dnsmasq's `server` and
+     * `noresolv` into `doh_backup_*`, sets `noresolv`, points `server` at its own listeners and
+     * restarts dnsmasq; its stop puts them back and restarts dnsmasq again. So the app never
+     * writes dhcp. A provider change stops it first (a reload alone would leave the old
+     * listener in `server`), then commits, enables and starts it. Leaving it stops and disables
+     * it before the uplinks' batch, which is what restores dnsmasq. Nothing starts after a batch
+     * or commit that failed. Init scripts get no stdin and their output goes nowhere.
+     */
+    fun dnsApply(steps: DnsSteps): String {
+        require(steps.ops.all { dnsOpAllowed(it) }) { "not a dns line: ${steps.ops}" }
+        return buildList {
+            if (steps.stopDoh) add("[ -x $DOH_INIT ] && $DOH_INIT stop </dev/null >/dev/null 2>&1")
+            if (steps.disableDoh) add("[ -x $DOH_INIT ] && $DOH_INIT disable </dev/null >/dev/null 2>&1")
+            if (steps.ops.isNotEmpty()) {
+                val commits = listOfNotNull(
+                    "network".takeIf { steps.netOps.isNotEmpty() },
+                    "https-dns-proxy".takeIf { steps.dohOps.isNotEmpty() },
+                )
+                add("uci batch && " + commits.joinToString(" && ") { "uci commit $it" })
+                add("r=\$?")
+            } else {
+                add("r=0")
+            }
+            if (steps.reloadNetwork) add("[ \$r = 0 ] && /etc/init.d/network reload </dev/null >/dev/null 2>&1")
+            if (steps.startDoh) add("[ \$r = 0 ] && $DOH_INIT enable </dev/null && $DOH_INIT start </dev/null >/dev/null 2>&1")
+            add("exit \$r")
+        }.joinToString("; ")
+    }
+
+    /** The batch [dnsApply] reads on stdin. */
+    fun dnsBatch(ops: List<String>): ByteArray = (ops.joinToString("\n") + "\n").toByteArray()
+
+    /** [dnsApply] as the review shows it, the stdin batch written out as a heredoc. */
+    fun dnsApplyShown(steps: DnsSteps): List<String> = buildList {
+        if (steps.stopDoh) add("$DOH_INIT stop")
+        if (steps.disableDoh) add("$DOH_INIT disable")
+        if (steps.ops.isNotEmpty()) {
+            add("uci batch <<'EOF'   # on stdin")
+            addAll(steps.ops)
+            add("EOF")
+            if (steps.netOps.isNotEmpty()) add("uci commit network")
+            if (steps.dohOps.isNotEmpty()) add("uci commit https-dns-proxy")
+        }
+        if (steps.reloadNetwork) add("/etc/init.d/network reload")
+        if (steps.startDoh) {
+            add("$DOH_INIT enable")
+            add("$DOH_INIT start")
+        }
+    }
+
+    /**
+     * The lookup test: [name] asked of the router's own dnsmasq, which is what every client
+     * asks, timed on the router with /proc/uptime. [name] has to pass the Diagnostics target
+     * gate as a hostname ([DiagTarget.check]); it is quoted as well.
+     */
+    fun dnsLookup(name: String): String {
+        val check = DiagTarget.check(name)
+        require(check is TargetCheck.Ok && check.kind == TargetKind.HOSTNAME) { "not a hostname: $name" }
+        return sectioned(
+            listOf(
+                "t0" to "cut -d' ' -f1 /proc/uptime",
+                "out" to "nslookup '${escapeValue(check.target)}' 127.0.0.1 2>&1; r=\$?",
+                "t1" to "cut -d' ' -f1 /proc/uptime",
+                "rc" to "echo \$r",
+            )
+        )
+    }
+
+    /** The line the card shows for [dnsLookup]. */
+    fun dnsLookupShort(name: String): String = "nslookup $name 127.0.0.1"
+
+    /** The install-consent plan for https-dns-proxy. */
+    fun dnsPlan(pkg: String): String {
+        require(pkg == Dns.DOH_PACKAGE) { "not the dns package: $pkg" }
+        return installPlan(pkg)
+    }
+
+    /**
+     * Installs https-dns-proxy. OpenWrt's postinst enables and starts a package's service as it
+     * installs, so the router is on DNS over HTTPS (Cloudflare and Google, the package's own
+     * two instances) once this returns; the re-read shows it.
+     */
+    fun dnsInstall(pkg: String): String {
+        require(pkg == Dns.DOH_PACKAGE) { "not the dns package: $pkg" }
+        return "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $pkg >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi"
+    }
 }
