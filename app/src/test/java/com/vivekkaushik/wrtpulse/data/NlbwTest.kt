@@ -305,4 +305,32 @@ class NlbwTest {
         assertTrue(plan.problem != null)
         assertFalse(plan.packages.isNotEmpty())
     }
+
+    @Test
+    fun `with daily periods this period is today's counters plus the month's earlier days`() {
+        val inv = inventory()
+        inv.ingest(tick(1_000, 100) + ("nlbwint" to "2026-12-05/1"), 1_000_000L)
+        assertTrue(inv.nlbwDaily)
+        // Before Usage's read the figures are today's, and say so.
+        assertEquals("today", inv.periodLabel)
+        assertEquals(1_000L, inv.clients.single().usageDown)
+        inv.usePeriodBase(mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000)))
+        assertEquals("this period", inv.periodLabel)
+        assertEquals(51_000L, inv.clients.single().usageDown)
+        assertEquals(5_100L, inv.clients.single().usageUp)
+        // A new day: the counters fall back, and the roll is counted so the base is read again.
+        assertEquals(0, inv.periodRolls)
+        inv.ingest(tick(10, 1) + ("nlbwint" to "2026-12-05/1"), 1_000_005L)
+        assertEquals(1, inv.periodRolls)
+    }
+
+    @Test
+    fun `monthly periods ignore a base and keep the counters as they are`() {
+        val inv = inventory()
+        inv.ingest(tick(1_000, 100) + ("nlbwint" to ""), 1_000_000L)
+        assertFalse(inv.nlbwDaily)
+        inv.usePeriodBase(mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000)))
+        assertEquals("this period", inv.periodLabel)
+        assertEquals(1_000L, inv.clients.single().usageDown)
+    }
 }

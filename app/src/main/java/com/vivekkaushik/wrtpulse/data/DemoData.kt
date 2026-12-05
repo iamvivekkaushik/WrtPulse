@@ -339,6 +339,84 @@ object Demo {
     /** The demo router's crontab, parsed the way a live read is. */
     val cron = com.vivekkaushik.wrtpulse.ops.Cron.state(cronRaw)
 
+    /**
+     * Clients › Usage's devices, as the design draws them: name, MAC, November's traffic in GB,
+     * and whether it is on the network now.
+     */
+    private val usageDevices = listOf(
+        listOf("living-room-tv", "54:60:09:2c:8a:11", 148.0, true),
+        listOf("xbox-series-s", "7c:ed:8d:41:0e:92", 64.2, true),
+        listOf("pixel-8", "aa:5c:1e:88:04:2b", 41.8, true),
+        listOf("kids-tablet", "f0:27:2d:3b:91:7e", 30.5, true),
+        listOf("old-thinkpad", "54:ee:75:12:aa:03", 10.3, false),
+        listOf("hp-envy-printer", "a4:5d:36:7a:10:c8", 0.4, true),
+        listOf("macbook-pro", "3c:22:fb:90:11:5e", 21.7, true),
+        listOf("synology-nas", "00:11:32:6f:b2:44", 12.9, true),
+        listOf("chromecast-living", "54:60:09:2c:8a:12", 6.1, true),
+        listOf("echo-dot", "68:54:fd:0c:33:a1", 3.8, true),
+        listOf("ring-doorbell", "34:3e:a4:71:5c:09", 3.2, true),
+        listOf("esp32-sensor", "24:6f:28:ae:52:c0", 0.2, true),
+        listOf("guest-iphone", "d2:1f:6b:44:90:7a", 2.6, false),
+        listOf("switch-lite", "98:41:5c:2e:07:bb", 0.8, false),
+    )
+
+    /** The demo devices by MAC, for names and the OFFLINE tag. */
+    val usageNames: Map<String, Client> = usageDevices.associate { d ->
+        val mac = d[1] as String
+        mac to Client(d[0] as String, "—", mac, "", if (d[3] as Boolean) 3 else -1, offline = !(d[3] as Boolean))
+    }
+
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.USAGE_STATE] prints on the demo router: nlbwmon
+     * counting by day since 1 Oct, in RAM, at 20:41 on 5 Dec in Asia/Kolkata, with a period file
+     * for every day from 1 Nov to 4 Dec and today in memory.
+     */
+    val usageRaw: String by lazy {
+        val clock = java.time.LocalDateTime.of(2026, 12, 5, 20, 41).toEpochSecond(java.time.ZoneOffset.ofHoursMinutes(5, 30))
+        val days = generateSequence(java.time.LocalDate.of(2026, 11, 1)) { it.plusDays(1) }
+            .takeWhile { it.isBefore(java.time.LocalDate.of(2026, 12, 5)) }.toList()
+        // A day's share of the month: weekends and a mid-month spike, never the same twice.
+        fun csv(day: Int, scale: Double): String = buildString {
+            append("\"mac\"\t\"conns\"\t\"rx_bytes\"\t\"rx_pkts\"\t\"tx_bytes\"\t\"tx_pkts\"\n")
+            usageDevices.forEachIndexed { i, d ->
+                val wave = 0.7 + 0.6 * ((day * 7 + i * 3) % 10) / 9.0 + if (day % 7 == 0 || day % 7 == 6) 0.35 else 0.0
+                val bytes = ((d[2] as Double) * 1e9 / 30 * wave * scale).toLong()
+                if (bytes <= 0) return@forEachIndexed
+                val rx = bytes * 9 / 10
+                append("\"${d[1]}\"\t${40 + i}\t$rx\t${rx / 1200}\t${bytes - rx}\t${(bytes - rx) / 600}\n")
+            }
+        }
+        val stamps = days.map { "%04d%02d%02d".format(it.year, it.monthValue, it.dayOfMonth) }.reversed()
+        sectioned(
+            listOf(
+                "bin" to "/usr/sbin/nlbw",
+                "uci" to """
+                    nlbwmon.@nlbwmon[0]=nlbwmon
+                    nlbwmon.@nlbwmon[0].netlink_buffer_size='524288'
+                    nlbwmon.@nlbwmon[0].commit_interval='24h'
+                    nlbwmon.@nlbwmon[0].refresh_interval='30s'
+                    nlbwmon.@nlbwmon[0].database_directory='/var/lib/nlbwmon'
+                    nlbwmon.@nlbwmon[0].database_generations='62'
+                    nlbwmon.@nlbwmon[0].database_interval='2026-10-01/1'
+                    nlbwmon.@nlbwmon[0].database_limit='10000'
+                """.trimIndent(),
+                "changes" to "",
+                "service" to """{"nlbwmon":{"instances":{"instance1":{"running":true,"pid":2210,"command":["/usr/sbin/nlbwmon","-o","/var/lib/nlbwmon","-b","524288","-i","24h","-r","30s","-p","/usr/share/nlbwmon/protocols","-G","62","-I","2026-10-01/1","-L","10000","-Z","-s","192.168.1.0/24"]}}}}""",
+                "clock" to "$clock +0530 2026-12-05",
+                "dir" to "/var/lib/nlbwmon",
+                "fs" to "tmpfs 247520 3260 244260 1% /tmp",
+                "etc" to "overlayfs:/overlay 7744 1036 6708 13% /",
+                "count" to "${stamps.size}",
+                "files" to stamps.joinToString("\n") { "$it.db.gz ${3800 + it.takeLast(2).toInt() * 37}" },
+                // Today is a working day so far: 20 h 41 min into it, counted from 05:30.
+                "now" to csv(5, 0.62),
+            ) + stamps.map { st -> "t$st" to csv(st.takeLast(2).toInt() + if (st.startsWith("202612")) 30 else 0, 1.0) }
+        )
+    }
+
+    /** The demo router's usage, parsed the way a live read is. */
+    val usage: com.vivekkaushik.wrtpulse.ops.UsageState by lazy { com.vivekkaushik.wrtpulse.ops.Usage.state(usageRaw) }
+
     private fun sectioned(parts: List<Pair<String, String>>): String =
         parts.joinToString("") { (name, body) -> "${com.vivekkaushik.wrtpulse.ops.Commands.SECTION} $name\n$body\n" }
 

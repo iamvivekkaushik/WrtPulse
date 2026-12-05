@@ -129,6 +129,9 @@ object Commands {
         "echo $SECTION resv" to "uci show dhcp 2>/dev/null | grep -i host || true",
         "echo $SECTION nlbwbin" to "command -v nlbw 2>/dev/null || true",
         "echo $SECTION nlbw" to "nlbw -c json 2>/dev/null || true",
+        // The period nlbw -c json counts: with daily periods (Clients › Usage) it is today only,
+        // and the "this period" strip adds the month's earlier days to it.
+        "echo $SECTION nlbwint" to "uci -q get '${Usage.SECTION}.database_interval' || true",
         // What the WoL button runs. Stock OpenWrt has neither: busybox leaves its ether-wake
         // applet out, so without the etherwake package the button can only fail.
         "echo $SECTION wakebin" to "command -v etherwake 2>/dev/null || command -v ether-wake 2>/dev/null || true",
@@ -3597,4 +3600,103 @@ object Commands {
         return "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $pkg >/dev/null; " +
             "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi"
     }
+
+    // -----------------------------------------------------------------------
+    // Usage history — Clients › Usage (#19)
+    // -----------------------------------------------------------------------
+
+    /** nlbwmon's init script. */
+    const val NLBW_INIT = "/etc/init.d/nlbwmon"
+
+    /** The database directory, looked up on the router; unset is the init script's default. */
+    private const val NLBW_DIR =
+        "d=\$(uci -q get '${Usage.SECTION}.database_directory'); [ -n \"\$d\" ] || d=${Usage.RAM_DIR}"
+
+    /** Period files only: eight digits and .db or .db.gz, so nothing else in the directory reaches `-t`. */
+    private const val NLBW_FILES = "ls \"\$d\" 2>/dev/null | grep -E '^[0-9]{8}\\.db(\\.gz)?\$' | sort -r"
+
+    /** What the page shows as its command: the per-period read. */
+    const val USAGE_READ = "nlbw -c csv -g mac"
+
+    /** One period's read, by its file's date. */
+    fun usageReadAt(stamp: Int): String {
+        require(stamp in 20000101..30001231) { "not a period date: $stamp" }
+        return "$USAGE_READ -t ${Usage.isoDate(stamp)}"
+    }
+
+    /**
+     * The Usage page's one read. It writes nothing. Whether nlbw is there; uci nlbwmon and what
+     * of it isn't committed; procd's instance and its command line; the router's clock and UTC
+     * offset (nlbwmon cuts days at 00:00 UTC); the directory, the filesystem df reports for it
+     * (tmpfs is RAM) and free space under /etc; then the period files, newest
+     * [Usage.MAX_FILES], each with its size; the current period from memory, and each file with
+     * `-t`. The date for `-t` comes from the file's own eight-digit name. `nlbw -c list` isn't
+     * used: it stops at the first missing period, and lists nothing before the first commit.
+     */
+    val USAGE_STATE: String = listOf(
+        "echo $SECTION bin; command -v nlbw 2>/dev/null || true",
+        "echo $SECTION uci; uci -q show nlbwmon || true",
+        "echo $SECTION changes; uci -q changes nlbwmon || true",
+        "echo $SECTION service; ubus call service list '{\"name\":\"nlbwmon\"}' 2>/dev/null || echo '{}'",
+        "echo $SECTION clock; date +'%s %z %Y-%m-%d'",
+        NLBW_DIR,
+        "echo $SECTION dir; echo \"\$d\"",
+        "echo $SECTION fs; df -Pk \"\$d\" 2>/dev/null | tail -n 1",
+        "echo $SECTION etc; df -Pk /etc 2>/dev/null | tail -n 1",
+        "echo $SECTION count; $NLBW_FILES | wc -l",
+        "echo $SECTION files; for f in \$($NLBW_FILES | head -n ${Usage.MAX_FILES}); do echo \"\$f \$(wc -c < \"\$d/\$f\")\"; done",
+        "command -v nlbw >/dev/null 2>&1 || exit 0",
+        "echo $SECTION now; $USAGE_READ 2>&1",
+        "for f in \$($NLBW_FILES | head -n ${Usage.MAX_FILES}); do t=\${f%%.*}; echo \"$SECTION t\$t\"; " +
+            "$USAGE_READ -t \"\$(echo \"\$t\" | sed 's/^\\(....\\)\\(..\\)/\\1-\\2-/')\" 2>&1; done",
+    ).joinToString("\n")
+
+    /** [usageApply] copied one period file to the new directory. */
+    const val USAGE_COPIED = "wrtpulse-usage-copied"
+
+    /** [usageApply] couldn't copy one. */
+    const val USAGE_COPY_FAILED = "wrtpulse-usage-copy-failed"
+
+    private val USAGE_OP = Regex(
+        "^set nlbwmon\\.@nlbwmon\\[0\\]\\.(" +
+            "database_interval='([0-9]{4}-[0-9]{2}-[0-9]{2}/1|1)'|" +
+            "database_generations='(${Usage.DAILY_GENERATIONS}|${Usage.MONTHLY_GENERATIONS})'|" +
+            "database_directory='(${Usage.FLASH_DIR}|${Usage.RAM_DIR})')$"
+    )
+
+    /**
+     * What runs after the commit: stop nlbwmon, which on SIGTERM writes the current period to the
+     * directory it was started with; wait for it to exit; if the directory changed, copy every
+     * period file across (a file the new directory has already is kept unless the old one is
+     * newer); start it again. The old directory is the one the running nlbwmon was given (`-o`
+     * in /proc), else uci's before the batch, so nothing about it comes from the phone.
+     */
+    private val USAGE_RESTART: String = listOf(
+        "$NLBW_INIT stop; i=0; while pidof nlbwmon >/dev/null && [ \$i -lt 10 ]; do sleep 1; i=\$((i+1)); done",
+        "n=\$(uci -q get '${Usage.SECTION}.database_directory'); [ -n \"\$n\" ] || n=${Usage.RAM_DIR}",
+        "if [ \"\$o\" != \"\$n\" ]; then mkdir -p \"\$n\" && for f in \$(ls \"\$o\" 2>/dev/null | grep -E '^[0-9]{8}\\.db(\\.gz)?\$'); do " +
+            "if [ -e \"\$n/\$f\" ] && [ ! \"\$o/\$f\" -nt \"\$n/\$f\" ]; then continue; fi; " +
+            "cp -p \"\$o/\$f\" \"\$n/\$f\" && echo \"$USAGE_COPIED \$f\" || echo \"$USAGE_COPY_FAILED \$f\"; done; fi",
+        "$NLBW_INIT start",
+    ).joinToString("; ")
+
+    /** The directory nlbwmon runs with now: its `-o`, else uci's, else the default. */
+    private const val USAGE_OLD_DIR =
+        "o=; p=\$(pidof nlbwmon); p=\${p%% *}; [ -n \"\$p\" ] && [ -r /proc/\$p/cmdline ] && " +
+            "o=\$(tr '\\000' '\\n' < /proc/\$p/cmdline | sed -n '/^-o\$/{n;p;q;}'); " +
+            "[ -n \"\$o\" ] || o=\$(uci -q get '${Usage.SECTION}.database_directory'); [ -n \"\$o\" ] || o=${Usage.RAM_DIR}"
+
+    /**
+     * The staged switches: the batch, `uci commit nlbwmon`, then [USAGE_RESTART]. [ops] come from
+     * [Usage.ops] and are checked line by line: three options, the interval only `1` or a date
+     * with `/1`, the generations only 62 or 10, the directory only one of the two constants.
+     * The link dropping mid-way doesn't stop it: a stopped nlbwmon must be started again.
+     */
+    fun usageApply(ops: List<String>): String {
+        require(ops.isNotEmpty() && ops.all { USAGE_OP.matches(it) }) { "not a usage switch: $ops" }
+        return "trap '' HUP PIPE; $USAGE_OLD_DIR\n" + uciBatch(ops, "nlbwmon", "{ $USAGE_RESTART; }")
+    }
+
+    /** What is left of [usageApply] once uci holds its batch but the commit failed. */
+    val USAGE_COMMIT: String = "trap '' HUP PIPE; $USAGE_OLD_DIR\nuci commit nlbwmon && { $USAGE_RESTART; }"
 }

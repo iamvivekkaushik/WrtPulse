@@ -88,6 +88,10 @@ fun ClientsScreen(
     onRename: (mac: String, name: String) -> Unit = { _, _ -> },
     /** Opens a client's bedtime schedule. */
     onSchedule: (Client) -> Unit = {},
+    /** Opens Clients › Usage. */
+    onUsage: () -> Unit = {},
+    /** With daily nlbwmon periods: reads the month's earlier days for "this period". */
+    loadPeriodBase: suspend () -> Unit = {},
 ) {
     // Saveable, so that a trip into a client's schedule and back finds the card, the filter and
     // the sort as they were (MainActivity holds them only for that trip).
@@ -95,6 +99,13 @@ fun ClientsScreen(
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var byUsage by rememberSaveable { mutableStateOf(false) }
     val hasUsage = live?.nlbwPresent == true && live.totals.isNotEmpty()
+    // With daily periods the live counters are today only; "this period" adds the month's days,
+    // read on open and again when a day rolls over. Without them there is nothing to add.
+    val daily = live?.nlbwDaily == true
+    LaunchedEffect(live, daily, live?.periodRolls) {
+        if (live == null) return@LaunchedEffect
+        if (daily) loadPeriodBase() else if (live.periodBase != null) live.usePeriodBase(null)
+    }
     val fresh = (if (live != null) live.clients.toList() else Demo.clients)
         .let { if (byUsage && hasUsage) it.sortedByDescending { c -> c.usageTotal } else it }
     // The order the rows were first drawn in, held while the screen is open. Re-sorting on
@@ -145,6 +156,12 @@ fun ClientsScreen(
                 Text("Clients", style = sans(16f, 650))
                 Text("${all.size}", style = mono(11.5f, 500, Wrt.AccentInk))
                 FlexSpacer()
+                Icon(
+                    WrtIcons.Bars,
+                    "usage history",
+                    Modifier.clickable(onClick = onUsage).padding(4.dp).size(18.dp),
+                    tint = Wrt.TextTertiary,
+                )
                 Icon(WrtIcons.Search, "search", Modifier.size(18.dp), tint = Wrt.TextTertiary)
             }
             Row(
@@ -179,6 +196,7 @@ fun ClientsScreen(
             } else if (hasUsage) {
                 UsageSummaryStrip(
                     clients = all,
+                    label = live?.periodLabel ?: "this period",
                     sortedByUsage = byUsage,
                     onToggleSort = { byUsage = !byUsage; held = emptyList() },
                 )
@@ -272,7 +290,7 @@ internal fun stableOrder(held: List<String>, fresh: List<Client>): List<Client> 
  * device, and a tap to rank the list by usage.
  */
 @Composable
-private fun UsageSummaryStrip(clients: List<Client>, sortedByUsage: Boolean, onToggleSort: () -> Unit) {
+private fun UsageSummaryStrip(clients: List<Client>, label: String, sortedByUsage: Boolean, onToggleSort: () -> Unit) {
     val down = clients.sumOf { it.usageDown ?: 0L }
     val up = clients.sumOf { it.usageUp ?: 0L }
     val top = clients.maxByOrNull { it.usageTotal }
@@ -298,7 +316,7 @@ private fun UsageSummaryStrip(clients: List<Client>, sortedByUsage: Boolean, onT
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("↓ ${Telemetry.bytesLabel(down)}", style = mono(12f, 600, Wrt.AccentInk), maxLines = 1, softWrap = false)
                 Text("↑ ${Telemetry.bytesLabel(up)}", style = mono(12f, 600, Wrt.Blue), maxLines = 1, softWrap = false)
-                Text("this period", style = sans(10.5f, 400, Wrt.TextDim), maxLines = 1, softWrap = false)
+                Text(label, style = sans(10.5f, 400, Wrt.TextDim), maxLines = 1, softWrap = false)
             }
             if (top != null && top.usageTotal > 0) {
                 Text(
@@ -667,14 +685,16 @@ private fun ExpandedClientCard(
                     .padding(horizontal = 11.dp, vertical = 9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("USAGE · THIS PERIOD", style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.12.em), maxLines = 1, softWrap = false)
+                    Text("USAGE · " + (live?.periodLabel ?: "this period").uppercase(), style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.12.em), maxLines = 1, softWrap = false)
                     FlexSpacer()
                     Text("↓ ${Telemetry.bytesLabel(client.usageDown ?: 0)}", style = mono(11f, 600, Wrt.AccentInk), maxLines = 1, softWrap = false)
                     Text("↑ ${Telemetry.bytesLabel(client.usageUp ?: 0)}", style = mono(11f, 600, Wrt.Blue), maxLines = 1, softWrap = false)
                 }
                 if (client.apps.isNotEmpty()) {
                     Text(
-                        client.apps.joinToString(" · ") { (name, bytes) -> "$name ${Telemetry.bytesLabel(bytes)}" },
+                        // With daily periods the protocols are today's: the month's days are read by MAC only.
+                        (if (live?.nlbwDaily == true) "today: " else "") +
+                            client.apps.joinToString(" · ") { (name, bytes) -> "$name ${Telemetry.bytesLabel(bytes)}" },
                         style = mono(10f, 500, Wrt.TextTertiary),
                         maxLines = 1,
                         softWrap = false,

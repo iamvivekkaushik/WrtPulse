@@ -61,6 +61,8 @@ object WrtIcons {
 
     // Common
     val Search = stroked("search", 1.7f, "M11 4 A7 7 0 1 1 10.99 4 Z", "M20 20l-3.2-3.2")
+    /** Clients › Usage: four bars of a chart. */
+    val Bars = stroked("bars", 1.8f, "M5 20v-7", "M10 20V6", "M15 20v-10", "M20 20v-4")
     val Plus = stroked("plus", 2f, "M12 5v14", "M5 12h14")
     val ChevronDown = stroked("chevDown", 2.2f, "M6 9l6 6 6-6")
     val ChevronUp = stroked("chevUp", 2.2f, "M6 15l6-6 6 6")
