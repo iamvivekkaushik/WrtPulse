@@ -94,6 +94,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.resolve
 
 // ---------------------------------------------------------------------------
 // Add a node — one instruction per screen
@@ -525,7 +528,7 @@ private fun ReviewBody(join: MeshJoin, primaryName: String, socket: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("BACKHAUL", style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Backhaul.entries.forEach { b -> FilterChip(b.label, selected = join.backhaul == b) { join.backhaul = b } }
+            Backhaul.entries.forEach { b -> FilterChip(stringResource(b.label), selected = join.backhaul == b) { join.backhaul = b } }
         }
         Note(
             when (join.backhaul) {
@@ -543,7 +546,7 @@ private fun ReviewBody(join: MeshJoin, primaryName: String, socket: String) {
     ) {
         ReviewRow("address", plan?.address ?: "…", first = true)
         ReviewRow("Wi-Fi", if (join.loaded) "$copied SSID${if (copied == 1) "" else "s"} copied" else "…")
-        ReviewRow("backhaul", "${join.backhaul.label.lowercase()} · $socket")
+        ReviewRow("backhaul", "${stringResource(join.backhaul.inline)} · $socket")
         plan?.swap?.let { ReviewRow("package", it.install) }
         ReviewRow("backup", "saved first")
     }
@@ -552,7 +555,7 @@ private fun ReviewBody(join: MeshJoin, primaryName: String, socket: String) {
             "If it can't be reached within ${MeshOps.ROLLBACK_SECONDS} s it restores itself.",
         Wrt.TextDim,
     )
-    plan?.problems?.forEach { Note(it, Wrt.Red) }
+    plan?.problems?.forEach { Note(it.resolve(), Wrt.Red) }
     join.error?.let { Note(it, Wrt.Red) }
 }
 

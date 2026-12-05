@@ -28,8 +28,6 @@
 210 ui/screens/Lan.kt
 58 ui/screens/Leds.kt
 35 ui/screens/Logs.kt
-325 ui/screens/Mesh.kt
-7 ui/screens/MeshTopology.kt
 49 ui/screens/Onboarding.kt
 12 ui/screens/OnboardingFlow.kt
 59 ui/screens/Packages.kt

@@ -22,6 +22,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WanLink
 import kotlinx.coroutines.delay
 import java.io.File
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 
 /** One line of the apply checklist. */
 data class JoinStep(val label: String, val state: State, val detail: String? = null) {
@@ -165,8 +167,8 @@ class MeshJoin(
         val swap = if (backhaul == Backhaul.Wireless) MeshOps.wpadSwap(node.wpad, node.meshCapable) else null
         val problems = MeshOps.nodeProblems(profile, node, backhaul, address, entity.meshPrimary) +
             (if (!viaPrimary && cableRequired && !cabledToPrimary && loaded) listOf(
-                if (backhaul == Backhaul.Wired) "Plug a cable from this router's WAN socket into a LAN socket of ${profile.primaryName} first."
-                else "The wpad swap downloads a package, so this router needs internet: plug its WAN socket into ${profile.primaryName} for now."
+                if (backhaul == Backhaul.Wired) UiText.res(R.string.mesh_problem_cable_wired, profile.primaryName)
+                else UiText.res(R.string.mesh_problem_cable_swap, profile.primaryName)
             ) else emptyList())
         return NodePlan(
             name = name.trim().ifEmpty { "Node" },

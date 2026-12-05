@@ -200,6 +200,17 @@ class JournalHandle internal constructor(
     fun failed(why: String?, exitCode: Int? = exitIn(why), readBack: String? = null, rollback: String? = null) =
         finish(JournalResult.Failed, why = why, exitCode = exitCode, readBack = readBack, rollback = rollback)
 
+    /** [kept] for a store that speaks [UiText] (#18): the words are stored in the language shown. */
+    fun kept(readBack: UiText, rollback: UiText? = null, exitCode: Int? = 0) =
+        kept(readBack = journal.text(readBack), rollback = rollback?.let(journal.text), exitCode = exitCode)
+
+    /** [rolledBack] for a store that speaks [UiText] (#18). */
+    fun rolledBack(why: UiText, rollback: UiText) =
+        rolledBack(why = journal.text(why), rollback = journal.text(rollback))
+
+    /** [failed] for a store that speaks [UiText] (#18). The exit code is the caller's, never read out of the words. */
+    fun failed(why: UiText, exitCode: Int? = null) = failed(why = journal.text(why), exitCode = exitCode)
+
     /** A Boolean apply's verdict, the way its `afterApply(kept)` gets it. */
     fun outcome(kept: Boolean, why: String?, readBack: String? = null, rollback: String? = null) {
         if (kept) kept(readBack = readBack, rollback = rollback) else failed(why, readBack = readBack, rollback = rollback)

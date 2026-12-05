@@ -1560,7 +1560,7 @@ private fun WrtPulseApp() {
                                     if (!mesh.loaded) runCatching { mesh.load() }
                                     val future = mesh.profileWith(wifiStore.effectiveRadios(), wifiStore.effectiveNetworks())
                                     mesh.pushNodes({ sideSession(it) }, profileToPush = future, all = true)
-                                    mesh.syncNotice?.let { termLines.add(TermLine(AnnotatedString("mesh: $it"), false)) }
+                                    mesh.syncNotice?.let { termLines.add(TermLine(AnnotatedString("mesh: ${it.resolve(context)}"), false)) }
                                 }
                                 if (wifiStore.apply()) {
                                     showDiff = false

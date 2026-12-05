@@ -77,6 +77,7 @@ import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
+import com.vivekkaushik.wrtpulse.text.resolve
 
 // ---------------------------------------------------------------------------
 // Screen 19 — every wireless interface, flat
@@ -1879,7 +1880,7 @@ fun NetworkHomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Mesh", style = sans(14.5f, 650))
                     Text(
-                        meshSummary(mesh, meshRow, meshNodeCount),
+                        meshSummary(mesh, meshRow, meshNodeCount, mesh?.error?.resolve()),
                         style = mono(10.5f, 500, Wrt.TextDim),
                         modifier = Modifier.padding(top = 3.dp),
                         maxLines = 1,
@@ -1897,10 +1898,12 @@ private fun meshSummary(
     mesh: com.vivekkaushik.wrtpulse.data.MeshStore?,
     row: com.vivekkaushik.wrtpulse.db.RouterEntity?,
     nodes: Int,
+    /** The store's error, resolved by the caller: this is no composable. */
+    meshError: String?,
 ): String {
     if (mesh == null) return "not connected"
     if (row?.isMeshNode == true) return "this router is a node · ${row.meshBackhaul ?: ""} backhaul".trim()
-    if (!mesh.loaded) return mesh.error ?: "nodes · hand-off · mesh link"
+    if (!mesh.loaded) return meshError ?: "nodes · hand-off · mesh link"
     val parts = mutableListOf<String>()
     parts += if (nodes == 0) "no nodes" else "$nodes node${if (nodes == 1) "" else "s"}"
     parts += if (mesh.roamingOn) "hand-off on" else "hand-off off"

@@ -1,0 +1,468 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Network tab's screens (#18). Keys: <screen>_<element>_<purpose>.
+    OpenWrt's words stay as they are: uci sections and values (radio0, ap), package names
+    (wpad-mesh-mbedtls), standard names (802.11s, 802.11r/k/v, WPA2, DFS, VLAN), band names
+    (5G, 5 GHz), and "sysupgrade -r".
+-->
+<resources>
+
+    <!-- Network › Mesh: a primary router and the nodes that copy its Wi-Fi. "Hand-off" is
+         802.11r/k/v roaming; the "backhaul" is how a node reaches the primary (cable or the
+         802.11s mesh link); a "trunk" carries guest and IoT traffic to the nodes in a VLAN. -->
+    <string name="mesh_title">Mesh</string>
+    <string name="mesh_journal_screen">Network › Mesh</string>
+    <string name="mesh_journal_leave">Network › Mesh › Leave the mesh</string>
+    <string name="mesh_not_connected">Not connected.</string>
+    <string name="mesh_add_node">Add a node</string>
+    <!-- Drawn in the map for a mesh peer no saved router claims. -->
+    <string name="mesh_topo_peer">peer</string>
+    <string name="mesh_topo_no_nodes">no nodes yet</string>
+    <string name="mesh_this_router">this router</string>
+    <string name="mesh_its_primary">its primary</string>
+
+    <!-- How a node reaches its primary: on a chip, and inside a line ("wired backhaul"). -->
+    <string name="mesh_backhaul_wired">Wired</string>
+    <string name="mesh_backhaul_wireless">Wireless</string>
+    <string name="mesh_backhaul_wired_inline">wired</string>
+    <string name="mesh_backhaul_wireless_inline">wireless</string>
+    <!-- %1$s: "wired" or "wireless" (mesh_backhaul_*_inline). -->
+    <string name="mesh_backhaul_line">%1$s backhaul</string>
+
+    <!-- The three "for every node" rows and their state on the right. -->
+    <string name="mesh_section_every_node">for every node</string>
+    <string name="mesh_row_handoff">Hand-off between nodes</string>
+    <string name="mesh_row_link">Wireless mesh link</string>
+    <string name="mesh_row_extras">Guest and IoT on nodes</string>
+    <string name="mesh_every_node_note">Nodes mirror every SSID this router carries — LAN, guest and IoT — on the bands they have; guest and IoT traffic rides the backhaul in a VLAN of its own back to this router.</string>
+    <string name="mesh_state_off">off</string>
+    <string name="mesh_handoff_no_ssid">no SSID yet</string>
+    <string name="mesh_handoff_needs_repair">needs repair</string>
+    <plurals name="mesh_handoff_on">
+        <item quantity="one">on · %1$d SSID</item>
+        <item quantity="other">on · %1$d SSIDs</item>
+    </plurals>
+    <string name="mesh_handoff_needs_password">needs a password</string>
+    <string name="mesh_link_installing">installing…</string>
+    <string name="mesh_link_needs_package">needs a package</string>
+    <string name="mesh_link_up">up</string>
+    <!-- %1$s: band (5G), %2$s: channel number. -->
+    <string name="mesh_link_up_on">up · %1$s ch %2$s</string>
+    <string name="mesh_link_configured">configured, not up</string>
+    <string name="mesh_trunk_none">none on this router</string>
+    <!-- %1$d: how many guest/IoT networks. -->
+    <string name="mesh_trunk_ready">%1$d · trunked</string>
+    <string name="mesh_trunk_missing">%1$d · not trunked</string>
+
+    <!-- The headline under the map, and the line under it (parts joined with " · "). -->
+    <string name="mesh_summary_handoff_on">hand-off on</string>
+    <string name="mesh_summary_handoff_off">hand-off off</string>
+    <string name="mesh_summary_link_up">mesh link up</string>
+    <string name="mesh_summary_link_down">mesh link down</string>
+    <string name="mesh_summary_link_off">mesh link off</string>
+    <string name="mesh_hero_reading">reading the router…</string>
+    <string name="mesh_hero_error">Could not read the router</string>
+    <string name="mesh_hero_alone">Just this router so far</string>
+    <plurals name="mesh_hero_pushing">
+        <item quantity="one">Pushing Wi-Fi to %1$d node…</item>
+        <item quantity="other">Pushing Wi-Fi to %1$d nodes…</item>
+    </plurals>
+    <string name="mesh_hero_pushing_line">copying SSIDs, channels and hand-off</string>
+    <!-- %1$d of the %2$d nodes; the quantity follows %2$d. -->
+    <plurals name="mesh_hero_offline">
+        <item quantity="one">%1$d of %2$d node not answering</item>
+        <item quantity="other">%1$d of %2$d nodes not answering</item>
+    </plurals>
+    <!-- %1$s: node name, %2$s: "wired"/"wireless" or mesh_hero_node_fallback. -->
+    <string name="mesh_hero_offline_node">%1$s · %2$s · no reply</string>
+    <string name="mesh_hero_node_fallback">node</string>
+    <!-- %1$d nodes in all (the quantity), %2$d of them with Wi-Fi out of date. -->
+    <plurals name="mesh_hero_stale">
+        <item quantity="one">%1$d node up · Wi-Fi out of date on %2$d</item>
+        <item quantity="other">%1$d nodes up · Wi-Fi out of date on %2$d</item>
+    </plurals>
+    <plurals name="mesh_hero_up">
+        <item quantity="one">%1$d node up</item>
+        <item quantity="other">%1$d nodes up</item>
+    </plurals>
+    <string name="mesh_hero_checking">checking Wi-Fi…</string>
+    <plurals name="mesh_hero_in_sync">
+        <item quantity="one">%1$d node · everything in sync</item>
+        <item quantity="other">%1$d nodes · everything in sync</item>
+    </plurals>
+    <string name="mesh_hero_wifi_in_sync">Wi-Fi in sync</string>
+
+    <!-- The one card that needs a tap. -->
+    <string name="mesh_held_title">A socket is held for a node setup</string>
+    <!-- %1$s: the socket, "lan3" or mesh_held_port. -->
+    <string name="mesh_held_body">%1$s is kept apart from the LAN by an add-a-node that did not finish. It goes back on its own once nothing is plugged into it, or now — unplug the cable first, because whatever is on it is not a node.</string>
+    <!-- A switch chip's port number. -->
+    <string name="mesh_held_port">Port %1$s</string>
+    <string name="mesh_held_release">Release it</string>
+    <string name="mesh_setup_still_cabled">Something is still plugged into that socket. Unplug it, then release.</string>
+    <string name="mesh_offline_title_one">%1$s has not answered</string>
+    <!-- %1$s: node names joined with ", ". -->
+    <string name="mesh_offline_title_many">%1$s have not answered</string>
+    <string name="mesh_offline_body_wireless_one">Its mesh link is down. Check it has power and is within reach of the 5 GHz signal.</string>
+    <string name="mesh_offline_body_wireless_many">Their mesh link is down. Check they have power and are within reach of the 5 GHz signal.</string>
+    <string name="mesh_offline_body_wired_one">Its cable link is down. Check it has power and the cable is in at both ends.</string>
+    <string name="mesh_offline_body_wired_many">Their cable link is down. Check they have power and the cables are in at both ends.</string>
+    <string name="mesh_check_again">Check again</string>
+    <!-- The quantity is the number of nodes; %1$s their names joined with ", ". -->
+    <plurals name="mesh_stale_title">
+        <item quantity="one">%1$s still has the old Wi-Fi</item>
+        <item quantity="other">%1$s still have the old Wi-Fi</item>
+    </plurals>
+    <!-- %1$s: node name, %2$s: what differs (mesh_drift_*). -->
+    <string name="mesh_stale_node">%1$s: %2$s.</string>
+    <string name="mesh_stale_push_note">Pushing rewrites SSIDs, channels and hand-off from what is here now; each node reloads its Wi-Fi for about 15 s.</string>
+    <plurals name="mesh_push_to">
+        <item quantity="one">Push Wi-Fi to %1$d node</item>
+        <item quantity="other">Push Wi-Fi to %1$d nodes</item>
+    </plurals>
+    <string name="mesh_drift_title">Hand-off drifted</string>
+    <!-- The quantity is the number of SSIDs; %1$s their names joined with ", ". -->
+    <plurals name="mesh_drift_body">
+        <item quantity="one">%1$s was renamed after hand-off went on, so the hand-off domain still belongs to the old name. Phones do a full reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.</item>
+        <item quantity="other">%1$s were renamed after hand-off went on, so the hand-off domain still belongs to the old name. Phones do a full reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.</item>
+    </plurals>
+    <string name="mesh_repairing">Repairing…</string>
+    <string name="mesh_repair">Repair hand-off</string>
+    <string name="mesh_handoff_off_title">Hand-off is off</string>
+    <string name="mesh_handoff_off_body">The nodes carry this router\'s SSIDs, but phones only move between them without dropping once hand-off is on here.</string>
+    <string name="mesh_handoff_turn_on">Turn on hand-off</string>
+
+    <!-- The node list. -->
+    <string name="mesh_section_nodes">nodes</string>
+    <string name="mesh_pushing">Pushing…</string>
+    <string name="mesh_push">Push Wi-Fi</string>
+    <string name="mesh_checking">Checking…</string>
+    <string name="mesh_chip_pushing">pushing…</string>
+    <string name="mesh_chip_no_reply">no reply</string>
+    <string name="mesh_chip_in_sync">in sync</string>
+    <!-- The node's Wi-Fi could not be read. -->
+    <string name="mesh_chip_unread">unread</string>
+    <string name="mesh_chip_checking">checking</string>
+    <string name="mesh_chip_unknown">unknown</string>
+    <string name="mesh_peer_label">mesh peer</string>
+    <string name="mesh_peer_not_added">not added by this app</string>
+    <string name="mesh_peer_linking">linking</string>
+    <!-- Attach this peer to the one saved node that has no MAC yet. -->
+    <string name="mesh_adopt">Adopt</string>
+    <string name="mesh_peer_note">A peer not saved in this app joins the list once it is added from the router list.</string>
+    <plurals name="mesh_ops_show">
+        <item quantity="one">Show the %1$d uci line</item>
+        <item quantity="other">Show the %1$d uci lines</item>
+    </plurals>
+    <plurals name="mesh_ops_hide">
+        <item quantity="one">Hide the %1$d uci line</item>
+        <item quantity="other">Hide the %1$d uci lines</item>
+    </plurals>
+
+    <!-- Sheet: hand-off. -->
+    <string name="mesh_handoff_body">802.11r fast transition plus 802.11k/v steering on every SSID the LAN carries, so a phone walking from one node to the next keeps its connection instead of dropping and rejoining.</string>
+    <string name="mesh_handoff_state_no_ssid">no SSID on the LAN yet</string>
+    <plurals name="mesh_handoff_state_on">
+        <item quantity="one">on across %1$d SSID</item>
+        <item quantity="other">on across %1$d SSIDs</item>
+    </plurals>
+    <string name="mesh_handoff_state_needs_password">needs a WPA2 or WPA3 password on at least one SSID</string>
+    <string name="mesh_handoff_note_drop">Wi-Fi drops for about 15 seconds while hostapd restarts. A few very old smart-home devices refuse an SSID with 802.11r; turn it off again here if one goes missing.</string>
+    <string name="mesh_handoff_note_rollback">If the SSIDs are not back within 36 seconds, the previous wireless settings are put back automatically — by the router itself if this phone has lost it.</string>
+    <string name="mesh_turning_on">Turning on…</string>
+    <plurals name="mesh_handoff_stale">
+        <item quantity="one">%1$s was renamed after hand-off went on, so its hand-off domain still belongs to the old name. Phones will do a full reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.</item>
+        <item quantity="other">%1$s were renamed after hand-off went on, so their hand-off domain still belongs to the old name. Phones will do a full reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.</item>
+    </plurals>
+    <string name="mesh_handoff_turn_off">Turn off hand-off</string>
+    <string name="mesh_hold_turn_off">Hold to turn it off</string>
+
+    <!-- Sheet: the wireless mesh link. -->
+    <string name="mesh_link_body">An 802.11s network on 5 GHz that wireless nodes join and relay for each other. Wired nodes do not need it, so leave this off if every node has a cable.</string>
+    <string name="mesh_link_state_installing">installing — the radios restart, the app reconnects</string>
+    <string name="mesh_link_state_no_80211s">this wpad build has no 802.11s</string>
+    <!-- %1$s: the package going in, %2$s: the one it replaces. -->
+    <string name="mesh_link_swap_note">%1$s replaces %2$s (about 450 kB more). Wi-Fi on this router drops for about a minute while it swaps; the app reconnects on its own.</string>
+    <string name="mesh_overlay_free">%1$d kB free on the overlay</string>
+    <!-- %1$s: the package to install. -->
+    <string name="mesh_install">Install %1$s</string>
+    <string name="mesh_hold_install">Hold — Wi-Fi drops for a minute</string>
+    <string name="mesh_link_state_off">off · wpad can do 802.11s</string>
+    <!-- %1$s: radio section (radio0), %2$s: band, %3$s: channel, %4$s: width (HE80). -->
+    <string name="mesh_link_goes_on">Goes on %1$s (%2$s) at channel %3$s, %4$s. Wireless nodes then sit on that channel too.</string>
+    <string name="mesh_link_goes_on_pinned">Goes on %1$s (%2$s) at channel %3$s, %4$s. The channel is pinned there, off DFS, because every peer has to share it. Wireless nodes then sit on that channel too.</string>
+    <string name="mesh_link_turn_on">Turn on mesh link</string>
+    <!-- %1$s: mesh id, %2$s: radio section. -->
+    <string name="mesh_link_state_up">up · %1$s on %2$s</string>
+    <string name="mesh_link_state_configured">configured, not up · %1$s</string>
+    <string name="mesh_link_no_peers">No peers linked yet.</string>
+    <!-- %2$s: each peer's signal, joined with " · ". -->
+    <plurals name="mesh_link_peers">
+        <item quantity="one">%1$d peer linked · %2$s</item>
+        <item quantity="other">%1$d peers linked · %2$s</item>
+    </plurals>
+    <string name="mesh_link_turn_off">Turn off mesh link</string>
+    <string name="mesh_hold_link_off">Hold — wireless nodes lose their uplink</string>
+
+    <!-- Sheet: guest and IoT on the nodes. -->
+    <string name="mesh_extras_body_none">This router has no guest or IoT network yet. Put one up from the Dashboard and every node mirrors it on the next push, on the bands it has; its traffic rides the backhaul in a VLAN of its own back here, so the isolation holds on a node exactly as it does on this router.</string>
+    <string name="mesh_extras_body">Nodes broadcast these too, on the bands they have. Their traffic rides the backhaul in a VLAN of its own back to this router\'s guest or IoT network, so the isolation holds on a node exactly as it does here.</string>
+    <string name="mesh_extras_trunk_ready">trunk in place on the mesh point and the LAN sockets</string>
+    <string name="mesh_extras_trunk_missing">trunk not set up on this router yet</string>
+    <string name="mesh_extras_note">A push sets it up first. It can also be done now; guest and IoT Wi-Fi here blink for a moment.</string>
+    <string name="mesh_setting_up">Setting up…</string>
+    <string name="mesh_extras_set_up">Set up the trunk</string>
+
+    <!-- A plain router offered to join one of the saved primaries. -->
+    <string name="mesh_join_card_title">Join a mesh</string>
+    <string name="mesh_join_card_body">Make this router a node of one of your other routers: it stops routing, keeps its Wi-Fi, and carries the primary\'s SSIDs with seamless hand-off. A backup is saved first and Leave mesh puts it back.</string>
+    <!-- %1$s: the primary's name. -->
+    <string name="mesh_join_named">Join %1$s</string>
+
+    <!-- A router whose config is a node's, with no record on this phone. %1$s: the gateway address. -->
+    <string name="mesh_recovery_title">Set up as a node</string>
+    <string name="mesh_recovery_body">This router\'s config is a node\'s: its LAN points at %1$s as gateway, its DHCP server serves nobody, and it carries copied SSIDs. This phone has no record of that — the join ran from elsewhere, or the record was lost.</string>
+    <string name="mesh_recovery_body_mesh">This router\'s config is a node\'s: its LAN points at %1$s as gateway, its DHCP server serves nobody, and it carries copied SSIDs and a mesh point. This phone has no record of that — the join ran from elsewhere, or the record was lost.</string>
+    <string name="mesh_recovery_snapshot">Its pre-mesh config is kept on the router, so Leave mesh works from here regardless.</string>
+    <string name="mesh_recovery_no_primary">No saved router answers at %1$s. Add the primary to this app first, then come back here.</string>
+    <!-- %1$s: primary name, %2$s: its address, %3$s: "wired"/"wireless". -->
+    <string name="mesh_recovery_note">Recording it as a node of %1$s (%2$s), %3$s backhaul, changes nothing on the router.</string>
+    <string name="mesh_recording">Recording…</string>
+    <string name="mesh_recovery_mark">Mark as node of %1$s</string>
+
+    <!-- The page on a node. %1$s: the primary's name. -->
+    <string name="mesh_node_of">Node of %1$s</string>
+    <string name="mesh_link_down">link down</string>
+    <string name="mesh_node_copied_from">Wi-Fi copied from %1$s</string>
+    <plurals name="mesh_ssid_count">
+        <item quantity="one">%1$d SSID</item>
+        <item quantity="other">%1$d SSIDs</item>
+    </plurals>
+    <string name="mesh_open_named">Open %1$s</string>
+    <string name="mesh_node_body">This router carries %1$s\'s SSIDs and leaves DHCP, DNS and the firewall to it; its WAN socket is a LAN socket now. Guest and IoT here are copies too: change them on %1$s.</string>
+    <string name="mesh_node_leave_restore">Leaving restores the backup from when it joined, then reboots: its own address, DHCP and firewall come back and it sits behind its own WAN socket again.</string>
+    <string name="mesh_node_leave_forget">The backup from before it joined is on neither this phone nor the router, so leaving only forgets the mesh here; the router stays a node until it is reset by hand.</string>
+    <string name="mesh_restore_and_leave">Restore and leave</string>
+    <string name="mesh_forget">Forget the mesh</string>
+    <string name="mesh_hold_leave">Hold to leave</string>
+    <string name="mesh_finish_title">Finish the wireless backhaul</string>
+    <!-- %1$s: the primary's name, %2$s: the package to install. -->
+    <string name="mesh_finish_body">This node joined over the mesh, but its wpad build has no 802.11s, so the mesh point cannot come up and it reaches %1$s over the cable only. Installing %2$s completes the swap that could not run during the join; it downloads through %1$s, so keep the cable in.</string>
+    <string name="mesh_finish_swap_note">%1$s replaces %2$s (about 450 kB more). Wi-Fi on this node drops for about a minute while it swaps; the app reconnects on its own.</string>
+
+    <!-- Join wizard. %1$s is the primary's name unless noted. -->
+    <string name="mesh_join_read_now">Read %1$s just now.</string>
+    <string name="mesh_join_no_answer">%1$s did not answer from here. Its saved copy is what the wizard has.</string>
+    <!-- %1$s: the name typed for the new node. -->
+    <string name="mesh_join_add_named">Add %1$s</string>
+    <string name="mesh_join_step">step %1$d of %2$d</string>
+    <string name="mesh_join_name_title">What this node is</string>
+    <string name="mesh_join_name_body">The name is for the list and the router\'s own hostname. The backhaul is how it reaches %1$s: a cable, or the 802.11s mesh link over 5 GHz.</string>
+    <string name="mesh_join_field_name">NAME</string>
+    <string name="mesh_join_field_backhaul">BACKHAUL</string>
+    <!-- %1$s: the hostname the name becomes. -->
+    <string name="mesh_join_hostname">hostname %1$s</string>
+    <string name="mesh_join_wired_note">A cable from this router\'s WAN socket to a LAN socket of %1$s. Fastest, and the node gets its own 5 GHz channel.</string>
+    <!-- %1$s: mesh id, %2$s: band. -->
+    <string name="mesh_join_wireless_note">Joins %1$s on %2$s. Nodes relay for each other, so a far node can reach the primary through a nearer one. All wireless nodes share the primary\'s channel.</string>
+    <string name="mesh_join_no_link">%1$s has no mesh link yet. Open Network · Mesh there and turn it on first.</string>
+    <string name="mesh_join_reading_router">Reading this router…</string>
+    <string name="mesh_join_stale_copy">The copy of %1$s on this phone was taken before any mesh link. If you have turned it on there since, read it again — through the cable this router usually reaches it.</string>
+    <string name="mesh_reading">Reading…</string>
+    <string name="mesh_join_read_again">Read %1$s again</string>
+    <string name="mesh_join_needs_link">Needs the mesh link on %1$s</string>
+    <string name="mesh_next">Next</string>
+    <string name="mesh_cable_title">The cable</string>
+    <string name="mesh_cable_body_wired">Plug a cable from this router\'s WAN socket into any LAN socket of %1$s. That socket becomes a LAN socket when it joins, so the cable stays where it is.</string>
+    <string name="mesh_cable_body_swap">This router needs the 802.11s wpad build downloaded first, so it needs internet for a minute: plug its WAN socket into %1$s for now. The cable comes out once it has joined.</string>
+    <string name="mesh_cable_body_none">No cable needed: this wpad build already has 802.11s. Keeping one in during the join is still the safe way — if the mesh link never comes up, the node stays reachable over it.</string>
+    <!-- %1$s: the WAN address, %2$s: the primary's name. -->
+    <string name="mesh_cable_holds">WAN holds %1$s from %2$s</string>
+    <string name="mesh_cable_other_subnet">WAN is up at %1$s, which is not %2$s\'s subnet</string>
+    <string name="mesh_cable_nothing">nothing on the WAN socket yet</string>
+    <string name="mesh_cable_waiting">Waiting for the cable</string>
+    <string name="mesh_problem_cable_wired">Plug a cable from this router\'s WAN socket into a LAN socket of %1$s first.</string>
+    <string name="mesh_problem_cable_swap">The wpad swap downloads a package, so this router needs internet: plug its WAN socket into %1$s for now.</string>
+    <string name="mesh_review_title">On this router</string>
+    <!-- %1$d: the rollback window in seconds. -->
+    <plurals name="mesh_review_body">
+        <item quantity="one">What the join writes here, all in one batch under a %1$d-second rollback.</item>
+        <item quantity="other">What the join writes here, all in one batch under a %1$d-second rollback.</item>
+    </plurals>
+    <!-- Labels in the review list. -->
+    <string name="mesh_review_address">address</string>
+    <!-- %1$s/%2$d: the node's address and prefix, %3$s: the primary's address. -->
+    <string name="mesh_review_address_value">%1$s/%2$d · gateway and DNS %3$s</string>
+    <string name="mesh_review_hostname">hostname</string>
+    <!-- An SSID with no password. -->
+    <string name="mesh_review_open">open</string>
+    <!-- %1$s: mesh_review_channel or mesh_review_primary_channel. -->
+    <string name="mesh_review_mesh_point">mesh point on %1$s</string>
+    <string name="mesh_review_channel">ch %1$s</string>
+    <string name="mesh_review_primary_channel">the primary\'s channel</string>
+    <string name="mesh_review_backhaul">backhaul</string>
+    <string name="mesh_review_package">package</string>
+    <!-- %1$s: the package going in, %2$s: the one it replaces. -->
+    <string name="mesh_review_replaces">%1$s replaces %2$s</string>
+    <string name="mesh_review_not_yet">Not yet</string>
+    <string name="mesh_review_not_yet_body">The join will not run until these are sorted.</string>
+    <string name="mesh_review_then">Then</string>
+    <!-- %1$s: an SSID (or mesh_review_home_wifi), %2$s: the node's new address, %3$d: seconds. -->
+    <plurals name="mesh_review_then_body">
+        <item quantity="one">Once the config is written, this router changes address and your phone hops to %1$s on its own. The app finds the node at %2$s and confirms; if it cannot within %3$d second, the node puts everything back by itself.</item>
+        <item quantity="other">Once the config is written, this router changes address and your phone hops to %1$s on its own. The app finds the node at %2$s and confirms; if it cannot within %3$d seconds, the node puts everything back by itself.</item>
+    </plurals>
+    <string name="mesh_review_home_wifi">the home Wi-Fi</string>
+    <string name="mesh_apply_joined">Joined</string>
+    <string name="mesh_apply_rolled_back">Rolled back</string>
+    <string name="mesh_apply_stopped">Stopped</string>
+    <string name="mesh_apply_joining">Joining…</string>
+    <!-- %1$s: the node's name, %2$s: the primary's name, %3$s: the node's new address. -->
+    <string name="mesh_apply_done_named">%1$s is a node of %2$s at %3$s.</string>
+    <!-- %1$s: the primary's name, %2$s: the node's new address. -->
+    <string name="mesh_apply_done_this">This router is a node of %1$s at %2$s.</string>
+    <string name="mesh_apply_via_primary">Everything runs through %1$s over the cable; this phone stays where it is.</string>
+    <string name="mesh_apply_stay_near">Stay near %1$s; the phone changes Wi-Fi on its own partway through.</string>
+    <string name="mesh_unplug_title">Unplug the cable and place the node</string>
+    <string name="mesh_unplug_body">Put it where it should live. Its mesh point looks for %1$s on its own; the line below updates every few seconds while this screen is open.</string>
+    <string name="mesh_unplug_checking">checking…</string>
+    <string name="mesh_unplug_no_peer">no mesh peer yet</string>
+    <!-- %1$d: signal in dBm. -->
+    <string name="mesh_unplug_weak">linked at %1$d dBm — weak, move it closer</string>
+    <string name="mesh_unplug_linked">linked at %1$d dBm</string>
+    <string name="mesh_unplug_note">If the link never comes up, plug the cable back in: the node works wired on any of its sockets now, and its 2.4 GHz SSID is on the air regardless.</string>
+    <string name="mesh_open_node">Open the node</string>
+    <string name="mesh_done">Done</string>
+    <string name="mesh_back_to_router">Back to the router</string>
+
+    <!-- Leave the mesh. -->
+    <string name="mesh_leave_title">Leave the mesh</string>
+    <string name="mesh_leave_rebooting_title">Restored — rebooting</string>
+    <string name="mesh_leave_rebooting_body">The pre-mesh config is unpacked and the router is restarting with it. The connection has already dropped; that is expected.</string>
+    <!-- %1$s: the address the router comes back at. -->
+    <string name="mesh_leave_comes_back_note">It comes back at %1$s, on its own subnet, behind its own WAN socket. The saved entry follows it there.</string>
+    <string name="mesh_leave_what_happens">What happens</string>
+    <string name="mesh_leave_body_router">The config this router had before it joined is kept on the router itself. It goes back on with sysupgrade -r and the router reboots as exactly the router it was: its own address, its own DHCP and firewall, its own SSIDs. No phone needs to hold anything for this.</string>
+    <string name="mesh_leave_body_phone">The backup taken just before this router joined goes back on with sysupgrade -r, and the router reboots. It is then exactly the router it was: its own address, its own DHCP and firewall, its own SSIDs.</string>
+    <string name="mesh_leave_body_none">There is no pre-mesh backup on this phone for this router, so the app can only forget the mesh. The router keeps the node config until you restore it or reset it by hand.</string>
+    <!-- Labels in the leave list. -->
+    <string name="mesh_leave_archive">archive</string>
+    <string name="mesh_leave_on_router">on the router</string>
+    <string name="mesh_leave_comes_back_at">comes back at</string>
+    <string name="mesh_restoring">Restoring…</string>
+    <string name="mesh_hold_reboot">Hold — the router reboots</string>
+    <string name="mesh_forget_anyway">Forget the mesh anyway</string>
+    <string name="mesh_hold_forget">Hold to forget</string>
+    <!-- %1$s: the archive's file name. Shown after "Failed: ". -->
+    <string name="mesh_leave_not_on_phone">%1$s is not on this phone.</string>
+    <string name="mesh_journal_restore_title">Restore the pre-mesh snapshot and reboot</string>
+    <string name="mesh_restore_done">Restored. The router is rebooting.</string>
+    <!-- Shown after "Failed: ". -->
+    <string name="mesh_restore_absent">the router holds no pre-mesh snapshot.</string>
+    <string name="mesh_restore_refused">sysupgrade -r refused the archive. Nothing was rebooted.</string>
+
+    <!-- What the store reports. Journal titles (mesh_title_*) name the change in the journal. -->
+    <string name="mesh_error_unattended_rollback">The router put your previous Wi-Fi settings back on its own: the SSIDs did not come back after the last change and the app could not confirm it in time. Nothing else was touched.</string>
+    <string name="mesh_problem_no_80211s">This wpad build has no 802.11s and the app does not know which package would add it.</string>
+    <!-- %1$d: kB free, %2$s: the package, %3$d: kB it needs. -->
+    <string name="mesh_problem_overlay">Only %1$d kB free on the overlay; %2$s needs about %3$d kB.</string>
+    <string name="mesh_title_repair">Hand-off domains now follow the SSIDs</string>
+    <string name="mesh_done_repair">Hand-off domains now follow the SSIDs. Push the nodes if they are out of date.</string>
+    <string name="mesh_title_trunks">Guest and IoT now ride the backhaul to the nodes</string>
+    <string name="mesh_done_trunks">Guest and IoT now ride the backhaul to the nodes.</string>
+    <plurals name="mesh_title_roaming_on">
+        <item quantity="one">Hand-off is on across %1$d SSID</item>
+        <item quantity="other">Hand-off is on across %1$d SSIDs</item>
+    </plurals>
+    <plurals name="mesh_done_roaming_on">
+        <item quantity="one">Hand-off is on across %1$d SSID.</item>
+        <item quantity="other">Hand-off is on across %1$d SSIDs.</item>
+    </plurals>
+    <string name="mesh_title_roaming_off">Hand-off is off</string>
+    <string name="mesh_done_roaming_off">Hand-off is off. The SSIDs and passwords are as they were.</string>
+    <!-- %1$s: the radio section (radio1). -->
+    <string name="mesh_title_link_on">The mesh link is up on %1$s</string>
+    <string name="mesh_done_link_on">The mesh link is up on %1$s. Wireless nodes can join now.</string>
+    <string name="mesh_title_link_off">The mesh link is gone</string>
+    <string name="mesh_done_link_off">The mesh link is gone. Wireless nodes lose their uplink.</string>
+    <!-- %1$s: the package going out, %2$s: the one coming in. -->
+    <string name="mesh_title_swap">Swap %1$s for %2$s</string>
+    <string name="mesh_swap_done">%1$s is in. The radios are back.</string>
+    <!-- %1$s: the package that did not go in, %2$s: the one the router kept. -->
+    <string name="mesh_swap_failed">%1$s did not go in; the router kept %2$s. See the log below.</string>
+    <string name="mesh_swap_kept">the router kept %1$s</string>
+    <string name="mesh_swap_silent">The router has not answered since the swap. Give it a minute, then pull to refresh.</string>
+    <string name="mesh_sync_no_credentials">no saved key or password</string>
+    <string name="mesh_sync_no_answer">did not answer</string>
+    <string name="mesh_sync_failed">failed</string>
+    <plurals name="mesh_sync_pushed">
+        <item quantity="one">Wi-Fi pushed to %1$d node.</item>
+        <item quantity="other">Wi-Fi pushed to %1$d nodes.</item>
+    </plurals>
+    <!-- %1$d nodes pushed, %2$d could not be reached. -->
+    <string name="mesh_sync_partial">Pushed to %1$d, could not reach %2$d.</string>
+    <string name="mesh_wifi_waiting">Applied. Waiting for the SSIDs to come back…</string>
+    <!-- Journal read-back and rollback words for a guarded Wi-Fi change. -->
+    <string name="mesh_journal_aps_back">every AP back on the air with a channel</string>
+    <string name="mesh_journal_rollback_disarmed">armed · disarmed</string>
+    <string name="mesh_journal_rollback_app">armed · put back by the app</string>
+    <string name="mesh_journal_rollback_none">none armed</string>
+    <!-- %1$d: seconds waited. -->
+    <string name="mesh_error_rolled_back">Rolled back: the SSIDs did not come back within %1$d s. The previous wireless settings are restored.</string>
+    <!-- %2$s: the hostapd options it rejected, joined with ", ". -->
+    <string name="mesh_error_rolled_back_rejected">Rolled back: the SSIDs did not come back within %1$d s — hostapd rejected %2$s. The previous wireless settings are restored.</string>
+    <string name="mesh_link_dropped">The link dropped during the reload, which is expected on Wi-Fi.</string>
+
+    <!-- Hand-off notes on the review. %1$s: an SSID. -->
+    <string name="mesh_note_open">%1$s is open: clients still roam, but the hand-off needs a WPA2 or WPA3 password to be seamless.</string>
+    <!-- %2$s: its encryption (WPA/WPA2 mixed). -->
+    <string name="mesh_note_wpa1">%1$s uses %2$s: hand-off is skipped, since WPA1 clients cannot do it.</string>
+    <string name="mesh_note_no_11v">802.11v steering is left out: this hostapd build does not know bss_transition, and one option it does not know takes every SSID on the radio off the air. wpad-mbedtls or wpad-openssl would add it.</string>
+    <string name="mesh_note_no_11k">802.11k neighbour reports are left out: this hostapd build does not support them.</string>
+    <string name="mesh_note_no_11r">802.11r fast transition is left out: this hostapd build does not support it.</string>
+    <!-- Why the mesh link or a join cannot go ahead. -->
+    <string name="mesh_problem_no_5g">This router has no 5 GHz radio for the mesh link.</string>
+    <!-- %1$s: the radio section (radio1). -->
+    <string name="mesh_problem_country">Set the country on %1$s first (System · Country): without one, 5 GHz channels above 48 cannot be used.</string>
+    <string name="mesh_problem_radio_off">%1$s is switched off.</string>
+    <string name="mesh_problem_other_primary">This router is already a node of another primary. Leave that mesh first.</string>
+    <string name="mesh_problem_no_lan">This router has no `lan` interface to work with.</string>
+    <!-- %1$s/%2$d: the primary's address and prefix. -->
+    <string name="mesh_problem_no_address">No free address below the DHCP pool on %1$s/%2$d.</string>
+    <string name="mesh_problem_no_radios">This router has no radios; a node without Wi-Fi extends nothing.</string>
+    <string name="mesh_problem_no_ssid">The primary has no SSID on its LAN to copy. Set one up on %1$s first.</string>
+    <string name="mesh_problem_no_link">%1$s has no mesh link yet. Turn on wireless mesh there first.</string>
+    <!-- %1$s: a band (5G). -->
+    <string name="mesh_problem_no_band">This router has no %1$s radio, which is the band the mesh link uses.</string>
+    <!-- %1$d: kB free, %2$d: kB needed. -->
+    <string name="mesh_problem_overlay_node">Only %1$d kB free on the overlay; the mesh-capable wpad needs about %2$d kB.</string>
+    <string name="mesh_problem_no_wpad">No wpad package found on this router, so its 802.11s support cannot be worked out.</string>
+    <string name="mesh_problem_wpad_mini">wpad-mini cannot do 802.11r hand-off. Install wpad-basic-mbedtls (or the mesh build) first.</string>
+    <!-- Notes on the join review. %1$s: the primary's name. -->
+    <string name="mesh_note_node_dhcp">DHCP, DNS and the firewall turn off on this router; %1$s keeps doing that for the whole LAN.</string>
+    <string name="mesh_note_node_wan">Its WAN socket becomes a LAN socket, so the cable to %1$s can stay where it is.</string>
+    <!-- %2$s: a band (5G, 5 GHz), %3$s: a channel. -->
+    <string name="mesh_note_node_channel">Wireless nodes share %1$s\'s %2$s channel %3$s; the 2.4 GHz SSID stays reachable even if the link never comes up.</string>
+    <!-- %1$s: the package going in, %2$s: the one it replaces. -->
+    <string name="mesh_note_node_swap">%1$s replaces %2$s first, while this router still has internet through its WAN socket. Wi-Fi here drops for about a minute.</string>
+    <string name="mesh_note_node_backup">A backup of this router is saved to this phone first; Leave mesh puts it back.</string>
+    <!-- Why a node's Wi-Fi differs from the primary's, shown on a chip and in a sentence. -->
+    <string name="mesh_drift_unset">unset</string>
+    <!-- %1$s: a band. -->
+    <string name="mesh_drift_radio_off">%1$s radio is off</string>
+    <string name="mesh_drift_country">country %1$s → %2$s</string>
+    <string name="mesh_drift_channel">%1$s channel %2$s → %3$s</string>
+    <string name="mesh_drift_width">%1$s width %2$s → %3$s</string>
+    <!-- %2$s: SSIDs joined with ", ". -->
+    <plurals name="mesh_drift_ssids_add">
+        <item quantity="one">%1$d SSID to add: %2$s</item>
+        <item quantity="other">%1$d SSIDs to add: %2$s</item>
+    </plurals>
+    <plurals name="mesh_drift_ssids_drop">
+        <item quantity="one">%1$d SSID to drop: %2$s</item>
+        <item quantity="other">%1$d SSIDs to drop: %2$s</item>
+    </plurals>
+    <string name="mesh_drift_ssids_differ">SSIDs differ: %1$s → %2$s</string>
+    <string name="mesh_drift_domain">hand-off domain does not match the SSID</string>
+    <string name="mesh_drift_other">password, security or hand-off differs</string>
+</resources>

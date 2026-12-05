@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -159,10 +162,13 @@ data class MeshExtraNet(
     val bridge: String get() = "br-x-${name.take(8)}"
 }
 
-/** How a node reaches its primary. */
-enum class Backhaul(val uci: String, val label: String) {
-    Wired("wired", "Wired"),
-    Wireless("wireless", "Wireless");
+/**
+ * How a node reaches its primary: [uci] as stored, [label] on a chip, [inline] inside a line
+ * ("wired backhaul", "Bedroom · wireless").
+ */
+enum class Backhaul(val uci: String, @param:StringRes val label: Int, @param:StringRes val inline: Int) {
+    Wired("wired", R.string.mesh_backhaul_wired, R.string.mesh_backhaul_wired_inline),
+    Wireless("wireless", R.string.mesh_backhaul_wireless, R.string.mesh_backhaul_wireless_inline);
 
     companion object {
         fun of(value: String?): Backhaul? = entries.firstOrNull { it.uci == value }
@@ -207,8 +213,8 @@ data class NodePlan(
     val ops: List<String>,
     val packages: List<String>,
     val swap: WpadSwap?,
-    val problems: List<String>,
-    val notes: List<String>,
+    val problems: List<UiText>,
+    val notes: List<UiText>,
     /** The node radio carrying the mesh point, for a wireless node. */
     val meshRadio: String?,
 )
@@ -430,6 +436,7 @@ object MeshOps {
                         n in lanPorts -> SocketRole.Lan
                         else -> SocketRole.Free
                     }
+                    // "port 5" is still English (#18): AddNode's drawing (batch 3) shows it.
                     CaseSocket(id, if (role == SocketRole.Wan) "WAN" else onCase ?: "port $n", role)
                 }
             }
@@ -580,21 +587,18 @@ object MeshOps {
         }
 
     /** The SSIDs whose hand-off would be skipped, and the options this hostapd cannot take, for the review card. */
-    fun roamingNotes(lanAps: List<WifiNetwork>, skip: Set<String> = emptySet()): List<String> = lanAps
+    fun roamingNotes(lanAps: List<WifiNetwork>, skip: Set<String> = emptySet()): List<UiText> = lanAps
         .filter { it.mode == "ap" && it.section != MESH_SECTION && !roamingCapable(it.encryption) }
         .map { ap ->
             if (ap.encryption == "none" || ap.encryption.isEmpty()) {
-                "${ap.ssid} is open: clients still roam, but the hand-off needs a WPA2 or WPA3 password to be seamless."
+                UiText.res(R.string.mesh_note_open, ap.ssid)
             } else {
-                "${ap.ssid} uses ${Parsers.encryptionLabel(ap.encryption)}: hand-off is skipped, since WPA1 clients cannot do it."
+                UiText.res(R.string.mesh_note_wpa1, ap.ssid, Parsers.encryptionLabel(ap.encryption))
             }
         } + buildList {
-            if ("bss_transition" in skip) add(
-                "802.11v steering is left out: this hostapd build does not know bss_transition, and one option it " +
-                    "does not know takes every SSID on the radio off the air. wpad-mbedtls or wpad-openssl would add it."
-            )
-            if ("ieee80211k" in skip) add("802.11k neighbour reports are left out: this hostapd build does not support them.")
-            if ("ieee80211r" in skip) add("802.11r fast transition is left out: this hostapd build does not support it.")
+            if ("bss_transition" in skip) add(UiText.res(R.string.mesh_note_no_11v))
+            if ("ieee80211k" in skip) add(UiText.res(R.string.mesh_note_no_11k))
+            if ("ieee80211r" in skip) add(UiText.res(R.string.mesh_note_no_11r))
         }
 
     /** An 802.11s point on [radio], bridged into the LAN like an AP would be. */
@@ -629,10 +633,10 @@ object MeshOps {
         pinnedChannel(radio, operatingChannel)?.let { listOf("set wireless.${radio.section}.channel='$it'") }.orEmpty()
 
     /** The problems with a primary's mesh radio, before anything is written. */
-    fun meshRadioProblems(radio: WifiRadio?): List<String> = buildList {
-        if (radio == null) { add("This router has no 5 GHz radio for the mesh link."); return@buildList }
-        if (radio.country.isBlank()) add("Set the country on ${radio.section} first (System · Country): without one, 5 GHz channels above 48 cannot be used.")
-        if (radio.disabled) add("${radio.section} is switched off.")
+    fun meshRadioProblems(radio: WifiRadio?): List<UiText> = buildList {
+        if (radio == null) { add(UiText.res(R.string.mesh_problem_no_5g)); return@buildList }
+        if (radio.country.isBlank()) add(UiText.res(R.string.mesh_problem_country, radio.section))
+        if (radio.disabled) add(UiText.res(R.string.mesh_problem_radio_off, radio.section))
     }
 
     /**
@@ -670,7 +674,11 @@ object MeshOps {
         return cleaned.take(63).ifEmpty { "node" }
     }
 
-    /** "Node 2" for a primary with one node already, and so on. */
+    /**
+     * "Node 2" for a primary with one node already, and so on. Still English (#18): its one
+     * caller, [com.vivekkaushik.wrtpulse.data.MeshJoin], has no Context and the name becomes the
+     * hostname; the join's batch (3) decides where it is resolved.
+     */
     fun defaultNodeName(existing: Int): String = "Node ${existing + 2}"
 
     /**
@@ -848,15 +856,20 @@ object MeshOps {
         radioDrift(profile, radios, meshRadio) == null
 
     /** "5 GHz channel 149 → 36" — the first radio setting that differs, or null. */
-    fun radioDrift(profile: MeshProfile, radios: List<WifiRadio>, meshRadio: String?): String? {
+    fun radioDrift(profile: MeshProfile, radios: List<WifiRadio>, meshRadio: String?): UiText? {
+        fun orUnset(value: String): Any = value.ifBlank { null } ?: UiText.res(R.string.mesh_drift_unset)
         radios.forEach { radio ->
             val plan = profile.radioFor(radio.band) ?: return@forEach
-            if (radio.disabled) return "${radio.band} radio is off"
-            if (plan.country.isNotBlank() && radio.country != plan.country) return "country ${radio.country.ifBlank { "unset" }} → ${plan.country}"
-            if (radio.section == meshRadio && plan.channel.isNotBlank() && plan.channel != "auto" && radio.channel != plan.channel) {
-                return "${radio.band} channel ${radio.channel} → ${plan.channel}"
+            if (radio.disabled) return UiText.res(R.string.mesh_drift_radio_off, radio.band)
+            if (plan.country.isNotBlank() && radio.country != plan.country) {
+                return UiText.res(R.string.mesh_drift_country, orUnset(radio.country), plan.country)
             }
-            if (plan.htmode.isNotBlank() && radio.htmode != plan.htmode) return "${radio.band} width ${radio.htmode.ifBlank { "unset" }} → ${plan.htmode}"
+            if (radio.section == meshRadio && plan.channel.isNotBlank() && plan.channel != "auto" && radio.channel != plan.channel) {
+                return UiText.res(R.string.mesh_drift_channel, radio.band, radio.channel, plan.channel)
+            }
+            if (plan.htmode.isNotBlank() && radio.htmode != plan.htmode) {
+                return UiText.res(R.string.mesh_drift_width, radio.band, orUnset(radio.htmode), plan.htmode)
+            }
         }
         return null
     }
@@ -1029,7 +1042,7 @@ object MeshOps {
     }
 
     /** "SSID or password changed" / "1 SSID added" — what a node's drift looks like. */
-    fun driftSummary(profile: MeshProfile, radios: List<WifiRadio>, existing: List<WifiNetwork>): String {
+    fun driftSummary(profile: MeshProfile, radios: List<WifiRadio>, existing: List<WifiNetwork>): UiText {
         val bands = radios.map { it.band }.toSet()
         val wanted = (radios.flatMap { r -> ssidsFor(profile, r.band).map { it.ssid } } +
             profile.extras.flatMap { x -> x.ssids.filter { it.band in bands }.map { it.ssid } }).toSet()
@@ -1037,12 +1050,14 @@ object MeshOps {
         val added = wanted - have
         val gone = have - wanted
         return when {
-            added.isNotEmpty() && gone.isEmpty() -> "${added.size} SSID${if (added.size == 1) "" else "s"} to add: ${added.joinToString(", ")}"
-            gone.isNotEmpty() && added.isEmpty() -> "${gone.size} SSID${if (gone.size == 1) "" else "s"} to drop: ${gone.joinToString(", ")}"
-            added.isNotEmpty() -> "SSIDs differ: ${gone.joinToString(", ")} → ${added.joinToString(", ")}"
+            added.isNotEmpty() && gone.isEmpty() ->
+                UiText.plural(R.plurals.mesh_drift_ssids_add, added.size, added.size, added.joinToString(", "))
+            gone.isNotEmpty() && added.isEmpty() ->
+                UiText.plural(R.plurals.mesh_drift_ssids_drop, gone.size, gone.size, gone.joinToString(", "))
+            added.isNotEmpty() -> UiText.res(R.string.mesh_drift_ssids_differ, gone.joinToString(", "), added.joinToString(", "))
             existing.any { (it.section.startsWith(AP_PREFIX) || it.section.startsWith(EXTRA_PREFIX)) && it.ieee80211r && it.mobilityDomain != mobilityDomain(it.ssid) } ->
-                "hand-off domain does not match the SSID"
-            else -> "password, security or hand-off differs"
+                UiText.res(R.string.mesh_drift_domain)
+            else -> UiText.res(R.string.mesh_drift_other)
         }
     }
 
@@ -1126,38 +1141,37 @@ object MeshOps {
         backhaul: Backhaul,
         address: String?,
         alreadyNodeOf: String?,
-    ): List<String> = buildList {
-        if (alreadyNodeOf != null && alreadyNodeOf != profile.primaryIdentity) {
-            add("This router is already a node of another primary. Leave that mesh first.")
-        }
-        if (node.lan == null) add("This router has no `lan` interface to work with.")
-        if (address == null) add("No free address below the DHCP pool on ${profile.primaryIp}/${profile.prefix}.")
-        if (node.radios.isEmpty()) add("This router has no radios; a node without Wi-Fi extends nothing.")
-        if (profile.ssids.isEmpty()) add("The primary has no SSID on its LAN to copy. Set one up on ${profile.primaryName} first.")
+    ): List<UiText> = buildList {
+        if (alreadyNodeOf != null && alreadyNodeOf != profile.primaryIdentity) add(UiText.res(R.string.mesh_problem_other_primary))
+        if (node.lan == null) add(UiText.res(R.string.mesh_problem_no_lan))
+        if (address == null) add(UiText.res(R.string.mesh_problem_no_address, profile.primaryIp, profile.prefix))
+        if (node.radios.isEmpty()) add(UiText.res(R.string.mesh_problem_no_radios))
+        if (profile.ssids.isEmpty()) add(UiText.res(R.string.mesh_problem_no_ssid, profile.primaryName))
         if (backhaul == Backhaul.Wireless) {
-            if (!profile.wirelessReady) add("${profile.primaryName} has no mesh link yet. Turn on wireless mesh there first.")
-            else if (meshRadioOf(profile, node) == null) add("This router has no ${profile.meshBand} radio, which is the band the mesh link uses.")
+            if (!profile.wirelessReady) add(UiText.res(R.string.mesh_problem_no_link, profile.primaryName))
+            else if (meshRadioOf(profile, node) == null) add(UiText.res(R.string.mesh_problem_no_band, profile.meshBand.orEmpty()))
             val swap = wpadSwap(node.wpad, node.meshCapable)
             if (swap != null) {
                 val free = node.overlayFreeKb
-                if (free != null && free < MIN_SWAP_KB) add("Only $free kB free on the overlay; the mesh-capable wpad needs about $MIN_SWAP_KB kB.")
+                if (free != null && free < MIN_SWAP_KB) add(UiText.res(R.string.mesh_problem_overlay_node, free, MIN_SWAP_KB))
             } else if (!node.meshCapable && node.wpad.isEmpty()) {
-                add("No wpad package found on this router, so its 802.11s support cannot be worked out.")
+                add(UiText.res(R.string.mesh_problem_no_wpad))
             }
         }
-        if (node.wpad == "wpad-mini") add("wpad-mini cannot do 802.11r hand-off. Install wpad-basic-mbedtls (or the mesh build) first.")
+        if (node.wpad == "wpad-mini") add(UiText.res(R.string.mesh_problem_wpad_mini))
     }
 
     /** What the review card says beyond the ops themselves. */
-    fun nodeNotes(profile: MeshProfile, node: MeshNodeState, backhaul: Backhaul, swap: WpadSwap?): List<String> = buildList {
-        add("DHCP, DNS and the firewall turn off on this router; ${profile.primaryName} keeps doing that for the whole LAN.")
-        add("Its WAN socket becomes a LAN socket, so the cable to ${profile.primaryName} can stay where it is.")
+    fun nodeNotes(profile: MeshProfile, node: MeshNodeState, backhaul: Backhaul, swap: WpadSwap?): List<UiText> = buildList {
+        add(UiText.res(R.string.mesh_note_node_dhcp, profile.primaryName))
+        add(UiText.res(R.string.mesh_note_node_wan, profile.primaryName))
         if (backhaul == Backhaul.Wireless) {
-            add("Wireless nodes share ${profile.primaryName}'s ${profile.meshBand ?: "5 GHz"} channel ${profile.radioFor(profile.meshBand ?: "5G")?.channel ?: ""}; the 2.4 GHz SSID stays reachable even if the link never comes up.")
-            if (swap != null) add("${swap.install} replaces ${swap.remove} first, while this router still has internet through its WAN socket. Wi-Fi here drops for about a minute.")
+            val band = profile.meshBand ?: "5 GHz" // a band name, the same in every language
+            add(UiText.res(R.string.mesh_note_node_channel, profile.primaryName, band, profile.radioFor(profile.meshBand ?: "5G")?.channel.orEmpty()))
+            if (swap != null) add(UiText.res(R.string.mesh_note_node_swap, swap.install, swap.remove))
         }
         addAll(roamingNotes(profile.ssids.map { WifiNetwork(section = "", device = "", ssid = it.ssid, encryption = it.encryption, key = it.key, disabled = false, network = "lan") }, unsupportedRoaming(node.hostapdUnknown)))
-        add("A backup of this router is saved to this phone first; Leave mesh puts it back.")
+        add(UiText.res(R.string.mesh_note_node_backup))
     }
 
     const val MIN_SWAP_KB = 1024L

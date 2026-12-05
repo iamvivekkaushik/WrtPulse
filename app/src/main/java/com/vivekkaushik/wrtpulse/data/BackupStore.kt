@@ -514,3 +514,10 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
         private fun isIpv4(s: String) = IPV4.matches(s)
     }
 }
+
+/**
+ * Whether one of this store's String results is a failure — read off its words, the way the
+ * screens did before #18. A bridge for callers already converted (Network › Mesh › Leave) until
+ * batch 9 gives BackupStore typed [com.vivekkaushik.wrtpulse.text.Outcome]s; delete it then.
+ */
+fun backupFailed(message: String): Boolean = message.startsWith("Failed")
