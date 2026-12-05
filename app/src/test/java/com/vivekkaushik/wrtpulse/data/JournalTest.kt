@@ -10,6 +10,7 @@ import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Ddns
+import com.vivekkaushik.wrtpulse.text.TestStrings
 import com.vivekkaushik.wrtpulse.ops.WgAdd
 import com.vivekkaushik.wrtpulse.ops.WgAddKeys
 import com.vivekkaushik.wrtpulse.ops.WgPrivateKey
@@ -38,7 +39,7 @@ internal class ListSink : JournalSink {
 
 /** A journal whose inserts run at once, on the caller's thread, into [sink]. */
 internal fun testJournal(sink: ListSink, router: String = "home"): Journal =
-    Journal(router, sink, CoroutineScope(Dispatchers.Unconfined), clock = { 1_764_950_000_000L })
+    Journal(router, sink, CoroutineScope(Dispatchers.Unconfined), clock = { 1_764_950_000_000L }, text = TestStrings::resolve)
 
 /** Every text field of an entry, as stored, Copy and Share included. */
 internal fun JournalEntry.everything(): String =

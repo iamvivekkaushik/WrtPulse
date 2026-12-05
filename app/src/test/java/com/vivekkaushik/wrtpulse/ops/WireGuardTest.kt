@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -397,7 +398,7 @@ class WireGuardTest {
         val state = WgState(WG_NOW, "/usr/bin/wg", null, null, merged)
         assertFalse(WireGuard.hubWarns(state.copy(interfaces = merged.filter { it.name != "wg3" })))
         assertTrue(WireGuard.hubWarns(state))
-        assertEquals("0 of 4 up · no peers", WireGuard.hubSummary(state))
+        assertEquals("0 of 4 up · no peers", WireGuard.hubSummary(state).en())
     }
 
     @Test
@@ -485,7 +486,7 @@ class WireGuardTest {
         val office = wg1.peers.single()
         assertFalse(office.live)
         assertEquals("[2001:db8::50]:51820", office.endpoint)
-        assertEquals("—", WireGuard.handshakeLabel(office, WG_NOW))
+        assertEquals("—", WireGuard.handshakeLabel(office, WG_NOW).en())
     }
 
     @Test
@@ -511,21 +512,21 @@ class WireGuardTest {
         assertEquals(HandshakeLook.NOT_LIVE, look(null))
         // A router clock stepped back after the handshake reads as just now, not negative.
         assertEquals(HandshakeLook.FRESH, look(WG_NOW + 30))
-        assertEquals("0 s ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW + 30), WG_NOW))
-        assertEquals("never", WireGuard.handshakeLabel(peer(handshake = 0), WG_NOW))
+        assertEquals("0 s ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW + 30), WG_NOW).en())
+        assertEquals("never", WireGuard.handshakeLabel(peer(handshake = 0), WG_NOW).en())
         // No router clock in the read: no age, rather than one against 1970.
-        assertEquals("—", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 42), 0))
+        assertEquals("—", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 42), 0).en())
     }
 
     @Test
     fun `ages read in the design's units`() {
-        assertEquals("42 s ago", WireGuard.ageLabel(42))
-        assertEquals("59 s ago", WireGuard.ageLabel(59))
-        assertEquals("1 min ago", WireGuard.ageLabel(60))
-        assertEquals("59 min ago", WireGuard.ageLabel(3_599))
-        assertEquals("1 h ago", WireGuard.ageLabel(3_600))
-        assertEquals("23 h ago", WireGuard.ageLabel(86_399))
-        assertEquals("6 d ago", WireGuard.ageLabel(6 * 86_400 + 5))
+        assertEquals("42 s ago", WireGuard.ageLabel(42).en())
+        assertEquals("59 s ago", WireGuard.ageLabel(59).en())
+        assertEquals("1 min ago", WireGuard.ageLabel(60).en())
+        assertEquals("59 min ago", WireGuard.ageLabel(3_599).en())
+        assertEquals("1 h ago", WireGuard.ageLabel(3_600).en())
+        assertEquals("23 h ago", WireGuard.ageLabel(86_399).en())
+        assertEquals("6 d ago", WireGuard.ageLabel(6 * 86_400 + 5).en())
     }
 
     // ---- the hub card ----
@@ -534,10 +535,10 @@ class WireGuardTest {
     fun `the hub card says how many peers were seen within a day of the read`() {
         // pixel-8 (42 s), old-thinkpad (6 d), the unnamed one (never); spare is disabled.
         val wg0Only = state().let { it.copy(interfaces = it.interfaces.take(1)) }
-        assertEquals("wg0 up · 1 of 3 peers seen in 24 h", WireGuard.hubSummary(wg0Only))
+        assertEquals("wg0 up · 1 of 3 peers seen in 24 h", WireGuard.hubSummary(wg0Only).en())
         assertFalse(WireGuard.hubWarns(wg0Only))
         // Two interfaces are counted, not named: named, the line ran past the card's width.
-        assertEquals("1 of 2 up · 1 of 4 peers seen in 24 h", WireGuard.hubSummary(state()))
+        assertEquals("1 of 2 up · 1 of 4 peers seen in 24 h", WireGuard.hubSummary(state()).en())
         assertTrue(WireGuard.hubWarns(state()))
     }
 
@@ -545,23 +546,23 @@ class WireGuardTest {
     fun `a day is counted to the second, on the boundary the page dims at`() {
         fun summary(vararg handshakes: Long) = WireGuard.hubSummary(
             WgState(WG_NOW, "/usr/bin/wg", null, null, listOf(iface("wg0", up = true, peers = handshakes.map { peer(handshake = it) })))
-        )
+        ).en()
         assertEquals("wg0 up · 1 of 1 peer seen in 24 h", summary(WG_NOW - 86_399))
         assertEquals("wg0 up · 0 of 1 peer seen in 24 h", summary(WG_NOW - 86_400))
         // The page dims that same peer, a day old: the hub doesn't count what the page dims.
         assertEquals(HandshakeLook.OLD, WireGuard.look(peer(handshake = WG_NOW - 86_400), WG_NOW))
-        assertEquals("1 d ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 86_400), WG_NOW))
+        assertEquals("1 d ago", WireGuard.handshakeLabel(peer(handshake = WG_NOW - 86_400), WG_NOW).en())
         assertEquals("wg0 up · 2 of 2 peers seen in 24 h", summary(WG_NOW - 1, WG_NOW - 2))
         assertEquals("wg0 up · no peers", summary())
     }
 
     @Test
     fun `the hub card with no WireGuard at all, with config but no wg, and with every interface down`() {
-        assertEquals("wireguard-tools not installed", WireGuard.hubSummary(WgState(WG_NOW, null, null, null, emptyList())))
+        assertEquals("wireguard-tools not installed", WireGuard.hubSummary(WgState(WG_NOW, null, null, null, emptyList())).en())
         assertFalse(WireGuard.hubWarns(WgState(WG_NOW, null, null, null, emptyList())))
-        assertEquals("wg installed · no interfaces", WireGuard.hubSummary(WgState(WG_NOW, "/usr/bin/wg", null, null, emptyList())))
+        assertEquals("wg installed · no interfaces", WireGuard.hubSummary(WgState(WG_NOW, "/usr/bin/wg", null, null, emptyList())).en())
         val down = WgState(WG_NOW, null, null, null, listOf(iface("wg0", up = false, peers = listOf(peer(null), peer(null)))))
-        assertEquals("wg0 down · wg not installed · 2 peers", WireGuard.hubSummary(down))
+        assertEquals("wg0 down · wg not installed · 2 peers", WireGuard.hubSummary(down).en())
         assertTrue(WireGuard.hubWarns(down))
     }
 

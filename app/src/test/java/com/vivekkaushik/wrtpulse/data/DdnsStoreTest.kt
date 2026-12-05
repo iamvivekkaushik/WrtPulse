@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -221,8 +222,8 @@ class DdnsStoreTest {
         assertEquals(1, store.pendingCount)
         assertTrue(store.shownOps().contains("set ddns.duckdns.password='${Ddns.MASK}'"))
         assertTrue(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
-        assertTrue(store.outcome!!.message.contains("ddns.duckdns reads enabled '1', lookup_host 'lab.duckdns.org', password set"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en().contains("ddns.duckdns reads enabled '1', lookup_host 'lab.duckdns.org', password set"))
         assertEquals(emptyMap<String, Any>(), store.staged)
         assertEquals(CANARY, router.uci["duckdns"]?.get("password"))
         assertTrue(router.boot)
@@ -278,7 +279,7 @@ class DdnsStoreTest {
             prepare(router)
             store.shownOps().forEach { assertFalse(it, it.contains(CANARY)) }
             store.apply()
-            listOfNotNull(store.outcome?.message, store.error, store.state?.toString()).forEach {
+            listOfNotNull(store.outcome?.message?.en(), store.error?.en(), store.state?.toString()).forEach {
                 assertFalse(it, it.contains(CANARY))
             }
             store.shownOps().forEach { assertFalse(it, it.contains(CANARY)) }
@@ -297,7 +298,7 @@ class DdnsStoreTest {
         assertTrue(store.apply())
         assertEquals("set ddns.myddns.enabled='0'\n", router.stdins.single())
         assertNull(router.pids["myddns"])
-        assertTrue(store.outcome!!.message.contains("no updater runs for it"))
+        assertTrue(store.outcome!!.message.en().contains("no updater runs for it"))
         // Switching back to what the router has unstages.
         store.toggle("myddns")
         store.toggle("myddns")
@@ -314,7 +315,7 @@ class DdnsStoreTest {
         assertEquals(listOf("delete ddns.myddns"), store.shownOps())
         assertTrue(store.apply())
         assertFalse(router.uci.containsKey("myddns"))
-        assertTrue(store.outcome!!.message.contains("ddns.myddns is gone"))
+        assertTrue(store.outcome!!.message.en().contains("ddns.myddns is gone"))
         // Nothing on: rc.d isn't enabled for it.
         assertFalse(router.boot)
     }
@@ -326,8 +327,8 @@ class DdnsStoreTest {
         store.load()
         store.toggle("myddns")
         assertFalse(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("uci changes ddns still lists 3 lines"))
-        assertTrue(store.outcome!!.message.contains("The command exited 1: uci: I/O error"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("uci changes ddns still lists 3 lines"))
+        assertTrue(store.outcome!!.message.en().contains("The command exited 1: uci: I/O error"))
         assertEquals(setOf("myddns"), store.staged.keys)
     }
 
@@ -338,7 +339,7 @@ class DdnsStoreTest {
         store.load()
         store.stageDuck()
         assertFalse(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("no updater runs for duckdns"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("no updater runs for duckdns"))
         // uci holds it, so it isn't staged again.
         assertTrue(store.staged.isEmpty())
     }
@@ -350,7 +351,7 @@ class DdnsStoreTest {
         store.load()
         val sec = store.addNew(DdnsProvider.DUCKDNS)!!
         store.edit(sec) { it.copy(host = "lab", secret = "a'\$(reboot)'") }
-        assertTrue(store.problems().single().startsWith("duckdns: The token can't hold"))
+        assertTrue(store.problems().single().en().startsWith("duckdns: The token can't hold"))
         assertFalse(store.apply())
         assertTrue(router.stdins.isEmpty())
     }
@@ -362,7 +363,7 @@ class DdnsStoreTest {
         store.load()
         val sec = store.addNew(DdnsProvider.CLOUDFLARE)!!
         store.edit(sec) { it.copy(host = "vpn.example.com", zone = "example.com", secret = "tok") }
-        val p = store.problems()
+        val p = store.problems().map { it.en() }
         assertTrue(p.toString(), p.any { it.contains("ddns-scripts-cloudflare") })
         assertTrue(p.toString(), p.any { it.contains("ca-bundle") })
         assertFalse(store.apply())
@@ -392,7 +393,7 @@ class DdnsStoreTest {
         store.load()
         assertTrue(store.updateNow("myddns"))
         assertTrue(router.execs.contains(Commands.ddnsUpdateNow("myddns")))
-        assertTrue(store.updateOutcome!!.second.message, store.updateOutcome!!.second.message.startsWith("Sent: the provider took 82.44.19.7"))
+        assertTrue(store.updateOutcome!!.second.message.en(), store.updateOutcome!!.second.message.en().startsWith("Sent: the provider took 82.44.19.7"))
         assertNull(store.updating)
     }
 
@@ -402,7 +403,7 @@ class DdnsStoreTest {
         val store = store(router)
         store.load()
         assertFalse(store.updateNow("myddns"))
-        assertEquals("The update didn't go through: IP update not accepted by DDNS Provider", store.updateOutcome!!.second.message)
+        assertEquals("The update didn't go through: IP update not accepted by DDNS Provider", store.updateOutcome!!.second.message.en())
     }
 
     @Test
@@ -424,7 +425,7 @@ class DdnsStoreTest {
         val plan = store.planInstall(Ddns.PACKAGE)
         assertNull(plan.problem)
         assertEquals(2, plan.packages.size)
-        assertTrue(store.install(Ddns.PACKAGE).startsWith("Installed — ddns-scripts 2.8.7-1 is there."))
+        assertTrue(store.install(Ddns.PACKAGE).text.en().startsWith("Installed — ddns-scripts 2.8.7-1 is there."))
         assertTrue(store.state!!.installed)
     }
 }

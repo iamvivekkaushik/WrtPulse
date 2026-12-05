@@ -1959,10 +1959,10 @@ private fun adblockSummary(ab: com.vivekkaushik.wrtpulse.data.AdblockStore?): St
 @Composable
 private fun wireguardSummary(wg: com.vivekkaushik.wrtpulse.data.WireGuardStore?): String {
     // No router: the demo router's wg0, which the page shows too.
-    if (wg == null) return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.wg)
+    if (wg == null) return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.wg).resolve()
     val state = wg.state
-    if (!wg.loaded || state == null) return wg.error ?: stringResource(R.string.network_hub_reading)
-    return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(state)
+    if (!wg.loaded || state == null) return wg.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+    return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(state).resolve()
 }
 
 /** "3 routes · 2 in kernel" — the section's shape before going in. */

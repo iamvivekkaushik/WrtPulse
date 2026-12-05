@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.bouncycastle.math.ec.rfc7748.X25519
 import org.json.JSONObject
 import java.util.Base64
@@ -226,10 +228,11 @@ object WgAdd {
     }
 
     /** `in 10.8.0.0/24 · .2 pixel-8 · .4 old-thinkpad`. */
-    fun addressHint(prep: WgPeerPrep): String {
-        val (own, prefix) = prep.ifaceCidr?.let { v4Cidr(it) } ?: return "${prep.iface} has no IPv4 address in uci: type the peer's address."
-        val parts = listOf("in ${IpMath.format(IpMath.networkOf(own, prefix))}/$prefix") + prep.neighbours
-        return parts.joinToString(" · ")
+    fun addressHint(prep: WgPeerPrep): UiText {
+        val (own, prefix) = prep.ifaceCidr?.let { v4Cidr(it) } ?: return UiText.res(R.string.wgadd_hint_no_address, prep.iface)
+        val parts = listOf(UiText.res(R.string.wgadd_hint_subnet, "${IpMath.format(IpMath.networkOf(own, prefix))}/$prefix")) +
+            prep.neighbours.map { UiText.verbatim(it) }
+        return WireGuard.dotList(parts)
     }
 
     /** The draft the form opens with: the next free address, the first endpoint, the LAN as DNS. */
@@ -267,17 +270,17 @@ object WgAdd {
         return items
     }
 
+    /** The problem a form with no name yet has: the form leaves it unsaid until a name is typed. */
+    val NO_NAME: UiText = UiText.res(R.string.wgadd_problem_name_empty)
+
     /** Why [d] can't be applied; empty when it can. */
-    fun problems(prep: WgPeerPrep, d: WgPeerDraft): List<String> = buildList {
+    fun problems(prep: WgPeerPrep, d: WgPeerDraft): List<UiText> = buildList {
         if (!validName(d.name)) {
-            add(
-                if (d.name.isBlank()) "Give the peer a name."
-                else "A name is letters, digits, dot, dash and underscore, up to 32, starting with a letter or digit."
-            )
+            add(if (d.name.isBlank()) NO_NAME else UiText.res(R.string.wgadd_problem_name_bad))
         }
         val addr = address32(d.address)
         if (addr == null) {
-            add("The address has to be one IPv4 address, like 10.8.0.3 or 10.8.0.3/32.")
+            add(UiText.res(R.string.wgadd_problem_address))
         } else {
             val ip = addr.substringBefore('/')
             val cidr = prep.ifaceCidr?.let { v4Cidr(it) }
@@ -285,24 +288,21 @@ object WgAdd {
                 val (own, prefix) = cidr
                 val v = IpMath.parse(ip)!!
                 when {
-                    !IpMath.sameSubnet(v, own, prefix) ->
-                        add("$ip isn't in ${prep.iface}'s subnet ${IpMath.format(IpMath.networkOf(own, prefix))}/$prefix.")
-                    v == own -> add("$ip is ${prep.iface}'s own address.")
+                    !IpMath.sameSubnet(v, own, prefix) -> add(
+                        UiText.res(R.string.wgadd_problem_subnet, ip, prep.iface, "${IpMath.format(IpMath.networkOf(own, prefix))}/$prefix"),
+                    )
+                    v == own -> add(UiText.res(R.string.wgadd_problem_own, ip, prep.iface))
                     v == IpMath.networkOf(own, prefix) || v == IpMath.broadcastOf(own, prefix) ->
-                        add("$ip is the subnet's network or broadcast address.")
+                        add(UiText.res(R.string.wgadd_problem_network, ip))
                 }
             }
-            if (taken(ip, prep.usedIps)) add("Another peer of ${prep.iface} already has $ip in its allowed IPs.")
+            if (taken(ip, prep.usedIps)) add(UiText.res(R.string.wgadd_problem_taken, prep.iface, ip))
         }
-        if (!validHost(d.endpoint)) add("The endpoint has to be a host name or an address the phone can reach the router at.")
-        if (dnsList(d.dns) == null) add("DNS has to be IP addresses, separated by commas.")
-        if (prep.listenPort == null) {
-            add("${prep.iface} has no listen_port in uci, so it listens on a new random port each start and a peer can't dial it. Set one first.")
-        }
-        if (prep.serverKey == null) add("The router didn't give ${prep.iface}'s public key, so the config would have no [Peer] key.")
-        if (!d.routeAll && prep.lanSubnets.isEmpty() && prep.ifaceCidr == null) {
-            add("With Route all off the phone would send nothing here: no LAN or tunnel subnet was found.")
-        }
+        if (!validHost(d.endpoint)) add(UiText.res(R.string.wgadd_problem_endpoint))
+        if (dnsList(d.dns) == null) add(UiText.res(R.string.wgadd_problem_dns))
+        if (prep.listenPort == null) add(UiText.res(R.string.wgadd_problem_no_port, prep.iface))
+        if (prep.serverKey == null) add(UiText.res(R.string.wgadd_problem_no_key, prep.iface))
+        if (!d.routeAll && prep.lanSubnets.isEmpty() && prep.ifaceCidr == null) add(UiText.res(R.string.wgadd_problem_route_none))
     }
 
     // ---- what Apply writes ----
@@ -389,26 +389,26 @@ object WgAdd {
     }
 
     /** What the Route all switch's subtitle says: where the phone's traffic goes with it off. */
-    fun routeHint(prep: WgPeerPrep): String {
+    fun routeHint(prep: WgPeerPrep): UiText {
         val split = clientAllowedIps(prep, false)
-        return if (split.isEmpty()) "Off: the phone sends nothing here" else "Off: the phone sends only ${split.joinToString(" and ")} here"
+        if (split.isEmpty()) return UiText.res(R.string.wgadd_route_none)
+        val list = split.map { UiText.verbatim(it) }.reduce { a, b -> UiText.res(R.string.common_list_and, a, b) }
+        return UiText.res(R.string.wgadd_route_only, list)
     }
 
     /** What the endpoint hint says about the chosen host. */
-    fun endpointHint(prep: WgPeerPrep, host: String): String {
+    fun endpointHint(prep: WgPeerPrep, host: String): UiText {
         val wan = prep.endpoints.firstOrNull { it.kind == WgEndpointKind.WAN }
         val picked = prep.endpoints.firstOrNull { it.host == host.trim() }
+        val port = prep.listenPort
         return when {
             picked?.kind == WgEndpointKind.DDNS ->
-                "The name, so the phone still finds home when ${wan?.host ?: "the WAN address"} changes."
+                if (wan != null) UiText.res(R.string.wgadd_endpoint_ddns, wan.host) else UiText.res(R.string.wgadd_endpoint_ddns_no_wan)
             picked?.kind == WgEndpointKind.WAN && picked.behindNat ->
-                "${picked.host} is a private or carrier-grade NAT address: something upstream holds the public one, " +
-                    "and it has to forward UDP ${prep.listenPort ?: ""} here. Type the public address or a name instead."
-            picked?.kind == WgEndpointKind.WAN ->
-                "The WAN address as netifd has it now. If it changes, the phone can't find home: a dynamic DNS name (Internet & WAN) can follow it."
-            prep.endpoints.isEmpty() ->
-                "No dynamic DNS name and no WAN address were found: type the name or address the phone can reach the router at."
-            else -> "Typed: the phone dials this as it is."
+                if (port != null) UiText.res(R.string.wgadd_endpoint_nat, picked.host, port) else UiText.res(R.string.wgadd_endpoint_nat_no_port, picked.host)
+            picked?.kind == WgEndpointKind.WAN -> UiText.res(R.string.wgadd_endpoint_wan)
+            prep.endpoints.isEmpty() -> UiText.res(R.string.wgadd_endpoint_none)
+            else -> UiText.res(R.string.wgadd_endpoint_typed)
         }
     }
 }

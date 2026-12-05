@@ -158,7 +158,7 @@ fun WanSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 DnsCard(Dns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.dns).resolve()) { page = WanPage.Dns }
-                DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns)) { page = WanPage.Ddns }
+                DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns).resolve()) { page = WanPage.Ddns }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.wan_demo), style = sans(12f, 500, Wrt.TextDim))
                 }
@@ -790,10 +790,9 @@ private fun DdnsRow(ddns: DdnsStore, onOpen: () -> Unit) {
     LaunchedEffect(ddns) { ddns.load() }
     val state = ddns.state
     val detail = when {
-        !ddns.loaded || state == null -> ddns.error ?: stringResource(R.string.wan_row_reading)
-        // Ddns.hubSummary and ddns.error are still Strings, until the Dynamic DNS batch of #18.
-        ddns.pendingCount > 0 -> pluralStringResource(R.plurals.wan_row_unsaved, ddns.pendingCount, Ddns.hubSummary(state), ddns.pendingCount)
-        else -> Ddns.hubSummary(state)
+        !ddns.loaded || state == null -> ddns.error?.resolve() ?: stringResource(R.string.wan_row_reading)
+        ddns.pendingCount > 0 -> pluralStringResource(R.plurals.wan_row_unsaved, ddns.pendingCount, Ddns.hubSummary(state).resolve(), ddns.pendingCount)
+        else -> Ddns.hubSummary(state).resolve()
     }
     DdnsCard(detail, onOpen)
 }

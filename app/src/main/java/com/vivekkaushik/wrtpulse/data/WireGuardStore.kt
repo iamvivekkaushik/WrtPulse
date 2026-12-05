@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ConnectionState
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -19,14 +20,20 @@ import com.vivekkaushik.wrtpulse.ops.WgPeerPrep
 import com.vivekkaushik.wrtpulse.ops.WgPrivateKey
 import com.vivekkaushik.wrtpulse.ops.WgState
 import com.vivekkaushik.wrtpulse.ops.WireGuard
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** How a Start, Restart or Stop ended, as the router answered the re-read after it. */
-data class WgOutcome(val iface: String, val action: WgAction, val tone: Tone, val message: String) {
+/**
+ * How a Start, Restart or Stop ended, as the router answered the re-read after it. [exitCode] is
+ * the command's, when a failure has one: the journal stores it rather than reading it out of the words.
+ */
+data class WgOutcome(val iface: String, val action: WgAction, val tone: Tone, val message: UiText, val exitCode: Int? = null) {
     enum class Tone {
         /** The router now shows what was asked for. */
         OK,
@@ -61,7 +68,7 @@ class WireGuardStore(
     var state by mutableStateOf<WgState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** The write running now: which interface, and what. */
     var acting by mutableStateOf<Pair<String, WgAction>?>(null); private set
@@ -98,7 +105,7 @@ class WireGuardStore(
         val out = session.exec(Commands.WG_STATE, timeoutMs = READ_TIMEOUT_MS).requireOk("read WireGuard")
         Parsers.wgState(out.stdout).also { took(it) }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -128,19 +135,17 @@ class WireGuardStore(
     suspend fun act(iface: String, action: WgAction): WgOutcome {
         val known = state?.interfaces?.firstOrNull { it.name == iface }
         val refusal = when {
-            applying -> "Another change is still running."
-            !Commands.safeIfaceName(iface) -> "'$iface' isn't a name the app will put on a command line."
-            known == null -> "$iface isn't a WireGuard interface on this router."
-            !known.inUci -> "$iface isn't in uci network, so netifd can't ${action.verb} it."
+            applying -> UiText.res(R.string.wireguard_act_busy)
+            !Commands.safeIfaceName(iface) -> UiText.res(R.string.wireguard_act_bad_name, iface)
+            known == null -> UiText.res(R.string.wireguard_act_unknown, iface)
+            !known.inUci -> UiText.res(R.string.wireguard_act_not_in_uci, iface, action.verb)
             // netifd leaves a disabled section out each time it loads its config, and ifup loads it
             // first. One still up from before runs until then, and ifdown, which loads nothing, stops it.
-            known.disabled && !known.up -> "$iface is disabled in uci network, so netifd can't ${action.verb} it."
-            known.disabled && action != WgAction.STOP ->
-                "$iface is disabled in uci network: ifup first reloads netifd's config, which leaves $iface out, " +
-                    "so $iface would go down and stay down."
+            known.disabled && !known.up -> UiText.res(R.string.wireguard_act_disabled, iface, action.verb)
+            known.disabled && action != WgAction.STOP -> UiText.res(R.string.wireguard_act_disabled_ifup, iface)
             // netifd's WireGuard handler comes in the same package as wg.
             state?.wgInstalled == false && action != WgAction.STOP ->
-                "$iface can't come up until ${Commands.WG_PACKAGE} is installed."
+                UiText.res(R.string.wireguard_act_needs_tools, iface, Commands.WG_PACKAGE)
             else -> null
         }
         if (refusal != null) return WgOutcome(iface, action, WgOutcome.Tone.FAILED, refusal).also { outcome = it }
@@ -150,17 +155,18 @@ class WireGuardStore(
         acting = iface to action
         outcome = null
         val journal = session.journal?.begin(
-            JournalArea.Vpn, "Network › VPN · WireGuard", "${action.label} $iface",
+            JournalArea.Vpn, UiText.res(R.string.wireguard_journal_screen), UiText.res(action.named, iface),
             commands = listOf(if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)),
         )
         try {
             return withContext(NonCancellable) {
                 finish(send(iface, action, rides)).also { o ->
                     when (o.tone) {
-                        WgOutcome.Tone.OK -> journal?.kept(readBack = o.message, rollback = "none armed")
+                        WgOutcome.Tone.OK -> journal?.kept(readBack = o.message, rollback = UiText.res(R.string.common_rollback_none))
                         // The stop took this app's own connection, as the page warned: it ran.
-                        WgOutcome.Tone.CUT_OFF -> journal?.kept(readBack = o.message, rollback = "none armed", exitCode = null)
-                        else -> journal?.failed(o.message)
+                        WgOutcome.Tone.CUT_OFF ->
+                            journal?.kept(readBack = o.message, rollback = UiText.res(R.string.common_rollback_none), exitCode = null)
+                        else -> journal?.failed(o.message, exitCode = o.exitCode)
                     }
                 }
             }
@@ -187,7 +193,9 @@ class WireGuardStore(
             val why = said(result)
             return WgOutcome(
                 iface, action, WgOutcome.Tone.FAILED,
-                "${action.verb} exited ${result.exitCode}" + (why?.let { ": $it" } ?: "."),
+                if (why != null) UiText.res(R.string.wireguard_exit_said, action.verb, result.exitCode, UiText.verbatim(why))
+                else UiText.res(R.string.wireguard_exit, action.verb, result.exitCode),
+                exitCode = result.exitCode,
             )
         }
         return settle(iface, action, started, rides, live)
@@ -208,10 +216,7 @@ class WireGuardStore(
         repeat(settleTries) {
             delay(settleStepMs)
             if (live && session.state.value == ConnectionState.Idle) {
-                return WgOutcome(
-                    iface, action, WgOutcome.Tone.FAILED,
-                    "${action.verb} ran, but the app disconnected from the router before the re-reads showed whether it took.",
-                )
+                return WgOutcome(iface, action, WgOutcome.Tone.FAILED, UiText.res(R.string.wireguard_settle_disconnected, action.verb))
             }
             val out = try {
                 session.exec(Commands.wgSettle(iface), timeoutMs = READ_TIMEOUT_MS).stdout
@@ -233,58 +238,60 @@ class WireGuardStore(
             }
             if (shown) return WgOutcome(iface, action, WgOutcome.Tone.OK, doneMessage(iface, action, status, read))
         }
-        return WgOutcome(iface, action, WgOutcome.Tone.FAILED, notDoneMessage(iface, action, last))
+        // ifup or ifdown exited 0 (the words say so), and the router never showed the change.
+        return WgOutcome(iface, action, WgOutcome.Tone.FAILED, notDoneMessage(iface, action, last), exitCode = 0)
     }
 
-    private fun doneMessage(iface: String, action: WgAction, status: WgIfStatus?, read: WgState): String {
+    private fun doneMessage(iface: String, action: WgAction, status: WgIfStatus?, read: WgState): UiText {
         val peers = read.interfaces.firstOrNull { it.name == iface }?.peers?.count { it.live } ?: 0
-        val listed = "wg show lists it with $peers peer${if (peers == 1) "" else "s"}"
         return when (action) {
-            WgAction.STOP -> "$iface is down: ifstatus says so, and wg show no longer lists it."
-            WgAction.START -> "$iface is up: ifstatus says so, and $listed."
-            WgAction.RESTART -> "$iface restarted: up again for ${status?.uptimeS ?: 0} s, and $listed."
+            WgAction.STOP -> UiText.res(R.string.wireguard_done_stop, iface)
+            WgAction.START -> UiText.plural(R.plurals.wireguard_done_start, peers, iface, peers)
+            WgAction.RESTART -> UiText.plural(R.plurals.wireguard_done_restart, peers, iface, status?.uptimeS ?: 0L, peers)
         }
     }
 
-    private fun notDoneMessage(iface: String, action: WgAction, status: WgIfStatus?): String {
-        val waited = settleTries * settleStepMs / 1000
+    private fun notDoneMessage(iface: String, action: WgAction, status: WgIfStatus?): UiText {
+        val waited = (settleTries * settleStepMs / 1000).toInt()
         val netifd = when {
-            status == null -> "ifstatus doesn't know $iface"
-            status.pending -> "ifstatus still says pending"
-            else -> "ifstatus says ${if (status.up) "up" else "down"}"
+            status == null -> UiText.res(R.string.wireguard_netifd_unknown, iface)
+            status.pending -> UiText.res(R.string.wireguard_netifd_pending)
+            status.up -> UiText.res(R.string.wireguard_netifd_up)
+            else -> UiText.res(R.string.wireguard_netifd_down)
+        }
+        val head = when (action) {
+            WgAction.STOP -> UiText.res(R.string.wireguard_notdone_down, action.verb, waited, iface, netifd)
+            WgAction.RESTART -> UiText.res(R.string.wireguard_notdone_back_up, action.verb, waited, iface, netifd)
+            WgAction.START -> UiText.res(R.string.wireguard_notdone_up, action.verb, waited, iface, netifd)
         }
         val errors = status?.errors.orEmpty()
-        val reported = if (errors.isEmpty()) "" else " netifd reports ${errors.joinToString(", ")}."
-        val wanted = if (action == WgAction.STOP) "down" else if (action == WgAction.RESTART) "back up" else "up"
+        val reported = if (errors.isEmpty()) null else UiText.res(R.string.wireguard_netifd_reports, commaList(errors.map { UiText.verbatim(it) }))
         // Only where it could be the reason, and as a may: it hasn't been seen on a router.
-        val reload = if (action == WgAction.START && installedHere) {
-            " ${Commands.WG_PACKAGE} was installed while netifd was running, and netifd loads protocol support " +
-                "when it starts: it may need /etc/init.d/network restart (every interface drops for a moment) or a reboot first."
-        } else ""
-        return "${action.verb} exited 0, but after $waited s $iface isn't $wanted: $netifd.$reported$reload"
+        val reload = if (action == WgAction.START && installedHere) UiText.res(R.string.wireguard_notdone_reload, Commands.WG_PACKAGE) else null
+        return sentences(listOfNotNull(head, reported, reload))
     }
 
     /** The link went during the write or the re-read after it. */
     private fun lost(iface: String, action: WgAction, rides: Boolean, e: SshException, ran: Boolean): WgOutcome = when {
         action == WgAction.STOP && rides -> WgOutcome(
-            iface, action, WgOutcome.Tone.CUT_OFF,
-            "The connection went with $iface, as warned: this app came in over it. The router can't be " +
-                "re-read until the app reaches it another way.",
+            iface, action, WgOutcome.Tone.CUT_OFF, UiText.res(R.string.wireguard_lost_cut_off, iface),
         )
         rides -> WgOutcome(
             iface, action, WgOutcome.Tone.FAILED,
-            "The router stopped answering after ${action.verb}: this app comes in over $iface, so the " +
-                "${action.label.lowercase()} may have taken the connection with it. (${e.message})",
+            UiText.res(
+                if (action == WgAction.RESTART) R.string.wireguard_lost_rides_restart else R.string.wireguard_lost_rides_start,
+                action.verb, iface, e.uiText(),
+            ),
         )
-        ran -> WgOutcome(iface, action, WgOutcome.Tone.FAILED, "${action.verb} ran, but re-reading the router failed: ${e.message}")
-        else -> WgOutcome(iface, action, WgOutcome.Tone.FAILED, "Couldn't run ${action.verb}: ${e.message}")
+        ran -> WgOutcome(iface, action, WgOutcome.Tone.FAILED, UiText.res(R.string.wireguard_lost_reread, action.verb, e.uiText()))
+        else -> WgOutcome(iface, action, WgOutcome.Tone.FAILED, UiText.res(R.string.wireguard_lost_not_run, action.verb, e.uiText()))
     }
 
     // ---- Add peer (#20) ----
 
     override var addStep by mutableStateOf<WgAddStep?>(null); private set
     override var addBusy by mutableStateOf(false); private set
-    override var addOutcome by mutableStateOf<String?>(null); private set
+    override var addOutcome by mutableStateOf<UiText?>(null); private set
 
     /** The auto-snapshot hook, as the staging stores have it; a failure stops the Apply. */
     var beforeApply: (suspend () -> Unit)? = null
@@ -308,17 +315,21 @@ class WireGuardStore(
             val result = try {
                 session.exec(Commands.wgPeerPrepare(iface), timeoutMs = READ_TIMEOUT_MS)
             } catch (e: SshException) {
-                addStep = WgAddStep.Failed(iface, "Couldn't make the keys: ${e.message}")
+                addStep = WgAddStep.Failed(iface, UiText.res(R.string.wgadd_keys_exec_failed, e.uiText()))
                 return@withContext
             }
             val prep = if (result.ok) WgAdd.prep(result.stdout, known) else null
             if (prep == null) {
                 // A folder that was made but came back without a usable key goes at once.
                 Parsers.sections(result.stdout)["dir"]?.trim()?.takeIf { Commands.safePeerDir(it) }?.let { discard(it) }
+                val said = said(result)
                 addStep = WgAddStep.Failed(
                     iface,
-                    if (!result.ok) "wg couldn't make the keys" + (said(result)?.let { ": $it" } ?: " (exit ${result.exitCode}).")
-                    else "The router didn't return the new key's public half, so nothing was kept.",
+                    when {
+                        result.ok -> UiText.res(R.string.wgadd_keys_no_public)
+                        said != null -> UiText.res(R.string.wgadd_keys_failed_said, UiText.verbatim(said))
+                        else -> UiText.res(R.string.wgadd_keys_failed_exit, result.exitCode)
+                    },
                 )
                 return@withContext
             }
@@ -375,7 +386,7 @@ class WireGuardStore(
         val command = try {
             Commands.wgPeerApply(ops)
         } catch (e: IllegalArgumentException) {
-            addOutcome = "Nothing was applied: a line isn't one the app writes."
+            addOutcome = UiText.res(R.string.wgadd_refused)
             return false
         }
         val section = WgAdd.section(f.prep, f.draft.name)
@@ -396,27 +407,28 @@ class WireGuardStore(
         try {
             beforeApply?.invoke()
         } catch (e: SshException) {
-            addOutcome = "The snapshot before Apply failed, so nothing was applied: ${e.message}"
+            addOutcome = UiText.res(R.string.wgadd_snapshot_failed, e.uiText())
             return false
         }
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<UiText>()
         // The journal (#25) gets the batch and the commands as the review shows them. Never the
         // private key: it is fetched below and goes only into the QR page's WgPrivateKey, and the
         // journal is told what ran, never what came back.
         val journal = session.journal?.begin(
-            JournalArea.Vpn, "Network › VPN · WireGuard › Add peer", "Add peer ${f.draft.name} to $iface",
+            JournalArea.Vpn, UiText.res(R.string.wgadd_journal_screen), UiText.res(R.string.wgadd_journal_title, f.draft.name, iface),
             diff = JournalTitles.batch(ops),
             commands = Commands.wgPeerApplyShown(ops, iface, f.prep.up) + Commands.wgPeerFetchShown(f.prep.dir),
         )
         val wrote = try {
             session.execWithInput(command, Commands.wgPeerBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
         } catch (e: SshException) {
-            null.also { warnings += "The link dropped during the write (${e.message}); the re-read decides." }
+            null.also { warnings += UiText.res(R.string.wgadd_warn_link_dropped, e.uiText()) }
         }
         if (wrote != null && !wrote.ok) {
-            addOutcome = "uci refused the batch (exit ${wrote.exitCode})" + (said(wrote)?.let { ": $it" } ?: ".") +
-                " The keys are still on the router; Cancel deletes them."
-            journal?.failed(addOutcome, exitCode = wrote.exitCode)
+            val refused = said(wrote)?.let { UiText.res(R.string.wgadd_uci_refused_said, wrote.exitCode, UiText.verbatim(it)) }
+                ?: UiText.res(R.string.wgadd_uci_refused, wrote.exitCode)
+            addOutcome = refused
+            journal?.failed(refused, exitCode = wrote.exitCode)
             read()
             return false
         }
@@ -425,21 +437,24 @@ class WireGuardStore(
             try {
                 val up = session.exec(Commands.wgUp(iface), timeoutMs = WRITE_TIMEOUT_MS)
                 restarted = up.ok
-                if (!up.ok) warnings += "ifup $iface exited ${up.exitCode}" + (said(up)?.let { ": $it" } ?: ".")
+                if (!up.ok) {
+                    warnings += said(up)?.let { UiText.res(R.string.wgadd_warn_ifup_exit_said, iface, up.exitCode, UiText.verbatim(it)) }
+                        ?: UiText.res(R.string.wgadd_warn_ifup_exit, iface, up.exitCode)
+                }
             } catch (e: SshException) {
-                warnings += if (rides) "ifup $iface took this app's connection with it, as warned." else "ifup $iface: ${e.message}"
+                warnings += if (rides) UiText.res(R.string.wgadd_warn_ifup_cut, iface) else UiText.res(R.string.wgadd_warn_ifup_lost, iface, e.uiText())
             }
         }
 
         // The re-read: the section with the new key in uci, and wg running it after a restart.
         var seen: Seen? = null
-        var lost: String? = null
+        var lost: UiText? = null
         for (i in 0 until settleTries) {
             delay(settleStepMs)
             val out = try {
                 session.exec(Commands.wgSettle(iface), timeoutMs = READ_TIMEOUT_MS).stdout
             } catch (e: SshException) {
-                lost = e.message
+                lost = e.uiText()
                 continue
             }
             val read = Parsers.wgState(out)
@@ -454,26 +469,25 @@ class WireGuardStore(
         val got = seen
         if (got == null || !got.inUci) {
             val why = if (got == null) {
-                "The router couldn't be re-read after the write (${lost ?: error}), so the app can't say whether " +
-                    "$iface has the peer. Apply again once it answers: it writes the same peer, not a second."
+                UiText.res(R.string.wgadd_not_reread, lost ?: error ?: UiText.res(R.string.common_no_answer), iface)
             } else {
-                "After the write, uci network still has no $section with the new key. Nothing was added; the keys " +
-                    "are still on the router, and Cancel deletes them."
+                UiText.res(R.string.wgadd_not_in_uci, section)
             }
-            addOutcome = why + warnings.joinToString("") { " $it" }
-            journal?.failed(addOutcome, exitCode = wrote?.exitCode)
+            val said = sentences(listOf(why) + warnings)
+            addOutcome = said
+            journal?.failed(said, exitCode = wrote?.exitCode)
             return false
         }
         if (f.prep.up && !got.live) {
-            warnings += if (restarted) "uci has the peer, but after ${settleTries * settleStepMs / 1000} s wg show doesn't list it on $iface."
-            else "uci has the peer; wg loads it when $iface next restarts."
+            warnings += if (restarted) UiText.res(R.string.wgadd_warn_not_listed, (settleTries * settleStepMs / 1000).toInt(), iface)
+            else UiText.res(R.string.wgadd_warn_loads_later, iface)
         }
         val ifNow = got.iface
         val count = ifNow?.peers?.size ?: 0
         val state = when {
-            ifNow?.up != true -> "$iface is down: Start it on the WireGuard page to connect"
-            got.live -> "no handshake yet"
-            else -> "not loaded by wg yet"
+            ifNow?.up != true -> UiText.res(R.string.wgadd_state_down, iface)
+            got.live -> UiText.res(R.string.wgadd_state_no_handshake)
+            else -> UiText.res(R.string.wgadd_state_not_loaded)
         }
         val added = WgAdded(
             prep = f.prep,
@@ -481,7 +495,7 @@ class WireGuardStore(
             section = section,
             serverKey = ifNow?.publicKey ?: f.prep.serverKey.orEmpty(),
             port = ifNow?.listenPort ?: f.prep.listenPort ?: 0,
-            readBack = "read back: $iface has $count peer${if (count == 1) "" else "s"} · $state",
+            readBack = UiText.plural(R.plurals.wgadd_read_back, count, iface, count, state),
             live = got.live,
             warnings = warnings,
             key = null,
@@ -490,8 +504,8 @@ class WireGuardStore(
             canRetry = true,
         )
         journal?.kept(
-            readBack = (listOf(added.readBack) + warnings).joinToString(" "),
-            rollback = "none armed",
+            readBack = sentences(listOf(added.readBack) + warnings),
+            rollback = UiText.res(R.string.common_rollback_none),
             exitCode = wrote?.exitCode,
         )
         addStep = WgAddStep.Added(fetch(added))
@@ -508,14 +522,13 @@ class WireGuardStore(
         val out = try {
             session.exec(Commands.wgPeerFetch(a.prep.dir), timeoutMs = READ_TIMEOUT_MS)
         } catch (e: SshException) {
-            return a.with(null, routerCopyGone = false, fetchError = "The peer is added, but the key couldn't be fetched: ${e.message}", canRetry = true)
+            return a.with(null, routerCopyGone = false, fetchError = UiText.res(R.string.wgadd_fetch_failed, e.uiText()), canRetry = true)
         }
         val s = Parsers.sections(out.stdout)
         if (s.containsKey("missing")) {
             return a.with(
                 null, routerCopyGone = true, canRetry = false,
-                fetchError = "The router no longer has this peer's private key (a reboot clears /tmp), so it can't be " +
-                    "shown. Delete the peer and add a new one.",
+                fetchError = UiText.res(R.string.wgadd_fetch_missing),
             )
         }
         val text = s["key"]?.trim()
@@ -523,13 +536,14 @@ class WireGuardStore(
         if (text == null) {
             return a.with(
                 null, routerCopyGone = gone, canRetry = !gone,
-                fetchError = "The router didn't return the key (exit ${out.exitCode})" + (said(out)?.let { ": $it" } ?: "."),
+                fetchError = said(out)?.let { UiText.res(R.string.wgadd_fetch_no_key_said, out.exitCode, UiText.verbatim(it)) }
+                    ?: UiText.res(R.string.wgadd_fetch_no_key, out.exitCode),
             )
         }
         if (WgAdd.publicOf(text) != a.prep.publicKey) {
             return a.with(
                 null, routerCopyGone = gone, canRetry = false,
-                fetchError = "The key the router returned isn't the private half of the public key ${a.section} was given, so it isn't shown. Delete the peer and add a new one.",
+                fetchError = UiText.res(R.string.wgadd_fetch_mismatch, a.section),
             )
         }
         return a.with(WgPrivateKey(text), routerCopyGone = gone, fetchError = null, canRetry = false)
@@ -570,31 +584,48 @@ class WireGuardStore(
 
     /**
      * Runs the install the user approved, then re-reads: `wg` has to be on the router now, not
-     * just a clean exit. Nothing is configured or brought up.
+     * just a clean exit. Nothing is configured or brought up. Journaled (#25) as an install; the
+     * body is [installRun].
      */
-    /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(): String =
-        session.journal.action(JournalArea.System, "Network › VPN · WireGuard", "Install ${Commands.WG_PACKAGE}", listOf(Commands.WG_INSTALL)) { installRun() }
+    suspend fun install(): Outcome =
+        session.journal.action(
+            JournalArea.System, UiText.res(R.string.wireguard_journal_screen),
+            UiText.res(R.string.wireguard_journal_install, Commands.WG_PACKAGE), listOf(Commands.WG_INSTALL),
+        ) { installRun() }
 
-    private suspend fun installRun(): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(): Outcome {
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.wireguard_install_busy)))
         applying = true
         try {
             val result = try {
                 session.exec(Commands.WG_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            val after = read() ?: return Outcome.failed(
+                failed(UiText.res(R.string.wireguard_install_reread_failed, error ?: UiText.res(R.string.common_no_answer))),
+            )
             if (after.wgInstalled) {
                 installedHere = true
-                return "Installed — wg is at ${after.wgPath}"
+                return Outcome.done(UiText.res(R.string.wireguard_installed, after.wgPath.orEmpty()))
             }
-            return "Failed: " + (said(result) ?: "wg still isn't on the router (exit ${result.exitCode}).")
+            return Outcome.failed(
+                failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.wireguard_install_missing, result.exitCode)),
+                exitCode = result.exitCode.takeUnless { result.ok },
+            )
         } finally {
             applying = false
         }
     }
+
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
+
+    /** Sentences shown as one paragraph, through the shared two-slot resource. */
+    private fun sentences(parts: List<UiText>): UiText =
+        parts.reduceOrNull { a, b -> UiText.res(R.string.common_sentences_2, a, b) } ?: UiText.verbatim("")
+
+    private fun commaList(parts: List<UiText>): UiText =
+        parts.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) } ?: UiText.verbatim("")
 
     /** What a command said about itself, on one line: apk's "ERROR: …" and the package it names. */
     private fun said(result: ExecResult): String? =

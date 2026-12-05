@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.net.InetAddress
 
 // WireGuard on the Network tab: interfaces from uci `network` (`proto 'wireguard'`), their peers
@@ -120,11 +123,15 @@ data class WgState(
 /** `ifstatus <iface>` after a write: netifd's own word on whether it is up. */
 data class WgIfStatus(val up: Boolean, val pending: Boolean, val uptimeS: Long?, val errors: List<String>)
 
-/** What the interface card can do. Start and Restart are both `ifup`, which restarts an up interface. */
-enum class WgAction(val label: String, val verb: String) {
-    START("Start", "ifup"),
-    RESTART("Restart", "ifup"),
-    STOP("Stop", "ifdown"),
+/**
+ * What the interface card can do. Start and Restart are both `ifup`, which restarts an up interface.
+ * [label] is the button's word, [named] the same with the interface (`Restart wg0`), [verb] the
+ * command netifd runs, which stays as it is in every language.
+ */
+enum class WgAction(@param:StringRes val label: Int, @param:StringRes val named: Int, val verb: String) {
+    START(R.string.wireguard_action_start, R.string.wireguard_action_start_named, "ifup"),
+    RESTART(R.string.wireguard_action_restart, R.string.wireguard_action_restart_named, "ifup"),
+    STOP(R.string.wireguard_action_stop, R.string.wireguard_action_stop_named, "ifdown"),
 }
 
 /** How this app's own session reaches the router. */
@@ -231,18 +238,18 @@ object WireGuard {
     }
 
     /** `42 s ago`, `17 min ago`, `5 h ago`, `6 d ago`. */
-    fun ageLabel(seconds: Long): String = when {
-        seconds < 60 -> "$seconds s ago"
-        seconds < 3_600 -> "${seconds / 60} min ago"
-        seconds < DAY_S -> "${seconds / 3_600} h ago"
-        else -> "${seconds / DAY_S} d ago"
+    fun ageLabel(seconds: Long): UiText = when {
+        seconds < 60 -> UiText.plural(R.plurals.wireguard_age_s, seconds.toInt())
+        seconds < 3_600 -> UiText.plural(R.plurals.wireguard_age_min, (seconds / 60).toInt())
+        seconds < DAY_S -> UiText.plural(R.plurals.wireguard_age_h, (seconds / 3_600).toInt())
+        else -> UiText.plural(R.plurals.wireguard_age_d, (seconds / DAY_S).toInt())
     }
 
     /** What the handshake cell says. */
-    fun handshakeLabel(peer: WgPeer, routerNow: Long): String {
-        val h = peer.latestHandshake ?: return "—"
-        if (h <= 0L) return "never"
-        return age(h, routerNow)?.let { ageLabel(it) } ?: "—"
+    fun handshakeLabel(peer: WgPeer, routerNow: Long): UiText {
+        val h = peer.latestHandshake ?: return UiText.verbatim("—")
+        if (h <= 0L) return UiText.res(R.string.wireguard_handshake_never)
+        return age(h, routerNow)?.let { ageLabel(it) } ?: UiText.verbatim("—")
     }
 
     /** Peers that have handshaken within a day of the read, by the router's clock: those [look] doesn't dim. */
@@ -259,27 +266,31 @@ object WireGuard {
      * one interface, so the line still fits. With no WireGuard at all it says so, rather than
      * showing an empty card: the page it opens offers the install.
      */
-    fun hubSummary(state: WgState): String {
+    fun hubSummary(state: WgState): UiText {
         val ifaces = state.interfaces
         if (ifaces.isEmpty()) {
-            return if (state.wgInstalled) "wg installed · no interfaces" else "wireguard-tools not installed"
+            return UiText.res(if (state.wgInstalled) R.string.wireguard_hub_no_ifaces else R.string.wireguard_hub_not_installed)
         }
+        val one = ifaces.singleOrNull()
         val parts = mutableListOf(
-            ifaces.singleOrNull()?.let { "${it.name} ${if (it.up) "up" else "down"}" }
-                ?: "${ifaces.count { it.up }} of ${ifaces.size} up"
+            if (one != null) UiText.res(if (one.up) R.string.wireguard_hub_iface_up else R.string.wireguard_hub_iface_down, one.name)
+            else UiText.res(R.string.wireguard_hub_ifaces_up, ifaces.count { it.up }, ifaces.size)
         )
-        if (!state.wgInstalled) parts += "wg not installed"
+        if (!state.wgInstalled) parts += UiText.res(R.string.wireguard_hub_wg_missing)
         // A disabled peer can't be seen, so it isn't counted as one that wasn't.
         val peers = ifaces.flatMap { it.peers }.filter { !it.disabled }
-        val plural = if (peers.size == 1) "" else "s"
         parts += when {
-            peers.isEmpty() -> "no peers"
+            peers.isEmpty() -> UiText.res(R.string.wireguard_hub_no_peers)
             // With nothing up, nothing could have been seen: say how many there are instead.
-            ifaces.none { it.up } -> "${peers.size} peer$plural"
-            else -> "${seenInADay(peers, state.routerNow)} of ${peers.size} peer$plural seen in 24 h"
+            ifaces.none { it.up } -> UiText.plural(R.plurals.wireguard_hub_peers, peers.size)
+            else -> UiText.plural(R.plurals.wireguard_hub_peers_seen, peers.size, seenInADay(peers, state.routerNow), peers.size)
         }
-        return parts.joinToString(" · ")
+        return dotList(parts)
     }
+
+    /** Parts of a line joined with ` · `, each its own resource. */
+    fun dotList(parts: List<UiText>): UiText =
+        parts.reduceOrNull { a, b -> UiText.res(R.string.common_list_dot, a, b) } ?: UiText.verbatim("")
 
     /**
      * Amber on the hub: an interface uci has is down, or there is config and no wg to run it. One

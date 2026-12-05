@@ -2304,4 +2304,545 @@
     <string name="firewall_sched_link_dropped">The link dropped before the app confirmed the change: %1$s</string>
     <string name="firewall_sched_link_dropped_undo">The link dropped while the app put the old firewall back: %1$s</string>
     <string name="firewall_sched_watcher_since">The router\'s watcher has since put the old firewall back.</string>
+
+    <!-- Network › VPN · WireGuard (design 13; title: wireguard_title). "wg", "wg show", "ifup", "ifdown",
+         "ifstatus", "netifd", "uci", "proto", option names and interface names (wg0) stay as they are. -->
+    <string name="wireguard_journal_screen">Network › VPN · WireGuard</string>
+    <string name="wireguard_journal_install">Install %1$s</string>
+    <string name="wireguard_demo_note">Demo router. Add peer runs here without a router; connect to one to start, stop or add peers for real.</string>
+    <string name="wireguard_reading">reading wg show over ssh…</string>
+    <string name="wireguard_error_reread">Couldn\'t re-read the router: %1$s</string>
+    <string name="wireguard_empty_installed">wg is installed, and uci network has no WireGuard interface yet: no interface with proto \'wireguard\'.</string>
+    <string name="wireguard_empty_missing">uci network has no WireGuard interface either.</string>
+    <!-- %1$d: seconds between re-reads. -->
+    <string name="wireguard_footer">Re-read every %1$d s while open; ages use the router\'s clock. Names and addresses are from uci network; the private key and preshared keys are blanked on the router and never reach this phone.</string>
+    <string name="wireguard_install_title">Install %1$s?</string>
+    <string name="wireguard_install_blurb">Adds wg, which this page reads, and the kernel module a WireGuard interface runs on. Nothing is configured, and no interface is created or started.</string>
+    <!-- %1$d: how many peers the interface has in uci. -->
+    <string name="wireguard_peers_label">PEERS · %1$d</string>
+    <string name="wireguard_no_peers">%1$s has no peers in uci network.</string>
+    <!-- The interface card's state chip. -->
+    <string name="wireguard_chip_up">Up</string>
+    <string name="wireguard_chip_down">Down</string>
+    <string name="wireguard_chip_disabled">Disabled</string>
+    <string name="wireguard_label_address">ADDRESS</string>
+    <string name="wireguard_label_listen_port">LISTEN PORT</string>
+    <string name="wireguard_label_public_key">PUBLIC KEY</string>
+    <string name="wireguard_none_in_uci">none in uci</string>
+    <string name="wireguard_port_not_set">not set</string>
+    <string name="wireguard_key_while_up">read from wg while %1$s is up</string>
+    <string name="wireguard_copied">copied</string>
+    <string name="wireguard_cd_copy_key">Copy the public key</string>
+    <!-- The card's buttons, and the same with the interface's name (journal title, confirm button). -->
+    <string name="wireguard_action_start">Start</string>
+    <string name="wireguard_action_restart">Restart</string>
+    <string name="wireguard_action_stop">Stop</string>
+    <string name="wireguard_action_start_named">Start %1$s</string>
+    <string name="wireguard_action_restart_named">Restart %1$s</string>
+    <string name="wireguard_action_stop_named">Stop %1$s</string>
+    <string name="wireguard_busy_start">Starting…</string>
+    <string name="wireguard_busy_restart">Restarting…</string>
+    <string name="wireguard_busy_stop">Stopping…</string>
+    <string name="wireguard_controls_restart_or_stop">Restart or stop</string>
+    <!-- %1$s and %2$s: the two commands (ifup wg0, ifdown wg0). -->
+    <string name="wireguard_controls_demo">Start, Restart and Stop act on a connected router: %1$s · %2$s.</string>
+    <string name="wireguard_controls_not_uci">wg runs %1$s, but uci network doesn\'t have it, so netifd can\'t restart or stop it: it was brought up some other way.</string>
+    <string name="wireguard_controls_disabled">%1$s is disabled in uci network (option disabled), so netifd leaves it alone: ifup can\'t start it.</string>
+    <!-- %2$s: the package (wireguard-tools). -->
+    <string name="wireguard_controls_needs_tools">%1$s can\'t come up until %2$s is installed: netifd\'s WireGuard support comes with it.</string>
+    <!-- What Stop costs, under the buttons. -->
+    <string name="wireguard_cost_down">%1$s is down: no peer can connect until Start. ifup has no dry run; the app re-reads ifstatus and wg show after it.</string>
+    <string name="wireguard_cost_disabled">%1$s is disabled in uci network (option disabled): netifd runs it only until it next loads its config, which ifup does first, so there\'s no Restart.</string>
+    <string name="wireguard_cost_stop_none">Stop is ifdown: %1$s has no peers to drop.</string>
+    <string name="wireguard_cost_stop_one">Stop is ifdown: its one peer drops until Start.</string>
+    <string name="wireguard_cost_stop_one_disabled">Stop is ifdown: its one peer drops, and %1$s stays down.</string>
+    <string name="wireguard_cost_stop_both">Stop is ifdown: both peers drop until Start.</string>
+    <string name="wireguard_cost_stop_both_disabled">Stop is ifdown: both peers drop, and %1$s stays down.</string>
+    <plurals name="wireguard_cost_stop_all">
+        <item quantity="one">Stop is ifdown: all %1$d peers drop until Start.</item>
+        <item quantity="other">Stop is ifdown: all %1$d peers drop until Start.</item>
+    </plurals>
+    <plurals name="wireguard_cost_stop_all_disabled">
+        <item quantity="one">Stop is ifdown: all %1$d peers drop, and %2$s stays down.</item>
+        <item quantity="other">Stop is ifdown: all %1$d peers drop, and %2$s stays down.</item>
+    </plurals>
+    <string name="wireguard_cost_ride_over">This app comes in over %1$s, so Stop cuts it off.</string>
+    <string name="wireguard_cost_ride_unknown">The app can\'t tell whether this phone comes in over %1$s; if it does, Stop cuts the app off.</string>
+    <string name="wireguard_cost_ride_elsewhere">This phone isn\'t coming in over %1$s, so the app keeps working.</string>
+    <string name="wireguard_cost_no_dry_run">Neither has a dry run: the app re-reads ifstatus and wg show after.</string>
+    <string name="wireguard_cost_no_dry_run_ifdown">ifdown has no dry run: the app re-reads ifstatus and wg show after.</string>
+    <!-- Peer cards. -->
+    <string name="wireguard_tag_disabled">DISABLED</string>
+    <string name="wireguard_label_endpoint">ENDPOINT</string>
+    <string name="wireguard_label_allowed_ips">ALLOWED IPS</string>
+    <string name="wireguard_label_handshake">LATEST HANDSHAKE</string>
+    <string name="wireguard_label_transfer">TRANSFER</string>
+    <string name="wireguard_none">(none)</string>
+    <string name="wireguard_handshake_disabled">disabled in uci</string>
+    <string name="wireguard_handshake_iface_down">%1$s is down</string>
+    <string name="wireguard_handshake_not_loaded">not loaded by wg</string>
+    <string name="wireguard_handshake_never">never</string>
+    <!-- How long ago a peer last handshook, by the router's clock. -->
+    <plurals name="wireguard_age_s">
+        <item quantity="one">%1$d s ago</item>
+        <item quantity="other">%1$d s ago</item>
+    </plurals>
+    <plurals name="wireguard_age_min">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="wireguard_age_h">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <plurals name="wireguard_age_d">
+        <item quantity="one">%1$d d ago</item>
+        <item quantity="other">%1$d d ago</item>
+    </plurals>
+    <string name="wireguard_add_peer">Add peer</string>
+    <string name="wireguard_offer_title">WireGuard isn\'t installed</string>
+    <string name="wireguard_offer_body">This router has no wg. Install %1$s to see interfaces and peers.</string>
+    <string name="wireguard_offer_set_up">Set up</string>
+    <!-- The confirm dialog before Stop, or a Restart that could cut the app off. %1$s: the interface. -->
+    <string name="wireguard_confirm_title_start">Start %1$s?</string>
+    <string name="wireguard_confirm_title_restart">Restart %1$s?</string>
+    <string name="wireguard_confirm_title_stop">Stop %1$s?</string>
+    <string name="wireguard_confirm_runs">RUNS ON THE ROUTER</string>
+    <string name="wireguard_confirm_restart_cost">%1$s goes down and comes back up; its peers reconnect on their next handshake.</string>
+    <string name="wireguard_confirm_no_peers">%1$s has no peers, so only the interface goes.</string>
+    <string name="wireguard_confirm_one">Its one peer drops until %1$s is started again.</string>
+    <string name="wireguard_confirm_one_disabled">Its one peer drops, and %1$s stays down while uci has it disabled.</string>
+    <string name="wireguard_confirm_both">Both peers drop until %1$s is started again.</string>
+    <string name="wireguard_confirm_both_disabled">Both peers drop, and %1$s stays down while uci has it disabled.</string>
+    <plurals name="wireguard_confirm_all">
+        <item quantity="one">All %1$d peers drop until %2$s is started again.</item>
+        <item quantity="other">All %1$d peers drop until %2$s is started again.</item>
+    </plurals>
+    <plurals name="wireguard_confirm_all_disabled">
+        <item quantity="one">All %1$d peers drop, and %2$s stays down while uci has it disabled.</item>
+        <item quantity="other">All %1$d peers drop, and %2$s stays down while uci has it disabled.</item>
+    </plurals>
+    <!-- %2$s: the phone's address as the router sees it. -->
+    <string name="wireguard_confirm_rides_stop_disabled">This app is connected over %1$s (from %2$s). Stopping it cuts the app off, and uci has %1$s disabled, so neither the app nor a reboot brings it back: that takes another way in, such as the LAN or Wi-Fi, and enabling it in uci.</string>
+    <string name="wireguard_confirm_rides_stop">This app is connected over %1$s (from %2$s). Stopping it cuts the app off, and the app can\'t start it again: that takes another way in, such as the LAN or Wi-Fi, or a reboot if %1$s starts at boot.</string>
+    <string name="wireguard_confirm_rides_restart">This app is connected over %1$s (from %2$s). The restart drops that connection while it goes down and up, and if %1$s doesn\'t come back, the app stays cut off.</string>
+    <string name="wireguard_confirm_unknown_stop">The app can\'t tell whether this phone comes in over %1$s. If it does, this cuts the app off.</string>
+    <string name="wireguard_confirm_unknown_restart">The app can\'t tell whether this phone comes in over %1$s. If it does, this drops the app\'s connection for a moment.</string>
+    <!-- %1$s: the interface the phone does come in over; %2$s: the one being stopped. -->
+    <string name="wireguard_confirm_over_other">This phone comes in over %1$s, not %2$s, so the app keeps working.</string>
+    <!-- %1$s: the phone's address; %2$s: the interface. -->
+    <string name="wireguard_confirm_elsewhere">This phone comes in from %1$s, not over %2$s, so the app keeps working.</string>
+    <!-- %1$s: ifup or ifdown; %2$s: the interface. -->
+    <string name="wireguard_confirm_no_dry_run">No dry run: %1$s has none. Afterwards the app re-reads ifstatus %2$s and wg show until the change shows, for up to 10 s.</string>
+    <string name="wireguard_confirm_stop_lose">Stop %1$s and lose this connection</string>
+    <!-- The Network hub's WireGuard row, parts joined with common_list_dot. -->
+    <string name="wireguard_hub_not_installed">wireguard-tools not installed</string>
+    <string name="wireguard_hub_no_ifaces">wg installed · no interfaces</string>
+    <string name="wireguard_hub_iface_up">%1$s up</string>
+    <string name="wireguard_hub_iface_down">%1$s down</string>
+    <string name="wireguard_hub_ifaces_up">%1$d of %2$d up</string>
+    <string name="wireguard_hub_wg_missing">wg not installed</string>
+    <string name="wireguard_hub_no_peers">no peers</string>
+    <plurals name="wireguard_hub_peers">
+        <item quantity="one">%1$d peer</item>
+        <item quantity="other">%1$d peers</item>
+    </plurals>
+    <!-- %1$d: peers seen in the last day; %2$d: all peers (the count the plural follows). -->
+    <plurals name="wireguard_hub_peers_seen">
+        <item quantity="one">%1$d of %2$d peer seen in 24 h</item>
+        <item quantity="other">%1$d of %2$d peers seen in 24 h</item>
+    </plurals>
+    <!-- Network › VPN · WireGuard: the store's refusals and outcomes. %1$s is the interface; a verb
+         argument is the command (ifup, ifdown). -->
+    <string name="wireguard_act_busy">Another change is still running.</string>
+    <string name="wireguard_act_bad_name">\'%1$s\' isn\'t a name the app will put on a command line.</string>
+    <string name="wireguard_act_unknown">%1$s isn\'t a WireGuard interface on this router.</string>
+    <string name="wireguard_act_not_in_uci">%1$s isn\'t in uci network, so netifd can\'t %2$s it.</string>
+    <string name="wireguard_act_disabled">%1$s is disabled in uci network, so netifd can\'t %2$s it.</string>
+    <string name="wireguard_act_disabled_ifup">%1$s is disabled in uci network: ifup first reloads netifd\'s config, which leaves %1$s out, so %1$s would go down and stay down.</string>
+    <string name="wireguard_act_needs_tools">%1$s can\'t come up until %2$s is installed.</string>
+    <!-- %1$s: ifup or ifdown; %2$d: its exit code; %3$s: what it printed. -->
+    <string name="wireguard_exit_said">%1$s exited %2$d: %3$s</string>
+    <string name="wireguard_exit">%1$s exited %2$d.</string>
+    <string name="wireguard_settle_disconnected">%1$s ran, but the app disconnected from the router before the re-reads showed whether it took.</string>
+    <string name="wireguard_done_stop">%1$s is down: ifstatus says so, and wg show no longer lists it.</string>
+    <!-- %2$d: peers wg runs on it. -->
+    <plurals name="wireguard_done_start">
+        <item quantity="one">%1$s is up: ifstatus says so, and wg show lists it with %2$d peer.</item>
+        <item quantity="other">%1$s is up: ifstatus says so, and wg show lists it with %2$d peers.</item>
+    </plurals>
+    <!-- %2$d: seconds up since the restart; %3$d: peers wg runs on it. -->
+    <plurals name="wireguard_done_restart">
+        <item quantity="one">%1$s restarted: up again for %2$d s, and wg show lists it with %3$d peer.</item>
+        <item quantity="other">%1$s restarted: up again for %2$d s, and wg show lists it with %3$d peers.</item>
+    </plurals>
+    <!-- After ifup/ifdown exited 0 and the change never showed. %1$s: the command; %2$d: seconds waited;
+         %3$s: the interface; %4$s: what ifstatus said (wireguard_netifd_*). -->
+    <string name="wireguard_notdone_down">%1$s exited 0, but after %2$d s %3$s isn\'t down: %4$s.</string>
+    <string name="wireguard_notdone_up">%1$s exited 0, but after %2$d s %3$s isn\'t up: %4$s.</string>
+    <string name="wireguard_notdone_back_up">%1$s exited 0, but after %2$d s %3$s isn\'t back up: %4$s.</string>
+    <string name="wireguard_netifd_unknown">ifstatus doesn\'t know %1$s</string>
+    <string name="wireguard_netifd_pending">ifstatus still says pending</string>
+    <string name="wireguard_netifd_up">ifstatus says up</string>
+    <string name="wireguard_netifd_down">ifstatus says down</string>
+    <!-- %1$s: netifd's error codes (SETUP_FAILED), as it prints them. -->
+    <string name="wireguard_netifd_reports">netifd reports %1$s.</string>
+    <string name="wireguard_notdone_reload">%1$s was installed while netifd was running, and netifd loads protocol support when it starts: it may need /etc/init.d/network restart (every interface drops for a moment) or a reboot first.</string>
+    <string name="wireguard_lost_cut_off">The connection went with %1$s, as warned: this app came in over it. The router can\'t be re-read until the app reaches it another way.</string>
+    <!-- %1$s: ifup; %2$s: the interface; %3$s: why the link went. -->
+    <string name="wireguard_lost_rides_start">The router stopped answering after %1$s: this app comes in over %2$s, so the start may have taken the connection with it. (%3$s)</string>
+    <string name="wireguard_lost_rides_restart">The router stopped answering after %1$s: this app comes in over %2$s, so the restart may have taken the connection with it. (%3$s)</string>
+    <string name="wireguard_lost_reread">%1$s ran, but re-reading the router failed: %2$s</string>
+    <string name="wireguard_lost_not_run">Couldn\'t run %1$s: %2$s</string>
+    <string name="wireguard_install_busy">another change is still running.</string>
+    <string name="wireguard_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <string name="wireguard_install_missing">wg still isn\'t on the router (exit %1$d).</string>
+    <!-- %1$s: where wg is (/usr/bin/wg). -->
+    <string name="wireguard_installed">Installed — wg is at %1$s</string>
+
+    <!-- Network › VPN · WireGuard › Add peer (design 20) and Scan into WireGuard. "uci", "wg", "ifup",
+         "/tmp", option names (description, public_key, allowed_ips, listen_port) and "[Peer]" stay as they are. -->
+    <string name="wgadd_journal_screen">Network › VPN · WireGuard › Add peer</string>
+    <!-- %1$s: the peer's name; %2$s: the interface. -->
+    <string name="wgadd_journal_title">Add peer %1$s to %2$s</string>
+    <string name="wgadd_title">Add peer · %1$s</string>
+    <string name="wgadd_making">Making the keys on the router…</string>
+    <string name="wgadd_unsaved">Unsaved peer</string>
+    <string name="wgadd_label_name">NAME</string>
+    <string name="wgadd_hint_name">Its description in uci, and the tunnel\'s name in the WireGuard app.</string>
+    <string name="wgadd_label_address">ADDRESS</string>
+    <string name="wgadd_tag_next_free">NEXT FREE</string>
+    <!-- Under the address: the subnet, then the other peers by their last octets (.2 pixel-8). -->
+    <string name="wgadd_hint_subnet">in %1$s</string>
+    <string name="wgadd_hint_no_address">%1$s has no IPv4 address in uci: type the peer\'s address.</string>
+    <string name="wgadd_route_all">Route all traffic through home</string>
+    <string name="wgadd_route_none">Off: the phone sends nothing here</string>
+    <!-- %1$s: the subnets, joined with common_list_and. -->
+    <string name="wgadd_route_only">Off: the phone sends only %1$s here</string>
+    <string name="wgadd_label_endpoint">ENDPOINT</string>
+    <!-- The endpoint menu's last entry: a field to type one. -->
+    <string name="wgadd_type_another">Type another…</string>
+    <string name="wgadd_endpoint_ddns">The name, so the phone still finds home when %1$s changes.</string>
+    <string name="wgadd_endpoint_ddns_no_wan">The name, so the phone still finds home when the WAN address changes.</string>
+    <!-- %2$d: the UDP port. -->
+    <string name="wgadd_endpoint_nat">%1$s is a private or carrier-grade NAT address: something upstream holds the public one, and it has to forward UDP %2$d here. Type the public address or a name instead.</string>
+    <string name="wgadd_endpoint_nat_no_port">%1$s is a private or carrier-grade NAT address: something upstream holds the public one, and it has to forward UDP here. Type the public address or a name instead.</string>
+    <string name="wgadd_endpoint_wan">The WAN address as netifd has it now. If it changes, the phone can\'t find home: a dynamic DNS name (Internet &amp; WAN) can follow it.</string>
+    <string name="wgadd_endpoint_none">No dynamic DNS name and no WAN address were found: type the name or address the phone can reach the router at.</string>
+    <string name="wgadd_endpoint_typed">Typed: the phone dials this as it is.</string>
+    <string name="wgadd_hint_dns">What the phone asks while the tunnel is up. Empty keeps its own.</string>
+    <!-- %1$s: the command (wg genkey | wg pubkey), shown in mono. -->
+    <string name="wgadd_keys_note">The keys were made on the router, in /tmp, when this form opened: %1$s. Only the public key goes into uci; the private one is shown once, as the QR, then deleted.</string>
+    <string name="wgadd_keys_note_demo">On a router, the keys are made on the router, in /tmp, when this form opens: %1$s. Only the public key goes into uci; the private one is shown once, as the QR, then deleted.</string>
+    <string name="wgadd_problem_name_empty">Give the peer a name.</string>
+    <string name="wgadd_problem_name_bad">A name is letters, digits, dot, dash and underscore, up to 32, starting with a letter or digit.</string>
+    <string name="wgadd_problem_address">The address has to be one IPv4 address, like 10.8.0.3 or 10.8.0.3/32.</string>
+    <!-- %1$s: the address; %2$s: the interface; %3$s: its subnet. -->
+    <string name="wgadd_problem_subnet">%1$s isn\'t in %2$s\'s subnet %3$s.</string>
+    <string name="wgadd_problem_own">%1$s is %2$s\'s own address.</string>
+    <string name="wgadd_problem_network">%1$s is the subnet\'s network or broadcast address.</string>
+    <!-- %1$s: the interface; %2$s: the address. -->
+    <string name="wgadd_problem_taken">Another peer of %1$s already has %2$s in its allowed IPs.</string>
+    <string name="wgadd_problem_endpoint">The endpoint has to be a host name or an address the phone can reach the router at.</string>
+    <string name="wgadd_problem_dns">DNS has to be IP addresses, separated by commas.</string>
+    <string name="wgadd_problem_no_port">%1$s has no listen_port in uci, so it listens on a new random port each start and a peer can\'t dial it. Set one first.</string>
+    <string name="wgadd_problem_no_key">The router didn\'t give %1$s\'s public key, so the config would have no [Peer] key.</string>
+    <string name="wgadd_problem_route_none">With Route all off the phone would send nothing here: no LAN or tunnel subnet was found.</string>
+    <string name="wgadd_review_title">Review peer</string>
+    <string name="wgadd_review_intro_up">These run on the router when you apply. The batch goes to uci on stdin, then ifup restarts %1$s so wg loads the peer.</string>
+    <string name="wgadd_review_intro_down">These run on the router when you apply. The batch goes to uci on stdin. %1$s is down, so it isn\'t started: the peer loads when it next starts.</string>
+    <string name="wgadd_review_rides">This app is connected over %1$s. The restart drops that connection while it goes down and up; the app reconnects to fetch the key, and if it can\'t, Apply again writes the same peer and fetches it.</string>
+    <string name="wgadd_review_unknown">The app can\'t tell whether this phone comes in over %1$s. If it does, the restart drops the app\'s connection for a moment.</string>
+    <string name="wgadd_review_restart">The restart drops %1$s\'s peers for a moment; they reconnect on their next handshake.</string>
+    <string name="wgadd_review_no_dry_run">No dry run: uci has none for a batch, and ifup has none. These lines are the preview. Afterwards the app re-reads uci and wg show until the peer is there, then fetches the private key once and deletes the router\'s copy.</string>
+    <plurals name="wgadd_review_uncommitted">
+        <item quantity="one">uci already holds %1$d uncommitted network change from outside the app. The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted network changes from outside the app. The commit writes them too.</item>
+    </plurals>
+    <plurals name="wgadd_review_uncommitted_up">
+        <item quantity="one">uci already holds %1$d uncommitted network change from outside the app. The commit writes it too, and ifup may load it.</item>
+        <item quantity="other">uci already holds %1$d uncommitted network changes from outside the app. The commit writes them too, and ifup may load them.</item>
+    </plurals>
+    <!-- %1$s: the peer's name; %2$s: the interface. -->
+    <string name="wgadd_review_apply">Add %1$s to %2$s</string>
+    <string name="wgadd_qr_title">Scan into WireGuard</string>
+    <string name="wgadd_tag_added">ADDED</string>
+    <string name="wgadd_qr_cd">QR code with %1$s\'s WireGuard config</string>
+    <string name="wgadd_qr_no_key">The key isn\'t here.</string>
+    <string name="wgadd_qr_fetching">Fetching…</string>
+    <string name="wgadd_qr_fetch_again">Fetch the key again</string>
+    <string name="wgadd_qr_not_drawn">The code could not be drawn.</string>
+    <string name="wgadd_qr_scan_hint">In the WireGuard app: + then Scan from QR code</string>
+    <string name="wgadd_qr_share">Share .conf</string>
+    <!-- %1$s: the file name (vivek-phone.conf). -->
+    <string name="wgadd_share_chooser">Share %1$s</string>
+    <string name="wgadd_key_note_gone">This is the only time the private key is shown. It is not kept on this phone; the router deleted its copy.</string>
+    <string name="wgadd_key_note_kept">This is the only time the private key is shown. It is not kept on this phone; the router\'s copy may still be in /tmp: the delete couldn\'t be confirmed.</string>
+    <!-- Network › VPN · WireGuard › Add peer: the store's messages. -->
+    <string name="wgadd_demo_no_iface">The demo router has no %1$s.</string>
+    <string name="wgadd_keys_exec_failed">Couldn\'t make the keys: %1$s</string>
+    <string name="wgadd_keys_failed_said">wg couldn\'t make the keys: %1$s</string>
+    <string name="wgadd_keys_failed_exit">wg couldn\'t make the keys (exit %1$d).</string>
+    <string name="wgadd_keys_no_public">The router didn\'t return the new key\'s public half, so nothing was kept.</string>
+    <string name="wgadd_refused">Nothing was applied: a line isn\'t one the app writes.</string>
+    <string name="wgadd_snapshot_failed">The snapshot before Apply failed, so nothing was applied: %1$s</string>
+    <string name="wgadd_warn_link_dropped">The link dropped during the write (%1$s); the re-read decides.</string>
+    <!-- %1$d: uci's exit code; %2$s: what it printed. -->
+    <string name="wgadd_uci_refused_said">uci refused the batch (exit %1$d): %2$s The keys are still on the router; Cancel deletes them.</string>
+    <string name="wgadd_uci_refused">uci refused the batch (exit %1$d). The keys are still on the router; Cancel deletes them.</string>
+    <!-- %1$s: the interface; %2$d: ifup's exit code; %3$s: what it printed. -->
+    <string name="wgadd_warn_ifup_exit_said">ifup %1$s exited %2$d: %3$s</string>
+    <string name="wgadd_warn_ifup_exit">ifup %1$s exited %2$d.</string>
+    <string name="wgadd_warn_ifup_cut">ifup %1$s took this app\'s connection with it, as warned.</string>
+    <string name="wgadd_warn_ifup_lost">ifup %1$s: %2$s</string>
+    <!-- %1$s: why; %2$s: the interface. -->
+    <string name="wgadd_not_reread">The router couldn\'t be re-read after the write (%1$s), so the app can\'t say whether %2$s has the peer. Apply again once it answers: it writes the same peer, not a second.</string>
+    <!-- %1$s: the uci section (wgpeer_vivek_phone). -->
+    <string name="wgadd_not_in_uci">After the write, uci network still has no %1$s with the new key. Nothing was added; the keys are still on the router, and Cancel deletes them.</string>
+    <!-- %1$d: seconds waited; %2$s: the interface. -->
+    <string name="wgadd_warn_not_listed">uci has the peer, but after %1$d s wg show doesn\'t list it on %2$s.</string>
+    <string name="wgadd_warn_loads_later">uci has the peer; wg loads it when %1$s next restarts.</string>
+    <string name="wgadd_state_down">%1$s is down: Start it on the WireGuard page to connect</string>
+    <string name="wgadd_state_no_handshake">no handshake yet</string>
+    <string name="wgadd_state_not_loaded">not loaded by wg yet</string>
+    <!-- %1$s: the interface; %2$d: its peers; %3$s: the new peer's state (wgadd_state_*). -->
+    <plurals name="wgadd_read_back">
+        <item quantity="one">read back: %1$s has %2$d peer · %3$s</item>
+        <item quantity="other">read back: %1$s has %2$d peers · %3$s</item>
+    </plurals>
+    <string name="wgadd_fetch_failed">The peer is added, but the key couldn\'t be fetched: %1$s</string>
+    <string name="wgadd_fetch_missing">The router no longer has this peer\'s private key (a reboot clears /tmp), so it can\'t be shown. Delete the peer and add a new one.</string>
+    <string name="wgadd_fetch_no_key_said">The router didn\'t return the key (exit %1$d): %2$s</string>
+    <string name="wgadd_fetch_no_key">The router didn\'t return the key (exit %1$d).</string>
+    <string name="wgadd_fetch_mismatch">The key the router returned isn\'t the private half of the public key %1$s was given, so it isn\'t shown. Delete the peer and add a new one.</string>
+
+    <!-- Internet & WAN › Dynamic DNS (design 21). "ddns-scripts", "uci", "rc.d", "/etc/init.d/ddns",
+         option names (lookup_host, domain, username, update_url), provider names (DuckDNS, Cloudflare,
+         No-IP, dynv6) and the URL's [DOMAIN], [USERNAME], [PASSWORD], [IP] stay as they are. -->
+    <string name="ddns_title">Dynamic DNS</string>
+    <string name="ddns_title_add">Add DDNS service</string>
+    <string name="ddns_title_edit">Edit %1$s</string>
+    <string name="ddns_journal_screen">Network › Internet &amp; WAN › Dynamic DNS</string>
+    <string name="ddns_journal_update">Dynamic DNS: update %1$s now</string>
+    <string name="ddns_journal_install">Install %1$s</string>
+    <string name="ddns_demo_note">Demo router. Connect to a router to set up dynamic DNS.</string>
+    <string name="ddns_reading">reading ddns over ssh…</string>
+    <string name="ddns_error_reread">Couldn\'t re-read the router: %1$s</string>
+    <plurals name="ddns_unsaved">
+        <item quantity="one">Unsaved service</item>
+        <item quantity="other">Unsaved services</item>
+    </plurals>
+    <string name="ddns_install_title">Install %1$s?</string>
+    <string name="ddns_install_blurb_scripts">Adds ddns-scripts, the updater that keeps a name at a dynamic DNS provider pointing at this router\'s address, with the provider files for DuckDNS, dynv6 and many more (ddns-scripts-services). Its own sample services are off, so nothing registers until a service here is applied.</string>
+    <!-- %1$s: the CA file (/etc/ssl/certs/ca-certificates.crt). -->
+    <string name="ddns_install_blurb_ca">Adds the CA certificates (%1$s) the updater checks the provider\'s HTTPS certificate against. Without them the token would go out over a connection nothing verified.</string>
+    <string name="ddns_install_blurb_cloudflare">Adds the provider file and the script ddns-scripts uses for this provider, and curl, which the Cloudflare script talks to its API with.</string>
+    <string name="ddns_install_blurb_provider">Adds the provider file and the script ddns-scripts uses for this provider.</string>
+    <plurals name="ddns_uncommitted">
+        <item quantity="one">uci holds %1$d ddns change nobody committed. The cards show it; Apply commits it with yours, and a reboot drops it.</item>
+        <item quantity="other">uci holds %1$d ddns changes nobody committed. The cards show them; Apply commits them with yours, and a reboot drops them.</item>
+    </plurals>
+    <string name="ddns_boot_off">/etc/init.d/ddns isn\'t enabled, so the services won\'t start after a reboot. The next Apply enables it.</string>
+    <!-- %1$s: the command (LOGREAD -E DDNS), in capitals like every label. -->
+    <string name="ddns_log_label">LAST LINES · %1$s</string>
+    <string name="ddns_log_empty">no ddns lines in the log</string>
+    <!-- %1$s and %2$s: durations (ddns_duration_*). -->
+    <string name="ddns_footer_intervals">The updater runs on the router. It checks every %1$s and registers again every %2$s, whether or not this app is open.</string>
+    <string name="ddns_footer">The updater runs on the router, whether or not this app is open.</string>
+    <string name="ddns_no_services">No services yet.</string>
+    <string name="ddns_add_service">Add service</string>
+    <string name="ddns_list_hint">Tap a service to edit or delete it. Switches apply after review.</string>
+    <!-- Tag on a service staged for deletion. -->
+    <string name="ddns_tag_delete">DELETE</string>
+    <string name="ddns_updating">Updating…</string>
+    <string name="ddns_update_now">Update now</string>
+    <!-- %1$s: what uci names the provider (a service_name, or ddns_provider_script). -->
+    <string name="ddns_outside_card">Set up outside the app (%1$s). The switch and Delete work here; edit its details in LuCI or the terminal.</string>
+    <string name="ddns_outside_form">ddns.%1$s was set up outside the app (%2$s). Its switch and Delete work here; edit its details in LuCI or the terminal.</string>
+    <string name="ddns_provider_unknown">unknown provider</string>
+    <string name="ddns_provider_custom">Custom URL</string>
+    <string name="ddns_provider_script">custom script</string>
+    <string name="ddns_provider_none">no provider</string>
+    <string name="ddns_new_service">new service</string>
+    <string name="ddns_label_registered">REGISTERED</string>
+    <string name="ddns_label_wan_now">WAN NOW</string>
+    <string name="ddns_label_wan_now_v6">WAN NOW · V6</string>
+    <string name="ddns_tag_in_sync">IN SYNC</string>
+    <string name="ddns_tag_differs">DIFFERS</string>
+    <string name="ddns_label_provider">PROVIDER</string>
+    <string name="ddns_label_hostname">HOSTNAME</string>
+    <string name="ddns_cd_valid">valid</string>
+    <string name="ddns_hint_host_duckdns">Your DuckDNS name, like home-gw.duckdns.org (or just home-gw).</string>
+    <string name="ddns_hint_host">The full name, like home.example.com.</string>
+    <!-- Under the host name: what uci gets, parts joined with common_list_dot. -->
+    <string name="ddns_hint_host_same">written as lookup_host and domain</string>
+    <string name="ddns_hint_host_split">lookup_host \'%1$s\' · domain \'%2$s\'</string>
+    <string name="ddns_hint_host_user">username \'%1$s\'</string>
+    <string name="ddns_label_zone">ZONE</string>
+    <!-- Tap to fill in the suggested zone. -->
+    <string name="ddns_zone_use">use %1$s</string>
+    <string name="ddns_hint_zone">The Cloudflare zone the name is in. The API token needs Zone.DNS edit on it.</string>
+    <string name="ddns_label_username">USERNAME</string>
+    <string name="ddns_label_username_optional">USERNAME · OPTIONAL</string>
+    <string name="ddns_hint_username">Goes where the URL has [USERNAME].</string>
+    <string name="ddns_label_url">UPDATE URL</string>
+    <string name="ddns_hint_url_kept">The router has one; it isn\'t read back, since a URL can hold a login. Type a new one to replace it.</string>
+    <string name="ddns_hint_url">[DOMAIN], [USERNAME], [PASSWORD] and [IP] are filled in by the updater.</string>
+    <!-- The secret field's label, by provider. -->
+    <string name="ddns_secret_token">TOKEN</string>
+    <string name="ddns_secret_api_token">API TOKEN</string>
+    <string name="ddns_secret_password">PASSWORD</string>
+    <string name="ddns_secret_password_optional">PASSWORD · OPTIONAL</string>
+    <!-- Beside an empty secret field when the router already has one. -->
+    <string name="ddns_secret_unchanged">unchanged</string>
+    <string name="ddns_hint_secret_kept">The router has one; it isn\'t read back. Type a new one to replace it. Written to /etc/config/ddns on the router, and masked in every command shown here. It is stored there in the clear, as OpenWrt keeps it.</string>
+    <string name="ddns_hint_secret">Written to /etc/config/ddns on the router, and masked in every command shown here. It is stored there in the clear, as OpenWrt keeps it.</string>
+    <string name="ddns_label_iface">INTERFACE</string>
+    <string name="ddns_hint_iface">The uplink whose address is registered. It updates when that comes up.</string>
+    <!-- The interface picker's right side, parts joined with common_list_dot: pppoe-wan · 82.44.19.7. -->
+    <string name="ddns_iface_absent">not on the router</string>
+    <string name="ddns_iface_no_v4">no IPv4 address</string>
+    <string name="ddns_iface_down">down</string>
+    <!-- The packages a provider needs. %1$s: a version, or a package name. -->
+    <string name="ddns_plan_installed_version">installed · %1$s</string>
+    <string name="ddns_plan_installed">installed</string>
+    <string name="ddns_plan_ca_installed">%1$s · installed</string>
+    <!-- %1$s: the provider file's name (duckdns.org). -->
+    <string name="ddns_plan_provider">provider %1$s</string>
+    <!-- %1$s: the provider's site. -->
+    <string name="ddns_plan_https">https to %1$s</string>
+    <string name="ddns_plan_install">install %1$s</string>
+    <string name="ddns_plan_no_https">Nothing here fetches HTTPS: no curl, no GNU wget, and uclient-fetch without libustream-ssl.</string>
+    <string name="ddns_plan_note">Cloudflare and No-IP each need one more package. It is offered with its size before anything installs.</string>
+    <string name="ddns_delete_service">Delete service</string>
+    <string name="ddns_offer_title">%1$s isn\'t installed</string>
+    <string name="ddns_offer_body">Without it the router can\'t keep a name pointing at its address. Install %1$s to add a DuckDNS, Cloudflare, No-IP or dynv6 name here.</string>
+    <string name="ddns_offer_set_up">Set up</string>
+    <string name="ddns_review_intro">These run on the router when you apply. Every service\'s updater stops, uci commits ddns, and the updaters start again: each enabled service checks its address straight away.</string>
+    <string name="ddns_review_intro_enable">These run on the router when you apply. Every service\'s updater stops, uci commits ddns, /etc/init.d/ddns is enabled so the services start again after a reboot, and the updaters start again: each enabled service checks its address straight away.</string>
+    <string name="ddns_review_no_dry_run">No dry run: ddns-scripts\' -d reads only the committed config, and before anything else it stops the service\'s running updater. These lines are the preview. The batch goes to uci on stdin, so the token is never on a command line; it is masked here.</string>
+    <string name="ddns_review_reread">After Apply the app re-reads uci and the updater\'s run files until every change reads back and each enabled service\'s updater runs, or says what doesn\'t.</string>
+    <plurals name="ddns_review_uncommitted">
+        <item quantity="one">uci already holds %1$d uncommitted ddns change from outside the app. The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted ddns changes from outside the app. The commit writes them too.</item>
+    </plurals>
+    <!-- How long, on a service card: "45 s", "12 min", "2 h 14 min", "69 h", "6 d 3 h". -->
+    <string name="ddns_duration_s">%1$d s</string>
+    <string name="ddns_duration_min">%1$d min</string>
+    <string name="ddns_duration_h_min">%1$d h %2$d min</string>
+    <string name="ddns_duration_h">%1$d h</string>
+    <string name="ddns_duration_d_h">%1$d d %2$d h</string>
+    <string name="ddns_duration_d">%1$d d</string>
+    <!-- A service card's two dim lines. %1$s: a duration; the network is the uci interface (wan). -->
+    <string name="ddns_timing_disabled">disabled</string>
+    <string name="ddns_timing_updated">updated %1$s ago</string>
+    <string name="ddns_timing_not_running">not running</string>
+    <string name="ddns_timing_no_update">no update accepted since the router booted</string>
+    <string name="ddns_timing_via">via %1$s</string>
+    <string name="ddns_timing_registers">registers again in %1$s · via %2$s</string>
+    <string name="ddns_timing_checks">checks every %1$s · via %2$s</string>
+    <!-- The Internet & WAN row: the first enabled name, how many more, and whether DNS agrees. -->
+    <string name="ddns_hub_not_installed">ddns-scripts not installed</string>
+    <string name="ddns_hub_no_services">no services</string>
+    <string name="ddns_hub_more">%1$s +%2$d</string>
+    <string name="ddns_hub_in_sync">%1$s · in sync</string>
+    <string name="ddns_hub_differs">%1$s · differs</string>
+    <!-- Why a service can't be applied yet. -->
+    <!-- %1$s: the section; %2$s: the problem. -->
+    <string name="ddns_problem_named">%1$s: %2$s</string>
+    <string name="ddns_problem_section">“%1$s” isn\'t a section name uci takes.</string>
+    <string name="ddns_problem_host_missing">Type the host name.</string>
+    <string name="ddns_problem_host_bad">“%1$s” isn\'t a host name: letters, digits and dashes, in dot-separated labels.</string>
+    <string name="ddns_problem_duckdns">A DuckDNS name is one label under duckdns.org, like home-gw.duckdns.org.</string>
+    <string name="ddns_problem_zone_missing">Type the Cloudflare zone the name is in, like example.com.</string>
+    <string name="ddns_problem_zone_bad">“%1$s” isn\'t a zone name.</string>
+    <string name="ddns_problem_zone_outside">%1$s isn\'t in the zone %2$s.</string>
+    <string name="ddns_problem_token_missing">Type the token.</string>
+    <string name="ddns_problem_api_token_missing">Type the api token.</string>
+    <string name="ddns_problem_password_missing">Type the password.</string>
+    <!-- %1$d: the most characters it may have. -->
+    <plurals name="ddns_problem_token_long">
+        <item quantity="one">The token is at most %1$d characters.</item>
+        <item quantity="other">The token is at most %1$d characters.</item>
+    </plurals>
+    <plurals name="ddns_problem_api_token_long">
+        <item quantity="one">The api token is at most %1$d characters.</item>
+        <item quantity="other">The api token is at most %1$d characters.</item>
+    </plurals>
+    <plurals name="ddns_problem_password_long">
+        <item quantity="one">The password is at most %1$d characters.</item>
+        <item quantity="other">The password is at most %1$d characters.</item>
+    </plurals>
+    <string name="ddns_problem_token_unsafe">The token can\'t hold spaces or any of \' \" ` $ \\: ddns-scripts passes it through a shell.</string>
+    <string name="ddns_problem_api_token_unsafe">The api token can\'t hold spaces or any of \' \" ` $ \\: ddns-scripts passes it through a shell.</string>
+    <string name="ddns_problem_password_unsafe">The password can\'t hold spaces or any of \' \" ` $ \\: ddns-scripts passes it through a shell.</string>
+    <string name="ddns_problem_noip_user">Type the No-IP username.</string>
+    <plurals name="ddns_problem_user_bad">
+        <item quantity="one">The username can\'t hold spaces or any of \' \" ` $ \\, and is at most %1$d characters.</item>
+        <item quantity="other">The username can\'t hold spaces or any of \' \" ` $ \\, and is at most %1$d characters.</item>
+    </plurals>
+    <string name="ddns_problem_url_missing">Type the update URL, with [IP] where the address goes.</string>
+    <plurals name="ddns_problem_url_long">
+        <item quantity="one">The URL is at most %1$d characters.</item>
+        <item quantity="other">The URL is at most %1$d characters.</item>
+    </plurals>
+    <string name="ddns_problem_url_scheme">The URL starts with https:// or http://.</string>
+    <string name="ddns_problem_url_unsafe">The URL can\'t hold spaces or any of \' \" ` $ \; percent-encode them.</string>
+    <string name="ddns_problem_url_ip">The URL needs [IP] where the address goes.</string>
+    <string name="ddns_problem_url_password">The URL uses [PASSWORD]: type it.</string>
+    <string name="ddns_problem_url_username">The URL uses [USERNAME]: type it.</string>
+    <string name="ddns_problem_iface_missing">Pick the interface whose address is registered.</string>
+    <string name="ddns_problem_iface_bad">“%1$s” isn\'t an interface name.</string>
+    <string name="ddns_problem_not_installed">ddns-scripts isn\'t installed.</string>
+    <!-- %1$s: the provider file (cloudflare.com-v4); %2$s: the package that has it. -->
+    <string name="ddns_problem_no_provider">This router has no %1$s provider file. Install %2$s first.</string>
+    <!-- %1$s: ca-bundle; %2$s: the provider's site. -->
+    <string name="ddns_problem_no_ca">HTTPS needs %1$s to check %2$s\'s certificate. Install it first.</string>
+    <!-- Internet & WAN › Dynamic DNS: the store's outcomes. A section is shown as uci names it (ddns.duckdns). -->
+    <string name="ddns_outcome_refused">Nothing was applied: a line isn\'t one the app writes.</string>
+    <string name="ddns_outcome_snapshot_failed">The snapshot before Apply failed, so nothing was applied: %1$s</string>
+    <string name="ddns_outcome_exec_failed">Couldn\'t apply: %1$s</string>
+    <!-- %1$s: each service as read back, joined with common_list_semicolon. -->
+    <string name="ddns_outcome_applied">Applied. %1$s.</string>
+    <string name="ddns_applied_gone">ddns.%1$s is gone</string>
+    <!-- %2$s: lookup_host as uci holds it; %3$s: the updater's pid. -->
+    <string name="ddns_applied_on_password">ddns.%1$s reads enabled \'1\', lookup_host %2$s, password set, and its updater runs (pid %3$s)</string>
+    <string name="ddns_applied_on">ddns.%1$s reads enabled \'1\', lookup_host %2$s, and its updater runs (pid %3$s)</string>
+    <string name="ddns_applied_off">ddns.%1$s reads enabled %2$s, and no updater runs for it</string>
+    <!-- An option uci doesn't have. -->
+    <string name="ddns_readback_unset">unset</string>
+    <string name="ddns_missing_still_there">uci still has ddns.%1$s</string>
+    <string name="ddns_missing_section">uci has no ddns.%1$s</string>
+    <!-- %1$s: the section; %2$s: the option; %3$s: what uci holds. -->
+    <string name="ddns_missing_option">ddns.%1$s.%2$s reads %3$s</string>
+    <plurals name="ddns_missing_uncommitted">
+        <item quantity="one">uci changes ddns still lists %1$d line, so the commit didn\'t take</item>
+        <item quantity="other">uci changes ddns still lists %1$d lines, so the commit didn\'t take</item>
+    </plurals>
+    <string name="ddns_missing_no_updater">no updater runs for %1$s</string>
+    <string name="ddns_missing_updater_runs">the updater for %1$s still runs (pid %2$d)</string>
+    <string name="ddns_missing_boot">/etc/init.d/ddns isn\'t enabled, so nothing would start the updater after a reboot</string>
+    <string name="ddns_notapplied_unread">The batch ran, but the router couldn\'t be re-read: %1$s.</string>
+    <!-- %1$d: seconds waited; %2$s: what doesn't read back yet, joined with common_list_semicolon. -->
+    <string name="ddns_notapplied">After %1$d s, %2$s.</string>
+    <string name="ddns_notapplied_log">The log below says what the updater did.</string>
+    <string name="ddns_exit">The command exited %1$d.</string>
+    <string name="ddns_exit_said">The command exited %1$d: %2$s</string>
+    <string name="ddns_update_unread">Couldn\'t read the router first: %1$s</string>
+    <string name="ddns_update_exec_failed">Couldn\'t start the update: %1$s</string>
+    <!-- %1$s: the address sent; %2$s: the section. -->
+    <string name="ddns_update_sent">Sent: the provider took %1$s (the updater wrote %2$s.update). DNS shows it at the next check.</string>
+    <string name="ddns_update_sent_address">Sent: the provider took the address (the updater wrote %1$s.update). DNS shows it at the next check.</string>
+    <!-- %1$s: the updater's log line, as it wrote it. -->
+    <string name="ddns_update_failed">The update didn\'t go through: %1$s</string>
+    <!-- %1$d: seconds waited; %2$d: the updater's pid. -->
+    <string name="ddns_update_none_running">No update was recorded after %1$d s. The updater runs (pid %2$d) and may still be retrying; the log below says what it did.</string>
+    <string name="ddns_update_none_stopped">No update was recorded after %1$d s. No updater runs for %2$s now; the log below says why.</string>
+    <string name="ddns_install_busy">another change is still running.</string>
+    <string name="ddns_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <string name="ddns_install_missing">%1$s still isn\'t on the router (exit %2$d).</string>
+    <!-- %1$s: ddns-scripts' version (2.8.7-1). -->
+    <string name="ddns_installed_scripts">Installed — ddns-scripts %1$s is there. Its own sample services are off; nothing registers until a service here is applied.</string>
+    <string name="ddns_installed_ca">Installed — %1$s is there.</string>
+    <string name="ddns_installed_provider">Installed — the provider file is there.</string>
 </resources>

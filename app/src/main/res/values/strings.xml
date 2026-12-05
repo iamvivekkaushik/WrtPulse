@@ -63,6 +63,8 @@
     <string name="common_list_comma">%1$s, %2$s</string>
     <string name="common_list_and">%1$s and %2$s</string>
     <string name="common_list_semicolon">%1$s; %2$s</string>
+    <!-- Parts of a status line, each its own phrase: "wg0 up · 2 peers". -->
+    <string name="common_list_dot">%1$s · %2$s</string>
     <string name="common_run_test">Run test</string>
     <!-- Under a shortened command: tap to see the whole of it. -->
     <string name="common_view_command">· view command</string>

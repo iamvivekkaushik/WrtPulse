@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
@@ -86,7 +87,7 @@ class WgAddTest {
         assertEquals("wg0", p.iface)
         assertEquals("/tmp/wrtpulse-wg.Dem0Ab", p.dir)
         assertEquals("10.8.0.3/32", p.suggested)
-        assertEquals("in 10.8.0.0/24 · .2 pixel-8 · .4 old-thinkpad", WgAdd.addressHint(p))
+        assertEquals("in 10.8.0.0/24 · .2 pixel-8 · .4 old-thinkpad", WgAdd.addressHint(p).en())
         assertEquals(listOf("home-gw.duckdns.org", "vpn.example.net", "82.44.19.7"), p.endpoints.map { it.host })
         assertEquals(listOf(WgEndpointKind.DDNS, WgEndpointKind.DDNS, WgEndpointKind.WAN), p.endpoints.map { it.kind })
         assertEquals(listOf("192.168.1.0/24"), p.lanSubnets)
@@ -95,8 +96,8 @@ class WgAddTest {
         assertEquals(51820, p.listenPort)
         assertTrue(p.up)
         assertEquals(draft.copy(name = ""), WgAdd.blank(p))
-        assertEquals("Off: the phone sends only 192.168.1.0/24 and 10.8.0.0/24 here", WgAdd.routeHint(p))
-        assertEquals("The name, so the phone still finds home when 82.44.19.7 changes.", WgAdd.endpointHint(p, "home-gw.duckdns.org"))
+        assertEquals("Off: the phone sends only 192.168.1.0/24 and 10.8.0.0/24 here", WgAdd.routeHint(p).en())
+        assertEquals("The name, so the phone still finds home when 82.44.19.7 changes.", WgAdd.endpointHint(p, "home-gw.duckdns.org").en())
     }
 
     @Test
@@ -139,12 +140,12 @@ class WgAddTest {
     fun `addresses outside the subnet, taken or the interface's own are refused`() {
         val p = prep()
         fun probs(a: String) = WgAdd.problems(p, draft.copy(address = a))
-        assertTrue(probs("10.9.0.3").single().contains("isn't in wg0's subnet"))
-        assertTrue(probs("10.8.0.1").single().contains("own address"))
-        assertTrue(probs("10.8.0.2/32").single().contains("already has 10.8.0.2"))
-        assertTrue(probs("10.8.0.255").single().contains("broadcast"))
-        assertTrue(probs("10.8.0.3/24").single().contains("one IPv4 address"))
-        assertTrue(probs("010.8.0.3").single().contains("one IPv4 address"))
+        assertTrue(probs("10.9.0.3").single().en().contains("isn't in wg0's subnet"))
+        assertTrue(probs("10.8.0.1").single().en().contains("own address"))
+        assertTrue(probs("10.8.0.2/32").single().en().contains("already has 10.8.0.2"))
+        assertTrue(probs("10.8.0.255").single().en().contains("broadcast"))
+        assertTrue(probs("10.8.0.3/24").single().en().contains("one IPv4 address"))
+        assertTrue(probs("010.8.0.3").single().en().contains("one IPv4 address"))
     }
 
     @Test
@@ -164,8 +165,8 @@ class WgAddTest {
     @Test
     fun `an interface without a port or a public key can't make a config`() {
         val p = prep()
-        assertTrue(WgAdd.problems(p.copy(listenPort = null), draft).single().contains("listen_port"))
-        assertTrue(WgAdd.problems(p.copy(serverKey = null), draft).single().contains("public key"))
+        assertTrue(WgAdd.problems(p.copy(listenPort = null), draft).single().en().contains("listen_port"))
+        assertTrue(WgAdd.problems(p.copy(serverKey = null), draft).single().en().contains("public key"))
     }
 
     // ---- the batch ----

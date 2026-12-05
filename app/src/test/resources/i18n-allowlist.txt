@@ -13,7 +13,6 @@
 152 ui/screens/Clients.kt
 101 ui/screens/Cron.kt
 84 ui/screens/Dashboard.kt
-121 ui/screens/Ddns.kt
 68 ui/screens/Diagnostics.kt
 35 ui/screens/FactoryReset.kt
 155 ui/screens/Firmware.kt
@@ -34,8 +33,6 @@
 66 ui/screens/Terminal.kt
 103 ui/screens/Time.kt
 129 ui/screens/Usage.kt
-59 ui/screens/WgAddPeer.kt
-99 ui/screens/WireGuard.kt
 7 ui/theme/ThemeSetting.kt
 14 widget/WidgetConfigActivity.kt
 3 widget/WidgetStore.kt

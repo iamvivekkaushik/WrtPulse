@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -160,8 +161,8 @@ class WgAddStoreTest {
 
     /** Everything the store showed or kept, apart from the one place the key belongs. */
     private fun WireGuardStore.visible(): String = listOfNotNull(
-        addStep.toString(), addOutcome, error, state.toString(),
-        (addStep as? WgAddStep.Added)?.added?.let { a -> listOf(a.shown(), a.readBack, a.warnings, a.fetchError, a.toString(), a.key.toString()).joinToString() },
+        addStep.toString(), addOutcome?.en(), error?.en(), state.toString(),
+        (addStep as? WgAddStep.Added)?.added?.let { a -> listOf(a.shown(), a.readBack.en(), a.warnings.map { it.en() }, a.fetchError?.en(), a.toString(), a.key.toString()).joinToString() },
         (addStep as? WgAddStep.Form)?.let { f -> WgAdd.formLines(f.prep, f.draft).joinToString() + WgAdd.conf(f.prep, f.draft, null) },
     ).joinToString("\n")
 
@@ -204,8 +205,8 @@ class WgAddStoreTest {
         assertTrue(a.live)
         assertEquals(WgAddKeys.SERVER_PUB, a.serverKey)
         assertEquals(51820, a.port)
-        assertEquals("read back: wg0 has 3 peers · no handshake yet", a.readBack)
-        assertEquals(emptyList<String>(), a.warnings)
+        assertEquals("read back: wg0 has 3 peers · no handshake yet", a.readBack.en())
+        assertEquals(emptyList<String>(), a.warnings.map { it.en() })
         assertTrue(router.dirs.isEmpty())
         assertEquals("10.8.0.3/32", router.peers["wgpeer_vivek_phone"]?.get("allowed_ips"))
         assertEquals(WgAddKeys.PUB, router.peers["wgpeer_vivek_phone"]?.get("public_key"))
@@ -233,7 +234,7 @@ class WgAddStoreTest {
         val a = (s.addStep as WgAddStep.Added).added
         assertFalse(router.execs.contains(Commands.wgUp("wg0")))
         assertNotNull(a.key)
-        assertEquals("read back: wg0 has 3 peers · wg0 is down: Start it on the WireGuard page to connect", a.readBack)
+        assertEquals("read back: wg0 has 3 peers · wg0 is down: Start it on the WireGuard page to connect", a.readBack.en())
     }
 
     @Test
@@ -243,7 +244,7 @@ class WgAddStoreTest {
         s.fill()
         assertFalse(s.applyAdd())
         assertTrue(s.addStep is WgAddStep.Form)
-        assertTrue(s.addOutcome!!.contains("uci refused the batch (exit 1): uci: Invalid argument"))
+        assertTrue(s.addOutcome!!.en().contains("uci refused the batch (exit 1): uci: Invalid argument"))
         assertEquals(1, router.dirs.size)
         assertFalse(router.execs.any { it.startsWith("d='/tmp/") })
         s.cancelAdd()
@@ -258,7 +259,7 @@ class WgAddStoreTest {
         assertTrue(s.applyAdd())
         val a = (s.addStep as WgAddStep.Added).added
         assertFalse(a.live)
-        assertTrue(a.warnings.single().contains("wg show doesn't list it on wg0"))
+        assertTrue(a.warnings.single().en().contains("wg show doesn't list it on wg0"))
         assertNotNull(a.key)
     }
 
@@ -271,7 +272,7 @@ class WgAddStoreTest {
         var a = (s.addStep as WgAddStep.Added).added
         assertNull(a.key)
         assertTrue(a.canRetry)
-        assertTrue(a.fetchError!!.startsWith("The peer is added, but the key couldn't be fetched"))
+        assertTrue(a.fetchError!!.en().startsWith("The peer is added, but the key couldn't be fetched"))
         assertNull(a.payload())
         s.retryFetch()
         a = (s.addStep as WgAddStep.Added).added
@@ -324,7 +325,7 @@ class WgAddStoreTest {
         val a = (s.addStep as WgAddStep.Added).added
         assertNull(a.key)
         assertFalse(a.canRetry)
-        assertTrue(a.fetchError!!.contains("isn't the private half"))
+        assertTrue(a.fetchError!!.en().contains("isn't the private half"))
         assertFalse(s.visible().contains(WgAddKeys.SERVER_PRIV))
     }
 
@@ -335,7 +336,7 @@ class WgAddStoreTest {
         s.fill()
         assertFalse(s.applyAdd())
         assertTrue(s.addStep is WgAddStep.Form)
-        assertTrue(s.addOutcome!!, s.addOutcome!!.contains("Apply again"))
+        assertTrue(s.addOutcome!!.en(), s.addOutcome!!.en().contains("Apply again"))
         // The link is back.
         router.isConnected = true
         router.dropOnIfup = false
@@ -368,7 +369,7 @@ class WgAddStoreTest {
         val key = a.key!!.reveal()
         assertEquals(f.prep.publicKey, WgAdd.publicOf(key))
         assertTrue(a.payload()!!.contains("Endpoint = home-gw.duckdns.org:51820"))
-        assertEquals("read back: wg0 has 3 peers · no handshake yet", a.readBack)
+        assertEquals("read back: wg0 has 3 peers · no handshake yet", a.readBack.en())
         assertFalse(a.shown().contains(key))
         demo.finishAdd()
         assertNull(demo.addStep)

@@ -1,8 +1,10 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -15,6 +17,9 @@ import com.vivekkaushik.wrtpulse.ops.DdnsService
 import com.vivekkaushik.wrtpulse.ops.DdnsState
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -24,7 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How an Apply or an Update now ended, as the re-read after it found the router. */
-data class DdnsOutcome(val ok: Boolean, val message: String)
+data class DdnsOutcome(val ok: Boolean, val message: UiText)
 
 /**
  * Internet & WAN › Dynamic DNS: ddns-scripts' services, staged like every uci change and
@@ -54,7 +59,7 @@ class DdnsStore(
     var state by mutableStateOf<DdnsState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** Staged changes by section, in the order they were made. */
     var staged by mutableStateOf<Map<String, DdnsChange>>(emptyMap()); private set
@@ -95,7 +100,7 @@ class DdnsStore(
             error = null
         }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -191,14 +196,14 @@ class DdnsStore(
     /** Apply enables rc.d: a service will be on. */
     fun enablesBoot(): Boolean = state?.let { Ddns.turnsOn(it, staged.values) } ?: false
 
-    fun problems(section: String): List<String> {
+    fun problems(section: String): List<UiText> {
         val s = state ?: return emptyList()
         val d = (staged[section] as? DdnsChange.Upsert)?.draft ?: return emptyList()
         return Ddns.problems(s, d)
     }
 
     /** Why the staged changes can't be applied, each named by its section; empty when they can. */
-    fun problems(): List<String> = staged.keys.flatMap { sec -> problems(sec).map { "$sec: $it" } }
+    fun problems(): List<UiText> = staged.keys.flatMap { sec -> problems(sec).map { UiText.res(R.string.ddns_problem_named, sec, it) } }
 
     // ---- applying ----
 
@@ -220,7 +225,7 @@ class DdnsStore(
         val command = try {
             Commands.ddnsApply(ops, enable)
         } catch (e: IllegalArgumentException) {
-            return applied(false, "Nothing was applied: a line isn't one the app writes.")
+            return applied(false, UiText.res(R.string.ddns_outcome_refused))
         }
         val want = expect(s, staged.values)
         applying = true
@@ -230,21 +235,24 @@ class DdnsStore(
             try {
                 beforeApply?.invoke()
             } catch (e: SshException) {
-                return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
+                return applied(false, UiText.res(R.string.ddns_outcome_snapshot_failed, e.uiText()))
             }
             // The journal (#25) gets the batch as the page shows it, password and URL masked, and
             // the typed secrets themselves to mask anywhere else.
             val diff = JournalTitles.batch(shownOps())
-            journal = session.journal?.begin(
-                JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", JournalTitles.of("Dynamic DNS", diff), diff,
-                Commands.ddnsApplyShown(ops, enable),
-                secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
-            )
+            journal = session.journal?.let { j ->
+                j.begin(
+                    JournalArea.Network, j.text(UiText.res(R.string.ddns_journal_screen)),
+                    JournalTitles.of(j.text(UiText.res(R.string.ddns_title)), diff), diff,
+                    Commands.ddnsApplyShown(ops, enable),
+                    secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
+                )
+            }
             val result = try {
                 session.execWithInput(command, Commands.ddnsBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return applied(false, "Couldn't apply: ${e.message}")
+                return applied(false, UiText.res(R.string.ddns_outcome_exec_failed, e.uiText()))
             }
             var last: DdnsState? = null
             for (i in 0 until settleTries) {
@@ -253,13 +261,13 @@ class DdnsStore(
                 last = now
                 if (missing(now, want).isEmpty()) {
                     staged = emptyMap()
-                    return applied(true, "Applied. " + appliedLine(now, want))
+                    return applied(true, UiText.res(R.string.ddns_outcome_applied, appliedLine(now, want)))
                 }
             }
             val after = last
             // uci holding the change decides whether it stays staged; the updater is told apart.
             if (after != null && uciMissing(after, want).isEmpty()) staged = emptyMap()
-            return applied(false, notApplied(after, want, result))
+            return applied(false, notApplied(after, want, result), exitCode = result.exitCode.takeUnless { result.ok })
         } finally {
             applying = false
         }
@@ -274,9 +282,12 @@ class DdnsStore(
     /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
     private var journal: JournalHandle? = null
 
-    private fun applied(kept: Boolean, message: String): Boolean {
+    private fun applied(kept: Boolean, message: UiText, exitCode: Int? = null): Boolean {
         outcome = DdnsOutcome(kept, message)
-        journal?.let { if (kept) it.kept(readBack = message, rollback = "none armed") else it.failed(message) }
+        journal?.let {
+            if (kept) it.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none))
+            else it.failed(message, exitCode = exitCode)
+        }
         journal = null
         afterApply?.invoke(kept)
         return kept
@@ -293,14 +304,14 @@ class DdnsStore(
     }
 
     /** What uci doesn't hold yet of [want]: each option the batch wrote, read back; removed sections gone. */
-    internal fun uciMissing(now: DdnsState, want: List<Expect>): List<String> = buildList {
+    internal fun uciMissing(now: DdnsState, want: List<Expect>): List<UiText> = buildList {
         want.forEach { e ->
             val svc = now.services.firstOrNull { it.section == e.section }
             when (e.change) {
-                is DdnsChange.Remove -> if (svc != null) add("uci still has ddns.${e.section}")
+                is DdnsChange.Remove -> if (svc != null) add(UiText.res(R.string.ddns_missing_still_there, e.section))
                 is DdnsChange.Upsert -> {
                     if (svc == null) {
-                        add("uci has no ddns.${e.section}")
+                        add(UiText.res(R.string.ddns_missing_section, e.section))
                         return@forEach
                     }
                     e.options.forEach { (option, v) ->
@@ -310,29 +321,25 @@ class DdnsStore(
                             "update_url" -> svc.urlSet
                             else -> optionOf(svc, option) == v
                         }
-                        if (!reads) add("ddns.${e.section}.$option reads ${readBack(svc, option)}")
+                        if (!reads) add(UiText.res(R.string.ddns_missing_option, e.section, option, readBack(svc, option)))
                     }
                 }
             }
         }
-        if (now.uncommitted > 0) {
-            add("uci changes ddns still lists ${now.uncommitted} line${if (now.uncommitted == 1) "" else "s"}, so the commit didn't take")
-        }
+        if (now.uncommitted > 0) add(UiText.plural(R.plurals.ddns_missing_uncommitted, now.uncommitted))
     }
 
     /** What the router doesn't show yet of [want]: [uciMissing], and each section's updater as it should be. */
-    internal fun missing(now: DdnsState, want: List<Expect>): List<String> = buildList {
+    internal fun missing(now: DdnsState, want: List<Expect>): List<UiText> = buildList {
         addAll(uciMissing(now, want))
         want.forEach { e ->
             val pid = now.runs[e.section]?.pid
             when {
-                e.on && pid == null -> add("no updater runs for ${e.section}")
-                !e.on && pid != null -> add("the updater for ${e.section} still runs (pid $pid)")
+                e.on && pid == null -> add(UiText.res(R.string.ddns_missing_no_updater, e.section))
+                !e.on && pid != null -> add(UiText.res(R.string.ddns_missing_updater_runs, e.section, pid))
             }
         }
-        if (want.any { it.on } && !now.bootEnabled) {
-            add("/etc/init.d/ddns isn't enabled, so nothing would start the updater after a reboot")
-        }
+        if (want.any { it.on } && !now.bootEnabled) add(UiText.res(R.string.ddns_missing_boot))
     }
 
     private fun optionOf(svc: DdnsService, option: String): String? = when (option) {
@@ -351,27 +358,41 @@ class DdnsStore(
         else -> null
     }
 
-    private fun readBack(svc: DdnsService, option: String): String = optionOf(svc, option)?.let { "'$it'" } ?: "unset"
+    /** `'value'` as uci holds it, or that it has none. */
+    private fun readBack(svc: DdnsService, option: String): UiText =
+        optionOf(svc, option)?.let { UiText.verbatim("'$it'") } ?: UiText.res(R.string.ddns_readback_unset)
 
-    private fun appliedLine(now: DdnsState, want: List<Expect>): String =
-        want.joinToString("; ") { e ->
-            val svc = now.services.firstOrNull { it.section == e.section }
-            when {
-                e.change is DdnsChange.Remove -> "ddns.${e.section} is gone"
-                svc == null -> "ddns.${e.section}"
-                svc.on -> "ddns.${e.section} reads enabled '1', lookup_host ${readBack(svc, "lookup_host")}" +
-                    (if (svc.passwordSet) ", password set" else "") +
-                    ", and its updater runs (pid ${now.runs[e.section]?.pid})"
-                else -> "ddns.${e.section} reads enabled ${readBack(svc, "enabled")}, and no updater runs for it"
-            }
-        } + "."
+    private fun appliedLine(now: DdnsState, want: List<Expect>): UiText =
+        join(
+            want.map { e ->
+                val svc = now.services.firstOrNull { it.section == e.section }
+                val pid = now.runs[e.section]?.pid
+                when {
+                    e.change is DdnsChange.Remove -> UiText.res(R.string.ddns_applied_gone, e.section)
+                    svc == null -> UiText.verbatim("ddns.${e.section}")
+                    svc.on && svc.passwordSet ->
+                        UiText.res(R.string.ddns_applied_on_password, e.section, readBack(svc, "lookup_host"), pid.toString())
+                    svc.on -> UiText.res(R.string.ddns_applied_on, e.section, readBack(svc, "lookup_host"), pid.toString())
+                    else -> UiText.res(R.string.ddns_applied_off, e.section, readBack(svc, "enabled"))
+                }
+            },
+            R.string.common_list_semicolon,
+        )
 
-    private fun notApplied(after: DdnsState?, want: List<Expect>, result: ExecResult): String {
-        val waited = (settleTries - 1) * settleStepMs / 1000
-        val exit = if (result.ok) "" else " The command exited ${result.exitCode}" + (said(result)?.let { ": $it" } ?: ".")
-        if (after == null) return "The batch ran, but the router couldn't be re-read: $error.$exit"
-        return "After $waited s, " + missing(after, want).joinToString("; ") + ".$exit The log below says what the updater did."
+    private fun notApplied(after: DdnsState?, want: List<Expect>, result: ExecResult): UiText {
+        val waited = ((settleTries - 1) * settleStepMs / 1000).toInt()
+        val exit = if (result.ok) null else said(result)?.let { UiText.res(R.string.ddns_exit_said, result.exitCode, UiText.verbatim(it)) }
+            ?: UiText.res(R.string.ddns_exit, result.exitCode)
+        if (after == null) {
+            val head = UiText.res(R.string.ddns_notapplied_unread, error ?: UiText.res(R.string.common_no_answer))
+            return join(listOfNotNull(head, exit), R.string.common_sentences_2)
+        }
+        val head = UiText.res(R.string.ddns_notapplied, waited, join(missing(after, want), R.string.common_list_semicolon))
+        return join(listOfNotNull(head, exit, UiText.res(R.string.ddns_notapplied_log)), R.string.common_sentences_2)
     }
+
+    private fun join(parts: List<UiText>, @StringRes pair: Int): UiText =
+        parts.reduceOrNull { a, b -> UiText.res(pair, a, b) } ?: UiText.verbatim("")
 
     // ---- Update now ----
 
@@ -387,17 +408,18 @@ class DdnsStore(
         updating = section
         updateOutcome = null
         try {
-            val before = read() ?: return updated(section, false, "Couldn't read the router first: $error")
+            val before = read()
+                ?: return updated(section, false, UiText.res(R.string.ddns_update_unread, error ?: UiText.res(R.string.common_no_answer)))
             val since = before.uptime ?: 0L
             val seen = before.log.toSet()
             updateJournal = session.journal?.begin(
-                JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", "Dynamic DNS: update $section now",
+                JournalArea.Network, UiText.res(R.string.ddns_journal_screen), UiText.res(R.string.ddns_journal_update, section),
                 commands = listOf(Commands.ddnsUpdateNow(section)),
             )
             try {
                 session.exec(Commands.ddnsUpdateNow(section), timeoutMs = UPDATE_TIMEOUT_MS)
             } catch (e: SshException) {
-                return updated(section, false, "Couldn't start the update: ${e.message}")
+                return updated(section, false, UiText.res(R.string.ddns_update_exec_failed, e.uiText()))
             }
             for (i in 0 until updateTries) {
                 delay(updateStepMs)
@@ -407,20 +429,22 @@ class DdnsStore(
                     val sent = now.services.firstOrNull { it.section == section }?.let { Ddns.wanNow(now, it) }
                     return updated(
                         section, true,
-                        "Sent: the provider took ${sent ?: "the address"} (the updater wrote $section.update). " +
-                            "DNS shows it at the next check.",
+                        if (sent != null) UiText.res(R.string.ddns_update_sent, sent, section)
+                        else UiText.res(R.string.ddns_update_sent_address, section),
                     )
                 }
                 val failed = now.log.filter { it !in seen && it.contains("$section:") }
                     .lastOrNull { line -> FAILURES.any { line.contains(it, ignoreCase = true) } }
-                if (failed != null) return updated(section, false, "The update didn't go through: ${failed.substringAfter("$section: ").trim()}")
+                if (failed != null) {
+                    return updated(section, false, UiText.res(R.string.ddns_update_failed, UiText.verbatim(failed.substringAfter("$section: ").trim())))
+                }
             }
             val pid = state?.runs?.get(section)?.pid
+            val waited = (updateTries * updateStepMs / 1000).toInt()
             return updated(
                 section, false,
-                "No update was recorded after ${updateTries * updateStepMs / 1000} s. " +
-                    if (pid != null) "The updater runs (pid $pid) and may still be retrying; the log below says what it did."
-                    else "No updater runs for $section now; the log below says why.",
+                if (pid != null) UiText.res(R.string.ddns_update_none_running, waited, pid)
+                else UiText.res(R.string.ddns_update_none_stopped, waited, section),
             )
         } finally {
             updating = null
@@ -432,9 +456,11 @@ class DdnsStore(
     /** The journal entry (#25) of the Update now in flight, closed by [updated]. */
     private var updateJournal: JournalHandle? = null
 
-    private fun updated(section: String, ok: Boolean, message: String): Boolean {
+    private fun updated(section: String, ok: Boolean, message: UiText): Boolean {
         updateOutcome = section to DdnsOutcome(ok, message)
-        updateJournal?.let { if (ok) it.kept(readBack = message, rollback = "none armed") else it.failed(message, exitCode = null) }
+        updateJournal?.let {
+            if (ok) it.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none)) else it.failed(message, exitCode = null)
+        }
         updateJournal = null
         return ok
     }
@@ -449,36 +475,52 @@ class DdnsStore(
         InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
     }
 
-    /** Runs the install the user approved, then re-reads: what the package brings has to be there now. */
-    /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(pkg: String): String =
-        session.journal.action(JournalArea.System, "Network › Internet & WAN › Dynamic DNS", "Install $pkg", listOf(Commands.ddnsInstall(pkg))) { installRun(pkg) }
+    /**
+     * Runs the install the user approved, then re-reads: what the package brings has to be there
+     * now. Journaled (#25) as an install; the body is [installRun].
+     */
+    suspend fun install(pkg: String): Outcome =
+        session.journal.action(
+            JournalArea.System, UiText.res(R.string.ddns_journal_screen), UiText.res(R.string.ddns_journal_install, pkg),
+            listOf(Commands.ddnsInstall(pkg)),
+        ) { installRun(pkg) }
 
-    private suspend fun installRun(pkg: String): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(pkg: String): Outcome {
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.ddns_install_busy)))
         applying = true
         try {
             val result = try {
                 session.exec(Commands.ddnsInstall(pkg), timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            val after = read() ?: return Outcome.failed(
+                failed(UiText.res(R.string.ddns_install_reread_failed, error ?: UiText.res(R.string.common_no_answer))),
+            )
             val landed = when (pkg) {
                 Ddns.PACKAGE -> after.installed
                 Ddns.CA_PACKAGE -> after.caBundle
                 else -> DdnsProvider.entries.firstOrNull { it.pkg == pkg }?.serviceName?.let { it in after.providers } ?: false
             }
-            if (!landed) return "Failed: " + (said(result) ?: "$pkg still isn't on the router (exit ${result.exitCode}).")
-            return when (pkg) {
-                Ddns.PACKAGE -> "Installed — ddns-scripts ${after.version.orEmpty()} is there. Its own sample services are off; nothing registers until a service here is applied."
-                Ddns.CA_PACKAGE -> "Installed — ${Ddns.CA_FILE} is there."
-                else -> "Installed — the provider file is there."
+            if (!landed) {
+                return Outcome.failed(
+                    failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.ddns_install_missing, pkg, result.exitCode)),
+                    exitCode = result.exitCode.takeUnless { result.ok },
+                )
             }
+            return Outcome.done(
+                when (pkg) {
+                    Ddns.PACKAGE -> UiText.res(R.string.ddns_installed_scripts, after.version.orEmpty())
+                    Ddns.CA_PACKAGE -> UiText.res(R.string.ddns_installed_ca, Ddns.CA_FILE)
+                    else -> UiText.res(R.string.ddns_installed_provider)
+                }
+            )
         } finally {
             applying = false
         }
     }
+
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
 
     private fun said(result: ExecResult): String? =
         result.stderr.ifBlank { result.stdout }.lines().map { it.trim() }

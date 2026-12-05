@@ -3,10 +3,12 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ops.WgAdd
 import com.vivekkaushik.wrtpulse.ops.WgPeerDraft
 import com.vivekkaushik.wrtpulse.ops.WgPeerPrep
 import com.vivekkaushik.wrtpulse.ops.WgPrivateKey
+import com.vivekkaushik.wrtpulse.text.UiText
 import kotlinx.coroutines.delay
 
 /** Where one Add peer is, from the form opening to Done. */
@@ -17,7 +19,7 @@ sealed interface WgAddStep {
     data class Making(override val iface: String) : WgAddStep
 
     /** It didn't: nothing was made, or what was made has been deleted. */
-    data class Failed(override val iface: String, val message: String) : WgAddStep
+    data class Failed(override val iface: String, val message: UiText) : WgAddStep
 
     /** The form, with the keys made and waiting on the router. */
     data class Form(val prep: WgPeerPrep, val draft: WgPeerDraft) : WgAddStep {
@@ -45,15 +47,15 @@ class WgAdded(
     val serverKey: String,
     val port: Int,
     /** `read back: wg0 has 3 peers · no handshake yet`. */
-    val readBack: String,
+    val readBack: UiText,
     /** wg runs the peer now. */
     val live: Boolean,
     /** What didn't go as planned but left the peer in place: a restart that didn't show, say. */
-    val warnings: List<String>,
+    val warnings: List<UiText>,
     val key: WgPrivateKey?,
     /** The router's copy is gone, as the fetch checked. */
     val routerCopyGone: Boolean,
-    val fetchError: String?,
+    val fetchError: UiText?,
     val canRetry: Boolean,
 ) {
     /** The config with the private key: for the QR code and Share, and nothing else. */
@@ -65,7 +67,7 @@ class WgAdded(
     fun with(
         key: WgPrivateKey?,
         routerCopyGone: Boolean,
-        fetchError: String?,
+        fetchError: UiText?,
         canRetry: Boolean,
     ) = WgAdded(prep, draft, section, serverKey, port, readBack, live, warnings, key, routerCopyGone, fetchError, canRetry)
 
@@ -83,7 +85,7 @@ interface WgPeerHost {
     val addBusy: Boolean
 
     /** Why the last Apply didn't add the peer; shown on the form. */
-    val addOutcome: String?
+    val addOutcome: UiText?
 
     /** Makes the keys on the router and opens the form. */
     suspend fun openAdd(iface: String)
@@ -103,7 +105,7 @@ interface WgPeerHost {
     suspend fun finishAdd()
 
     /** Why the form can't be applied yet; empty when it can. */
-    fun problems(): List<String> = (addStep as? WgAddStep.Form)?.let { WgAdd.problems(it.prep, it.draft) }.orEmpty()
+    fun problems(): List<UiText> = (addStep as? WgAddStep.Form)?.let { WgAdd.problems(it.prep, it.draft) }.orEmpty()
 }
 
 /**
@@ -113,7 +115,7 @@ interface WgPeerHost {
 class DemoWgPeers : WgPeerHost {
     override var addStep by mutableStateOf<WgAddStep?>(null); private set
     override var addBusy by mutableStateOf(false); private set
-    override var addOutcome by mutableStateOf<String?>(null); private set
+    override var addOutcome by mutableStateOf<UiText?>(null); private set
     private var key: WgPrivateKey? = null
 
     override suspend fun openAdd(iface: String) {
@@ -123,7 +125,7 @@ class DemoWgPeers : WgPeerHost {
         val (priv, pub) = WgAdd.demoKeys()
         key = WgPrivateKey(priv)
         val prep = Demo.wgPrep(pub)
-        addStep = if (prep == null) WgAddStep.Failed(iface, "The demo router has no $iface.") else WgAddStep.Form(prep, WgAdd.blank(prep))
+        addStep = if (prep == null) WgAddStep.Failed(iface, UiText.res(R.string.wgadd_demo_no_iface, iface)) else WgAddStep.Form(prep, WgAdd.blank(prep))
     }
 
     override fun editAdd(change: (WgPeerDraft) -> WgPeerDraft) {
@@ -152,7 +154,9 @@ class DemoWgPeers : WgPeerHost {
                     section = WgAdd.section(f.prep, f.draft.name),
                     serverKey = f.prep.serverKey.orEmpty(),
                     port = f.prep.listenPort ?: 0,
-                    readBack = "read back: ${f.prep.iface} has ${peers + 1} peers · no handshake yet",
+                    readBack = UiText.plural(
+                        R.plurals.wgadd_read_back, peers + 1, f.prep.iface, peers + 1, UiText.res(R.string.wgadd_state_no_handshake),
+                    ),
                     live = true,
                     warnings = emptyList(),
                     key = key,
