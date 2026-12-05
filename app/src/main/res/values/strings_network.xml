@@ -2382,23 +2382,6 @@
     <string name="wireguard_handshake_iface_down">%1$s is down</string>
     <string name="wireguard_handshake_not_loaded">not loaded by wg</string>
     <string name="wireguard_handshake_never">never</string>
-    <!-- How long ago a peer last handshook, by the router's clock. -->
-    <plurals name="wireguard_age_s">
-        <item quantity="one">%1$d s ago</item>
-        <item quantity="other">%1$d s ago</item>
-    </plurals>
-    <plurals name="wireguard_age_min">
-        <item quantity="one">%1$d min ago</item>
-        <item quantity="other">%1$d min ago</item>
-    </plurals>
-    <plurals name="wireguard_age_h">
-        <item quantity="one">%1$d h ago</item>
-        <item quantity="other">%1$d h ago</item>
-    </plurals>
-    <plurals name="wireguard_age_d">
-        <item quantity="one">%1$d d ago</item>
-        <item quantity="other">%1$d d ago</item>
-    </plurals>
     <string name="wireguard_add_peer">Add peer</string>
     <string name="wireguard_offer_title">WireGuard isn\'t installed</string>
     <string name="wireguard_offer_body">This router has no wg. Install %1$s to see interfaces and peers.</string>

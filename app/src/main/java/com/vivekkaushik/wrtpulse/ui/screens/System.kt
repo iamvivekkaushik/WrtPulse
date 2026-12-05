@@ -28,8 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vivekkaushik.wrtpulse.BuildConfig
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.CronStore
 import com.vivekkaushik.wrtpulse.data.LedStore
@@ -130,29 +133,30 @@ fun SystemScreen(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SectionLabel("MAINTENANCE", tracking = 0.14)
+            SectionLabel(stringResource(R.string.system_section_maintenance), tracking = 0.14)
             SystemCard {
                 // The row reads a directory listing, not the router: "last backup" means the
                 // newest archive from this router that is on THIS phone.
                 val lastBackup = backups?.lastBackup
                 SystemRow(
-                    WrtIcons.Backup, "Backup & restore",
+                    WrtIcons.Backup, stringResource(R.string.backup_title),
                     when {
-                        !isLive -> "Last backup 6 d ago"
-                        lastBackup != null -> "Last backup ${BackupStore.ageLabel(lastBackup.createdEpoch)}"
-                        else -> "No backup on this phone yet"
+                        !isLive -> stringResource(R.string.system_backup_last, pluralStringResource(R.plurals.common_age_d, 6, 6))
+                        lastBackup != null -> stringResource(R.string.system_backup_last, BackupStore.ageLabel(lastBackup.createdEpoch).resolve())
+                        else -> stringResource(R.string.system_backup_none)
                     },
                     onClick = if (isLive) onOpenBackup else null,
                 )
                 if (isLive) {
                     SystemRow(
-                        WrtIcons.Firmware, "Firmware",
+                        WrtIcons.Firmware, stringResource(R.string.system_row_firmware),
                         board?.summary?.ifBlank { null } ?: "—",
                         onClick = onOpenFirmware,
                     )
                 } else {
                     SystemRow(
-                        WrtIcons.Firmware, "Firmware upgrade", "23.05.3 → 23.05.4 available",
+                        WrtIcons.Firmware, stringResource(R.string.firmware_title),
+                        stringResource(R.string.system_firmware_available, "23.05.3", "23.05.4"),
                         subColor = Wrt.Amber,
                         extra = { Box(Modifier.size(6.dp).background(Wrt.Amber, CircleShape)) },
                     )
@@ -162,13 +166,24 @@ fun SystemScreen(
                 // screen shouldn't pay for that on the way past.
                 val stalled = services?.failedCount ?: 0
                 SystemRow(
-                    WrtIcons.Services, "Services",
+                    WrtIcons.Services, stringResource(R.string.services_title),
                     when {
-                        !isLive -> "31 running · 2 stopped"
-                        services?.loaded == true ->
-                            "${services.runningCount} running · ${services.stoppedCount} stopped" +
-                                if (stalled > 0) " · $stalled not up" else ""
-                        else -> "/etc/init.d · procd"
+                        !isLive -> stringResource(
+                            R.string.common_list_dot,
+                            pluralStringResource(R.plurals.services_count_running, 31, 31),
+                            pluralStringResource(R.plurals.services_count_stopped, 2, 2),
+                        )
+                        services?.loaded == true -> {
+                            val counts = stringResource(
+                                R.string.common_list_dot,
+                                pluralStringResource(R.plurals.services_count_running, services.runningCount, services.runningCount),
+                                pluralStringResource(R.plurals.services_count_stopped, services.stoppedCount, services.stoppedCount),
+                            )
+                            if (stalled > 0) {
+                                stringResource(R.string.common_list_dot, counts, pluralStringResource(R.plurals.system_services_not_up, stalled, stalled))
+                            } else counts
+                        }
+                        else -> "/etc/init.d · procd" // i18n-keep: a path and OpenWrt's init system
                     },
                     subColor = if (stalled > 0) Wrt.Amber else Wrt.TextDim,
                     onClick = if (isLive) onOpenServices else null,
@@ -180,23 +195,32 @@ fun SystemScreen(
                 // device tree, and the watch's colours only change when somebody changes them.
                 val watch = leds?.watch
                 SystemRow(
-                    WrtIcons.Leds, "LEDs",
+                    WrtIcons.Leds, stringResource(R.string.system_row_leds),
                     when {
-                        !isLive -> "3 LEDs · connectivity watch on"
-                        leds?.loaded == true ->
-                            "${leds.leds.size} LED${if (leds.leds.size == 1) "" else "s"} · " + when {
-                                watch?.installed != true -> "no connectivity watch"
-                                watch.running -> "connectivity watch on"
-                                else -> "connectivity watch stopped"
-                            }
-                        else -> "/sys/class/leds · connectivity watch"
+                        !isLive -> stringResource(
+                            R.string.common_list_dot,
+                            pluralStringResource(R.plurals.system_leds_count, 3, 3),
+                            stringResource(R.string.system_leds_watch_on),
+                        )
+                        leds?.loaded == true -> stringResource(
+                            R.string.common_list_dot,
+                            pluralStringResource(R.plurals.system_leds_count, leds.leds.size, leds.leds.size),
+                            stringResource(
+                                when {
+                                    watch?.installed != true -> R.string.system_leds_watch_none
+                                    watch.running -> R.string.system_leds_watch_on
+                                    else -> R.string.system_leds_watch_stopped
+                                }
+                            ),
+                        )
+                        else -> stringResource(R.string.system_leds_idle)
                     },
                     subColor = if (isLive && watch?.installed == true && !watch.running) Wrt.Amber else Wrt.TextDim,
                     onClick = if (isLive) onOpenLeds else null,
                 )
                 val updates = packages?.upgrades?.size ?: 0
                 SystemRow(
-                    WrtIcons.Packages, "Packages", null,
+                    WrtIcons.Packages, stringResource(R.string.system_row_packages), null,
                     onClick = if (isLive) onOpenPackages else null,
                     // The counts only appear once the package screen has been opened: reading
                     // the installed list is a full sweep of the package database, and the
@@ -216,9 +240,9 @@ fun SystemScreen(
                             }
                             Text(
                                 listOfNotNull(
-                                    if (isLive) (live!!.flashFree ?: "—") else "38.2 MB free",
-                                    packages?.installed?.size?.takeIf { it > 0 }?.let { "$it installed" },
-                                    updates.takeIf { it > 0 }?.let { "$it update${if (it == 1) "" else "s"}" },
+                                    if (isLive) (live!!.flashFree ?: "—") else stringResource(R.string.system_packages_free, "38.2 MB"), // i18n-keep: a size, the unit's symbol
+                                    packages?.installed?.size?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.system_packages_installed, it, it) },
+                                    updates.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.system_packages_updates, it, it) },
                                 ).joinToString(" · "),
                                 style = mono(10f, 500, if (updates > 0) Wrt.Amber else Wrt.TextDim),
                             )
@@ -226,65 +250,75 @@ fun SystemScreen(
                     },
                 )
                 SystemRow(
-                    WrtIcons.Diagnostics, "Diagnostics", "ping · traceroute · nslookup, from the router",
+                    WrtIcons.Diagnostics, stringResource(R.string.system_row_diagnostics), stringResource(R.string.system_diagnostics_sub),
                     onClick = if (isLive) onOpenDiagnostics else null,
                 )
                 // Root's crontab (#23): read when the screen opens, like Services. The demo opens
                 // its page too, with the demo router's jobs.
                 val jobs = cron?.state?.jobs
                 SystemRow(
-                    WrtIcons.Clock, "Schedules",
+                    WrtIcons.Clock, stringResource(R.string.system_row_schedules),
                     when {
-                        !isLive -> "nightly reboot · Wi-Fi off at night"
-                        jobs != null -> "${jobs.count { it.enabled }} job${if (jobs.count { it.enabled } == 1) "" else "s"} on · " +
-                            if (cron.state?.running == true) "cron running" else "cron not running"
-                        else -> "reboot · Wi-Fi off · /etc/crontabs/root"
+                        !isLive -> stringResource(R.string.system_schedules_demo)
+                        jobs != null -> {
+                            val on = jobs.count { it.enabled }
+                            stringResource(
+                                R.string.common_list_dot,
+                                pluralStringResource(R.plurals.system_schedules_jobs_on, on, on),
+                                stringResource(if (cron.state?.running == true) R.string.system_schedules_cron_running else R.string.system_schedules_cron_stopped),
+                            )
+                        }
+                        else -> stringResource(R.string.system_schedules_idle)
                     },
                     onClick = onOpenSchedules,
                 )
                 // Every change the app applied here (#25). On this phone, so the demo opens it too.
                 SystemRow(
-                    WrtIcons.Rules, "Change journal",
+                    WrtIcons.Rules, stringResource(R.string.system_row_journal),
                     when (journalCount) {
-                        null -> "every change applied · on this phone"
-                        0 -> "nothing applied from this phone yet"
-                        else -> "$journalCount change${if (journalCount == 1) "" else "s"} · on this phone · secrets masked"
+                        null -> stringResource(R.string.system_journal_idle)
+                        0 -> stringResource(R.string.system_journal_empty)
+                        else -> pluralStringResource(R.plurals.system_journal_count, journalCount, journalCount)
                     },
                     onClick = onOpenJournal,
                 )
                 // Background alerts (#17). Settings on this phone, so the demo opens it too.
                 SystemRow(
-                    WrtIcons.Bell, "Alerts",
+                    WrtIcons.Bell, stringResource(R.string.system_row_alerts),
                     when (alertsOn) {
-                        null -> "router down · new device · flash · firmware"
-                        0 -> "off · nothing runs in the background"
-                        else -> "$alertsOn on · a short check every 15 min"
+                        null -> stringResource(R.string.system_alerts_idle)
+                        0 -> stringResource(R.string.system_alerts_off)
+                        else -> pluralStringResource(R.plurals.system_alerts_on, alertsOn, alertsOn)
                     },
                     onClick = onOpenAlerts,
                 )
-                SystemRow(WrtIcons.LiveLogs, "Live logs", "logread -f · streaming", onClick = onOpenLogs, last = true)
+                SystemRow(
+                    WrtIcons.LiveLogs, stringResource(R.string.system_row_logs),
+                    stringResource(R.string.common_list_dot, "logread -f", stringResource(R.string.system_logs_streaming)), // i18n-keep: the command
+                    onClick = onOpenLogs, last = true,
+                )
             }
-            SectionLabel("ROUTER · APP", tracking = 0.14)
+            SectionLabel(stringResource(R.string.system_section_router_app), tracking = 0.14)
             SystemCard {
                 val canRename = isLive && onSetHostname != null
                 ValueRow(
-                    "Hostname · uptime",
-                    if (canRename) "The router's own name — tap to change it" else null,
+                    stringResource(R.string.system_row_hostname),
+                    if (canRename) stringResource(R.string.system_hostname_sub) else null,
                     if (isLive) {
                         listOfNotNull(
                             board?.hostname?.ifBlank { null } ?: routerName,
                             live!!.uptimeLabel.takeIf { it != "—" },
                         ).joinToString(" · ")
-                    } else "home.gw · IST",
+                    } else "home.gw · IST", // i18n-keep: the demo router's hostname and zone
                     onClick = if (canRename) { { editingHostname = true } } else null,
                 )
                 TimeRow(time, isLive, onOpenTime)
                 ValueRow(
-                    "Country / regulatory domain",
-                    "Sets which Wi-Fi channels & TX power are legal",
-                    if (isLive) {
-                        country?.ifBlank { null }?.let { "$it · ${Regulatory.nameOf(it).resolve()}" } ?: "unset"
-                    } else "IN · India",
+                    stringResource(R.string.system_row_country),
+                    stringResource(R.string.system_country_sub),
+                    (if (isLive) country?.ifBlank { null } else "IN") // i18n-keep: the demo router's country code
+                        ?.let { stringResource(R.string.common_list_dot, it, Regulatory.nameOf(it).resolve()) }
+                        ?: stringResource(R.string.system_country_unset),
                     onClick = if (isLive) onOpenCountry else null,
                 )
                 ThemeRow(theme, onTheme)
@@ -295,10 +329,10 @@ fun SystemScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Biometric lock", style = sans(13f, 600))
+                        Text(stringResource(R.string.system_biometric), style = sans(13f, 600))
                         if (isLive) {
                             Text(
-                                "Screen lock gates saved credentials on launch",
+                                stringResource(R.string.system_biometric_sub),
                                 style = sans(10.5f, 400, Wrt.TextDim),
                                 modifier = Modifier.padding(top = 2.dp),
                             )
@@ -311,11 +345,11 @@ fun SystemScreen(
                 }
                 Divider()
                 ValueRow(
-                    "SSH keys", null,
+                    stringResource(R.string.system_row_ssh_keys), null,
                     when (sshKeyInstalled) {
-                        true -> "app key in use"
-                        false -> "none — using password"
-                        null -> "1 installed"
+                        true -> stringResource(R.string.system_ssh_keys_app)
+                        false -> stringResource(R.string.system_ssh_keys_none)
+                        null -> pluralStringResource(R.plurals.system_ssh_keys_installed, 1, 1)
                     },
                     onClick = if (isLive) onOpenSshKeys else null,
                 )
@@ -323,13 +357,13 @@ fun SystemScreen(
                 // says, not what the app happened to sign in with.
                 val rootPw = if (isLive) rootPassword else RootPasswordStatus.SET
                 ValueRow(
-                    "Root password",
-                    if (isLive) "Set or change it · passwd root" else null,
+                    stringResource(R.string.system_row_root_password),
+                    if (isLive) stringResource(R.string.common_list_dot, stringResource(R.string.system_root_password_sub), "passwd root") else null, // i18n-keep: the command
                     when (rootPw) {
-                        RootPasswordStatus.BLANK -> "not set"
-                        RootPasswordStatus.SET -> "set"
-                        RootPasswordStatus.LOCKED -> "locked"
-                        RootPasswordStatus.UNKNOWN -> "unknown"
+                        RootPasswordStatus.BLANK -> stringResource(R.string.system_root_password_blank)
+                        RootPasswordStatus.SET -> stringResource(R.string.system_root_password_set)
+                        RootPasswordStatus.LOCKED -> stringResource(R.string.system_root_password_locked)
+                        RootPasswordStatus.UNKNOWN -> stringResource(R.string.system_root_password_unknown)
                         null -> "…"
                     },
                     valueColor = if (rootPw == RootPasswordStatus.BLANK) Wrt.Amber else Wrt.TextTertiary,
@@ -338,13 +372,17 @@ fun SystemScreen(
                 // For anyone who wants to rate on their own time, not just when the one-time
                 // card on the Dashboard comes round. Needs no router either.
                 if (onRate != null) {
-                    ValueRow("Rate WrtPulse", "Opens the Google Play listing", "Google Play", onClick = onRate)
+                    ValueRow(
+                        stringResource(R.string.system_row_rate), stringResource(R.string.system_rate_sub),
+                        "Google Play", // i18n-keep: the store's name
+                        onClick = onRate,
+                    )
                 }
                 // The app's own version and what it is built from. Needs no router, so it is
                 // never gated on isLive.
                 ValueRow(
-                    "About WrtPulse", "Version, links, open-source libraries",
-                    "v${BuildConfig.VERSION_NAME}",
+                    stringResource(R.string.system_row_about), stringResource(R.string.system_about_sub),
+                    stringResource(R.string.system_about_version, BuildConfig.VERSION_NAME),
                     last = true,
                     onClick = onOpenAbout,
                 )
@@ -357,7 +395,7 @@ fun SystemScreen(
                     onSaved = { editingHostname = false },
                 )
             }
-            SectionLabel("DANGER ZONE", color = Wrt.Red, tracking = 0.14)
+            SectionLabel(stringResource(R.string.system_section_danger), color = Wrt.Red, tracking = 0.14)
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -368,8 +406,8 @@ fun SystemScreen(
                 // Firmware has its own row under Maintenance above; a second door to the same
                 // wizard down here was a duplicate, and a red one at that.
                 DangerRow(
-                    WrtIcons.Warning, "Factory reset",
-                    "Erases all settings · firstboot -y && reboot",
+                    WrtIcons.Warning, stringResource(R.string.system_row_reset),
+                    stringResource(R.string.common_list_dot, stringResource(R.string.system_reset_sub), "firstboot -y && reboot"), // i18n-keep: the command
                     last = true,
                     onClick = if (isLive) onOpenReset else null,
                 )
@@ -435,17 +473,17 @@ private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
     val mismatch = store?.mismatch() ?: ZoneMismatch.NONE
     val off = t?.agreement as? ClockAgreement.Off
     ValueRow(
-        "Time · timezone",
+        stringResource(R.string.system_row_time),
         when {
             !isLive -> null
-            t == null -> "Router clock, timezone and NTP"
-            mismatch == ZoneMismatch.OFFSET -> "Local time ${TimeText.span((store?.apartSec() ?: 0).toLong())} off this phone's"
-            mismatch == ZoneMismatch.RULES -> "Daylight saving differs from this phone's"
-            off != null -> "Clock ${TimeCheck.offText(off.sec)}"
-            else -> "Router clock, timezone and NTP"
+            t == null -> stringResource(R.string.system_time_sub)
+            mismatch == ZoneMismatch.OFFSET -> stringResource(R.string.system_time_offset, TimeText.span((store?.apartSec() ?: 0).toLong()))
+            mismatch == ZoneMismatch.RULES -> stringResource(R.string.system_time_rules)
+            off != null -> stringResource(R.string.system_time_clock_off, TimeCheck.offText(off.sec))
+            else -> stringResource(R.string.system_time_sub)
         },
         when {
-            !isLive -> "Asia/Kolkata"
+            !isLive -> "Asia/Kolkata" // i18n-keep: the demo router's zone name
             t == null -> "…"
             // The zone the clock follows, which a saved zone never reloaded is not.
             else -> t.zone.followedName
@@ -461,7 +499,7 @@ private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
  * The same rule a mesh node's name goes through, without that one's stand-in for empty.
  */
 internal fun routerHostname(input: String): String? =
-    input.trim().replace(Regex("[^A-Za-z0-9-]+"), "-").trim('-').take(63).trim('-').ifEmpty { null }
+    input.trim().replace(Regex("[^A-Za-z0-9-]+"), "-").trim('-').take(63).trim('-').ifEmpty { null } // i18n-keep: a regex
 
 /**
  * Renames the router itself. This is not the name on the router list — that one is the
@@ -489,22 +527,21 @@ private fun HostnameDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Change hostname", style = sans(15f, 650))
+            Text(stringResource(R.string.system_hostname_title), style = sans(15f, 650))
             Text(
-                "What the router calls itself, and what DHCP and DNS on your network see. " +
-                    "The name on this app's router list is separate.",
+                stringResource(R.string.system_hostname_body),
                 style = sans(11.5f, 400, Wrt.TextDim, lineHeight = 17.sp),
                 modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(14.dp))
-            SectionLabel("HOSTNAME")
+            SectionLabel(stringResource(R.string.system_hostname_label))
             DialogField(text) { text = it; error = null }
             Text(
                 when {
-                    chosen == null -> "Letters, digits and dashes."
-                    chosen != text.trim() -> "Will be saved as $chosen."
-                    !changed -> "That is its name now."
-                    else -> "Applies at once; no reboot."
+                    chosen == null -> stringResource(R.string.system_hostname_rule)
+                    chosen != text.trim() -> stringResource(R.string.system_hostname_saved_as, chosen)
+                    !changed -> stringResource(R.string.system_hostname_unchanged)
+                    else -> stringResource(R.string.system_hostname_applies)
                 },
                 style = mono(10f, 500, if (chosen == null) Wrt.Red else Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
@@ -514,7 +551,7 @@ private fun HostnameDialog(
             }
             Spacer(Modifier.height(16.dp))
             if (changed && !saving) {
-                PrimaryButton("Save") {
+                PrimaryButton(stringResource(R.string.common_save)) {
                     scope.launch {
                         saving = true
                         val why = onSave(chosen!!)
@@ -531,11 +568,11 @@ private fun HostnameDialog(
                         .border(1.dp, Wrt.BorderInput, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (saving) "Saving…" else "Save", style = sans(13.5f, 600, Wrt.TextDim))
+                    Text(stringResource(if (saving) R.string.system_hostname_saving else R.string.common_save), style = sans(13.5f, 600, Wrt.TextDim))
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }
@@ -547,13 +584,15 @@ private fun HostnameDialog(
 @Composable
 private fun ThemeRow(choice: ThemeChoice, onChoice: (ThemeChoice) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text("Theme", style = sans(13f, 600))
+        Text(stringResource(R.string.system_theme), style = sans(13f, 600))
         Text(
-            when (choice) {
-                ThemeChoice.System -> "Follows the phone. The terminal stays dark."
-                ThemeChoice.Light -> "Always light. The terminal stays dark."
-                ThemeChoice.Dark -> "Always dark, whatever the phone is set to."
-            },
+            stringResource(
+                when (choice) {
+                    ThemeChoice.System -> R.string.system_theme_system
+                    ThemeChoice.Light -> R.string.system_theme_light
+                    ThemeChoice.Dark -> R.string.system_theme_dark
+                }
+            ),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.padding(top = 2.dp),
         )

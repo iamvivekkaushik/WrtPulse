@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
@@ -10,6 +11,9 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.TarArchive
 import com.vivekkaushik.wrtpulse.ops.TarEntry
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.io.File
 import java.security.MessageDigest
 
@@ -59,7 +63,8 @@ data class RestoreCandidate(
 /** [BackupStore.judge]'s answer: the opened archive, or the reason it must not be restored. */
 sealed interface Judgement {
     data class Ok(val tar: TarArchive) : Judgement
-    data class Refused(val why: String) : Judgement
+    /** A clause, lower-case first: shown after "Failed: " and after "refused — ". */
+    data class Refused(val why: UiText) : Judgement
 }
 
 /**
@@ -101,10 +106,10 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** A line describing whatever long operation is running, for the screen to show. */
-    var progress by mutableStateOf<String?>(null); private set
+    var progress by mutableStateOf<UiText?>(null); private set
 
     /** What `sysupgrade -r` printed, kept when it refused so the user can read why. */
     var restoreOutput by mutableStateOf<String?>(null); private set
@@ -149,7 +154,7 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
     }.getOrNull()
 
     /** The last import this screen refused, shown as a row the way design 38 draws it. */
-    var refusedImport by mutableStateOf<Pair<String, String>?>(null); private set
+    var refusedImport by mutableStateOf<Pair<String, UiText>?>(null); private set
 
     suspend fun load() {
         refreshLocal()
@@ -164,21 +169,21 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
             error = null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read backup state: ${e.message}"
+            error = UiText.res(R.string.backup_error_load, e.uiText())
         } finally {
             loading = false
         }
     }
 
-    suspend fun backUp(): String {
+    suspend fun backUp(): Outcome {
         busy = true
         return try {
-            when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = it }) {
+            when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = UiText.res(it.label) }) {
                 is ConfigArchive.Pull.Done -> {
                     refreshLocal()
-                    "Backed up ${pulled.file.length() / 1024} kB to ${pulled.file.name}"
+                    Outcome.done(ConfigArchive.backedUp(pulled.file))
                 }
-                is ConfigArchive.Pull.Failed -> "Failed: ${pulled.why}"
+                is ConfigArchive.Pull.Failed -> failed(pulled.why)
             }
         } finally {
             busy = false
@@ -191,37 +196,43 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
      * service behind it — with the command shown on screen, and `sysupgrade -l` re-read so
      * the file count is the router's answer, not an assumption.
      */
-    suspend fun addIncludePath(path: String): String {
+    suspend fun addIncludePath(path: String): Outcome {
         val clean = path.trim()
-        if (!Commands.safeBackupPath(clean)) {
-            return "Failed: a path has to be absolute, with no '..' and nothing a shell would read."
-        }
-        if (clean in includeList) return "Already in the list."
-        return writeIncludes(includeList + clean, "Added $clean")
+        if (!Commands.safeBackupPath(clean)) return failed(UiText.res(R.string.backup_path_unsafe))
+        if (clean in includeList) return Outcome.notSent(UiText.res(R.string.backup_path_already))
+        return writeIncludes(
+            includeList + clean,
+            UiText.res(R.string.backup_title_path_added, clean),
+            UiText.res(R.string.backup_done_path_added, clean),
+        )
     }
 
-    suspend fun removeIncludePath(path: String): String =
-        writeIncludes(includeList - path, "Removed $path")
+    suspend fun removeIncludePath(path: String): Outcome =
+        writeIncludes(
+            includeList - path,
+            UiText.res(R.string.backup_title_path_removed, path),
+            UiText.res(R.string.backup_done_path_removed, path),
+        )
 
-    private suspend fun writeIncludes(paths: List<String>, done: String): String =
+    private suspend fun writeIncludes(paths: List<String>, title: UiText, done: UiText): Outcome =
         session.journal.action(
-            JournalArea.System, "System › Backup & restore", "Backup list: ${done.replaceFirstChar { it.lowercase() }}",
+            JournalArea.System, UiText.res(R.string.backup_journal_screen), title,
             listOf(Commands.writeSysupgradeConf(paths)),
         ) { writeIncludesRun(paths, done) }
 
-    private suspend fun writeIncludesRun(paths: List<String>, done: String): String {
+    private suspend fun writeIncludesRun(paths: List<String>, done: UiText): Outcome {
         busy = true
         return try {
             val out = session.exec(Commands.writeSysupgradeConf(paths), timeoutMs = 30_000)
             if (!out.ok || !out.stdout.contains("written")) {
-                "Failed: could not write ${Commands.SYSUPGRADE_CONF}."
+                failed(UiText.res(R.string.backup_path_not_written, Commands.SYSUPGRADE_CONF))
             } else {
                 includeList = paths
                 files = Parsers.backupFileList(out.stdout.substringAfter("written").trim())
-                done
+                Outcome.done(done)
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
         }
@@ -232,9 +243,9 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
      * [AUTO_KEEP] for this router so the phone does not fill up. Throws on failure —
      * the stores treat that as "do not apply", which is the point.
      */
-    suspend fun autoSnapshot() {
+    suspend fun autoSnapshot(text: (UiText) -> String) {
         if (!autoBackup) return
-        when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = it }) {
+        when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = UiText.res(it.label) }) {
             is ConfigArchive.Pull.Done -> {
                 refreshLocal()
                 prune(local.filter { it.tag == tag }.map { it.file }, AUTO_KEEP).forEach {
@@ -246,26 +257,28 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
             }
             is ConfigArchive.Pull.Failed -> {
                 progress = null
-                // The stores catch SshException and refuse to apply; the message is the why.
-                throw SshException.CommandFailed("sysupgrade -b", 1, pulled.why)
+                // The stores catch SshException and refuse to apply; the message is the why, in
+                // the language shown (#18: [text] is the app's resolver — this store has no Context).
+                throw SshException.CommandFailed("sysupgrade -b", 1, text(pulled.why))
             }
         }
     }
 
-    fun delete(backup: LocalBackup): String {
+    fun delete(backup: LocalBackup): Outcome {
         runCatching { ConfigArchive.releaseFile(backup.file).delete() }
         val gone = backup.file.delete()
         refreshLocal()
-        return if (gone) "Deleted ${backup.name}" else "Failed: couldn't delete ${backup.name}"
+        return if (gone) Outcome.done(UiText.res(R.string.backup_done_deleted, backup.name))
+        else failed(UiText.res(R.string.backup_delete_failed, backup.name))
     }
 
     /** Judges bytes from anywhere on the phone. Nothing here touches the router. */
-    fun stage(source: String, bytes: ByteArray): String {
+    fun stage(source: String, bytes: ByteArray): Outcome {
         val tar = when (val verdict = judge(bytes)) {
             is Judgement.Refused -> {
                 // Design 38 shows a refused import as a row in the list, with the reason.
                 refusedImport = source to verdict.why
-                return "Failed: ${verdict.why}"
+                return failed(verdict.why)
             }
             is Judgement.Ok -> verdict.tar
         }
@@ -283,45 +296,47 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
                 ?.let { Parsers.uciFileOption(it, "interface", "lan", "ipaddr") }?.substringBefore('/'),
         )
         restoreOutput = null
-        return "Ready: ${tar.entries.count { !it.isDirectory }} files, ${bytes.size / 1024} kB"
+        val count = tar.entries.count { !it.isDirectory }
+        return Outcome.done(UiText.plural(R.plurals.backup_done_ready, count, count, bytes.size / 1024))
     }
 
-    fun stageLocal(backup: LocalBackup): String =
+    fun stageLocal(backup: LocalBackup): Outcome =
         runCatching { backup.file.readBytes() }.getOrNull()?.let { stage(backup.name, it) }
-            ?: "Failed: couldn't read ${backup.name}"
+            ?: failed(UiText.res(R.string.backup_read_failed, backup.name))
 
     /** Forgets the candidate, and takes the copy off the router if one got there. */
-    suspend fun discard(): String {
-        val c = candidate ?: return "Nothing staged."
+    suspend fun discard(): Outcome {
+        val c = candidate ?: return Outcome.notSent(UiText.res(R.string.backup_nothing_staged))
         candidate = null
         restoreOutput = null
         if (c.onRouter) runCatching { session.exec(Commands.RESTORE_CLEANUP, timeoutMs = 15_000) }
-        return "Discarded ${c.source}"
+        return Outcome.done(UiText.res(R.string.backup_done_discarded, c.source))
     }
 
     /** Sends the archive up and has the router judge it: its hash first, then its own tar. */
-    suspend fun upload(): String {
-        val c = candidate ?: return "Failed: nothing staged."
+    suspend fun upload(): Outcome {
+        // Failed, not refused: Network › Mesh › Leave reads any failure here as "forget anyway".
+        val c = candidate ?: return failed(UiText.res(R.string.backup_upload_nothing_staged))
         val needKb = c.bytes.size / 1024
         tmpFreeKb?.let { free ->
-            if (needKb > free) return "Failed: the archive needs $needKb kB but /tmp has $free kB free."
+            if (needKb > free) return failed(UiText.res(R.string.backup_upload_no_room, needKb, free))
         }
         busy = true
-        progress = "Sending $needKb kB to the router…"
+        progress = UiText.res(R.string.backup_progress_sending, needKb)
         return try {
             val got = session.execWithInput(Commands.RESTORE_RECEIVE, c.bytes, timeoutMs = 180_000)
             val size = Parsers.byteCount(got.stdout)
             if (!got.ok || size != c.bytes.size.toLong()) {
                 runCatching { session.exec(Commands.RESTORE_CLEANUP, timeoutMs = 15_000) }
-                return "Failed: the router received ${size ?: 0} of ${c.bytes.size} bytes."
+                return failed(UiText.plural(R.plurals.common_received_bytes, c.bytes.size, size ?: 0, c.bytes.size))
             }
-            progress = "Checking the hash…"
+            progress = UiText.res(R.string.backup_progress_hash)
             val sha = Parsers.sha256(session.exec(Commands.RESTORE_SHA256, timeoutMs = 60_000).stdout)
             if (sha != c.sha256) {
                 runCatching { session.exec(Commands.RESTORE_CLEANUP, timeoutMs = 15_000) }
-                return "Failed: the router's hash of the file does not match the phone's."
+                return failed(UiText.res(R.string.common_hash_mismatch))
             }
-            progress = "Asking the router's tar to read it…"
+            progress = UiText.res(R.string.backup_progress_listing)
             val listed = session.exec(Commands.RESTORE_LIST, timeoutMs = 60_000)
             val listing = Parsers.tarListing(listed.stdout + "\n" + listed.stderr)
             val refusal = listing.exceptionOrNull()?.message
@@ -331,10 +346,14 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
                 routerListing = listing.getOrNull()?.takeIf { refusal == null },
                 routerRefusal = refusal,
             )
-            if (refusal != null) "Failed: the router's tar refused the archive."
-            else "On the router · hash verified · ${listing.getOrNull()?.size ?: 0} members listed"
+            if (refusal != null) {
+                failed(UiText.res(R.string.backup_upload_tar_refused))
+            } else {
+                val members = listing.getOrNull()?.size ?: 0
+                Outcome.done(UiText.plural(R.plurals.backup_done_uploaded, members))
+            }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
             progress = null
@@ -345,49 +364,51 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
     private var journal: JournalHandle? = null
 
     /** The only write: unpack over /, then reboot. Refused unless every gate is met. */
-    suspend fun restore(): String = restoreRun().also { msg ->
-        journal?.judge(msg)
+    suspend fun restore(): Outcome = restoreRun().also { outcome ->
+        journal?.judge(outcome)
         journal = null
     }
 
-    private suspend fun restoreRun(): String {
-        val c = candidate ?: return "Failed: nothing staged."
-        restoreBlock(c)?.let { return "Failed: $it" }
+    private suspend fun restoreRun(): Outcome {
+        val c = candidate ?: return failed(UiText.res(R.string.backup_upload_nothing_staged))
+        restoreBlock(c)?.let { return failed(it) }
         busy = true
         // Screen 39: the current config goes to the phone BEFORE anything is overwritten.
         // If that cannot be done, the restore does not run — a restore with no way back is
         // the one thing this screen promises never to do.
-        progress = "Saving the current config to this phone first…"
-        when (val snap = ConfigArchive.pull(session, directory, board?.release) { progress = it }) {
+        progress = UiText.res(R.string.backup_progress_saving_first)
+        when (val snap = ConfigArchive.pull(session, directory, board?.release) { progress = UiText.res(it.label) }) {
             is ConfigArchive.Pull.Done -> { restoreSnapshot = snap.file; refreshLocal() }
             is ConfigArchive.Pull.Failed -> {
                 busy = false
                 progress = null
-                return "Failed: couldn't save the current config first — ${snap.why} Nothing was restored."
+                return failed(UiText.res(R.string.backup_restore_snapshot_failed, snap.why))
             }
         }
-        progress = "Unpacking the archive over /…"
+        progress = UiText.res(R.string.backup_progress_unpacking)
         journal = session.journal?.begin(
-            JournalArea.System, "System › Backup & restore", "Restore ${c.source}",
+            JournalArea.System, UiText.res(R.string.backup_journal_screen), UiText.res(R.string.backup_title_restore, c.source),
             commands = listOf(Commands.RESTORE_APPLY, Commands.REBOOT),
         )
         return try {
             val out = try {
                 session.exec(Commands.RESTORE_APPLY, timeoutMs = 120_000)
             } catch (e: SshException) {
-                return "Failed: ${e.message}. The archive may or may not have been unpacked; " +
-                    "the router was NOT rebooted. Check it before trying again."
+                return Outcome.failed(
+                    UiText.res(R.string.backup_restore_lost, e.uiText()),
+                    (e as? SshException.CommandFailed)?.exitCode,
+                )
             }
             val text = (out.stdout.trim() + "\n" + out.stderr.trim()).trim()
             restoreOutput = text.ifBlank { null }
             if (!out.ok) {
-                "Failed: sysupgrade -r exited ${out.exitCode}. Nothing was rebooted."
+                Outcome.failed(UiText.res(R.string.backup_restore_exited, out.exitCode), out.exitCode)
             } else {
-                progress = "Rebooting…"
+                progress = UiText.res(R.string.backup_progress_rebooting)
                 // Like the dashboard's reboot: the link can die before the reply lands.
                 runCatching { session.exec(Commands.REBOOT, timeoutMs = 10_000) }
                 restoring = true
-                RESTORING_MESSAGE
+                Outcome.done(UiText.res(R.string.backup_done_restoring))
             }
         } finally {
             busy = false
@@ -414,31 +435,28 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
             .drop(keep)
             .map { it.second }
 
-        const val RESTORING_MESSAGE =
-            "Restored. The router is rebooting — the connection drops now and comes back on its own."
+        /** "Failed: <why>", the one way this store says it did not get there. */
+        private fun failed(why: UiText) = Outcome.failed(UiText.res(R.string.common_failed, why))
+
+        /** A transport failure, with the router's exit code when it gave one. */
+        private fun failed(e: SshException) =
+            Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), (e as? SshException.CommandFailed)?.exitCode)
 
         /** Why these bytes must not go near the router, or the opened archive. */
         fun judge(bytes: ByteArray): Judgement = when {
-            bytes.isEmpty() -> Judgement.Refused("the file is empty.")
+            bytes.isEmpty() -> Judgement.Refused(UiText.res(R.string.backup_judge_empty))
             bytes.size > MAX_RESTORE_BYTES -> Judgement.Refused(
-                "the file is ${bytes.size / 1024 / 1024} MB; a config backup is a few hundred kB at most."
+                UiText.res(R.string.backup_judge_too_big, bytes.size / 1024 / 1024)
             )
-            !TarArchive.isGzip(bytes) -> Judgement.Refused(
-                "not a gzip file. OpenWrt backups are .tar.gz archives."
-            )
+            !TarArchive.isGzip(bytes) -> Judgement.Refused(UiText.res(R.string.backup_judge_not_gzip))
             else -> {
                 val tar = TarArchive.open(bytes)
                 when {
-                    tar == null -> Judgement.Refused(
-                        "gzip opened, but the contents are not a tar archive this app can read."
-                    )
+                    tar == null -> Judgement.Refused(UiText.res(R.string.backup_judge_not_tar))
                     tar.unsafePaths.isNotEmpty() -> Judgement.Refused(
-                        "the archive contains paths that climb out of / (${tar.unsafePaths.first()}). " +
-                            "Not restoring that."
+                        UiText.res(R.string.backup_judge_climbs, tar.unsafePaths.first())
                     )
-                    !tar.looksLikeOpenWrtConfig -> Judgement.Refused(
-                        "nothing under etc/ — this is not an OpenWrt configuration backup."
-                    )
+                    !tar.looksLikeOpenWrtConfig -> Judgement.Refused(UiText.res(R.string.backup_judge_not_openwrt))
                     else -> Judgement.Ok(tar)
                 }
             }
@@ -448,13 +466,11 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
          * The first gate that is not met, or null when the restore may be offered. Ordered
          * the way the user works through them, so the screen names the next thing to do.
          */
-        fun restoreBlock(candidate: RestoreCandidate?): String? = when {
-            candidate == null -> "Choose a backup to restore first."
-            !candidate.onRouter -> "Send the archive to the router first."
-            candidate.routerRefusal != null ->
-                "The router's own tar could not read this archive: ${candidate.routerRefusal}. " +
-                    "Unpacking it would fail halfway through."
-            candidate.routerListing.isNullOrEmpty() -> "The router's tar found nothing in the archive."
+        fun restoreBlock(candidate: RestoreCandidate?): UiText? = when {
+            candidate == null -> UiText.res(R.string.backup_block_choose)
+            !candidate.onRouter -> UiText.res(R.string.backup_block_send)
+            candidate.routerRefusal != null -> UiText.res(R.string.backup_block_tar_refused, candidate.routerRefusal)
+            candidate.routerListing.isNullOrEmpty() -> UiText.res(R.string.backup_block_tar_empty)
             else -> null
         }
 
@@ -462,48 +478,32 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
          * What the user has to read before the last button. None of these block: they are
          * consequences of a choice that is legitimately theirs to make.
          */
-        fun restoreWarnings(candidate: RestoreCandidate, board: BoardInfo?, currentHost: String): List<String> =
+        fun restoreWarnings(candidate: RestoreCandidate, board: BoardInfo?, currentHost: String): List<UiText> =
             buildList {
                 val here = board?.hostname?.ifBlank { null }
                 val there = candidate.hostname
                 if (there != null && here != null && there != here) {
-                    add(
-                        "The archive is from '$there'; this router is '$here'. After the restore " +
-                            "this router answers to that name and carries that configuration."
-                    )
+                    add(UiText.res(R.string.backup_warn_other_router, there, here))
                 }
                 val lan = candidate.lanAddress
                 if (lan != null && isIpv4(currentHost) && lan != currentHost) {
-                    add(
-                        "It sets the LAN address to $lan. The saved entry for $currentHost stops " +
-                            "working after the reboot — add the router again at $lan."
-                    )
+                    add(UiText.res(R.string.backup_warn_lan, lan, currentHost))
                 }
                 if (candidate.carriesHostKey && (there == null || here == null || there != here)) {
-                    add(
-                        "It carries an SSH host key. If it came from another router the app will " +
-                            "report a changed key next time; after this restore that is expected, " +
-                            "not a sign of interception."
-                    )
+                    add(UiText.res(R.string.backup_warn_host_key))
                 }
-                add(
-                    "Every file in the archive replaces the router's copy. Anything changed " +
-                        "since the backup was taken is lost."
-                )
-                add(
-                    "The router reboots when the restore is done. If you reach it over its own " +
-                        "Wi-Fi the link drops and comes back with the restored settings."
-                )
+                add(UiText.res(R.string.backup_warn_replaces))
+                add(UiText.res(R.string.backup_warn_reboots))
             }
 
         /** "just now", "12 min ago", "3 h ago", "6 d ago" — the System row's subtitle. */
-        fun ageLabel(epochSeconds: Long, nowSeconds: Long = System.currentTimeMillis() / 1000): String {
+        fun ageLabel(epochSeconds: Long, nowSeconds: Long = System.currentTimeMillis() / 1000): UiText {
             val s = (nowSeconds - epochSeconds).coerceAtLeast(0)
             return when {
-                s < 60 -> "just now"
-                s < 3_600 -> "${s / 60} min ago"
-                s < 86_400 -> "${s / 3_600} h ago"
-                else -> "${s / 86_400} d ago"
+                s < 60 -> UiText.res(R.string.backup_age_just_now)
+                s < 3_600 -> UiText.plural(R.plurals.common_age_min, (s / 60).toInt())
+                s < 86_400 -> UiText.plural(R.plurals.common_age_h, (s / 3_600).toInt())
+                else -> UiText.plural(R.plurals.common_age_d, (s / 86_400).toInt())
             }
         }
 
@@ -514,10 +514,3 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
         private fun isIpv4(s: String) = IPV4.matches(s)
     }
 }
-
-/**
- * Whether one of this store's String results is a failure — read off its words, the way the
- * screens did before #18. A bridge for callers already converted (Network › Mesh › Leave) until
- * batch 9 gives BackupStore typed [com.vivekkaushik.wrtpulse.text.Outcome]s; delete it then.
- */
-fun backupFailed(message: String): Boolean = message.startsWith("Failed")

@@ -81,4 +81,33 @@
     <string name="common_no_answer">no answer</string>
     <!-- The button on an offer to install a package. -->
     <string name="common_set_up">Set up</string>
+    <!-- How long ago something happened: a peer's handshake, a backup. "s", "min", "h", "d" are units. -->
+    <plurals name="common_age_s">
+        <item quantity="one">%1$d s ago</item>
+        <item quantity="other">%1$d s ago</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="one">%1$d d ago</item>
+        <item quantity="other">%1$d d ago</item>
+    </plurals>
+    <!-- Bytes sent over the SSH channel and counted by the router. %1$d: what arrived; %2$d: what was sent. -->
+    <plurals name="common_received_bytes">
+        <item quantity="one">the router received %1$d of %2$d byte.</item>
+        <item quantity="other">the router received %1$d of %2$d bytes.</item>
+    </plurals>
+    <!-- After a file was sent to the router: its sha256 there is not the phone's. -->
+    <string name="common_hash_mismatch">the router\'s hash of the file does not match the phone\'s.</string>
+    <string name="common_reading">reading…</string>
+    <!-- Under a hold-to-confirm button. -->
+    <string name="common_hold_hint">Hold 3 s to confirm · release to cancel</string>
+    <!-- Heading over the command a hold-to-confirm button runs. -->
+    <string name="common_runs_on_hold"># runs on hold</string>
 </resources>

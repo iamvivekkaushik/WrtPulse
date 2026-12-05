@@ -3,11 +3,14 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.io.File
 
 /** One run of a loss line. The design sets values in mono and the verdict in bold. */
@@ -39,7 +42,8 @@ class ResetStore(private val session: RouterSession, private val directory: File
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
-    var progress by mutableStateOf<String?>(null); private set
+    /** [ConfigArchive]'s step while [backUp] runs (#18: typed with batch 9's archive). */
+    var progress by mutableStateOf<UiText?>(null); private set
 
     /** Set once firstboot is away. The session is expected to die after this. */
     var resetting by mutableStateOf(false); private set
@@ -74,15 +78,15 @@ class ResetStore(private val session: RouterSession, private val directory: File
      * Pulls the config onto the phone first. Not a gate — the user may reset without one —
      * but the screen says which of the two they are doing.
      */
-    suspend fun backUp(): String {
+    suspend fun backUp(): Outcome {
         busy = true
         return try {
-            when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = it }) {
+            when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = UiText.res(it.label) }) {
                 is ConfigArchive.Pull.Done -> {
                     backupFile = pulled.file
-                    "Backed up ${pulled.file.length() / 1024} kB to ${pulled.file.name}"
+                    Outcome.done(ConfigArchive.backedUp(pulled.file))
                 }
-                is ConfigArchive.Pull.Failed -> "Failed: ${pulled.why}"
+                is ConfigArchive.Pull.Failed -> Outcome.failed(UiText.res(R.string.common_failed, pulled.why))
             }
         } finally {
             busy = false

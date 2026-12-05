@@ -383,7 +383,7 @@ private fun WrtPulseApp() {
         // store, which is rebuilt on every router switch; the hook is what the three staging
         // stores call before their batch, and a failed snapshot stops the apply.
         backupStore?.autoBackup = prefs.getBoolean("auto_backup", false)
-        val hook: (suspend () -> Unit)? = backupStore?.let { b -> { b.autoSnapshot() } }
+        val hook: (suspend () -> Unit)? = backupStore?.let { b -> { b.autoSnapshot { it.resolve(context) } } }
         wifiStore?.beforeApply = hook
         lanStore?.beforeApply = hook
         wanStore?.beforeApply = hook

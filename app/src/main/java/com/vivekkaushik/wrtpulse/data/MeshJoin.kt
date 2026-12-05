@@ -26,15 +26,11 @@ import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.uiText
 
-/**
- * One line of the apply checklist. [archiveDetail] is [ConfigArchive]'s own progress and failure
- * text, still a String (#18, batch 9 converts it): shown as is, in place of [detail].
- */
+/** One line of the apply checklist. */
 data class JoinStep(
     val label: UiText,
     val state: State,
     val detail: UiText? = null,
-    val archiveDetail: String? = null,
 ) {
     enum class State { Pending, Running, Done, Failed }
 }
@@ -201,12 +197,7 @@ class MeshJoin(
     // -----------------------------------------------------------------------
 
     private fun step(index: Int, state: JoinStep.State, detail: UiText? = null) {
-        steps[index] = steps[index].copy(state = state, detail = detail, archiveDetail = null)
-    }
-
-    /** [step] with [ConfigArchive]'s own words. */
-    private fun archiveStep(index: Int, state: JoinStep.State, detail: String) {
-        steps[index] = steps[index].copy(state = state, detail = null, archiveDetail = detail)
+        steps[index] = steps[index].copy(state = state, detail = detail)
     }
 
     /**
@@ -248,7 +239,7 @@ class MeshJoin(
 
             // 2. The snapshot.
             step(i, JoinStep.State.Running)
-            when (val pulled = ConfigArchive.pull(session, backups, board?.release) { archiveStep(i, JoinStep.State.Running, it) }) {
+            when (val pulled = ConfigArchive.pull(session, backups, board?.release) { step(i, JoinStep.State.Running, UiText.res(it.label)) }) {
                 is ConfigArchive.Pull.Done -> {
                     snapshot = pulled.file.name
                     // A second copy on the node's own flash, so any phone can undo the join.
@@ -259,7 +250,7 @@ class MeshJoin(
                     )
                 }
                 is ConfigArchive.Pull.Failed -> {
-                    archiveStep(i, JoinStep.State.Failed, pulled.why)
+                    step(i, JoinStep.State.Failed, pulled.why)
                     error = UiText.res(R.string.addnode_error_backup, pulled.why)
                     return false
                 }

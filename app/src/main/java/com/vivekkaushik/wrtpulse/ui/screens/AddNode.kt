@@ -626,7 +626,7 @@ private fun ProgressList(steps: List<JoinStep>, reduced: Boolean) {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(s.label.resolve(), style = sans(12.5f, 400, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val said = s.detail?.resolve() ?: s.archiveDetail
+                        val said = s.detail?.resolve()
                         val detail = when (s.state) {
                             JoinStep.State.Running -> said ?: stringResource(R.string.addnode_step_running)
                             JoinStep.State.Done, JoinStep.State.Failed -> said

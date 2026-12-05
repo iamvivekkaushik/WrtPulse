@@ -239,10 +239,10 @@ object WireGuard {
 
     /** `42 s ago`, `17 min ago`, `5 h ago`, `6 d ago`. */
     fun ageLabel(seconds: Long): UiText = when {
-        seconds < 60 -> UiText.plural(R.plurals.wireguard_age_s, seconds.toInt())
-        seconds < 3_600 -> UiText.plural(R.plurals.wireguard_age_min, (seconds / 60).toInt())
-        seconds < DAY_S -> UiText.plural(R.plurals.wireguard_age_h, (seconds / 3_600).toInt())
-        else -> UiText.plural(R.plurals.wireguard_age_d, (seconds / DAY_S).toInt())
+        seconds < 60 -> UiText.plural(R.plurals.common_age_s, seconds.toInt())
+        seconds < 3_600 -> UiText.plural(R.plurals.common_age_min, (seconds / 60).toInt())
+        seconds < DAY_S -> UiText.plural(R.plurals.common_age_h, (seconds / 3_600).toInt())
+        else -> UiText.plural(R.plurals.common_age_d, (seconds / DAY_S).toInt())
     }
 
     /** What the handshake cell says. */

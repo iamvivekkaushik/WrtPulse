@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.data.LossText
 import com.vivekkaushik.wrtpulse.data.ResetStore
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.mono
@@ -54,6 +56,8 @@ import kotlinx.coroutines.launch
 fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<String?>(null) }
+    // The backup's outcome, typed with ConfigArchive (#18, batch 9); the reset's stays a String.
+    var backup by remember { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { store?.load() }
 
@@ -119,8 +123,8 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
             )
 
             LossCard(store)
-            BackupLine(store, result) {
-                scope.launch { result = store.backUp() }
+            BackupLine(store, result, backup) {
+                scope.launch { result = null; backup = store.backUp() }
             }
             AmberNote(store)
 
@@ -220,7 +224,7 @@ private fun annotate(line: List<LossText>) = buildAnnotatedString {
  * one when there is not — the reset is still allowed either way, it is the user's router.
  */
 @Composable
-private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit) {
+private fun BackupLine(store: ResetStore, result: String?, backup: Outcome?, onBackUp: () -> Unit) {
     val file = store.backupFile
     val context = LocalContext.current
     if (file != null) {
@@ -262,7 +266,8 @@ private fun BackupLine(store: ResetStore, result: String?, onBackUp: () -> Unit)
     ) {
         Icon(WrtIcons.Warning, null, Modifier.size(13.dp), tint = Wrt.Amber)
         Text(
-            store.progress ?: result?.takeIf { it.startsWith("Failed") }
+            store.progress?.resolve() ?: backup?.takeIf { it.kind == Outcome.Kind.Failed }?.text?.resolve()
+                ?: result?.takeIf { it.startsWith("Failed") }
                 ?: "No backup on this phone yet — after the reset there is nothing to put back.",
             style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp),
             modifier = Modifier.weight(1f),

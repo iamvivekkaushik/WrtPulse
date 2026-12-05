@@ -132,4 +132,558 @@
     <!-- %1$s: the windows that are off. -->
     <string name="schedule_applied_off_kept">Off, kept in uci, not loaded: %1$s.</string>
     <string name="schedule_applied_dropped">%1$s is in a window now, so its open connections were dropped.</string>
+
+    <!-- System: the hub screen (#18). Rows name the screens behind them; the line under each
+         is what that screen last read, or a hint before it has been opened. Commands, paths
+         and names ("logread -f", "passwd root", "Google Play") stay in code. -->
+    <string name="system_section_maintenance">MAINTENANCE</string>
+    <string name="system_section_router_app">ROUTER · APP</string>
+    <string name="system_section_danger">DANGER ZONE</string>
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="firmware_title">Firmware upgrade</string>
+    <!-- %1$s: how long ago, "6 d ago" (common_age_*, backup_age_just_now). -->
+    <string name="system_backup_last">Last backup %1$s</string>
+    <string name="system_backup_none">No backup on this phone yet</string>
+    <string name="system_row_firmware">Firmware</string>
+    <!-- %1$s: the running version; %2$s: the newer one. -->
+    <string name="system_firmware_available">%1$s → %2$s available</string>
+    <!-- Services whose init script is enabled but that are not running. -->
+    <plurals name="system_services_not_up">
+        <item quantity="one">%1$d not up</item>
+        <item quantity="other">%1$d not up</item>
+    </plurals>
+    <string name="system_row_leds">LEDs</string>
+    <plurals name="system_leds_count">
+        <item quantity="one">%1$d LED</item>
+        <item quantity="other">%1$d LEDs</item>
+    </plurals>
+    <!-- The app's script that turns an LED red when the internet is down. -->
+    <string name="system_leds_watch_on">connectivity watch on</string>
+    <string name="system_leds_watch_stopped">connectivity watch stopped</string>
+    <string name="system_leds_watch_none">no connectivity watch</string>
+    <string name="system_leds_idle">/sys/class/leds · connectivity watch</string>
+    <string name="system_row_packages">Packages</string>
+    <!-- %1$s: free space on the flash, "38.2 MB". -->
+    <string name="system_packages_free">%1$s free</string>
+    <plurals name="system_packages_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <plurals name="system_packages_updates">
+        <item quantity="one">%1$d update</item>
+        <item quantity="other">%1$d updates</item>
+    </plurals>
+    <string name="system_row_diagnostics">Diagnostics</string>
+    <!-- ping, traceroute and nslookup are the commands' names. -->
+    <string name="system_diagnostics_sub">ping · traceroute · nslookup, from the router</string>
+    <string name="system_row_schedules">Schedules</string>
+    <string name="system_schedules_demo">nightly reboot · Wi-Fi off at night</string>
+    <plurals name="system_schedules_jobs_on">
+        <item quantity="one">%1$d job on</item>
+        <item quantity="other">%1$d jobs on</item>
+    </plurals>
+    <!-- cron is the router's scheduler. -->
+    <string name="system_schedules_cron_running">cron running</string>
+    <string name="system_schedules_cron_stopped">cron not running</string>
+    <string name="system_schedules_idle">reboot · Wi-Fi off · /etc/crontabs/root</string>
+    <string name="system_row_journal">Change journal</string>
+    <string name="system_journal_idle">every change applied · on this phone</string>
+    <string name="system_journal_empty">nothing applied from this phone yet</string>
+    <plurals name="system_journal_count">
+        <item quantity="one">%1$d change · on this phone · secrets masked</item>
+        <item quantity="other">%1$d changes · on this phone · secrets masked</item>
+    </plurals>
+    <string name="system_row_alerts">Alerts</string>
+    <string name="system_alerts_idle">router down · new device · flash · firmware</string>
+    <string name="system_alerts_off">off · nothing runs in the background</string>
+    <!-- %1$d: alerts switched on. -->
+    <plurals name="system_alerts_on">
+        <item quantity="one">%1$d on · a short check every 15 min</item>
+        <item quantity="other">%1$d on · a short check every 15 min</item>
+    </plurals>
+    <string name="system_row_logs">Live logs</string>
+    <!-- After "logread -f ·". -->
+    <string name="system_logs_streaming">streaming</string>
+    <string name="system_row_hostname">Hostname · uptime</string>
+    <string name="system_hostname_sub">The router\'s own name — tap to change it</string>
+    <string name="system_row_time">Time · timezone</string>
+    <string name="system_time_sub">Router clock, timezone and NTP</string>
+    <!-- %1$s: how far apart, "5 h 30 min". -->
+    <string name="system_time_offset">Local time %1$s off this phone\'s</string>
+    <string name="system_time_rules">Daylight saving differs from this phone\'s</string>
+    <!-- %1$s: "41 s behind this phone's". -->
+    <string name="system_time_clock_off">Clock %1$s</string>
+    <string name="system_row_country">Country / regulatory domain</string>
+    <string name="system_country_sub">Sets which Wi-Fi channels &amp; TX power are legal</string>
+    <!-- No country set in the router's wireless config. -->
+    <string name="system_country_unset">unset</string>
+    <string name="system_biometric">Biometric lock</string>
+    <string name="system_biometric_sub">Screen lock gates saved credentials on launch</string>
+    <string name="system_row_ssh_keys">SSH keys</string>
+    <string name="system_ssh_keys_app">app key in use</string>
+    <string name="system_ssh_keys_none">none — using password</string>
+    <plurals name="system_ssh_keys_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <string name="system_row_root_password">Root password</string>
+    <!-- Followed by "· passwd root", the command. -->
+    <string name="system_root_password_sub">Set or change it</string>
+    <!-- What /etc/shadow says about root's password. -->
+    <string name="system_root_password_blank">not set</string>
+    <string name="system_root_password_set">set</string>
+    <string name="system_root_password_locked">locked</string>
+    <string name="system_root_password_unknown">unknown</string>
+    <string name="system_row_rate">Rate WrtPulse</string>
+    <string name="system_rate_sub">Opens the Google Play listing</string>
+    <string name="system_row_about">About WrtPulse</string>
+    <string name="system_about_sub">Version, links, open-source libraries</string>
+    <!-- %1$s: the version, 1.4.0. -->
+    <string name="system_about_version">v%1$s</string>
+    <string name="system_row_reset">Factory reset</string>
+    <!-- Followed by "· firstboot -y && reboot", the command. -->
+    <string name="system_reset_sub">Erases all settings</string>
+    <string name="system_theme">Theme</string>
+    <string name="system_theme_system">Follows the phone. The terminal stays dark.</string>
+    <string name="system_theme_light">Always light. The terminal stays dark.</string>
+    <string name="system_theme_dark">Always dark, whatever the phone is set to.</string>
+    <!-- Renaming the router itself (its hostname), not its entry in this app's list. -->
+    <string name="system_hostname_title">Change hostname</string>
+    <string name="system_hostname_body">What the router calls itself, and what DHCP and DNS on your network see. The name on this app\'s router list is separate.</string>
+    <string name="system_hostname_label">HOSTNAME</string>
+    <string name="system_hostname_rule">Letters, digits and dashes.</string>
+    <!-- %1$s: the name as it will be written, cleaned up. -->
+    <string name="system_hostname_saved_as">Will be saved as %1$s.</string>
+    <string name="system_hostname_unchanged">That is its name now.</string>
+    <string name="system_hostname_applies">Applies at once; no reboot.</string>
+    <string name="system_hostname_saving">Saving…</string>
+
+    <!-- System › Backup & restore: what the store says (#18). The archive is `sysupgrade -b`'s
+         .tar.gz; "/tmp", "tar", "scp", "sysupgrade", "etc/" and file names stay as they are.
+         Lines that end up after "Failed: " (common_failed) start lower-case. -->
+    <string name="backup_journal_screen">System › Backup &amp; restore</string>
+    <!-- Steps of pulling the archive off the router, shown while it runs (also on Firmware, Factory reset, Add node). -->
+    <string name="backup_progress_writing">Writing the config archive…</string>
+    <string name="backup_progress_reading">Reading it back…</string>
+    <!-- %1$d: kB; %2$s: the archive's file name. -->
+    <string name="backup_done_backed_up">Backed up %1$d kB to %2$s</string>
+    <string name="backup_pull_empty">sysupgrade -b produced nothing.</string>
+    <!-- %1$d: kB. -->
+    <string name="backup_pull_too_large">the archive is %1$d kB — too large to read over the command channel. Copy it off with scp instead.</string>
+    <string name="backup_pull_no_encoder">this router has no base64, hexdump or od, so the archive cannot be encoded for transfer. Copy it off with scp instead.</string>
+    <!-- %1$d: bytes the router wrote; %2$d: bytes that arrived. -->
+    <plurals name="backup_pull_not_intact">
+        <item quantity="one">the archive did not arrive intact — the router made %1$d byte and %2$d came back.</item>
+        <item quantity="other">the archive did not arrive intact — the router made %1$d bytes and %2$d came back.</item>
+    </plurals>
+    <string name="backup_pull_connection_lost">connection lost</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="backup_error_load">Couldn\'t read backup state: %1$s</string>
+    <!-- Paths in /etc/sysupgrade.conf, which every backup carries too. -->
+    <string name="backup_path_unsafe">a path has to be absolute, with no \'..\' and nothing a shell would read.</string>
+    <string name="backup_path_already">Already in the list.</string>
+    <!-- %1$s: the file it could not write, /etc/sysupgrade.conf. -->
+    <string name="backup_path_not_written">could not write %1$s.</string>
+    <string name="backup_done_path_added">Added %1$s</string>
+    <string name="backup_done_path_removed">Removed %1$s</string>
+    <!-- The journal's title for the change. %1$s: the path. -->
+    <string name="backup_title_path_added">Backup list: added %1$s</string>
+    <string name="backup_title_path_removed">Backup list: removed %1$s</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="backup_done_deleted">Deleted %1$s</string>
+    <string name="backup_delete_failed">couldn\'t delete %1$s</string>
+    <string name="backup_read_failed">couldn\'t read %1$s</string>
+    <!-- %1$d: files in the archive; %2$d: its size in kB. -->
+    <plurals name="backup_done_ready">
+        <item quantity="one">Ready: %1$d file, %2$d kB</item>
+        <item quantity="other">Ready: %1$d files, %2$d kB</item>
+    </plurals>
+    <string name="backup_nothing_staged">Nothing staged.</string>
+    <string name="backup_upload_nothing_staged">nothing staged.</string>
+    <!-- %1$s: the archive (or image) that was let go. -->
+    <string name="backup_done_discarded">Discarded %1$s</string>
+    <!-- %1$d: kB the archive needs; %2$d: kB free in /tmp. -->
+    <string name="backup_upload_no_room">the archive needs %1$d kB but /tmp has %2$d kB free.</string>
+    <!-- %1$d: kB. -->
+    <string name="backup_progress_sending">Sending %1$d kB to the router…</string>
+    <string name="backup_progress_hash">Checking the hash…</string>
+    <string name="backup_progress_listing">Asking the router\'s tar to read it…</string>
+    <string name="backup_upload_tar_refused">the router\'s tar refused the archive.</string>
+    <!-- %1$d: the paths the router's tar listed. -->
+    <plurals name="backup_done_uploaded">
+        <item quantity="one">On the router · hash verified · %1$d member listed</item>
+        <item quantity="other">On the router · hash verified · %1$d members listed</item>
+    </plurals>
+    <string name="backup_progress_saving_first">Saving the current config to this phone first…</string>
+    <!-- %1$s: why the snapshot failed, a clause. -->
+    <string name="backup_restore_snapshot_failed">couldn\'t save the current config first — %1$s Nothing was restored.</string>
+    <string name="backup_progress_unpacking">Unpacking the archive over /…</string>
+    <!-- The journal's title. %1$s: the archive. -->
+    <string name="backup_title_restore">Restore %1$s</string>
+    <!-- %1$s: why the connection failed. -->
+    <string name="backup_restore_lost">Failed: %1$s. The archive may or may not have been unpacked; the router was NOT rebooted. Check it before trying again.</string>
+    <!-- %1$d: sysupgrade's exit status. -->
+    <string name="backup_restore_exited">Failed: sysupgrade -r exited %1$d. Nothing was rebooted.</string>
+    <string name="backup_progress_rebooting">Rebooting…</string>
+    <string name="backup_done_restoring">Restored. The router is rebooting — the connection drops now and comes back on its own.</string>
+    <!-- Why a file is refused before it goes near the router. -->
+    <string name="backup_judge_empty">the file is empty.</string>
+    <!-- %1$d: its size in MB. -->
+    <string name="backup_judge_too_big">the file is %1$d MB; a config backup is a few hundred kB at most.</string>
+    <string name="backup_judge_not_gzip">not a gzip file. OpenWrt backups are .tar.gz archives.</string>
+    <string name="backup_judge_not_tar">gzip opened, but the contents are not a tar archive this app can read.</string>
+    <!-- %1$s: the first such path. -->
+    <string name="backup_judge_climbs">the archive contains paths that climb out of / (%1$s). Not restoring that.</string>
+    <string name="backup_judge_not_openwrt">nothing under etc/ — this is not an OpenWrt configuration backup.</string>
+    <!-- The first restore gate not yet met. -->
+    <string name="backup_block_choose">Choose a backup to restore first.</string>
+    <string name="backup_block_send">Send the archive to the router first.</string>
+    <!-- %1$s: what tar said. -->
+    <string name="backup_block_tar_refused">The router\'s own tar could not read this archive: %1$s. Unpacking it would fail halfway through.</string>
+    <string name="backup_block_tar_empty">The router\'s tar found nothing in the archive.</string>
+    <!-- Read before the hold. %1$s: the archive's hostname; %2$s: this router's. -->
+    <string name="backup_warn_other_router">The archive is from \'%1$s\'; this router is \'%2$s\'. After the restore this router answers to that name and carries that configuration.</string>
+    <!-- %1$s: the archive's LAN address; %2$s: the address the app reaches the router on. -->
+    <string name="backup_warn_lan">It sets the LAN address to %1$s. The saved entry for %2$s stops working after the reboot — add the router again at %1$s.</string>
+    <string name="backup_warn_host_key">It carries an SSH host key. If it came from another router the app will report a changed key next time; after this restore that is expected, not a sign of interception.</string>
+    <string name="backup_warn_replaces">Every file in the archive replaces the router\'s copy. Anything changed since the backup was taken is lost.</string>
+    <string name="backup_warn_reboots">The router reboots when the restore is done. If you reach it over its own Wi-Fi the link drops and comes back with the restored settings.</string>
+    <!-- How old the newest backup is, under 1 minute (else common_age_*). -->
+    <string name="backup_age_just_now">just now</string>
+
+    <!-- System › Firmware upgrade: what the store says (#18). "owut", "sysupgrade", "/tmp" and
+         "sha256" stay as they are. Lines that end up after "Failed: " start lower-case. -->
+    <string name="firmware_journal_screen">System › Firmware upgrade</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="firmware_error_load">Couldn\'t read firmware state: %1$s</string>
+    <string name="firmware_no_owut">this router has no owut.</string>
+    <string name="firmware_progress_asking">Asking the upgrade server…</string>
+    <string name="firmware_progress_packages">Listing your packages…</string>
+    <string name="firmware_progress_why">Asking why…</string>
+    <string name="firmware_check_unreadable">owut said nothing this app could read.</string>
+    <string name="firmware_check_unsafe">owut will not call this upgrade safe</string>
+    <!-- The server would rebuild the installed version with newer packages. %1$d: packages out of date. -->
+    <plurals name="firmware_check_rebuild_outdated">
+        <item quantity="one">Same version · %1$d package out of date · rebuild available</item>
+        <item quantity="other">Same version · %1$d packages out of date · rebuild available</item>
+    </plurals>
+    <string name="firmware_check_rebuild">Same version · rebuild available</string>
+    <string name="firmware_check_upgrade">Upgrade available</string>
+    <string name="firmware_check_current">Already current</string>
+    <string name="firmware_download_unsafe">owut does not consider this upgrade safe.</string>
+    <string name="firmware_progress_building">Building on the server, then downloading…</string>
+    <string name="firmware_download_no_image">no image appeared in /tmp</string>
+    <!-- %1$s: the image's file name; %2$d: its size in MB. -->
+    <string name="firmware_done_downloaded_size">Downloaded %1$s · %2$d MB</string>
+    <string name="firmware_done_downloaded">Downloaded %1$s</string>
+    <string name="firmware_done_downloaded_mb">Downloaded %1$d MB</string>
+    <string name="firmware_url_bad">that does not look like a URL.</string>
+    <string name="firmware_sha_bad">a sha256 is 64 hex characters.</string>
+    <string name="firmware_progress_downloading">Downloading to the router\'s RAM…</string>
+    <string name="firmware_download_nothing">nothing was downloaded.</string>
+    <string name="firmware_progress_hashing">Hashing…</string>
+    <!-- %1$s: the sha256 of what arrived. -->
+    <string name="firmware_sha_mismatch">sha256 does not match. Downloaded %1$s</string>
+    <!-- %1$s: the picked file's name. -->
+    <string name="firmware_not_image">%1$s is not a sysupgrade image (.bin, .itb, .img or .img.gz).</string>
+    <!-- %1$d: MB. -->
+    <string name="firmware_progress_sending">Sending %1$d MB to the router\'s RAM…</string>
+    <!-- %1$s: the file's name; %2$d: its size in MB. -->
+    <string name="firmware_done_uploaded">Uploaded %1$s · %2$d MB · hash verified</string>
+    <string name="firmware_nothing_to_discard">Nothing to discard.</string>
+    <string name="firmware_path_unsupported">unsupported image path.</string>
+    <string name="firmware_nothing_downloaded">nothing downloaded yet.</string>
+    <string name="firmware_progress_testing">Asking sysupgrade to check the image…</string>
+    <string name="firmware_done_accepted">Image accepted for this device</string>
+    <string name="firmware_test_refused">sysupgrade refused the image</string>
+    <!-- The journal's title. %1$s: the image's file name. -->
+    <string name="firmware_title_flash_kept">Flash %1$s (settings kept)</string>
+    <string name="firmware_title_flash_wiped">Flash %1$s (settings wiped)</string>
+    <string name="firmware_done_flashing">Flashing. Do not power the router off — it will reboot on its own.</string>
+    <string name="firmware_nothing_to_reinstall">Nothing to reinstall.</string>
+    <!-- The journal's title. %1$d: packages. -->
+    <plurals name="firmware_title_reinstall">
+        <item quantity="one">Reinstall %1$d package after the upgrade</item>
+        <item quantity="other">Reinstall %1$d packages after the upgrade</item>
+    </plurals>
+    <plurals name="firmware_progress_reinstalling">
+        <item quantity="one">Reinstalling %1$d package…</item>
+        <item quantity="other">Reinstalling %1$d packages…</item>
+    </plurals>
+    <!-- %1$s: the package names, comma-separated. -->
+    <string name="firmware_done_reinstalled">Reinstalled %1$s</string>
+    <!-- %1$d: the package manager's exit status. -->
+    <string name="firmware_reinstall_exited">Failed: the package manager exited %1$d</string>
+    <!-- %1$d: MB the image needs; %2$d: MB free in /tmp. -->
+    <string name="firmware_no_room">the image needs %1$d MB but /tmp has %2$d MB free. /tmp is RAM, and a truncated image is how routers get bricked.</string>
+    <!-- One line of the reboot watch's log. %1$s: the time, 14:22:31; %2$s: the router's address; %3$d: seconds since the flash. -->
+    <string name="firmware_watch_answered">%1$s %2$s answered · %3$d s</string>
+    <string name="firmware_watch_no_answer">%1$s connecting to %2$s — no answer · %3$d s</string>
+    <!-- The first flash gate not yet met. -->
+    <string name="firmware_block_backup">Back up the configuration first, or say explicitly that you don\'t want one.</string>
+    <string name="firmware_block_no_image">No image has been downloaded yet.</string>
+    <string name="firmware_block_unsafe">owut does not consider this upgrade safe, and this app takes it at its word.</string>
+    <string name="firmware_block_untested">Run the sysupgrade check on the image first.</string>
+    <string name="firmware_block_refused">sysupgrade refused this image for this device. Flashing it anyway is how a router stops turning on.</string>
+    <!-- The red zone's lines, read before the hold. -->
+    <string name="firmware_warn_offline">Router offline about 4 minutes — every client drops.</string>
+    <string name="firmware_warn_power">Power loss while flashing can brick the device. Don\'t unplug it.</string>
+    <string name="firmware_warn_no_backup">No backup was taken — there is nothing to restore from.</string>
+    <!-- 192.168.1.1 is OpenWrt's default LAN address. %1$s: the address the app reaches the router on. -->
+    <string name="firmware_warn_wipe_lan_saved">Discarding settings resets the LAN address to 192.168.1.1, so the saved entry for %1$s stops working — you will have to add this router again at its new address.</string>
+    <string name="firmware_warn_wipe_lan">Discarding settings resets the LAN address to 192.168.1.1 — you will have to add this router again at its new address.</string>
+    <string name="firmware_warn_wipe_host_key">It also regenerates the router\'s SSH host key. The app will report a changed key on the next connection; after a wipe that is expected, not a sign of interception.</string>
+    <string name="firmware_warn_keep">Settings are carried across. Across a major version that can bring forward configuration the new release no longer understands.</string>
+    <string name="firmware_warn_same_version">This rebuilds the same version with current packages rather than moving to a new release.</string>
+    <!-- %1$d: packages. -->
+    <plurals name="firmware_warn_missing">
+        <item quantity="one">%1$d package the server expects is missing from this router.</item>
+        <item quantity="other">%1$d packages the server expects are missing from this router.</item>
+    </plurals>
+    <string name="firmware_warn_wifi">If you reach this router over its own Wi-Fi, the link drops while it flashes and you will not see it finish.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_warn_backup_saved">Backup saved to this phone as %1$s.</string>
+
+    <!-- System › Backup & restore: the screen (#18). Design 38 (backup) and 39 (restore). -->
+    <string name="backup_no_router">Connect to a router to manage backups.</string>
+    <!-- After the router's name and release. %1$s: how long ago (common_age_*). -->
+    <string name="backup_last">last backup %1$s</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_now_sub">Pulled to this phone over SSH, then removed from the router</string>
+    <!-- Button: take a backup. -->
+    <string name="backup_create">Create</string>
+    <string name="backup_note_host_keys">Contains this router\'s SSH host keys. Kept in app-private storage; leaves the phone only through a share sheet you tap.</string>
+    <!-- %1$s: the command that lists them, SYSUPGRADE -L. -->
+    <string name="backup_section_included">WHAT\'S INCLUDED — %1$s</string>
+    <string name="backup_section_on_phone">ON THIS PHONE — ALL ROUTERS</string>
+    <string name="backup_import">Import file</string>
+    <!-- A picked file the app would not take. %1$s: why. -->
+    <string name="backup_refused_row">refused — %1$s</string>
+    <string name="backup_list_empty">No backups yet. The first one appears here as soon as it is taken.</string>
+    <string name="backup_auto">Auto-backup before changes</string>
+    <!-- %1$d: snapshots kept per router. -->
+    <plurals name="backup_auto_body">
+        <item quantity="one">Snapshot to this phone before every Apply · keeps the last %1$d, oldest deleted</item>
+        <item quantity="other">Snapshot to this phone before every Apply · keeps the last %1$d, oldest deleted</item>
+    </plurals>
+    <string name="backup_section_restore">RESTORE</string>
+    <string name="backup_sheet_title">What a backup runs</string>
+    <string name="backup_sheet_body">Three commands on the router, in this order. The archive is read back over the same SSH channel — there is no second connection and nothing is installed.</string>
+    <string name="backup_add_path_title">Add a path to every backup</string>
+    <string name="backup_add_path_error">An absolute path, no \'..\', nothing a shell would read.</string>
+    <!-- %1$d: files sysupgrade -l lists. -->
+    <plurals name="backup_files_count">
+        <item quantity="one">%1$d file · /etc/config and everything sysupgrade.conf names</item>
+        <item quantity="other">%1$d files · /etc/config and everything sysupgrade.conf names</item>
+    </plurals>
+    <!-- Beside /etc/config/*: sysupgrade always carries it. -->
+    <string name="backup_default_read_only">default, read-only</string>
+    <!-- Beside a path the user added. -->
+    <string name="backup_custom">custom</string>
+    <string name="backup_cd_remove">remove</string>
+    <string name="backup_add_path">Add path</string>
+    <string name="backup_show_list">Show the full list</string>
+    <string name="backup_hide_list">Hide the full list</string>
+    <!-- An archive taken from another router. %1$s: its hostname. -->
+    <string name="backup_from">from %1$s</string>
+    <string name="backup_hold_delete">Hold to delete</string>
+    <string name="backup_keep_holding">Keep holding…</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_intro">Restoring unpacks a backup over the router\'s current settings and reboots it. Pick one from the list above, or a .tar.gz from anywhere on this phone.</string>
+    <string name="backup_choose_file">Choose a file on this phone…</string>
+    <!-- %1$s: the archive's name. -->
+    <string name="backup_restore_question">Restore %1$s?</string>
+    <!-- The restore's three gates. %1$d: files in the archive. -->
+    <plurals name="backup_gate_read">
+        <item quantity="one">Phone read the archive · %1$d file</item>
+        <item quantity="other">Phone read the archive · %1$d files</item>
+    </plurals>
+    <!-- %1$s: the start and end of the sha256, "3f0a…9c1e". -->
+    <string name="backup_gate_received">Router received it · sha256 %1$s matches</string>
+    <string name="backup_gate_not_sent">Router received it · not yet sent</string>
+    <!-- %1$s: what tar said. -->
+    <string name="backup_gate_tar_refused">Router listed it · tar refused: %1$s</string>
+    <!-- "tar -tzf" is the command. %1$s: the first path it listed; %2$d: how many. -->
+    <plurals name="backup_gate_listed">
+        <item quantity="one">Router listed it · tar -tzf · %1$s · %2$d path</item>
+        <item quantity="other">Router listed it · tar -tzf · %1$s · %2$d paths</item>
+    </plurals>
+    <string name="backup_gate_waits">Router listed it · waits for the upload</string>
+    <!-- %1$s: "hostname x · lan 192.168.1.1", uci names as they are. -->
+    <string name="backup_inside">inside the archive: %1$s</string>
+    <string name="backup_send">Send to the router</string>
+    <!-- %1$s: the snapshot's file name pattern. -->
+    <string name="backup_saved_first">Current config is saved to this phone first · %1$s</string>
+    <string name="backup_hold_restore">Hold to restore &amp; reboot</string>
+    <string name="backup_discard">Discard</string>
+    <string name="backup_restoring_title">Restored — rebooting</string>
+    <string name="backup_restoring_body">The archive is unpacked and the router is restarting with it. The connection has already dropped — that is expected. It usually takes a minute.</string>
+    <!-- %1$s: the restored LAN address; %2$s: the address the app used. -->
+    <string name="backup_restoring_lan">The restored config puts the LAN on %1$s. If that differs from %2$s, add the router again at the new address from the router list.</string>
+    <!-- %1$s: the snapshot's file name. -->
+    <string name="backup_restoring_snapshot">The config it replaced is on this phone as %1$s</string>
+    <string name="backup_pick_unreadable">couldn\'t read that file.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="backup_done_saved_copy">Saved a copy of %1$s</string>
+    <string name="backup_save_failed">couldn\'t write the copy.</string>
+    <!-- The share sheet's title. -->
+    <string name="backup_share_chooser">Save the router backup</string>
+
+    <!-- System › Firmware upgrade: the screen (#18). Design 40/40a/40b (five gates), 41 (the red
+         zone), 42 (the reboot watch). Commands, "owut", "sysupgrade", "/tmp" stay in code or as written. -->
+    <string name="firmware_no_router">Connect to a router to manage firmware.</string>
+    <!-- %1$d: MB. -->
+    <string name="firmware_pick_too_big">over %1$d MB — not a sysupgrade image.</string>
+    <string name="firmware_section_gates">FIVE GATES, ONE SCREEN</string>
+    <string name="firmware_gate1">Back up the configuration</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_gate1_saved">%1$s · saved to this phone</string>
+    <string name="firmware_gate1_skipped">skipped — nothing to restore from</string>
+    <string name="firmware_gate1_idle">pulled onto this phone, then removed from the router</string>
+    <string name="firmware_share_backup">Share the backup</string>
+    <string name="firmware_backup_after_all">Back up after all</string>
+    <!-- Between "Back up now" and "Skip". -->
+    <string name="firmware_or">or</string>
+    <string name="firmware_skip">Skip</string>
+    <string name="firmware_gate2">Ask the upgrade server</string>
+    <!-- %1$s: the board's name, as the router reports it. -->
+    <string name="firmware_gate2_asks">owut asks sysupgrade.openwrt.org what\'s available for %1$s</string>
+    <string name="firmware_gate2_asks_board">owut asks sysupgrade.openwrt.org what\'s available for this board</string>
+    <!-- %1$s: the router's upgrade tool, e.g. auc. -->
+    <string name="firmware_gate2_other_tool">%1$s — not driven by this app yet</string>
+    <string name="firmware_gate2_no_owut">no owut on this router; use a download URL below</string>
+    <!-- %1$s: the version, 24.10.2. -->
+    <string name="firmware_latest_installed">Latest release already installed. owut can rebuild %1$s with the newest packages.</string>
+    <string name="firmware_latest_installed_it">Latest release already installed. owut can rebuild it with the newest packages.</string>
+    <!-- %1$d: packages; %2$s: their names, comma-separated. -->
+    <plurals name="firmware_user_packages">
+        <item quantity="one">%1$d package you installed is not in the default image: %2$s. owut carries it into the build; reinstall after a plain flash.</item>
+        <item quantity="other">%1$d packages you installed are not in the default image: %2$s. owut carries them into the build; reinstall after a plain flash.</item>
+    </plurals>
+    <!-- Links beside the command: run it, or run it again. -->
+    <string name="firmware_run">run</string>
+    <string name="firmware_check_again_lower">check again</string>
+    <string name="firmware_gate3">Build and download</string>
+    <string name="firmware_gate3_manual">an image by URL + sha256, or a file on this phone</string>
+    <string name="firmware_gate3_idle">built by the server with your installed packages</string>
+    <!-- %1$s: free space in /tmp; %2$s: the image's size. -->
+    <string name="firmware_tmp_needs">/tmp free %1$s · image needs %2$s</string>
+    <string name="firmware_tmp_free">/tmp free %1$s · read now, checked against image size later</string>
+    <!-- Rebuilding the installed version with newer packages. %1$s: the version. -->
+    <string name="firmware_rebuild_offer">Rebuild %1$s with current packages · same version, newer</string>
+    <string name="firmware_rebuild_offer_this">Rebuild this version with current packages · same version, newer</string>
+    <!-- %1$s: the version; %2$d: packages out of date. -->
+    <plurals name="firmware_rebuild_offer_outdated">
+        <item quantity="one">Rebuild %1$s with current packages · same version, newer (%2$d out of date)</item>
+        <item quantity="other">Rebuild %1$s with current packages · same version, newer (%2$d out of date)</item>
+    </plurals>
+    <plurals name="firmware_rebuild_offer_this_outdated">
+        <item quantity="one">Rebuild this version with current packages · same version, newer (%1$d out of date)</item>
+        <item quantity="other">Rebuild this version with current packages · same version, newer (%1$d out of date)</item>
+    </plurals>
+    <string name="firmware_rebuild">Rebuild</string>
+    <string name="firmware_rebuilding">Rebuilding…</string>
+    <string name="firmware_building">Building…</string>
+    <string name="firmware_download_again">Download again</string>
+    <string name="firmware_url_use">Use a URL + sha256</string>
+    <string name="firmware_url_hide">Hide the URL field</string>
+    <string name="firmware_local_file">Flash a local file</string>
+    <string name="firmware_discard_image">Discard image</string>
+    <string name="firmware_gate4">Let sysupgrade check the image</string>
+    <string name="firmware_gate4_accepted">accepted for this device</string>
+    <string name="firmware_gate4_refused">refused — see below</string>
+    <string name="firmware_gate4_idle">reads the image\'s metadata and refuses one built for another board</string>
+    <!-- After the command, when there is no image yet. -->
+    <string name="firmware_gate4_if_rebuild">runs if you rebuild</string>
+    <string name="firmware_gate4_once_image">runs once an image is in /tmp</string>
+    <string name="firmware_check_image">Check the image</string>
+    <string name="firmware_check_again">Check again</string>
+    <!-- %1$s: the command the card reads, UBUS CALL SYSTEM BOARD. -->
+    <string name="firmware_running_now">RUNNING NOW — %1$s</string>
+    <!-- %1$s: a size. -->
+    <string name="firmware_free_in_tmp">%1$s free in /tmp</string>
+    <!-- What the upgrade server answered: field names, then the versions. -->
+    <string name="firmware_answer_server">server</string>
+    <string name="firmware_answer_target">target</string>
+    <string name="firmware_answer_version">version</string>
+    <!-- %1$s: the version. -->
+    <string name="firmware_answer_same">%1$s — same version, rebuilt</string>
+    <!-- Where a gate stands: tags in capitals. "OWUT" is the tool's name. -->
+    <string name="firmware_badge_done">DONE</string>
+    <string name="firmware_badge_running">RUNNING</string>
+    <string name="firmware_badge_start">START HERE</string>
+    <string name="firmware_badge_waiting">WAITING</string>
+    <string name="firmware_badge_optional">OPTIONAL</string>
+    <string name="firmware_badge_locked">LOCKED</string>
+    <string name="firmware_badge_blocked">BLOCKED</string>
+    <string name="firmware_badge_skipped">SKIPPED</string>
+    <string name="firmware_badge_no_owut">NO OWUT</string>
+    <string name="firmware_url_label">IMAGE URL</string>
+    <!-- "sha256sums" is the file's name on the download server. -->
+    <string name="firmware_sha_label">SHA256 (OPTIONAL, FROM THE sha256sums FILE)</string>
+    <string name="firmware_sha_hint">64 hex characters</string>
+    <string name="firmware_sha_missing">Without a hash, nothing checks that the download is the file you meant — only that sysupgrade will accept it.</string>
+    <string name="firmware_url_fetch">Download from this URL</string>
+    <string name="firmware_gate5">Flash</string>
+    <string name="firmware_gate5_locked">locked</string>
+    <string name="firmware_gate5_ready">ready — every gate above is green</string>
+    <string name="firmware_keep_settings">Keep settings</string>
+    <string name="firmware_keep_settings_off">Off = LAN resets to 192.168.1.1 (re-add the router there) and the SSH host key regenerates — expect a changed-key warning.</string>
+    <!-- After the flash command, while the button is not there yet. -->
+    <string name="firmware_gate5_after_rebuild">nothing to flash — appears only after a rebuild</string>
+    <string name="firmware_gate5_when_green">appears when gates 1–4 are green</string>
+    <string name="firmware_flash_this">Flash this image…</string>
+    <!-- %1$d: the gate's number. -->
+    <string name="firmware_gate_n">GATE %1$d</string>
+    <string name="firmware_no_return">POINT OF NO RETURN</string>
+    <!-- %1$s: the version; %2$s: the router's hostname. -->
+    <string name="firmware_confirm">Flash %1$s to %2$s?</string>
+    <string name="firmware_confirm_this_router">Flash %1$s to this router?</string>
+    <string name="firmware_confirm_this_image">Flash this image to %1$s?</string>
+    <string name="firmware_confirm_this_both">Flash this image to this router?</string>
+    <string name="firmware_hold_flash">Hold to flash firmware</string>
+    <string name="firmware_flashing_tag">FLASHING — DON\'T POWER OFF</string>
+    <!-- %1$s: the version being written. -->
+    <string name="firmware_writing">Writing %1$s…</string>
+    <string name="firmware_writing_image">Writing the image…</string>
+    <!-- %1$d: seconds between attempts; %2$s: the router's hostname. -->
+    <string name="firmware_flashing_body">The command is sent and the link is gone — that is expected. WrtPulse retries SSH every %1$d s until %2$s answers.</string>
+    <string name="firmware_flashing_body_router">The command is sent and the link is gone — that is expected. WrtPulse retries SSH every %1$d s until the router answers.</string>
+    <string name="firmware_watch_image">Image on the router</string>
+    <string name="firmware_watch_started">sysupgrade started · SSH session closed · that is normal</string>
+    <!-- %1$d: seconds. -->
+    <string name="firmware_watch_waiting">Waiting for the router — retrying every %1$d s</string>
+    <!-- %1$d: minutes. -->
+    <plurals name="firmware_watch_gave_up">
+        <item quantity="one">No answer after %1$d minute</item>
+        <item quantity="other">No answer after %1$d minutes</item>
+    </plurals>
+    <string name="firmware_watch_answered_step">The router answered</string>
+    <string name="firmware_watch_back">Back — re-read version:</string>
+    <!-- %1$s: the version before; %2$s: after. -->
+    <string name="firmware_watch_unchanged">%1$s → %2$s · UNCHANGED</string>
+    <!-- %1$d: packages. -->
+    <plurals name="firmware_reinstall_n">
+        <item quantity="one">Reinstall %1$d package</item>
+        <item quantity="other">Reinstall %1$d packages</item>
+    </plurals>
+    <string name="firmware_typical">Typical: 2–4 minutes · elapsed</string>
+    <!-- %1$s: the release that answered. -->
+    <string name="firmware_back_on">Back on %1$s.</string>
+    <string name="firmware_back_on_new">Back on the new image.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_back_backup">Your backup is on this phone as %1$s.</string>
+    <string name="firmware_reinstalling">Reinstalling…</string>
+    <string name="firmware_end_unchanged">The router answered with the same version it had before. The flash did not take — check the image and sysupgrade\'s output before trying again.</string>
+    <string name="firmware_end_new_key">The router is back with an SSH key this phone does not know. Reconnect from the router list; its fingerprint is shown for you to accept.</string>
+    <string name="firmware_end_new_key_wiped">The router is back with an SSH key this phone does not know — settings were wiped, so it is at 192.168.1.1. Reconnect from the router list; its fingerprint is shown for you to accept.</string>
+    <!-- %1$d: minutes. -->
+    <plurals name="firmware_end_gave_up">
+        <item quantity="one">No answer after %1$d minute. The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+        <item quantity="other">No answer after %1$d minutes. The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+    </plurals>
+    <plurals name="firmware_end_waiting">
+        <item quantity="one">No answer after %1$d minute? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+        <item quantity="other">No answer after %1$d minutes? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+    </plurals>
 </resources>

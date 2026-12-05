@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.BackupStore
-import com.vivekkaushik.wrtpulse.data.backupFailed
 import com.vivekkaushik.wrtpulse.data.JoinOutcome
 import com.vivekkaushik.wrtpulse.data.JoinStep
 import com.vivekkaushik.wrtpulse.data.MeshJoin
@@ -1223,7 +1222,7 @@ private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit
                     }
                     Column {
                         Text(s.label.resolve(), style = sans(12f, 600, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
-                        (s.detail?.resolve() ?: s.archiveDetail)?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        s.detail?.resolve()?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
@@ -1275,10 +1274,10 @@ fun LeaveMeshScreen(
     onLeft: (lanAddress: String?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    // The router's own restore, typed; the phone's backup path still speaks BackupStore's
-    // Strings (batch 9) and keeps them apart, with the app's one refusal of its own.
+    // The router's own restore, and the phone's backup path, kept apart, with the app's one
+    // refusal of its own.
     var result by remember { mutableStateOf<Outcome?>(null) }
-    var backupResult by remember { mutableStateOf<String?>(null) }
+    var backupResult by remember { mutableStateOf<Outcome?>(null) }
     var missing by remember { mutableStateOf<UiText?>(null) }
     var busy by remember { mutableStateOf(false) }
     var routerRestored by remember { mutableStateOf(false) }
@@ -1344,8 +1343,8 @@ fun LeaveMeshScreen(
                     candidate?.lanAddress?.let { ReviewLine(stringResource(R.string.mesh_leave_comes_back_at), it) }
                     candidate?.hostname?.let { ReviewLine(stringResource(R.string.mesh_review_hostname), it) }
                     missing?.let { NoteLine(it.resolve(), Wrt.Red) }
-                    backupResult?.let { NoteLine(it, if (backupFailed(it)) Wrt.Red else Wrt.TextDim) }
-                    backup?.progress?.let { NoteLine(it, Wrt.AccentInk) }
+                    backupResult?.let { NoteLine(it.text.resolve(), if (it.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.TextDim) }
+                    backup?.progress?.let { NoteLine(it.resolve(), Wrt.AccentInk) }
                     val ready = candidate != null && !busy && backup != null
                     HoldButtonRow(
                         stringResource(if (busy) R.string.mesh_restoring else R.string.mesh_restore_and_leave),
@@ -1355,11 +1354,11 @@ fun LeaveMeshScreen(
                             busy = true
                             val up = backup!!.upload()
                             backupResult = up
-                            if (!backupFailed(up)) backupResult = backup.restore()
+                            if (up.kind != Outcome.Kind.Failed) backupResult = backup.restore()
                             busy = false
                         }
                     }
-                    if (missing != null || backupResult?.let(::backupFailed) == true) {
+                    if (missing != null || backupResult?.kind == Outcome.Kind.Failed) {
                         HoldButtonRow(stringResource(R.string.mesh_forget_anyway), stringResource(R.string.mesh_hold_forget), danger = true) { onLeft(null) }
                     }
                 } else {
