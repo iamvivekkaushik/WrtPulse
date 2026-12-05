@@ -13,9 +13,9 @@ import org.junit.Test
  *  - its file says `i18n-keep-file` (icon path data), or
  *  - the file is in [ALLOWLIST] with exactly that many literals: a screen not converted yet.
  *
- * The allowlist only shrinks. Each batch of the sweep converts its files and deletes their
+ * The allowlist only shrinks. Each batch of the sweep converted its files and deleted their
  * lines; a count that changes either way fails, so an unconverted screen can't gain English
- * and a converted one can't keep a stale entry. When the sweep is done the file is empty.
+ * and a converted one can't keep a stale entry. The sweep is done (#18): the file is empty.
  * On failure the message prints the allowlist as it should read.
  */
 class HardcodedTextGuardTest {

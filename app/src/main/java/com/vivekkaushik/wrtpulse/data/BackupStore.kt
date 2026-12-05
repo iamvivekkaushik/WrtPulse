@@ -50,8 +50,8 @@ data class RestoreCandidate(
     val onRouter: Boolean = false,
     /** What the router's own tar found in the file; null before it looked. */
     val routerListing: List<String>? = null,
-    /** tar's complaint, when it could not read the file. */
-    val routerRefusal: String? = null,
+    /** tar's complaint as it printed it, or its exit code, when it could not read the file. */
+    val routerRefusal: UiText? = null,
 ) {
     val fileCount: Int get() = entries.count { !it.isDirectory }
 
@@ -339,8 +339,8 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
             progress = UiText.res(R.string.backup_progress_listing)
             val listed = session.exec(Commands.RESTORE_LIST, timeoutMs = 60_000)
             val listing = Parsers.tarListing(listed.stdout + "\n" + listed.stderr)
-            val refusal = listing.exceptionOrNull()?.message
-                ?: if (!listed.ok) "tar exited ${listed.exitCode}" else null
+            val refusal = listing.exceptionOrNull()?.message?.let(UiText::verbatim)
+                ?: if (!listed.ok) UiText.res(R.string.backup_tar_exited, listed.exitCode) else null
             candidate = c.copy(
                 onRouter = true,
                 routerListing = listing.getOrNull()?.takeIf { refusal == null },

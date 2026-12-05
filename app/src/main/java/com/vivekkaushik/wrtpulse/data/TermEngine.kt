@@ -9,6 +9,8 @@ import androidx.compose.ui.text.AnnotatedString
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
  * A small VT-style screen: a fixed grid the size of the pty, plus scrollback for rows that
@@ -57,7 +59,8 @@ class TermEngine(
         private set
     var connected by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    /** Why the shell ended or a write failed: the transport's failure, worded when shown (#18). */
+    var error by mutableStateOf<UiText?>(null)
         private set
 
     /** Told each command Enter sends from the shell's prompt — the session's recent list. */
@@ -127,7 +130,7 @@ class TermEngine(
             connected = true
             sh.output.collect { chunk -> feed(chunk) }
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         } finally {
             connected = false
             runCatching { shell?.close() }
@@ -177,7 +180,7 @@ class TermEngine(
         try {
             shell?.write(text)
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
             connected = false
         }
     }

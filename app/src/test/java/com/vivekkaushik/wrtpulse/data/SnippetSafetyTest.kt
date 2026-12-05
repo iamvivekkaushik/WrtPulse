@@ -21,7 +21,7 @@ class SnippetSafetyTest {
     /** The pack's two restarts ask; its three reads run on the hold, as before. */
     @Test
     fun `the pack's restarts ask and its reads run`() {
-        val asking = Demo.snippets.filterNot { SnippetSafety.readsOnly(it.command) }.map { it.title }
+        val asking = Demo.snippets.filterNot { SnippetSafety.readsOnly(it.command) }.map { it.title.en() }
         assertEquals(listOf("Restart Wi-Fi", "Restart dnsmasq"), asking)
     }
 

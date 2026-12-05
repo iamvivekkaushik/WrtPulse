@@ -207,7 +207,7 @@ internal class FakeKeyClient(private val router: FakeKeyRouter) : SshClient {
     override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
         router.logins += target to auth
         if (router.loginDelayMs > 0) delay(router.loginDelayMs)
-        if (router.loginsTimeOut) throw SshException.Timeout("connecting to ${target.label}")
+        if (router.loginsTimeOut) throw SshException.Timeout.connecting(target)
         if (!router.admits(auth)) throw SshException.AuthFailed(target)
         return FakeKeyConnection(router, target)
     }

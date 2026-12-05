@@ -242,8 +242,8 @@ class DdnsStore(
             val diff = JournalTitles.batch(shownOps())
             journal = session.journal?.let { j ->
                 j.begin(
-                    JournalArea.Network, j.text(UiText.res(R.string.ddns_journal_screen)),
-                    j.text(JournalTitles.of(UiText.res(R.string.ddns_title), diff)), diff,
+                    JournalArea.Network, UiText.res(R.string.ddns_journal_screen),
+                    JournalTitles.of(UiText.res(R.string.ddns_title), diff), diff,
                     Commands.ddnsApplyShown(ops, enable),
                     secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
                 )

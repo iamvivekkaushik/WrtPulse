@@ -21,6 +21,7 @@ import com.vivekkaushik.wrtpulse.ops.ClientSchedule
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -108,6 +109,8 @@ class FirewallStore(private val session: RouterSession) {
 
     /** Why the last read failed, without the words around it: what a schedule's Apply quotes. */
     private var readFailure: UiText? = null
+    /** [readFailure]'s exit code, when a command failed (the journal's, never read out of the words). */
+    private var readFailureCode: Int? = null
 
     /** The watcher fired on the last apply: the router put the old rules back. */
     var rolledBack by mutableStateOf(false); private set
@@ -201,6 +204,7 @@ class FirewallStore(private val session: RouterSession) {
             true
         } catch (e: SshException) {
             readFailure = e.uiText()
+            readFailureCode = e.exitCode()
             error = UiText.res(R.string.firewall_error_read, e.uiText())
             false
         } finally {
@@ -888,10 +892,10 @@ class FirewallStore(private val session: RouterSession) {
             val schedules = expected.isNotEmpty()
             j.begin(
                 area = if (schedules) JournalArea.Clients else JournalArea.Firewall,
-                screen = j.text(UiText.res(if (schedules) R.string.firewall_journal_screen_schedule else R.string.firewall_journal_screen)),
+                screen = UiText.res(if (schedules) R.string.firewall_journal_screen_schedule else R.string.firewall_journal_screen),
                 title = if (schedules) {
-                    j.text(UiText.res(R.string.firewall_journal_schedule, expected.keys.sorted().joinToString(", ") { clientName(it) ?: it }))
-                } else j.text(JournalTitles.of(UiText.res(R.string.firewall_journal_subject), diff)),
+                    UiText.res(R.string.firewall_journal_schedule, expected.keys.sorted().joinToString(", ") { clientName(it) ?: it })
+                } else JournalTitles.of(UiText.res(R.string.firewall_journal_subject), diff),
                 diff = diff,
                 commands = buildList {
                     if (schedules) add("${Commands.FW4_CHECK}   # dry run; nothing is committed if it fails")
@@ -918,8 +922,8 @@ class FirewallStore(private val session: RouterSession) {
         } catch (e: SshException) {
             error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.firewall_rollback_old_file, seconds))
-            else journal?.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message), rollback = UiText.res(R.string.common_rollback_armed, seconds))
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.firewall_rollback_old_file, seconds), e.exitCode())
+            else journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.common_rollback_armed, seconds))
             afterApply?.invoke(false)
             false
         } finally {
@@ -942,12 +946,12 @@ class FirewallStore(private val session: RouterSession) {
         // [oldBack]: the lines speak of the old firewall going back. The journal used to find that
         // in the English itself ("old firewall back", "has the old firewall"); each caller now
         // says it, true exactly where those words were among its lines.
-        fun failed(lines: List<UiText>, oldBack: Boolean, unsettled: Boolean = false): Boolean {
+        fun failed(lines: List<UiText>, oldBack: Boolean, unsettled: Boolean = false, exitCode: Int? = null): Boolean {
             error = lines.first()
             scheduleOutcome = ScheduleOutcome(false, lines, expected.keys, unsettled)
             val why = lines.reduce { a, b -> UiText.res(R.string.common_sentences_2, a, b) }
             if (rolledBack || oldBack) {
-                journal?.rolledBack(why, UiText.res(R.string.firewall_rollback_old_back, seconds))
+                journal?.rolledBack(why, UiText.res(R.string.firewall_rollback_old_back, seconds), exitCode)
             } else {
                 journal?.failed(
                     why, exitCode = null,
@@ -970,7 +974,8 @@ class FirewallStore(private val session: RouterSession) {
         // copy this batch over the file the watcher puts back. Then one read says which way it
         // went, from uci itself: `last` is read once, and another read may have taken it.
         // [leadBack]: [lead] already speaks of the old firewall going back (see failed()).
-        suspend fun settle(lead: List<UiText>, since: TimeMark, leadBack: Boolean = false): Boolean {
+        // [exitCode]: the failed command's, for a rolled-back entry (the old word test read it from [lead]).
+        suspend fun settle(lead: List<UiText>, since: TimeMark, leadBack: Boolean = false, exitCode: Int? = null): Boolean {
             val wait = (seconds + SETTLE_MARGIN_SECONDS).toDuration(DurationUnit.SECONDS) - since.elapsedNow()
             val waiting = UiText.res(R.string.firewall_sched_waiting, seconds)
             error = UiText.res(R.string.common_sentences_2, lead.first(), waiting)
@@ -997,14 +1002,14 @@ class FirewallStore(private val session: RouterSession) {
                     revert()
                     // Both say "nothing put the old firewall back", which the journal's old word
                     // test read as a rollback: kept as it was (see the batch 6 note in #18).
-                    failed(lead + unchecked, oldBack = true)
+                    failed(lead + unchecked, oldBack = true, exitCode = exitCode)
                 }
                 read && windowsHeld(expected, before, want = before) -> {
                     val back = UiText.res(if (rolledBack) R.string.firewall_sched_watcher_put_back else R.string.firewall_sched_has_old)
-                    failed(lead + back, oldBack = true)
+                    failed(lead + back, oldBack = true, exitCode = exitCode)
                 }
                 else -> {
-                    failed(lead + UiText.res(R.string.firewall_sched_unknown), oldBack = leadBack, unsettled = true)
+                    failed(lead + UiText.res(R.string.firewall_sched_unknown), oldBack = leadBack, unsettled = true, exitCode = exitCode)
                 }
             }
         }
@@ -1041,7 +1046,7 @@ class FirewallStore(private val session: RouterSession) {
             while (loading) delay(50)
             if (!load()) {
                 val why = readFailure ?: UiText.res(R.string.common_no_answer)
-                return settle(listOf(UiText.res(R.string.firewall_sched_unread, why)), sent)
+                return settle(listOf(UiText.res(R.string.firewall_sched_unread, why)), sent, exitCode = readFailureCode.takeIf { readFailure != null })
             }
             // The re-read is the verdict: uci as staged, and fw4 holding every rule of a window
             // that is on, with its hours and days. Anything else puts the old file back now.
@@ -1093,7 +1098,7 @@ class FirewallStore(private val session: RouterSession) {
         } catch (e: SshException) {
             // Whether the batch got there at all is unknown; the watcher decides if it did.
             val lost = UiText.res(if (problems.isEmpty()) R.string.firewall_sched_link_dropped else R.string.firewall_sched_link_dropped_undo, e.uiText())
-            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow(), leadBack = problems.isNotEmpty())
+            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow(), leadBack = problems.isNotEmpty(), exitCode = e.exitCode())
         } finally {
             applying = false
         }

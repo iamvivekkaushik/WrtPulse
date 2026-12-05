@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.net.SshException
 
 /**
  * Text the user reads, made where there is no Context (stores, ops, workers) and turned into a
@@ -39,11 +41,26 @@ sealed interface UiText {
 }
 
 /**
- * An exception's message, for a store to show. Today every message is the transport's English
- * ([com.vivekkaushik.wrtpulse.net.SshException]'s own words); the batch that moves those into
- * resources changes only this function, so stores call it rather than `verbatim(e.message)`.
+ * An exception's message, for a store to show. The transport's failures
+ * ([SshException]) are worded from resources, with the router's address, the command and its
+ * stderr as they are; anything else (a library's own exception) is shown as its message says.
  */
-fun Throwable.uiText(): UiText = UiText.verbatim(message)
+fun Throwable.uiText(): UiText = when (this) {
+    is SshException.Unreachable -> UiText.res(R.string.net_unreachable, target.label)
+    is SshException.AuthFailed -> UiText.res(R.string.net_auth_failed, target.label)
+    is SshException.UnknownHostKey -> UiText.res(R.string.net_unknown_host_key, target.label)
+    is SshException.HostKeyChanged -> UiText.res(R.string.net_host_key_changed, target.label)
+    is SshException.CommandFailed ->
+        if (stderr.isEmpty()) UiText.res(R.string.net_command_failed, command, exitCode)
+        else UiText.res(R.string.net_command_failed_said, command, exitCode, stderr)
+    is SshException.Disconnected -> UiText.res(R.string.net_disconnected)
+    is SshException.Timeout ->
+        connectingTo?.let { UiText.res(R.string.net_timeout_connecting, it.label) } ?: UiText.res(R.string.net_timeout, what)
+    else -> UiText.verbatim(message)
+}
+
+/** The router's exit code a failure carries, for the journal: only a command that ran and failed has one. */
+fun Throwable.exitCode(): Int? = (this as? SshException.CommandFailed)?.exitCode
 
 /** For code with a Context and no composition: notifications, the widget, workers. */
 fun UiText.resolve(context: Context): String = resolve(context.resources)

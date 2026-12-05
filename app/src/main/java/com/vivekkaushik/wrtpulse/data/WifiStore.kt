@@ -18,6 +18,7 @@ import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ops.WifiShare
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
@@ -823,14 +824,13 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
         val journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.Wireless, j.text(UiText.res(R.string.wifi_journal_screen)),
-                j.text(JournalTitles.of(UiText.res(R.string.wifi_journal_subject), diff)), diff,
+                JournalArea.Wireless, UiText.res(R.string.wifi_journal_screen),
+                JournalTitles.of(UiText.res(R.string.wifi_journal_subject), diff), diff,
                 listOf(commitLine().removePrefix("$ ")),
                 secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
                     drafts.map { it.key },
             )
         }
-        val noRollback = session.journal?.text?.invoke(UiText.res(R.string.wifi_journal_no_rollback))
         return try {
             beforeApply?.invoke()
             val netOps = networkOps()
@@ -847,7 +847,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             true
         } catch (e: SshException) {
             error = e.uiText()
-            journal?.failed(e.message, rollback = noRollback)
+            journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.wifi_journal_no_rollback))
             afterApply?.invoke(false)
             false
         } finally {

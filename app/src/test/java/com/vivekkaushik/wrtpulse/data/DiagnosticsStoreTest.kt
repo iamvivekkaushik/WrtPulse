@@ -109,7 +109,7 @@ class DiagnosticsStoreTest {
             override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection {
                 if (unreachable) {
                     delay(connectTimeoutMs)
-                    throw SshException.Timeout("connecting to ${target.label}")
+                    throw SshException.Timeout.connecting(target)
                 }
                 return answering
             }

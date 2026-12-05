@@ -230,10 +230,10 @@ fun RouterListScreen(
         ?.filter { routerMatches(it, query) }
         ?.filter { selectedGroup == null || effectiveGroup(it, saved) == selectedGroup }
     val shownDemo = when (filter) {
-        1 -> Demo.routers.filter { it.tag == "HOME" } // i18n-keep: the demo data's tag
-        2 -> Demo.routers.filter { it.tag == "OFFICE" } // i18n-keep: the demo data's tag
-        3 -> Demo.routers.filter { it.tag == "PARENTS" } // i18n-keep: the demo data's tag
-        else -> Demo.routers
+        1 -> Demo.routers(resources).filter { it.tag == "HOME" } // i18n-keep: the demo data's tag
+        2 -> Demo.routers(resources).filter { it.tag == "OFFICE" } // i18n-keep: the demo data's tag
+        3 -> Demo.routers(resources).filter { it.tag == "PARENTS" } // i18n-keep: the demo data's tag
+        else -> Demo.routers(resources)
     }.filter { demoRouterMatches(it, query) }
     val count = shownSaved?.size ?: shownDemo.size
     // Back closes the search before it does anything else on this screen.

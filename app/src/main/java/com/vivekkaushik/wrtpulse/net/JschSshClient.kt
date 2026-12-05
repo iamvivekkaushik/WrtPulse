@@ -171,7 +171,7 @@ private fun JSchException.toSshException(target: SshTarget): SshException {
         cause is UnknownHostException || cause is NoRouteToHostException ->
             SshException.Unreachable(target, this)
         cause is SocketTimeoutException || text.contains("timeout", true) ->
-            SshException.Timeout("connecting to ${target.label}")
+            SshException.Timeout.connecting(target)
         text.contains("Auth fail", true) || text.contains("Auth cancel", true) ||
             text.contains("USERAUTH", true) -> SshException.AuthFailed(target, this)
         text.contains("connection is closed", true) -> SshException.Disconnected(this)

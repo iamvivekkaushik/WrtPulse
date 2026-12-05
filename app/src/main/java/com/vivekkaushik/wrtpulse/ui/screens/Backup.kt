@@ -544,7 +544,7 @@ private fun RestoreCard(store: BackupStore, message: Outcome?, onPick: () -> Uni
                 done = candidate.routerListing != null,
                 failed = candidate.routerRefusal != null,
                 text = when {
-                    candidate.routerRefusal != null -> stringResource(R.string.backup_gate_tar_refused, candidate.routerRefusal)
+                    candidate.routerRefusal != null -> stringResource(R.string.backup_gate_tar_refused, candidate.routerRefusal.resolve())
                     candidate.routerListing != null -> pluralStringResource(
                         R.plurals.backup_gate_listed, candidate.routerListing.size,
                         "${candidate.routerListing.firstOrNull() ?: ""}…", candidate.routerListing.size,
@@ -586,7 +586,7 @@ private fun RestoreCard(store: BackupStore, message: Outcome?, onPick: () -> Uni
                 }
                 candidate.routerRefusal?.let {
                     Spacer(Modifier.height(8.dp))
-                    OutputBox(it, problem = true)
+                    OutputBox(it.resolve(), problem = true)
                 }
             }
 

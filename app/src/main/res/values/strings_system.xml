@@ -510,6 +510,8 @@
     <!-- %1$s: the start and end of the sha256, "3f0a…9c1e". -->
     <string name="backup_gate_received">Router received it · sha256 %1$s matches</string>
     <string name="backup_gate_not_sent">Router received it · not yet sent</string>
+    <!-- The router's tar failed without a complaint of its own. %1$d: its exit code, not a count. -->
+    <string name="backup_tar_exited">tar exited %1$d</string>
     <!-- %1$s: what tar said. -->
     <string name="backup_gate_tar_refused">Router listed it · tar refused: %1$s</string>
     <!-- "tar -tzf" is the command. %1$s: the first path it listed; %2$d: how many. -->
@@ -2196,7 +2198,6 @@
     <string name="journal_rollback_put_back">put back</string>
     <!-- Why an entry failed when the screen was left before the router replied. -->
     <string name="journal_left_early">Left before the router answered; the change may still have landed.</string>
-    <string name="journal_not_taken">The router didn\'t take it.</string>
     <!-- The title of an entry the app could not mask. %1$s: its area (journal_area_*). -->
     <string name="journal_title_area_change">%1$s change</string>
     <!-- Stored in place of the commands of an entry the app could not mask. -->
@@ -2250,4 +2251,138 @@
     <string name="about_lib_zxing">Draws the QR code that shares a Wi-Fi network</string>
     <string name="about_lib_work">The 15-minute background check behind alerts and the widget</string>
     <string name="about_lib_glance">Draws the home-screen widget</string>
+
+    <!-- System › Alerts (#17): what the background check watches on one router. -->
+    <string name="alerts_title">Alerts</string>
+    <!-- %1$d: minutes between checks (15); %2$s: the router's name. -->
+    <plurals name="alerts_cost">
+        <item quantity="one">Every %1$d minute the phone opens a short SSH session to %2$s and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads. Turn every alert off, with no home-screen widget placed, and nothing runs in the background.</item>
+        <item quantity="other">Every %1$d minutes the phone opens a short SSH session to %2$s and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads. Turn every alert off, with no home-screen widget placed, and nothing runs in the background.</item>
+    </plurals>
+    <!-- Section label, upper case. %1$s: the router's name, upper case. -->
+    <string name="alerts_section_router">ALERT ME ABOUT %1$s</string>
+    <string name="alerts_offline_title">Router not answering</string>
+    <string name="alerts_offline_sub">No SSH answer, a changed host key, or the sign-in refused</string>
+    <string name="alerts_new_device_title">New device joins</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_new_device_sub">A MAC address %1$s has not shown this phone before</string>
+    <string name="alerts_flash_title">Flash nearly full</string>
+    <!-- "the %" is the percentage shown at the row's end, which cycles 80/85/90/95 when tapped. -->
+    <string name="alerts_flash_sub" formatted="false">Overlay use, from df /overlay · tap the % to change it</string>
+    <!-- The flash threshold. %1$d: percent. -->
+    <string name="alerts_flash_pct">%1$d%%</string>
+    <string name="alerts_firmware_title">Firmware update available</string>
+    <string name="alerts_firmware_sub">Asks owut on the router, once a day</string>
+    <!-- %1$s: the router's name. owut is OpenWrt's upgrade tool. -->
+    <string name="alerts_owut_checking">Checking whether %1$s has owut, for the firmware alert…</string>
+    <string name="alerts_owut_none">No firmware alert: %1$s has no owut to ask the upgrade server.</string>
+    <string name="alerts_section_home">CHECK ONLY FROM HOME</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_title">%1$s\'s own network</string>
+    <!-- %1$s: the router's address. -->
+    <string name="alerts_home_demo">Connected now · gateway %1$s</string>
+    <string name="alerts_home_off_wifi">Not on Wi-Fi now · checks wait for it</string>
+    <string name="alerts_home_here">Connected now · this Wi-Fi\'s gateway is %1$s</string>
+    <string name="alerts_home_elsewhere">This Wi-Fi\'s gateway isn\'t %1$s · home only if it answers with its key</string>
+    <string name="alerts_any_title">Any network</string>
+    <string name="alerts_any_sub">Only for a router you reach over a VPN: away from home it reports \"not answering\"</string>
+    <!-- %1$s: the router's address, twice. -->
+    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home when it is on Wi-Fi whose gateway is %1$s, or when %1$s answers with the host key pinned for it. Anywhere else the check is skipped and says nothing.</string>
+    <string name="alerts_last_title">Last check</string>
+    <!-- The demo's last check. %1$s: the demo router's name. -->
+    <string name="alerts_last_demo">%1$s answered · 3.1 kB · next about 21:45</string>
+    <!-- %1$d: minutes (15). -->
+    <plurals name="alerts_last_none_yet">
+        <item quantity="one">None yet · the first runs within %1$d minute</item>
+        <item quantity="other">None yet · the first runs within %1$d minutes</item>
+    </plurals>
+    <string name="alerts_last_none">None · switch an alert on to start</string>
+    <!-- %1$s: a clock time, 21:45. -->
+    <string name="alerts_last_next">next about %1$s</string>
+    <string name="alerts_last_tap">tap to check now</string>
+    <string name="alerts_notifications_title">Android notifications</string>
+    <string name="alerts_notifications_sub">Permission for WrtPulse</string>
+    <string name="alerts_allowed">allowed</string>
+    <string name="alerts_not_allowed">not allowed</string>
+    <string name="alerts_command_title">What the check runs</string>
+    <string name="alerts_command_sub">Read-only · not in the change journal, which lists changes</string>
+    <string name="alerts_command_daily">Once a day, with the firmware alert on:</string>
+    <!-- System › Alerts: the last check, one line. %1$s: the router's name; %2$s: what it read, "3.1 kB". -->
+    <string name="alerts_line_answered">%1$s answered · %2$s</string>
+    <string name="alerts_line_key_changed">%1$s presented a different host key · not signed in</string>
+    <string name="alerts_line_not_pinned">%1$s offered a key type with no pin · open the app to confirm it</string>
+    <string name="alerts_line_no_credential">no saved sign-in for %1$s</string>
+    <string name="alerts_line_refused">%1$s refused the saved sign-in</string>
+    <string name="alerts_line_silent">%1$s did not answer</string>
+    <string name="alerts_line_away">away from home · %1$s not on this network</string>
+    <string name="alerts_line_skipped">skipped · not on Wi-Fi</string>
+
+    <!-- Alert notifications (#17). The channel, as Android's notification settings list it. -->
+    <string name="alerts_channel_name">Router alerts</string>
+    <string name="alerts_channel_description">A router not answering, a new device, flash nearly full, a firmware update</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_notify_down_title">%1$s is not answering</string>
+    <!-- %1$s: the clock time of the last answer, 21:30. -->
+    <string name="alerts_notify_down_since">No SSH answer since %1$s</string>
+    <string name="alerts_notify_down">No SSH answer</string>
+    <string name="alerts_notify_refused_title">%1$s refused the saved sign-in</string>
+    <string name="alerts_notify_refused">Open WrtPulse to sign in again</string>
+    <string name="alerts_notify_key_title">%1$s presented a different host key</string>
+    <string name="alerts_notify_key">WrtPulse did not sign in. Open it to compare the keys.</string>
+    <!-- %1$s: the presented key's fingerprint, SHA256:…. -->
+    <string name="alerts_notify_key_long">WrtPulse did not sign in. It offered %1$s. Open the app to compare it with the pinned key. On another network that uses the same address? Then this is not your router.</string>
+    <string name="alerts_notify_device_title">New device on %1$s</string>
+    <!-- A new device's network when it holds a lease but is not online now. -->
+    <string name="alerts_notify_device_offline">offline</string>
+    <!-- %1$d: new devices (more than one); %2$s: the router's name. -->
+    <plurals name="alerts_notify_devices_title">
+        <item quantity="one">%1$d new device on %2$s</item>
+        <item quantity="other">%1$d new devices on %2$s</item>
+    </plurals>
+    <!-- Below the named devices. %1$d: how many more. -->
+    <plurals name="alerts_notify_devices_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="alerts_notify_open_clients">Open clients</string>
+    <string name="alerts_notify_block">Block</string>
+    <!-- %1$d: percent used; %2$s: the router's name. -->
+    <string name="alerts_notify_flash_title">Flash %1$d%% full on %2$s</string>
+    <!-- %1$s: free space, "2.1 MB". -->
+    <string name="alerts_notify_flash_left">%1$s left on /overlay</string>
+    <string name="alerts_notify_flash">/overlay is nearly full</string>
+    <!-- %1$s: the new release, 26.03.1; %2$s: the router's name. -->
+    <string name="alerts_notify_firmware_title">Firmware %1$s available for %2$s</string>
+    <!-- %1$s: the release the router runs now. -->
+    <string name="alerts_notify_firmware_running">Running %1$s</string>
+    <string name="alerts_notify_firmware_safe">owut calls it safe to proceed</string>
+    <string name="alerts_notify_firmware_unsafe">owut has reservations; open Firmware</string>
+
+    <!-- System › Change journal in demo mode: the design's sample entries, worded like real ones. -->
+    <!-- %1$s: a device; %2$s: a firewall zone (wan). -->
+    <string name="journal_demo_title_block">Block %1$s from %2$s</string>
+    <!-- %1$s: a firewall zone (lan); %2$s and %3$s: the input policy before and after (ACCEPT, REJECT), as uci writes them. -->
+    <string name="journal_demo_title_zone">Zone %1$s input %2$s → %3$s</string>
+    <string name="journal_demo_title_guest_key">Guest Wi-Fi password changed</string>
+    <!-- %1$s: a package. -->
+    <string name="journal_demo_title_install">Install %1$s</string>
+    <string name="journal_demo_screen_rules">Network › Firewall &amp; security › Rules</string>
+    <string name="journal_demo_screen_zones">Network › Firewall &amp; security › Zones</string>
+    <!-- %1$s: the rule's target as uci writes it (REJECT). -->
+    <string name="journal_demo_rule_present">rule present · %1$s</string>
+    <string name="journal_demo_unconfirmed">the app could not reach the router to confirm</string>
+    <string name="journal_demo_why_no_reply">no reply in 15 s · put back</string>
+    <!-- %1$d: the download's exit code, not a count. -->
+    <string name="journal_demo_why_download">download failed (exit %1$d)</string>
+
+    <!-- A stored command too long to keep whole. %1$s: its head, as the app ran it; %2$d: the characters left out. -->
+    <plurals name="journal_cut_chars">
+        <item quantity="one">%1$s … (%2$d more character)</item>
+        <item quantity="other">%1$s … (%2$d more characters)</item>
+    </plurals>
+    <!-- After the stored lines of a long script. %1$d: the lines left out. -->
+    <plurals name="journal_cut_lines">
+        <item quantity="one">… %1$d more line</item>
+        <item quantity="other">… %1$d more lines</item>
+    </plurals>
 </resources>

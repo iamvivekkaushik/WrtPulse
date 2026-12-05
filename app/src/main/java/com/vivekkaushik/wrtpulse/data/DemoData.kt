@@ -1,6 +1,9 @@
 package com.vivekkaushik.wrtpulse.data
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ops.ScheduleState
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 
@@ -68,7 +71,8 @@ data class Ssid(
     val enabled: Boolean,
 )
 
-data class Snippet(val title: String, val command: String, val highlighted: Boolean = false)
+/** One of the built-in snippets the Terminal offers; [title] is ours to translate, [command] is not. */
+data class Snippet(@param:StringRes val title: Int, val command: String, val highlighted: Boolean = false)
 
 data class LogTemplate(val tone: LogTone, val src: String, val msg: String, val tok: String)
 
@@ -102,12 +106,21 @@ data class LogLine(val time: String, val tone: LogTone, val src: String, val msg
 }
 
 object Demo {
-    val routers = listOf(
-        Router("home.gw", "GL.iNet GL-MT6000", "HOME", RouterStatus.Online, "82.44.19.7", "23 clients", "GL-MT6000 · 23 clients", null),
-        Router("office.gw", "Linksys WRT3200ACM", "OFFICE", RouterStatus.Online, "195.13.88.2", "41 clients", "WRT3200ACM · 41 clients", 18),
-        Router("bpi-r3-lab", "Banana Pi BPI-R3", "LAB", RouterStatus.Reconnecting, "10.0.30.1", "snapshot r26550", "BPI-R3 · reconnecting…", null),
-        Router("parents-ap", "TP-Link Archer C7 v2", "PARENTS", RouterStatus.Offline, null, "last seen 2 d ago", "Archer C7 · last seen 2 d", null),
-    )
+    /** The demo's saved routers. Names, models, tags and addresses are router data; the status words are [resources]'. */
+    fun routers(resources: Resources): List<Router> {
+        fun clients(n: Int) = resources.getQuantityString(R.plurals.routers_demo_clients, n, n)
+        fun dot(a: String, b: String) = resources.getString(R.string.common_list_dot, a, b)
+        val snapshot = resources.getString(R.string.routers_demo_snapshot, "r26550")
+        val seen = resources.getQuantityString(R.plurals.routers_demo_last_seen_days, 2, 2)
+        val seenShort = resources.getQuantityString(R.plurals.routers_demo_last_seen_days_short, 2, 2)
+        val reconnecting = resources.getString(R.string.routers_demo_reconnecting)
+        return listOf(
+            Router("home.gw", "GL.iNet GL-MT6000", "HOME", RouterStatus.Online, "82.44.19.7", clients(23), dot("GL-MT6000", clients(23)), null),
+            Router("office.gw", "Linksys WRT3200ACM", "OFFICE", RouterStatus.Online, "195.13.88.2", clients(41), dot("WRT3200ACM", clients(41)), 18),
+            Router("bpi-r3-lab", "Banana Pi BPI-R3", "LAB", RouterStatus.Reconnecting, "10.0.30.1", snapshot, dot("BPI-R3", reconnecting), null),
+            Router("parents-ap", "TP-Link Archer C7 v2", "PARENTS", RouterStatus.Offline, null, seen, dot("Archer C7", seenShort), null),
+        )
+    }
 
     val clients = listOf(
         Client("pixel-8", "192.168.1.34", "aa:5c:1e:88:04:2b", "Casa · 5G", 4, editable = true),
@@ -125,11 +138,11 @@ object Demo {
     )
 
     val snippets = listOf(
-        Snippet("Restart Wi-Fi", "wifi reload", highlighted = true),
-        Snippet("Show DHCP leases", "cat /tmp/dhcp.leases"),
-        Snippet("Live conntrack", "watch -n1 'wc -l /proc/net/nf_conntrack'"),
-        Snippet("Restart dnsmasq", "/etc/init.d/dnsmasq restart"),
-        Snippet("Free space", "df -h /overlay"),
+        Snippet(R.string.snippets_pack_restart_wifi, "wifi reload", highlighted = true),
+        Snippet(R.string.snippets_pack_dhcp_leases, "cat /tmp/dhcp.leases"),
+        Snippet(R.string.snippets_pack_conntrack, "watch -n1 'wc -l /proc/net/nf_conntrack'"),
+        Snippet(R.string.snippets_pack_restart_dnsmasq, "/etc/init.d/dnsmasq restart"),
+        Snippet(R.string.snippets_pack_free_space, "df -h /overlay"),
     )
 
     val logPool = listOf(
@@ -493,20 +506,24 @@ object Demo {
 
     /**
      * System › Change journal (#25) in demo mode: the design's entries, timed back from [nowMs].
-     * Masked, as stored entries are.
+     * Masked, as stored entries are; worded by [text] in the language on screen, as real entries are.
      */
-    fun journal(nowMs: Long): List<JournalEntry> {
+    fun journal(nowMs: Long, text: (com.vivekkaushik.wrtpulse.text.UiText) -> String): List<JournalEntry> {
         fun ago(minutes: Long): Long = nowMs - minutes * 60_000L
+        fun t(@StringRes id: Int, vararg args: Any): String = text(com.vivekkaushik.wrtpulse.text.UiText.res(id, *args))
         val r = "demo"
+        val noneArmed = t(R.string.common_rollback_none)
         return listOf(
             JournalEntry(
-                1, r, ago(12), JournalArea.Clients, "Pause kids-tablet until 21:40", "Clients",
-                JournalResult.Kept, exitCode = 0, readBack = "Paused — the live rule ends 21:40", rollback = "none armed",
+                1, r, ago(12), JournalArea.Clients, t(R.string.clients_journal_pause, "kids-tablet", "21:40"), t(R.string.tab_clients),
+                JournalResult.Kept, exitCode = 0, readBack = t(R.string.clients_paused_live, "21:40"), rollback = noneArmed,
                 commands = listOf("nft add rule inet fw4 wrtpulse_pause ether saddr 3a:91:c4:0e:22:71 drop comment \"until 21:40\""),
             ),
             JournalEntry(
-                2, r, ago(40), JournalArea.Firewall, "Block hp-envy-printer from wan", "Network › Firewall & security › Rules",
-                JournalResult.Kept, exitCode = 0, readBack = "rule present · REJECT", rollback = "armed 15 s · disarmed",
+                2, r, ago(40), JournalArea.Firewall, t(R.string.journal_demo_title_block, "hp-envy-printer", "wan"),
+                t(R.string.journal_demo_screen_rules),
+                JournalResult.Kept, exitCode = 0, readBack = t(R.string.journal_demo_rule_present, "REJECT"),
+                rollback = t(R.string.common_rollback_disarmed, 15),
                 diff = listOf(
                     "+ firewall.@rule[12]=rule",
                     "+ firewall.@rule[12].name='block-printer-wan'",
@@ -518,32 +535,33 @@ object Demo {
                 commands = listOf("uci commit firewall && /etc/init.d/firewall reload"),
             ),
             JournalEntry(
-                3, r, ago(54), JournalArea.Firewall, "Zone lan input ACCEPT → REJECT", "Network › Firewall & security › Zones",
-                JournalResult.RolledBack, why = "no reply in 15 s · put back", exitCode = null,
-                readBack = "the app could not reach the router to confirm", rollback = "armed 15 s · the router put the old file back",
+                3, r, ago(54), JournalArea.Firewall, t(R.string.journal_demo_title_zone, "lan", "ACCEPT", "REJECT"),
+                t(R.string.journal_demo_screen_zones),
+                JournalResult.RolledBack, why = t(R.string.journal_demo_why_no_reply), exitCode = null,
+                readBack = t(R.string.journal_demo_unconfirmed), rollback = t(R.string.common_rollback_put_back, 15),
                 diff = listOf("- firewall.@zone[0].input='ACCEPT'", "+ firewall.@zone[0].input='REJECT'"),
                 commands = listOf("uci commit firewall && /etc/init.d/firewall reload"),
             ),
             JournalEntry(
-                4, r, ago(81), JournalArea.Wireless, "radio0.channel 6 → 11", "Network › Wireless",
-                JournalResult.Kept, exitCode = 0, readBack = "wireless re-read after wifi reload", rollback = "none: a wireless apply arms no rollback",
+                4, r, ago(81), JournalArea.Wireless, t(R.string.journal_title_from_to, "radio0.channel", "6", "11"), t(R.string.wifi_journal_screen),
+                JournalResult.Kept, exitCode = 0, readBack = t(R.string.wifi_journal_reread), rollback = t(R.string.wifi_journal_no_rollback),
                 diff = listOf("- radio0.channel='6'", "+ radio0.channel='11'"),
                 commands = listOf("uci commit wireless && wifi reload"),
             ),
             JournalEntry(
-                5, r, ago(1_355), JournalArea.Wireless, "Guest Wi-Fi password changed", "Network › Wireless › Guest Wi-Fi",
-                JournalResult.Kept, exitCode = 0, readBack = "Guest Wi-Fi switched on.", rollback = "none armed",
+                5, r, ago(1_355), JournalArea.Wireless, t(R.string.journal_demo_title_guest_key), t(R.string.guest_journal_screen),
+                JournalResult.Kept, exitCode = 0, readBack = t(R.string.guest_done_on), rollback = noneArmed,
                 diff = listOf("- wrtpulse_guest_ap0.key='${JournalMask.MASK}'", "+ wrtpulse_guest_ap0.key='${JournalMask.MASK}'"),
                 commands = listOf("uci commit wireless && wifi reload"),
             ),
             JournalEntry(
-                6, r, ago(1_390), JournalArea.System, "Install sqm-scripts", "Network › Smart queue (SQM)",
-                JournalResult.Failed, why = "Failed: download failed (exit 255)", exitCode = 255,
+                6, r, ago(1_390), JournalArea.System, t(R.string.journal_demo_title_install, "sqm-scripts"), t(R.string.sqm_journal_screen),
+                JournalResult.Failed, why = t(R.string.common_failed, t(R.string.journal_demo_why_download, 255)), exitCode = 255,
                 commands = listOf("opkg update && opkg install sqm-scripts"),
             ),
             JournalEntry(
-                7, r, ago(1_418), JournalArea.System, "Hostname OpenWrt → home-gw", "System",
-                JournalResult.Kept, exitCode = 0, readBack = "the router took it", rollback = "none armed",
+                7, r, ago(1_418), JournalArea.System, t(R.string.system_hostname_journal_title, "OpenWrt", "home-gw"), t(R.string.tab_system),
+                JournalResult.Kept, exitCode = 0, readBack = t(R.string.system_hostname_journal_took), rollback = noneArmed,
                 commands = listOf("uci set system.@system[0].hostname='home-gw' && uci commit system && /etc/init.d/system reload"),
             ),
         )

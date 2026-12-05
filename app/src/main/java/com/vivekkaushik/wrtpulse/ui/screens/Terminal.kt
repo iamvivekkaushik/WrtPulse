@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -534,7 +535,7 @@ fun TerminalScreen(
                     }
                     if (engine.error != null) {
                         Text(
-                            engine.error!!,
+                            engine.error!!.resolve(),
                             style = mono(10.5f, 500, Term.Red, lineHeight = 17.sp),
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -683,7 +684,9 @@ private fun SnippetsDrawer(
     }
     val shownYours = yours.filter { SnippetSearch.matches(query, it.title, it.command) }
     val shownRecents = RecentCommands.offered(recents, yours, query)
-    val shownPack = Demo.snippets.filter { SnippetSearch.matches(query, it.title, it.command) }
+    val resources = LocalResources.current
+    val shownPack = Demo.snippets.map { resources.getString(it.title) to it }
+        .filter { (title, s) -> SnippetSearch.matches(query, title, s.command) }
     Column(
         Modifier
             .width(272.dp)
@@ -742,10 +745,10 @@ private fun SnippetsDrawer(
         }
         if (shownPack.isNotEmpty()) {
             SectionLabel(stringResource(R.string.snippets_section_pack), size = 9.5f, modifier = Modifier.padding(top = 4.dp))
-            shownPack.forEach { s ->
+            shownPack.forEach { (title, s) ->
                 key(s.title) {
                     SnippetCard(
-                        title = s.title,
+                        title = title,
                         command = s.command,
                         highlighted = s.highlighted,
                         onInsert = { onInsert(s.command) },

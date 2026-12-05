@@ -138,7 +138,7 @@ fun SwitcherSheetContent(
             val resources = LocalResources.current
             val entries: List<Pair<Router, com.vivekkaushik.wrtpulse.db.RouterEntity?>> =
                 saved?.map { e -> e.asRouter(connectedIdentity, null, resources) to e }
-                    ?: Demo.routers.map { it to null }
+                    ?: Demo.routers(resources).map { it to null }
             entries.forEach { (r, entity) ->
                 val selected = if (saved != null) r.status == RouterStatus.Online else r.name == currentRouter
                 val offline = r.status == RouterStatus.Offline

@@ -33,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.AlertNotifier
 import com.vivekkaushik.wrtpulse.ops.AlertKind
 import com.vivekkaushik.wrtpulse.ops.AlertSettings
@@ -49,6 +52,7 @@ import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import java.time.Instant
 import java.time.ZoneId
@@ -96,9 +100,9 @@ fun AlertsScreen(
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Alerts", onBack) {
+        FormTopBar(stringResource(R.string.alerts_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -119,28 +123,26 @@ fun AlertsScreen(
             ) {
                 Icon(WrtIcons.Info, null, Modifier.padding(top = 2.dp).size(16.dp), tint = Wrt.Amber)
                 Text(
-                    "Every ${Alerts.PERIOD_MIN} minutes the phone opens a short SSH session to $routerName and reads about 20 kB, " +
-                        "signing in with the saved credentials without the screen-lock prompt. It only reads. " +
-                        "Turn every alert off, with no home-screen widget placed, and nothing runs in the background.",
+                    pluralStringResource(R.plurals.alerts_cost, Alerts.PERIOD_MIN.toInt(), Alerts.PERIOD_MIN.toInt(), routerName),
                     style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            SectionLabel("ALERT ME ABOUT ${routerName.uppercase()}", tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
+            SectionLabel(stringResource(R.string.alerts_section_router, routerName.uppercase()), tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
                 ToggleRow(
-                    "Router not answering", "No SSH answer, a changed host key, or the sign-in refused",
+                    stringResource(R.string.alerts_offline_title), stringResource(R.string.alerts_offline_sub),
                     AlertKind.Offline in settings.enabled,
                 ) { change(settings.with(AlertKind.Offline, it)) }
                 ToggleRow(
-                    "New device joins", "A MAC address $routerName has not shown this phone before",
+                    stringResource(R.string.alerts_new_device_title), stringResource(R.string.alerts_new_device_sub, routerName),
                     AlertKind.NewDevice in settings.enabled,
                 ) { change(settings.with(AlertKind.NewDevice, it)) }
                 ToggleRow(
-                    "Flash nearly full", "Overlay use, from df /overlay · tap the % to change it",
+                    stringResource(R.string.alerts_flash_title), stringResource(R.string.alerts_flash_sub),
                     AlertKind.Flash in settings.enabled,
-                    value = "${settings.flashPct}%",
+                    value = stringResource(R.string.alerts_flash_pct, settings.flashPct),
                     onValue = {
                         val steps = AlertSettings.FLASH_STEPS
                         val next = steps.getOrNull(steps.indexOf(settings.flashPct) + 1) ?: steps.first()
@@ -151,25 +153,25 @@ fun AlertsScreen(
                 // Hidden where owut is not installed: there is nothing on the router to ask.
                 if (owut == true) {
                     ToggleRow(
-                        "Firmware update available", "Asks owut on the router, once a day",
+                        stringResource(R.string.alerts_firmware_title), stringResource(R.string.alerts_firmware_sub),
                         AlertKind.Firmware in settings.enabled,
                         last = true,
                     ) { change(settings.with(AlertKind.Firmware, it)) }
                 }
             }
             when (owut) {
-                null -> Note("Checking whether $routerName has owut, for the firmware alert…")
-                false -> Note("No firmware alert: $routerName has no owut to ask the upgrade server.")
+                null -> Note(stringResource(R.string.alerts_owut_checking, routerName))
+                false -> Note(stringResource(R.string.alerts_owut_none, routerName))
                 true -> {}
             }
 
-            SectionLabel("CHECK ONLY FROM HOME", tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
+            SectionLabel(stringResource(R.string.alerts_section_home), tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
                 val (homeSub, home) = when {
-                    net == null -> "Connected now · gateway $routerHost" to true
-                    !net.onLocalNetwork -> "Not on Wi-Fi now · checks wait for it" to false
-                    net.gatewayIsRouter -> "Connected now · this Wi-Fi's gateway is $routerHost" to true
-                    else -> "This Wi-Fi's gateway isn't $routerHost · home only if it answers with its key" to false
+                    net == null -> stringResource(R.string.alerts_home_demo, routerHost) to true
+                    !net.onLocalNetwork -> stringResource(R.string.alerts_home_off_wifi) to false
+                    net.gatewayIsRouter -> stringResource(R.string.alerts_home_here, routerHost) to true
+                    else -> stringResource(R.string.alerts_home_elsewhere, routerHost) to false
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -178,43 +180,43 @@ fun AlertsScreen(
                 ) {
                     Icon(WrtIcons.Wifi, null, Modifier.size(18.dp), tint = Wrt.TextTertiary)
                     Column(Modifier.weight(1f)) {
-                        Text("$routerName's own network", style = sans(13f, 600))
+                        Text(stringResource(R.string.alerts_home_title, routerName), style = sans(13f, 600))
                         Text(homeSub, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
                     }
                     if (home && !settings.anyNetwork) Icon(WrtIcons.Check, null, Modifier.size(16.dp), tint = Wrt.AccentInk)
                 }
                 Hairline()
                 ToggleRow(
-                    "Any network", "Only for a router you reach over a VPN: away from home it reports \"not answering\"",
+                    stringResource(R.string.alerts_any_title), stringResource(R.string.alerts_any_sub),
                     settings.anyNetwork,
                     last = true,
                 ) { change(settings.copy(anyNetwork = it)) }
             }
-            Note(
-                "Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks " +
-                    "in the background. WrtPulse doesn't ask for it. It counts the phone as home when it is on Wi-Fi " +
-                    "whose gateway is $routerHost, or when $routerHost answers with the host key pinned for it. " +
-                    "Anywhere else the check is skipped and says nothing."
-            )
+            Note(stringResource(R.string.alerts_home_note, routerHost))
 
             AlertCard(Modifier.padding(top = 6.dp)) {
                 val last = state?.lastCheckMs
                 val next = last?.let { it + Alerts.PERIOD_MIN * 60_000 }
+                val line = when {
+                    demo -> stringResource(R.string.alerts_last_demo, routerName)
+                    last == null && settings.any ->
+                        pluralStringResource(R.plurals.alerts_last_none_yet, Alerts.PERIOD_MIN.toInt(), Alerts.PERIOD_MIN.toInt())
+                    last == null -> stringResource(R.string.alerts_last_none)
+                    else -> listOfNotNull(
+                        Alerts.lastLine(state, routerName)?.resolve(),
+                        next?.let { stringResource(R.string.alerts_last_next, clock(it)) },
+                    ).joinToString(" · ")
+                }
                 InfoRow(
-                    WrtIcons.Clock, "Last check",
-                    when {
-                        demo -> "$routerName answered · 3.1 kB · next about 21:45"
-                        last == null && settings.any -> "None yet · the first runs within ${Alerts.PERIOD_MIN} minutes"
-                        last == null -> "None · switch an alert on to start"
-                        else -> listOfNotNull(state.lastLine, next?.let { "next about ${clock(it)}" }).joinToString(" · ")
-                    } + if (!demo && settings.any) " · tap to check now" else "",
-                    if (demo) "21:30" else last?.let { clock(it) } ?: "—",
+                    WrtIcons.Clock, stringResource(R.string.alerts_last_title),
+                    if (!demo && settings.any) stringResource(R.string.common_list_dot, line, stringResource(R.string.alerts_last_tap)) else line,
+                    if (demo) "21:30" else last?.let { clock(it) } ?: "—", // i18n-keep: the demo's clock time
                     onClick = if (!demo && settings.any) onCheckNow else null,
                 )
 
                 InfoRow(
-                    WrtIcons.Bell, "Android notifications", "Permission for WrtPulse",
-                    if (allowed) "allowed" else "not allowed",
+                    WrtIcons.Bell, stringResource(R.string.alerts_notifications_title), stringResource(R.string.alerts_notifications_sub),
+                    stringResource(if (allowed) R.string.alerts_allowed else R.string.alerts_not_allowed),
                     valueColor = if (allowed) Wrt.Green else Wrt.Amber,
                     last = true,
                     onClick = if (demo) null else {
@@ -236,9 +238,9 @@ fun AlertsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("What the check runs", style = sans(13f, 600))
+                        Text(stringResource(R.string.alerts_command_title), style = sans(13f, 600))
                         Text(
-                            "Read-only · not in the change journal, which lists changes",
+                            stringResource(R.string.alerts_command_sub),
                             style = sans(10.5f, 400, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -248,7 +250,7 @@ fun AlertsScreen(
                 if (showCommand) {
                     CommandBox(Commands.ALERT_POLL)
                     if (owut == true) {
-                        Text("Once a day, with the firmware alert on:", style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 8.dp))
+                        Text(stringResource(R.string.alerts_command_daily), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 8.dp))
                         CommandBox(Commands.UPGRADE_CHECK)
                     }
                     Spacer(Modifier.height(10.dp))
@@ -355,4 +357,5 @@ private fun CommandBox(command: String) {
 }
 
 private fun clock(epochMs: Long): String =
-    DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
+    DateTimeFormatter.ofPattern("HH:mm") // i18n-keep: a 24-hour clock pattern, not words
+        .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))

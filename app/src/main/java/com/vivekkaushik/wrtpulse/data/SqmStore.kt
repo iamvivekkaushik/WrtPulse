@@ -346,8 +346,8 @@ class SqmStore(
             // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
             journal = session.journal?.let { j ->
                 j.begin(
-                    JournalArea.Network, j.text(UiText.res(R.string.sqm_journal_screen)),
-                    j.text(JournalTitles.of(UiText.res(R.string.sqm_journal_subject), diff)), diff, listOf(command),
+                    JournalArea.Network, UiText.res(R.string.sqm_journal_screen),
+                    JournalTitles.of(UiText.res(R.string.sqm_journal_subject), diff), diff, listOf(command),
                 )
             }
             val result = try {

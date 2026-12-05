@@ -157,8 +157,8 @@ class UsageStore(
         val diff = JournalTitles.diff(diffLines())
         journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.Clients, j.text(UiText.res(R.string.usage_journal_screen)),
-                j.text(JournalTitles.of(UiText.res(R.string.usage_journal_subject), diff)), diff, listOf(command),
+                JournalArea.Clients, UiText.res(R.string.usage_journal_screen),
+                JournalTitles.of(UiText.res(R.string.usage_journal_subject), diff), diff, listOf(command),
             )
         }
         try {

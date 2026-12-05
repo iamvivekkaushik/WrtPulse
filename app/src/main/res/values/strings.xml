@@ -162,4 +162,18 @@
     <!-- The screen-lock prompt before saved routers open. -->
     <string name="biometric_title">Unlock WrtPulse</string>
     <string name="biometric_subtitle">Your screen lock protects saved router credentials</string>
+
+    <!-- The SSH transport's failures (net/SshModels.kt), shown after "Failed: " and the like. %1$s: the router's address, 192.168.1.1 or host:port. -->
+    <string name="net_unreachable">Can\'t reach %1$s</string>
+    <string name="net_auth_failed">Authentication rejected by %1$s</string>
+    <string name="net_unknown_host_key">Unrecognised host key for %1$s</string>
+    <string name="net_host_key_changed">Host key for %1$s changed</string>
+    <!-- A command that failed. %1$s: the command (or a short name for it), shown in backticks; %2$d: its exit code, not a count. -->
+    <string name="net_command_failed">`%1$s` exited %2$d</string>
+    <!-- The same with what the command printed on stderr, %3$s, as the router wrote it. -->
+    <string name="net_command_failed_said">`%1$s` exited %2$d: %3$s</string>
+    <string name="net_disconnected">Connection lost</string>
+    <!-- %1$s: the command that ran out of time, as the app ran it. -->
+    <string name="net_timeout">Timed out: %1$s</string>
+    <string name="net_timeout_connecting">Timed out: connecting to %1$s</string>
 </resources>

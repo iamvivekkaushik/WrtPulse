@@ -23,6 +23,7 @@ import com.vivekkaushik.wrtpulse.ops.SwitchVlan
 import com.vivekkaushik.wrtpulse.ops.WanConfig
 import com.vivekkaushik.wrtpulse.ops.WanLink
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 
 /** How the LAN is told to address itself over IPv6 — design screen 29's four choices. */
@@ -1413,8 +1414,8 @@ class WanStore(private val session: RouterSession) : Refreshable {
         // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
         val journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.Network, j.text(UiText.res(R.string.wan_journal_screen)),
-                j.text(JournalTitles.of(UiText.res(R.string.wan_journal_subject), diff)), diff,
+                JournalArea.Network, UiText.res(R.string.wan_journal_screen),
+                JournalTitles.of(UiText.res(R.string.wan_journal_subject), diff), diff,
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
                 secrets = secretsStaged(),
             )
@@ -1438,8 +1439,8 @@ class WanStore(private val session: RouterSession) : Refreshable {
         } catch (e: SshException) {
             error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, window))
-            else journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_armed, window)))
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, window), e.exitCode())
+            else journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.common_rollback_armed, window))
             afterApply?.invoke(false)
             false
         } finally {

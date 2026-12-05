@@ -31,6 +31,7 @@ import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ops.WpadSwap
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.delay
 
@@ -570,7 +571,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         } catch (e: SshException) {
             if (e !is SshException.Disconnected && e !is SshException.Timeout) {
                 error = e.uiText()
-                journal?.failed(e.message)
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
                 swapping = false
                 return false
             }
@@ -770,7 +771,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
                 // The reload takes the app's own Wi-Fi with it; anything else is a real failure.
                 if (e !is SshException.Disconnected && e !is SshException.Timeout) {
                     error = failed(e.uiText())
-                    journal?.failed(e.message)
+                    journal?.failed(e.uiText(), exitCode = e.exitCode())
                     return false
                 }
             }
@@ -864,7 +865,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
                 true
             } else {
                 error = e.uiText()
-                journal?.failed(e.message)
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
                 false
             }
         } finally {

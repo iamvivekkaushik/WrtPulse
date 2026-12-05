@@ -29,6 +29,7 @@ import com.vivekkaushik.wrtpulse.ops.SwitchDev
 import com.vivekkaushik.wrtpulse.ops.SwitchVlan
 import com.vivekkaushik.wrtpulse.ops.VlanPort
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 
 /** A static lease the user has drawn up. Nothing exists on the router until apply. */
@@ -645,7 +646,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
 
     /** [socketLabel] as prose wants it: `LAN 1`, or `port 3` — `Port 3` at the head of a sentence. */
     fun socketName(port: Int, device: String? = null, capital: Boolean = false): UiText =
-        boardPortsOf(device).firstOrNull { it.num == port }?.label?.let { UiText.verbatim(it) }
+        boardPortsOf(device).firstOrNull { it.num == port }?.takeIf { it.cpu || it.role != null }?.label?.let { UiText.verbatim(it) }
             ?: UiText.res(if (capital) R.string.lan_port_n_capital else R.string.lan_port_n, port)
 
     /** `CPU (eth0)` when the board names the netdev, else `CPU`. */
@@ -1362,8 +1363,8 @@ class LanStore(private val session: RouterSession) : Refreshable {
         // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
         val journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.Network, j.text(UiText.res(R.string.lan_journal_screen)),
-                j.text(JournalTitles.of(UiText.res(R.string.lan_journal_subject), diff)), diff,
+                JournalArea.Network, UiText.res(R.string.lan_journal_screen),
+                JournalTitles.of(UiText.res(R.string.lan_journal_subject), diff), diff,
                 listOf(commitLine().removePrefix("$ ")),
             )
         }
@@ -1400,7 +1401,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
             } else {
                 cancelNodes(following)
                 error = e.uiText()
-                journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_none)))
+                journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.common_rollback_none))
                 afterApply?.invoke(false)
                 false
             }

@@ -55,4 +55,11 @@
     <string name="terminal_log_mesh">mesh: %1$s</string>
     <!-- %1$s: the uci configs committed, "wireless, network, firewall". -->
     <string name="terminal_log_committed">uci: committed %1$s · wifi reloading…</string>
+
+    <!-- Terminal › Snippets: the built-in pack, offered on every router. The commands stay as they are. -->
+    <string name="snippets_pack_restart_wifi">Restart Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">Show DHCP leases</string>
+    <string name="snippets_pack_conntrack">Live conntrack</string>
+    <string name="snippets_pack_restart_dnsmasq">Restart dnsmasq</string>
+    <string name="snippets_pack_free_space">Free space</string>
 </resources>

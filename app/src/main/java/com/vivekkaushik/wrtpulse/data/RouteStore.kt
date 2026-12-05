@@ -15,6 +15,7 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.StaticRoute
 import com.vivekkaushik.wrtpulse.ops.WanLink
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -474,8 +475,8 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
         val journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.Network, j.text(UiText.res(R.string.routes_journal_screen)),
-                j.text(JournalTitles.of(UiText.res(R.string.routes_title), diff)), diff,
+                JournalArea.Network, UiText.res(R.string.routes_journal_screen),
+                JournalTitles.of(UiText.res(R.string.routes_title), diff), diff,
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
             )
         }
@@ -495,8 +496,8 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         } catch (e: SshException) {
             error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, seconds))
-            else journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_armed, seconds)))
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, seconds), e.exitCode())
+            else journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.common_rollback_armed, seconds))
             afterApply?.invoke(false)
             false
         } finally {

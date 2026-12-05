@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.ConfigArchive
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.Judgement
 import com.vivekkaushik.wrtpulse.data.RestoreCandidate
@@ -288,7 +289,7 @@ class RestoreGateTest {
         lanAddress = lan,
         onRouter = onRouter,
         routerListing = listing,
-        routerRefusal = refusal,
+        routerRefusal = refusal?.let(UiText::verbatim),
     )
 
     private val board = BoardInfo("Router", "x", "OpenWrt 25.12.5", "r1", "mediatek/filogic", hostname = "OpenWrt")

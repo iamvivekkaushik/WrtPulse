@@ -184,8 +184,8 @@ class DnsStore(
             // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
             journal = session.journal?.let { j ->
                 j.begin(
-                    JournalArea.Network, j.text(UiText.res(R.string.dns_journal_screen)),
-                    j.text(JournalTitles.of(UiText.res(R.string.dns_journal_subject), diff)), diff, Commands.dnsApplyShown(steps),
+                    JournalArea.Network, UiText.res(R.string.dns_journal_screen),
+                    JournalTitles.of(UiText.res(R.string.dns_journal_subject), diff), diff, Commands.dnsApplyShown(steps),
                 )
             }
             val result = try {

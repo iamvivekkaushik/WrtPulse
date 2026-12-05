@@ -143,4 +143,23 @@
     <string name="hostkey_disconnect">Disconnect</string>
     <string name="hostkey_hold_hint">Hold 3 s to confirm · WrtPulse never auto-trusts a changed key</string>
     <string name="hostkey_trust">I replaced it — trust the new key</string>
+
+    <!-- Routers: the demo's saved routers (demo mode only). %1$d: devices online. -->
+    <plurals name="routers_demo_clients">
+        <item quantity="one">%1$d client</item>
+        <item quantity="other">%1$d clients</item>
+    </plurals>
+    <!-- %1$s: an OpenWrt snapshot build, r26550. -->
+    <string name="routers_demo_snapshot">snapshot %1$s</string>
+    <!-- %1$d: days since the router last answered. "d" is the unit. -->
+    <plurals name="routers_demo_last_seen_days">
+        <item quantity="one">last seen %1$d d ago</item>
+        <item quantity="other">last seen %1$d d ago</item>
+    </plurals>
+    <!-- The same, shorter, in the router switcher. -->
+    <plurals name="routers_demo_last_seen_days_short">
+        <item quantity="one">last seen %1$d d</item>
+        <item quantity="other">last seen %1$d d</item>
+    </plurals>
+    <string name="routers_demo_reconnecting">reconnecting…</string>
 </resources>

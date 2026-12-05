@@ -10,7 +10,10 @@ import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Ddns
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.TestStrings
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ops.WgAdd
@@ -58,7 +61,8 @@ class JournalMaskTest {
         secrets: List<String> = emptyList(),
     ): JournalEntry {
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", title, diff, commands, secrets).failed(why)
+        testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim(title), diff, commands, secrets)
+            .failed(UiText.verbatim(why))
         return sink.entries.single()
     }
 
@@ -200,10 +204,10 @@ class JournalHandleTest {
     @Test
     fun `the first outcome wins`() {
         val sink = ListSink()
-        val h = testJournal(sink).begin(JournalArea.Firewall, "Network › Firewall & security", "t")
-        h.kept(readBack = "re-read")
-        h.failed("late")
-        h.rolledBack("later")
+        val h = testJournal(sink).begin(JournalArea.Firewall, UiText.verbatim("Network › Firewall & security"), UiText.verbatim("t"))
+        h.kept(readBack = UiText.verbatim("re-read"))
+        h.failed(UiText.verbatim("late"))
+        h.rolledBack(UiText.verbatim("later"), UiText.verbatim("put back"))
         assertEquals(1, sink.entries.size)
         assertEquals(JournalResult.Kept, sink.entries.single().result)
         assertEquals(0, sink.entries.single().exitCode)
@@ -212,37 +216,54 @@ class JournalHandleTest {
     }
 
     @Test
-    fun `a handle never closed makes no entry, and nothing-sent messages are discarded`() {
+    fun `a handle never closed makes no entry, and nothing-sent outcomes are discarded`() {
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", "never sent")
-        testJournal(sink).begin(JournalArea.System, "s", "busy").judge("Failed: another change is still running.")
-        testJournal(sink).begin(JournalArea.System, "s", "snap").judge("The snapshot before Apply failed, so nothing was applied: x")
+        fun begin(title: String) = testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim(title))
+        begin("never sent")
+        begin("busy").judge(Outcome.notSent(UiText.verbatim("another change is still running.")))
+        begin("snap").judge(Outcome.notSent(UiText.verbatim("The snapshot before Apply failed, so nothing was applied: x")))
         assertTrue(sink.entries.isEmpty())
     }
 
+    /** The exit code is the router's, carried by the outcome or the exception — never read out of the words (#18). */
     @Test
-    fun `the exit code is read from the store's message`() {
-        assertEquals(1, JournalHandle.exitIn("`uci batch` exited 1: uci: Invalid argument"))
-        assertEquals(255, JournalHandle.exitIn("Failed: download failed (exit 255)"))
-        assertEquals(3, JournalHandle.exitIn("fw4 check failed (exit 3)."))
-        assertNull(JournalHandle.exitIn("Connection lost"))
+    fun `the exit code comes with the failure, not from its words`() = runBlocking {
+        assertEquals(1, SshException.CommandFailed("uci batch", 1, "uci: Invalid argument").exitCode())
+        assertNull(SshException.Disconnected().exitCode())
+        assertNull(SshException.Timeout("exit 3").exitCode())
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", "t").failed("`uci batch` exited 4: no")
-        assertEquals(4, sink.entries.single().exitCode)
+        fun begin() = testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim("t"))
+        begin().failed(UiText.verbatim("`uci batch` exited 4: no"), exitCode = 4)
+        begin().judge(Outcome.failed(UiText.verbatim("exit 9 in the words only")))
+        runCatching {
+            testJournal(sink).action(JournalArea.System, UiText.verbatim("s"), UiText.verbatim("t"), listOf("c")) {
+                throw SshException.CommandFailed("uci batch", 2, "no")
+            }
+        }
+        assertEquals(listOf(4, null, 2), sink.entries.map { it.exitCode })
+        assertEquals("`uci batch` exited 2: no", sink.entries[2].why)
     }
 
     @Test
-    fun `an action is judged by its message, and a throw is a failure passed on`() = runBlocking {
+    fun `an action is judged by its outcome's kind, and a throw is a failure passed on`() = runBlocking {
         val sink = ListSink()
         val j = testJournal(sink)
-        assertEquals("Installed foo", j.action(JournalArea.System, "System › Packages", "Install foo", listOf("opkg install foo")) { "Installed foo" })
-        assertEquals("Failed: x", j.action(JournalArea.System, "s", "t", listOf("c")) { "Failed: x" })
-        val thrown = runCatching { j.action(JournalArea.System, "s", "boom", listOf("c")) { error("boom") } }
+        fun v(s: String) = UiText.verbatim(s)
+        val installed = Outcome.done(v("Installed foo"))
+        assertEquals(installed, j.action(JournalArea.System, v("System › Packages"), v("Install foo"), listOf("opkg install foo")) { installed })
+        // A failure whose words don't say so is still a failure, and one that says "Failed" but is done is kept.
+        j.action(JournalArea.System, v("s"), v("t"), listOf("c")) { Outcome.failed(v("x")) }
+        j.action(JournalArea.System, v("s"), v("t"), listOf("c")) { Outcome.done(v("Failed nothing; all kept")) }
+        val thrown = runCatching { j.action(JournalArea.System, v("s"), v("boom"), listOf("c")) { error("boom") } }
         assertTrue(thrown.isFailure)
-        assertEquals(listOf(JournalResult.Kept, JournalResult.Failed, JournalResult.Failed), sink.entries.map { it.result })
+        assertEquals(
+            listOf(JournalResult.Kept, JournalResult.Failed, JournalResult.Kept, JournalResult.Failed),
+            sink.entries.map { it.result },
+        )
         assertEquals("Installed foo", sink.entries[0].readBack)
         // No journal (demo, tests): the action runs alone.
-        assertEquals("ok", (null as Journal?).action(JournalArea.System, "s", "t", listOf("c")) { "ok" })
+        val ok = Outcome.done(v("ok"))
+        assertEquals(ok, (null as Journal?).action(JournalArea.System, v("s"), v("t"), listOf("c")) { ok })
     }
 
     @Test
@@ -325,9 +346,9 @@ class JournalDaysTest {
 
     @Test
     fun `the demo journal has every result and masks its key`() {
-        val demo = Demo.journal(1_764_950_000_000L)
+        val demo = Demo.journal(1_764_950_000_000L) { it.en() }
         assertEquals(JournalResult.entries.toSet(), demo.map { it.result }.toSet())
-        demo.forEach { assertEquals(it, JournalMask.entry(it)) }
+        demo.forEach { assertEquals(it, JournalMask.entry(it) { t -> t.en() }) }
     }
 }
 

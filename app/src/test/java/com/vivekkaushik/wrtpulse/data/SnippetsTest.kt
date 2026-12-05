@@ -169,8 +169,8 @@ class SnippetSearchTest {
 
     @Test
     fun `the built-in pack filters the same way`() {
-        val found = Demo.snippets.filter { SnippetSearch.matches("restart", it.title, it.command) }
-        assertEquals(listOf("Restart Wi-Fi", "Restart dnsmasq"), found.map { it.title })
+        val found = Demo.snippets.filter { SnippetSearch.matches("restart", it.title.en(), it.command) }
+        assertEquals(listOf("Restart Wi-Fi", "Restart dnsmasq"), found.map { it.title.en() })
     }
 
     /** A null scope is every router; the rest key on the router's identity. */

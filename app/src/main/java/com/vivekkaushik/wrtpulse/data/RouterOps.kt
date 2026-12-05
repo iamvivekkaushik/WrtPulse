@@ -7,6 +7,7 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 
 /** Outcome of a WAN speed test. Upload can fail on its own without losing the download. */
@@ -60,7 +61,7 @@ class RouterOps(private val session: RouterSession, private val telemetry: Telem
         } catch (e: SshException) {
             // The link can die before the reply lands; the command still reached the router.
             if (e is SshException.Disconnected || e is SshException.Timeout) Outcome.done(UiText.res(R.string.dashboard_reboot_sent))
-            else Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), exitCode = JournalHandle.exitIn(e.message))
+            else Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), exitCode = e.exitCode())
         }
     }
 

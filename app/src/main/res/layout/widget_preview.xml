@@ -2,7 +2,9 @@
 <!-- What the launcher's widget picker shows before the widget is placed (#22, Android 12+):
      the 4x2 layout with example data, the same as the demo router's. Plain RemoteViews views
      only, so the platform android:tint (RemoteViews has no AppCompat, hence UseAppTint is off).
-     Android 15+ shows a preview drawn by the widget itself instead (WrtWidget.providePreview). -->
+     Android 15+ shows a preview drawn by the widget itself instead (WrtWidget.providePreview).
+     HardcodedText is off for the sample router's name, numbers and units only; the words are
+     string resources (#18). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="HardcodedText,UseAppTint"
@@ -40,7 +42,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
-            android:text="updated 21:07"
+            android:text="@string/widget_preview_updated"
             android:textColor="#FF5C7169"
             android:textSize="11sp" />
 
@@ -105,7 +107,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:text="CLIENTS"
+                android:text="@string/widget_cell_clients"
                 android:textColor="#FF5C7169"
                 android:textSize="10sp" />
 
@@ -131,7 +133,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:text="UPTIME"
+                android:text="@string/widget_cell_uptime"
                 android:textColor="#FF5C7169"
                 android:textSize="10sp" />
 

@@ -284,7 +284,11 @@ data class BoardPort(
 ) {
     val cpu: Boolean get() = role == null && device != null
 
-    /** What LuCI prints over the column: `CPU (eth0)`, `LAN 1`, `WAN`. */
+    /**
+     * What LuCI prints over the column: `CPU (eth0)`, `LAN 1`, `WAN` — the board's own names, kept
+     * as the case prints them. A port the board names neither way reads `Port 3` here, the chip's
+     * label as LuCI writes it; prose names it through `LanStore.socketName` (lan_port_n) instead.
+     */
     val label: String
         get() = when {
             cpu -> "CPU ($device)"

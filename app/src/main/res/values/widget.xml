@@ -3,4 +3,53 @@
     <!-- The home-screen widget (#22), as the launcher's widget picker lists it. -->
     <string name="widget_label">Router status</string>
     <string name="widget_description">Down/up rate, clients and uptime of one saved router, refreshed every 15 minutes while you\'re on Wi-Fi.</string>
+
+    <!-- The widget's tile (#22). A short line under the rates: why the numbers are old, or what the rate is. -->
+    <string name="widget_note_waiting_wifi">waiting for its Wi-Fi</string>
+    <string name="widget_note_waiting_first">waiting for the first check</string>
+    <string name="widget_note_down">not answering</string>
+    <string name="widget_note_off_wifi">not on Wi-Fi</string>
+    <string name="widget_note_away">not on its network</string>
+    <!-- %1$s: the time the rate is averaged over, "15 min". -->
+    <string name="widget_note_average">avg over %1$s</string>
+    <string name="widget_note_rate_next">rate after the next check</string>
+    <string name="widget_note_key_changed">host key changed · open the app</string>
+    <string name="widget_note_refused">sign-in refused</string>
+    <string name="widget_note_confirm_key">confirm its key in the app</string>
+    <string name="widget_note_no_sign_in">no saved sign-in</string>
+    <!-- When the numbers were read. %1$s: a time (21:07) or a date and time. -->
+    <string name="widget_updated">updated %1$s</string>
+    <!-- The same, once the numbers are old (drawn amber). -->
+    <string name="widget_from">from %1$s</string>
+    <!-- The picker's preview on launchers before Android 15: a sample reading time. -->
+    <string name="widget_preview_updated">updated 21:07</string>
+    <string name="widget_refreshing">refreshing…</string>
+    <!-- The refresh button, for TalkBack. %1$s: the router's name. -->
+    <string name="widget_cd_refresh">Refresh %1$s</string>
+    <!-- The small tile's client count. %1$d: clients online. -->
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d client</item>
+        <item quantity="other">%1$d clients</item>
+    </plurals>
+    <!-- The same before there is a count. %1$s: a dash. -->
+    <string name="widget_clients_none">%1$s clients</string>
+    <!-- The wide tile's two cells, upper case. -->
+    <string name="widget_cell_clients">CLIENTS</string>
+    <string name="widget_cell_uptime">UPTIME</string>
+    <!-- A widget whose router was removed from the app. -->
+    <string name="widget_unset_title">No router</string>
+    <string name="widget_unset_body">Its router was removed from WrtPulse. Hold the widget to pick another, or remove it.</string>
+
+    <!-- Placing the widget: the router picker (WidgetConfigActivity). -->
+    <string name="widget_config_title">Router widget</string>
+    <string name="widget_config_intro">Down/up rate, clients and uptime on the home screen. Tapping it opens that router\'s Dashboard.</string>
+    <string name="widget_config_none">No saved routers yet. Add one in WrtPulse first, then place the widget again.</string>
+    <string name="widget_config_section">SHOW</string>
+    <!-- %1$d: minutes between checks (15). -->
+    <plurals name="widget_config_cost">
+        <item quantity="one">To keep it current, every %1$d minute the phone opens a short SSH session to the router and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads, and (unless this router\'s alerts are set to check from any network) only on Wi-Fi or Ethernet, the same home check as alerts. The refresh button runs one check now. Remove the widget, with every alert off, and nothing runs in the background.</item>
+        <item quantity="other">To keep it current, every %1$d minutes the phone opens a short SSH session to the router and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads, and (unless this router\'s alerts are set to check from any network) only on Wi-Fi or Ethernet, the same home check as alerts. The refresh button runs one check now. Remove the widget, with every alert off, and nothing runs in the background.</item>
+    </plurals>
+    <string name="widget_config_add">Add widget</string>
+    <string name="widget_config_change">Show this router</string>
 </resources>

@@ -20,6 +20,7 @@ import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.TzZone
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -540,8 +541,8 @@ class TimeStore(
         val diff = JournalTitles.diff(diffLines())
         val journal = session.journal?.let { j ->
             j.begin(
-                JournalArea.System, j.text(UiText.res(R.string.time_journal_screen)),
-                zone?.let { j.text(UiText.res(R.string.time_journal_zone, it.name)) } ?: j.text(JournalTitles.of(UiText.res(R.string.time_title), diff)),
+                JournalArea.System, UiText.res(R.string.time_journal_screen),
+                zone?.let { UiText.res(R.string.time_journal_zone, it.name) } ?: JournalTitles.of(UiText.res(R.string.time_title), diff),
                 diff, listOf(commitLine().removePrefix("$ ")),
             )
         }
@@ -593,7 +594,7 @@ class TimeStore(
                 ok
             } catch (e: SshException) {
                 applyError = e.uiText()
-                journal?.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message))
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
                 afterApply?.invoke(false)
                 false
             } finally {
@@ -672,7 +673,7 @@ class TimeStore(
                     else -> Outcome.done(UiText.res(R.string.time_installed_not_running))
                 }
             } catch (e: SshException) {
-                Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), JournalHandle.exitIn(e.message))
+                Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), e.exitCode())
             } finally {
                 installing = false
             }
@@ -783,7 +784,7 @@ class TimeStore(
                 }
             } catch (e: SshException) {
                 syncOutcome = TimeOutcome(false, listOf(UiText.res(R.string.common_failed, e.uiText())))
-                journal?.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message))
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
             } finally {
                 syncing = false
             }

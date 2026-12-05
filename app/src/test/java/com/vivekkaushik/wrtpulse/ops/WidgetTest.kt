@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,7 +31,7 @@ class WidgetModelTest {
         assertEquals("14", m.clients)
         assertEquals("18d 4h", m.uptime)
         assertEquals(now - 3 * min, m.readAtMs)
-        assertEquals("avg over 15 min", m.note)
+        assertEquals("avg over 15 min", m.note?.en())
         assertFalse(m.noteAlarm)
     }
 
@@ -51,9 +52,9 @@ class WidgetModelTest {
         val at = now - 40 * min
         val m = Widget.model("home-gw", answered(at), st(at, CheckOutcome.Skipped, check = now - min), now)
         assertTrue(m.stale)
-        assertEquals("not on Wi-Fi", m.note)
+        assertEquals("not on Wi-Fi", m.note?.en())
         assertEquals(at, m.readAtMs)
-        assertEquals("not on its network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note)
+        assertEquals("not on its network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note?.en())
     }
 
     @Test
@@ -65,7 +66,7 @@ class WidgetModelTest {
         assertEquals(WidgetDot.Red, m.dot)
         assertTrue(m.dim)
         assertEquals(answer, m.readAtMs)
-        assertEquals("not answering", m.note)
+        assertEquals("not answering", m.note?.en())
         assertTrue(m.noteAlarm)
         assertEquals("no rate after a silence", Widget.DASH, m.down)
         assertEquals("the last known count, dimmed", "14", m.clients)
@@ -76,7 +77,7 @@ class WidgetModelTest {
         val at = now - 2 * min
         val key = Widget.model("h", answered(at), st(at, CheckOutcome.KeyChanged), now)
         assertEquals(WidgetDot.Red, key.dot)
-        assertEquals("host key changed · open the app", key.note)
+        assertEquals("host key changed · open the app", key.note?.en())
         assertTrue(key.dim)
         assertEquals(WidgetDot.Red, Widget.model("h", answered(at), st(at, CheckOutcome.AuthRejected), now).dot)
         assertEquals(WidgetDot.Amber, Widget.model("h", answered(at), st(at, CheckOutcome.NotPinned), now).dot)
@@ -89,16 +90,16 @@ class WidgetModelTest {
         assertEquals(Widget.DASH, m.down)
         assertEquals(Widget.DASH, m.clients)
         assertNull(m.readAtMs)
-        assertEquals("waiting for the first check", m.note)
-        assertEquals("waiting for its Wi-Fi", Widget.model("h", null, st(null, CheckOutcome.Skipped, now), now).note)
-        assertEquals("no saved sign-in", Widget.model("h", null, st(null, CheckOutcome.NoCredential, now), now).note)
+        assertEquals("waiting for the first check", m.note?.en())
+        assertEquals("waiting for its Wi-Fi", Widget.model("h", null, st(null, CheckOutcome.Skipped, now), now).note?.en())
+        assertEquals("no saved sign-in", Widget.model("h", null, st(null, CheckOutcome.NoCredential, now), now).note?.en())
     }
 
     @Test
     fun `the first answer has no rate yet and says when it will`() {
         val m = Widget.model("h", answered(now, rx = null, tx = null, window = null), st(now, CheckOutcome.Answered), now)
         assertEquals(Widget.DASH, m.down)
-        assertEquals("rate after the next check", m.note)
+        assertEquals("rate after the next check", m.note?.en())
     }
 
     @Test

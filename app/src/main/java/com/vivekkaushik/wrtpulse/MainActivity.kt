@@ -1354,7 +1354,7 @@ private fun WrtPulseApp() {
                                     )
                                 } else if (journalOpen) {
                                     com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
-                                        entries = if (session == null) remember { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) } else journalEntries,
+                                        entries = if (session == null) remember(resources) { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) { it.resolve(resources) } } else journalEntries,
                                         routerName = currentRouter,
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         demo = session == null,
@@ -1441,7 +1441,7 @@ private fun WrtPulseApp() {
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
                                         onOpenSchedules = { schedulesOpen = true },
-                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0).size else journalEntries?.size,
+                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0) { it.resolve(resources) }.size else journalEntries?.size,
                                         onOpenJournal = { journalOpen = true },
                                         alertsOn = if (session == null) demoAlerts.enabled.size else remember(alertTick, session) {
                                             session.target.identity?.let { alertStore.settings(it).enabled.size }
