@@ -3116,4 +3116,172 @@ object Commands {
         "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add ${Sqm.PACKAGE} >/dev/null; " +
             "else opkg update >/dev/null 2>&1; opkg install ${Sqm.PACKAGE} >/dev/null; fi; " +
             "[ -x $SQM_RUN ] && [ -x $SQM_INIT ] && echo $SQM_RUN"
+
+    // -----------------------------------------------------------------------
+    // Dynamic DNS — Internet & WAN › Dynamic DNS (ddns-scripts)
+    // -----------------------------------------------------------------------
+
+    /** 2.8.2's init script runs the updater for every section; 2.8.7's is procd's, one instance each. */
+    const val DDNS_INIT = "/etc/init.d/ddns"
+
+    /** The updater: one long-running process per enabled section. */
+    const val DDNS_UPDATER = "/usr/lib/ddns/dynamic_dns_updater.sh"
+
+    /** Where the updater keeps its files, unless `ddns.global.ddns_rundir` says otherwise. */
+    const val DDNS_RUNDIR = "/var/run/ddns"
+
+    /** The run directory as the router has it, in `$d`. */
+    private const val DDNS_RUNDIR_SET = "d=\$(uci -q get ddns.global.ddns_rundir); d=\${d:-$DDNS_RUNDIR}"
+
+    /** The options the page reads. Anything else, whatever it holds, stays on the router. */
+    private const val DDNS_OPTIONS =
+        "enabled|service_name|lookup_host|domain|username|update_script|interface|ip_source|ip_network|" +
+            "use_ipv6|use_https|cacert|check_interval|check_unit|force_interval|force_unit"
+
+    /**
+     * `uci show ddns` through an allow-list, sections by their real names (`-X`), which are what
+     * the updater names its files by. `password` and `update_url` (a URL can carry `user:pass@`)
+     * come back only as [Ddns.SECRET_MARK] when they hold something; a line that is neither a
+     * section nor an allowed option, such as a value's second line, is dropped.
+     */
+    const val DDNS_UCI =
+        "uci -q -X show ddns | sed -n -E " +
+            "-e \"/^ddns\\.[^.=]+\\.(password|update_url)='.+'\\\$/{s/=.*/='${Ddns.SECRET_MARK}'/p;d;}\" " +
+            "-e \"/^ddns\\.[^.=]+=[a-z]+\\\$|^ddns\\.[^.=]+\\.($DDNS_OPTIONS)=/p\""
+
+    /**
+     * Each file the updater keeps, as `<name> <first line>`, the line cut to what an address or
+     * a number holds; a pid gets ` alive` when its process still runs.
+     */
+    internal const val DDNS_RUN =
+        "$DDNS_RUNDIR_SET; for f in \"\$d\"/*.ip \"\$d\"/*.update \"\$d\"/*.nextcheck \"\$d\"/*.pid; do " +
+            "[ -f \"\$f\" ] || continue; v=\$(head -n 1 \"\$f\" | tr -cd '0-9A-Za-z.:'); " +
+            "case \"\$f\" in *.pid) [ -n \"\$v\" ] && kill -0 \"\$v\" 2>/dev/null && v=\"\$v alive\" ;; esac; " +
+            "echo \"\${f##*/} \$v\"; done; true"
+
+    /**
+     * The last ddns lines in syslog. The updater sends notice and worse there, none with the
+     * password in it; anything shaped like `token=` or `password=` is blanked anyway.
+     */
+    const val DDNS_LOG =
+        "logread -e ddns 2>/dev/null | tail -n 12 | sed -E 's/((token|password|pass|key|secret)=)[^&[:space:]]*/\\1***/g'; true"
+
+    /**
+     * The page's one read, the hub row's, and every re-read after a change. Whether ddns-scripts
+     * is there and which version, procd's init script or the old one, whether rc.d starts it,
+     * the provider files, what can fetch an HTTPS URL, uci (allow-listed, [DDNS_UCI]) and how
+     * many changes it holds uncommitted, the uptime and clock the run files are read against,
+     * the run files, netifd's interfaces, the wan zone, and the last syslog lines. It writes
+     * nothing, and no password or token comes back.
+     */
+    val DDNS_STATE: String = sectioned(
+        listOf(
+            "ddns" to "[ -x $DDNS_UPDATER ] && echo \"present \$(head -n 1 /usr/share/ddns/version 2>/dev/null | tr -cd '0-9A-Za-z.~+-')\" || true",
+            "procd" to "grep -q USE_PROCD $DDNS_INIT 2>/dev/null && echo procd || true",
+            "boot" to "[ -x $DDNS_INIT ] && $DDNS_INIT enabled && echo enabled || true",
+            "providers" to "ls /usr/share/ddns/default /usr/share/ddns/custom 2>/dev/null | sed -n 's/\\.json\$//p'",
+            "tls" to "[ -f ${Ddns.CA_FILE} ] && echo ca; for p in curl wget-ssl uclient-fetch; do command -v \$p >/dev/null 2>&1 && echo \$p; done; " +
+                "ls /lib/libustream-ssl.so* /usr/lib/libustream-ssl.so* >/dev/null 2>&1 && echo ustream-ssl; true",
+            "uci" to DDNS_UCI,
+            "changes" to "uci -q changes ddns | wc -l",
+            "uptime" to "cut -d. -f1 /proc/uptime",
+            "now" to "date +%s",
+            "run" to DDNS_RUN,
+            "dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
+            "fw" to "uci -q show firewall | grep -E '^firewall\\.[^.]+=zone\$|^firewall\\.[^.]+\\.(name|network)=' || true",
+            "log" to DDNS_LOG,
+        )
+    )
+
+    /**
+     * Only what another page needs to name this router from outside: each service's `enabled`,
+     * `lookup_host` and `use_ipv6`. [Ddns.endpointHosts] reads it. No secret is in it.
+     */
+    const val DDNS_HOSTS = "uci -q -X show ddns | grep -E '^ddns\\.[^.=]+\\.(enabled|lookup_host|use_ipv6)=' || true"
+
+    private const val DDNS_SEC = "[A-Za-z0-9_]{1,64}"
+
+    /** Printable ASCII without a space or any of ' " ` $ \ ([Ddns.safeText]). */
+    private const val DDNS_SAFE = "[\\x21\\x23\\x25\\x26\\x28-\\x5B\\x5D-\\x5F\\x61-\\x7E]"
+
+    /** The only lines a ddns batch may hold, each option with a value of its shape. */
+    private val DDNS_OP = Regex(
+        "^(?:delete ddns\\.$DDNS_SEC" +
+            "|set ddns\\.$DDNS_SEC(?:=service" +
+            "|\\.enabled='[01]'" +
+            "|\\.service_name='(?:duckdns\\.org|cloudflare\\.com-v4|no-ip\\.com|dynv6\\.com)'" +
+            "|\\.lookup_host='[a-z0-9.-]{1,253}'" +
+            "|\\.domain='[a-z0-9.@-]{1,253}'" +
+            "|\\.(?:username|password)='$DDNS_SAFE{1,256}'" +
+            "|\\.(?:interface|ip_network)='$DDNS_SEC'" +
+            "|\\.ip_source='network'" +
+            "|\\.use_https='1'" +
+            "|\\.cacert='/etc/ssl/certs/ca-certificates\\.crt'" +
+            "|\\.update_url='https?://$DDNS_SAFE{1,512}'))$"
+    )
+
+    /** A ddns batch line the whitelist takes. */
+    fun ddnsOpAllowed(op: String): Boolean = DDNS_OP.matches(op)
+
+    /**
+     * What Apply runs. The batch is not on this line: it goes to `uci batch` on stdin
+     * ([ddnsBatch]), so a token never sits in a command line, where the router's process list
+     * would show it. Every section's updater is stopped first, while uci still names the ones a
+     * delete is about to drop (2.8.2's stop goes by the committed config), then the batch is
+     * committed, rc.d is enabled when a service is on (the ifup hook that starts a section after
+     * a reboot runs only while it is), and the updaters are started again, each enabled section
+     * once, whether or not the batch took. Their output goes nowhere: 2.8.2 starts them in the
+     * background, and an inherited stdout would hold this exec open.
+     */
+    fun ddnsApply(ops: List<String>, enable: Boolean): String {
+        require(ops.isNotEmpty() && ops.all { ddnsOpAllowed(it) }) { "not a ddns line: ${Ddns.shown(ops)}" }
+        val commit = "uci batch && uci commit ddns" + if (enable) " && $DDNS_INIT enable" else ""
+        return "$DDNS_INIT stop </dev/null >/dev/null 2>&1; $commit; r=\$?; $DDNS_INIT start </dev/null >/dev/null 2>&1; exit \$r"
+    }
+
+    /** The batch [ddnsApply] reads on stdin. */
+    fun ddnsBatch(ops: List<String>): ByteArray = (ops.joinToString("\n") + "\n").toByteArray()
+
+    /** [ddnsApply] as the review shows it: the stdin batch written out as a heredoc, the password masked. */
+    fun ddnsApplyShown(ops: List<String>, enable: Boolean): List<String> = buildList {
+        add("$DDNS_INIT stop")
+        add("uci batch <<'EOF'   # on stdin")
+        addAll(Ddns.shown(ops))
+        add("EOF")
+        add("uci commit ddns" + if (enable) " && $DDNS_INIT enable" else "")
+        add("$DDNS_INIT start")
+    }
+
+    /**
+     * Update now: the section's `.update` file goes, so the updater has no last update to wait
+     * from and sends at once, and the section starts again. 2.8.7 (procd): stop the instance,
+     * then start it (an instance procd already runs isn't restarted by a start). 2.8.2: the
+     * updater itself kills the section's old process; it is started in the background as the
+     * init script does, since it never returns.
+     */
+    fun ddnsUpdateNow(section: String): String {
+        require(Ddns.safeSection(section)) { "not a section: $section" }
+        return "$DDNS_RUNDIR_SET; " +
+            "if grep -q USE_PROCD $DDNS_INIT 2>/dev/null; then " +
+            "$DDNS_INIT stop '$section'; rm -f \"\$d/$section.update\"; $DDNS_INIT start '$section'; " +
+            "else rm -f \"\$d/$section.update\"; ( $DDNS_UPDATER -v 0 -S '$section' -- start & ); fi </dev/null >/dev/null 2>&1"
+    }
+
+    /** The line the card shows for [ddnsUpdateNow] on this router's ddns-scripts. */
+    fun ddnsUpdateNowShort(section: String, procd: Boolean): String =
+        if (procd) "$DDNS_INIT stop $section; rm $DDNS_RUNDIR/$section.update; $DDNS_INIT start $section"
+        else "rm $DDNS_RUNDIR/$section.update; $DDNS_UPDATER -v 0 -S $section -- start &"
+
+    /** The install-consent plan for one of [Ddns.PACKAGES]. */
+    fun ddnsPlan(pkg: String): String {
+        require(pkg in Ddns.PACKAGES) { "not a ddns package: $pkg" }
+        return installPlan(pkg)
+    }
+
+    /** Installs one of [Ddns.PACKAGES]. Whether it took is the re-read's to say. */
+    fun ddnsInstall(pkg: String): String {
+        require(pkg in Ddns.PACKAGES) { "not a ddns package: $pkg" }
+        return "if command -v apk >/dev/null; then apk update >/dev/null 2>&1; apk add $pkg >/dev/null; " +
+            "else opkg update >/dev/null 2>&1; opkg install $pkg >/dev/null; fi"
+    }
 }

@@ -48,12 +48,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.vivekkaushik.wrtpulse.data.LanV6
 import com.vivekkaushik.wrtpulse.data.Socket
+import com.vivekkaushik.wrtpulse.data.DdnsStore
 import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.V6Mode
 import com.vivekkaushik.wrtpulse.data.WanRow
 import com.vivekkaushik.wrtpulse.data.WanStore
 import com.vivekkaushik.wrtpulse.ops.PingResult
+import com.vivekkaushik.wrtpulse.ops.Ddns
 import com.vivekkaushik.wrtpulse.ops.Sqm
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -71,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The pages behind the WAN card — design screens 26 through 29, and the smart queue (design 08). */
-internal enum class WanPage { Hub, Port, Ipv4, Ipv6, Sqm }
+internal enum class WanPage { Hub, Port, Ipv4, Ipv6, Sqm, Ddns }
 
 /**
  * Internet & WAN gateways.
@@ -89,6 +91,8 @@ fun WanSection(
     onFullScreen: (Boolean) -> Unit,
     /** The smart queue: its own staging, its own Review & Apply. */
     sqm: SqmStore? = null,
+    /** Dynamic DNS: its own staging and Review & Apply too. */
+    ddns: DdnsStore? = null,
 ) {
     val scope = rememberCoroutineScope()
     var page by remember(store) { mutableStateOf(WanPage.Hub) }
@@ -96,7 +100,7 @@ fun WanSection(
     var addOpen by remember { mutableStateOf(false) }
 
     // The smart queue keeps the tab bar, as its design draws it; the gateway editors don't.
-    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm) }
+    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm && page != WanPage.Ddns) }
     androidx.activity.compose.BackHandler(enabled = page != WanPage.Hub) { page = WanPage.Hub }
 
     // The queue is sqm's, not the network's: its own page, pending bar and review sheet, and none
@@ -105,6 +109,11 @@ fun WanSection(
     // starts again with a read.
     if (page == WanPage.Sqm) {
         SqmScreen(sqm, latencyMs, onBack = { page = WanPage.Hub })
+        return
+    }
+    // Dynamic DNS is ddns-scripts', with its own page and Review & Apply, like the queue.
+    if (page == WanPage.Ddns) {
+        DdnsScreen(ddns, latencyMs, onBack = { page = WanPage.Hub })
         return
     }
 
@@ -116,6 +125,7 @@ fun WanSection(
         WanPage.Ipv4 -> "${store?.selected.orEmpty()} · IPv4 protocol"
         WanPage.Ipv6 -> "${store?.selected.orEmpty()} · IPv6"
         WanPage.Sqm -> "Smart queue (SQM)"
+        WanPage.Ddns -> "Dynamic DNS"
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
@@ -139,6 +149,7 @@ fun WanSection(
             onRefresh = {
                 if (!store.applying && !store.refreshPaused) store.load()
                 if (page == WanPage.Hub) sqm?.let { if (!it.applying) it.load() }
+                if (page == WanPage.Hub) ddns?.let { if (!it.applying && it.updating == null) it.load() }
             },
         ) {
             when (page) {
@@ -149,11 +160,12 @@ fun WanSection(
                     onTest = { scope.launch { store.runTest() } },
                     onAdd = { addOpen = true },
                     sqm = sqm,
+                    ddns = ddns,
                 )
                 WanPage.Port -> PortPage(store)
                 WanPage.Ipv4 -> Ipv4Page(store)
                 WanPage.Ipv6 -> Ipv6Page(store)
-                WanPage.Sqm -> Unit
+                WanPage.Sqm, WanPage.Ddns -> Unit
             }
         }
         if (store.pendingCount > 0) {
@@ -201,6 +213,7 @@ private fun WanHub(
     onTest: () -> Unit,
     onAdd: () -> Unit,
     sqm: SqmStore? = null,
+    ddns: DdnsStore? = null,
 ) {
     val rows = store.wanRows()
     val selected = rows.firstOrNull { it.section == store.selected } ?: rows.firstOrNull()
@@ -276,6 +289,7 @@ private fun WanHub(
             }
         }
         if (sqm != null) SqmRow(sqm) { onOpen(WanPage.Sqm) }
+        if (ddns != null) DdnsRow(ddns) { onOpen(WanPage.Ddns) }
         if (rows.isNotEmpty()) FailoverCard(store, rows)
         // A wired uplink is one batch: the socket leaves the LAN, an interface is created on
         // it, and the firewall's wan zone takes it. Failover between the uplinks that exist is
@@ -726,6 +740,27 @@ private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
             .padding(horizontal = 14.dp),
     ) {
         NavRow("Smart queue", detail, divider = false, onClick = onOpen)
+    }
+}
+
+/** Dynamic DNS, a card of its own, read once each time the hub shows. */
+@Composable
+private fun DdnsRow(ddns: DdnsStore, onOpen: () -> Unit) {
+    LaunchedEffect(ddns) { ddns.load() }
+    val state = ddns.state
+    val detail = when {
+        !ddns.loaded || state == null -> ddns.error ?: "reading…"
+        ddns.pendingCount > 0 -> "${Ddns.hubSummary(state)} · ±${ddns.pendingCount} unsaved"
+        else -> Ddns.hubSummary(state)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .background(Wrt.BgCard, RoundedCornerShape(13.dp))
+            .padding(horizontal = 14.dp),
+    ) {
+        NavRow("Dynamic DNS", detail, divider = false, onClick = onOpen)
     }
 }
 
