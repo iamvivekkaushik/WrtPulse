@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,20 +23,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,8 +42,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.data.Demo
+import com.vivekkaushik.wrtpulse.data.DemoWgPeers
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.WgOutcome
+import com.vivekkaushik.wrtpulse.data.WgAddStep
+import com.vivekkaushik.wrtpulse.data.WgPeerHost
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.HandshakeLook
@@ -58,6 +55,7 @@ import com.vivekkaushik.wrtpulse.ops.SessionPath
 import com.vivekkaushik.wrtpulse.ops.WgAction
 import com.vivekkaushik.wrtpulse.ops.WgInterface
 import com.vivekkaushik.wrtpulse.ops.WgPeer
+import com.vivekkaushik.wrtpulse.ops.WgState
 import com.vivekkaushik.wrtpulse.ops.WireGuard
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.InfoChip
@@ -81,29 +79,50 @@ const val WG_REFRESH_MS = 5_000L
 /**
  * Network › VPN · WireGuard (design 13): each interface with its address, port and public key,
  * Start, Restart or Stop with what that costs, then a card per peer with its endpoint, allowed
- * IPs, latest handshake and transfer, then Add peer. Kept live while open; every age is the
- * router's clock.
+ * IPs, latest handshake and transfer, then Add peer (design 20). Kept live while open; every age
+ * is the router's clock.
+ *
+ * Add peer opens the form and then the QR page in place of the list, so the tab bar stays. With
+ * no router the demo router's wg0 shows, and its Add peer runs the whole flow on the phone.
  */
 @Composable
 fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) {
+    val demo = remember { DemoWgPeers() }
+    val host: WgPeerHost = store ?: demo
+    val scope = rememberCoroutineScope()
+    val step = host.addStep
+    // Back on the form cancels it, which deletes its keys on the router; on the QR page it is Done.
+    androidx.activity.compose.BackHandler(enabled = step != null) {
+        scope.launch { if (step is WgAddStep.Added) host.finishAdd() else host.cancelAdd() }
+    }
+    if (step is WgAddStep.Added) {
+        PeerQrPage(host, step.added, latencyMs)
+        return
+    }
+    if (step != null) {
+        AddPeerPage(host, step, latencyMs, path = store?.sessionPath(), demo = store == null)
+        return
+    }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("VPN · WireGuard", onBack) {
-            Text(
-                "$latencyMs ms",
-                style = mono(10.5f, 500, Wrt.TextTertiary),
-                modifier = Modifier
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
+        FormTopBar("VPN · WireGuard", onBack) { WgLatencyTag(latencyMs) }
         if (store == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to see its WireGuard.", style = sans(12f, 500, Wrt.TextDim))
+            // Demo mode: the demo router's wg0, read-only but for Add peer.
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Interfaces(null, Demo.wg, onAct = {}, onAddPeer = { scope.launch { demo.openAdd(it) } })
+                Text(
+                    "Demo router. Add peer runs here without a router; connect to one to start, stop or add peers for real.",
+                    style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
             }
             return@Column
         }
         LiveRefresh(store, WG_REFRESH_MS)
-        val scope = rememberCoroutineScope()
         var installOpen by remember { mutableStateOf(false) }
         // The interface as it was when its button was tapped: the dialog states that cost, not a later one.
         var confirming by remember { mutableStateOf<Pair<WgInterface, WgAction>?>(null) }
@@ -134,28 +153,17 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
                         )
                     }
                     val path = WireGuard.sessionPath(state)
-                    state.interfaces.forEach { iface ->
-                        InterfaceCard(
-                            store = store,
-                            iface = iface,
-                            path = path,
-                            onAct = { action ->
-                                // Stop always asks first. Restart asks when it could take this app's
-                                // own connection down with it; Start brings up what nothing rides yet.
-                                val asks = action == WgAction.STOP ||
-                                    (action == WgAction.RESTART && path !is SessionPath.Elsewhere)
-                                if (asks) confirming = iface to action else run(iface.name, action)
-                            },
-                        )
-                        SectionLabel(
-                            "PEERS · ${iface.peers.size}",
-                            tracking = 0.16,
-                            modifier = Modifier.padding(start = 2.dp, top = 4.dp),
-                        )
-                        if (iface.peers.isEmpty()) EmptyNote("${iface.name} has no peers in uci network.")
-                        iface.peers.forEach { PeerCard(it, iface, state.routerNow) }
-                        if (WireGuard.showsAddPeer(state, iface)) AddPeerRow()
-                    }
+                    Interfaces(
+                        store, state,
+                        onAct = { (iface, action) ->
+                            // Stop always asks first. Restart asks when it could take this app's
+                            // own connection down with it; Start brings up what nothing rides yet.
+                            val asks = action == WgAction.STOP ||
+                                (action == WgAction.RESTART && path !is SessionPath.Elsewhere)
+                            if (asks) confirming = iface to action else run(iface.name, action)
+                        },
+                        onAddPeer = { iface -> scope.launch { store.openAdd(iface) } },
+                    )
                 }
                 ReadCommand()
                 Text(
@@ -192,9 +200,45 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
     }
 }
 
+/** The `4 ms` tag at the right of the page's top bar. */
+@Composable
+internal fun WgLatencyTag(latencyMs: Int) {
+    Text(
+        "$latencyMs ms",
+        style = mono(10.5f, 500, Wrt.TextTertiary),
+        modifier = Modifier
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
+/** Each interface's card, its peers, and Add peer where it can be offered. [store] is null on the demo router. */
+@Composable
+private fun Interfaces(
+    store: WireGuardStore?,
+    state: WgState,
+    onAct: (Pair<WgInterface, WgAction>) -> Unit,
+    onAddPeer: (String) -> Unit,
+) {
+    val path = WireGuard.sessionPath(state)
+    state.interfaces.forEach { iface ->
+        InterfaceCard(store = store, iface = iface, path = path, onAct = { action -> onAct(iface to action) })
+        SectionLabel(
+            "PEERS · ${iface.peers.size}",
+            tracking = 0.16,
+            modifier = Modifier.padding(start = 2.dp, top = 4.dp),
+        )
+        if (iface.peers.isEmpty()) EmptyNote("${iface.name} has no peers in uci network.")
+        iface.peers.forEach { PeerCard(it, iface, state.routerNow) }
+        if (WireGuard.showsAddPeer(state, iface)) {
+            AddPeerRow(enabled = store?.applying != true) { onAddPeer(iface.name) }
+        }
+    }
+}
+
 /** One interface: what it is, whether it is up, and Start, Restart or Stop with what each costs. */
 @Composable
-private fun InterfaceCard(store: WireGuardStore, iface: WgInterface, path: SessionPath, onAct: (WgAction) -> Unit) {
+private fun InterfaceCard(store: WireGuardStore?, iface: WgInterface, path: SessionPath, onAct: (WgAction) -> Unit) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -261,7 +305,14 @@ private fun InterfaceCard(store: WireGuardStore, iface: WgInterface, path: Sessi
 }
 
 @Composable
-private fun Controls(store: WireGuardStore, iface: WgInterface, path: SessionPath, onAct: (WgAction) -> Unit) {
+private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPath, onAct: (WgAction) -> Unit) {
+    if (store == null) {
+        Text(
+            "Start, Restart and Stop act on a connected router: ${Commands.wgUp(iface.name)} · ${Commands.wgDown(iface.name)}.",
+            style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
+        )
+        return
+    }
     val acting = store.acting?.takeIf { it.first == iface.name }?.second
     if (!iface.inUci) {
         Text(
@@ -445,59 +496,22 @@ private fun PeerCard(peer: WgPeer, iface: WgInterface, routerNow: Long) {
     }
 }
 
-/** How long the Add peer note stays after a tap: as long as the Terminal's note for a refused hold. */
-private const val ADD_PEER_NOTE_MS = 3_500L
-
-/**
- * The design's dashed Add peer row, at the end of an interface's peers. Adding a peer from the
- * app comes in a later update (#20), so for now a tap says so under the row, for a few seconds.
- * The row has no store and no command: nothing it does reaches the router.
- */
+/** The design's dashed Add peer row, at the end of an interface's peers: it opens the form (design 20). */
 @Composable
-private fun AddPeerRow() {
-    var noting by remember { mutableStateOf(false) }
-    // Goes up with every tap, so each one's note lasts its full time from then.
-    var taps by remember { mutableIntStateOf(0) }
-    val noteInView = remember { BringIntoViewRequester() }
-    if (noting) LaunchedEffect(taps) {
-        // Under a row near the bottom edge the note would land out of sight, and the tap would
-        // seem to do nothing, so once it is laid out (a frame on) the page scrolls to it. In a
-        // coroutine of its own, so a scroll request that gets cancelled can't stop the timer and
-        // leave the note up for good.
-        launch {
-            withFrameNanos { }
-            noteInView.bringIntoView()
-        }
-        delay(ADD_PEER_NOTE_MS)
-        noting = false
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .dashedBorder(Wrt.BorderInput, 12.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { taps++; noting = true }
-                .padding(13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
-            Text("Add peer", style = sans(12.5f, 600, Wrt.TextTertiary))
-        }
-        if (noting) {
-            Text(
-                "Adding a peer from the app comes in a later update.",
-                style = sans(10.5f, 500, Wrt.TextSecondary),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-                    .bringIntoViewRequester(noteInView)
-                    // Read out as it appears: otherwise the tap seems to do nothing.
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+private fun AddPeerRow(enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .dashedBorder(Wrt.BorderInput, 12.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
+        Text("Add peer", style = sans(12.5f, 600, Wrt.TextTertiary))
     }
 }
 

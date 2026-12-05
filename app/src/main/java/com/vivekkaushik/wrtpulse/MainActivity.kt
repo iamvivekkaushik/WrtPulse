@@ -329,6 +329,7 @@ private fun WrtPulseApp() {
         timeStore?.beforeApply = hook
         sqmStore?.beforeApply = hook
         ddnsStore?.beforeApply = hook
+        wgStore?.beforeApply = hook
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
     // with and refuse to delete it. Derived from the sealed private key, keyed on the saved
