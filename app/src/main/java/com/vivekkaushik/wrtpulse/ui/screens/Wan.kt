@@ -139,8 +139,15 @@ fun WanSection(
             )
         }
         if (store == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage its uplinks.", style = sans(12f, 500, Wrt.TextDim))
+            // Demo mode: no uplinks to manage, but the demo router's dynamic DNS can be looked at.
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns)) { page = WanPage.Ddns }
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text("Connect to a router to manage its uplinks.", style = sans(12f, 500, Wrt.TextDim))
+                }
             }
             return@Column
         }
@@ -753,6 +760,11 @@ private fun DdnsRow(ddns: DdnsStore, onOpen: () -> Unit) {
         ddns.pendingCount > 0 -> "${Ddns.hubSummary(state)} · ±${ddns.pendingCount} unsaved"
         else -> Ddns.hubSummary(state)
     }
+    DdnsCard(detail, onOpen)
+}
+
+@Composable
+private fun DdnsCard(detail: String, onOpen: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.data.DdnsStore
+import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Ddns
 import com.vivekkaushik.wrtpulse.ops.DdnsDraft
@@ -91,8 +92,19 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
                 )
             }
             if (store == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Connect to a router to set up dynamic DNS.", style = sans(12f, 500, Wrt.TextDim))
+                // Demo mode: the demo router's services, read-only.
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ServiceList(null, Demo.ddns, onEdit = {}, onInstall = {})
+                    Text(
+                        "Demo router. Connect to a router to set up dynamic DNS.",
+                        style = sans(10.5f, 400, Wrt.TextDim),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
                 }
                 return@Column
             }
@@ -186,7 +198,7 @@ private fun installBlurb(pkg: String): String = when (pkg) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun ServiceList(store: DdnsStore, s: DdnsState, onEdit: (String) -> Unit, onInstall: (String) -> Unit) {
+private fun ServiceList(store: DdnsStore?, s: DdnsState, onEdit: (String) -> Unit, onInstall: (String) -> Unit) {
     if (!s.installed) {
         InstallOffer(onSetUp = { onInstall(Ddns.PACKAGE) })
         ReadCommand(null)
@@ -199,6 +211,32 @@ private fun ServiceList(store: DdnsStore, s: DdnsState, onEdit: (String) -> Unit
         )
     }
     s.services.forEach { svc -> ServiceCard(store, s, svc, onEdit) }
+    // The demo (no store) shows the services only: nothing in it can be staged.
+    if (store != null) ServiceEditing(store, s, onEdit)
+
+    if (!s.bootEnabled && s.services.any { it.on }) {
+        AmberLine("/etc/init.d/ddns isn't enabled, so the services won't start after a reboot. The next Apply enables it.")
+    }
+
+    FieldLabel("LAST LINES · LOGREAD -E DDNS")
+    LogBox(s.log)
+    val first = s.services.firstOrNull { it.on } ?: s.services.firstOrNull()
+    Text(
+        if (first != null) {
+            "The updater runs on the router. It checks every ${Ddns.duration(Ddns.checkSeconds(first))} and registers " +
+                "again every ${Ddns.duration(Ddns.forceSeconds(first))}, whether or not this app is open."
+        } else {
+            "The updater runs on the router, whether or not this app is open."
+        },
+        style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+        modifier = Modifier.padding(horizontal = 2.dp),
+    )
+    ReadCommand(first?.section)
+}
+
+/** The staged new services, Add service and the hint under it. */
+@Composable
+private fun ServiceEditing(store: DdnsStore, s: DdnsState, onEdit: (String) -> Unit) {
     store.added().forEach { d -> NewCard(store, d, onEdit) }
     if (s.services.isEmpty() && store.added().isEmpty()) {
         Text("No services yet.", style = sans(11.5f, 500, Wrt.TextDim), modifier = Modifier.padding(horizontal = 2.dp))
@@ -222,32 +260,16 @@ private fun ServiceList(store: DdnsStore, s: DdnsState, onEdit: (String) -> Unit
         modifier = Modifier.fillMaxWidth(),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
-    if (!s.bootEnabled && s.services.any { it.on }) {
-        AmberLine("/etc/init.d/ddns isn't enabled, so the services won't start after a reboot. The next Apply enables it.")
-    }
-
-    FieldLabel("LAST LINES · LOGREAD -E DDNS")
-    LogBox(s.log)
-    val first = s.services.firstOrNull { it.on } ?: s.services.firstOrNull()
-    Text(
-        if (first != null) {
-            "The updater runs on the router. It checks every ${Ddns.duration(Ddns.checkSeconds(first))} and registers " +
-                "again every ${Ddns.duration(Ddns.forceSeconds(first))}, whether or not this app is open."
-        } else {
-            "The updater runs on the router, whether or not this app is open."
-        },
-        style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
-        modifier = Modifier.padding(horizontal = 2.dp),
-    )
-    ReadCommand(first?.section)
 }
 
 /** A section uci has: its state, its switch and Update now. */
 @Composable
-private fun ServiceCard(store: DdnsStore, s: DdnsState, svc: DdnsService, onEdit: (String) -> Unit) {
-    val d = store.draft(svc.section) ?: return
-    val removing = store.removing(svc.section)
-    val edited = store.staged.containsKey(svc.section) && !removing
+private fun ServiceCard(store: DdnsStore?, s: DdnsState, svc: DdnsService, onEdit: (String) -> Unit) {
+    // No store: the demo's card, as the router has it and nothing to tap.
+    val on = if (store == null) svc.on else store.draft(svc.section)?.on ?: return
+    val removing = store?.removing(svc.section) == true
+    val edited = store?.staged?.containsKey(svc.section) == true && !removing
+    val busy = store == null || store.applying
     val run = s.runs[svc.section]
     val sync = Ddns.sync(s, svc)
     val dot = when {
@@ -262,7 +284,7 @@ private fun ServiceCard(store: DdnsStore, s: DdnsState, svc: DdnsService, onEdit
             .alpha(if (removing) 0.55f else 1f)
             .border(1.dp, if (edited || removing) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
-            .clickable(enabled = !store.applying) { onEdit(svc.section) }
+            .clickable(enabled = !busy) { onEdit(svc.section) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -281,11 +303,11 @@ private fun ServiceCard(store: DdnsStore, s: DdnsState, svc: DdnsService, onEdit
                 edited -> MonoTag("EDITED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
             }
             FlexSpacer()
-            WToggle(d.on, if (store.applying || removing) null else ({ store.toggle(svc.section) }))
+            WToggle(on, if (store == null || store.applying || removing) null else ({ store.toggle(svc.section) }))
         }
         AddressWell(registered = Ddns.registered(s, svc), now = Ddns.wanNow(s, svc), sync = sync, ipv6 = svc.ipv6)
-        val updating = store.updating == svc.section
-        val canUpdate = svc.on && !edited && !removing && store.updating == null && !store.applying
+        val updating = store?.updating == svc.section
+        val canUpdate = store != null && svc.on && !edited && !removing && store.updating == null && !store.applying
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 Ddns.timing(s, svc).joinToString("\n"),
@@ -295,14 +317,14 @@ private fun ServiceCard(store: DdnsStore, s: DdnsState, svc: DdnsService, onEdit
             if (svc.on) {
                 Box(
                     Modifier
-                        .alpha(if (canUpdate || updating) 1f else 0.5f)
+                        .alpha(if (canUpdate || updating || store == null) 1f else 0.5f)
                         .background(Wrt.Accent, RoundedCornerShape(9.dp))
-                        .clickable(enabled = canUpdate) { store.startUpdate(svc.section) }
+                        .clickable(enabled = canUpdate) { store?.startUpdate(svc.section) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) { Text(if (updating) "Updating…" else "Update now", style = sans(12f, 650, Wrt.OnAccent), maxLines = 1) }
             }
         }
-        store.updateOutcome?.takeIf { it.first == svc.section }?.let { OutcomeLine(it.second.ok, it.second.message) }
+        store?.updateOutcome?.takeIf { it.first == svc.section }?.let { OutcomeLine(it.second.ok, it.second.message) }
         if (svc.on) UpdateCommand(svc.section, s.procd)
         if (svc.provider == null && !svc.on) {
             Text(

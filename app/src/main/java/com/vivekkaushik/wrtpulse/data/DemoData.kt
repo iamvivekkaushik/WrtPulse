@@ -192,6 +192,63 @@ object Demo {
         "[   18.552190] IPv6: ADDRCONF(NETDEV_CHANGE): phy0-ap0: link becomes ready",
     )
 
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.DDNS_STATE] prints on the demo router (25.12,
+     * ddns-scripts 2.8.7): the mock's DuckDNS name and a Cloudflare one, both in sync with the WAN
+     * address, the passwords already blanked as the router's read leaves them.
+     */
+    val ddnsRaw: String = listOf(
+        "ddns" to "present 2.8.7-1",
+        "procd" to "procd",
+        "boot" to "enabled",
+        "providers" to "duckdns.org\ndynv6.com\ncloudflare.com-v4\nno-ip.com",
+        "tls" to "ca\ncurl\nuclient-fetch\nustream-ssl",
+        "uci" to """
+            ddns.global=ddns
+            ddns.duckdns=service
+            ddns.duckdns.enabled='1'
+            ddns.duckdns.service_name='duckdns.org'
+            ddns.duckdns.lookup_host='home-gw.duckdns.org'
+            ddns.duckdns.domain='home-gw'
+            ddns.duckdns.username='home-gw'
+            ddns.duckdns.password='wrtpulse-secret-set'
+            ddns.duckdns.interface='wan'
+            ddns.duckdns.ip_source='network'
+            ddns.duckdns.ip_network='wan'
+            ddns.duckdns.use_https='1'
+            ddns.duckdns.cacert='/etc/ssl/certs/ca-certificates.crt'
+            ddns.cloudflare=service
+            ddns.cloudflare.enabled='1'
+            ddns.cloudflare.service_name='cloudflare.com-v4'
+            ddns.cloudflare.lookup_host='vpn.example.net'
+            ddns.cloudflare.domain='vpn@example.net'
+            ddns.cloudflare.username='Bearer'
+            ddns.cloudflare.password='wrtpulse-secret-set'
+            ddns.cloudflare.interface='wan'
+            ddns.cloudflare.ip_source='network'
+            ddns.cloudflare.ip_network='wan'
+            ddns.cloudflare.use_https='1'
+            ddns.cloudflare.cacert='/etc/ssl/certs/ca-certificates.crt'
+        """.trimIndent(),
+        "changes" to "0",
+        "uptime" to "300000",
+        "now" to "1764950000",
+        "run" to "duckdns.ip 82.44.19.7\nduckdns.update 291960\nduckdns.nextcheck 300420\nduckdns.pid 4312 alive\n" +
+            "cloudflare.ip 82.44.19.7\ncloudflare.update 280200\ncloudflare.nextcheck 300180\ncloudflare.pid 4330 alive",
+        "dump" to """{"interface":[{"interface":"lan","up":true,"proto":"static","device":"br-lan","l3_device":"br-lan","ipv4-address":[{"address":"192.168.1.1","mask":24}]},""" +
+            """{"interface":"wan","up":true,"proto":"dhcp","device":"eth1","l3_device":"eth1","metric":0,"ipv4-address":[{"address":"82.44.19.7","mask":24}],"route":[{"target":"0.0.0.0","mask":0,"nexthop":"82.44.19.1"}]}]}""",
+        "fw" to "firewall.@zone[1]=zone\nfirewall.@zone[1].name='wan'\nfirewall.@zone[1].network='wan' 'wan6'",
+        "log" to """
+            Fri Dec  5 13:43:51 2026 user.notice ddns-scripts[4330]: cloudflare: PID '4330' started at 2026-12-05 13:43
+            Fri Dec  5 13:43:54 2026 user.notice ddns-scripts[4330]: cloudflare: Update successful - IP '82.44.19.7' send
+            Fri Dec  5 17:12:03 2026 user.notice ddns-scripts[4312]: duckdns: PID '4312' started at 2026-12-05 17:12
+            Fri Dec  5 17:12:06 2026 user.notice ddns-scripts[4312]: duckdns: Update successful - IP '82.44.19.7' send
+        """.trimIndent(),
+    ).joinToString("") { (name, body) -> "${com.vivekkaushik.wrtpulse.ops.Commands.SECTION} $name\n$body\n" }
+
+    /** The demo router's dynamic DNS, parsed the way a live read is. */
+    val ddns = com.vivekkaushik.wrtpulse.ops.Ddns.state(ddnsRaw)
+
     const val SAVED_HOST_KEY = "SHA256:Ml3f9K2vQ8xJ4nP7wRsT1uYbC6dE0aGhIjLmN5oZqXk"
     const val NEW_HOST_KEY = "SHA256:e177vBqU3cW9kD5mA8sF2gH6jK1lZ4xN7pR0tY3uQmR"
 }

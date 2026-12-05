@@ -510,6 +510,27 @@ class DdnsTest {
         return out
     }
 
+    // ---- demo mode ----
+
+    @Test
+    fun `the demo router has the mock's DuckDNS name and a Cloudflare one, both in sync`() {
+        val s = com.vivekkaushik.wrtpulse.data.Demo.ddns
+        assertTrue(s.installed)
+        assertEquals(listOf("home-gw.duckdns.org", "vpn.example.net"), s.services.map { it.lookupHost })
+        assertEquals(listOf(DdnsProvider.DUCKDNS, DdnsProvider.CLOUDFLARE), s.services.map { it.provider })
+        s.services.forEach { svc ->
+            assertEquals(DdnsSync.IN_SYNC, Ddns.sync(s, svc))
+            assertEquals("82.44.19.7", Ddns.registered(s, svc))
+        }
+        val duck = s.services.first()
+        assertEquals(listOf("updated 2 h 14 min ago", "registers again in 69 h · via wan"), Ddns.timing(s, duck))
+        assertEquals("home-gw.duckdns.org +1 · in sync", Ddns.hubSummary(s))
+        assertEquals(listOf("home-gw.duckdns.org", "vpn.example.net"), Ddns.endpointHosts(s.services))
+        assertEquals(4, s.log.size)
+        assertEquals("17:12:06 duckdns: Update successful - IP '82.44.19.7' send", logLine(s.log.last()))
+        assertFalse(com.vivekkaushik.wrtpulse.data.Demo.ddnsRaw.contains("password='") && !com.vivekkaushik.wrtpulse.data.Demo.ddnsRaw.contains("password='${Ddns.SECRET_MARK}'"))
+    }
+
     private companion object {
         const val BUSYBOX = "/usr/bin/busybox"
     }
