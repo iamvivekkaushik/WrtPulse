@@ -1,0 +1,57 @@
+# Files not yet moved to string resources (#18), with their count of hard-coded literals.
+# HardcodedTextGuardTest holds every UI source to this list: a file not listed must have none,
+# a listed file must have exactly this many. Each batch of the sweep deletes its lines; at the
+# end this file has no entries. Plan: ~/.cache/wrtpulse/p2-stack/i18n-plan.md
+47 MainActivity.kt
+26 data/AlertNotifier.kt
+17 ui/Components.kt
+2 ui/Modifiers.kt
+70 ui/screens/About.kt
+107 ui/screens/Adblock.kt
+131 ui/screens/AddNode.kt
+42 ui/screens/Alerts.kt
+85 ui/screens/Backup.kt
+154 ui/screens/Clients.kt
+34 ui/screens/Country.kt
+101 ui/screens/Cron.kt
+84 ui/screens/Dashboard.kt
+121 ui/screens/Ddns.kt
+68 ui/screens/Diagnostics.kt
+100 ui/screens/Dns.kt
+35 ui/screens/FactoryReset.kt
+263 ui/screens/Firewall.kt
+155 ui/screens/Firmware.kt
+53 ui/screens/GuestWifi.kt
+9 ui/screens/HostKey.kt
+29 ui/screens/Journal.kt
+56 ui/screens/KeyImport.kt
+210 ui/screens/Lan.kt
+58 ui/screens/Leds.kt
+35 ui/screens/Logs.kt
+325 ui/screens/Mesh.kt
+7 ui/screens/MeshTopology.kt
+49 ui/screens/Onboarding.kt
+12 ui/screens/OnboardingFlow.kt
+59 ui/screens/Packages.kt
+45 ui/screens/RootPassword.kt
+74 ui/screens/RouterList.kt
+97 ui/screens/Routes.kt
+62 ui/screens/Schedule.kt
+29 ui/screens/Sheets.kt
+105 ui/screens/Sqm.kt
+51 ui/screens/SshKeys.kt
+99 ui/screens/System.kt
+66 ui/screens/Terminal.kt
+103 ui/screens/Time.kt
+104 ui/screens/Upnp.kt
+129 ui/screens/Usage.kt
+187 ui/screens/Wan.kt
+59 ui/screens/WgAddPeer.kt
+59 ui/screens/WifiEditor.kt
+294 ui/screens/WifiInterfaces.kt
+32 ui/screens/WifiShare.kt
+99 ui/screens/WireGuard.kt
+7 ui/theme/ThemeSetting.kt
+14 widget/WidgetConfigActivity.kt
+3 widget/WidgetStore.kt
+21 widget/WrtWidget.kt

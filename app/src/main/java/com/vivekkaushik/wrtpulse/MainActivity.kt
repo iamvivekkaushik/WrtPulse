@@ -80,6 +80,7 @@ import com.vivekkaushik.wrtpulse.data.RootNudge
 import com.vivekkaushik.wrtpulse.data.RootPasswordStore
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.data.ServiceStore
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.data.SnippetKeys
 import com.vivekkaushik.wrtpulse.data.SnippetSearch
 import com.vivekkaushik.wrtpulse.data.SnippetStore
@@ -280,8 +281,12 @@ private fun WrtPulseApp() {
     @Suppress("UNUSED_VARIABLE")
     val sessionJournal = remember(session) {
         session?.let { s ->
-            s.journal ?: com.vivekkaushik.wrtpulse.data.Journal(s.target.pinScope, journalSink, WrtRuntime.io)
-                .also { s.journal = it }
+            // Entries are stored in the language on screen when the change was made (#18).
+            val appResources = context.applicationContext.resources
+            s.journal ?: com.vivekkaushik.wrtpulse.data.Journal(
+                s.target.pinScope, journalSink, WrtRuntime.io,
+                text = { it.resolve(appResources) },
+            ).also { s.journal = it }
         }
     }
     val telemetry = remember(session) { session?.let { Telemetry(it) } }

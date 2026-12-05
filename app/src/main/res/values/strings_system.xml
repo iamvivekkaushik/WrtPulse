@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The System tab's screens (#18). Keys: <screen>_<element>_<purpose>. -->
+<resources>
+
+    <!-- System › Services: the router's init scripts (/etc/init.d). Service names, paths,
+         "procd", "START" and "pid" are OpenWrt's words and stay as they are. -->
+    <string name="services_title">Services</string>
+    <string name="services_journal_screen">System › Services</string>
+    <string name="services_no_router">Connect to a router to manage services.</string>
+    <string name="services_reread_done">Service list re-read</string>
+    <string name="services_tab_running">Running %1$d</string>
+    <string name="services_tab_stopped">Stopped %1$d</string>
+    <string name="services_tab_all">All %1$d</string>
+    <string name="services_filter_hint">filter by name</string>
+    <string name="services_empty_loading">Reading /etc/init.d…</string>
+    <string name="services_empty_no_match">No service matches “%1$s”.</string>
+    <string name="services_empty_running">Nothing is running — or procd didn\'t answer.</string>
+    <string name="services_empty_stopped">Every service that should be running is running.</string>
+    <string name="services_empty_all">No init scripts found.</string>
+    <string name="services_summary_label">INIT SCRIPTS</string>
+    <!-- The summary line: the three counts, shown joined with " · ". -->
+    <plurals name="services_count_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
+    <plurals name="services_count_stopped">
+        <item quantity="one">%1$d stopped</item>
+        <item quantity="other">%1$d stopped</item>
+    </plurals>
+    <plurals name="services_count_at_boot">
+        <item quantity="one">%1$d at boot</item>
+        <item quantity="other">%1$d at boot</item>
+    </plurals>
+    <plurals name="services_summary_failed">
+        <item quantity="one">%1$d service is set to start at boot but not running now — the log usually says why.</item>
+        <item quantity="other">%1$d services are set to start at boot but not running now — the log usually says why.</item>
+    </plurals>
+    <!-- Tags on a row: set to start at boot; a boot script that runs once and exits. -->
+    <string name="services_tag_boot">BOOT</string>
+    <string name="services_tag_one_shot">ONE-SHOT</string>
+    <plurals name="services_instances">
+        <item quantity="one">%1$d instance</item>
+        <item quantity="other">%1$d instances</item>
+    </plurals>
+    <string name="services_status_running">running</string>
+    <string name="services_status_stopped">stopped</string>
+    <string name="services_status_boot_script">boot script</string>
+    <string name="services_starts_at_boot">starts at boot</string>
+    <string name="services_not_at_boot">not started at boot</string>
+    <string name="services_reading_script">Reading the init script…</string>
+    <!-- Heading over the exact command an action runs. -->
+    <string name="services_runs_on_router">RUNS ON THE ROUTER</string>
+    <!-- Heading between the init script and the processes running under its name. -->
+    <string name="services_info_processes">── processes ──</string>
+    <string name="services_info_empty">%1$s gave nothing back.</string>
+
+    <!-- The verbs, as buttons; with %1$s the service's name (a button, and the journal's title). -->
+    <string name="services_action_start">Start</string>
+    <string name="services_action_stop">Stop</string>
+    <string name="services_action_restart">Restart</string>
+    <string name="services_action_reload">Reload</string>
+    <string name="services_action_enable">Enable at boot</string>
+    <string name="services_action_disable">Disable at boot</string>
+    <string name="services_action_start_named">Start %1$s</string>
+    <string name="services_action_stop_named">Stop %1$s</string>
+    <string name="services_action_restart_named">Restart %1$s</string>
+    <string name="services_action_reload_named">Reload %1$s</string>
+    <string name="services_action_enable_named">Enable at boot %1$s</string>
+    <string name="services_action_disable_named">Disable at boot %1$s</string>
+
+    <string name="services_error_load">Couldn\'t read services: %1$s</string>
+    <string name="services_error_none">No init scripts found under /etc/init.d.</string>
+    <string name="services_error_bad_name">Unsupported service name.</string>
+    <string name="services_failed_not_running">%1$s ran without error but still isn\'t running.</string>
+    <string name="services_failed_still_running">%1$s is still running.</string>
+    <string name="services_failed_not_enabled">%1$s still isn\'t set to start at boot.</string>
+    <string name="services_failed_still_enabled">%1$s is still set to start at boot.</string>
+
+    <!-- Why an action is refused. %1$s is the action's verb (services_action_*). -->
+    <string name="services_block_dropbear">dropbear is the SSH server this app is connected through. %1$s would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_network">Restarting network takes the router\'s addresses down and this session with them. Reload applies configuration changes without dropping the link.</string>
+    <string name="services_block_firewall">A stopped firewall leaves the router\'s own services reachable from the WAN side.</string>
+
+    <!-- Read before an allowed action that has a cost. -->
+    <string name="services_warn_wifi">Wi-Fi drops while this restarts. If you reach this router over Wi-Fi, you lose it — and if the service doesn\'t come back, you lose it for good.</string>
+    <string name="services_warn_dns">LAN clients lose DNS and DHCP until it is back. Existing leases keep working; a device asking for a new one won\'t get an address.</string>
+    <string name="services_warn_uhttpd">The LuCI web interface goes away until it is back.</string>
+    <string name="services_warn_rpcd">LuCI logins and ubus RPC stop working until it is back.</string>
+    <string name="services_warn_log">The system log buffer is lost, and the Live logs screen goes quiet.</string>
+    <string name="services_warn_firewall">The ruleset is flushed and rebuilt — traffic is unfiltered for the moment that takes.</string>
+    <string name="services_warn_disable">It also stays stopped after a reboot until it is enabled again.</string>
+</resources>
