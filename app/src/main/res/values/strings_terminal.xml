@@ -50,4 +50,9 @@
     <string name="snippets_only_off">Off: offered on every router</string>
     <string name="snippets_delete_title">Delete this snippet?</string>
     <string name="snippets_delete_body">It\'s deleted from this phone, with no undo. Nothing changes on the router.</string>
+    <!-- Lines the app adds to the terminal's log after a Wi-Fi apply. "mesh:" and "uci:" say where the line comes from. -->
+    <!-- %1$s: what the mesh push reported. -->
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <!-- %1$s: the uci configs committed, "wireless, network, firewall". -->
+    <string name="terminal_log_committed">uci: committed %1$s · wifi reloading…</string>
 </resources>

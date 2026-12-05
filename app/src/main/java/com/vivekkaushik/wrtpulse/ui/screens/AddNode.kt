@@ -249,7 +249,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             }
 
             if (primary == null || store == null || setup == null) {
-                Text(stringResource(R.string.addnode_not_connected), style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(14.dp))
+                Text(stringResource(R.string.common_not_connected), style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(14.dp))
                 return@Column
             }
 

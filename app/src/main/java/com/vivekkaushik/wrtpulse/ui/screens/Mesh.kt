@@ -188,7 +188,7 @@ fun MeshScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when {
-                        store == null -> Text(stringResource(R.string.mesh_not_connected), style = sans(12f, 400, Wrt.TextDim))
+                        store == null -> Text(stringResource(R.string.common_not_connected), style = sans(12f, 400, Wrt.TextDim))
                         current?.isMeshNode == true -> NodeView(hooks, store, current, onLeave)
                         // The router says it is a node and the phone has no record of it: offer
                         // to write the record, not to join again.
@@ -400,7 +400,7 @@ private fun PrimaryView(
                 val sync = store.nodeSync[node.entity.identity]
                 val (chip, chipTone) = when {
                     store.pushing && sync is NodeSync.OutOfDate -> stringResource(R.string.mesh_chip_pushing) to Wrt.AccentInk
-                    !node.online -> stringResource(R.string.mesh_chip_no_reply) to Wrt.TextDim
+                    !node.online -> stringResource(R.string.common_no_reply) to Wrt.TextDim
                     sync is NodeSync.InSync -> stringResource(R.string.mesh_chip_in_sync) to Wrt.Green
                     sync is NodeSync.OutOfDate -> sync.summary.resolve() to Wrt.Amber
                     sync is NodeSync.Unreachable -> stringResource(R.string.mesh_chip_unread) to Wrt.TextDim
@@ -420,7 +420,7 @@ private fun PrimaryView(
                                 node.entity.host,
                                 Backhaul.of(node.entity.meshBackhaul)?.let { stringResource(it.inline) },
                                 node.rttMs?.let { stringResource(R.string.common_latency_ms, it.roundToInt()) }
-                                    ?: if (node.online) null else stringResource(R.string.mesh_chip_no_reply),
+                                    ?: if (node.online) null else stringResource(R.string.common_no_reply),
                                 node.signalDbm?.let { "$it dBm" }, // i18n-keep: the unit
                             ).joinToString(" · "),
                             style = mono(11f, 400, Wrt.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis,

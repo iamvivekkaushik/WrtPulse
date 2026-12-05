@@ -2,16 +2,8 @@
 # HardcodedTextGuardTest holds every UI source to this list: a file not listed must have none,
 # a listed file must have exactly this many. Each batch of the sweep deletes its lines; at the
 # end this file has no entries. Plan: ~/.cache/wrtpulse/p2-stack/i18n-plan.md
-44 MainActivity.kt
 26 data/AlertNotifier.kt
-17 ui/Components.kt
-2 ui/Modifiers.kt
-70 ui/screens/About.kt
 42 ui/screens/Alerts.kt
-84 ui/screens/Dashboard.kt
-29 ui/screens/Journal.kt
-29 ui/screens/Sheets.kt
-7 ui/theme/ThemeSetting.kt
 14 widget/WidgetConfigActivity.kt
 3 widget/WidgetStore.kt
 21 widget/WrtWidget.kt

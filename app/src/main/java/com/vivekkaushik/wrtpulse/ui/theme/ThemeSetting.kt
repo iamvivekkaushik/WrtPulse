@@ -1,17 +1,19 @@
 package com.vivekkaushik.wrtpulse.ui.theme
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
-/** The Theme row under System › Router · App. */
-enum class ThemeChoice(val key: String, val label: String) {
-    System("system", "SYSTEM"),
-    Light("light", "LIGHT"),
-    Dark("dark", "DARK");
+/** The Theme row under System › Router · App. [key] is what the prefs store; [label] the chip. */
+enum class ThemeChoice(val key: String, @param:StringRes val label: Int) {
+    System("system", R.string.system_theme_chip_system), // i18n-keep: a prefs value
+    Light("light", R.string.system_theme_chip_light), // i18n-keep: a prefs value
+    Dark("dark", R.string.system_theme_chip_dark); // i18n-keep: a prefs value
 
     /** Whether this choice paints the dark palette while the phone is ([systemDark]) or isn't. */
     fun isDark(systemDark: Boolean): Boolean = when (this) {
@@ -47,7 +49,7 @@ object WrtTheme {
 
 /** The Theme setting, kept in the app's own prefs beside the biometric gate. Default System. */
 object ThemePrefs {
-    const val KEY = "theme"
+    const val KEY = "theme" // i18n-keep: a prefs key
 
     fun load(prefs: SharedPreferences): ThemeChoice = ThemeChoice.fromKey(prefs.getString(KEY, null))
 

@@ -824,7 +824,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.let { j ->
             j.begin(
                 JournalArea.Wireless, j.text(UiText.res(R.string.wifi_journal_screen)),
-                JournalTitles.of(j.text(UiText.res(R.string.wifi_journal_subject)), diff), diff,
+                j.text(JournalTitles.of(UiText.res(R.string.wifi_journal_subject), diff)), diff,
                 listOf(commitLine().removePrefix("$ ")),
                 secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
                     drafts.map { it.key },

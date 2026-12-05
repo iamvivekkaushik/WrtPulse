@@ -10,6 +10,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -57,7 +59,8 @@ class Telemetry(private val session: RouterSession) {
     var cpuPct by mutableIntStateOf(0); private set
     var ramPct by mutableIntStateOf(0); private set
     var flashPct by mutableIntStateOf(0); private set
-    var flashFree by mutableStateOf<String?>(null); private set
+    /** "38.2 MB free". */
+    var flashFree by mutableStateOf<UiText?>(null); private set
     var load1 by mutableFloatStateOf(0f); private set
     var load5 by mutableFloatStateOf(0f); private set
     var load15 by mutableFloatStateOf(0f); private set
@@ -81,11 +84,11 @@ class Telemetry(private val session: RouterSession) {
     val rates = mutableStateMapOf<String, Pair<Float, Float>>()
 
     /** device → "↓ 226 MB · ↑ 120 MB" since boot. */
-    val deviceTotals = mutableStateMapOf<String, String>()
+    val deviceTotals = mutableStateMapOf<String, UiText>()
 
     val wanIp: String? get() = upstream?.address
     val wanDevice: String? get() = upstream?.device
-    var totals by mutableStateOf<String?>(null); private set
+    var totals by mutableStateOf<UiText?>(null); private set
 
     /** True until the first tick lands, and again whenever a tick fails. */
     var stale by mutableStateOf(true); private set
@@ -205,7 +208,7 @@ class Telemetry(private val session: RouterSession) {
         }
         sections["overlay"]?.let { line ->
             flashPct = Parsers.overlayUsedPercent(line)
-            flashFree = Parsers.overlayAvailKb(line)?.let { "${bytesLabel(it * 1024)} free" }
+            flashFree = Parsers.overlayAvailKb(line)?.let { UiText.res(R.string.system_packages_free, bytesLabel(it * 1024)) }
         }
         sections["netdev"]?.let { text ->
             val counters = Parsers.netCounters(text)
@@ -232,7 +235,7 @@ class Telemetry(private val session: RouterSession) {
                     }
                 }
                 deviceTotals[link.device] =
-                    "since boot · ↓ ${bytesLabel(now.rxBytes)} · ↑ ${bytesLabel(now.txBytes)}"
+                    UiText.res(R.string.dashboard_totals_since_boot, bytesLabel(now.rxBytes), bytesLabel(now.txBytes))
             }
             prevCounters.clear()
             counters.forEach { (device, c) -> prevCounters[device] = c.rxBytes to c.txBytes }

@@ -475,7 +475,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.let { j ->
             j.begin(
                 JournalArea.Network, j.text(UiText.res(R.string.routes_journal_screen)),
-                JournalTitles.of(j.text(UiText.res(R.string.routes_title)), diff), diff,
+                j.text(JournalTitles.of(UiText.res(R.string.routes_title), diff)), diff,
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
             )
         }

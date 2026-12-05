@@ -158,7 +158,7 @@ class UsageStore(
         journal = session.journal?.let { j ->
             j.begin(
                 JournalArea.Clients, j.text(UiText.res(R.string.usage_journal_screen)),
-                JournalTitles.of(j.text(UiText.res(R.string.usage_journal_subject)), diff), diff, listOf(command),
+                j.text(JournalTitles.of(UiText.res(R.string.usage_journal_subject), diff)), diff, listOf(command),
             )
         }
         try {

@@ -60,8 +60,11 @@ import kotlinx.coroutines.launch
  * which bands, and the one-line honesty about what the network is: internet but not your
  * LAN for guests, and the same plus your LAN reaching in for IoT.
  */
-/** The router is a mesh node: its guest and IoT networks belong to [primaryName]. */
-class NodeOf(val primaryName: String, val openPrimary: (() -> Unit)?)
+/**
+ * The router is a mesh node: its guest and IoT networks belong to [primaryName], null when the
+ * primary is not saved on this phone (the sheet then says "its primary").
+ */
+class NodeOf(val primaryName: String?, val openPrimary: (() -> Unit)?)
 
 @Composable
 fun GuestSheet(store: GuestStore?, hostname: String?, onDismiss: () -> Unit, node: NodeOf? = null) {
@@ -262,9 +265,10 @@ private fun MirroredGuest(store: GuestStore, node: NodeOf?) {
         )
     }
     store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
-    node?.openPrimary?.let { open ->
+    val open = node?.openPrimary
+    if (open != null && primary != null) {
         Spacer(Modifier.height(16.dp))
-        GhostButton(stringResource(R.string.guest_open_primary, node.primaryName), Modifier.fillMaxWidth(), onClick = open)
+        GhostButton(stringResource(R.string.guest_open_primary, primary), Modifier.fillMaxWidth(), onClick = open)
     }
 }
 

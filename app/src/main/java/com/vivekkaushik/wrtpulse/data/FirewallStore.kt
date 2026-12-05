@@ -891,7 +891,7 @@ class FirewallStore(private val session: RouterSession) {
                 screen = j.text(UiText.res(if (schedules) R.string.firewall_journal_screen_schedule else R.string.firewall_journal_screen)),
                 title = if (schedules) {
                     j.text(UiText.res(R.string.firewall_journal_schedule, expected.keys.sorted().joinToString(", ") { clientName(it) ?: it }))
-                } else JournalTitles.of(j.text(UiText.res(R.string.firewall_journal_subject)), diff),
+                } else j.text(JournalTitles.of(UiText.res(R.string.firewall_journal_subject), diff)),
                 diff = diff,
                 commands = buildList {
                     if (schedules) add("${Commands.FW4_CHECK}   # dry run; nothing is committed if it fails")

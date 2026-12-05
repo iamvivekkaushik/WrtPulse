@@ -1588,10 +1588,10 @@ private fun LanReviewSheet(store: LanStore?, onApply: (leaveBehind: Boolean) -> 
             Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp).clickable(onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.lan_revert_all), style = sans(13f, 600, Wrt.Red))
+            Text(stringResource(R.string.common_revert_all), style = sans(13f, 600, Wrt.Red))
         }
         Text(
-            stringResource(R.string.lan_nothing_runs),
+            stringResource(R.string.common_nothing_runs),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,

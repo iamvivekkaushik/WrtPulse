@@ -13,7 +13,6 @@
     <string name="mesh_title">Mesh</string>
     <string name="mesh_journal_screen">Network › Mesh</string>
     <string name="mesh_journal_leave">Network › Mesh › Leave the mesh</string>
-    <string name="mesh_not_connected">Not connected.</string>
     <string name="mesh_add_node">Add a node</string>
     <!-- Drawn in the map for a mesh peer no saved router claims. -->
     <string name="mesh_topo_peer">peer</string>
@@ -138,7 +137,6 @@
     <string name="mesh_push">Push Wi-Fi</string>
     <string name="mesh_checking">Checking…</string>
     <string name="mesh_chip_pushing">pushing…</string>
-    <string name="mesh_chip_no_reply">no reply</string>
     <string name="mesh_chip_in_sync">in sync</string>
     <!-- The node's Wi-Fi could not be read. -->
     <string name="mesh_chip_unread">unread</string>
@@ -752,7 +750,6 @@
     <string name="addnode_stage_done">DONE</string>
     <!-- %1$d: this step; %2$d: how many. -->
     <string name="addnode_stage_step">STEP %1$d OF %2$d</string>
-    <string name="addnode_not_connected">Not connected.</string>
     <!-- %1$s: the held socket (lan2, port 3); %2$s: the primary router's name. -->
     <string name="addnode_cable1_title">Plug a cable into socket %1$s of %2$s</string>
     <string name="addnode_cable1_body">It is held apart for the new router. Any Ethernet cable will do.</string>
@@ -1093,8 +1090,6 @@
         <item quantity="one">Move anyway, leaving that node behind</item>
         <item quantity="other">Move anyway, leaving %1$d nodes behind</item>
     </plurals>
-    <string name="lan_revert_all">Revert all</string>
-    <string name="lan_nothing_runs">Nothing runs until you apply.</string>
     <!-- After a subnet move; %1$s: the router\'s new address. -->
     <string name="lan_moved_title">The router moved to %1$s</string>
     <string name="lan_moved_body">The uci batch committed and netifd reloaded, which took this connection with it. This phone still holds a lease on the old subnet — turn Wi-Fi off and on to get one on the new one, then connect to %1$s.</string>
@@ -1635,7 +1630,6 @@
     <string name="wan_ping_no_output">no output</string>
     <string name="wan_ping_cannot_resolve">cannot resolve</string>
     <string name="wan_ping_no_route">no route</string>
-    <string name="wan_ping_no_reply">no reply</string>
     <!-- %1$d: round trip in ms; %2$d: packet loss in percent. -->
     <string name="wan_ping_result">%1$d ms · %2$d%%</string>
     <!-- Stop and restart one uplink (ifdown / ifup). -->
@@ -1815,7 +1809,6 @@
     <!-- %1$d: the rollback window in seconds. -->
     <string name="wan_review_rollback">Rollback armed — the router keeps a copy of /etc/config/network and puts it back unless WrtPulse reaches it again within %1$d s. Re-reading the config is what confirms it, not the command returning 0.</string>
     <string name="wan_review_apply">Apply &amp; Connect</string>
-    <string name="wan_review_nothing_runs">Nothing runs until you apply.</string>
     <!-- What the reviewer should know. -->
     <string name="wan_note_drop">The internet drops for roughly 20 seconds while the gateway comes back up on the new settings. Anything mid-download loses it.</string>
     <string name="wan_note_remote">This app reaches the router from outside its LAN, so it is talking over the link being changed. If the new settings do not come up, the rollback is the only way back in.</string>

@@ -37,6 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,9 +130,9 @@ fun SwitcherSheetContent(
 ) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Switch router", style = sans(15.5f, 650))
+            Text(stringResource(R.string.switcher_title), style = sans(15.5f, 650))
             Spacer(Modifier.weight(1f))
-            Text("Manage", style = sans(12f, 600, Wrt.AccentInk), modifier = Modifier.clickable(onClick = onManage))
+            Text(stringResource(R.string.switcher_manage), style = sans(12f, 600, Wrt.AccentInk), modifier = Modifier.clickable(onClick = onManage))
         }
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val resources = LocalResources.current
@@ -177,14 +180,14 @@ fun SwitcherSheetContent(
                     }
                     when (r.status) {
                         RouterStatus.Online -> Text(
-                            "${liveLatencyMs ?: if (selected) ticker.latencyMs else r.latencyMs ?: 18} ms",
+                            stringResource(R.string.common_latency_ms, liveLatencyMs ?: if (selected) ticker.latencyMs else r.latencyMs ?: 18),
                             style = mono(10.5f, 500, Wrt.TextTertiary),
                         )
-                        RouterStatus.Reconnecting -> Text("retry 2/5", style = mono(10.5f, 500, Wrt.Amber))
-                        RouterStatus.Saved -> Text("tap to connect", style = mono(10f, 500, Wrt.TextDim))
+                        RouterStatus.Reconnecting -> Text(stringResource(R.string.switcher_retry, 2, 5), style = mono(10.5f, 500, Wrt.Amber))
+                        RouterStatus.Saved -> Text(stringResource(R.string.switcher_tap_to_connect), style = mono(10f, 500, Wrt.TextDim))
                         RouterStatus.Offline -> {}
                     }
-                    if (selected) Icon(WrtIcons.Check, "selected", Modifier.size(16.dp), tint = Wrt.AccentInk)
+                    if (selected) Icon(WrtIcons.Check, stringResource(R.string.switcher_cd_selected), Modifier.size(16.dp), tint = Wrt.AccentInk)
                 }
             }
             Row(
@@ -198,7 +201,7 @@ fun SwitcherSheetContent(
             ) {
                 Spacer(Modifier.weight(1f))
                 Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
-                Text("Add router", style = sans(12.5f, 600, Wrt.TextTertiary))
+                Text(stringResource(R.string.switcher_add), style = sans(12.5f, 600, Wrt.TextTertiary))
                 Spacer(Modifier.weight(1f))
             }
         }
@@ -221,12 +224,12 @@ fun DiffSheetContent(
     val changeCount = store?.pendingCount ?: 3
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             Spacer(Modifier.weight(1f))
-            Text("uci batch · $opsCount ops", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.common_review_ops, opsCount, opsCount), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These commands run on $routerName when you apply.",
+            stringResource(R.string.wifi_review_runs_on, routerName),
             style = sans(12f, 400, Wrt.TextSecondary),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -238,7 +241,7 @@ fun DiffSheetContent(
                 .background(Wrt.BgCode, RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
-            DiffLine("# wireless", Wrt.TextDim)
+            DiffLine("# wireless", Wrt.TextDim) // i18n-keep: a uci config name
             if (store != null) {
                 store.diffLines().forEach { (line, added) ->
                     DiffLine(line, if (added) Wrt.Green else Wrt.Red)
@@ -247,24 +250,24 @@ fun DiffSheetContent(
                 val netOps = store.networkOps()
                 if (netOps.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    DiffLine("# network", Wrt.TextDim)
-                    netOps.forEach { DiffLine("+ ${it.removePrefix("set ")}", Wrt.Green) }
+                    DiffLine("# network", Wrt.TextDim) // i18n-keep: a uci config name
+                    netOps.forEach { DiffLine("+ ${it.removePrefix("set ")}", Wrt.Green) } // i18n-keep: a uci verb
                 }
                 val fw = store.firewallLines()
                 if (fw.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    DiffLine("# firewall", Wrt.TextDim)
+                    DiffLine("# firewall", Wrt.TextDim) // i18n-keep: a uci config name
                     fw.forEach { DiffLine(it, Wrt.Green) }
                 }
             } else {
-                DiffLine("- radio0.channel='6'", Wrt.Red)
-                DiffLine("+ radio0.channel='11'", Wrt.Green)
-                DiffLine("- @wifi-iface[0].key='••••••••'", Wrt.Red)
-                DiffLine("+ @wifi-iface[0].key='tr0ub4dor&3'", Wrt.Green)
-                DiffLine("+ @wifi-iface[2].disabled='0'", Wrt.Green)
+                DiffLine("- radio0.channel='6'", Wrt.Red) // i18n-keep: demo uci lines
+                DiffLine("+ radio0.channel='11'", Wrt.Green) // i18n-keep: demo uci lines
+                DiffLine("- @wifi-iface[0].key='••••••••'", Wrt.Red) // i18n-keep: demo uci lines
+                DiffLine("+ @wifi-iface[0].key='tr0ub4dor&3'", Wrt.Green) // i18n-keep: demo uci lines
+                DiffLine("+ @wifi-iface[2].disabled='0'", Wrt.Green) // i18n-keep: demo uci lines
             }
             Spacer(Modifier.height(8.dp))
-            DiffLine(store?.commitLine() ?: "$ uci commit wireless && wifi reload", Wrt.TextDim)
+            DiffLine(store?.commitLine() ?: "$ uci commit wireless && wifi reload", Wrt.TextDim) // i18n-keep: a command
         }
         Row(
             Modifier
@@ -277,10 +280,8 @@ fun DiffSheetContent(
         ) {
             Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Amber)
             Text(
-                "Wi-Fi drops for ~15 s while radios reload. " +
-                    (clientCount?.let { "$it clients will reconnect on their own." }
-                        ?: "Clients will reconnect on their own.") +
-                    " If this phone is on that Wi-Fi, the app reconnects too.",
+                clientCount?.let { pluralStringResource(R.plurals.wifi_review_drop_clients, it, it) }
+                    ?: stringResource(R.string.wifi_review_drop),
                 style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp),
             )
         }
@@ -323,9 +324,8 @@ fun DiffSheetContent(
         }
         Spacer(Modifier.height(14.dp))
         val label = when {
-            store?.applying == true -> "Applying…"
-            changeCount == 1 -> "Apply 1 change"
-            else -> "Apply $changeCount changes"
+            store?.applying == true -> stringResource(R.string.common_applying)
+            else -> pluralStringResource(R.plurals.common_apply_changes, changeCount, changeCount)
         }
         if (problems.isEmpty()) {
             PrimaryButton(label, onClick = onApply)
@@ -349,10 +349,10 @@ fun DiffSheetContent(
                 .clickable(onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Revert all", style = sans(13f, 600, Wrt.Red))
+            Text(stringResource(R.string.common_revert_all), style = sans(13f, 600, Wrt.Red))
         }
         Text(
-            "Nothing runs until you apply.",
+            stringResource(R.string.common_nothing_runs),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

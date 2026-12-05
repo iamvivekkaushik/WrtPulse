@@ -247,6 +247,10 @@
     <string name="system_theme_system">Follows the phone. The terminal stays dark.</string>
     <string name="system_theme_light">Always light. The terminal stays dark.</string>
     <string name="system_theme_dark">Always dark, whatever the phone is set to.</string>
+    <!-- The theme chips, upper case. -->
+    <string name="system_theme_chip_system">SYSTEM</string>
+    <string name="system_theme_chip_light">LIGHT</string>
+    <string name="system_theme_chip_dark">DARK</string>
     <!-- Renaming the router itself (its hostname), not its entry in this app's list. -->
     <string name="system_hostname_title">Change hostname</string>
     <string name="system_hostname_body">What the router calls itself, and what DHCP and DNS on your network see. The name on this app\'s router list is separate.</string>
@@ -256,6 +260,12 @@
     <string name="system_hostname_saved_as">Will be saved as %1$s.</string>
     <string name="system_hostname_unchanged">That is its name now.</string>
     <string name="system_hostname_applies">Applies at once; no reboot.</string>
+    <!-- The journal's title. %1$s: the old hostname; %2$s: the new one. -->
+    <string name="system_hostname_journal_title">Hostname %1$s → %2$s</string>
+    <string name="system_hostname_journal_took">the router took it</string>
+    <string name="system_hostname_refused">The router did not take it.</string>
+    <!-- %1$s: what the router printed, left as it is. -->
+    <string name="system_hostname_refused_why">The router did not take it: %1$s</string>
 
     <!-- System › Backup & restore: what the store says (#18). The archive is `sysupgrade -b`'s
          .tar.gz; "/tmp", "tar", "scp", "sysupgrade", "etc/" and file names stay as they are.
@@ -1586,8 +1596,6 @@
     <string name="diag_ends_query">it ends by itself when its query times out</string>
     <string name="diag_ends_limit">it ends by itself at its own limit</string>
     <string name="diag_label_output">OUTPUT</string>
-    <string name="diag_copy">Copy</string>
-    <string name="diag_copied">Copied</string>
     <string name="diag_output_empty">The router\'s output streams here as it prints.</string>
     <string name="diag_share_title">Share the output</string>
     <!-- Over ping's numbers. %1$d: replies so far. -->
@@ -2127,4 +2135,119 @@
     <string name="keyimport_foot_nothing">Proved with a fresh login first. Nothing is written to the router.</string>
     <string name="keyimport_foot_kept">Proved with a fresh login first. The key it uses now, %1$s, stays on the router.</string>
     <string name="keyimport_foot_proved">Proved with a fresh login first.</string>
+
+    <!-- System › Change journal (#25): every change the app applied to a router, kept on this
+         phone. An entry is stored in the language shown when the change was made; these are the
+         page's own words and the ones the stores' entries are made of. uci paths, values and
+         commands stay as they are. -->
+    <!-- The area filter chips (also a tag on each row, upper-cased). -->
+    <string name="journal_area_wireless">Wireless</string>
+    <string name="journal_area_network">Network</string>
+    <string name="journal_area_firewall">Firewall</string>
+    <string name="journal_area_clients">Clients</string>
+    <string name="journal_area_vpn">VPN</string>
+    <string name="journal_area_system">System</string>
+    <!-- The verdict badge on an entry. -->
+    <string name="journal_result_kept">KEPT</string>
+    <string name="journal_result_rolled_back">ROLLED BACK</string>
+    <string name="journal_result_failed">FAILED</string>
+    <!-- Under the filters. %1$s: the router; %2$d: how many entries are kept (500). -->
+    <string name="journal_scope">%1$s · on this phone · last %2$d · secrets masked</string>
+    <string name="journal_reading">Reading the journal…</string>
+    <string name="journal_empty">Nothing applied to this router from this phone yet. Each change you apply shows here: what changed, the commands, and what the router kept.</string>
+    <!-- %1$s: an area (journal_area_*). -->
+    <string name="journal_empty_area">Nothing in %1$s yet.</string>
+    <string name="journal_demo">Demo router. Connect to a router and every change you apply to it is listed here.</string>
+    <!-- Day headers, upper case. %1$s: the date, "2 DEC"; in journal_day_other %1$s is the weekday, "MON", and %2$s the date. -->
+    <string name="journal_day_today">TODAY · %1$s</string>
+    <string name="journal_day_yesterday">YESTERDAY · %1$s</string>
+    <string name="journal_day_other">%1$s · %2$s</string>
+    <!-- When an entry was made. %1$s: the time, 20:12:04; in journal_stamp_other %1$s is the date, "30 Nov", and %2$s the time. -->
+    <string name="journal_stamp_today">Today %1$s</string>
+    <string name="journal_stamp_yesterday">Yesterday %1$s</string>
+    <string name="journal_stamp_other">%1$s %2$s</string>
+    <!-- %1$s: when (journal_stamp_*); %2$s: the screen it was applied from, "Network › Firewall". -->
+    <string name="journal_when_from">%1$s · from %2$s</string>
+    <!-- Labels beside an entry's facts. -->
+    <string name="journal_fact_exit">Exit code</string>
+    <string name="journal_fact_read_back">Read back</string>
+    <string name="journal_fact_rollback">Rollback</string>
+    <string name="journal_fact_why">Why</string>
+    <string name="journal_fact_wrong">What went wrong</string>
+    <string name="journal_share_chooser">Share this change</string>
+    <string name="journal_kept_note">Kept on this phone only. Secrets are masked before an entry is stored, so Copy and Share never carry one.</string>
+    <!-- The text Copy and Share hand over. %1$s: the entry's title; %2$s: its verdict (journal_result_*). -->
+    <string name="journal_share_title">%1$s — %2$s</string>
+    <!-- %1$s: the exit code, or common_no_reply. -->
+    <string name="journal_share_exit">Exit code: %1$s</string>
+    <string name="journal_share_read_back">Read back: %1$s</string>
+    <string name="journal_share_rollback">Rollback: %1$s</string>
+    <string name="journal_share_why">Why: %1$s</string>
+    <!-- The row's second line: the size of a kept change. -->
+    <plurals name="journal_meta_ops">
+        <item quantity="one">%1$d op</item>
+        <item quantity="other">%1$d ops</item>
+    </plurals>
+    <plurals name="journal_meta_commands">
+        <item quantity="one">%1$d command</item>
+        <item quantity="other">%1$d commands</item>
+    </plurals>
+    <!-- A rolled-back change with no reason given; also the rollback line's default. -->
+    <string name="journal_rollback_put_back">put back</string>
+    <!-- Why an entry failed when the screen was left before the router replied. -->
+    <string name="journal_left_early">Left before the router answered; the change may still have landed.</string>
+    <string name="journal_not_taken">The router didn\'t take it.</string>
+    <!-- The title of an entry the app could not mask. %1$s: its area (journal_area_*). -->
+    <string name="journal_title_area_change">%1$s change</string>
+    <!-- Stored in place of the commands of an entry the app could not mask. -->
+    <string name="journal_not_stored">(not stored: the app couldn\'t mask this entry)</string>
+    <!-- Titles made from a uci diff. %1$s: a uci path, radio0.channel; values are quoted as uci holds them. -->
+    <string name="journal_title_changed">%1$s changed</string>
+    <!-- %2$s: the old value; %3$s: the new one. -->
+    <string name="journal_title_from_to">%1$s %2$s → %3$s</string>
+    <string name="journal_title_set_to">%1$s set to %2$s</string>
+    <string name="journal_title_removed">%1$s removed</string>
+    <!-- A new uci section. %1$s: it, firewall.block_printer; %2$d: its lines. -->
+    <plurals name="journal_title_added">
+        <item quantity="one">Added %1$s (%2$d line)</item>
+        <item quantity="other">Added %1$s (%2$d lines)</item>
+    </plurals>
+    <!-- %1$s: what was changed, "Firewall"; %2$d: how many changes. -->
+    <plurals name="journal_title_changes">
+        <item quantity="one">%1$s · %2$d change</item>
+        <item quantity="other">%1$s · %2$d changes</item>
+    </plurals>
+
+    <!-- System › About: the app, this build, and the libraries it ships. Library names,
+         licences (SPDX ids) and URLs stay in code. -->
+    <string name="about_tagline">OpenWrt from your phone, over SSH. Nothing runs on the router but the shell commands it shows you first.</string>
+    <string name="about_version">Version</string>
+    <!-- %1$s: the version, 1.4.0; %2$d: the build number. -->
+    <string name="about_version_build">%1$s (build %2$d)</string>
+    <string name="about_package">Package</string>
+    <!-- Beside the lowest Android version the app runs on. -->
+    <string name="about_android">Android</string>
+    <string name="about_section_links">LINKS</string>
+    <string name="about_link_source">Source code</string>
+    <string name="about_link_website">Website</string>
+    <string name="about_link_rate">Rate on Google Play</string>
+    <!-- Also on the Dashboard's rating card. -->
+    <string name="about_link_report">Report a problem</string>
+    <string name="about_link_privacy">Privacy policy</string>
+    <string name="about_section_libraries">OPEN-SOURCE LIBRARIES</string>
+    <string name="about_libraries_note">Versions are the ones this build was compiled against. Tap a library to open its project page.</string>
+    <!-- What the app uses each library for. -->
+    <string name="about_lib_kotlin">Language and standard library</string>
+    <string name="about_lib_coroutines">SSH calls and live refresh off the main thread</string>
+    <string name="about_lib_compose">Every screen, including Material 3</string>
+    <string name="about_lib_activity">Activity host and back handling</string>
+    <string name="about_lib_core">Kotlin extensions for the framework</string>
+    <string name="about_lib_lifecycle">Lifecycle-aware refresh and state</string>
+    <string name="about_lib_room">Saved routers and client names, on this phone</string>
+    <string name="about_lib_biometric">Screen-lock gate on saved credentials</string>
+    <string name="about_lib_jsch">The SSH client every router command runs over</string>
+    <string name="about_lib_bouncycastle">curve25519 and ed25519 for JSch on Android</string>
+    <string name="about_lib_zxing">Draws the QR code that shares a Wi-Fi network</string>
+    <string name="about_lib_work">The 15-minute background check behind alerts and the widget</string>
+    <string name="about_lib_glance">Draws the home-screen widget</string>
 </resources>

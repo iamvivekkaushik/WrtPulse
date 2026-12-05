@@ -724,7 +724,7 @@ private fun PingTile(result: PingResult, modifier: Modifier) {
         Text(
             when {
                 result.error != null -> result.error.resolve()
-                result.rttMs == null -> stringResource(R.string.wan_ping_no_reply)
+                result.rttMs == null -> stringResource(R.string.common_no_reply)
                 else -> stringResource(R.string.wan_ping_result, result.rttMs.toInt(), result.lossPct)
             },
             style = mono(11.5f, 600, if (result.ok) Wrt.Green else Wrt.Red),
@@ -1519,7 +1519,7 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
             Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.Red))
         }
         Text(
-            stringResource(R.string.wan_review_nothing_runs),
+            stringResource(R.string.common_nothing_runs),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,

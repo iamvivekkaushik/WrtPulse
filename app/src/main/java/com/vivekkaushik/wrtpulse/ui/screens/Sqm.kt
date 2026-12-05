@@ -350,7 +350,7 @@ private fun SpeedCard(store: SqmStore, s: SqmState, onRun: () -> Unit) {
 private fun TestResult(store: SqmStore, t: SqmTest, cpus: Int?) {
     val r = t.result
     if (r.error != null) {
-        Text(r.error, style = sans(11.5f, 500, Wrt.Red))
+        Text(r.error.resolve(), style = sans(11.5f, 500, Wrt.Red))
         return
     }
     Column(
@@ -414,8 +414,7 @@ private fun TestResult(store: SqmStore, t: SqmTest, cpus: Int?) {
                 ?: stringResource(R.string.sqm_test_no_route, shapes)
         )
     } else if (r.uploadError != null) {
-        // The upload's error is the speed test's own String (RouterOps); the sentence after it is ours.
-        AmberLine(stringResource(R.string.common_sentences_2, r.uploadError, stringResource(R.string.sqm_test_download_only)))
+        AmberLine(stringResource(R.string.common_sentences_2, r.uploadError.resolve(), stringResource(R.string.sqm_test_download_only)))
     }
 }
 

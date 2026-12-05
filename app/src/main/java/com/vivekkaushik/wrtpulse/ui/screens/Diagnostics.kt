@@ -555,7 +555,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
                 FlexSpacer()
             }
             Text(
-                stringResource(if (copied) R.string.diag_copied else R.string.diag_copy),
+                stringResource(if (copied) R.string.common_copied_short else R.string.common_copy),
                 style = sans(12f, 650, if (hasOutput) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier.clickable(enabled = hasOutput) {
                     clipboard.setText(AnnotatedString(store.transcript()))

@@ -1,9 +1,12 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.db.JournalDao
 import com.vivekkaushik.wrtpulse.db.JournalEntity
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -29,20 +32,20 @@ import java.util.concurrent.atomic.AtomicBoolean
  * store has it and against every secret-bearing shape the app writes.
  */
 
-/** The filter chips, in the order the page shows them. */
-enum class JournalArea(val label: String) {
-    Wireless("Wireless"),
-    Network("Network"),
-    Firewall("Firewall"),
-    Clients("Clients"),
-    Vpn("VPN"),
-    System("System"),
+/** The filter chips, in the order the page shows them. Stored by [name], shown by [label]. */
+enum class JournalArea(@param:StringRes val label: Int) {
+    Wireless(R.string.journal_area_wireless),
+    Network(R.string.journal_area_network),
+    Firewall(R.string.journal_area_firewall),
+    Clients(R.string.journal_area_clients),
+    Vpn(R.string.journal_area_vpn),
+    System(R.string.journal_area_system),
 }
 
-enum class JournalResult(val label: String) {
-    Kept("KEPT"),
-    RolledBack("ROLLED BACK"),
-    Failed("FAILED"),
+enum class JournalResult(@param:StringRes val label: Int) {
+    Kept(R.string.journal_result_kept),
+    RolledBack(R.string.journal_result_rolled_back),
+    Failed(R.string.journal_result_failed),
 }
 
 /** One applied change, masked, as stored and shown. */
@@ -69,38 +72,48 @@ data class JournalEntry(
     /** The commands that ran, as the screen shows them. */
     val commands: List<String> = emptyList(),
 ) {
-    /** The row's second line after the area tag: "6 ops · exit 0", "exit 255 · download failed". */
-    val meta: String
+    /**
+     * The row's second line after the area tag: "6 ops · exit 0", "exit 255 · download failed".
+     * The app's words are resources; the stored [why] goes in as it was stored.
+     */
+    val meta: UiText
         get() {
-            val exit = exitCode?.let { "exit $it" } ?: "no reply"
+            val exit = exitCode?.let { UiText.res(R.string.common_exit_code, it) } ?: UiText.res(R.string.common_no_reply)
             return when (result) {
                 JournalResult.Kept -> {
                     val size = when {
-                        diff.isNotEmpty() -> diff.count { it.startsWith("+") || it.startsWith("-") }.coerceAtLeast(1).let { "$it op${if (it == 1) "" else "s"}" }
-                        commands.isNotEmpty() -> commands.size.let { "$it command${if (it == 1) "" else "s"}" }
+                        diff.isNotEmpty() -> diff.count { it.startsWith("+") || it.startsWith("-") }.coerceAtLeast(1)
+                            .let { UiText.plural(R.plurals.journal_meta_ops, it) }
+                        commands.isNotEmpty() -> UiText.plural(R.plurals.journal_meta_commands, commands.size)
                         else -> null
                     }
-                    listOfNotNull(size, exit).joinToString(" · ")
+                    if (size == null) exit else UiText.res(R.string.common_list_dot, size, exit)
                 }
-                JournalResult.RolledBack -> why?.lineSequence()?.firstOrNull()?.take(80) ?: "put back"
-                JournalResult.Failed -> listOfNotNull(exit, why?.lineSequence()?.firstOrNull()?.take(60)).joinToString(" · ")
+                JournalResult.RolledBack -> why?.lineSequence()?.firstOrNull()?.take(80)?.let(UiText::verbatim)
+                    ?: UiText.res(R.string.journal_rollback_put_back)
+                JournalResult.Failed -> why?.lineSequence()?.firstOrNull()?.take(60)
+                    ?.let { UiText.res(R.string.common_list_dot, exit, UiText.verbatim(it)) } ?: exit
             }
         }
 
-    /** What Copy and Share hand over: the whole entry as plain text, secrets already masked. */
-    fun asText(time: String): String = buildString {
-        append(title).append(" — ").append(result.label).append('\n')
-        append(time).append(" · from ").append(screen).append('\n')
+    /**
+     * What Copy and Share hand over: the whole entry as plain text, secrets already masked.
+     * [text] resolves the app's own words (the labels), in the language shown now.
+     */
+    fun asText(time: String, text: (UiText) -> String): String = buildString {
+        append(text(UiText.res(R.string.journal_share_title, title, UiText.res(result.label)))).append('\n')
+        append(text(UiText.res(R.string.journal_when_from, time, screen))).append('\n')
         if (diff.isNotEmpty() || commands.isNotEmpty()) {
             append('\n')
             diff.forEach { append(it).append('\n') }
             commands.forEach { append("$ ").append(it).append('\n') }
         }
         append('\n')
-        append("Exit code: ").append(exitCode?.toString() ?: "no reply").append('\n')
-        readBack?.let { append("Read back: ").append(it).append('\n') }
-        rollback?.let { append("Rollback: ").append(it).append('\n') }
-        why?.let { append("Why: ").append(it).append('\n') }
+        val exit = exitCode?.toString()?.let(UiText::verbatim) ?: UiText.res(R.string.common_no_reply)
+        append(text(UiText.res(R.string.journal_share_exit, exit))).append('\n')
+        readBack?.let { append(text(UiText.res(R.string.journal_share_read_back, it))).append('\n') }
+        rollback?.let { append(text(UiText.res(R.string.journal_share_rollback, it))).append('\n') }
+        why?.let { append(text(UiText.res(R.string.journal_share_why, it))).append('\n') }
     }
 }
 
@@ -156,8 +169,9 @@ class Journal(
             JournalMask.entry(entry, secrets)
         } catch (t: Throwable) {
             entry.copy(
-                title = entry.area.label + " change", why = null, readBack = null, rollback = null,
-                diff = emptyList(), commands = listOf("(not stored: the app couldn't mask this entry)"),
+                title = text(UiText.res(R.string.journal_title_area_change, UiText.res(entry.area.label))),
+                why = null, readBack = null, rollback = null,
+                diff = emptyList(), commands = listOf(text(UiText.res(R.string.journal_not_stored))),
             )
         }
         scope.launch { runCatching { sink.add(masked) } }
@@ -194,7 +208,7 @@ class JournalHandle internal constructor(
     fun kept(readBack: String? = null, rollback: String? = null, exitCode: Int? = 0) =
         finish(JournalResult.Kept, why = null, exitCode = exitCode, readBack = readBack, rollback = rollback)
 
-    fun rolledBack(why: String?, rollback: String? = "put back", readBack: String? = null) =
+    fun rolledBack(why: String?, rollback: String? = journal.text(UiText.res(R.string.journal_rollback_put_back)), readBack: String? = null) =
         finish(JournalResult.RolledBack, why = why, exitCode = exitIn(why), readBack = readBack, rollback = rollback)
 
     fun failed(why: String?, exitCode: Int? = exitIn(why), readBack: String? = null, rollback: String? = null) =
@@ -315,10 +329,10 @@ suspend fun Journal?.action(
     val message = try {
         block()
     } catch (e: CancellationException) {
-        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        handle.failed(UiText.res(R.string.journal_left_early), exitCode = null)
         throw e
     } catch (e: Exception) {
-        handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))
+        handle.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message))
         throw e
     }
     handle.judge(message)
@@ -343,10 +357,10 @@ suspend fun Journal?.action(
     val outcome = try {
         block()
     } catch (e: CancellationException) {
-        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        handle.failed(UiText.res(R.string.journal_left_early), exitCode = null)
         throw e
     } catch (e: Exception) {
-        handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))
+        handle.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message))
         throw e
     }
     handle.judge(outcome)
@@ -369,13 +383,14 @@ suspend fun Journal?.actionOk(
     val ok = try {
         block()
     } catch (e: CancellationException) {
-        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        handle.failed(UiText.res(R.string.journal_left_early), exitCode = null)
         throw e
     } catch (e: Exception) {
-        handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))
+        handle.failed(e.uiText(), exitCode = JournalHandle.exitIn(e.message))
         throw e
     }
-    if (ok) handle.kept(readBack = readBack()) else handle.failed(why() ?: "The router didn't take it.")
+    if (ok) handle.kept(readBack = readBack())
+    else why()?.let { handle.failed(it) } ?: handle.failed(UiText.res(R.string.journal_not_taken))
     return ok
 }
 
@@ -504,9 +519,9 @@ object JournalTitles {
     /**
      * One option changed: "radio0.channel 6 → 11"; one section added or removed: "Added
      * firewall.block_printer"; otherwise "[subject] · N changes". A secret option is named,
-     * never quoted.
+     * never quoted. A store stores it with `journal.text(…)`, in the language shown (#18).
      */
-    fun of(subject: String, diff: List<String>): String {
+    fun of(subject: UiText, diff: List<String>): UiText {
         val parsed = diff.mapNotNull { LINE.matchEntire(it.trim())?.groupValues }
         val paths = parsed.map { it[2] }.distinct()
         if (paths.size == 1) {
@@ -517,20 +532,20 @@ object JournalTitles {
             // `wireless.radio0.channel` reads as `radio0.channel`; the Wi-Fi sheet's paths have no config name to drop.
             val name = if (path.substringBefore('.') in CONFIGS) path.substringAfter('.').ifEmpty { path } else path
             return when {
-                JournalMask.isSecretOption(leaf) -> "$name changed"
-                old != null && new != null -> "$name ${old.ifEmpty { "''" }} → ${new.ifEmpty { "''" }}"
-                new != null -> "$name set to ${new.ifEmpty { "''" }}"
-                parsed.any { it[1] == "-" } && parsed.none { it[1] == "+" } -> "$name removed"
-                else -> "$subject · 1 change"
+                JournalMask.isSecretOption(leaf) -> UiText.res(R.string.journal_title_changed, name)
+                old != null && new != null -> UiText.res(R.string.journal_title_from_to, name, old.ifEmpty { "''" }, new.ifEmpty { "''" })
+                new != null -> UiText.res(R.string.journal_title_set_to, name, new.ifEmpty { "''" })
+                parsed.any { it[1] == "-" } && parsed.none { it[1] == "+" } -> UiText.res(R.string.journal_title_removed, name)
+                else -> UiText.plural(R.plurals.journal_title_changes, 1, subject, 1)
             }
         }
         // A new section and its options: "Added firewall.block_printer (6 options)".
         val sections = paths.map { it.split('.').take(2).joinToString(".") }.distinct()
         if (sections.size == 1 && parsed.all { it[1] == "+" }) {
-            return "Added ${sections.single()} (${parsed.size} lines)"
+            return UiText.plural(R.plurals.journal_title_added, parsed.size, sections.single(), parsed.size)
         }
         val n = diff.count { it.startsWith("+") || it.startsWith("-") }.coerceAtLeast(paths.size)
-        return "$subject · $n change${if (n == 1) "" else "s"}"
+        return UiText.plural(R.plurals.journal_title_changes, n, subject, n)
     }
 
     private fun unquote(v: String): String = v.trim().removeSurrounding("'").take(40)

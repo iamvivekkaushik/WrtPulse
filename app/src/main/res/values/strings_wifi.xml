@@ -407,4 +407,19 @@
     <string name="share_card_hidden">HIDDEN</string>
     <string name="share_card_open">Open network, no password</string>
     <string name="share_card_hint">Point a phone camera at the code to join.</string>
+
+    <!-- Network › Wireless › Review changes: the sheet before a Wi-Fi apply. -->
+    <!-- %1$s: the router's name. -->
+    <string name="wifi_review_runs_on">These commands run on %1$s when you apply.</string>
+    <string name="wifi_review_drop">Wi-Fi drops for ~15 s while radios reload. Clients will reconnect on their own. If this phone is on that Wi-Fi, the app reconnects too.</string>
+    <!-- %1$d: clients connected now. -->
+    <plurals name="wifi_review_drop_clients">
+        <item quantity="one">Wi-Fi drops for ~15 s while radios reload. %1$d client will reconnect on its own. If this phone is on that Wi-Fi, the app reconnects too.</item>
+        <item quantity="other">Wi-Fi drops for ~15 s while radios reload. %1$d clients will reconnect on their own. If this phone is on that Wi-Fi, the app reconnects too.</item>
+    </plurals>
+    <!-- On a mesh primary. %1$d: its mesh nodes. -->
+    <plurals name="wifi_review_mesh_note">
+        <item quantity="one">%1$d mesh node carries this router\'s Wi-Fi. It gets these changes first, then this router applies them, so a channel change keeps the mesh link.</item>
+        <item quantity="other">%1$d mesh nodes carry this router\'s Wi-Fi. They get these changes first, then this router applies them, so a channel change keeps the mesh link.</item>
+    </plurals>
 </resources>

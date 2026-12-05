@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Dashboard tab (#18). Keys: dashboard_*. Interface names (wan, eth1), "IPv6", unit
+    symbols (Mbps, MB, °C) and numbers stay in code. CPU, RAM and FLASH are the gauges' names.
+-->
+<resources>
+    <!-- Dashboard: the stat cards and gauges, upper case. -->
+    <string name="dashboard_stat_uptime">UPTIME</string>
+    <!-- The load average over one minute. -->
+    <string name="dashboard_stat_load">LOAD 1M</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">RAM</string>
+    <string name="dashboard_gauge_flash">FLASH</string>
+    <string name="dashboard_gauge_temp">TEMP</string>
+
+    <!-- Dashboard › the upstream card. %1$s: the interface holding the default route, upper case (WAN, WWAN). -->
+    <string name="dashboard_upstream">UPSTREAM · %1$s</string>
+    <!-- Tag on an upstream that is a Wi-Fi client of another network. -->
+    <string name="dashboard_tag_client">CLIENT</string>
+    <string name="dashboard_waiting">WAITING</string>
+    <string name="dashboard_live">LIVE</string>
+    <string name="dashboard_cd_copy_ip">copy upstream IP</string>
+    <!-- %1$s: the Wi-Fi network the upstream is joined to. -->
+    <string name="dashboard_via">via %1$s</string>
+    <!-- The route metric, a number, not a count. -->
+    <string name="dashboard_metric">metric %1$d</string>
+    <!-- Under the throughput chart: how much time it shows. -->
+    <string name="dashboard_window">60 s window</string>
+    <!-- Bytes moved since the router booted. %1$s: down, "226 MB"; %2$s: up. -->
+    <string name="dashboard_totals_since_boot">since boot · ↓ %1$s · ↑ %2$s</string>
+    <!-- The demo's line. %1$s: a time, 09:12; %2$s, %3$s: sizes. -->
+    <string name="dashboard_totals_since">since %1$s · ↓ %2$s · ↑ %3$s</string>
+    <!-- Heading over a second link that also has a default route. -->
+    <string name="dashboard_also_up">ALSO UP</string>
+
+    <!-- Dashboard › the Wi-Fi card. -->
+    <string name="dashboard_ssid_waiting">Waiting for wireless status…</string>
+    <!-- Beside the number of clients on an SSID, in a small mono font: short for "clients". -->
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="one">cl</item>
+        <item quantity="other">cl</item>
+    </plurals>
+
+    <!-- Dashboard › quick actions. -->
+    <string name="dashboard_reboot">Reboot</string>
+    <string name="dashboard_speedtest">Speedtest</string>
+
+    <!-- Dashboard › Temperature sheet. -->
+    <string name="dashboard_temp_title">Temperature</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="one">%1$d sensor</item>
+        <item quantity="other">%1$d sensors</item>
+    </plurals>
+    <string name="dashboard_temp_body">The hottest one is on the dashboard tile. Bars run 0 to 100 °C.</string>
+    <string name="dashboard_temp_note">Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile.</string>
+
+    <!-- Dashboard › the card about a blank root password. -->
+    <string name="dashboard_root_title">root has no password</string>
+    <string name="dashboard_root_body">Anyone on your network can log in to this router. Set one before anything else.</string>
+    <string name="dashboard_root_set">Set a password</string>
+    <string name="dashboard_root_dismiss">Don\'t remind me</string>
+    <string name="dashboard_root_dismissed">Won\'t remind you about this router again. Root password is under System whenever you want it.</string>
+
+    <!-- Dashboard › the one-time ask for a Play rating. -->
+    <string name="dashboard_rate_title">Rate WrtPulse on Google Play</string>
+    <string name="dashboard_rate_body">No ads, no tracking, no account. Ratings are how other OpenWrt users find the app.</string>
+    <!-- Small print. %1$s: the date the app was installed, "12 Sep". -->
+    <string name="dashboard_rate_meta">In use since %1$s</string>
+    <!-- %2$d: routers saved. -->
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="one">In use since %1$s · %2$d router</item>
+        <item quantity="other">In use since %1$s · %2$d routers</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">Rate on Play</string>
+    <string name="dashboard_rate_decline">No thanks</string>
+    <string name="dashboard_rate_declined">Won\'t ask again. Rating and problem reports are under System whenever you want them.</string>
+
+    <!-- Dashboard › Reboot. %1$s: the router's name. -->
+    <string name="dashboard_reboot_title">Reboot %1$s?</string>
+    <string name="dashboard_reboot_body">Wi-Fi and internet drop for a minute or two while it restarts. The app reconnects on its own once it is back.</string>
+    <string name="dashboard_reboot_hold">Hold to reboot</string>
+    <string name="dashboard_hold_hint">Hold 3 s to confirm</string>
+    <!-- After the reboot command: the router answered, or the link dropped as it went down. -->
+    <string name="dashboard_reboot_sent_down">Reboot sent — the router goes down in a moment</string>
+    <string name="dashboard_reboot_sent">Reboot sent</string>
+
+    <!-- Dashboard › Speedtest. -->
+    <string name="dashboard_speed_title">Measure download speed</string>
+    <!-- %1$d: megabytes; %2$s: the test server; %3$d: seconds per direction. -->
+    <plurals name="dashboard_speed_body">
+        <item quantity="one">The router downloads up to %1$d MB from %2$s and uploads up to the same back, %3$d s each at most. This uses your internet data.</item>
+        <item quantity="other">The router downloads up to %1$d MB from %2$s and uploads up to the same back, %3$d s each at most. This uses your internet data.</item>
+    </plurals>
+    <!-- One direction's result. %1$s: the size moved, "98 MB"; %2$s: the seconds it took, 8.5. -->
+    <string name="dashboard_speed_leg">%1$s · %2$s s</string>
+    <string name="dashboard_speed_downloading">Downloading…</string>
+    <string name="dashboard_speed_uploading">Uploading…</string>
+    <!-- Also shown on Network › SQM, which runs the same test. -->
+    <string name="dashboard_speed_down_failed">Download failed — is the router online?</string>
+    <string name="dashboard_speed_up_failed">Upload failed — is the router online?</string>
+</resources>

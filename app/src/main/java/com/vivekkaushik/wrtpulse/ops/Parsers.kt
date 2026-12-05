@@ -2444,7 +2444,7 @@ object Parsers {
             text.contains("Network unreachable", true) || text.contains("Network is unreachable", true) ->
                 UiText.res(R.string.wan_ping_no_route)
             loss == null -> text.trim().lines().lastOrNull()?.take(60)?.let { UiText.verbatim(it) }
-                ?: UiText.res(R.string.wan_ping_no_reply)
+                ?: UiText.res(R.string.common_no_reply)
             else -> null
         }
         return PingResult(label, target, loss ?: 100, avg, error)

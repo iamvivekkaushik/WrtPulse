@@ -205,7 +205,7 @@ class UpnpStore(
             j.begin(
                 JournalArea.Network, j.text(UiText.res(R.string.upnp_journal_screen)),
                 // "UPnP" is the protocol's name; the title around it is the journal's (JournalTitles).
-                if (onlyCommit) j.text(UiText.res(R.string.upnp_journal_commit_only)) else JournalTitles.of("UPnP", diff),
+                if (onlyCommit) j.text(UiText.res(R.string.upnp_journal_commit_only)) else j.text(JournalTitles.of(UiText.verbatim("UPnP"), diff)),
                 diff, listOf(command),
             )
         }

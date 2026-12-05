@@ -216,7 +216,7 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOfNotNull(
-                    store.availKb?.let { stringResource(R.string.system_packages_free, preciseBytes(it * 1024)) } ?: live?.flashFree,
+                    store.availKb?.let { stringResource(R.string.system_packages_free, preciseBytes(it * 1024)) } ?: live?.flashFree?.resolve(),
                     pluralStringResource(R.plurals.system_packages_installed, store.installed.size, store.installed.size),
                     PackageStore.feedAgeLabel(store.feedAgeSeconds)?.resolve(),
                 ).joinToString(" · "),

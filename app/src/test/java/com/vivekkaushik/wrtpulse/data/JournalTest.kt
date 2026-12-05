@@ -11,6 +11,8 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Ddns
 import com.vivekkaushik.wrtpulse.text.TestStrings
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ops.WgAdd
 import com.vivekkaushik.wrtpulse.ops.WgAddKeys
 import com.vivekkaushik.wrtpulse.ops.WgPrivateKey
@@ -43,7 +45,7 @@ internal fun testJournal(sink: ListSink, router: String = "home"): Journal =
 
 /** Every text field of an entry, as stored, Copy and Share included. */
 internal fun JournalEntry.everything(): String =
-    listOf(title, screen, why, readBack, rollback, diff.joinToString("\n"), commands.joinToString("\n"), asText("Today 20:12:04"), toString())
+    listOf(title, screen, why, readBack, rollback, diff.joinToString("\n"), commands.joinToString("\n"), asText("Today 20:12:04", TestStrings::resolve), toString())
         .joinToString("\n") { it ?: "" }
 
 class JournalMaskTest {
@@ -247,11 +249,11 @@ class JournalHandleTest {
     fun `the row's line says size and exit for a kept change, why for the others`() {
         val kept = JournalEntry(router = "r", epochMs = 0, area = JournalArea.Firewall, title = "t", screen = "s", result = JournalResult.Kept,
             exitCode = 0, diff = listOf("+ a", "+ b", "- c"))
-        assertEquals("3 ops · exit 0", kept.meta)
+        assertEquals("3 ops · exit 0", kept.meta.en())
         val failed = kept.copy(result = JournalResult.Failed, exitCode = 255, why = "download failed")
-        assertEquals("exit 255 · download failed", failed.meta)
+        assertEquals("exit 255 · download failed", failed.meta.en())
         val back = kept.copy(result = JournalResult.RolledBack, why = "no reply in 15 s · put back")
-        assertEquals("no reply in 15 s · put back", back.meta)
+        assertEquals("no reply in 15 s · put back", back.meta.en())
     }
 
     @Test
@@ -269,16 +271,16 @@ class JournalTitlesTest {
 
     @Test
     fun `one option reads as old to new`() {
-        assertEquals("radio0.channel 6 → 11", JournalTitles.of("Wireless", listOf("- wireless.radio0.channel='6'", "+ wireless.radio0.channel='11'")))
+        assertEquals("radio0.channel 6 → 11", JournalTitles.of(UiText.verbatim("Wireless"), listOf("- wireless.radio0.channel='6'", "+ wireless.radio0.channel='11'")).en())
         // The Wi-Fi sheet's paths come without their config name, and keep all they have.
-        assertEquals("radio0.channel 6 → 11", JournalTitles.of("Wireless", listOf("- radio0.channel='6'", "+ radio0.channel='11'")))
-        assertEquals("wan.proto set to pppoe", JournalTitles.of("WAN", listOf("+ network.wan.proto='pppoe'")))
-        assertEquals("wan6 removed", JournalTitles.of("WAN", listOf("- network.wan6")))
+        assertEquals("radio0.channel 6 → 11", JournalTitles.of(UiText.verbatim("Wireless"), listOf("- radio0.channel='6'", "+ radio0.channel='11'")).en())
+        assertEquals("wan.proto set to pppoe", JournalTitles.of(UiText.verbatim("WAN"), listOf("+ network.wan.proto='pppoe'")).en())
+        assertEquals("wan6 removed", JournalTitles.of(UiText.verbatim("WAN"), listOf("- network.wan6")).en())
     }
 
     @Test
     fun `a secret option is named, never quoted`() {
-        val t = JournalTitles.of("Wireless", listOf("- wireless.guest.key='••'", "+ wireless.guest.key='hunter22'"))
+        val t = JournalTitles.of(UiText.verbatim("Wireless"), listOf("- wireless.guest.key='••'", "+ wireless.guest.key='hunter22'")).en()
         assertEquals("guest.key changed", t)
     }
 
@@ -286,9 +288,9 @@ class JournalTitlesTest {
     fun `a new section, and several changes`() {
         assertEquals(
             "Added firewall.block_printer (3 lines)",
-            JournalTitles.of("Firewall", listOf("+ firewall.block_printer=rule", "+ firewall.block_printer.src='lan'", "+ firewall.block_printer.target='REJECT'")),
+            JournalTitles.of(UiText.verbatim("Firewall"), listOf("+ firewall.block_printer=rule", "+ firewall.block_printer.src='lan'", "+ firewall.block_printer.target='REJECT'")).en(),
         )
-        assertEquals("Firewall · 3 changes", JournalTitles.of("Firewall", listOf("- firewall.a.x='1'", "+ firewall.a.x='2'", "- firewall.b")))
+        assertEquals("Firewall · 3 changes", JournalTitles.of(UiText.verbatim("Firewall"), listOf("- firewall.a.x='1'", "+ firewall.a.x='2'", "- firewall.b")).en())
     }
 
     @Test
@@ -305,9 +307,9 @@ class JournalDaysTest {
     @Test
     fun `days read as today, yesterday, then the weekday`() {
         val today = LocalDate.of(2026, 12, 2)
-        assertEquals("TODAY · 2 DEC", JournalDays.label(today, today))
-        assertEquals("YESTERDAY · 1 DEC", JournalDays.label(today.minusDays(1), today))
-        assertEquals("MON · 30 NOV", JournalDays.label(LocalDate.of(2026, 11, 30), today))
+        assertEquals("TODAY · 2 DEC", JournalDays.label(today, today).en())
+        assertEquals("YESTERDAY · 1 DEC", JournalDays.label(today.minusDays(1), today).en())
+        assertEquals("MON · 30 NOV", JournalDays.label(LocalDate.of(2026, 11, 30), today).en())
     }
 
     @Test
@@ -316,9 +318,9 @@ class JournalDaysTest {
         fun at(d: Int, h: Int) = LocalDateTime.of(2026, 12, d, h, 0).toInstant(zone).toEpochMilli()
         fun e(id: Long, ms: Long) = JournalEntry(id, "r", ms, JournalArea.System, "t$id", "s", JournalResult.Kept)
         val groups = JournalDays.group(listOf(e(1, at(1, 21)), e(2, at(2, 19)), e(3, at(2, 20))), zone, LocalDate.of(2026, 12, 2))
-        assertEquals(listOf("TODAY · 2 DEC", "YESTERDAY · 1 DEC"), groups.map { it.first })
+        assertEquals(listOf("TODAY · 2 DEC", "YESTERDAY · 1 DEC"), groups.map { it.first.en() })
         assertEquals(listOf(3L, 2L), groups[0].second.map { it.id })
-        assertEquals("Today 20:00:00", JournalDays.stamp(at(2, 20), zone, LocalDate.of(2026, 12, 2)))
+        assertEquals("Today 20:00:00", JournalDays.stamp(at(2, 20), zone, LocalDate.of(2026, 12, 2)).en())
     }
 
     @Test

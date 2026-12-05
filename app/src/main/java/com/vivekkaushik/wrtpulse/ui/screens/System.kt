@@ -48,6 +48,7 @@ import com.vivekkaushik.wrtpulse.data.ZoneMismatch
 import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Regulatory
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
 import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
@@ -112,7 +113,7 @@ fun SystemScreen(
     /** Opens the Play listing. Null on a build not installed from Play, which hides the row. */
     onRate: (() -> Unit)? = null,
     /** Renames the router itself; returns what went wrong, or null once it took. */
-    onSetHostname: (suspend (String) -> String?)? = null,
+    onSetHostname: (suspend (String) -> UiText?)? = null,
 ) {
     var biometricDemo by remember { mutableStateOf(true) }
     var editingHostname by remember { mutableStateOf(false) }
@@ -240,7 +241,7 @@ fun SystemScreen(
                             }
                             Text(
                                 listOfNotNull(
-                                    if (isLive) (live!!.flashFree ?: "—") else stringResource(R.string.system_packages_free, "38.2 MB"), // i18n-keep: a size, the unit's symbol
+                                    if (isLive) (live!!.flashFree?.resolve() ?: "—") else stringResource(R.string.system_packages_free, "38.2 MB"), // i18n-keep: a size, the unit's symbol
                                     packages?.installed?.size?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.system_packages_installed, it, it) },
                                     updates.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.system_packages_updates, it, it) },
                                 ).joinToString(" · "),
@@ -510,13 +511,13 @@ internal fun routerHostname(input: String): String? =
 private fun HostnameDialog(
     current: String,
     onDismiss: () -> Unit,
-    onSave: suspend (String) -> String?,
+    onSave: suspend (String) -> UiText?,
     onSaved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<UiText?>(null) }
     val chosen = routerHostname(text)
     val changed = chosen != null && chosen != current
     Dialog(onDismissRequest = { if (!saving) onDismiss() }) {
@@ -547,7 +548,7 @@ private fun HostnameDialog(
                 modifier = Modifier.padding(top = 6.dp),
             )
             error?.let {
-                Text(it, style = sans(11.5f, 500, Wrt.Red, lineHeight = 17.sp), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = sans(11.5f, 500, Wrt.Red, lineHeight = 17.sp), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(16.dp))
             if (changed && !saving) {
@@ -608,7 +609,7 @@ private fun ThemeRow(choice: ThemeChoice, onChoice: (ThemeChoice) -> Unit) {
                         .clickable { if (!selected) onChoice(c) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(c.label, style = mono(9.5f, if (selected) 600 else 500, if (selected) Wrt.OnAccent else Wrt.TextDim))
+                    Text(stringResource(c.label), style = mono(9.5f, if (selected) 600 else 500, if (selected) Wrt.OnAccent else Wrt.TextDim))
                 }
             }
         }

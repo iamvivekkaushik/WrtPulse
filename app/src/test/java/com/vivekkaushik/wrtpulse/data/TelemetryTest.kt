@@ -236,7 +236,7 @@ class TelemetryTest {
         // The chart follows the lowest-metric link, not the busiest or the last seen.
         assertEquals("eth1", t.wanDevice)
         assertEquals(10f, t.down.last(), 0.1f)
-        assertTrue(t.deviceTotals["phy0-sta0"]!!.startsWith("since boot"))
+        assertTrue(t.deviceTotals["phy0-sta0"]!!.en().startsWith("since boot"))
 
         // Each uplink also keeps its OWN window. The WAN screen draws one interface at a
         // time, and drawing the shared `down` under every chip put the primary's spikes on

@@ -185,7 +185,7 @@ class DnsStore(
             journal = session.journal?.let { j ->
                 j.begin(
                     JournalArea.Network, j.text(UiText.res(R.string.dns_journal_screen)),
-                    JournalTitles.of(j.text(UiText.res(R.string.dns_journal_subject)), diff), diff, Commands.dnsApplyShown(steps),
+                    j.text(JournalTitles.of(UiText.res(R.string.dns_journal_subject), diff)), diff, Commands.dnsApplyShown(steps),
                 )
             }
             val result = try {

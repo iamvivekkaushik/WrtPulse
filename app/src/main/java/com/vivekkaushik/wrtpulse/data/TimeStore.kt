@@ -541,7 +541,7 @@ class TimeStore(
         val journal = session.journal?.let { j ->
             j.begin(
                 JournalArea.System, j.text(UiText.res(R.string.time_journal_screen)),
-                zone?.let { j.text(UiText.res(R.string.time_journal_zone, it.name)) } ?: JournalTitles.of(j.text(UiText.res(R.string.time_title)), diff),
+                zone?.let { j.text(UiText.res(R.string.time_journal_zone, it.name)) } ?: j.text(JournalTitles.of(UiText.res(R.string.time_title), diff)),
                 diff, listOf(commitLine().removePrefix("$ ")),
             )
         }

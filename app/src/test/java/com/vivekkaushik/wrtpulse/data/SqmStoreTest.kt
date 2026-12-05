@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -622,7 +624,7 @@ class SqmStoreTest {
         assertNull(note(60, 50, 1))
         assertNull(note(23, 10, null))
         assertNull(note(null, null, 4))
-        assertNull(SqmTest(SpeedResult(error = "Download failed"), queueOn = false).cpuNote(4))
+        assertNull(SqmTest(SpeedResult(error = UiText.res(R.string.dashboard_speed_down_failed)), queueOn = false).cpuNote(4))
     }
 
     @Test
@@ -749,7 +751,7 @@ class SqmStoreTest {
     @Test
     fun `a failed upload offers the download alone, and a failed test nothing`() = runTest {
         store.load()
-        speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = "Upload failed — is the router online?")
+        speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = UiText.res(R.string.dashboard_speed_up_failed))
         store.runTest()
         assertEquals(84_800L, store.test!!.downKbit)
         assertNull(store.test!!.upKbit)
@@ -758,7 +760,7 @@ class SqmStoreTest {
         assertEquals("10000", store.draft()!!.upload)
 
         store.revert()
-        speed = SpeedResult(error = "Download failed — is the router online?")
+        speed = SpeedResult(error = UiText.res(R.string.dashboard_speed_down_failed))
         store.runTest()
         assertNull(store.test!!.downKbit)
         store.useTest()

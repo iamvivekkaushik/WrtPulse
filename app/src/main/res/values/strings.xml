@@ -117,4 +117,49 @@
     <string name="common_hold_hint">Hold 3 s to confirm · release to cancel</string>
     <!-- Heading over the command a hold-to-confirm button runs. -->
     <string name="common_runs_on_hold"># runs on hold</string>
+    <!-- A router that did not answer: a status chip, a ping, the journal's missing exit code. -->
+    <string name="common_no_reply">no reply</string>
+    <string name="common_not_connected">Not connected.</string>
+    <!-- Under a review sheet: drop every staged change. -->
+    <string name="common_revert_all">Revert all</string>
+    <string name="common_nothing_runs">Nothing runs until you apply.</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_copied_short">Copied</string>
+    <string name="common_run_again">Run again</string>
+    <!-- Under a hold-to-confirm button. %1$d: seconds to hold. -->
+    <plurals name="common_hold_for">
+        <item quantity="one">Hold for %1$d s</item>
+        <item quantity="other">Hold for %1$d s</item>
+    </plurals>
+
+    <!-- App shell: the bottom navigation's tabs. -->
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_network">Network</string>
+    <string name="tab_clients">Clients</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="tab_system">System</string>
+    <!-- App shell › top bar: how long the router took to run the last poll, shown when slow. -->
+    <string name="shell_poll_ms">poll %1$d ms</string>
+    <!-- The strip under the top bar while the router is not answering. %1$s: the router's name. -->
+    <string name="shell_reconnecting_attempt">Reconnecting to %1$s — attempt %2$d of %3$d</string>
+    <string name="shell_reconnecting">Reconnecting to %1$s…</string>
+    <!-- %2$d: seconds since the last reply. -->
+    <plurals name="shell_no_reply_for">
+        <item quantity="one">No reply from %1$s for %2$d s — retrying</item>
+        <item quantity="other">No reply from %1$s for %2$d s — retrying</item>
+    </plurals>
+    <string name="shell_no_reply">No reply from %1$s — retrying</string>
+    <!-- Opens the router switcher. -->
+    <string name="shell_switch">Switch</string>
+    <!-- App shell › the router switcher sheet. -->
+    <string name="switcher_title">Switch router</string>
+    <string name="switcher_manage">Manage</string>
+    <!-- A router being reconnected to. %1$d: the attempt; %2$d: how many there will be. -->
+    <string name="switcher_retry">retry %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">tap to connect</string>
+    <string name="switcher_cd_selected">selected</string>
+    <string name="switcher_add">Add router</string>
+    <!-- The screen-lock prompt before saved routers open. -->
+    <string name="biometric_title">Unlock WrtPulse</string>
+    <string name="biometric_subtitle">Your screen lock protects saved router credentials</string>
 </resources>
