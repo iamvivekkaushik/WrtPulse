@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -198,7 +199,7 @@ class SnippetSafetyTest {
     fun `the pack's restarts and a reboot say what they cost`() {
         val wifi = SnippetSafety.cost("wifi reload")
         assertNotNull(wifi)
-        assertTrue(wifi!!.contains("this phone too"))
+        assertTrue(wifi!!.en().contains("this phone too"))
         assertNotNull(SnippetSafety.cost("/etc/init.d/dnsmasq restart"))
         assertNotNull(SnippetSafety.cost("reboot"))
         assertNotNull(SnippetSafety.cost("wifi down"))
@@ -354,7 +355,7 @@ class SnippetSafetyTest {
     fun `wg asks before it prints a key`() {
         asks("wg showconf wg0", "wg show wg0 private-key", "wg show all dump", "wg show wg0 preshared-keys")
         reads("wg", "wg show", "wg show wg0", "wg show wg0 latest-handshakes")
-        assertTrue(SnippetSafety.cost("wg showconf wg0")!!.contains("private key"))
+        assertTrue(SnippetSafety.cost("wg showconf wg0")!!.en().contains("private key"))
         assertNull(SnippetSafety.cost("wg set wg0 peer x remove"))
     }
 

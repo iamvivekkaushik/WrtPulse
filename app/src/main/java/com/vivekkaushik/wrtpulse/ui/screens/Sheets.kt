@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -131,8 +132,9 @@ fun SwitcherSheetContent(
             Text("Manage", style = sans(12f, 600, Wrt.AccentInk), modifier = Modifier.clickable(onClick = onManage))
         }
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val resources = LocalResources.current
             val entries: List<Pair<Router, com.vivekkaushik.wrtpulse.db.RouterEntity?>> =
-                saved?.map { e -> e.asRouter(connectedIdentity, null) to e }
+                saved?.map { e -> e.asRouter(connectedIdentity, null, resources) to e }
                     ?: Demo.routers.map { it to null }
             entries.forEach { (r, entity) ->
                 val selected = if (saved != null) r.status == RouterStatus.Online else r.name == currentRouter

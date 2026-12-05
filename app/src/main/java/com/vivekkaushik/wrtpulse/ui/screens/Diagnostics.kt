@@ -457,7 +457,7 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
                     .clickable(enabled = ready, onClick = onRun)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
-                Text(stringResource(R.string.diag_run), style = sans(12.5f, 650, Wrt.OnAccent))
+                Text(stringResource(R.string.common_run), style = sans(12.5f, 650, Wrt.OnAccent))
             }
         }
     }

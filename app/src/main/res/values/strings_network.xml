@@ -1914,8 +1914,6 @@
     <string name="upnp_remove_comment_restarts">It restarts miniupnpd, so every open port drops for a moment.</string>
     <string name="upnp_remove_comment_again">The device can ask for the port again.</string>
     <string name="upnp_unknown_device">unknown device</string>
-    <string name="upnp_remove">Remove</string>
-    <string name="upnp_removing">Removing…</string>
     <!-- A mapping's expiry, on the router's clock. %1$d: the router's epoch seconds. -->
     <string name="upnp_expiry_none">no expiry</string>
     <string name="upnp_expiry_at">expires at %1$d (router clock)</string>

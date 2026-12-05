@@ -396,7 +396,7 @@ private fun PackageDialog(
                         Spacer(Modifier.height(6.dp))
                     } else if (block == null) {
                         GhostButton(
-                            stringResource(R.string.packages_remove),
+                            stringResource(R.string.common_remove),
                             border = Wrt.Red.copy(alpha = 0.45f),
                             textColor = Wrt.Red,
                         ) { failure = null; action = PkgAction.Remove }
@@ -412,7 +412,7 @@ private fun PackageDialog(
                     }
                     if (ready) {
                         val (label, color, textColor) = when (action) {
-                            PkgAction.Remove -> Triple(stringResource(R.string.packages_remove), Wrt.RedFill, Wrt.OnRed)
+                            PkgAction.Remove -> Triple(stringResource(R.string.common_remove), Wrt.RedFill, Wrt.OnRed)
                             PkgAction.Upgrade -> Triple(stringResource(R.string.packages_upgrade), Wrt.AmberFill, Wrt.OnAccent)
                             else -> Triple(stringResource(R.string.install_install), Wrt.Accent, Wrt.OnAccent)
                         }

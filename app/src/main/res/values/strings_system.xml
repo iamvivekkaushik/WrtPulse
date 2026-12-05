@@ -256,7 +256,6 @@
     <string name="system_hostname_saved_as">Will be saved as %1$s.</string>
     <string name="system_hostname_unchanged">That is its name now.</string>
     <string name="system_hostname_applies">Applies at once; no reboot.</string>
-    <string name="system_hostname_saving">Saving…</string>
 
     <!-- System › Backup & restore: what the store says (#18). The archive is `sysupgrade -b`'s
          .tar.gz; "/tmp", "tar", "scp", "sysupgrade", "etc/" and file names stay as they are.
@@ -771,7 +770,6 @@
     <!-- %1$s: the version. -->
     <string name="packages_update_to">update to %1$s</string>
     <string name="packages_upgrade">Upgrade</string>
-    <string name="packages_remove">Remove</string>
     <string name="packages_asking">Asking the router…</string>
     <string name="packages_resolving">Resolving the install…</string>
     <!-- %1$s: the packages the install brings, comma-separated. -->
@@ -1552,7 +1550,6 @@
     <string name="diag_type_target">Type a target to see the command.</string>
     <string name="diag_stop">Stop</string>
     <string name="diag_stopping">Stopping…</string>
-    <string name="diag_run">Run</string>
     <!-- The run's state, beside its dot. -->
     <string name="diag_phase_ready">ready</string>
     <string name="diag_phase_running">running</string>
@@ -1895,4 +1892,239 @@
         <item quantity="one">%1$d pause</item>
         <item quantity="other">%1$d pauses</item>
     </plurals>
+
+    <!-- System › SSH keys: the router's authorized_keys. -->
+    <!-- %1$s: why, in the transport's words. -->
+    <string name="sshkeys_error_read">Couldn\'t read authorized_keys: %1$s</string>
+    <!-- Reasons shown after "Failed: ". -->
+    <string name="sshkeys_reason_not_public">that is not a public key line. Paste the contents of a .pub file — it starts with ssh-ed25519 or ssh-rsa.</string>
+    <string name="sshkeys_reason_not_landed">the key did not land in the file</string>
+    <string name="sshkeys_reason_still_there">the key is still in the file.</string>
+    <string name="sshkeys_reason_gone">the key is no longer in the file.</string>
+    <string name="sshkeys_reason_label_unchanged">the label did not change on the router.</string>
+    <string name="sshkeys_reason_no_app_key">this router has no app key stored. Re-add it from the router list to generate one.</string>
+    <string name="sshkeys_add_already">That key is already installed.</string>
+    <!-- %1$s: the start of the key's SHA256 fingerprint. -->
+    <string name="sshkeys_installed">Installed %1$s…</string>
+    <!-- %1$s: the key's label, or its type when it has none. -->
+    <string name="sshkeys_removed">Removed %1$s</string>
+    <string name="sshkeys_rename_same">That is already its label.</string>
+    <string name="sshkeys_renamed">Renamed to %1$s</string>
+    <!-- A key whose line has no comment. -->
+    <string name="sshkeys_no_label">(no label)</string>
+    <string name="sshkeys_app_key_already">The app\'s key is already installed.</string>
+    <string name="sshkeys_app_key_installed">Installed the app\'s key</string>
+    <!-- Why a key is not offered for removal. -->
+    <string name="sshkeys_block_app_key">This is the key WrtPulse is signed in with. Removing it ends this session and the app cannot reconnect.</string>
+    <string name="sshkeys_block_last_key">This is the only key, and dropbear is not accepting root\'s password. Removing it locks you out of this router until you reach it physically.</string>
+    <string name="sshkeys_warn_last_key">That was the last key. Password login is still enabled, so you are not locked out — but the app will fall back to a password.</string>
+    <!-- The change journal's entries. %1$s: the key's label or type; %2$s: the start of its fingerprint. -->
+    <string name="sshkeys_journal_screen">System › SSH keys</string>
+    <string name="sshkeys_journal_add">Add SSH key %1$s (%2$s…)</string>
+    <string name="sshkeys_journal_remove">Remove SSH key %1$s (%2$s…)</string>
+    <!-- %1$s: the old label; %2$s: the new one. -->
+    <string name="sshkeys_journal_relabel">Relabel SSH key %1$s → %2$s</string>
+
+    <!-- System › SSH keys: the screen. -->
+    <string name="sshkeys_title">SSH keys</string>
+    <string name="sshkeys_no_router">Connect to a router to manage keys.</string>
+    <string name="sshkeys_install_app_key">Install the app\'s key</string>
+    <string name="sshkeys_add">Add a key</string>
+    <string name="sshkeys_section_none">NO KEYS INSTALLED</string>
+    <string name="sshkeys_section_keys">AUTHORIZED KEYS</string>
+    <string name="sshkeys_none_note">Nothing can log in with a key. Only the password stands between this router and anyone on the network.</string>
+    <string name="sshkeys_who">WHO CAN LOG IN</string>
+    <!-- Tag: how many keys are in authorized_keys. -->
+    <plurals name="sshkeys_count">
+        <item quantity="one">%1$d KEY</item>
+        <item quantity="other">%1$d KEYS</item>
+    </plurals>
+    <string name="sshkeys_signs_in_own">WrtPulse signs in with its own key</string>
+    <string name="sshkeys_has_key_absent">WrtPulse has a key, but it is not on this router</string>
+    <string name="sshkeys_signs_in_password">WrtPulse signs in with a password</string>
+    <string name="sshkeys_paste_label">PUBLIC KEY LINE</string>
+    <string name="sshkeys_paste_hint">The contents of a .pub file — never the private half.</string>
+    <string name="sshkeys_install_this">Install this key</string>
+    <string name="sshkeys_cd_rename">rename</string>
+    <!-- A key that is not offered for removal. -->
+    <string name="sshkeys_cd_protected">protected</string>
+    <!-- Tag on the key the app signs in with. -->
+    <string name="sshkeys_tag_this_app">THIS APP</string>
+    <string name="sshkeys_password_label">PASSWORD LOGIN</string>
+    <string name="sshkeys_password_accepted">ACCEPTED</string>
+    <string name="sshkeys_password_off">OFF</string>
+    <string name="sshkeys_password_open">A password still gets you in, so the keys above are a convenience rather than a lock.</string>
+    <string name="sshkeys_password_refused">dropbear is refusing root\'s password. Only the keys above can log in as root.</string>
+    <!-- Why the app shows the commands to turn passwords off rather than running them. -->
+    <string name="sshkeys_password_note">Turning passwords off takes a dropbear restart, which ends this session — and if the key does not work you are locked out until you can reach the router physically. The app shows the commands rather than running them for you.</string>
+    <string name="sshkeys_rename_title">Rename this key</string>
+    <string name="sshkeys_rename_body">The label is the comment on its line in authorized_keys. It changes nothing about who can log in.</string>
+    <string name="sshkeys_label">LABEL</string>
+    <!-- %1$s: the label as it will be written, after unsafe characters are dropped. -->
+    <string name="sshkeys_rename_saved_as">Will be saved as %1$s.</string>
+    <string name="sshkeys_rename_now">That is its label now.</string>
+    <string name="sshkeys_rename_blank">Blank leaves it with no label.</string>
+    <!-- The characters a label may hold; ". _ @ -" are the characters themselves. -->
+    <string name="sshkeys_rename_alphabet">Letters, digits, spaces and . _ @ -</string>
+    <string name="sshkeys_remove_title">Remove this key?</string>
+    <string name="sshkeys_remove_body">Whoever holds this key loses access to the router.</string>
+
+    <!-- System › SSH keys › Use my own key (#3): a private key the user brings. -->
+    <!-- Why a paste or a picked file is not a key the app can use. %1$d: the file's size in KB. -->
+    <string name="keyimport_read_too_big">That is %1$d KB. A private key is a few KB at most, so this isn\'t one.</string>
+    <string name="keyimport_read_empty">There is nothing in it.</string>
+    <string name="keyimport_read_public">That is a public key, the half that goes on the router. Use the private half: the file without .pub.</string>
+    <string name="keyimport_read_unknown">That isn\'t a private key WrtPulse can read. It reads OpenSSH, PEM, PKCS#8 and PuTTY (.ppk) keys.</string>
+    <string name="keyimport_read_flattened">Its line breaks were lost on the way here, so it can\'t be read. Choose the file instead.</string>
+    <string name="keyimport_read_cant">WrtPulse can\'t read this key. It may be a kind it doesn\'t sign in with, like DSA or a security-key handle (-sk), or a damaged copy.</string>
+    <!-- %1$s: the key file's format, as its header names it: OpenSSH, PEM, PKCS#8, PuTTY. -->
+    <string name="keyimport_read_cant_format">WrtPulse can\'t read this %1$s key. It may be a kind it doesn\'t sign in with, like DSA or a security-key handle (-sk), or a damaged copy.</string>
+    <string name="keyimport_unlock_needs_passphrase">It is encrypted. Type its passphrase.</string>
+    <string name="keyimport_unlock_halves">Its private half doesn\'t match its public half, so it can\'t sign in.</string>
+    <string name="keyimport_unlock_rewrite">WrtPulse read it but couldn\'t rewrite it in the form it keeps keys in.</string>
+    <string name="keyimport_unlock_wrong">That passphrase didn\'t unlock it.</string>
+    <!-- %1$s: the ssh-keygen command that rewrites the key, kept as typed. -->
+    <string name="keyimport_unlock_wrong_pkcs8">That passphrase didn\'t unlock it. If it is right, the key uses an older PKCS#8 cipher WrtPulse can\'t read; `%1$s` rewrites it in OpenSSH form.</string>
+    <!-- Key types the app can't sign in with. ssh-dss, Ed448 are the key types' names. -->
+    <string name="keyimport_refuse_dsa">It is a DSA key (ssh-dss). OpenSSH and dropbear stopped taking those as too weak, and WrtPulse can\'t sign in with one.</string>
+    <string name="keyimport_refuse_ed448">It is an Ed448 key. dropbear has no Ed448, and WrtPulse can\'t sign in with one.</string>
+    <string name="keyimport_refuse_unknown">WrtPulse couldn\'t tell what kind of key it is.</string>
+    <!-- %1$s: the key's type as the file names it (ssh-xyz). -->
+    <string name="keyimport_refuse_type">WrtPulse can\'t sign in with a %1$s key.</string>
+    <!-- %1$s: the key's kind (Ed25519, ECDSA P-384, RSA); %2$s: the kinds this router's dropbear takes, as dropbearkey lists them ("ed25519, rsa"). -->
+    <string name="keyimport_router_refuses">dropbear on this router can\'t use %1$s keys. It takes %2$s.</string>
+    <string name="keyimport_blocked_same">WrtPulse already signs in to this router with this key.</string>
+    <string name="keyimport_blocked_root_blank">root has no password on this router, so dropbear lets any login in as root and a fresh login can\'t prove this key. Set root\'s password first (System › Root password).</string>
+    <string name="keyimport_blocked_options">This key is on the router with options in front of it (like from= or command=). Those may stop the commands WrtPulse runs, so it won\'t sign in with it or add a second line.</string>
+    <string name="keyimport_blocked_unsafe">WrtPulse can\'t write this key\'s line safely.</string>
+    <!-- A key as a sentence names it when it has no label. %1$s: its kind (Ed25519, RSA). -->
+    <string name="keyimport_key_kind">%1$s key</string>
+    <string name="keyimport_error_read">Couldn\'t read authorized_keys.</string>
+    <string name="keyimport_use_first">Read and unlock a key first.</string>
+    <string name="keyimport_use_running">A switch is already running.</string>
+    <string name="keyimport_use_unread">This router\'s authorized_keys hasn\'t been read, so nothing was tried. Read it again first.</string>
+    <string name="keyimport_use_unexpected">Stopped on an unexpected error. The steps above show how far it got.</string>
+    <string name="keyimport_use_read_failed">Couldn\'t read authorized_keys, so nothing was tried.</string>
+    <string name="keyimport_use_moved">authorized_keys changed since this screen read it, so nothing was written. What runs above is up to date now: check it, then press again.</string>
+    <!-- The steps of a switch, in order. -->
+    <string name="keyimport_step_add">Add it to authorized_keys</string>
+    <!-- %1$s@%2$s: the user and the router the login goes to (root@192.168.1.1). -->
+    <string name="keyimport_step_prove">Prove it: a fresh login as %1$s@%2$s with this key</string>
+    <string name="keyimport_step_keep">Keep it for this router, sealed with the Android Keystore</string>
+    <!-- %1$s: the key's label, or its kind. -->
+    <string name="keyimport_step_remove">Take the app\'s own key, %1$s, off the router</string>
+    <string name="keyimport_step_take_back">Take it back out of authorized_keys</string>
+    <!-- What a step came to, under its name. -->
+    <string name="keyimport_detail_no_answer">the router didn\'t answer</string>
+    <string name="keyimport_detail_landed">re-read: it is in the file</string>
+    <!-- %1$s: the no-op command the fresh login ran. -->
+    <string name="keyimport_detail_proved">signed in with it alone and ran %1$s</string>
+    <string name="keyimport_detail_not_kept">couldn\'t write it to this phone</string>
+    <string name="keyimport_detail_signs_in">WrtPulse signs in to this router with it now</string>
+    <string name="keyimport_detail_reread_failed">couldn\'t re-read authorized_keys</string>
+    <string name="keyimport_detail_still_there">it is still in the file</string>
+    <string name="keyimport_detail_gone">re-read: it is gone</string>
+    <string name="keyimport_detail_maybe_there">it may still be in the file</string>
+    <string name="keyimport_detail_refused">the router refused the key</string>
+    <!-- %1$s: the no-op command; %2$d: its exit status. -->
+    <string name="keyimport_detail_proof_exit">signed in, but %1$s exited %2$d</string>
+    <!-- How a switch that did not happen ended. -->
+    <string name="keyimport_failed_not_landed">The key didn\'t land in authorized_keys, so nothing switched.</string>
+    <string name="keyimport_failed_not_kept">The key works, but WrtPulse couldn\'t keep it on this phone, so nothing switched.</string>
+    <string name="keyimport_refused_auth">The router refused a login with this key, so nothing switched.</string>
+    <!-- %1$s: the key's kind (Ed25519, ECDSA P-384). Said when dropbear's key types could not be read. -->
+    <string name="keyimport_refused_auth_type">The router refused a login with this key, so nothing switched. dropbear may not take %1$s keys.</string>
+    <string name="keyimport_refused_host_key">The router\'s host key didn\'t match the one pinned for it, so the key wasn\'t tried and nothing switched.</string>
+    <!-- %1$s: the no-op command; %2$d: its exit status. -->
+    <string name="keyimport_refused_proof">A login with this key worked, but `%1$s` failed on it (exit %2$d), so nothing switched.</string>
+    <!-- %1$s: why the connection failed, in the transport's words. -->
+    <string name="keyimport_refused_other">Couldn\'t open a fresh login to prove it (%1$s), so nothing switched.</string>
+    <!-- After a failed switch that had added the key's line. -->
+    <string name="keyimport_back_done">The line this added was taken back out.</string>
+    <string name="keyimport_back_maybe">The line this added may still be in authorized_keys; the list below shows.</string>
+    <!-- Taking the app's old key off after a switch. Shown after "Failed: ". -->
+    <string name="keyimport_reason_nothing">nothing to take off.</string>
+    <string name="keyimport_reason_busy">something is already running.</string>
+    <string name="keyimport_reason_read">couldn\'t read authorized_keys.</string>
+    <!-- %1$s: the old key's label, or its kind. -->
+    <string name="keyimport_reason_way_in">the key WrtPulse signs in with isn\'t in authorized_keys, so %1$s stays.</string>
+    <string name="keyimport_reason_still_signs">WrtPulse still signs in with %1$s.</string>
+    <string name="keyimport_reason_reread">couldn\'t re-read authorized_keys.</string>
+    <string name="keyimport_reason_still_there">it is still in the file.</string>
+    <!-- %1$s: what the router printed, in its own words. -->
+    <string name="keyimport_reason_said">%1$s.</string>
+    <string name="keyimport_removed">Took %1$s off the router</string>
+    <!-- The change journal's entries. -->
+    <string name="keyimport_journal_screen">System › SSH keys › Use my own key</string>
+    <string name="keyimport_journal_switch">Switch to the imported key %1$s</string>
+    <string name="keyimport_journal_remove">Remove the app\'s old key %1$s</string>
+    <!-- One step in the journal's read-back: "Add it to authorized_keys: done (re-read: it is in the file)". -->
+    <string name="keyimport_journal_step">%1$s: %2$s</string>
+    <string name="keyimport_journal_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="keyimport_state_pending">pending</string>
+    <string name="keyimport_state_running">running</string>
+    <string name="keyimport_state_done">done</string>
+    <string name="keyimport_state_failed">failed</string>
+    <!-- System › SSH keys › Use my own key: the card. -->
+    <string name="keyimport_title">Use a key you already have</string>
+    <string name="keyimport_note_file_unreadable">Couldn\'t read that file.</string>
+    <string name="keyimport_note_clipboard_empty">The clipboard has no text in it.</string>
+    <!-- %1$s: the router's name. What the app signs in with today decides which. -->
+    <string name="keyimport_in_place_password">WrtPulse signs in to %1$s with it, in place of the password.</string>
+    <string name="keyimport_in_place_own">WrtPulse signs in to %1$s with it, in place of its own.</string>
+    <string name="keyimport_in_place_current">WrtPulse signs in to %1$s with it, in place of the key it uses now.</string>
+    <string name="keyimport_label_key">PRIVATE KEY</string>
+    <string name="keyimport_choose_file">Choose file</string>
+    <string name="keyimport_label_passphrase">PASSPHRASE</string>
+    <string name="keyimport_tag_encrypted">ENCRYPTED</string>
+    <string name="keyimport_passphrase_once">used once, not kept</string>
+    <string name="keyimport_cd_hide">Hide passphrase</string>
+    <string name="keyimport_cd_show">Show passphrase</string>
+    <string name="keyimport_unlocked">Unlocked on this phone. The passphrase is gone.</string>
+    <string name="keyimport_sealed">Sealed with the Android Keystore. Never leaves this phone.</string>
+    <string name="keyimport_unlocking">Unlocking…</string>
+    <string name="keyimport_proving">Proving…</string>
+    <string name="keyimport_unlock">Unlock</string>
+    <string name="keyimport_use">Use this key</string>
+    <!-- The pasted key's body, hidden. %1$s: a row of dots; %2$d: its size in bytes. -->
+    <plurals name="keyimport_key_hidden">
+        <item quantity="one">%1$s %2$d B, hidden</item>
+        <item quantity="other">%1$s %2$d B, hidden</item>
+    </plurals>
+    <string name="keyimport_paste_prompt">Paste the private key here, or choose its file.</string>
+    <string name="keyimport_not_usable">Not a key WrtPulse can use.</string>
+    <!-- Key file formats; the names stay as they are. -->
+    <string name="keyimport_formats">OpenSSH, PEM, PKCS#8 or PuTTY .ppk</string>
+    <string name="keyimport_fingerprint_hidden">Its fingerprint is inside the encryption.</string>
+    <string name="keyimport_well_unlock_first">Unlock it to see which key it is and whether this router has it.</string>
+    <string name="keyimport_well_reading">Reading this router\'s authorized_keys…</string>
+    <!-- %1$s: the key's label on the router, or its kind. -->
+    <string name="keyimport_well_on_router">already on this router as %1$s</string>
+    <string name="keyimport_well_not_yet">not authorized on this router yet; it is added first</string>
+    <string name="keyimport_read_again">Read again</string>
+    <!-- Heading over the commands a switch runs, before it runs them. -->
+    <string name="keyimport_what_runs">WHAT RUNS</string>
+    <string name="keyimport_runs_note">on a fresh login with this key alone, to the same router</string>
+    <string name="keyimport_writes_nothing">Nothing is written to the router.</string>
+    <!-- After a switch. %1$s: the router's name; %2$s: the key's label, or its kind. -->
+    <string name="keyimport_switched_added">WrtPulse signs in to %1$s with %2$s now, added to authorized_keys and proved with a fresh login.</string>
+    <string name="keyimport_switched">WrtPulse signs in to %1$s with %2$s now, proved with a fresh login.</string>
+    <string name="keyimport_wrote_nothing">Nothing was written to the router.</string>
+    <!-- %1$s: the app's old key, by label or kind. -->
+    <string name="keyimport_switched_removed">The app\'s own key, %1$s, is off the router.</string>
+    <!-- %1$s: why, as the steps above say it. -->
+    <string name="keyimport_switched_removal_failed">The app\'s own key couldn\'t be taken off: %1$s.</string>
+    <string name="keyimport_switched_password_dropped">WrtPulse no longer keeps this router\'s password.</string>
+    <string name="keyimport_switched_kept_generated">The app\'s own key, %1$s, is still on the router. Nothing holds it now.</string>
+    <string name="keyimport_switched_kept">The key it used before, %1$s, stays on the router.</string>
+    <string name="keyimport_taking_off">Taking it off…</string>
+    <string name="keyimport_take_off">Take %1$s off the router</string>
+    <!-- Under the button: what happens around the switch. %1$s: the app's old key, by label or kind. -->
+    <string name="keyimport_foot_remove">Proved with a fresh login first. Then the app\'s own key, %1$s, comes off this router.</string>
+    <string name="keyimport_foot_password_nothing">Proved with a fresh login first. Nothing is written to the router, and WrtPulse stops keeping this router\'s password.</string>
+    <string name="keyimport_foot_password">Proved with a fresh login first. Then WrtPulse stops keeping this router\'s password.</string>
+    <string name="keyimport_foot_kept_generated">Proved with a fresh login first. Nothing is written to the router: the app\'s own key, %1$s, stays until you take it off.</string>
+    <string name="keyimport_foot_nothing">Proved with a fresh login first. Nothing is written to the router.</string>
+    <string name="keyimport_foot_kept">Proved with a fresh login first. The key it uses now, %1$s, stays on the router.</string>
+    <string name="keyimport_foot_proved">Proved with a fresh login first.</string>
 </resources>

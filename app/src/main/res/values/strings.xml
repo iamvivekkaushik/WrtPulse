@@ -17,11 +17,16 @@
     <string name="common_continue">Continue</string>
     <string name="common_add">Add</string>
     <string name="common_save">Save</string>
+    <string name="common_saving">Saving…</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_removing">Removing…</string>
+    <string name="common_run">Run</string>
     <string name="common_scan">Scan</string>
     <string name="common_rescan">Rescan</string>
     <string name="common_label_password">PASSWORD</string>
     <string name="common_cd_show">show</string>
     <string name="common_cd_hide">hide</string>
+    <string name="common_cd_paste">paste</string>
     <string name="common_share">Share</string>
     <string name="common_copied">Copied to the clipboard.</string>
     <string name="common_applying">Applying…</string>
@@ -66,6 +71,8 @@
     <!-- Parts of a status line, each its own phrase: "wg0 up · 2 peers". -->
     <string name="common_list_dot">%1$s · %2$s</string>
     <string name="common_run_test">Run test</string>
+    <!-- A search with no results. %1$s: what was typed. -->
+    <string name="common_no_match">Nothing matches “%1$s”</string>
     <!-- Under a shortened command: tap to see the whole of it. -->
     <string name="common_view_command">· view command</string>
     <!-- An apply with the router's rollback armed (WAN, static routes): the notice, and the journal's words. -->

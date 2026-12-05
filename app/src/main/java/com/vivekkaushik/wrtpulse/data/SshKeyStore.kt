@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.AuthorizedKey
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.DropbearAuth
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
  * dropbear's authorized_keys — the list of identities that can log into this router.
@@ -35,7 +39,7 @@ class SshKeyStore(
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** True when the key this app authenticates with is actually on the router. */
     val appKeyInstalled: Boolean get() = keys.any { it.isAppKey }
@@ -55,40 +59,42 @@ class SshKeyStore(
             error = null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read authorized_keys: ${e.message}"
+            error = UiText.res(R.string.sshkeys_error_read, e.uiText())
         } finally {
             loading = false
         }
     }
 
     /** Appends a pasted public key. Idempotent — installing twice adds one line. */
-    suspend fun add(line: String): String {
-        val parsed = Commands.parsePublicKey(line)
-            ?: return "Failed: that is not a public key line. Paste the contents of a .pub " +
-                "file — it starts with ssh-ed25519 or ssh-rsa."
+    suspend fun add(line: String): Outcome {
+        val parsed = Commands.parsePublicKey(line) ?: return failed(UiText.res(R.string.sshkeys_reason_not_public))
         val (type, blob, comment) = parsed
-        if (keys.any { it.blob == blob }) return "That key is already installed."
+        if (keys.any { it.blob == blob }) return Outcome.notSent(UiText.res(R.string.sshkeys_add_already))
         val rebuilt = listOf(type, blob, comment).filter { it.isNotBlank() }.joinToString(" ")
         // Journaled (#25) with the key's blob masked: the type, the comment and the fingerprint name it.
         return session.journal.action(
-            JournalArea.System, "System › SSH keys",
-            "Add SSH key ${comment.ifBlank { type }} (${Parsers.keyFingerprint(blob).take(20)}…)",
+            JournalArea.System, UiText.res(R.string.sshkeys_journal_screen),
+            UiText.res(R.string.sshkeys_journal_add, comment.ifBlank { type }, Parsers.keyFingerprint(blob).take(20)),
             listOf(Commands.installKey(rebuilt)), secrets = listOf(blob),
         ) { addRun(rebuilt, blob) }
     }
 
-    private suspend fun addRun(rebuilt: String, blob: String): String {
+    private suspend fun addRun(rebuilt: String, blob: String): Outcome {
         busy = true
         return try {
             val out = session.exec(Commands.installKey(rebuilt), timeoutMs = 30_000)
             load()
             if (out.ok && keys.any { it.blob == blob }) {
-                "Installed ${Parsers.keyFingerprint(blob).take(20)}…"
+                Outcome.done(UiText.res(R.string.sshkeys_installed, Parsers.keyFingerprint(blob).take(20)))
             } else {
-                "Failed: ${out.stderr.trim().ifEmpty { "the key did not land in the file" }}"
+                val said = out.stderr.trim()
+                failed(
+                    if (said.isEmpty()) UiText.res(R.string.sshkeys_reason_not_landed) else UiText.verbatim(said),
+                    exitCode = out.exitCode.takeIf { !out.ok },
+                )
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e.uiText())
         } finally {
             busy = false
         }
@@ -98,29 +104,29 @@ class SshKeyStore(
      * Drops one key. Re-reads afterwards and confirms it is gone, because a write to the
      * file that decides who can log in is not something to take on trust.
      */
-    suspend fun remove(key: AuthorizedKey): String {
-        removalBlock(key, keys.size, auth)?.let { return "Failed: $it" }
+    suspend fun remove(key: AuthorizedKey): Outcome {
+        removalBlock(key, keys.size, auth)?.let { return failed(it) }
         return session.journal.action(
-            JournalArea.System, "System › SSH keys",
-            "Remove SSH key ${key.comment.ifBlank { key.shortType }} (${Parsers.keyFingerprint(key.blob).take(20)}…)",
+            JournalArea.System, UiText.res(R.string.sshkeys_journal_screen),
+            UiText.res(R.string.sshkeys_journal_remove, key.comment.ifBlank { key.shortType }, Parsers.keyFingerprint(key.blob).take(20)),
             listOf(Commands.removeKey(key.blob)), secrets = listOf(key.blob),
         ) { removeRun(key) }
     }
 
-    private suspend fun removeRun(key: AuthorizedKey): String {
+    private suspend fun removeRun(key: AuthorizedKey): Outcome {
         busy = true
         return try {
             val out = session.exec(Commands.removeKey(key.blob), timeoutMs = 30_000)
             load()
             if (!out.ok) {
-                "Failed: ${out.stderr.trim().ifEmpty { "exit ${out.exitCode}" }}"
+                failed(said(out.stderr, out.exitCode), exitCode = out.exitCode)
             } else if (keys.any { it.blob == key.blob }) {
-                "Failed: the key is still in the file."
+                failed(UiText.res(R.string.sshkeys_reason_still_there))
             } else {
-                "Removed ${key.comment.ifBlank { key.shortType }}"
+                Outcome.done(UiText.res(R.string.sshkeys_removed, key.comment.ifBlank { key.shortType }))
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e.uiText())
         } finally {
             busy = false
         }
@@ -131,29 +137,30 @@ class SshKeyStore(
      * dropbear, which is why this is safe on the app's own key too. Re-read and checked
      * afterwards, as [remove] is: a write to the access list is not taken on trust.
      */
-    suspend fun rename(key: AuthorizedKey, label: String): String {
+    suspend fun rename(key: AuthorizedKey, label: String): Outcome {
         val comment = Commands.cleanComment(label)
-        if (comment == key.comment) return "That is already its label."
+        if (comment == key.comment) return Outcome.notSent(UiText.res(R.string.sshkeys_rename_same))
         return session.journal.action(
-            JournalArea.System, "System › SSH keys", "Relabel SSH key ${key.comment.ifBlank { key.shortType }} → ${comment.ifBlank { "(no label)" }}",
+            JournalArea.System, UiText.res(R.string.sshkeys_journal_screen),
+            UiText.res(R.string.sshkeys_journal_relabel, key.comment.ifBlank { key.shortType }, labelText(comment)),
             listOf(Commands.renameKey(key.blob, comment)), secrets = listOf(key.blob),
         ) { renameRun(key, comment) }
     }
 
-    private suspend fun renameRun(key: AuthorizedKey, comment: String): String {
+    private suspend fun renameRun(key: AuthorizedKey, comment: String): Outcome {
         busy = true
         return try {
             val out = session.exec(Commands.renameKey(key.blob, comment), timeoutMs = 30_000)
             load()
             val now = keys.firstOrNull { it.blob == key.blob }
             when {
-                !out.ok -> "Failed: ${out.stderr.trim().ifEmpty { "exit ${out.exitCode}" }}"
-                now == null -> "Failed: the key is no longer in the file."
-                now.comment != comment -> "Failed: the label did not change on the router."
-                else -> "Renamed to ${comment.ifBlank { "(no label)" }}"
+                !out.ok -> failed(said(out.stderr, out.exitCode), exitCode = out.exitCode)
+                now == null -> failed(UiText.res(R.string.sshkeys_reason_gone))
+                now.comment != comment -> failed(UiText.res(R.string.sshkeys_reason_label_unchanged))
+                else -> Outcome.done(UiText.res(R.string.sshkeys_renamed, labelText(comment)))
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e.uiText())
         } finally {
             busy = false
         }
@@ -167,13 +174,12 @@ class SshKeyStore(
      * would still work on the existing session, so the caller is told exactly what was and
      * was not established.
      */
-    suspend fun installAppKey(): String {
-        val line = appPublicLine
-            ?: return "Failed: this router has no app key stored. Re-add it from the router " +
-                "list to generate one."
-        if (appKeyInstalled) return "The app's key is already installed."
+    suspend fun installAppKey(): Outcome {
+        val line = appPublicLine ?: return failed(UiText.res(R.string.sshkeys_reason_no_app_key))
+        if (appKeyInstalled) return Outcome.notSent(UiText.res(R.string.sshkeys_app_key_already))
+        // A key already in the list counts as installed, as it always did: only a failure is passed on.
         return add(line).let {
-            if (it.startsWith("Failed")) it else "Installed the app's key"
+            if (it.kind == Outcome.Kind.Failed) it else Outcome.done(UiText.res(R.string.sshkeys_app_key_installed))
         }
     }
 
@@ -185,35 +191,28 @@ class SshKeyStore(
          * dropbear will happily remove any of these: nothing on the router knows that one of
          * these lines is how the phone in your hand gets in. The app does.
          */
-        fun removalBlock(key: AuthorizedKey, total: Int, auth: DropbearAuth): String? = when {
-            key.isAppKey ->
-                "This is the key WrtPulse is signed in with. Removing it ends this session " +
-                    "and the app cannot reconnect."
-            total <= 1 && !auth.passwordsAccepted ->
-                "This is the only key, and dropbear is not accepting root's password. " +
-                    "Removing it locks you out of this router until you reach it physically."
+        fun removalBlock(key: AuthorizedKey, total: Int, auth: DropbearAuth): UiText? = when {
+            key.isAppKey -> UiText.res(R.string.sshkeys_block_app_key)
+            total <= 1 && !auth.passwordsAccepted -> UiText.res(R.string.sshkeys_block_last_key)
             else -> null
         }
 
         /** Removable, but the user should read a sentence first. */
-        fun removalWarning(total: Int, auth: DropbearAuth): String? = when {
-            total <= 1 && auth.passwordsAccepted ->
-                "That was the last key. Password login is still enabled, so you are not " +
-                    "locked out — but the app will fall back to a password."
+        fun removalWarning(total: Int, auth: DropbearAuth): UiText? = when {
+            total <= 1 && auth.passwordsAccepted -> UiText.res(R.string.sshkeys_warn_last_key)
             else -> null
         }
 
-        /**
-         * Why the app shows the password-auth setting but does not flip it.
-         *
-         * Changing it needs `/etc/init.d/dropbear restart`, which ends the session running
-         * the command — the same reason [ServiceStore] refuses to restart dropbear from a
-         * list row. And getting it wrong locks you out of the router for good. The commands
-         * are shown instead, to be run in the Terminal where the user can see what happens.
-         */
-        const val PASSWORD_AUTH_NOTE =
-            "Turning passwords off takes a dropbear restart, which ends this session — and " +
-                "if the key does not work you are locked out until you can reach the router " +
-                "physically. The app shows the commands rather than running them for you."
+        /** A key's label in a sentence: the comment as written, or "(no label)". */
+        fun labelText(comment: String): UiText =
+            if (comment.isBlank()) UiText.res(R.string.sshkeys_no_label) else UiText.verbatim(comment)
+
+        /** "Failed: <why>", with the router's exit code when it gave one. */
+        private fun failed(why: UiText, exitCode: Int? = null): Outcome =
+            Outcome.failed(UiText.res(R.string.common_failed, why), exitCode)
+
+        /** What a command said when it failed: its stderr, else its exit status. */
+        private fun said(stderr: String, exitCode: Int): UiText =
+            stderr.trim().ifEmpty { null }?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, exitCode)
     }
 }

@@ -375,7 +375,6 @@
     <!-- %1$s: the primary router's name. -->
     <string name="guest_open_primary">Open %1$s</string>
     <string name="guest_cd_copy">copy</string>
-    <string name="guest_removing">Removing…</string>
     <string name="guest_action_remove">Remove guest network</string>
     <string name="iot_action_remove">Remove IoT network</string>
     <string name="guest_remove_hold">Hold — removes the whole network</string>

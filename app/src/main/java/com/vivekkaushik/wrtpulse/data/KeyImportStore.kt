@@ -2,10 +2,12 @@ package com.vivekkaushik.wrtpulse.data
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
@@ -15,6 +17,9 @@ import com.vivekkaushik.wrtpulse.ops.AuthorizedKey
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.KeyImport
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +29,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** One step of a switch, with the command it runs on the router when it runs one. */
-data class ImportStep(val label: String, val command: String?, val state: State, val detail: String? = null) {
+data class ImportStep(val label: UiText, val command: String?, val state: State, val detail: UiText? = null) {
     enum class State { Pending, Running, Done, Failed }
 }
 
@@ -41,7 +46,7 @@ sealed interface ImportOutcome {
         /** The app's own key, taken off the router once the new one was proved. */
         val removed: AuthorizedKey?,
         /** Why taking the app's own key off did not work. The switch stands either way. */
-        val removalFailed: String?,
+        val removalFailed: UiText?,
         /** The key the app signed in with before, still on the router. */
         val kept: AuthorizedKey?,
         /** [kept] is the app's own generated key, which nothing holds any more. */
@@ -51,7 +56,7 @@ sealed interface ImportOutcome {
     ) : ImportOutcome
 
     /** Nothing switched: the app signs in as it did, and the router has what it had. */
-    data class Failed(val message: String) : ImportOutcome
+    data class Failed(val message: UiText) : ImportOutcome
 }
 
 /**
@@ -88,13 +93,13 @@ class KeyImportStore(
     /** The key's public half once unlocked — at once for a key with no passphrase. */
     var unlocked by mutableStateOf<AuthorizedKey?>(null); private set
     var unlocking by mutableStateOf(false); private set
-    var unlockError by mutableStateOf<String?>(null); private set
+    var unlockError by mutableStateOf<UiText?>(null); private set
 
     /** The router's last read: authorized_keys, dropbear's key types and policy, root's password. */
     var router by mutableStateOf<KeyImport.RouterKeys?>(null); private set
     var appKey by mutableStateOf<KeyImport.AppKey?>(null); private set
     var checking by mutableStateOf(false); private set
-    var checkError by mutableStateOf<String?>(null); private set
+    var checkError by mutableStateOf<UiText?>(null); private set
 
     var running by mutableStateOf(false); private set
     val steps = mutableStateListOf<ImportStep>()
@@ -135,7 +140,7 @@ class KeyImportStore(
         checking = true
         try {
             val facts = readRouter()
-            if (facts == null) checkError = "Couldn't read authorized_keys." else {
+            if (facts == null) checkError = UiText.res(R.string.keyimport_error_read) else {
                 router = facts
                 checkError = null
             }
@@ -254,12 +259,12 @@ class KeyImportStore(
      * stopping between the save and the switch a saved key the live session does not use.
      */
     suspend fun use(): ImportOutcome {
-        val key = unlocked ?: return ImportOutcome.Failed("Read and unlock a key first.")
-        val held = pem ?: return ImportOutcome.Failed("Read and unlock a key first.")
-        if (running) return ImportOutcome.Failed("A switch is already running.")
+        val key = unlocked ?: return ImportOutcome.Failed(UiText.res(R.string.keyimport_use_first))
+        val held = pem ?: return ImportOutcome.Failed(UiText.res(R.string.keyimport_use_first))
+        if (running) return ImportOutcome.Failed(UiText.res(R.string.keyimport_use_running))
         // What the screen showed. A run only writes what it showed, so without it nothing runs.
         val shown = plan ?: return finish(
-            ImportOutcome.Failed("This router's authorized_keys hasn't been read, so nothing was tried. Read it again first.")
+            ImportOutcome.Failed(UiText.res(R.string.keyimport_use_unread))
         )
         running = true
         outcome = null
@@ -271,7 +276,7 @@ class KeyImportStore(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                finish(ImportOutcome.Failed("Stopped on an unexpected error. The steps above show how far it got."))
+                finish(ImportOutcome.Failed(UiText.res(R.string.keyimport_use_unexpected)))
             } finally {
                 secret.fill(0)
                 running = false
@@ -283,7 +288,7 @@ class KeyImportStore(
         // Read fresh: what the screen showed may be minutes old, and the add, the proof and the
         // removal all hang on whether the key is in the file now.
         val before = readRouter()
-            ?: return finish(ImportOutcome.Failed("Couldn't read authorized_keys, so nothing was tried."))
+            ?: return finish(ImportOutcome.Failed(UiText.res(R.string.keyimport_use_read_failed)))
         val current = currentKeyOrNull()
         router = before
         appKey = current
@@ -292,24 +297,19 @@ class KeyImportStore(
         // The file moved since the screen read it: the writes would not be the ones it showed.
         // The screen now shows the new ones; a second press runs those.
         if (plan.add != shown.add || plan.removeOld?.blob != shown.removeOld?.blob) {
-            return finish(
-                ImportOutcome.Failed(
-                    "authorized_keys changed since this screen read it, so nothing was written. What runs above " +
-                        "is up to date now: check it, then press again."
-                )
-            )
+            return finish(ImportOutcome.Failed(UiText.res(R.string.keyimport_use_moved)))
         }
 
         val target = session.target
-        val addAt = plan.add?.let { addStep("Add it to authorized_keys", it) }
-        val proveAt = addStep("Prove it: a fresh login as ${target.username}@${target.label} with this key", Commands.KEY_PROOF)
-        val saveAt = addStep("Keep it for this router, sealed with the Android Keystore", null)
-        val removeAt = plan.removeOld?.let { addStep("Take the app's own key, ${nameOf(it)}, off the router", Commands.removeKey(it.blob)) }
+        val addAt = plan.add?.let { addStep(UiText.res(R.string.keyimport_step_add), it) }
+        val proveAt = addStep(UiText.res(R.string.keyimport_step_prove, target.username, target.label), Commands.KEY_PROOF)
+        val saveAt = addStep(UiText.res(R.string.keyimport_step_keep), null)
+        val removeAt = plan.removeOld?.let { addStep(UiText.res(R.string.keyimport_step_remove, nameOf(it)), Commands.removeKey(it.blob)) }
         // Journaled (#25) when it writes to the router: the add, the proof, the removal, with
         // every key blob masked. A switch to a key already there writes nothing and isn't.
         if (plan.add != null || plan.removeOld != null) {
             journal = session.journal?.begin(
-                JournalArea.System, "System › SSH keys › Use my own key", "Switch to the imported key ${nameOf(key)}",
+                JournalArea.System, UiText.res(R.string.keyimport_journal_screen), UiText.res(R.string.keyimport_journal_switch, nameOf(key)),
                 commands = listOfNotNull(plan.add, Commands.KEY_PROOF, plan.removeOld?.let { Commands.removeKey(it.blob) }),
                 secrets = listOfNotNull(key.blob, plan.removeOld?.blob),
             )
@@ -320,13 +320,13 @@ class KeyImportStore(
             val ran = execOrNull(plan.add)
             val after = readRouter()
             if (after == null || after.plainLine(key) == null) {
-                mark(addAt, ImportStep.State.Failed, ran?.let { said(it) } ?: "the router didn't answer")
+                mark(addAt, ImportStep.State.Failed, ran?.let { said(it) } ?: UiText.res(R.string.keyimport_detail_no_answer))
                 // Clean up only what may have landed: unread, or there in some other shape.
                 val back = if (after == null || after.mentions(key)) takeBack(key) else null
-                return finish(ImportOutcome.Failed("The key didn't land in authorized_keys, so nothing switched." + backNote(back)))
+                return finish(ImportOutcome.Failed(withBackNote(UiText.res(R.string.keyimport_failed_not_landed), back)))
             }
             router = after
-            mark(addAt, ImportStep.State.Done, "re-read: it is in the file")
+            mark(addAt, ImportStep.State.Done, UiText.res(R.string.keyimport_detail_landed))
         }
 
         mark(proveAt, ImportStep.State.Running)
@@ -334,9 +334,9 @@ class KeyImportStore(
         if (refused != null) {
             mark(proveAt, ImportStep.State.Failed, refusedDetail(refused))
             val back = if (plan.add != null) takeBack(key) else null
-            return finish(ImportOutcome.Failed(refusedMessage(refused, key) + backNote(back)))
+            return finish(ImportOutcome.Failed(withBackNote(refusedMessage(refused, key), back)))
         }
-        mark(proveAt, ImportStep.State.Done, "signed in with it alone and ran ${Commands.KEY_PROOF}")
+        mark(proveAt, ImportStep.State.Done, UiText.res(R.string.keyimport_detail_proved, Commands.KEY_PROOF))
 
         mark(saveAt, ImportStep.State.Running)
         val saved = try {
@@ -347,32 +347,30 @@ class KeyImportStore(
             false
         }
         if (!saved) {
-            mark(saveAt, ImportStep.State.Failed, "couldn't write it to this phone")
+            mark(saveAt, ImportStep.State.Failed, UiText.res(R.string.keyimport_detail_not_kept))
             val back = if (plan.add != null) takeBack(key) else null
-            return finish(
-                ImportOutcome.Failed("The key works, but WrtPulse couldn't keep it on this phone, so nothing switched." + backNote(back))
-            )
+            return finish(ImportOutcome.Failed(withBackNote(UiText.res(R.string.keyimport_failed_not_kept), back)))
         }
         // Reconnects present the new key from here on; the open connection carries on as it is.
         val kept = secret.copyOf()
         session.useCredentials { SshAuth.PrivateKey(kept.copyOf()) }
         appKey = KeyImport.AppKey(key.type, key.blob, generated = false)
-        mark(saveAt, ImportStep.State.Done, "WrtPulse signs in to this router with it now")
+        mark(saveAt, ImportStep.State.Done, UiText.res(R.string.keyimport_detail_signs_in))
         wipeKey()
 
-        var removalFailed: String? = null
+        var removalFailed: UiText? = null
         val old = plan.removeOld
         if (old != null && removeAt != null) {
             mark(removeAt, ImportStep.State.Running)
             val ran = execOrNull(Commands.removeKey(old.blob))
             val after = readRouter()
             removalFailed = when {
-                after == null -> "couldn't re-read authorized_keys"
-                after.mentions(old) -> ran?.let { said(it) } ?: "it is still in the file"
+                after == null -> UiText.res(R.string.keyimport_detail_reread_failed)
+                after.mentions(old) -> ran?.let { said(it) } ?: UiText.res(R.string.keyimport_detail_still_there)
                 else -> null
             }
             after?.let { router = it }
-            if (removalFailed == null) mark(removeAt, ImportStep.State.Done, "re-read: it is gone")
+            if (removalFailed == null) mark(removeAt, ImportStep.State.Done, UiText.res(R.string.keyimport_detail_gone))
             else mark(removeAt, ImportStep.State.Failed, removalFailed)
         }
         return finish(
@@ -392,15 +390,15 @@ class KeyImportStore(
      * After a switch to a key that was already on the router, nothing was written, so the
      * app's own key is still there with nothing holding it. This takes it off, on request.
      */
-    suspend fun removeKept(): String {
-        val done = outcome as? ImportOutcome.Switched ?: return "Failed: nothing to take off."
-        val old = done.kept?.takeIf { done.keptGenerated } ?: return "Failed: nothing to take off."
-        if (running) return "Failed: something is already running."
+    suspend fun removeKept(): Outcome {
+        val done = outcome as? ImportOutcome.Switched ?: return failed(R.string.keyimport_reason_nothing)
+        val old = done.kept?.takeIf { done.keptGenerated } ?: return failed(R.string.keyimport_reason_nothing)
+        if (running) return failed(R.string.keyimport_reason_busy)
         running = true
         return withContext(NonCancellable) {
             try {
-                takeOff(done, old).also { msg ->
-                    journal?.judge(msg)
+                takeOff(done, old).also { result ->
+                    journal?.judge(result)
                     journal = null
                 }
             } finally {
@@ -409,25 +407,31 @@ class KeyImportStore(
         }
     }
 
-    private suspend fun takeOff(done: ImportOutcome.Switched, old: AuthorizedKey): String {
-        val before = readRouter() ?: return "Failed: couldn't read authorized_keys."
+    private suspend fun takeOff(done: ImportOutcome.Switched, old: AuthorizedKey): Outcome {
+        val before = readRouter() ?: return failed(R.string.keyimport_reason_read)
         router = before
         // The way in has to stay: the key the app signs in with now must be on a line dropbear reads.
-        if (before.plainLine(done.key) == null) {
-            return "Failed: the key WrtPulse signs in with isn't in authorized_keys, so ${nameOf(old)} stays."
-        }
-        if (currentKeyOrNull()?.blob == old.blob) return "Failed: WrtPulse still signs in with ${nameOf(old)}."
+        if (before.plainLine(done.key) == null) return failed(R.string.keyimport_reason_way_in, nameOf(old))
+        if (currentKeyOrNull()?.blob == old.blob) return failed(R.string.keyimport_reason_still_signs, nameOf(old))
         journal = session.journal?.begin(
-            JournalArea.System, "System › SSH keys › Use my own key", "Remove the app's old key ${nameOf(old)}",
+            JournalArea.System, UiText.res(R.string.keyimport_journal_screen), UiText.res(R.string.keyimport_journal_remove, nameOf(old)),
             commands = listOf(Commands.removeKey(old.blob)), secrets = listOf(old.blob),
         )
         val ran = execOrNull(Commands.removeKey(old.blob))
-        val after = readRouter() ?: return "Failed: couldn't re-read authorized_keys."
+        val after = readRouter() ?: return failed(R.string.keyimport_reason_reread)
         router = after
-        if (after.mentions(old)) return "Failed: ${ran?.let { said(it) } ?: "it is still in the file"}."
+        if (after.mentions(old)) {
+            val why = ran?.let { UiText.res(R.string.keyimport_reason_said, said(it)) }
+                ?: UiText.res(R.string.keyimport_reason_still_there)
+            return Outcome.failed(UiText.res(R.string.common_failed, why), exitCode = ran?.exitCode?.takeIf { it != 0 })
+        }
         outcome = done.copy(kept = null, removed = old)
-        return "Took ${nameOf(old)} off the router"
+        return Outcome.done(UiText.res(R.string.keyimport_removed, nameOf(old)))
     }
+
+    /** "Failed: <reason>" for a removal that stopped before or without the router's word. */
+    private fun failed(@StringRes reason: Int, vararg args: Any): Outcome =
+        Outcome.failed(UiText.res(R.string.common_failed, UiText.res(reason, *args)))
 
     /** The card was closed or the screen left: drop every copy of the key and the form. */
     fun forget() {
@@ -475,13 +479,17 @@ class KeyImportStore(
      */
     private suspend fun takeBack(key: AuthorizedKey): Boolean {
         val command = Commands.takeBackKey(key.type, key.blob, key.comment) ?: return false
-        val at = addStep("Take it back out of authorized_keys", command)
+        val at = addStep(UiText.res(R.string.keyimport_step_take_back), command)
         mark(at, ImportStep.State.Running)
         execOrNull(command)
         val after = readRouter()
         val gone = after != null && !after.mentions(key)
         after?.let { router = it }
-        mark(at, if (gone) ImportStep.State.Done else ImportStep.State.Failed, if (gone) "re-read: it is gone" else "it may still be in the file")
+        mark(
+            at,
+            if (gone) ImportStep.State.Done else ImportStep.State.Failed,
+            UiText.res(if (gone) R.string.keyimport_detail_gone else R.string.keyimport_detail_maybe_there),
+        )
         return gone
     }
 
@@ -511,12 +519,12 @@ class KeyImportStore(
         null
     }
 
-    private fun addStep(label: String, command: String?): Int {
+    private fun addStep(label: UiText, command: String?): Int {
         steps += ImportStep(label, command, ImportStep.State.Pending)
         return steps.lastIndex
     }
 
-    private fun mark(at: Int, state: ImportStep.State, detail: String? = null) {
+    private fun mark(at: Int, state: ImportStep.State, detail: UiText? = null) {
         if (at in steps.indices) steps[at] = steps[at].copy(state = state, detail = detail)
     }
 
@@ -527,10 +535,7 @@ class KeyImportStore(
         outcome = result
         journal?.let { j ->
             when (result) {
-                is ImportOutcome.Switched -> j.kept(
-                    readBack = steps.joinToString("; ") { "${it.label}: ${it.state.name.lowercase()}" + (it.detail?.let { d -> " ($d)" } ?: "") },
-                    exitCode = null,
-                )
+                is ImportOutcome.Switched -> stepsReadBack()?.let { j.kept(readBack = it, exitCode = null) } ?: j.kept(exitCode = null)
                 is ImportOutcome.Failed -> j.failed(result.message, exitCode = null)
             }
         }
@@ -538,41 +543,59 @@ class KeyImportStore(
         return result
     }
 
-    private fun refusedDetail(e: SshException): String = when (e) {
-        is SshException.AuthFailed -> "the router refused the key"
-        is SshException.CommandFailed -> "signed in, but ${Commands.KEY_PROOF} exited ${e.exitCode}"
-        else -> e.message ?: "no answer"
+    /**
+     * The steps as the journal keeps them: "Add it to authorized_keys: done (re-read: it is in
+     * the file); …", each step a whole phrase and the list folded two at a time.
+     */
+    private fun stepsReadBack(): UiText? = steps.map { s ->
+        val state = UiText.res(
+            when (s.state) {
+                ImportStep.State.Pending -> R.string.keyimport_state_pending
+                ImportStep.State.Running -> R.string.keyimport_state_running
+                ImportStep.State.Done -> R.string.keyimport_state_done
+                ImportStep.State.Failed -> R.string.keyimport_state_failed
+            },
+        )
+        s.detail?.let { UiText.res(R.string.keyimport_journal_step_detail, s.label, state, it) }
+            ?: UiText.res(R.string.keyimport_journal_step, s.label, state)
+    }.reduceOrNull { a, b -> UiText.res(R.string.common_list_semicolon, a, b) }
+
+    private fun refusedDetail(e: SshException): UiText = when (e) {
+        is SshException.AuthFailed -> UiText.res(R.string.keyimport_detail_refused)
+        is SshException.CommandFailed -> UiText.res(R.string.keyimport_detail_proof_exit, Commands.KEY_PROOF, e.exitCode)
+        else -> if (e.message == null) UiText.res(R.string.common_no_answer) else e.uiText()
     }
 
-    private fun refusedMessage(e: SshException, key: AuthorizedKey): String = when (e) {
+    private fun refusedMessage(e: SshException, key: AuthorizedKey): UiText = when (e) {
         is SshException.AuthFailed ->
-            "The router refused a login with this key, so nothing switched." +
-                (if (router?.types == null) " dropbear may not take ${KeyImport.label(key.type)} keys." else "")
-        is SshException.HostKeyChanged, is SshException.UnknownHostKey ->
-            "The router's host key didn't match the one pinned for it, so the key wasn't tried and nothing switched."
-        is SshException.CommandFailed ->
-            "A login with this key worked, but `${Commands.KEY_PROOF}` failed on it (exit ${e.exitCode}), so nothing switched."
-        else -> "Couldn't open a fresh login to prove it (${e.message}), so nothing switched."
+            if (router?.types == null) UiText.res(R.string.keyimport_refused_auth_type, KeyImport.label(key.type))
+            else UiText.res(R.string.keyimport_refused_auth)
+        is SshException.HostKeyChanged, is SshException.UnknownHostKey -> UiText.res(R.string.keyimport_refused_host_key)
+        is SshException.CommandFailed -> UiText.res(R.string.keyimport_refused_proof, Commands.KEY_PROOF, e.exitCode)
+        else -> UiText.res(R.string.keyimport_refused_other, e.uiText())
     }
 
-    private fun backNote(back: Boolean?): String = when (back) {
-        true -> " The line this added was taken back out."
-        false -> " The line this added may still be in authorized_keys; the list below shows."
-        null -> ""
+    /** [message], then what became of the line this run added, when it added one. */
+    private fun withBackNote(message: UiText, back: Boolean?): UiText = when (back) {
+        true -> UiText.res(R.string.common_sentences_2, message, UiText.res(R.string.keyimport_back_done))
+        false -> UiText.res(R.string.common_sentences_2, message, UiText.res(R.string.keyimport_back_maybe))
+        null -> message
     }
 
     /** What a command said when it failed: stderr, else stdout's last line, else the exit code. */
-    private fun said(ran: ExecResult): String =
+    private fun said(ran: ExecResult): UiText =
         ran.stderr.trim().ifEmpty {
             ran.stdout.trim().lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
-        }.ifEmpty { "exit ${ran.exitCode}" }
+        }.ifEmpty { null }?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, ran.exitCode)
 
     companion object {
         /** The router is on the LAN and has just answered on the live session. */
         const val PROOF_TIMEOUT_MS = 10_000L
 
-        /** A key as a sentence names it: its label on the router, else its kind. */
-        fun nameOf(key: AuthorizedKey): String = key.comment.ifBlank { KeyImport.label(key.type) + " key" }
+        /** A key as a sentence names it: its label on the router, else its kind ("Ed25519 key"). */
+        fun nameOf(key: AuthorizedKey): UiText =
+            if (key.comment.isBlank()) UiText.res(R.string.keyimport_key_kind, KeyImport.label(key.type))
+            else UiText.verbatim(key.comment)
     }
 }
 

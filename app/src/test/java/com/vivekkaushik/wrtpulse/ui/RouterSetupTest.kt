@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.ui
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.HostKeyStore
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ui.screens.OnboardingFlow
 import com.vivekkaushik.wrtpulse.ui.screens.forgetRouterNotes
 import com.vivekkaushik.wrtpulse.ui.screens.routerAddress
@@ -83,12 +84,12 @@ class ConnectGateTest {
     @Test
     fun `the address is still required`() {
         assertNotNull(OnboardingFlow.connectBlock(""))
-        assertTrue(OnboardingFlow.connectBlock("")!!.contains("address"))
+        assertTrue(OnboardingFlow.connectBlock("")!!.en().contains("address"))
     }
 
     @Test
     fun `nothing in the gate mentions a password any more`() {
-        assertFalse(OnboardingFlow.connectBlock("").orEmpty().contains("password", ignoreCase = true))
+        assertFalse(OnboardingFlow.connectBlock("")?.en().orEmpty().contains("password", ignoreCase = true))
     }
 }
 
@@ -110,48 +111,48 @@ class ForgetRouterNotesTest {
     @Test
     fun `forgetting always says the router itself is untouched`() {
         val notes = forgetRouterNotes(entity(), connectedIdentity = null)
-        assertTrue(notes.any { it.contains("Nothing changes on the router") })
+        assertTrue(notes.any { it.en().contains("Nothing changes on the router") })
     }
 
     /** The app cannot take its key back off the router by deleting a local row. */
     @Test
     fun `a stored key warns that it stays in authorized_keys`() {
         val notes = forgetRouterNotes(entity(key = byteArrayOf(9)), connectedIdentity = null)
-        assertTrue(notes.any { it.contains("authorized_keys") })
+        assertTrue(notes.any { it.en().contains("authorized_keys") })
     }
 
     @Test
     fun `no stored key means no key warning`() {
         val notes = forgetRouterNotes(entity(key = null), connectedIdentity = null)
-        assertFalse(notes.any { it.contains("authorized_keys") })
+        assertFalse(notes.any { it.en().contains("authorized_keys") })
     }
 
     @Test
     fun `forgetting the router you are connected to says the session survives`() {
         val notes = forgetRouterNotes(entity(host = "192.168.2.1"), connectedIdentity = "192.168.2.1:22")
-        assertTrue(notes.any { it.contains("session stays open") })
+        assertTrue(notes.any { it.en().contains("session stays open") })
     }
 
     @Test
     fun `a different connected router raises no session note`() {
         val notes = forgetRouterNotes(entity(host = "192.168.2.1"), connectedIdentity = "10.0.0.1:22")
-        assertFalse(notes.any { it.contains("session stays open") })
+        assertFalse(notes.any { it.en().contains("session stays open") })
     }
 
     @Test
     fun `a router with no snippets of its own says nothing about snippets`() {
         val notes = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 0)
-        assertFalse(notes.any { it.contains("snippet") })
+        assertFalse(notes.any { it.en().contains("snippet") })
     }
 
     /** They are deleted with the row, so the dialog says so before Forget is pressed. */
     @Test
     fun `snippets kept for the router are named before they go`() {
         val one = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 1)
-        assertTrue(one.any { it.contains("the terminal snippet kept for it are deleted") })
+        assertTrue(one.any { it.en().contains("the terminal snippet kept for it are deleted") })
         val three = forgetRouterNotes(entity(), connectedIdentity = null, snippets = 3)
-        assertTrue(three.any { it.contains("the 3 terminal snippets kept for it are deleted") })
-        assertTrue(three.any { it.contains("Nothing changes on the router") })
+        assertTrue(three.any { it.en().contains("the 3 terminal snippets kept for it are deleted") })
+        assertTrue(three.any { it.en().contains("Nothing changes on the router") })
     }
 }
 
@@ -320,24 +321,24 @@ class RouterAddressTest {
     fun `changing the address says what it does not do`() {
         val e = entity()
         val notes = routerAddressNotes(e, "192.168.2.1", connectedIdentity = null)
-        assertTrue(notes.any { it.contains("not the router's own address") })
+        assertTrue(notes.any { it.en().contains("not the router's own address") })
         // The pin moves with the entry: no re-accepting a fingerprint, and a mismatch at the
         // new address is a different router, said in those words.
-        assertTrue(notes.any { it.contains("moves with it") && it.contains("changed-key warning") })
-        assertFalse(notes.any { it.contains("first contact:") })
+        assertTrue(notes.any { it.en().contains("moves with it") && it.en().contains("changed-key warning") })
+        assertFalse(notes.any { it.en().contains("first contact:") })
     }
 
     @Test
     fun `an unchanged address needs no warning`() {
         val e = entity()
-        assertEquals(emptyList<String>(), routerAddressNotes(e, "192.168.1.1", connectedIdentity = null))
+        assertEquals(emptyList<Any>(), routerAddressNotes(e, "192.168.1.1", connectedIdentity = null))
     }
 
     @Test
     fun `a live session is called out as staying where it is`() {
         val e = entity()
         val notes = routerAddressNotes(e, "192.168.2.1", connectedIdentity = e.identity)
-        assertTrue(notes.any { it.contains("stays on 192.168.1.1") })
+        assertTrue(notes.any { it.en().contains("stays on 192.168.1.1") })
     }
 
     /** Which row is live is decided by identity, since two rows can share an address. */
@@ -345,7 +346,7 @@ class RouterAddressTest {
     fun `a session on another router at the same address does not count as this one`() {
         val e = entity()
         val notes = routerAddressNotes(e, "192.168.2.1", connectedIdentity = "some-other-router")
-        assertFalse(notes.any { it.contains("stays on") })
+        assertFalse(notes.any { it.en().contains("stays on") })
     }
 }
 
@@ -394,10 +395,10 @@ class RouterIdentityTest {
 
     @Test
     fun `the first-contact screen names who else lives at the address`() {
-        val one = sameAddressNote(listOf("home.gw"), "192.168.1.1")
+        val one = sameAddressNote(listOf("home.gw"), "192.168.1.1").en()
         assertTrue(one, one.contains("\u201chome.gw\u201d is also saved at 192.168.1.1"))
         assertTrue(one.contains("reflash"))
-        val two = sameAddressNote(listOf("home.gw", "lab"), "192.168.1.1")
+        val two = sameAddressNote(listOf("home.gw", "lab"), "192.168.1.1").en()
         assertTrue(two, two.contains("\u201chome.gw\u201d, \u201clab\u201d are also saved"))
     }
 

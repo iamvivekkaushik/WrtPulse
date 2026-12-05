@@ -568,7 +568,7 @@ private fun HostnameDialog(
                         .border(1.dp, Wrt.BorderInput, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(if (saving) R.string.system_hostname_saving else R.string.common_save), style = sans(13.5f, 600, Wrt.TextDim))
+                    Text(stringResource(if (saving) R.string.common_saving else R.string.common_save), style = sans(13.5f, 600, Wrt.TextDim))
                 }
             }
             Spacer(Modifier.height(6.dp))

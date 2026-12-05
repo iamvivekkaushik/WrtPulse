@@ -42,6 +42,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -886,9 +887,8 @@ private fun WrtPulseApp() {
                         routerName = change.target.host,
                         savedKey = change.saved.sha256Fingerprint,
                         presentedKey = change.presented.sha256Fingerprint,
-                        savedLabel = "SAVED KEY",
-                        subtitle = "${change.target.host} presented a different key than the one saved earlier. " +
-                            "Either the router was reset or reflashed — or something between you and it is intercepting the connection.",
+                        savedLabel = stringResource(R.string.hostkey_saved),
+                        subtitle = stringResource(R.string.hostkey_subtitle, change.target.host),
                         onDisconnect = { flow.dropChangedKey(); dest = Dest.Onboarding1 },
                         onTrust = {
                             flow.trustChangedKey(

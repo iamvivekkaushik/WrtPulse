@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The saved-router list, adding a router (onboarding 01–03) and the changed host key screen
+    (#18). Keys: routers_*, onboarding_*, hostkey_*.
+-->
+<resources>
+    <!-- Routers: the saved-router list. -->
+    <string name="routers_title">Routers</string>
+    <!-- A router's card, third line. -->
+    <string name="routers_just_now">just now</string>
+    <string name="routers_detail_connected">connected</string>
+    <!-- The app signs in to this router with a key, not a password. -->
+    <string name="routers_detail_key">key</string>
+    <!-- Filter chips. Home, Office and Parents are the design-time list's groups. -->
+    <string name="routers_filter_all">All</string>
+    <string name="routers_filter_home">Home</string>
+    <string name="routers_filter_office">Office</string>
+    <string name="routers_filter_parents">Parents</string>
+    <string name="routers_cd_search">search</string>
+    <string name="routers_cd_about">about WrtPulse</string>
+    <string name="routers_cd_add">add router</string>
+    <string name="routers_cd_close_search">close search</string>
+    <string name="routers_search_hint">Name, address or model</string>
+    <!-- The section of routers filed under no group. -->
+    <string name="routers_ungrouped">Ungrouped</string>
+    <!-- %1$s: the group's name. -->
+    <string name="routers_cd_pin">pin %1$s</string>
+    <string name="routers_cd_unpin">unpin %1$s</string>
+    <string name="routers_empty">No routers saved yet — add one below.</string>
+    <!-- %1$s: what was typed. -->
+    <string name="routers_no_match">Nothing matches “%1$s” — try a name, address or model.</string>
+    <!-- A router's state, beside its dot. -->
+    <string name="routers_status_online">online</string>
+    <string name="routers_status_connecting">connecting</string>
+    <string name="routers_status_offline">offline</string>
+    <string name="routers_status_saved">saved</string>
+    <!-- Tag on a router that is a mesh node of another saved one. -->
+    <string name="routers_tag_node">NODE</string>
+
+    <!-- Routers › Edit router: name, address and group, all kept on the phone. -->
+    <string name="routers_edit_title">Edit router</string>
+    <string name="routers_edit_saved_router">saved router</string>
+    <string name="routers_label_name">NAME</string>
+    <string name="routers_label_address">ADDRESS</string>
+    <string name="routers_label_group">GROUP</string>
+    <string name="routers_address_hint">An IP or hostname, optionally host:port.</string>
+    <string name="routers_group_hint">Optional — Home, Office, a client\'s name. Blank leaves it in none.</string>
+    <!-- %1$s: the group's name. -->
+    <string name="routers_group_filed">Filed under %1$s on the list.</string>
+    <string name="routers_block_name">A router needs a name to show on its card.</string>
+    <string name="routers_block_address">Enter an address — an IP or a hostname.</string>
+    <!-- What changing a saved entry's address does and does not do. "Network · LAN & local network" is a screen's name. -->
+    <string name="routers_note_address">This changes where the app looks for the router, not the router\'s own address. To move the router itself, use Network · LAN &amp; local network while connected to it.</string>
+    <!-- %1$s: the new address. -->
+    <string name="routers_note_host_key">The host key saved for this entry moves with it. If a different router answers at %1$s, you get the changed-key warning, not a first-contact prompt.</string>
+    <!-- %1$s: the address the session is open on now. -->
+    <string name="routers_note_session">The session open on %1$s right now stays on %1$s until you reconnect.</string>
+
+    <!-- Routers › Forget this router? -->
+    <string name="routers_forget_title">Forget this router?</string>
+    <string name="routers_forget">Forget</string>
+    <string name="routers_forget_mesh">This router is a mesh node. Its pre-mesh backup is filed under this entry; delete the entry and Leave mesh can no longer find it. Leave the mesh from Network · Mesh first if you want the router back the way it was.</string>
+    <string name="routers_forget_key">The app\'s SSH key stays in this router\'s authorized_keys. Remove it from System · SSH keys first if you want it gone.</string>
+    <string name="routers_forget_connected">You are connected to this router now. The session stays open, but the saved entry goes.</string>
+    <string name="routers_forget_deleted">Its saved password or key and its pinned host key are deleted from this phone. So is its change journal. Nothing changes on the router.</string>
+    <!-- %1$d: terminal snippets kept for this router alone. -->
+    <plurals name="routers_forget_deleted_snippets">
+        <item quantity="one">Its saved password or key, its pinned host key and the terminal snippet kept for it are deleted from this phone. So is its change journal. Nothing changes on the router.</item>
+        <item quantity="other">Its saved password or key, its pinned host key and the %1$d terminal snippets kept for it are deleted from this phone. So is its change journal. Nothing changes on the router.</item>
+    </plurals>
+    <!-- Onboarding 01: connect. -->
+    <string name="onboarding_connect_title">Connect to your router</string>
+    <string name="onboarding_connect_body">WrtPulse manages OpenWrt over SSH. Nothing is installed on the router — commands run remotely, results render here.</string>
+    <string name="onboarding_gateway">Found a gateway — is this your router?</string>
+    <!-- Fills the address field with the gateway found. -->
+    <string name="onboarding_gateway_use">Use</string>
+    <string name="onboarding_label_host">HOST</string>
+    <string name="onboarding_label_port">PORT</string>
+    <string name="onboarding_label_username">USERNAME</string>
+    <string name="onboarding_password_hint">Leave blank if root has no password yet — that is how OpenWrt ships.</string>
+    <string name="onboarding_connecting">Connecting…</string>
+    <string name="onboarding_connect">Connect</string>
+    <string name="onboarding_credentials_note">Credentials stay on this device — sent only to the router.</string>
+    <string name="onboarding_cd_hide_password">hide password</string>
+    <string name="onboarding_cd_show_password">show password</string>
+    <string name="onboarding_block_address">Enter the router\'s address.</string>
+    <!-- Why a connection failed. %1$s: the address tried. -->
+    <string name="onboarding_error_unreachable">Can\'t reach %1$s — check the address and that you\'re on the router\'s network.</string>
+    <string name="onboarding_error_timeout">The router didn\'t answer in time.</string>
+    <string name="onboarding_error_auth">The router rejected that password.</string>
+    <!-- %1$s: what the router printed, or its exit status. -->
+    <string name="onboarding_error_command">Signed in, but a setup command failed: %1$s</string>
+    <string name="onboarding_error_unknown_key">This router isn\'t recognised yet.</string>
+    <string name="onboarding_error_key_changed">This router\'s key changed — confirm it before connecting.</string>
+    <string name="onboarding_error_dropped">The connection dropped while setting up.</string>
+
+    <!-- Onboarding 02: the router's host key, at first contact. -->
+    <string name="onboarding_found_title">We found this router</string>
+    <string name="onboarding_found_body">Confirm it\'s yours before WrtPulse trusts it.</string>
+    <string name="onboarding_found_identity">Identity details load after you sign in</string>
+    <string name="onboarding_label_key_type">KEY TYPE</string>
+    <string name="onboarding_host_key_label">HOST KEY — FIRST CONTACT</string>
+    <string name="onboarding_host_key_body">Read before sign-in — no password has been sent yet. Saved when you confirm. If it ever changes, WrtPulse blocks the connection and warns you first.</string>
+    <!-- A saved router's name, quoted, in the sentence below. -->
+    <string name="onboarding_quoted">“%1$s”</string>
+    <!-- Saved routers at this address with a different key. %1$s: their names, quoted; %2$s: the address. -->
+    <plurals name="onboarding_same_address">
+        <item quantity="one">%1$s is also saved at %2$s, with a different key. If this is that router after a reset or reflash, go back and open it from your list instead so the changed key is reviewed rather than saved as a new router.</item>
+        <item quantity="other">%1$s are also saved at %2$s, with a different key. If this is that router after a reset or reflash, go back and open it from your list instead so the changed key is reviewed rather than saved as a new router.</item>
+    </plurals>
+    <string name="onboarding_signing_in">Signing in…</string>
+    <string name="onboarding_confirm">Yes, that\'s my router</string>
+    <string name="onboarding_reject">Not mine — go back</string>
+
+    <!-- Onboarding 03: the app's own SSH key. -->
+    <!-- %1$s: the router's model and firmware, as it reported them. -->
+    <string name="onboarding_connected">Connected · %1$s</string>
+    <string name="onboarding_key_title">Skip the password next time</string>
+    <string name="onboarding_key_body">WrtPulse can install its own SSH key on the router, then sign in with the key from now on.</string>
+    <string name="onboarding_option_key">Install the app\'s key</string>
+    <string name="onboarding_tag_recommended">RECOMMENDED</string>
+    <string name="onboarding_option_key_body">Your password is used once to install the key, then discarded. Nothing is stored.</string>
+    <string name="onboarding_option_password">Keep using the password</string>
+    <string name="onboarding_option_password_body">Stored encrypted on this phone (Android Keystore), unlocked with your screen lock.</string>
+    <string name="onboarding_view_command">view full command</string>
+    <string name="onboarding_commands_note">Every action in WrtPulse can show the exact shell command it runs.</string>
+    <string name="onboarding_installing">Installing key…</string>
+    <string name="onboarding_install_finish">Install key &amp; finish</string>
+    <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_remove_later">You can remove the key any time in System → SSH keys.</string>
+
+    <!-- The router presented a different host key than the one pinned for it. -->
+    <string name="hostkey_blocked">CONNECTION BLOCKED</string>
+    <string name="hostkey_title">This router\'s identity changed</string>
+    <!-- %1$s: the router's address. -->
+    <string name="hostkey_subtitle">%1$s presented a different key than the one saved earlier. Either the router was reset or reflashed — or something between you and it is intercepting the connection.</string>
+    <!-- The design-time screen, dated as the demo data is. %1$s: the router's name. -->
+    <string name="hostkey_subtitle_demo">%1$s presented a different key than the one saved on Aug 12. Either the router was reset or reflashed — or something between you and it is intercepting the connection.</string>
+    <string name="hostkey_saved">SAVED KEY</string>
+    <string name="hostkey_saved_demo">SAVED · AUG 12</string>
+    <string name="hostkey_presented">PRESENTED · NOW</string>
+    <string name="hostkey_question">Did you reset, reflash, or replace this router recently? If not, don\'t trust it.</string>
+    <string name="hostkey_disconnect">Disconnect</string>
+    <string name="hostkey_hold_hint">Hold 3 s to confirm · WrtPulse never auto-trusts a changed key</string>
+    <string name="hostkey_trust">I replaced it — trust the new key</string>
+</resources>

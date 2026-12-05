@@ -28,15 +28,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.ImportOutcome
 import com.vivekkaushik.wrtpulse.data.ImportStep
 import com.vivekkaushik.wrtpulse.data.KeyImportStore
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -72,8 +78,8 @@ internal fun KeyImportCard(
     // Plain remember, never rememberSaveable: saved instance state is a Bundle the system keeps.
     var passphrase by remember(store) { mutableStateOf("") }
     var reveal by remember(store) { mutableStateOf(false) }
-    var inputNote by remember(store) { mutableStateOf<String?>(null) }
-    var removeNote by remember(store) { mutableStateOf<String?>(null) }
+    var inputNote by remember(store) { mutableStateOf<UiText?>(null) }
+    var removeNote by remember(store) { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { store.check() }
 
@@ -96,7 +102,7 @@ internal fun KeyImportCard(
             scope.launch {
                 val bytes = withContext(NonCancellable) { withContext(Dispatchers.IO) { readKeyFile(context, uri) } }
                 when {
-                    bytes == null -> inputNote = "Couldn't read that file."
+                    bytes == null -> inputNote = UiText.res(R.string.keyimport_note_file_unreadable)
                     // Out of NonCancellable: this is the card's own coroutine, cancelled if it closed.
                     isActive -> take(bytes)
                     else -> bytes.fill(0)
@@ -106,7 +112,7 @@ internal fun KeyImportCard(
     }
     val paste = {
         val text = clipboard.getText()?.text
-        if (text.isNullOrBlank()) inputNote = "The clipboard has no text in it." else take(text.toByteArray(Charsets.UTF_8))
+        if (text.isNullOrBlank()) inputNote = UiText.res(R.string.keyimport_note_clipboard_empty) else take(text.toByteArray(Charsets.UTF_8))
     }
 
     val read = store.read
@@ -123,27 +129,30 @@ internal fun KeyImportCard(
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Use a key you already have", style = sans(13f, 600), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.keyimport_title), style = sans(13f, 600), modifier = Modifier.weight(1f))
             Text(
-                if (outcome is ImportOutcome.Switched) "Close" else "Cancel",
+                stringResource(if (outcome is ImportOutcome.Switched) R.string.common_close else R.string.common_cancel),
                 style = sans(11.5f, 600, Wrt.TextSecondary),
                 modifier = Modifier.clickable(enabled = !store.running, onClick = onClose),
             )
         }
         if (outcome !is ImportOutcome.Switched) {
             Text(
-                "WrtPulse signs in to $routerName with it, in place of " + when {
-                    current == null -> "the password."
-                    current.generated -> "its own."
-                    else -> "the key it uses now."
-                },
+                stringResource(
+                    when {
+                        current == null -> R.string.keyimport_in_place_password
+                        current.generated -> R.string.keyimport_in_place_own
+                        else -> R.string.keyimport_in_place_current
+                    },
+                    routerName,
+                ),
                 style = sans(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
 
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FieldLabel("PRIVATE KEY")
+            FieldLabel(stringResource(R.string.keyimport_label_key))
             FlexSpacer()
             Row(
                 Modifier
@@ -154,12 +163,12 @@ internal fun KeyImportCard(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(WrtIcons.Folder, null, Modifier.size(12.dp), tint = Wrt.TextSecondary)
-                Text("Choose file", style = sans(11.5f, 600, Wrt.TextSecondary))
+                Text(stringResource(R.string.keyimport_choose_file), style = sans(11.5f, 600, Wrt.TextSecondary))
             }
         }
         KeyBox(read, enabled = !store.running && !store.unlocking, onPaste = paste)
         val problem = inputNote ?: (read as? KeyImport.Read.Unreadable)?.reason
-        problem?.let { Text(it, style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp)) }
+        problem?.let { Text(it.resolve(), style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp)) }
 
         if (key?.encrypted == true) {
             Row(
@@ -167,10 +176,10 @@ internal fun KeyImportCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FieldLabel("PASSPHRASE")
-                MonoTag("ENCRYPTED")
+                FieldLabel(stringResource(R.string.keyimport_label_passphrase))
+                MonoTag(stringResource(R.string.keyimport_tag_encrypted))
                 FlexSpacer()
-                Text("used once, not kept", style = mono(9.5f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.keyimport_passphrase_once), style = mono(9.5f, 500, Wrt.TextDim))
             }
             if (store.needsPassphrase) {
                 FormTextField(
@@ -181,7 +190,7 @@ internal fun KeyImportCard(
                 ) {
                     Icon(
                         WrtIcons.Eye,
-                        if (reveal) "Hide passphrase" else "Show passphrase",
+                        stringResource(if (reveal) R.string.keyimport_cd_hide else R.string.keyimport_cd_show),
                         Modifier.size(16.dp).clickable { reveal = !reveal },
                         tint = if (reveal) Wrt.AccentInk else Wrt.TextDim,
                     )
@@ -193,16 +202,16 @@ internal fun KeyImportCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(WrtIcons.Check, null, Modifier.size(12.dp), tint = Wrt.Green)
-                    Text("Unlocked on this phone. The passphrase is gone.", style = mono(10f, 500, Wrt.TextDim))
+                    Text(stringResource(R.string.keyimport_unlocked), style = mono(10f, 500, Wrt.TextDim))
                 }
             }
             store.unlockError?.let {
-                Text(it, style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp))
+                Text(it.resolve(), style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp))
             }
         } else {
             // A key with no passphrase that can't be used (DSA, say) is already named in the well.
             store.unlockError?.takeIf { it != plan?.blocked }?.let {
-                Text(it, style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp))
+                Text(it.resolve(), style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -214,7 +223,7 @@ internal fun KeyImportCard(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(WrtIcons.Lock, null, Modifier.size(12.dp), tint = Wrt.TextDim)
-            Text("Sealed with the Android Keystore. Never leaves this phone.", style = sans(10.5f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.keyimport_sealed), style = sans(10.5f, 500, Wrt.TextDim))
         }
 
         if (store.steps.isNotEmpty()) {
@@ -231,7 +240,7 @@ internal fun KeyImportCard(
                 }
             }
             is ImportOutcome.Failed -> Text(
-                outcome.message,
+                outcome.message.resolve(),
                 style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
@@ -242,17 +251,19 @@ internal fun KeyImportCard(
         // to add can't be shown until the key is open (see KeyImportStore.unlocksFirst).
         val hidden = store.unlocksFirst
         if (outcome is ImportOutcome.Switched) {
-            GhostButton("Done", Modifier.padding(top = 10.dp), border = Wrt.TextTertiary, enabled = !store.running, onClick = onClose)
+            GhostButton(stringResource(R.string.common_done), Modifier.padding(top = 10.dp), border = Wrt.TextTertiary, enabled = !store.running, onClick = onClose)
         } else {
             val busy = store.running || store.unlocking || store.checking
             val canGo = if (store.needsPassphrase) passphrase.isNotEmpty() && store.router != null else store.ready
             PrimaryButton(
-                when {
-                    store.unlocking -> "Unlocking…"
-                    store.running -> "Proving…"
-                    hidden -> "Unlock"
-                    else -> "Use this key"
-                },
+                stringResource(
+                    when {
+                        store.unlocking -> R.string.keyimport_unlocking
+                        store.running -> R.string.keyimport_proving
+                        hidden -> R.string.keyimport_unlock
+                        else -> R.string.keyimport_use
+                    },
+                ),
                 modifier = Modifier.padding(top = 10.dp),
                 enabled = !busy && canGo && plan?.blocked == null,
             ) {
@@ -275,7 +286,7 @@ internal fun KeyImportCard(
         }
         if (plan != null && plan.blocked == null && outcome !is ImportOutcome.Switched) {
             Text(
-                footnote(plan, current),
+                footnote(plan, current).resolve(),
                 style = sans(10.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -303,7 +314,7 @@ private fun KeyBox(read: KeyImport.Read?, enabled: Boolean, onPaste: () -> Unit)
             if (key != null) {
                 Text(key.header, style = mono(11f, 500), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "•".repeat(22) + " ${key.size} B, hidden",
+                    pluralStringResource(R.plurals.keyimport_key_hidden, key.size, "•".repeat(22), key.size),
                     style = mono(10.5f, 500, Wrt.TextDim),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -311,17 +322,17 @@ private fun KeyBox(read: KeyImport.Read?, enabled: Boolean, onPaste: () -> Unit)
                 )
             } else {
                 Text(
-                    if (read == null) "Paste the private key here, or choose its file." else "Not a key WrtPulse can use.",
+                    stringResource(if (read == null) R.string.keyimport_paste_prompt else R.string.keyimport_not_usable),
                     style = mono(11f, 500, Wrt.TextFaint),
                 )
                 Text(
-                    "OpenSSH, PEM, PKCS#8 or PuTTY .ppk",
+                    stringResource(R.string.keyimport_formats),
                     style = mono(10f, 500, Wrt.TextFaint),
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
         }
-        Icon(WrtIcons.Paste, "Paste", Modifier.size(15.dp), tint = Wrt.TextDim)
+        Icon(WrtIcons.Paste, stringResource(R.string.common_cd_paste), Modifier.size(15.dp), tint = Wrt.TextDim)
     }
 }
 
@@ -341,7 +352,7 @@ private fun Well(store: KeyImportStore, key: KeyImport.Read.Key, plan: KeyImport
             val type = public?.type ?: key.type
             if (type.isNotEmpty()) MonoTag(KeyImport.label(type).uppercase())
             Text(
-                public?.fingerprint ?: "Its fingerprint is inside the encryption.",
+                public?.fingerprint ?: stringResource(R.string.keyimport_fingerprint_hidden),
                 style = mono(9.5f, 500, if (public != null) Wrt.TextTertiary else Wrt.TextDim),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -349,12 +360,12 @@ private fun Well(store: KeyImportStore, key: KeyImport.Read.Key, plan: KeyImport
             )
         }
         val (text, tone) = when {
-            public == null -> "Unlock it to see which key it is and whether this router has it." to Wrt.TextDim
+            public == null -> UiText.res(R.string.keyimport_well_unlock_first) to Wrt.TextDim
             store.router == null && store.checkError != null -> store.checkError!! to Wrt.Red
-            store.router == null -> "Reading this router's authorized_keys…" to Wrt.TextDim
+            store.router == null -> UiText.res(R.string.keyimport_well_reading) to Wrt.TextDim
             plan?.blocked != null -> plan.blocked to Wrt.Amber
-            plan?.onRouter != null -> "already on this router as ${KeyImportStore.nameOf(plan.onRouter)}" to Wrt.Green
-            else -> "not authorized on this router yet; it is added first" to Wrt.TextSecondary
+            plan?.onRouter != null -> UiText.res(R.string.keyimport_well_on_router, KeyImportStore.nameOf(plan.onRouter)) to Wrt.Green
+            else -> UiText.res(R.string.keyimport_well_not_yet) to Wrt.TextSecondary
         }
         Row(
             Modifier.padding(top = 7.dp),
@@ -363,12 +374,12 @@ private fun Well(store: KeyImportStore, key: KeyImport.Read.Key, plan: KeyImport
         ) {
             if (tone == Wrt.Green) Icon(WrtIcons.Check, null, Modifier.padding(top = 2.dp).size(12.dp), tint = tone)
             if (tone == Wrt.Amber || tone == Wrt.Red) Icon(WrtIcons.Warning, null, Modifier.padding(top = 2.dp).size(12.dp), tint = tone)
-            Text(text, style = sans(11.5f, 500, tone, lineHeight = 16.sp))
+            Text(text.resolve(), style = sans(11.5f, 500, tone, lineHeight = 16.sp))
         }
         // Without the router's word there is no plan, and no plan means no button.
         if (store.router == null && store.checkError != null && !store.checking) {
             Text(
-                "Read again",
+                stringResource(R.string.keyimport_read_again),
                 style = sans(11.5f, 600, Wrt.AccentInk),
                 modifier = Modifier.padding(top = 6.dp).clickable(onClick = onRetry),
             )
@@ -380,7 +391,7 @@ private fun Well(store: KeyImportStore, key: KeyImport.Read.Key, plan: KeyImport
 @Composable
 private fun WhatRuns(plan: KeyImport.Plan) {
     Column(Modifier.padding(top = 10.dp)) {
-        FieldLabel("WHAT RUNS")
+        FieldLabel(stringResource(R.string.keyimport_what_runs))
         Column(
             Modifier
                 .padding(top = 6.dp)
@@ -394,9 +405,9 @@ private fun WhatRuns(plan: KeyImport.Plan) {
             val note = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)
             plan.add?.let { Text("$ $it", style = style) }
             Text("$ ${Commands.KEY_PROOF}", style = style)
-            Text("on a fresh login with this key alone, to the same router", style = note)
+            Text(stringResource(R.string.keyimport_runs_note), style = note)
             plan.removeOld?.let { Text("$ ${Commands.removeKey(it.blob)}", style = style) }
-            if (plan.writesNothing) Text("Nothing is written to the router.", style = note)
+            if (plan.writesNothing) Text(stringResource(R.string.keyimport_writes_nothing), style = note)
         }
     }
 }
@@ -425,11 +436,11 @@ private fun Steps(steps: List<ImportStep>) {
                     if (s.state == ImportStep.State.Running) StatusDot(tone, 6.dp, pulse = true, periodMs = 1200)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(s.label, style = sans(12f, 600, if (s.state == ImportStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
+                    Text(s.label.resolve(), style = sans(12f, 600, if (s.state == ImportStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
                     s.command?.let {
                         Text("$ $it", style = mono(9f, 500, Wrt.TextTertiary, lineHeight = 13.sp), modifier = Modifier.padding(top = 2.dp))
                     }
-                    s.detail?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp)) }
+                    s.detail?.let { Text(it.resolve(), style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp)) }
                 }
             }
         }
@@ -441,25 +452,10 @@ private fun Switched(
     outcome: ImportOutcome.Switched,
     routerName: String,
     running: Boolean,
-    removeNote: String?,
+    removeNote: Outcome?,
     onRemove: () -> Unit,
 ) {
-    val lines = buildList {
-        add(
-            "WrtPulse signs in to $routerName with ${KeyImportStore.nameOf(outcome.key)} now" +
-                if (outcome.added) ", added to authorized_keys and proved with a fresh login." else ", proved with a fresh login."
-        )
-        if (!outcome.added && outcome.removed == null) add("Nothing was written to the router.")
-        outcome.removed?.let { add("The app's own key, ${KeyImportStore.nameOf(it)}, is off the router.") }
-        outcome.removalFailed?.let { add("The app's own key couldn't be taken off: $it.") }
-        if (outcome.passwordDropped) add("WrtPulse no longer keeps this router's password.")
-        outcome.kept?.let {
-            add(
-                if (outcome.keptGenerated) "The app's own key, ${KeyImportStore.nameOf(it)}, is still on the router. Nothing holds it now."
-                else "The key it used before, ${KeyImportStore.nameOf(it)}, stays on the router."
-            )
-        }
-    }
+    val lines = switchedLines(outcome, routerName)
     Column(
         Modifier
             .padding(top = 10.dp)
@@ -472,7 +468,7 @@ private fun Switched(
             Icon(WrtIcons.Check, null, Modifier.padding(top = 2.dp).size(13.dp), tint = Wrt.AccentInk)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 lines.forEachIndexed { i, line ->
-                    Text(line, style = sans(11.5f, if (i == 0) 600 else 500, if (i == 0) Wrt.TextPrimary else Wrt.TextSecondary, lineHeight = 16.sp))
+                    Text(line.resolve(), style = sans(11.5f, if (i == 0) 600 else 500, if (i == 0) Wrt.TextPrimary else Wrt.TextSecondary, lineHeight = 16.sp))
                 }
             }
         }
@@ -484,15 +480,16 @@ private fun Switched(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Text(
-                if (running) "Taking it off…" else "Take ${KeyImportStore.nameOf(old)} off the router",
+                if (running) stringResource(R.string.keyimport_taking_off)
+                else stringResource(R.string.keyimport_take_off, KeyImportStore.nameOf(old).resolve()),
                 style = sans(11.5f, 650, Wrt.Red),
                 modifier = Modifier.padding(top = 6.dp).clickable(enabled = !running, onClick = onRemove),
             )
         }
         removeNote?.let {
             Text(
-                it,
-                style = mono(10f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                it.text.resolve(),
+                style = mono(10f, 500, if (it.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.AccentInk),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -504,19 +501,34 @@ private fun Switched(
  * line is the first case. A key that is already on the router is switched to without writing
  * anything, so there the app's own key stays until the user takes it off.
  */
-private fun footnote(plan: KeyImport.Plan, current: KeyImport.AppKey?): String {
+internal fun footnote(plan: KeyImport.Plan, current: KeyImport.AppKey?): UiText {
     val oldName = (plan.removeOld ?: plan.keepOld)?.let { KeyImportStore.nameOf(it) }
-    val proved = "Proved with a fresh login first."
     return when {
-        plan.removeOld != null -> "$proved Then the app's own key, $oldName, comes off this router."
-        current == null && plan.add == null ->
-            "$proved Nothing is written to the router, and WrtPulse stops keeping this router's password."
-        current == null -> "$proved Then WrtPulse stops keeping this router's password."
-        plan.add == null && plan.keepOldGenerated && oldName != null ->
-            "$proved Nothing is written to the router: the app's own key, $oldName, stays until you take it off."
-        plan.add == null -> "$proved Nothing is written to the router."
-        oldName != null && !plan.keepOldGenerated -> "$proved The key it uses now, $oldName, stays on the router."
-        else -> proved
+        plan.removeOld != null -> UiText.res(R.string.keyimport_foot_remove, oldName!!)
+        current == null && plan.add == null -> UiText.res(R.string.keyimport_foot_password_nothing)
+        current == null -> UiText.res(R.string.keyimport_foot_password)
+        plan.add == null && plan.keepOldGenerated && oldName != null -> UiText.res(R.string.keyimport_foot_kept_generated, oldName)
+        plan.add == null -> UiText.res(R.string.keyimport_foot_nothing)
+        oldName != null && !plan.keepOldGenerated -> UiText.res(R.string.keyimport_foot_kept, oldName)
+        else -> UiText.res(R.string.keyimport_foot_proved)
+    }
+}
+
+/** What a switch came to, one sentence a line: the first is the headline. */
+internal fun switchedLines(outcome: ImportOutcome.Switched, routerName: String): List<UiText> = buildList {
+    val name = KeyImportStore.nameOf(outcome.key)
+    add(UiText.res(if (outcome.added) R.string.keyimport_switched_added else R.string.keyimport_switched, routerName, name))
+    if (!outcome.added && outcome.removed == null) add(UiText.res(R.string.keyimport_wrote_nothing))
+    outcome.removed?.let { add(UiText.res(R.string.keyimport_switched_removed, KeyImportStore.nameOf(it))) }
+    outcome.removalFailed?.let { add(UiText.res(R.string.keyimport_switched_removal_failed, it)) }
+    if (outcome.passwordDropped) add(UiText.res(R.string.keyimport_switched_password_dropped))
+    outcome.kept?.let {
+        add(
+            UiText.res(
+                if (outcome.keptGenerated) R.string.keyimport_switched_kept_generated else R.string.keyimport_switched_kept,
+                KeyImportStore.nameOf(it),
+            ),
+        )
     }
 }
 

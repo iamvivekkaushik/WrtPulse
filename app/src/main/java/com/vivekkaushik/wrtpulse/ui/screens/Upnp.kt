@@ -371,7 +371,7 @@ private fun MappingRow(lease: UpnpLease, name: String?, routerNow: Long, busy: B
                 .clickable(enabled = enabled, onClick = onRemove)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-            Text(stringResource(if (busy) R.string.upnp_removing else R.string.upnp_remove), style = sans(12.5f, 650, Wrt.Red), maxLines = 1)
+            Text(stringResource(if (busy) R.string.common_removing else R.string.common_remove), style = sans(12.5f, 650, Wrt.Red), maxLines = 1)
         }
     }
 }

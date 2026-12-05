@@ -343,7 +343,7 @@ private fun ManageGuest(store: GuestStore, onDismiss: () -> Unit, onShare: (() -
     // Not while the sheet's read is under way: remove() reads the router again first, and a
     // read already running would make that one return without reading.
     HoldButton(
-        if (store.applying) stringResource(R.string.guest_removing) else stringResource(kind.words.remove),
+        if (store.applying) stringResource(R.string.common_removing) else stringResource(kind.words.remove),
         stringResource(R.string.guest_remove_hold),
         Modifier.fillMaxWidth(), danger = true, enabled = !store.applying && !store.loading, height = 46.dp,
     ) { scope.launch { if (store.remove()) onDismiss() } }
