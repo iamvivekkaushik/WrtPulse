@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.ops
 
 import androidx.annotation.StringRes
 import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -151,13 +152,13 @@ data class NetDevice(
     val ports: List<String> = emptyList(),
 )
 
-/** One target of the connection test. */
+/** One target of the connection test. [error] is the app's words, or ping's last line (verbatim). */
 data class PingResult(
-    val label: String,
+    val label: UiText,
     val target: String,
     val lossPct: Int,
     val rttMs: Double?,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     val ok: Boolean get() = error == null && lossPct < 100 && rttMs != null
 }
@@ -2428,19 +2429,20 @@ object Parsers {
      *   3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
      *   rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
      */
-    fun pingResult(text: String, label: String, target: String): PingResult {
-        if (text.isBlank()) return PingResult(label, target, 100, null, "no output")
+    fun pingResult(text: String, label: UiText, target: String): PingResult {
+        if (text.isBlank()) return PingResult(label, target, 100, null, UiText.res(R.string.wan_ping_no_output))
         // iputils prints loss with %g (33.3333%); cut to a whole number, as busybox's own is.
         val loss = Regex("(\\d+)(?:\\.\\d+)?% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
         // busybox: `round-trip min/avg/max = …`; iputils: `rtt min/avg/max/mdev = …`.
         val avg = Regex("min/avg/max(?:/mdev)? = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
         val error = when {
             text.contains("bad address", true) || text.contains("unknown host", true) ->
-                "cannot resolve"
-            PING_LOOKUP_FAILED.containsMatchIn(text) -> "cannot resolve"
+                UiText.res(R.string.wan_ping_cannot_resolve)
+            PING_LOOKUP_FAILED.containsMatchIn(text) -> UiText.res(R.string.wan_ping_cannot_resolve)
             text.contains("Network unreachable", true) || text.contains("Network is unreachable", true) ->
-                "no route"
-            loss == null -> text.trim().lines().lastOrNull()?.take(60) ?: "no reply"
+                UiText.res(R.string.wan_ping_no_route)
+            loss == null -> text.trim().lines().lastOrNull()?.take(60)?.let { UiText.verbatim(it) }
+                ?: UiText.res(R.string.wan_ping_no_reply)
             else -> null
         }
         return PingResult(label, target, loss ?: 100, avg, error)

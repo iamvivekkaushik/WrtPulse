@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -283,11 +285,11 @@ class DnsStoreTest {
         assertEquals(DnsMode.ISP, store.draft()!!.mode)
         store.pickPreset(DnsPreset.QUAD9)
         assertEquals(4, store.pendingCount)
-        assertEquals(emptyList<String>(), store.problems())
+        assertEquals(emptyList<UiText>(), store.problems())
         assertTrue(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("dnsmasq asks 9.9.9.9, 149.112.112.112"))
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("the router answered 64.226.122.113"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("dnsmasq asks 9.9.9.9, 149.112.112.112"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("the router answered 64.226.122.113"))
         assertNull(store.staged)
         assertEquals("0", router.ifaces["wan"]!!.peerdns)
         assertEquals(listOf("9.9.9.9", "149.112.112.112"), router.ifaces["wan"]!!.dns)
@@ -317,8 +319,8 @@ class DnsStoreTest {
         router.commitFails = true
         assertFalse(store.apply())
         assertFalse(store.outcome!!.ok)
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("uncommitted"))
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("exited 1"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("uncommitted"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("exited 1"))
     }
 
     @Test
@@ -328,7 +330,9 @@ class DnsStoreTest {
         store.load()
         assertEquals(1, Dns.problems(store.state!!, store.draft()!!.copy(mode = DnsMode.DOH, doh = DnsPreset.QUAD9)).size)
         assertTrue(store.planInstall().problem == null)
-        val said = store.install()
+        val installed = store.install()
+        assertTrue(installed.ok)
+        val said = installed.text.en()
         assertTrue(said, said.startsWith("Installed") && said.contains("already running"))
         // The postinst start has pointed dnsmasq at Cloudflare and Google.
         assertEquals(DnsMode.DOH, store.draft()!!.mode)
@@ -337,14 +341,14 @@ class DnsStoreTest {
         store.pickPreset(DnsPreset.QUAD9)
         assertTrue(store.steps()!!.stopDoh && store.steps()!!.startDoh)
         assertTrue(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
         assertEquals(listOf("cfg026a8b"), router.instances.keys.toList())
         assertEquals("https://dns.quad9.net/dns-query", router.instances["cfg026a8b"]!!.first)
         // The stop took Google's listener out before the start put Quad9's in.
         assertEquals(listOf("127.0.0.1#5053"), router.server)
         assertEquals("1", router.noresolv)
         assertTrue(router.running && router.boot)
-        assertEquals("over HTTPS · Quad9", Dns.hubSummary(store.state!!))
+        assertEquals("over HTTPS · Quad9", Dns.hubSummary(store.state!!).en())
     }
 
     @Test
@@ -359,14 +363,14 @@ class DnsStoreTest {
         val steps = store.steps()!!
         assertTrue(steps.stopDoh && steps.disableDoh)
         assertTrue(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
         assertNull(router.noresolv)
         assertEquals(listOf("/lan/"), router.server)
         assertTrue(router.dohServer.isEmpty())
         assertNull(router.backupServer)
         assertFalse(router.running || router.boot)
         assertEquals(DnsMode.ISP, Dns.savedMode(store.state!!))
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("https-dns-proxy is stopped and disabled"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("https-dns-proxy is stopped and disabled"))
         router.stdins.forEach { assertFalse(it, it.contains("dhcp")) }
         router.execs.forEach { assertFalse(it, it.contains("uci set dhcp") || it.contains("set dhcp.")) }
     }
@@ -380,7 +384,7 @@ class DnsStoreTest {
         store.setMode(DnsMode.CUSTOM)
         store.edit { it.copy(primary = "9.9.9.9", secondary = "") }
         assertTrue(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
         assertFalse(router.running)
         assertNull(router.noresolv)
         assertEquals(listOf("9.9.9.9"), router.ifaces["wan"]!!.dns)
@@ -392,10 +396,12 @@ class DnsStoreTest {
         val store = store(router)
         store.load()
         store.lookupName = "; reboot"
-        assertTrue(store.lookupProblem() != null)
+        assertTrue(store.lookupTargetProblem() != null)
         assertNull(store.startLookup())
         store.lookupName = "1.1.1.1"
-        assertEquals("Type a name to look up, not an address.", store.lookupProblem())
+        assertNull(store.lookupTargetProblem())
+        assertEquals("Type a name to look up, not an address.", store.lookupProblem()?.en())
+        assertNull(store.startLookup())
         store.lookupName = "example.org"
         store.startLookup()
         advanceUntilIdle()

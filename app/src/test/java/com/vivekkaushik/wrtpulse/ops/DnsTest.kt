@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,18 +70,18 @@ class DnsTest {
         assertEquals(listOf("wan", "wan6"), Dns.targets(s).map { it.name })
         assertEquals("wan", Dns.primary(s)?.name)
         val (tag, rows) = Dns.answering(s)
-        assertEquals("FROM ISP", tag)
+        assertEquals("FROM ISP", tag.en())
         assertEquals(
             listOf(
-                DnsAnswerer("194.168.4.100", "pppoe-wan", "peerdns"),
-                DnsAnswerer("194.168.8.100", "pppoe-wan", "peerdns"),
-                DnsAnswerer("2a02:8000::1", "pppoe-wan", "peerdns"),
+                DnsAnswerer("194.168.4.100", "pppoe-wan", UiText.verbatim("peerdns"), DnsAnswerer.Kind.PEERDNS),
+                DnsAnswerer("194.168.8.100", "pppoe-wan", UiText.verbatim("peerdns"), DnsAnswerer.Kind.PEERDNS),
+                DnsAnswerer("2a02:8000::1", "pppoe-wan", UiText.verbatim("peerdns"), DnsAnswerer.Kind.PEERDNS),
             ),
             rows,
         )
         assertEquals("/tmp/resolv.conf.d/resolv.conf.auto", s.resolvFile)
-        assertEquals("from the ISP", Dns.hubSummary(s))
-        assertEquals(emptyList<String>(), Dns.health(s))
+        assertEquals("from the ISP", Dns.hubSummary(s).en())
+        assertEquals(emptyList<UiText>(), Dns.health(s))
     }
 
     @Test
@@ -95,8 +97,8 @@ class DnsTest {
         assertEquals("9.9.9.9", d.primary)
         assertEquals("149.112.112.112", d.secondary)
         assertEquals(DnsPreset.QUAD9, Dns.presetOf(d))
-        assertEquals("CUSTOM", Dns.answering(s).first)
-        assertEquals("Quad9 · custom", Dns.hubSummary(s))
+        assertEquals("CUSTOM", Dns.answering(s).first.en())
+        assertEquals("Quad9 · custom", Dns.hubSummary(s).en())
     }
 
     @Test
@@ -125,17 +127,17 @@ class DnsTest {
         assertEquals(2, s.dohRunning)
         assertEquals(listOf("127.0.0.1#5053", "127.0.0.1#5054"), s.dohEntries)
         val (tag, rows) = Dns.answering(s)
-        assertEquals("OVER HTTPS", tag)
-        assertEquals(listOf("cloudflare-dns.com", "dns.google"), rows.map { it.source })
+        assertEquals("OVER HTTPS", tag.en())
+        assertEquals(listOf("cloudflare-dns.com", "dns.google"), rows.map { it.source.en() })
         // Two instances are no one preset; picking Cloudflare stages it alone.
         assertNull(Dns.saved(s).doh)
         assertTrue(s.main!!.managedByDoh)
         assertEquals(emptyList<String>(), s.main!!.backupServers)
-        assertEquals("over HTTPS · Cloudflare + Google", Dns.hubSummary(s))
+        assertEquals("over HTTPS · Cloudflare + Google", Dns.hubSummary(s).en())
         val alone = Dns.steps(s, Dns.withPreset(Dns.saved(s), DnsPreset.CLOUDFLARE))
         assertEquals(listOf("delete https-dns-proxy.cfg036a8b"), alone.ops)
         assertTrue(alone.stopDoh && alone.startDoh)
-        assertEquals(emptyList<String>(), Dns.health(s))
+        assertEquals(emptyList<UiText>(), Dns.health(s))
     }
 
     @Test
@@ -147,7 +149,7 @@ class DnsTest {
             )
         )
         assertEquals(DnsMode.DOH, Dns.savedMode(s))
-        assertTrue(Dns.health(s).single().contains("isn't running"))
+        assertTrue(Dns.health(s).single().en().contains("isn't running"))
     }
 
     @Test
@@ -155,10 +157,10 @@ class DnsTest {
         val s = Dns.state(ispRead(dhcp = "dhcp.cfg01411c=dnsmasq\ndhcp.cfg01411c.noresolv='1'\ndhcp.cfg01411c.server='1.1.1.1' '/lan/'"))
         assertEquals(DnsMode.OTHER, Dns.savedMode(s))
         val (tag, rows) = Dns.answering(s)
-        assertEquals("DNSMASQ", tag)
+        assertEquals("DNSMASQ", tag.en())
         assertEquals(listOf("1.1.1.1"), rows.map { it.address })
         val custom = Dns.withPreset(Dns.saved(s), DnsPreset.QUAD9)
-        assertTrue(Dns.problems(s, custom).any { it.contains("noresolv") })
+        assertTrue(Dns.problems(s, custom).any { it.en().contains("noresolv") })
     }
 
     // ---- staging ----
@@ -180,7 +182,7 @@ class DnsTest {
         )
         assertFalse(steps.stopDoh || steps.startDoh || steps.disableDoh)
         assertEquals(4, steps.count)
-        assertEquals(emptyList<String>(), Dns.problems(s, d))
+        assertEquals(emptyList<UiText>(), Dns.problems(s, d))
         steps.ops.forEach { assertTrue(it, Commands.dnsOpAllowed(it)) }
     }
 
@@ -206,7 +208,7 @@ class DnsTest {
         assertTrue(Dns.steps(s, Dns.saved(s)).isEmpty)
         // Custom with no server stages peerdns '0' but can't be applied.
         val empty = Dns.saved(s).copy(mode = DnsMode.CUSTOM)
-        assertTrue(Dns.problems(s, empty).contains("Enter a primary server."))
+        assertTrue(Dns.problems(s, empty).map { it.en() }.contains("Enter a primary server."))
     }
 
     @Test
@@ -284,9 +286,9 @@ class DnsTest {
     fun `NextDNS needs a profile ID, and the ID goes into the URL`() {
         val s = Dns.state(ispRead(pkg = "present 1", hdp = hdpDefault))
         val d = Dns.saved(s).copy(mode = DnsMode.DOH, doh = DnsPreset.NEXTDNS)
-        assertTrue(Dns.problems(s, d).any { it.contains("NextDNS") })
+        assertTrue(Dns.problems(s, d).any { it.en().contains("NextDNS") })
         val ok = d.copy(nextDnsId = "abc123")
-        assertEquals(emptyList<String>(), Dns.problems(s, ok))
+        assertEquals(emptyList<UiText>(), Dns.problems(s, ok))
         assertEquals("https://dns.nextdns.io/abc123", Dns.dohTarget(ok)?.first)
         assertEquals(DnsPreset.NEXTDNS to "abc123", DnsPreset.ofUrl("https://dns.nextdns.io/abc123"))
         Dns.steps(s, ok).ops.forEach { assertTrue(it, Commands.dnsOpAllowed(it)) }
@@ -296,7 +298,7 @@ class DnsTest {
     fun `DNS over HTTPS without the package is refused`() {
         val s = Dns.state(ispRead())
         val d = Dns.saved(s).copy(mode = DnsMode.DOH, doh = DnsPreset.QUAD9)
-        assertTrue(Dns.problems(s, d).any { it.contains(Dns.DOH_PACKAGE) })
+        assertTrue(Dns.problems(s, d).any { it.en().contains(Dns.DOH_PACKAGE) })
     }
 
     // ---- what a shell could be handed ----
@@ -405,7 +407,7 @@ class DnsTest {
         assertTrue(r.ok)
         assertEquals(listOf("64.226.122.113", "2a03:b0c0:3:d0::1af1:1"), r.addresses)
         assertEquals(310, r.ms)
-        assertEquals("the router answered 64.226.122.113 (+1) · 310 ms", Dns.lookupLine(r))
+        assertEquals("the router answered 64.226.122.113 (+1) · 310 ms", Dns.lookupLine(r).en())
     }
 
     @Test
@@ -427,7 +429,7 @@ class DnsTest {
             lookupOut("Server:    127.0.0.1\nAddress 1: 127.0.0.1 localhost\n\nName:      openwrt.org\nAddress 1: 64.226.122.113 openwrt.org\n", t1 = "1000.10"),
         )
         assertEquals(listOf("64.226.122.113"), r.addresses)
-        assertEquals("the router answered 64.226.122.113 · under 10 ms, from dnsmasq's cache", Dns.lookupLine(r))
+        assertEquals("the router answered 64.226.122.113 · under 10 ms, from dnsmasq's cache", Dns.lookupLine(r).en())
     }
 
     @Test
@@ -443,12 +445,12 @@ class DnsTest {
     fun `failures say why`() {
         val nx = Dns.lookup("nope.invalid", lookupOut("Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\n** server can't find nope.invalid: NXDOMAIN\n", rc = "1"))
         assertFalse(nx.ok)
-        assertEquals("no such name: nope.invalid (NXDOMAIN)", nx.error)
+        assertEquals("no such name: nope.invalid (NXDOMAIN)", nx.error?.en())
         val timeout = Dns.lookup("openwrt.org", lookupOut(";; connection timed out; no servers could be reached\n", rc = "1"))
-        assertEquals("no answer: dnsmasq's servers didn't reply in time", timeout.error)
+        assertEquals("no answer: dnsmasq's servers didn't reply in time", timeout.error?.en())
         val fail = Dns.lookup("openwrt.org", lookupOut("Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\n** server can't find openwrt.org: SERVFAIL\n", rc = "1"))
-        assertEquals("the servers failed to answer (SERVFAIL)", fail.error)
-        assertTrue(Dns.lookupLine(fail).startsWith("lookup failed"))
+        assertEquals("the servers failed to answer (SERVFAIL)", fail.error?.en())
+        assertTrue(Dns.lookupLine(fail).en().startsWith("lookup failed"))
     }
 
     // ---- reading back ----
@@ -457,7 +459,7 @@ class DnsTest {
     fun `missing names what the router doesn't show yet`() {
         val s = Dns.state(ispRead())
         val d = Dns.withPreset(Dns.saved(s), DnsPreset.QUAD9)
-        assertTrue(Dns.missing(s, d).any { it.contains("set network.wan.peerdns='0'") })
+        assertTrue(Dns.missing(s, d).any { it.en().contains("set network.wan.peerdns='0'") })
         val after = Dns.state(
             ispRead(
                 net = "network.wan=interface\nnetwork.wan.proto='pppoe'\nnetwork.wan.peerdns='0'\nnetwork.wan.dns='9.9.9.9' '149.112.112.112'\n" +
@@ -465,7 +467,7 @@ class DnsTest {
                 resolv = "# file /tmp/resolv.conf.d/resolv.conf.auto\n# Interface wan\nnameserver 9.9.9.9\nnameserver 149.112.112.112",
             )
         )
-        assertEquals(emptyList<String>(), Dns.missing(after, d))
+        assertEquals(emptyList<UiText>(), Dns.missing(after, d))
         // uci holds it, but netifd hasn't rewritten the resolv file yet.
         val early = Dns.state(
             ispRead(
@@ -473,6 +475,6 @@ class DnsTest {
                     "network.wan6=interface\nnetwork.wan6.proto='dhcpv6'\nnetwork.wan6.peerdns='0'",
             )
         )
-        assertTrue(Dns.missing(early, d).single().contains("doesn't list 9.9.9.9"))
+        assertTrue(Dns.missing(early, d).single().en().contains("doesn't list 9.9.9.9"))
     }
 }

@@ -325,7 +325,7 @@ private fun SpeedCard(store: SqmStore, s: SqmState, onRun: () -> Unit) {
                     when (running) {
                         SpeedPhase.Download -> stringResource(R.string.sqm_test_downloading)
                         SpeedPhase.Upload -> stringResource(R.string.sqm_test_uploading)
-                        null -> stringResource(if (t == null) R.string.sqm_test_run else R.string.sqm_test_again)
+                        null -> stringResource(if (t == null) R.string.common_run_test else R.string.sqm_test_again)
                     },
                     style = sans(12f, 600, Wrt.TextPrimary),
                     maxLines = 1,

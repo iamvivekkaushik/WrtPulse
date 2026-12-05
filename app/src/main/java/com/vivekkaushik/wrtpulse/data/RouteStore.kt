@@ -485,18 +485,18 @@ class RouteStore(private val session: RouterSession) : Refreshable {
             load()
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
             revert()
-            notice = UiText.res(R.string.routes_notice_applied)
+            notice = UiText.res(R.string.common_applied_disarmed)
             journal?.kept(
-                readBack = UiText.res(R.string.routes_journal_reread),
-                rollback = UiText.res(R.string.routes_journal_rollback_disarmed, seconds),
+                readBack = UiText.res(R.string.common_journal_reread),
+                rollback = UiText.res(R.string.common_rollback_disarmed, seconds),
             )
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
             error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.routes_journal_rollback_put_back, seconds))
-            else journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.routes_journal_rollback_armed, seconds)))
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, seconds))
+            else journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_armed, seconds)))
             afterApply?.invoke(false)
             false
         } finally {

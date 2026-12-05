@@ -59,4 +59,18 @@
     <string name="common_exit_code">exit %1$d</string>
     <!-- Two sentences shown as one paragraph. Languages written without spaces drop the space. -->
     <string name="common_sentences_2">%1$s %2$s</string>
+    <!-- Lists inside a sentence (names, sockets, addresses), folded two at a time. -->
+    <string name="common_list_comma">%1$s, %2$s</string>
+    <string name="common_list_and">%1$s and %2$s</string>
+    <string name="common_list_semicolon">%1$s; %2$s</string>
+    <string name="common_run_test">Run test</string>
+    <!-- Under a shortened command: tap to see the whole of it. -->
+    <string name="common_view_command">· view command</string>
+    <!-- An apply with the router's rollback armed (WAN, static routes): the notice, and the journal's words. -->
+    <string name="common_applied_disarmed">Applied — rollback disarmed</string>
+    <string name="common_journal_reread">re-read after the reload, as staged</string>
+    <!-- %1$d: the rollback window in seconds. -->
+    <string name="common_rollback_disarmed">armed %1$d s · disarmed</string>
+    <string name="common_rollback_armed">armed %1$d s</string>
+    <string name="common_rollback_put_back">armed %1$d s · the router put the old config back</string>
 </resources>

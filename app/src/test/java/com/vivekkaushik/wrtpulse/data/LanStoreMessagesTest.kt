@@ -19,7 +19,7 @@ class LanStoreMessagesTest {
         assertEquals("", LanStore.commaList(emptyList()).en())
         assertEquals(
             "x: one; y: two",
-            LanStore.join(listOf(v("x: one"), v("y: two")), R.string.lan_list_semicolon).en(),
+            LanStore.join(listOf(v("x: one"), v("y: two")), R.string.common_list_semicolon).en(),
         )
     }
 

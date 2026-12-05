@@ -11,6 +11,7 @@ import com.vivekkaushik.wrtpulse.ops.SWCONFIG_OUT
 import com.vivekkaushik.wrtpulse.ops.WAN_DUMP
 import com.vivekkaushik.wrtpulse.ops.WAN_FIREWALL_UCI
 import com.vivekkaushik.wrtpulse.ops.WAN_NETWORK_UCI
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -107,7 +108,7 @@ class WanStoreTest {
     fun `a metric that is not a number is refused`() {
         val s = store()
         s.stageMetric("wan", "fast")
-        assertTrue(s.problems().any { it.contains("metric 'fast'") })
+        assertTrue(s.problemsEn().any { it.contains("metric 'fast'") })
     }
 
     /** The one thing people expect from failover that metric does not do. */
@@ -115,7 +116,7 @@ class WanStoreTest {
     fun `changing a metric says what failover by metric is and is not`() {
         val s = store()
         s.stageMetric("wan", "10")
-        val notes = s.notes()
+        val notes = s.notesEn()
         assertTrue(notes.any { it.contains("lower number carries the default route") })
         assertTrue(notes.any { it.contains("needs mwan3") })
     }
@@ -124,7 +125,7 @@ class WanStoreTest {
     fun `two uplinks on the same metric are called out`() {
         val s = store()
         s.stageMetric("wan", "20")
-        assertTrue(s.notes().any { it.contains("both have metric 20") })
+        assertTrue(s.notesEn().any { it.contains("both have metric 20") })
     }
 
     // ---- the hub: failover by drag ----
@@ -177,7 +178,7 @@ class WanStoreTest {
         s.stageFailoverOrder(listOf("wwan", "wan"))
         val metrics = s.wanRows().map { s.metricOf(it.section) }
         assertEquals(metrics.size, metrics.toSet().size)
-        assertFalse(s.notes().any { it.contains("both have metric") })
+        assertFalse(s.notesEn().any { it.contains("both have metric") })
     }
 
     /** One interface changed is one ifup; two changed needs netifd to reload them all. */
@@ -230,7 +231,7 @@ class WanStoreTest {
         assertEquals("wwan", bouncing.selected)
         assertTrue(bouncing.wirelessUplink)
         bouncing.stageMetric("wwan", "20")
-        assertTrue(bouncing.problems().none { it.contains("socket") })
+        assertTrue(bouncing.problemsEn().none { it.contains("socket") })
         assertTrue(bouncing.problems().isEmpty())
     }
 
@@ -251,7 +252,7 @@ class WanStoreTest {
     fun `writing an empty device is still refused`() {
         val s = store()
         s.stage("network.wan.device", "eth1.201", "")
-        assertTrue(s.problems().any { it.contains("socket") })
+        assertTrue(s.problemsEn().any { it.contains("socket") })
     }
 
     // ---- screen 27: port, VLAN, MAC, MTU ----
@@ -378,16 +379,16 @@ class WanStoreTest {
         val s = store()
         s.select("wwan")
         assertTrue(s.wirelessUplink)
-        assertTrue(s.portLabel.startsWith("Wi-Fi client"))
+        assertTrue(s.portLabelEn().startsWith("Wi-Fi client"))
         s.stageProto("dhcp")
-        assertTrue(s.problems().none { it.contains("socket") })
+        assertTrue(s.problemsEn().none { it.contains("socket") })
     }
 
     @Test
     fun `a wired uplink still has to name its socket`() {
         val s = store()
         assertFalse(s.wirelessUplink)
-        assertEquals("eth1 · vlan 201 · 802.1q · mtu 1492", s.portLabel)
+        assertEquals("eth1 · vlan 201 · 802.1q · mtu 1492", s.portLabelEn())
     }
 
     // ---- screen 28: the protocol ----
@@ -408,7 +409,7 @@ class WanStoreTest {
     fun `a protocol with no handler cannot be applied`() {
         val s = store()
         s.stageProto("map")
-        assertTrue(s.problems().any { it.contains("no handler") && it.contains("map") })
+        assertTrue(s.problemsEn().any { it.contains("no handler") && it.contains("map") })
     }
 
     /**
@@ -425,25 +426,25 @@ class WanStoreTest {
     fun `pppoe needs its username`() {
         val s = store()
         s.stageOption("username", "bb4019822@airtel", "")
-        assertTrue(s.problems().any { it.contains("username") })
+        assertTrue(s.problemsEn().any { it.contains("username") })
     }
 
     @Test
     fun `a static wan needs an address`() {
         val s = store()
         s.stageProto("static")
-        assertTrue(s.problems().any { it.contains("static WAN needs") })
+        assertTrue(s.problemsEn().any { it.contains("static WAN needs") })
         s.stageOption("ipaddr", "", "82.44.19.7")
-        assertTrue(s.problems().none { it.contains("static WAN needs") })
+        assertTrue(s.problemsEn().none { it.contains("static WAN needs") })
     }
 
     @Test
     fun `an mtu the drivers would refuse is refused here`() {
         val s = store()
         s.stageMtu("300")
-        assertTrue(s.problems().any { it.contains("below 576") })
+        assertTrue(s.problemsEn().any { it.contains("below 576") })
         s.stageMtu("68000")
-        assertTrue(s.problems().any { it.contains("past what the drivers") })
+        assertTrue(s.problemsEn().any { it.contains("past what the drivers") })
     }
 
     /** A MAC with an odd first octet is a multicast address and cannot be a source. */
@@ -451,16 +452,16 @@ class WanStoreTest {
     fun `a multicast mac is refused`() {
         val s = store()
         s.stageMac("a5:83:e7:2b:11:22")
-        assertTrue(s.problems().any { it.contains("multicast") })
+        assertTrue(s.problemsEn().any { it.contains("multicast") })
         s.stageMac("nonsense")
-        assertTrue(s.problems().any { it.contains("not a MAC") })
+        assertTrue(s.problemsEn().any { it.contains("not a MAC") })
     }
 
     @Test
     fun `a vlan id outside the standard range is refused`() {
         val s = store()
         s.stageVlan("5000")
-        assertTrue(s.problems().any { it.contains("1 to 4094") })
+        assertTrue(s.problemsEn().any { it.contains("1 to 4094") })
     }
 
     // ---- screen 29: IPv6 ----
@@ -512,7 +513,7 @@ class WanStoreTest {
         // This router's wan6 is already a native dhcpv6 interface, so nothing in `network`
         // actually changes — only odhcpd's config does.
         assertEquals(listOf("dhcp"), s.packages())
-        assertTrue(s.notes().any { it.contains("public") && it.contains("firewall") })
+        assertTrue(s.notesEn().any { it.contains("public") && it.contains("firewall") })
     }
 
     /** And leaving relay has to take the upstream's master section back out with it. */
@@ -607,8 +608,8 @@ class WanStoreTest {
     fun `every apply warns that the internet drops`() {
         val s = store()
         s.stageProto("dhcp")
-        assertTrue(s.notes().any { it.contains("internet drops") })
-        assertTrue(s.notes().any { it.contains("keeps the port, VLAN and MAC") })
+        assertTrue(s.notesEn().any { it.contains("internet drops") })
+        assertTrue(s.notesEn().any { it.contains("keeps the port, VLAN and MAC") })
     }
 
     /**
@@ -620,19 +621,19 @@ class WanStoreTest {
         val remote = store(host = "203.0.113.9")
         remote.stageProto("dhcp")
         assertTrue(remote.remoteSession)
-        assertTrue(remote.notes().any { it.contains("outside its LAN") })
+        assertTrue(remote.notesEn().any { it.contains("outside its LAN") })
 
         val local = store(host = "192.168.1.1")
         assertFalse(local.remoteSession)
         local.stageProto("dhcp")
-        assertTrue(local.notes().none { it.contains("outside its LAN") })
+        assertTrue(local.notesEn().none { it.contains("outside its LAN") })
     }
 
     @Test
     fun `a new tagged device warns that the tag has to be the right one`() {
         val s = store()
         s.stageVlan("300")
-        assertTrue(s.notes().any { it.contains("VLAN 300") && it.contains("nothing comes up") })
+        assertTrue(s.notesEn().any { it.contains("VLAN 300") && it.contains("nothing comes up") })
     }
 
     @Test
@@ -684,8 +685,8 @@ class WanConnectionTestTest {
     @Test
     fun `no gateway is reported as such, never as a healthy loopback reply`() {
         val tiles = WanStore.pingTiles(emptyMap(), gateway = "")
-        assertEquals("gateway", tiles.first().label)
-        assertEquals("no gateway", tiles.first().error)
+        assertEquals("gateway", tiles.first().label.en())
+        assertEquals("no gateway", tiles.first().error?.en())
         assertFalse(tiles.first().ok)
     }
 
@@ -703,7 +704,7 @@ class WanConnectionTestTest {
     fun `an interface with no device is called down rather than silently tested`() {
         val tile = WanStore.downTile("wwan_2")
         assertFalse(tile.ok)
-        assertTrue(tile.error!!.contains("down"))
+        assertTrue(tile.error!!.en().contains("down"))
     }
 
     @Test
@@ -830,7 +831,7 @@ class WiredUplinkTest {
     fun `a board file labels the sockets as the case does`() {
         val sockets = deco(board = com.vivekkaushik.wrtpulse.ops.DECO_BOARD_SWITCH).sockets()
         assertEquals(listOf("sw:3", "sw:5"), sockets.map { it.id })
-        assertEquals(listOf("LAN 1", "LAN 2"), sockets.map { it.label })
+        assertEquals(listOf("LAN 1", "LAN 2"), sockets.map { it.label.en() })
     }
 
     private fun socket(store: WanStore, id: String): Socket = store.sockets().single { it.id == id }
@@ -840,7 +841,7 @@ class WiredUplinkTest {
     fun `a swconfig board's sockets are the switch ports its vlans name`() {
         val sockets = deco().sockets()
         assertEquals(listOf("sw:3", "sw:5"), sockets.map { it.id })
-        assertEquals(listOf("Port 3", "Port 5"), sockets.map { it.label })
+        assertEquals(listOf("Port 3", "Port 5"), sockets.map { it.label.en() })
         assertTrue(sockets.all { it.inLan })
         assertTrue(sockets.single { it.id == "sw:3" }.up)
         assertFalse(sockets.single { it.id == "sw:5" }.up)
@@ -878,7 +879,7 @@ class WiredUplinkTest {
         assertEquals(listOf("network"), s.packages())
         assertTrue(s.touchesSwitch())
         assertTrue(s.reloadCommand().startsWith("/etc/init.d/network reload"))
-        assertEquals(emptyList<String>(), s.problems())
+        assertEquals(emptyList<String>(), s.problemsEn())
     }
 
     @Test
@@ -894,7 +895,7 @@ class WiredUplinkTest {
         // The port page reads the socket back through the VLAN, not the netdev name.
         assertEquals("sw:5", s.port)
         assertEquals("", s.vlanId)
-        assertTrue(s.portLabel.startsWith("Port 5"))
+        assertTrue(s.portLabelEn().startsWith("Port 5"))
         assertEquals(setOf("sw:5"), s.usedSockets())
     }
 
@@ -940,7 +941,7 @@ class WiredUplinkTest {
         assertTrue(s.switchVlanDrafts.isEmpty())
         assertTrue(s.ops().contains("set network.wan.device='eth0.2'"))
         assertFalse(s.ops().any { it.contains("@switch_vlan[0]") })
-        assertTrue(s.wiredUplinkPreview(five, "dhcp").any { it.contains("VLAN 2 on switch0 is reused") })
+        assertTrue(s.wiredUplinkPreview(five, "dhcp").any { it.en().contains("VLAN 2 on switch0 is reused") })
     }
 
     @Test
@@ -948,14 +949,14 @@ class WiredUplinkTest {
         val s = deco()
         s.addWiredUplink(socket(s, "sw:5"))
         assertEquals("wan_2", s.nextUplinkName())
-        assertTrue(s.wiredUplinkPreview(socket(s, "sw:3"), "pppoe").any { it.contains("VLAN 3 is created") })
+        assertTrue(s.wiredUplinkPreview(socket(s, "sw:3"), "pppoe").any { it.en().contains("VLAN 3 is created") })
     }
 
     @Test
     fun `a chip that hides its cpu port is refused with the reason`() {
         val s = deco(swconfig = SWCONFIG_NO_CPU)
         s.addWiredUplink(socket(s, "sw:5"))
-        assertTrue(s.problems().any { it.contains("did not report which port is the CPU") })
+        assertTrue(s.problemsEn().any { it.contains("did not report which port is the CPU") })
     }
 
     @Test
@@ -963,18 +964,18 @@ class WiredUplinkTest {
         val network = DECO_NETWORK_UCI.replace("network.@switch_vlan[0].ports='3 5 0t'", "network.@switch_vlan[0].ports='5 0t'")
         val s = deco(network = network)
         val five = socket(s, "sw:5")
-        assertTrue(s.wiredUplinkPreview(five, "dhcp").any { it.contains("keeps no ethernet socket") })
+        assertTrue(s.wiredUplinkPreview(five, "dhcp").any { it.en().contains("keeps no ethernet socket") })
         s.addWiredUplink(five)
-        assertTrue(s.notes().any { it.contains("last ethernet socket") })
-        assertTrue(s.notes().any { it.contains("Every ethernet client drops") })
+        assertTrue(s.notesEn().any { it.contains("last ethernet socket") })
+        assertTrue(s.notesEn().any { it.contains("Every ethernet client drops") })
     }
 
     @Test
     fun `an uplink inside the lan's own subnet is flagged on the hub`() {
-        assertEquals(emptyList<String>(), deco().subnetClashes())
+        assertEquals(emptyList<String>(), deco().subnetClashes().map { it.en() })
         val clashing = deco(dump = decoDump(wwanAddress = "192.168.0.50")).subnetClashes()
         assertEquals(1, clashing.size)
-        assertTrue(clashing.single().contains("wwan got 192.168.0.50"))
+        assertTrue(clashing.single().en().contains("wwan got 192.168.0.50"))
     }
 
     /** The ISP tag on swconfig is the socket tagged in a VLAN whose id is the ISP's, not a second tag on eth0.N. */
@@ -1000,7 +1001,7 @@ class WiredUplinkTest {
         val s = deco()
         s.addWiredUplink(socket(s, "sw:5"))
         s.stageVlan("1")
-        assertTrue(s.problems().any { it.contains("VLAN 1 is the LAN's own") })
+        assertTrue(s.problemsEn().any { it.contains("VLAN 1 is the LAN's own") })
     }
 
     // ---- DSA: the socket is a netdev in the bridge ----
@@ -1161,8 +1162,8 @@ class TwoChipUplinkTest {
     fun `sockets on both chips are listed, each under its own chip`() {
         val sockets = store().sockets()
         assertEquals(listOf("sw:4", "sw:switch1:0", "sw:switch1:1", "sw:switch1:2", "sw:switch1:3"), sockets.map { it.id })
-        assertEquals("WAN", sockets.first().label)
-        assertEquals("switch1 port 0", sockets[1].label)
+        assertEquals("WAN", sockets.first().label.en())
+        assertEquals("switch1 port 0", sockets[1].label.en())
         assertEquals(listOf("switch0", "switch1", "switch1", "switch1", "switch1"), sockets.map { it.chip })
         // In the LAN by each chip's own VLAN 1, not the other's.
         assertFalse(sockets.single { it.id == "sw:4" }.inLan)
@@ -1182,7 +1183,7 @@ class TwoChipUplinkTest {
         assertTrue(s.ops().contains("set network.swvlan2.device='switch0'"))
         assertTrue(s.ops().contains("set network.swvlan2.ports='4 6t'"))
         assertTrue(s.ops().contains("set network.wan.device='eth0.2'"))
-        assertEquals(emptyList<String>(), s.problems())
+        assertEquals(emptyList<String>(), s.problemsEn())
     }
 
     /** A socket on the other chip is refused with the reason, and never half-wired. */
@@ -1191,7 +1192,8 @@ class TwoChipUplinkTest {
         val s = store()
         val socket = s.sockets().single { it.id == "sw:switch1:2" }
         val block = s.uplinkBlock(socket)!!
-        assertTrue(block, block.contains("on switch1") && block.contains("through switch0"))
+        val words = block.en()
+        assertTrue(words, words.contains("on switch1") && words.contains("through switch0"))
         assertEquals(listOf(block), s.wiredUplinkPreview(socket, "dhcp").take(1))
         s.addWiredUplink(socket)
         assertTrue(s.problems().any { it == block })
@@ -1212,3 +1214,9 @@ class TwoChipUplinkTest {
         assertNotNull(s.uplinkBlock(s.sockets().single { it.id == "sw:switch1:2" }))
     }
 }
+
+private fun WanStore.problemsEn(): List<String> = problems().map { it.en() }
+
+private fun WanStore.notesEn(): List<String> = notes().map { it.en() }
+
+private fun WanStore.portLabelEn(): String = portLabel.joinToString(" · ") { it.en() }

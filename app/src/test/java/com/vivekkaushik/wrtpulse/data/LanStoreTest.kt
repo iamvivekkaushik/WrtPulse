@@ -1382,7 +1382,7 @@ class BeforeApplyHookTest {
         s.stageMetric("wwan", "5")
         s.beforeApply = { throw com.vivekkaushik.wrtpulse.net.SshException.CommandFailed("sysupgrade -b", 1, "no space") }
         assertFalse(s.apply())
-        assertTrue(s.error!!.contains("sysupgrade -b"))
+        assertTrue(s.error!!.en().contains("sysupgrade -b"))
         assertEquals(1, s.pendingCount)
     }
 }

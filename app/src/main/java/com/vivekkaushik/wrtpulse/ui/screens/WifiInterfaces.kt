@@ -1997,12 +1997,12 @@ private fun firewallSummary(fw: com.vivekkaushik.wrtpulse.data.FirewallStore?): 
 @Composable
 private fun wanSummary(wan: com.vivekkaushik.wrtpulse.data.WanStore?, count: Int): String {
     if (wan == null) return stringResource(R.string.network_hub_not_connected)
-    if (!wan.loaded) return wan.error ?: stringResource(R.string.network_hub_reading)
+    if (!wan.loaded) return wan.error?.resolve() ?: stringResource(R.string.network_hub_reading)
     val rows = wan.wanRows()
     if (rows.isEmpty()) return stringResource(R.string.network_hub_wan_none)
     return rows.map { row ->
         // The section and its protocol's name, both OpenWrt's.
-        val line = row.section + " " + com.vivekkaushik.wrtpulse.data.WanStore.protoLabel(row.proto).lowercase()
+        val line = row.section + " " + com.vivekkaushik.wrtpulse.data.WanStore.protoLabel(row.proto).resolve().lowercase()
         if (row.primary && count > 1) stringResource(R.string.network_hub_wan_primary, line) else line
     }.joinToString(" · ")
 }

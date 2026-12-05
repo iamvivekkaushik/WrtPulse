@@ -583,7 +583,6 @@
     <string name="sqm_test_sub">router-side · up to %1$d MB each way</string>
     <string name="sqm_test_downloading">Downloading…</string>
     <string name="sqm_test_uploading">Uploading…</string>
-    <string name="sqm_test_run">Run test</string>
     <string name="sqm_test_again">Run again</string>
     <!-- %1$d: megabytes; %2$s: the test server's host name; %3$d: seconds. -->
     <string name="sqm_test_about">The router downloads up to %1$d MB from %2$s and uploads as much back, %3$d s each at most. This uses your internet data.</string>
@@ -959,8 +958,6 @@
     <string name="lan_dns_hint">The resolvers the router itself uses. Clients still ask the router.</string>
     <!-- %1$s: the router\'s new address. -->
     <string name="lan_moves_note">Changing the router IP ends this connection. The phone keeps an address on the old subnet until its lease renews, so reconnect at %1$s after that — the app cannot follow the router across subnets on its own.</string>
-    <!-- After the uci command line; opens the section\'s raw uci. -->
-    <string name="lan_view_command">· view command</string>
     <string name="lan_add_dns_title">Add DNS server</string>
     <string name="lan_add_dns_error">Not an IPv4 address.</string>
     <string name="lan_dhcp_server">DHCP server</string>
@@ -1104,7 +1101,7 @@
     <string name="lan_moved_host_key">The saved host key moves with this router\'s entry, so reconnecting at %1$s is not a first contact. A changed-key warning there would mean a different router is answering, not a stale pin.</string>
     <!-- %1$s: a node\'s name; %2$s: its new address. -->
     <string name="lan_moved_node">%1$s to %2$s</string>
-    <!-- %1$s: the nodes (lan_moved_node), joined with lan_list_comma. -->
+    <!-- %1$s: the nodes (lan_moved_node), joined with common_list_comma. -->
     <string name="lan_moved_nodes">Its mesh nodes follow it: %1$s. Their saved entries already point there.</string>
     <string name="lan_back_to_routers">Back to routers</string>
 
@@ -1114,10 +1111,6 @@
     <string name="lan_place_pool">inside the DHCP pool</string>
     <string name="lan_place_below">in the static range below the pool</string>
     <string name="lan_place_above">in the static range above the pool</string>
-    <!-- Lists inside a sentence: names, sockets, nodes. -->
-    <string name="lan_list_comma">%1$s, %2$s</string>
-    <string name="lan_list_and">%1$s and %2$s</string>
-    <string name="lan_list_semicolon">%1$s; %2$s</string>
     <!-- A switch-chip port without a name from the board file, inside a sentence. -->
     <string name="lan_port_n">port %1$d</string>
     <!-- The same at the head of a sentence. -->
@@ -1378,13 +1371,476 @@
     <!-- %1$s: a destination (192.168.0.0/16). -->
     <string name="routes_warn_covers_lan">%1$s covers the LAN\'s own subnet. Clients on the LAN would be routed away from it.</string>
     <string name="routes_warn_delete_live">The kernel carries %1$s right now; without it, that traffic follows the default route instead.</string>
-    <string name="routes_notice_applied">Applied — rollback disarmed</string>
     <string name="routes_notice_rolled_back">The router put the old routes back — the app could not reach it in time.</string>
     <!-- The journal (#25). -->
     <string name="routes_journal_screen">Network › Static routes</string>
-    <string name="routes_journal_reread">re-read after the reload, as staged</string>
+
+    <!-- Network › Internet & WAN › DNS: which resolvers dnsmasq asks. "dnsmasq", "https-dns-proxy",
+         "uci", "peerdns", "noresolv", "resolv file" and the like are OpenWrt's names: keep them. -->
+    <string name="dns_title">DNS</string>
+    <string name="dns_demo">Demo router. Connect to a router to change its resolvers.</string>
+    <string name="dns_reading">reading dns over ssh…</string>
+    <!-- %1$s: why the re-read failed. -->
+    <string name="dns_error_reread">Couldn\'t re-read the router: %1$s</string>
+    <string name="dns_unsaved">Unsaved DNS</string>
+    <!-- %1$s: the package (https-dns-proxy). -->
+    <string name="dns_install_title">Install %1$s?</string>
+    <string name="dns_install_blurb">Adds https-dns-proxy, which sends dnsmasq\'s questions to a resolver over HTTPS, so the ISP sees only an encrypted connection. OpenWrt starts it as it installs: from then on dnsmasq asks Cloudflare and Google over HTTPS (the package\'s own two), and LAN clients\' own port-53 DNS goes to the router, until you pick a provider and apply, or switch back.</string>
+    <!-- %1$s: the package (https-dns-proxy). -->
+    <string name="dns_doh_missing">DNS over HTTPS needs the %1$s package, which this router does not have.</string>
+    <string name="dns_setup">Set up</string>
+    <plurals name="dns_uncommitted">
+        <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply\'s commit, or https-dns-proxy\'s own, writes it too.</item>
+        <item quantity="other">uci holds %1$d uncommitted lines in network, https-dns-proxy or dhcp from outside the app. Apply\'s commit, or https-dns-proxy\'s own, writes them too.</item>
+    </plurals>
+    <string name="dns_other_note">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, set outside the app. ISP\'s servers and Custom would change nothing while it does; change its forwardings in LuCI › DHCP and DNS. DNS over HTTPS works on top: https-dns-proxy keeps that list and puts it back when it stops.</string>
+    <!-- The mode switch: three chips across the screen. -->
+    <string name="dns_mode_isp">ISP\'S SERVERS</string>
+    <string name="dns_mode_custom">CUSTOM</string>
+    <string name="dns_mode_doh">DNS OVER HTTPS</string>
+    <string name="dns_mode_other">DNSMASQ\'S OWN</string>
+    <!-- The presets\' one-liners. Provider names stay as they are. -->
+    <string name="dns_preset_cloudflare">Cloudflare · no filtering · checks DNSSEC</string>
+    <string name="dns_preset_quad9">Quad9 · refuses known malware names · checks DNSSEC</string>
+    <string name="dns_preset_google">Google Public DNS · no filtering · checks DNSSEC</string>
+    <string name="dns_preset_adguard">AdGuard DNS · blocks ads and trackers</string>
+    <string name="dns_preset_nextdns">NextDNS · filters by your profile at my.nextdns.io</string>
+    <string name="dns_isp_none">No uplink in the wan zone.</string>
+    <!-- %1$s: the uplinks (wan, wan6), joined with common_list_comma. -->
+    <string name="dns_isp_each">Each uplink takes the resolvers its ISP hands out (peerdns): %1$s.</string>
+    <!-- %1$s: an uplink with a static address. -->
+    <string name="dns_isp_static_item">%1$s (static: keeps its own list)</string>
+    <string name="dns_label_presets">PRESETS</string>
+    <string name="dns_label_primary">PRIMARY</string>
+    <string name="dns_label_secondary">SECONDARY</string>
+    <string name="dns_label_nextdns">NEXTDNS PROFILE ID</string>
+    <!-- %1$s: the third server and on, joined with common_list_comma. -->
+    <string name="dns_hint_extra">Also kept: %1$s. A preset replaces them.</string>
+    <string name="dns_hint_custom_nextdns">NextDNS answers by your profile: use DNS over HTTPS with its ID, or type your profile\'s own addresses here.</string>
+    <string name="dns_hint_nextdns_id">The six characters my.nextdns.io shows under Setup, like abc123.</string>
+    <!-- %1$s: the resolver URL the router\'s proxy has. -->
+    <string name="dns_doh_other_url">The router\'s proxy asks %1$s, which isn\'t one of these. Pick one to replace it.</string>
+    <!-- %2$s: the instances\' hosts, joined with common_list_comma. -->
+    <plurals name="dns_doh_instances">
+        <item quantity="one">The proxy has %1$d instance (%2$s); dnsmasq asks it. Applying a provider keeps the first and deletes the rest.</item>
+        <item quantity="other">The proxy has %1$d instances (%2$s); dnsmasq asks them all. Applying a provider keeps the first and deletes the rest.</item>
+    </plurals>
+    <string name="dns_doh_rewrites_title">https-dns-proxy rewrites dnsmasq itself</string>
+    <!-- %1$s: the proxy\'s listener, 127.0.0.1#5053. doh_backup_server, doh_backup_noresolv, noresolv and server are uci options. -->
+    <string name="dns_doh_rewrites_body">When it starts it copies dnsmasq\'s server list and noresolv into doh_backup_server and doh_backup_noresolv, sets noresolv \'1\' and points server at its own listener (%1$s), then restarts dnsmasq. When it stops it puts them back. The app writes only https-dns-proxy\'s config and leaves dhcp to it; switching back here stops and disables it.</string>
+    <!-- What dhcp holds now. %1$s: noresolv\'s value, %2$s: the server entries, %3$s: what the proxy kept. -->
+    <string name="dns_doh_dhcp_now">dhcp now: noresolv \'%1$s\' · server %2$s · kept: %3$s</string>
+    <!-- The same, with noresolv\'s value before the proxy started (%4$s). -->
+    <string name="dns_doh_dhcp_now_was">dhcp now: noresolv \'%1$s\' · server %2$s · kept: %3$s, noresolv was %4$s</string>
+    <string name="dns_value_unset">unset</string>
+    <string name="dns_value_nothing">nothing</string>
+    <string name="dns_value_unknown">unknown</string>
+    <string name="dns_doh_force">force_dns is on: LAN clients that ask another DNS server on port 53 or 853 are sent to the router instead.</string>
+    <string name="dns_answering_label">ANSWERING NOW · READ BACK</string>
+    <!-- The tag beside it: where the answers come from. -->
+    <string name="dns_tag_no_dnsmasq">NO DNSMASQ</string>
+    <string name="dns_tag_none">NONE</string>
+    <string name="dns_tag_https">OVER HTTPS</string>
+    <string name="dns_tag_dnsmasq">DNSMASQ</string>
+    <string name="dns_tag_isp">FROM ISP</string>
+    <string name="dns_tag_custom">CUSTOM</string>
+    <string name="dns_tag_mixed">MIXED</string>
+    <!-- After "https-dns-proxy ·": an instance with no host to name it by. %1$d: its number. -->
+    <string name="dns_source_instance">instance %1$d</string>
+    <string name="dns_source_no_listener">no instance listens here</string>
+    <string name="dns_answering_note">Clients ask the router and dnsmasq passes the question to these.</string>
+    <!-- %1$s: the router\'s LAN address. -->
+    <string name="dns_answering_note_at">Clients ask the router at %1$s and dnsmasq passes the question to these.</string>
+    <string name="dns_answering_staged">They stay until you apply.</string>
+    <string name="dns_lookup_title">Test a lookup</string>
+    <string name="dns_lookup_asking">Asking…</string>
+    <!-- %1$s: the lookup\'s result line; %2$s: the name actually looked up. -->
+    <string name="dns_lookup_line_for">%1$s (%2$s)</string>
+    <string name="dns_lookup_through">through the servers answering now</string>
+    <string name="dns_lookup_through_staged">through the servers answering now, not the staged ones</string>
+    <string name="dns_lookup_not_name">Type a name to look up, not an address.</string>
+    <string name="dns_lookup_no_answer">the router didn\'t answer</string>
+    <!-- %1$s: an address; %2$s: the time (dns_lookup_time_*, or common_latency_ms). -->
+    <string name="dns_lookup_answered">the router answered %1$s · %2$s</string>
+    <!-- %2$d: how many more addresses came back. -->
+    <string name="dns_lookup_answered_more">the router answered %1$s (+%2$d) · %3$s</string>
+    <string name="dns_lookup_time_unknown">time unknown</string>
+    <string name="dns_lookup_time_cache">under 10 ms, from dnsmasq\'s cache</string>
+    <!-- %1$s: why (dns_lookup_* or what nslookup printed). -->
+    <string name="dns_lookup_failed">lookup failed: %1$s</string>
+    <!-- %1$s: nslookup\'s exit status. -->
+    <string name="dns_lookup_printed_nothing">nslookup printed nothing (exit %1$s)</string>
+    <string name="dns_lookup_nxdomain">no such name: %1$s (NXDOMAIN)</string>
+    <string name="dns_lookup_timeout">no answer: dnsmasq\'s servers didn\'t reply in time</string>
+    <string name="dns_lookup_servfail">the servers failed to answer (SERVFAIL)</string>
+    <string name="dns_lookup_refused">the server refused (REFUSED)</string>
+    <string name="dns_read_heading"># this screen reads</string>
+    <plurals name="dns_review_count">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <!-- The review\'s paragraph: the first sentence, then each step that runs. -->
+    <string name="dns_review_intro">These run on the router when you apply.</string>
+    <string name="dns_review_stop">https-dns-proxy stops first, which puts dnsmasq\'s server list and noresolv back and restarts it.</string>
+    <string name="dns_review_disable">It is disabled, so it stays off after a reboot.</string>
+    <string name="dns_review_reload">uci commits network and netifd reloads it: the uplinks take the new resolvers. A PPPoE uplink may redial, a few seconds without internet; the LAN and this session stay up.</string>
+    <string name="dns_review_start">uci commits https-dns-proxy, which is enabled and started: it points dnsmasq at itself and restarts it, a second or two without answers.</string>
+    <string name="dns_review_no_dry_run">No dry run: neither netifd nor https-dns-proxy has one. These lines are the preview; the batch goes to uci on stdin. No rollback timer either: resolvers don\'t carry the connection to the router, so a wrong one can\'t lock the app out.</string>
+    <!-- %1$s: the name looked up afterwards. -->
+    <string name="dns_review_reread">After Apply the app re-reads uci, the service, dnsmasq\'s options and the resolv file until they show the change, then looks up %1$s through dnsmasq.</string>
+    <plurals name="dns_review_uncommitted">
+        <item quantity="one">uci already holds %1$d uncommitted line from outside the app. The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted lines from outside the app. The commit writes them too.</item>
+    </plurals>
+    <!-- Why a draft can\'t be applied. -->
+    <string name="dns_problem_noresolv">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, so this would change nothing. Change dnsmasq\'s forwardings in LuCI › DHCP and DNS.</string>
+    <string name="dns_problem_no_uplink">No uplink in the wan zone to set resolvers on.</string>
+    <string name="dns_problem_no_primary">Enter a primary server.</string>
+    <string name="dns_problem_not_address">\'%1$s\' isn\'t an IPv4 or IPv6 address.</string>
+    <string name="dns_problem_loopback">%1$s is the router itself; dnsmasq would ask itself.</string>
+    <string name="dns_problem_same">Primary and secondary are the same server.</string>
+    <string name="dns_problem_isp_static">A static uplink has no ISP servers to take; its own list is all it has.</string>
+    <!-- %1$s: the package (https-dns-proxy). -->
+    <string name="dns_problem_no_package">DNS over HTTPS needs %1$s, which this router does not have.</string>
+    <string name="dns_problem_pick_provider">Pick a provider.</string>
+    <string name="dns_problem_nextdns_id">Enter your NextDNS profile ID (letters and digits, as my.nextdns.io shows it).</string>
+    <!-- What is wrong with what answers now. %1$s: the proxy\'s listeners, joined with common_list_comma. -->
+    <string name="dns_health_doh_stopped">dnsmasq still asks %1$s for https-dns-proxy, which isn\'t running, so lookups fail. Starting it, or switching to ISP\'s servers here, puts that right.</string>
+    <string name="dns_health_doh_ignored">https-dns-proxy runs, but its dnsmasq_config_update is \'-\', so dnsmasq doesn\'t ask it and nothing goes over HTTPS.</string>
+    <string name="dns_health_noresolv_empty">dnsmasq ignores the resolv file (noresolv) and has no server to ask, so it can answer only local names.</string>
+    <!-- %1$s: the resolv file\'s path. -->
+    <string name="dns_health_resolv_empty">The resolv file %1$s lists no server, so dnsmasq has no one to ask. Is the uplink up?</string>
+    <string name="dns_health_resolv_empty_unnamed">The resolv file lists no server, so dnsmasq has no one to ask. Is the uplink up?</string>
+    <!-- The Internet & WAN row. %1$s: the provider (Cloudflare), or the proxy\'s instances. -->
+    <string name="dns_hub_doh">over HTTPS · %1$s</string>
+    <!-- %1$s: the preset (Quad9) or the primary server. -->
+    <string name="dns_hub_custom">%1$s · custom</string>
+    <string name="dns_hub_none">none</string>
+    <string name="dns_hub_isp">from the ISP</string>
+    <string name="dns_hub_other">dnsmasq\'s own servers</string>
+    <!-- After Apply, what the router does not show yet; joined with common_list_semicolon after dns_outcome_not_applied. -->
+    <!-- %1$s: a uci line. -->
+    <string name="dns_missing_uci">uci doesn\'t hold `%1$s` yet</string>
+    <string name="dns_missing_doh_runs">https-dns-proxy still runs</string>
+    <string name="dns_missing_doh_boot">https-dns-proxy is still enabled at boot</string>
+    <!-- %1$s: a uci section (dhcp.cfg01411c); %2$s: the entries, joined with common_list_comma. -->
+    <string name="dns_missing_dhcp_entries">%1$s still holds https-dns-proxy\'s entries (%2$s)</string>
+    <!-- %1$s: the resolv file\'s path; %2$s: the servers, joined with common_list_comma. -->
+    <string name="dns_missing_resolv">%1$s doesn\'t list %2$s yet</string>
+    <string name="dns_missing_resolv_unnamed">the resolv file doesn\'t list %1$s yet</string>
+    <string name="dns_missing_doh_not_running">https-dns-proxy isn\'t running</string>
+    <string name="dns_missing_doh_not_boot">https-dns-proxy isn\'t enabled at boot</string>
+    <!-- %1$s: the proxy\'s listeners, joined with common_list_comma. -->
+    <string name="dns_missing_dnsmasq_ask">dnsmasq doesn\'t ask %1$s yet</string>
+    <string name="dns_missing_noresolv">dnsmasq\'s noresolv isn\'t set, so the ISP\'s resolvers still answer</string>
+    <plurals name="dns_missing_uncommitted">
+        <item quantity="one">uci still lists %1$d uncommitted line</item>
+        <item quantity="other">uci still lists %1$d uncommitted lines</item>
+    </plurals>
+    <!-- How an Apply ended. -->
+    <string name="dns_outcome_refused">Nothing was applied: a line isn\'t one the app writes.</string>
+    <!-- %1$s: why the snapshot failed. -->
+    <string name="dns_outcome_snapshot_failed">The snapshot before Apply failed, so nothing was applied: %1$s</string>
+    <string name="dns_outcome_exec_failed">Couldn\'t apply: %1$s</string>
+    <!-- %1$s: what the re-read found (dns_readback_*). -->
+    <string name="dns_outcome_applied">Applied. %1$s.</string>
+    <!-- %2$s: the lookup\'s line (dns_lookup_answered…); %3$s: the name looked up. -->
+    <string name="dns_outcome_applied_then">Applied. %1$s. Then %2$s for %3$s.</string>
+    <!-- %1$d: the router\'s exit status; %2$s: what the command printed. -->
+    <string name="dns_outcome_exit">The command exited %1$d.</string>
+    <string name="dns_outcome_exit_said">The command exited %1$d: %2$s</string>
+    <string name="dns_outcome_reread_failed">The change ran, but the router couldn\'t be re-read: %1$s.</string>
+    <!-- %1$d: seconds waited; %2$s: what is missing (dns_missing_*), joined with common_list_semicolon. -->
+    <string name="dns_outcome_not_applied">After %1$d s, %2$s.</string>
+    <!-- What the re-read found. %1$s: the servers dnsmasq asks, joined with common_list_comma. -->
+    <plurals name="dns_readback_doh">
+        <item quantity="one">https-dns-proxy runs (%1$d process), enabled at boot, and dnsmasq asks %2$s with noresolv set</item>
+        <item quantity="other">https-dns-proxy runs (%1$d processes), enabled at boot, and dnsmasq asks %2$s with noresolv set</item>
+    </plurals>
+    <!-- %2$s: each uplink\'s peerdns as uci has it (wan peerdns \'0\'), joined with common_list_comma. -->
+    <string name="dns_readback_custom">dnsmasq asks %1$s; %2$s</string>
+    <string name="dns_readback_isp">dnsmasq asks %1$s, the ISP\'s</string>
+    <string name="dns_readback_other">dnsmasq asks %1$s</string>
+    <string name="dns_readback_no_server">no server</string>
+    <!-- %1$s: one of the dns_readback_* lines. -->
+    <string name="dns_readback_doh_stopped">%1$s; https-dns-proxy is stopped and disabled</string>
+    <string name="dns_journal_screen">Network › Internet &amp; WAN › DNS</string>
+    <!-- The journal title\'s subject: "DNS · 2 changes". -->
+    <string name="dns_journal_subject">DNS</string>
+    <!-- %1$s: the package. -->
+    <string name="dns_journal_install">Install %1$s</string>
+    <string name="dns_install_busy">another change is still running.</string>
+    <!-- %1$s: why the re-read failed. -->
+    <string name="dns_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <!-- %1$s: the package; %2$d: the install\'s exit status. -->
+    <string name="dns_install_missing">%1$s still isn\'t on the router (exit %2$d).</string>
+    <!-- %1$s: the installed version; %2$s: the servers dnsmasq asks (dns_installed_server), joined with common_list_comma. -->
+    <string name="dns_installed_running">Installed — https-dns-proxy %1$s is there and already running, as OpenWrt starts a service it installs: dnsmasq asks %2$s. Pick a provider and apply, or switch back.</string>
+    <string name="dns_installed_idle">Installed — https-dns-proxy %1$s is there. It isn\'t running; DNS over HTTPS starts with Apply.</string>
+    <!-- %1$s: an address; %2$s: where it came from (a host, peerdns, server). -->
+    <string name="dns_installed_server">%1$s (%2$s)</string>
+    <string name="dns_installed_nothing">nothing yet</string>
+
+    <!-- Network › Internet & WAN: the uplinks (design screens 26–30). Interface names (wan, wwan),
+         protocol names (DHCP, PPPoE), uci, netifd, odhcpd, ifup/ifdown and the like stay as they are. -->
+    <string name="wan_page_hub">Internet &amp; WAN</string>
+    <!-- %1$s: the uplink being edited (wan). -->
+    <string name="wan_page_port">%1$s · port &amp; VLAN</string>
+    <string name="wan_page_ipv4">%1$s · IPv4 protocol</string>
+    <string name="wan_page_ipv6">%1$s · IPv6</string>
+    <string name="wan_demo">Connect to a router to manage its uplinks.</string>
+    <string name="wan_unsaved">Unsaved gateway changes</string>
+    <string name="wan_reading">reading interfaces over ssh…</string>
+    <string name="wan_no_uplinks">No interface here is in the firewall\'s wan zone or carrying a default route, so this router has no uplink of its own to manage. Add one below to put the ISP on an ethernet socket.</string>
+    <string name="wan_row_port">Physical port &amp; VLAN</string>
+    <string name="wan_row_ipv4">IPv4 protocol</string>
+    <string name="wan_row_ipv6">IPv6</string>
+    <string name="wan_row_sqm">Smart queue</string>
+    <string name="wan_row_ddns">Dynamic DNS</string>
+    <string name="wan_row_reading">reading…</string>
+    <!-- A hub row\'s summary (%1$s) with the changes staged on its page; the quantity is %2$d. -->
+    <plurals name="wan_row_unsaved">
+        <item quantity="one">%1$s · ±%2$d unsaved</item>
+        <item quantity="other">%1$s · ±%2$d unsaved</item>
+    </plurals>
+    <string name="wan_failover_title">Failover order</string>
+    <string name="wan_failover_hint">Hold a row and drag it. The top uplink carries the traffic; the rest wait for its route to disappear.</string>
+    <string name="wan_failover_single">One uplink, so nothing to fail over to. A second one would be ordered here.</string>
+    <!-- Tag on the uplink that carries the default route. -->
+    <string name="wan_tag_primary">PRIMARY</string>
+    <!-- %1$d: the route metric (a number, not a count). -->
+    <string name="wan_chip_metric">metric %1$d</string>
+    <string name="wan_live_up">LIVE</string>
+    <string name="wan_live_down">DOWN</string>
+    <string name="wan_live_public_v4">PUBLIC IPV4</string>
+    <string name="wan_live_v6_prefix">IPV6 PREFIX (PD)</string>
+    <!-- After the down and up rates: their unit, over the last 60 seconds. -->
+    <string name="wan_live_rate_unit">Mbps · 60 s</string>
+    <!-- "up 18 d 04:12": how long the uplink has been up. %1$d days, %2$02d hours, %3$02d minutes. -->
+    <string name="wan_uptime_days">up %1$d d %2$02d:%3$02d</string>
+    <string name="wan_uptime">up %1$02d:%2$02d</string>
+    <string name="wan_test_title">Test connection</string>
+    <string name="wan_test_what">gateway, two resolvers and a name — icmp ping</string>
+    <!-- %1$s: the device the pings are bound to (eth1). -->
+    <string name="wan_test_what_via">gateway, two resolvers and a name — icmp ping via %1$s</string>
+    <string name="wan_test_testing">Testing…</string>
+    <!-- %1$s: why the test could not run. -->
+    <string name="wan_test_failed">Test failed: %1$s</string>
+    <!-- The test\'s tiles: what was pinged, and what came back. -->
+    <string name="wan_ping_gateway">gateway</string>
+    <string name="wan_ping_name">dns name</string>
+    <string name="wan_ping_interface">interface</string>
+    <string name="wan_ping_no_gateway">no gateway</string>
+    <string name="wan_ping_down">down — no device</string>
+    <string name="wan_ping_no_output">no output</string>
+    <string name="wan_ping_cannot_resolve">cannot resolve</string>
+    <string name="wan_ping_no_route">no route</string>
+    <string name="wan_ping_no_reply">no reply</string>
+    <!-- %1$d: round trip in ms; %2$d: packet loss in percent. -->
+    <string name="wan_ping_result">%1$d ms · %2$d%%</string>
+    <!-- Stop and restart one uplink (ifdown / ifup). -->
+    <string name="wan_cycle_title_up">Restart or stop</string>
+    <string name="wan_cycle_start">Start</string>
+    <string name="wan_cycle_restart">Restart</string>
+    <string name="wan_cycle_stop">Stop</string>
+    <string name="wan_cycle_waiting">waiting for netifd…</string>
+    <!-- %1$s: the uplink; "ifup wan" is the command. -->
+    <string name="wan_cycle_down_cmd">ifup %1$s — the interface is down</string>
+    <string name="wan_cycle_note_primary">Restart is ifup: the address is renewed, a PPPoE session redialled, a Wi-Fi client re-associated. Stop is ifdown on the uplink carrying the default route: no device has internet until Start. The app keeps working over the LAN.</string>
+    <string name="wan_cycle_note_up">Restart is ifup: the address is renewed, a PPPoE session redialled, a Wi-Fi client re-associated. Stop keeps it down until Start; netifd does not retry.</string>
+    <string name="wan_cycle_note_down">The interface is down. Start runs ifup; a wired line answers in seconds, PPPoE and Wi-Fi clients can take longer.</string>
+    <!-- %1$s: the uplink. -->
+    <string name="wan_cycle_stopped">%1$s stopped — Start brings it back.</string>
+    <string name="wan_cycle_restarted">%1$s restarted.</string>
+    <!-- %1$s: the command (ifup or ifdown); %2$s: the uplink; %3$s: why. -->
+    <string name="wan_cycle_failed">%1$s %2$s failed: %3$s</string>
+    <!-- The port page. -->
+    <string name="wan_port_wifi_client">Wi-Fi client</string>
+    <!-- A Wi-Fi client uplink before netifd has named its device. -->
+    <string name="wan_port_radio">radio</string>
+    <string name="wan_port_unset">unset</string>
+    <!-- %1$s: an 802.1q VLAN id. -->
+    <string name="wan_port_vlan">vlan %1$s · 802.1q</string>
+    <string name="wan_port_mtu">mtu %1$s</string>
+    <!-- %1$s: the radio\'s device (phy0-sta0), or wan_port_radio. -->
+    <string name="wan_port_wifi_note">This uplink is a Wi-Fi client, not a socket. Its device (%1$s) comes from the wireless config, so the port, VLAN tag and MAC are set in Network · Wireless — or not at all.</string>
+    <string name="wan_label_port">PHYSICAL PORT</string>
+    <!-- %1$s: the socket (Port 5, LAN 1, lan4). -->
+    <string name="wan_port_in_lan_vlan">%1$s is in the LAN today. Applying moves it out of the LAN\'s switch VLAN into one of its own, and the WAN rides that VLAN\'s netdev.</string>
+    <string name="wan_port_in_lan_bridge">%1$s is in the LAN bridge today. Applying takes it out of the bridge so it can carry the WAN.</string>
+    <string name="wan_port_hint">The socket the ISP is plugged into.</string>
+    <string name="wan_vlan_title">ISP requires VLAN tagging</string>
+    <string name="wan_vlan_body">802.1q — common on FTTH, where the ISP hands you a tagged line</string>
+    <string name="wan_label_vlan_id">VLAN ID</string>
+    <string name="wan_label_pcp">802.1P PRIORITY (PCP)</string>
+    <!-- %1$s: the netdev (eth1.201); %2$s: the uci option as written (egress_qos_mapping \'0:5\'). -->
+    <string name="wan_pcp_note">maps to %1$s · written as %2$s</string>
+    <string name="wan_mac_title">Custom / clone MAC</string>
+    <string name="wan_mac_body">Some ISPs bind the line to the first MAC they see. Android will not reveal this phone\'s own MAC, so type the one the ISP expects.</string>
+    <string name="wan_mac_hint">aa:bb:cc:dd:ee:ff — the first octet has to be even.</string>
+    <string name="wan_label_mtu">MTU</string>
+    <!-- MTU chips: 1500 is the default, 1492 is what PPPoE needs. -->
+    <string name="wan_mtu_default">1500 default</string>
+    <string name="wan_mtu_pppoe">1492 pppoe</string>
+    <string name="wan_mtu_custom">Custom</string>
+    <string name="wan_mtu_hint">Standard ethernet is 1500 — PPPoE frames need 1492 for the 8 bytes of header.</string>
+    <!-- The IPv4 page. -->
+    <string name="wan_proto_static">Static</string>
+    <string name="wan_proto_keeps">Switching protocol keeps the port, VLAN and MAC settings — those belong to the device, not the protocol.</string>
+    <!-- %1$s: the protocol (L2TP); %2$s: its package (xl2tpd). -->
+    <string name="wan_proto_needs_package">%1$s needs a package this router does not have. Install %2$s from System · Packages first — netifd can only run a protocol whose handler is installed.</string>
+    <string name="wan_label_username">USERNAME</string>
+    <string name="wan_pppoe_password_note">Written to /etc/config/network on the router, and masked in the review sheet. It is stored there in the clear, as OpenWrt keeps it.</string>
+    <string name="wan_label_service">SERVICE NAME · OPTIONAL</string>
+    <string name="wan_label_keepalive">KEEPALIVE</string>
+    <!-- "5,1" is the option\'s own format: failures, then the interval. -->
+    <string name="wan_keepalive_hint">Failures,interval — OpenWrt\'s default is 5,1. Empty leaves it out.</string>
+    <string name="wan_label_ipv4">IPV4 ADDRESS</string>
+    <string name="wan_label_netmask">NETMASK</string>
+    <string name="wan_label_gateway">GATEWAY</string>
+    <string name="wan_dhcp_note">DHCP takes the address, gateway and resolvers from the ISP. Nothing else to set.</string>
+    <!-- %1$s: the protocol (DS-Lite). -->
+    <string name="wan_proto_not_editable">%1$s has settings this screen cannot write yet, so it is shown rather than edited. The Terminal tab can set them.</string>
+    <!-- The IPv6 page. -->
+    <string name="wan_v6_enable">Enable IPv6 uplink</string>
+    <!-- %1$s: the prefix the ISP delegated (2a02:…::/56). -->
+    <string name="wan_v6_delegated">delegated %1$s</string>
+    <string name="wan_v6_no_prefix">no prefix delegated yet</string>
+    <string name="wan_v6_off">Off</string>
+    <string name="wan_v6_off_body">No IPv6 uplink</string>
+    <string name="wan_v6_native">DHCPv6 native</string>
+    <string name="wan_v6_native_body">ISP router advertisement plus a DHCPv6 client</string>
+    <string name="wan_v6_pppoe">PPPoE dual-stack</string>
+    <string name="wan_v6_pppoe_body">Request IPv6 over the existing PPPoE session</string>
+    <string name="wan_v6_relay">Passthrough / relay</string>
+    <string name="wan_v6_relay_body">odhcpd relays the ISP\'s IPv6 straight to the LAN</string>
+    <string name="wan_v6_6to4">6to4 tunnel</string>
+    <string name="wan_v6_6to4_body">Encapsulate IPv6 in IPv4 — no ISP support needed</string>
+    <!-- %1$s: the WAN\'s protocol (DHCP). -->
+    <string name="wan_v6_pppoe_only">Only for a PPPoE line — this WAN is %1$s</string>
+    <string name="wan_v6_6to4_missing">Needs the 6to4 package, which this router does not have</string>
+    <string name="wan_label_pd">PREFIX DELEGATION SIZE</string>
+    <string name="wan_pd_auto">Auto</string>
+    <string name="wan_pd_hint">The block of addresses asked of the ISP, to split across local subnets. Auto takes whatever the ISP offers.</string>
+    <string name="wan_label_lan_v6">LAN ADDRESSING</string>
+    <string name="wan_lanv6_auto">Auto</string>
+    <string name="wan_lanv6_auto_body">Negotiates the best scheme from ISP capabilities</string>
+    <string name="wan_lanv6_slaac">SLAAC</string>
+    <string name="wan_lanv6_slaac_body">Devices self-generate addresses from the advertised prefix</string>
+    <string name="wan_lanv6_stateful">Stateful DHCPv6</string>
+    <string name="wan_lanv6_stateful_body">The router assigns and tracks every client address</string>
+    <string name="wan_lanv6_nonaddress">Non-address</string>
+    <string name="wan_lanv6_nonaddress_body">DNS and routes only — no local IPv6 allocation</string>
+    <string name="wan_tag_recommended">RECOMMENDED</string>
+    <string name="wan_lan_v6_note">This half is odhcpd\'s, in /etc/config/dhcp — the review sheet commits both.</string>
+    <!-- The sockets on the case. A switch port the board file does not name. %1$d: its number. -->
+    <string name="wan_socket_port">Port %1$d</string>
+    <!-- The same on a board with two switch chips. %1$s: the chip (switch1). -->
+    <string name="wan_socket_chip_port">%1$s port %2$d</string>
+    <!-- Link speed on a socket chip: 1G, 100M. -->
+    <string name="wan_socket_speed_g">%1$dG</string>
+    <string name="wan_socket_speed_m">%1$dM</string>
+    <string name="wan_socket_up">up</string>
+    <string name="wan_socket_down">down</string>
+    <string name="wan_socket_in_lan">in LAN</string>
+    <!-- A socket chip that an uplink already sits on. -->
+    <string name="wan_socket_taken">%1$s · WAN</string>
+    <!-- A new wired uplink. -->
+    <string name="wan_add_title">Add wired uplink</string>
+    <string name="wan_add_no_socket">no free socket</string>
+    <string name="wan_add_note">Puts the ISP on an ethernet socket: the socket leaves the LAN, a new interface is created on it, and the firewall\'s wan zone takes it. Failover between the uplinks that exist is the metric above; health-checked failover is mwan3, which the app does not configure.</string>
+    <string name="wan_add_body">Plug the ISP into a socket and pick it here. The link is the surest tell: the socket that comes up with the cable in is the one.</string>
+    <string name="wan_label_socket">SOCKET</string>
+    <string name="wan_add_no_sockets">The case reports no ethernet sockets.</string>
+    <string name="wan_label_proto">IPV4 PROTOCOL</string>
+    <string name="wan_add_pppoe_hint">Username and password go in on the IPv4 page once the uplink exists.</string>
+    <string name="wan_add_static_hint">Address, gateway and DNS go in on the IPv4 page once the uplink exists.</string>
+    <string name="wan_add_dhcp_hint">Most ISP routers hand out an address by DHCP.</string>
+    <string name="wan_label_changes">WHAT CHANGES</string>
+    <!-- One line of the list under it. -->
+    <string name="wan_add_preview_line">· %1$s</string>
+    <!-- %1$s: the new interface (wan_2); %2$s: the socket. -->
+    <string name="wan_add_stage">Stage %1$s on %2$s</string>
+    <string name="wan_add_blocked">Not from here — see above</string>
+    <string name="wan_add_pick">Pick a socket</string>
+    <!-- What the new uplink would do, before it is staged. %1$s is the socket unless noted. -->
+    <!-- %2$d: the LAN\'s VLAN id. -->
+    <string name="wan_preview_leaves_vlan">%1$s leaves the LAN\'s VLAN %2$d.</string>
+    <!-- %1$s: the switch chip (switch0). -->
+    <string name="wan_preview_no_cpu">%1$s does not say which port is the CPU, so no VLAN can be written.</string>
+    <string name="wan_preview_no_cpu_unnamed">The switch does not say which port is the CPU, so no VLAN can be written.</string>
+    <!-- %1$d: VLAN id; %2$s: the chip; %3$s: the socket; %4$d: the CPU port\'s number; %5$s: the netdev (eth0.2). -->
+    <string name="wan_preview_vlan_reused">VLAN %1$d on %2$s is reused: %3$s untagged, CPU port %4$d tagged — netdev %5$s.</string>
+    <string name="wan_preview_vlan_created">VLAN %1$d is created on %2$s: %3$s untagged, CPU port %4$d tagged — netdev %5$s.</string>
+    <!-- %1$s: the new interface; %2$s: what it sits on (a netdev or a socket); %3$s: its protocol. -->
+    <string name="wan_preview_iface">Interface %1$s is created on %2$s, %3$s.</string>
+    <!-- %2$s: the LAN bridge\'s device (br-lan). -->
+    <string name="wan_preview_leaves_bridge">%1$s leaves %2$s.</string>
+    <string name="wan_preview_leaves_lan_bridge">%1$s leaves the LAN bridge.</string>
+    <!-- %1$s: the new interface. "wan" is the firewall zone\'s name. -->
+    <string name="wan_preview_no_zone">No firewall zone is called wan, so %1$s is not masqueraded until one is.</string>
+    <string name="wan_preview_zone_has">The firewall\'s wan zone already lists %1$s.</string>
+    <string name="wan_preview_zone_joins">%1$s joins the firewall\'s wan zone.</string>
+    <string name="wan_preview_last_socket">The LAN keeps no ethernet socket after this; wired clients have nowhere to plug in.</string>
+    <string name="wan_preview_order">It joins the failover order last. Drag it up once it is carrying traffic.</string>
+    <!-- %1$s: a socket; %2$s: its switch chip; %3$s: the chip the router is reached through. -->
+    <string name="wan_block_other_chip">%1$s is on %2$s, which reaches the router through %3$s. A WAN there needs a VLAN carried across both chips, which the app does not write — set it from the terminal, or use a socket on %3$s.</string>
+    <!-- %1$s: an uplink (wwan); %2$s: the address it got. -->
+    <string name="wan_clash">%1$s got %2$s from the ISP — the same subnet as the LAN, so the router cannot tell the two apart and nothing routes. Move the LAN to another range in LAN · Subnet.</string>
+    <!-- Why the batch cannot be applied. -->
+    <string name="wan_problem_no_proto">This interface has no protocol set.</string>
+    <!-- %1$s: the protocol; %2$s: the package that brings its handler. -->
+    <string name="wan_problem_no_handler">This router has no handler for \'%1$s\' — install %2$s first.</string>
+    <string name="wan_problem_not_editable">WrtPulse does not edit %1$s settings yet. Choosing it here would leave the interface half-configured, so set it from the terminal.</string>
+    <string name="wan_problem_no_socket">Pick the socket the ISP is plugged into.</string>
+    <!-- %1$s: the switch chip (switch0). -->
+    <string name="wan_problem_no_cpu">%1$s did not report which port is the CPU, so a VLAN for the WAN socket cannot be written. Set it from the terminal.</string>
+    <string name="wan_problem_no_cpu_unnamed">The switch did not report which port is the CPU, so a VLAN for the WAN socket cannot be written. Set it from the terminal.</string>
+    <!-- %1$d: a VLAN id. -->
+    <string name="wan_problem_lan_vlan">VLAN %1$d is the LAN\'s own — the WAN cannot share it.</string>
+    <!-- %1$s: an uplink; %2$s: what was typed. -->
+    <string name="wan_problem_metric">%1$s\'s metric \'%2$s\' is not a number. Lower wins; 0 to a few hundred is usual.</string>
+    <string name="wan_problem_vlan_id">A VLAN id has to be a number from 1 to 4094.</string>
+    <string name="wan_problem_mtu">%1$s is not an MTU.</string>
+    <string name="wan_problem_mtu_low">An MTU below 576 breaks IPv4 — 1500 is standard, 1492 for PPPoE.</string>
+    <string name="wan_problem_mtu_high">%1$d is past what the drivers here will take.</string>
+    <string name="wan_problem_mac">%1$s is not a MAC address.</string>
+    <string name="wan_problem_mac_multicast">%1$s is a multicast address — a MAC\'s first octet has to be even.</string>
+    <string name="wan_problem_pppoe_user">PPPoE needs the username the ISP issued.</string>
+    <string name="wan_problem_static_address">A static WAN needs its own IPv4 address.</string>
+    <string name="wan_problem_gateway">%1$s is not a gateway address.</string>
+    <string name="wan_problem_netmask">%1$s is not a usable netmask.</string>
+    <!-- The review sheet. -->
+    <string name="wan_review_title">Review gateway changes</string>
     <!-- %1$d: the rollback window in seconds. -->
-    <string name="routes_journal_rollback_disarmed">armed %1$d s · disarmed</string>
-    <string name="routes_journal_rollback_armed">armed %1$d s</string>
-    <string name="routes_journal_rollback_put_back">armed %1$d s · the router put the old config back</string>
+    <string name="wan_review_rollback">Rollback armed — the router keeps a copy of /etc/config/network and puts it back unless WrtPulse reaches it again within %1$d s. Re-reading the config is what confirms it, not the command returning 0.</string>
+    <string name="wan_review_apply">Apply &amp; Connect</string>
+    <string name="wan_review_nothing_runs">Nothing runs until you apply.</string>
+    <!-- What the reviewer should know. -->
+    <string name="wan_note_drop">The internet drops for roughly 20 seconds while the gateway comes back up on the new settings. Anything mid-download loses it.</string>
+    <string name="wan_note_remote">This app reaches the router from outside its LAN, so it is talking over the link being changed. If the new settings do not come up, the rollback is the only way back in.</string>
+    <!-- %1$s: the tagged device (eth1.300); %2$s: the VLAN id. -->
+    <string name="wan_note_tagged_device">A tagged device %1$s is created and the interface moved onto it. If the ISP does not actually want VLAN %2$s, nothing comes up at all.</string>
+    <!-- %1$s: the new interface; %2$s: its device. -->
+    <string name="wan_note_new_iface">A new interface %1$s is created on %2$s. It joins the failover list last; drag it up once it is carrying traffic.</string>
+    <string name="wan_note_switch">Every ethernet client drops for a few seconds while the switch is reprogrammed. Stay on Wi-Fi so the app can come back and confirm before the rollback fires.</string>
+    <!-- %1$s: the socket. -->
+    <string name="wan_note_leaves_lan_last">%1$s leaves the LAN — and it was the LAN\'s last ethernet socket, so wired clients have nowhere to plug in.</string>
+    <!-- %2$s: the sockets the LAN keeps, joined with common_list_comma. -->
+    <string name="wan_note_leaves_lan">%1$s leaves the LAN; the LAN keeps %2$s.</string>
+    <string name="wan_note_metric">Metric is the whole of the failover: the uplink with the lower number carries the default route, and the other takes over only when the first one\'s route disappears — a dead cable or a dropped PPPoE session. A line that is up but not passing traffic is not failed over from; that needs mwan3.</string>
+    <!-- %1$s: the uplinks, joined with common_list_and; %2$d: the metric they share. -->
+    <string name="wan_note_metric_tie">%1$s both have metric %2$d, so which one carries traffic is up to the kernel, not you.</string>
+    <string name="wan_note_proto">Switching protocol keeps the port, VLAN and MAC settings — those live on the device, not the protocol.</string>
+    <string name="wan_note_mac">A cloned MAC can take minutes to work: the ISP\'s DHCP server may hold the old lease until it expires.</string>
+    <string name="wan_note_relay">Relay hands the ISP\'s IPv6 straight to your clients. They get public addresses with no NAT in front of them, so the firewall is all that stands between them and the internet.</string>
+    <string name="wan_note_odhcpd">The LAN\'s IPv6 settings belong to odhcpd, so its config is committed too.</string>
+    <string name="wan_notice_rolled_back">The router put the old settings back — the app could not reach it in time.</string>
+    <!-- The journal (#25). -->
+    <string name="wan_journal_screen">Network › Internet &amp; WAN</string>
+    <!-- The journal title\'s subject: "Internet & WAN · 2 changes". -->
+    <string name="wan_journal_subject">Internet &amp; WAN</string>
+    <!-- %1$s: the uplink. -->
+    <string name="wan_journal_stop">Stop %1$s</string>
+    <string name="wan_journal_restart">Restart %1$s</string>
 </resources>

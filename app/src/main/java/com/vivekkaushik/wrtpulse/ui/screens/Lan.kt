@@ -324,7 +324,7 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
                 modifier = Modifier.weight(1f, fill = false),
             )
             Text(
-                stringResource(R.string.lan_view_command),
+                stringResource(R.string.common_view_command),
                 style = mono(10f, 600, Wrt.AccentInk),
                 modifier = Modifier.clickable { onShowUci("network.${store.section}") }, // i18n-keep: uci path
             )
@@ -1624,7 +1624,7 @@ private fun MovedPanel(address: String, nodes: List<Pair<String, String>>, onDon
         )
         if (nodes.isNotEmpty()) {
             val followed = nodes.map { (name, ip) -> stringResource(R.string.lan_moved_node, name, ip) }
-                .reduce { a, b -> stringResource(R.string.lan_list_comma, a, b) }
+                .reduce { a, b -> stringResource(R.string.common_list_comma, a, b) }
             Text(
                 stringResource(R.string.lan_moved_nodes, followed),
                 style = sans(12.5f, 400, Wrt.TextSecondary, lineHeight = 19.sp),

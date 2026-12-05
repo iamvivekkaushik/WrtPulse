@@ -1451,7 +1451,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
         }
         if (unreachableNodes.isEmpty() || leaveBehind) return armed
         cancelNodes(armed)
-        error = UiText.res(R.string.lan_error_nothing_moved, join(unreachableNodes.toList(), R.string.lan_list_semicolon))
+        error = UiText.res(R.string.lan_error_nothing_moved, join(unreachableNodes.toList(), R.string.common_list_semicolon))
         return null
     }
 
@@ -1512,10 +1512,10 @@ class LanStore(private val session: RouterSession) : Refreshable {
             parts.reduceOrNull { acc, next -> UiText.res(pair, acc, next) } ?: UiText.verbatim("")
 
         /** `LAN 1, LAN 2` — names in a sentence, one after another. */
-        fun commaList(parts: List<UiText>): UiText = join(parts, R.string.lan_list_comma)
+        fun commaList(parts: List<UiText>): UiText = join(parts, R.string.common_list_comma)
 
         /** `LAN 1 and LAN 2`, `VLAN 1 and 2`: every part joined by "and", as the original wording has it. */
-        fun andList(parts: List<UiText>): UiText = join(parts, R.string.lan_list_and)
+        fun andList(parts: List<UiText>): UiText = join(parts, R.string.common_list_and)
     }
 }
 

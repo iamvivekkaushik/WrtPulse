@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.annotation.StringRes
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -20,22 +22,24 @@ import com.vivekkaushik.wrtpulse.ops.SwitchDev
 import com.vivekkaushik.wrtpulse.ops.SwitchVlan
 import com.vivekkaushik.wrtpulse.ops.WanConfig
 import com.vivekkaushik.wrtpulse.ops.WanLink
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /** How the LAN is told to address itself over IPv6 — design screen 29's four choices. */
-enum class LanV6(val label: String, val body: String) {
-    Auto("Auto", "Negotiates the best scheme from ISP capabilities"),
-    Slaac("SLAAC", "Devices self-generate addresses from the advertised prefix"),
-    Stateful("Stateful DHCPv6", "The router assigns and tracks every client address"),
-    NonAddress("Non-address", "DNS and routes only — no local IPv6 allocation"),
+enum class LanV6(@param:StringRes val label: Int, @param:StringRes val body: Int) {
+    Auto(R.string.wan_lanv6_auto, R.string.wan_lanv6_auto_body),
+    Slaac(R.string.wan_lanv6_slaac, R.string.wan_lanv6_slaac_body),
+    Stateful(R.string.wan_lanv6_stateful, R.string.wan_lanv6_stateful_body),
+    NonAddress(R.string.wan_lanv6_nonaddress, R.string.wan_lanv6_nonaddress_body),
 }
 
 /** How the IPv6 uplink is obtained — design screen 29's mode list. */
-enum class V6Mode(val label: String, val body: String) {
-    Off("Off", "No IPv6 uplink"),
-    Native("DHCPv6 native", "ISP router advertisement plus a DHCPv6 client"),
-    PppoeDual("PPPoE dual-stack", "Request IPv6 over the existing PPPoE session"),
-    Relay("Passthrough / relay", "odhcpd relays the ISP's IPv6 straight to the LAN"),
-    SixToFour("6to4 tunnel", "Encapsulate IPv6 in IPv4 — no ISP support needed"),
+enum class V6Mode(@param:StringRes val label: Int, @param:StringRes val body: Int) {
+    Off(R.string.wan_v6_off, R.string.wan_v6_off_body),
+    Native(R.string.wan_v6_native, R.string.wan_v6_native_body),
+    PppoeDual(R.string.wan_v6_pppoe, R.string.wan_v6_pppoe_body),
+    Relay(R.string.wan_v6_relay, R.string.wan_v6_relay_body),
+    SixToFour(R.string.wan_v6_6to4, R.string.wan_v6_6to4_body),
 }
 
 /** One row of the WAN hub. */
@@ -64,7 +68,8 @@ data class WanRow(
  */
 data class Socket(
     val id: String,
-    val label: String,
+    /** The board file's name for it (verbatim), or the app's "Port 3". */
+    val label: UiText,
     val up: Boolean,
     val speedMbps: Int?,
     val inLan: Boolean,
@@ -122,8 +127,8 @@ class WanStore(private val session: RouterSession) : Refreshable {
     override var applying by mutableStateOf(false); private set
     /** Which interface is being tested, so only that one's card says so. */
     var testingSection by mutableStateOf<String?>(null); private set
-    var error by mutableStateOf<String?>(null)
-    var notice by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
+    var notice by mutableStateOf<UiText?>(null)
 
     /**
      * The last connection test per interface. A test is about one uplink, so its result
@@ -188,7 +193,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
             loaded = true
             error = null
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         }
     }
 
@@ -431,17 +436,21 @@ class WanStore(private val session: RouterSession) : Refreshable {
             return dev?.wireless == true || name.startsWith("phy") || name.startsWith("wlan")
         }
 
-    /** What the hub's port row says for an uplink with no socket under it. */
-    val portLabel: String
+    /** The radio a Wi-Fi client uplink rides — `phy0-sta0` as netifd named it, or "radio" before it has one. */
+    val radioName: UiText
+        get() = links.firstOrNull { it.name == selected }?.device?.ifBlank { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(R.string.wan_port_radio)
+
+    /** What the hub's port row says, part by part; the screen joins them with " · ". */
+    val portLabel: List<UiText>
         get() = when {
-            wirelessUplink -> "Wi-Fi client · " +
-                (links.firstOrNull { it.name == selected }?.device?.ifBlank { null } ?: "radio")
-            port.isEmpty() -> "unset"
+            wirelessUplink -> listOf(UiText.res(R.string.wan_port_wifi_client), radioName)
+            port.isEmpty() -> listOf(UiText.res(R.string.wan_port_unset))
             else -> listOfNotNull(
-                selectedSocket?.label ?: port,
-                vlanId.takeIf { it.isNotEmpty() }?.let { "vlan $it · 802.1q" },
-                mtu.takeIf { it.isNotEmpty() }?.let { "mtu $it" },
-            ).joinToString(" · ")
+                selectedSocket?.label ?: UiText.verbatim(port),
+                vlanId.takeIf { it.isNotEmpty() }?.let { UiText.res(R.string.wan_port_vlan, it) },
+                mtu.takeIf { it.isNotEmpty() }?.let { UiText.res(R.string.wan_port_mtu, it) },
+            )
         }
 
     /** Ports a WAN could sit on: every socket, plus whatever it is on now. */
@@ -484,13 +493,11 @@ class WanStore(private val session: RouterSession) : Refreshable {
      * than the uplink one reaches the router through that chip: its uplink is two VLANs on
      * two chips, and the app says so instead of writing half of it.
      */
-    fun uplinkBlock(socket: Socket): String? {
+    fun uplinkBlock(socket: Socket): UiText? {
         val chip = socket.chip ?: return null
         val via = uplinkChip ?: return null
         if (chip == via.name) return null
-        return "${socket.label} is on $chip, which reaches the router through ${via.name}. A WAN " +
-            "there needs a VLAN carried across both chips, which the app does not write — " +
-            "set it from the terminal, or use a socket on ${via.name}."
+        return UiText.res(R.string.wan_block_other_chip, socket.label, chip, via.name)
     }
 
     /** `eth0` — what a switch VLAN's netdev is named after, from the LAN's own member `eth0.1`. */
@@ -523,8 +530,9 @@ class WanStore(private val session: RouterSession) : Refreshable {
                 val own = dev === via
                 Parsers.switchSockets(dev, vlansOn(dev), board).map { n ->
                     val link = dev.links[n]
-                    val label = board.firstOrNull { it.num == n }?.label
-                        ?: if (swDevs.size > 1) "${dev.name} port $n" else "Port $n"
+                    val label = board.firstOrNull { it.num == n }?.label?.let { UiText.verbatim(it) }
+                        ?: if (swDevs.size > 1) UiText.res(R.string.wan_socket_chip_port, dev.name, n)
+                        else UiText.res(R.string.wan_socket_port, n)
                     Socket(
                         id = if (own) "sw:$n" else "sw:${dev.name}:$n",
                         label = label,
@@ -538,13 +546,13 @@ class WanStore(private val session: RouterSession) : Refreshable {
         }
         val members = lanBridgeMembers()
         return Parsers.switchPorts(devs).map { d ->
-            Socket(d.name, d.name, d.carrier, d.speedMbps, d.name in members)
+            Socket(d.name, UiText.verbatim(d.name), d.carrier, d.speedMbps, d.name in members)
         }
     }
 
     /** The socket behind an id, or a stand-in for a netdev the case does not list (a radio). */
     fun socketFor(id: String): Socket =
-        sockets().firstOrNull { it.id == id } ?: Socket(id, id, up = false, speedMbps = null, inLan = false)
+        sockets().firstOrNull { it.id == id } ?: Socket(id, UiText.verbatim(id), up = false, speedMbps = null, inLan = false)
 
     /** The socket the selected WAN sits on, when it is one the case lists. */
     val selectedSocket: Socket? get() = sockets().firstOrNull { it.id == port }
@@ -583,7 +591,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
      * What [addWiredUplink] would do, in words — the sheet shows it before anything is staged,
      * because "VLAN 2 on switch0, ports 5 0t" is the kind of thing worth reading first.
      */
-    fun wiredUplinkPreview(socket: Socket, proto: String): List<String> = buildList {
+    fun wiredUplinkPreview(socket: Socket, proto: String): List<UiText> = buildList {
         val name = nextUplinkName()
         val switchPort = socket.switchPort
         val block = uplinkBlock(socket)
@@ -595,35 +603,44 @@ class WanStore(private val session: RouterSession) : Refreshable {
             val dev = uplinkChip
             val cpu = dev?.cpuPort
             val lanVlan = Parsers.lanSwitchVlan(networkUci)
-            if (socket.inLan && lanVlan != null) add("${socket.label} leaves the LAN's VLAN $lanVlan.")
+            if (socket.inLan && lanVlan != null) add(UiText.res(R.string.wan_preview_leaves_vlan, socket.label, lanVlan))
             if (cpu == null) {
-                add("${dev?.name ?: "The switch"} does not say which port is the CPU, so no VLAN can be written.")
+                add(
+                    if (dev != null) UiText.res(R.string.wan_preview_no_cpu, dev.name)
+                    else UiText.res(R.string.wan_preview_no_cpu_unnamed)
+                )
             } else {
                 val vid = switchVlanFor(switchPort, cpu)
                 val reused = uplinkVlans().any { it.vlan == vid }
+                val netdev = "${switchBase()}.$vid"
                 add(
-                    (if (reused) "VLAN $vid on ${dev.name} is reused" else "VLAN $vid is created on ${dev.name}") +
-                        ": ${socket.label} untagged, CPU port $cpu tagged — netdev ${switchBase()}.$vid."
+                    UiText.res(
+                        if (reused) R.string.wan_preview_vlan_reused else R.string.wan_preview_vlan_created,
+                        vid, dev.name, socket.label, cpu, netdev,
+                    )
                 )
-                add("Interface $name is created on ${switchBase()}.$vid, ${protoLabel(proto)}.")
+                add(UiText.res(R.string.wan_preview_iface, name, netdev, protoLabel(proto)))
             }
         } else {
             if (socket.inLan) {
-                val bridge = networkUci["network.lan.device"].orEmpty().ifEmpty { "the LAN bridge" }
-                add("${socket.label} leaves $bridge.")
+                val bridge = networkUci["network.lan.device"].orEmpty()
+                add(
+                    if (bridge.isNotEmpty()) UiText.res(R.string.wan_preview_leaves_bridge, socket.label, bridge)
+                    else UiText.res(R.string.wan_preview_leaves_lan_bridge, socket.label)
+                )
             }
-            add("Interface $name is created on ${socket.label}, ${protoLabel(proto)}.")
+            add(UiText.res(R.string.wan_preview_iface, name, socket.label, protoLabel(proto)))
         }
         val zone = zones.firstOrNull { it.name == "wan" }
         when {
-            zone == null -> add("No firewall zone is called wan, so $name is not masqueraded until one is.")
-            name in zone.networks -> add("The firewall's wan zone already lists $name.")
-            else -> add("$name joins the firewall's wan zone.")
+            zone == null -> add(UiText.res(R.string.wan_preview_no_zone, name))
+            name in zone.networks -> add(UiText.res(R.string.wan_preview_zone_has, name))
+            else -> add(UiText.res(R.string.wan_preview_zone_joins, name))
         }
         if (socket.inLan && lanSockets().none { it.id != socket.id }) {
-            add("The LAN keeps no ethernet socket after this; wired clients have nowhere to plug in.")
+            add(UiText.res(R.string.wan_preview_last_socket))
         }
-        add("It joins the failover order last. Drag it up once it is carrying traffic.")
+        add(UiText.res(R.string.wan_preview_order))
     }
 
     /**
@@ -1048,32 +1065,35 @@ class WanStore(private val session: RouterSession) : Refreshable {
      * rides the LAN, so it survives; everyone's internet through this uplink does not, and
      * the card's note says so before the tap.
      */
-    suspend fun stop(section: String) = cycle(section, Commands.ifdown(section), "$section stopped — Start brings it back.")
+    suspend fun stop(section: String) =
+        cycle(section, Commands.ifdown(section), UiText.res(R.string.wan_journal_stop, section), UiText.res(R.string.wan_cycle_stopped, section))
 
     /**
      * `ifup` — down and up again, or up from stopped. The row's state is re-read afterwards,
      * and read only: a PPPoE session or a Wi-Fi client can take a while to come back, and
      * `ifup` returning proves nothing about that.
      */
-    suspend fun restart(section: String) = cycle(section, Commands.ifup(section), "$section restarted.")
+    suspend fun restart(section: String) =
+        cycle(section, Commands.ifup(section), UiText.res(R.string.wan_journal_restart, section), UiText.res(R.string.wan_cycle_restarted, section))
 
-    private suspend fun cycle(section: String, command: String, done: String) {
+    private suspend fun cycle(section: String, command: String, title: UiText, done: UiText) {
         if (cycling != null || section.isEmpty()) return
         cycling = section
         error = null
         notice = null
         val journal = session.journal?.begin(
-            JournalArea.Network, "Network › Internet & WAN",
-            "${if (command.startsWith("ifdown")) "Stop" else "Restart"} $section", commands = listOf(command),
+            JournalArea.Network, UiText.res(R.string.wan_journal_screen), title, commands = listOf(command),
         )
         try {
             session.exec(command, timeoutMs = 30_000).requireOk(command.substringBefore(' '))
             load()
             notice = done
-            journal?.kept(readBack = done, rollback = "none armed")
+            journal?.kept(readBack = done, rollback = UiText.res(R.string.common_rollback_none))
         } catch (e: SshException) {
-            error = "${command.substringBefore(' ')} $section failed: ${e.message}"
-            journal?.failed(error)
+            // ifup / ifdown: the command's own name.
+            val failed = UiText.res(R.string.wan_cycle_failed, command.substringBefore(' '), section, e.uiText())
+            error = failed
+            journal?.failed(failed, exitCode = (e as? SshException.CommandFailed)?.exitCode)
         } finally {
             cycling = null
         }
@@ -1095,7 +1115,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
             val out = session.exec(Commands.pingTest(gateway, device), timeoutMs = 40_000).stdout
             pingsBySection[section] = pingTiles(Parsers.sections(out), gateway)
         } catch (e: SshException) {
-            error = "Test failed: ${e.message}"
+            error = UiText.res(R.string.wan_test_failed, e.uiText())
         } finally {
             testingSection = null
         }
@@ -1229,31 +1249,26 @@ class WanStore(private val session: RouterSession) : Refreshable {
     private fun editingSelected(): Boolean =
         selected in touchedInterfaces() || deviceDrafts.isNotEmpty() || selectedIsDraft
 
-    fun problems(): List<String> = buildList {
+    fun problems(): List<UiText> = buildList {
         val proto = proto
         if (editingSelected()) {
             when {
-                proto.isEmpty() -> add("This interface has no protocol set.")
-                !protoAvailable(proto) -> add(
-                    "This router has no handler for '${protoLabel(proto)}' — install " +
-                        "${protoPackage(proto)} first."
-                )
-                !protoEditable(proto) -> add(
-                    "WrtPulse does not edit ${protoLabel(proto)} settings yet. Choosing it " +
-                        "here would leave the interface half-configured, so set it from the terminal."
-                )
+                proto.isEmpty() -> add(UiText.res(R.string.wan_problem_no_proto))
+                !protoAvailable(proto) -> add(UiText.res(R.string.wan_problem_no_handler, protoLabel(proto), protoPackage(proto)))
+                !protoEditable(proto) -> add(UiText.res(R.string.wan_problem_not_editable, protoLabel(proto)))
             }
             // A socket is only required when the socket is what is being written. A Wi-Fi
             // client uplink has none, and an untouched wired one keeps whatever it had — the
             // refusal here blocked a metric edit on a router whose WAN is a radio.
             val writingDevice = path("device") in staged || deviceDrafts.isNotEmpty()
             if (port.isEmpty() && !wirelessUplink && writingDevice) {
-                add("Pick the socket the ISP is plugged into.")
+                add(UiText.res(R.string.wan_problem_no_socket))
             }
             if (writingDevice && swconfig && uplinkChip?.cpuPort == null) {
+                val chip = uplinkChip?.name
                 add(
-                    "${uplinkChip?.name ?: "The switch"} did not report which port is the CPU, so " +
-                        "a VLAN for the WAN socket cannot be written. Set it from the terminal."
+                    if (chip != null) UiText.res(R.string.wan_problem_no_cpu, chip)
+                    else UiText.res(R.string.wan_problem_no_cpu_unnamed)
                 )
             }
             if (writingDevice && swconfig) {
@@ -1263,49 +1278,49 @@ class WanStore(private val session: RouterSession) : Refreshable {
                 val lanVlan = Parsers.lanSwitchVlan(networkUci)
                 val wanVlan = deviceName.substringAfter('.', "").toIntOrNull()
                 if (lanVlan != null && wanVlan == lanVlan) {
-                    add("VLAN $lanVlan is the LAN's own — the WAN cannot share it.")
+                    add(UiText.res(R.string.wan_problem_lan_vlan, lanVlan))
                 }
             }
         }
         configs.keys.forEach { section ->
             val text = metricText(section)
             if (text.isNotEmpty() && (text.toIntOrNull() == null || text.toInt() < 0)) {
-                add("$section's metric '$text' is not a number. Lower wins; 0 to a few hundred is usual.")
+                add(UiText.res(R.string.wan_problem_metric, section, text))
             }
         }
         vlanId.takeIf { it.isNotEmpty() }?.let { id ->
             if (id.toIntOrNull()?.let { it in 1..4094 } != true) {
-                add("A VLAN id has to be a number from 1 to 4094.")
+                add(UiText.res(R.string.wan_problem_vlan_id))
             }
         }
         mtu.takeIf { it.isNotEmpty() }?.let { value ->
             when (val n = value.toIntOrNull()) {
-                null -> add("$value is not an MTU.")
+                null -> add(UiText.res(R.string.wan_problem_mtu, value))
                 else -> when {
-                    n < 576 -> add("An MTU below 576 breaks IPv4 — 1500 is standard, 1492 for PPPoE.")
-                    n > 9200 -> add("$n is past what the drivers here will take.")
+                    n < 576 -> add(UiText.res(R.string.wan_problem_mtu_low))
+                    n > 9200 -> add(UiText.res(R.string.wan_problem_mtu_high, n))
                 }
             }
         }
         macaddr.takeIf { it.isNotEmpty() }?.let { value ->
             if (!LanStore.validMac(value)) {
-                add("$value is not a MAC address.")
+                add(UiText.res(R.string.wan_problem_mac, value))
             } else if (value.substringBefore(':').toInt(16) and 1 == 1) {
-                add("$value is a multicast address — a MAC's first octet has to be even.")
+                add(UiText.res(R.string.wan_problem_mac_multicast, value))
             }
         }
         if (editingSelected() && proto == "pppoe" && option("username", current?.username.orEmpty()).isEmpty()) {
-            add("PPPoE needs the username the ISP issued.")
+            add(UiText.res(R.string.wan_problem_pppoe_user))
         }
         if (editingSelected() && proto == "static") {
             if (!IpMath.valid(option("ipaddr", current?.ipaddr.orEmpty()))) {
-                add("A static WAN needs its own IPv4 address.")
+                add(UiText.res(R.string.wan_problem_static_address))
             }
             option("gateway", current?.gateway.orEmpty()).takeIf { it.isNotEmpty() }?.let {
-                if (!IpMath.valid(it)) add("$it is not a gateway address.")
+                if (!IpMath.valid(it)) add(UiText.res(R.string.wan_problem_gateway, it))
             }
             option("netmask", current?.netmask.orEmpty()).takeIf { it.isNotEmpty() }?.let {
-                if (IpMath.prefixOf(it) == null) add("$it is not a usable netmask.")
+                if (IpMath.prefixOf(it) == null) add(UiText.res(R.string.wan_problem_netmask, it))
             }
         }
     }
@@ -1318,82 +1333,39 @@ class WanStore(private val session: RouterSession) : Refreshable {
             return IpMath.networkOf(here, lan.second) != lan.first
         }
 
-    fun notes(): List<String> = buildList {
-        add(
-            "The internet drops for roughly 20 seconds while the gateway comes back up on the " +
-                "new settings. Anything mid-download loses it."
-        )
-        if (remoteSession) {
-            add(
-                "This app reaches the router from outside its LAN, so it is talking over the " +
-                    "link being changed. If the new settings do not come up, the rollback is " +
-                    "the only way back in."
-            )
-        }
+    fun notes(): List<UiText> = buildList {
+        add(UiText.res(R.string.wan_note_drop))
+        if (remoteSession) add(UiText.res(R.string.wan_note_remote))
         deviceDrafts.values.firstOrNull()?.let { draft ->
-            add(
-                "A tagged device ${draft.name} is created and the interface moved onto it. If " +
-                    "the ISP does not actually want VLAN ${draft.vid}, nothing comes up at all."
-            )
+            add(UiText.res(R.string.wan_note_tagged_device, draft.name, draft.vid))
         }
         sectionDrafts.keys.filter { it.startsWith("network.") }.forEach { path ->
             val name = path.removePrefix("network.")
-            add(
-                "A new interface $name is created on ${value("network.$name.device", "")}. It " +
-                    "joins the failover list last; drag it up once it is carrying traffic."
-            )
+            add(UiText.res(R.string.wan_note_new_iface, name, value("network.$name.device", "")))
         }
         if (touchesSwitch()) {
-            add(
-                "Every ethernet client drops for a few seconds while the switch is reprogrammed. " +
-                    "Stay on Wi-Fi so the app can come back and confirm before the rollback fires."
-            )
+            add(UiText.res(R.string.wan_note_switch))
             selectedSocket?.takeIf { it.inLan }?.let { socket ->
                 val remaining = lanSockets().filterNot { it.id == socket.id }
                 add(
-                    "${socket.label} leaves the LAN" +
-                        if (remaining.isEmpty()) " — and it was the LAN's last ethernet socket, so wired clients have nowhere to plug in."
-                        else "; the LAN keeps ${remaining.joinToString(", ") { it.label }}."
+                    if (remaining.isEmpty()) UiText.res(R.string.wan_note_leaves_lan_last, socket.label)
+                    else UiText.res(R.string.wan_note_leaves_lan, socket.label, LanStore.commaList(remaining.map { it.label }))
                 )
             }
         }
         val metricsTouched = staged.keys.filter { it.endsWith(".metric") }
         if (metricsTouched.isNotEmpty()) {
-            add(
-                "Metric is the whole of the failover: the uplink with the lower number carries " +
-                    "the default route, and the other takes over only when the first one's " +
-                    "route disappears — a dead cable or a dropped PPPoE session. A line that is " +
-                    "up but not passing traffic is not failed over from; that needs mwan3."
-            )
+            add(UiText.res(R.string.wan_note_metric))
             val rows = wanRows()
             rows.groupBy { it.metric }.filter { it.value.size > 1 }.forEach { (metric, tied) ->
-                add(
-                    "${tied.joinToString(" and ") { it.section }} both have metric $metric, so " +
-                        "which one carries traffic is up to the kernel, not you."
-                )
+                add(UiText.res(R.string.wan_note_metric_tie, LanStore.andList(tied.map { UiText.verbatim(it.section) }), metric))
             }
         }
-        if (staged.keys.any { it.endsWith(".proto") }) {
-            add(
-                "Switching protocol keeps the port, VLAN and MAC settings — those live on the " +
-                    "device, not the protocol."
-            )
-        }
-        if (staged.keys.any { it.endsWith(".macaddr") }) {
-            add(
-                "A cloned MAC can take minutes to work: the ISP's DHCP server may hold the old " +
-                    "lease until it expires."
-            )
-        }
-        if (v6Mode == V6Mode.Relay && staged.keys.any { it.startsWith("dhcp.lan.") }) {
-            add(
-                "Relay hands the ISP's IPv6 straight to your clients. They get public " +
-                    "addresses with no NAT in front of them, so the firewall is all that " +
-                    "stands between them and the internet."
-            )
-        }
+        if (staged.keys.any { it.endsWith(".proto") }) add(UiText.res(R.string.wan_note_proto))
+        if (staged.keys.any { it.endsWith(".macaddr") }) add(UiText.res(R.string.wan_note_mac))
+        if (v6Mode == V6Mode.Relay && staged.keys.any { it.startsWith("dhcp.lan.") }) add(UiText.res(R.string.wan_note_relay))
         if (staged.keys.any { it.startsWith("dhcp.") } || stagedLists.keys.any { it.startsWith("dhcp.") }) {
-            add("The LAN's IPv6 settings belong to odhcpd, so its config is committed too.")
+            add(UiText.res(R.string.wan_note_odhcpd))
         }
     }
 
@@ -1404,16 +1376,12 @@ class WanStore(private val session: RouterSession) : Refreshable {
      * It happens the moment a WAN is plugged into an ISP router that hands out the same
      * 192.168.0.x the LAN uses: two routes to one subnet, and the kernel picks the LAN's.
      */
-    fun subnetClashes(): List<String> = buildList {
+    fun subnetClashes(): List<UiText> = buildList {
         val (lanNet, prefix) = lanCidr ?: return@buildList
         wanRows().filter { it.address.isNotEmpty() }.forEach { row ->
             val address = IpMath.parse(row.address) ?: return@forEach
             if (IpMath.networkOf(address, prefix) == lanNet) {
-                add(
-                    "${row.section} got ${row.address} from the ISP — the same subnet as the LAN, " +
-                        "so the router cannot tell the two apart and nothing routes. Move the LAN " +
-                        "to another range in LAN · Subnet."
-                )
+                add(UiText.res(R.string.wan_clash, row.section, row.address))
             }
         }
     }
@@ -1442,11 +1410,15 @@ class WanStore(private val session: RouterSession) : Refreshable {
         val window = if (touchesSwitch()) maxOf(seconds, SWITCH_ROLLBACK_SECONDS) else seconds
         val script = Commands.wanApply(ops(), packages(), reloadCommand(), window)
         val diff = JournalTitles.diff(diffLines())
-        val journal = session.journal?.begin(
-            JournalArea.Network, "Network › Internet & WAN", JournalTitles.of("Internet & WAN", diff), diff,
-            listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
-            secrets = secretsStaged(),
-        )
+        // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
+        val journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Network, j.text(UiText.res(R.string.wan_journal_screen)),
+                JournalTitles.of(j.text(UiText.res(R.string.wan_journal_subject)), diff), diff,
+                listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
+                secrets = secretsStaged(),
+            )
+        }
         return try {
             beforeApply?.invoke()
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
@@ -1456,15 +1428,18 @@ class WanStore(private val session: RouterSession) : Refreshable {
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
             revert()
             load()
-            notice = "Applied — rollback disarmed"
-            journal?.kept(readBack = "re-read after the reload, as staged", rollback = "armed $window s · disarmed")
+            notice = UiText.res(R.string.common_applied_disarmed)
+            journal?.kept(
+                readBack = UiText.res(R.string.common_journal_reread),
+                rollback = UiText.res(R.string.common_rollback_disarmed, window),
+            )
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.message, rollback = "armed $window s · the router put the old config back")
-            else journal?.failed(e.message, rollback = "armed $window s")
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, window))
+            else journal?.failed(e.message, rollback = session.journal?.text?.invoke(UiText.res(R.string.common_rollback_armed, window)))
             afterApply?.invoke(false)
             false
         } finally {
@@ -1482,7 +1457,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
                 .stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
-            notice = "The router put the old settings back — the app could not reach it in time."
+            notice = UiText.res(R.string.wan_notice_rolled_back)
             revert()
             runCatching { load() }
         }
@@ -1501,16 +1476,19 @@ class WanStore(private val session: RouterSession) : Refreshable {
          * result "gateway".
          */
         fun pingTiles(parts: Map<String, String>, gateway: String): List<PingResult> = listOf(
-            if (gateway.isBlank()) PingResult("gateway", "—", 100, null, "no gateway")
-            else Parsers.pingResult(parts["gw"].orEmpty(), "gateway", gateway),
-            Parsers.pingResult(parts["dns1"].orEmpty(), "1.1.1.1", "1.1.1.1"),
-            Parsers.pingResult(parts["dns2"].orEmpty(), "8.8.8.8", "8.8.8.8"),
-            Parsers.pingResult(parts["name"].orEmpty(), "dns name", "openwrt.org"),
+            if (gateway.isBlank()) {
+                PingResult(UiText.res(R.string.wan_ping_gateway), "—", 100, null, UiText.res(R.string.wan_ping_no_gateway))
+            } else {
+                Parsers.pingResult(parts["gw"].orEmpty(), UiText.res(R.string.wan_ping_gateway), gateway)
+            },
+            Parsers.pingResult(parts["dns1"].orEmpty(), UiText.verbatim("1.1.1.1"), "1.1.1.1"),
+            Parsers.pingResult(parts["dns2"].orEmpty(), UiText.verbatim("8.8.8.8"), "8.8.8.8"),
+            Parsers.pingResult(parts["name"].orEmpty(), UiText.res(R.string.wan_ping_name), "openwrt.org"),
         )
 
         /** An interface with no device carries nothing, so there is nothing to measure. */
         fun downTile(section: String): PingResult =
-            PingResult("interface", section, 100, null, "down — no device")
+            PingResult(UiText.res(R.string.wan_ping_interface), section, 100, null, UiText.res(R.string.wan_ping_down))
 
         const val ROLLBACK_SECONDS = 30
 
@@ -1531,16 +1509,17 @@ class WanStore(private val session: RouterSession) : Refreshable {
 
         val PD_CHOICES = listOf("auto", "48", "56", "60", "64")
 
-        fun protoLabel(name: String): String = when (name) {
-            "dhcp" -> "DHCP"
-            "static" -> "Static"
-            "pppoe" -> "PPPoE"
-            "l2tp" -> "L2TP"
-            "pptp" -> "PPTP"
-            "dslite" -> "DS-Lite"
-            "map" -> "MAP-E"
-            "" -> "unset"
-            else -> name
+        /** A protocol's name as people write it; only "Static" and "unset" are words to translate. */
+        fun protoLabel(name: String): UiText = when (name) {
+            "dhcp" -> UiText.verbatim("DHCP")
+            "static" -> UiText.res(R.string.wan_proto_static)
+            "pppoe" -> UiText.verbatim("PPPoE")
+            "l2tp" -> UiText.verbatim("L2TP")
+            "pptp" -> UiText.verbatim("PPTP")
+            "dslite" -> UiText.verbatim("DS-Lite")
+            "map" -> UiText.verbatim("MAP-E")
+            "" -> UiText.res(R.string.wan_port_unset)
+            else -> UiText.verbatim(name)
         }
 
         /** The package that ships a protocol handler, for the "needs a package" note. */
@@ -1555,13 +1534,13 @@ class WanStore(private val session: RouterSession) : Refreshable {
         }
 
         /** "up 18 d 04:12", the way the hub shows uptime. */
-        fun uptimeLabel(seconds: Long): String {
-            if (seconds <= 0) return "—"
+        fun uptimeLabel(seconds: Long): UiText {
+            if (seconds <= 0) return UiText.verbatim("—")
             val days = seconds / 86_400
             val hours = (seconds % 86_400) / 3_600
             val minutes = (seconds % 3_600) / 60
-            return if (days > 0) "up %d d %02d:%02d".format(days, hours, minutes)
-            else "up %02d:%02d".format(hours, minutes)
+            return if (days > 0) UiText.res(R.string.wan_uptime_days, days, hours, minutes)
+            else UiText.res(R.string.wan_uptime, hours, minutes)
         }
     }
 }
