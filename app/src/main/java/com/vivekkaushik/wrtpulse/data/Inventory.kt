@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.ScheduleState
 import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ops.Station
+import com.vivekkaushik.wrtpulse.ops.Usage
+import com.vivekkaushik.wrtpulse.ops.UsageHost
 import com.vivekkaushik.wrtpulse.ops.WifiIface
 import kotlinx.coroutines.delay
 
@@ -67,6 +70,42 @@ class Inventory(private val session: RouterSession) {
     /** Cumulative per-host counters for the current nlbwmon accounting period. */
     var totals: Map<String, NlbwHost> = emptyMap()
         private set
+
+    /** uci's `database_interval`, as the last tick read it; "1" (nlbwmon's default) when unset. */
+    var nlbwInterval by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * nlbwmon counts in one-day periods (Clients › Usage can set that), so `nlbw -c json` is
+     * today only, and "this period" needs the month's earlier days added: [periodBase].
+     */
+    val nlbwDaily: Boolean get() = Usage.isDaily(Usage.parseInterval(nlbwInterval))
+
+    /**
+     * With daily periods, each device's earlier days this month, from Clients › Usage's read
+     * ([Usage.periodBase]). Added to the live counters; null until read, when the strip says
+     * "today" instead of "this period".
+     */
+    var periodBase by mutableStateOf<Map<String, UsageHost>?>(null)
+        private set
+
+    /**
+     * Bumped when the live counters fall back, which with daily periods is a new day: the
+     * day that ended is a file now, and [periodBase] has to be read again to include it.
+     */
+    var periodRolls by mutableIntStateOf(0)
+        private set
+
+    private var lastNlbwSum = -1L
+
+    /** Sets [periodBase] (null to drop it) and redraws the list with it. */
+    fun usePeriodBase(base: Map<String, UsageHost>?) {
+        periodBase = base
+        remerge()
+    }
+
+    /** What the usage figures on Clients cover: "this period", or "today" while the month's days aren't read. */
+    val periodLabel: String get() = if (nlbwDaily && periodBase == null) "today" else "this period"
 
     suspend fun run(tickMs: Long = 5_000L) {
         while (true) {
@@ -230,18 +269,24 @@ class Inventory(private val session: RouterSession) {
             .mapValues { (_, s) -> Schedules.state(s.windows, s.rules, now) }
 
         sections["nlbwbin"]?.let { nlbwPresent = it.isNotBlank() }
+        sections["nlbwint"]?.let { nlbwInterval = it.trim().ifEmpty { "1" } }
         sections["wakebin"]?.let { wolPresent = it.isNotBlank() }
         sections["fw4"]?.let { pauseSupported = it.isNotBlank() }
         val hosts = Parsers.nlbwHosts(sections["nlbw"].orEmpty())
         // Cumulative counters need no sampling — they are whatever the router reports now.
         if (sections.containsKey("nlbw")) totals = hosts.associateBy { it.mac }
+        if (updateRates && sections.containsKey("nlbw")) {
+            val sum = hosts.sumOf { it.totalBytes }
+            if (lastNlbwSum >= 0 && sum < lastNlbwSum) periodRolls++
+            lastNlbwSum = sum
+        }
         if (updateRates) sampleUsage(hosts, nowEpoch)
         // null = nlbwmon absent (PHY link rates are the honest fallback); with it installed,
         // a MAC with no data must read "—", never its link rate.
         val usage = if (nlbwPresent == true) lastUsage else null
 
         val merged =
-            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, totals, reservations, paused, schedules)
+            merge(leases, neigh, stations, wifi, nowEpoch, blocked, nameOverrides, usage, withBase(totals), reservations, paused, schedules)
         clients.clear(); clients.addAll(merged)
 
         val bySsid = wifi.groupBy { it.ssid }
@@ -257,6 +302,16 @@ class Inventory(private val session: RouterSession) {
                 )
             }.sortedByDescending { it.clients }
         )
+    }
+
+    /** The live counters plus [periodBase] when nlbwmon counts by day; the counters alone otherwise. */
+    private fun withBase(live: Map<String, NlbwHost>): Map<String, NlbwHost> {
+        val base = periodBase?.takeIf { nlbwDaily } ?: return live
+        return (live.keys + base.keys).associateWith { mac ->
+            val l = live[mac]
+            val b = base[mac]
+            NlbwHost(mac, (l?.downBytes ?: 0) + (b?.down ?: 0), (l?.upBytes ?: 0) + (b?.up ?: 0), l?.apps.orEmpty())
+        }
     }
 
     companion object {
