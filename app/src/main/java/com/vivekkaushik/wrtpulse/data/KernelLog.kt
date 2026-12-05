@@ -38,7 +38,11 @@ class KernelLog(private val session: RouterSession) {
         while (true) {
             try {
                 refresh()
-            } catch (e: SshException) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Not only SshException: opening the channel or reading it can fail with
+                // JSch's or an I/O exception, and one of those must not end the polling.
                 error = e.message ?: "The router did not answer."
                 if (e is SshException.HostKeyChanged) return
             }

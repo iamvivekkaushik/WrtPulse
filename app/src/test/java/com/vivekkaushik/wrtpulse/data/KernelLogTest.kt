@@ -11,6 +11,9 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,12 +26,14 @@ private class KernelRouter(override val target: SshTarget) : SshConnection {
     val buffer = mutableListOf<String>()
     val execs = mutableListOf<String>()
     var fail: ExecResult? = null
+    var throws: Exception? = null
 
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override val isConnected = true
 
     override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
         execs += command
+        throws?.let { throw it }
         fail?.let { return it }
         require(command == "dmesg") { "unexpected command: $command" }
         return ExecResult(buffer.joinToString("\n", postfix = "\n"), "", 0)
@@ -117,5 +122,23 @@ class KernelLogTest {
         log.refresh()
         assertEquals(KernelLog.MAX, log.logs.size)
         assertEquals(line(99999.0, "late"), log.logs.last().raw)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `polling survives a failed read and picks up again`() = runTest {
+        router.buffer += line(1.0, "a")
+        val job = launch { log.run() }
+        runCurrent()
+        assertEquals(1, log.logs.size)
+        router.throws = java.io.IOException("channel is not opened")
+        advanceTimeBy(KernelLog.INTERVAL_MS + 1)
+        assertEquals("channel is not opened", log.error)
+        router.throws = null
+        router.buffer += line(2.0, "b")
+        advanceTimeBy(KernelLog.INTERVAL_MS + 1)
+        assertNull(log.error)
+        assertEquals(2, log.logs.size)
+        job.cancel()
     }
 }

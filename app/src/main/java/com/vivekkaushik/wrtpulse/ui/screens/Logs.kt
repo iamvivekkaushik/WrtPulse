@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -367,7 +368,11 @@ private fun KernelRow(ln: com.vivekkaushik.wrtpulse.data.LogLine, onTap: () -> U
             .padding(horizontal = 13.dp, vertical = 3.5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (ln.time.isNotEmpty()) Text(ln.time, style = mono(9.5f, 500, Wrt.TextFaint, lineHeight = 15.sp))
+        // A common minimum width, so messages start in one column once uptime outgrows the
+        // kernel's 5-digit padding (past ~28 h the stamp gets wider). The text is as printed.
+        if (ln.time.isNotEmpty()) {
+            Text(ln.time, style = mono(9.5f, 500, Wrt.TextFaint, lineHeight = 15.sp), modifier = Modifier.widthIn(min = 84.dp))
+        }
         Text(
             buildAnnotatedString {
                 if (ln.src.isNotEmpty()) {
