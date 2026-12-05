@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -15,6 +16,9 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.DomainCheck
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -22,7 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** How a switch, an allow or a report ended, as the re-read after it found the router. */
-data class AdblockOutcome(val task: Task, val tone: Tone, val message: String) {
+data class AdblockOutcome(val task: Task, val tone: Tone, val message: UiText) {
     /** Which card says it. */
     enum class Task { SWITCH, ALLOW, REPORT }
 
@@ -68,14 +72,14 @@ class AdblockStore(
     var state by mutableStateOf<AdblockState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** adblock's last DNS report, while `adb_report` is on and one has been built. */
     var report by mutableStateOf<AdblockReport?>(null); private set
 
     /** The report has been asked for since the store was made, so "no report" means none, not not yet. */
     var reportRead by mutableStateOf(false); private set
-    var reportError by mutableStateOf<String?>(null); private set
+    var reportError by mutableStateOf<UiText?>(null); private set
 
     var work by mutableStateOf<AdblockWork?>(null); private set
 
@@ -114,7 +118,7 @@ class AdblockStore(
             error = null
         }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -145,7 +149,7 @@ class AdblockStore(
         /** adblock's init refused it: exit 1 and nothing printed, while another adblock run is alive. */
         data object Refused : ReportAnswer
 
-        data class Failed(val message: String?) : ReportAnswer
+        data class Failed(val message: UiText) : ReportAnswer
     }
 
     /** Runs `report json` and keeps what it brought back; a refusal keeps the report there was. Under [reportLock]. */
@@ -155,7 +159,7 @@ class AdblockStore(
             if (out.exitCode == 1 && out.stdout.isBlank()) ReportAnswer.Refused
             else ReportAnswer.Read(Parsers.adblockReport(out.stdout))
         } catch (e: SshException) {
-            ReportAnswer.Failed(e.message)
+            ReportAnswer.Failed(e.uiText())
         }
         when (answer) {
             is ReportAnswer.Read -> {
@@ -182,16 +186,16 @@ class AdblockStore(
      * lists, and when rc.d doesn't start adblock, since its init script then ignores both.
      */
     suspend fun setBlocking(on: Boolean): AdblockOutcome {
-        val s = state ?: return finish(AdblockOutcome.Task.SWITCH, FAILED, "The router hasn't been read yet.")
+        val s = state ?: return finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(R.string.adblock_not_read))
         val want = if (on) AdblockSwitch.RESUME else AdblockSwitch.SUSPEND
-        val word = s.runtime?.statusWord ?: s.status.word
+        val word = Adblock.reads(s.runtime)
         val refusal = when {
-            applying -> "Another change is still running."
-            !s.installed -> "adblock isn't installed."
-            s.status == AdblockStatus.PROCESSING -> "adblock is building its lists. The switch works again once it is done."
+            applying -> UiText.res(R.string.adblock_busy)
+            !s.installed -> UiText.res(R.string.adblock_not_installed)
+            s.status == AdblockStatus.PROCESSING -> UiText.res(R.string.adblock_switch_building)
             Adblock.switchFor(s) != want ->
-                if (on) "adblock isn't suspended (it reads $word), so there is nothing to resume."
-                else "adblock isn't blocking (it reads $word), so there is nothing to suspend."
+                if (on) UiText.res(R.string.adblock_switch_nothing_resume, word)
+                else UiText.res(R.string.adblock_switch_nothing_suspend, word)
             !s.bootEnabled -> NOT_ENABLED
             else -> null
         }
@@ -202,24 +206,28 @@ class AdblockStore(
         outcome = null
         try {
             journal = session.journal?.begin(
-                JournalArea.Network, "Network › DNS ad-blocking", if (on) "Ad blocking on (resume)" else "Ad blocking off (suspend)",
+                JournalArea.Network, UiText.res(R.string.adblock_journal_screen),
+                UiText.res(if (on) R.string.adblock_journal_on else R.string.adblock_journal_off),
                 commands = listOf(Commands.adblockSwitch(want)),
             )
             val result = try {
                 session.exec(Commands.adblockSwitch(want), timeoutMs = SWITCH_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return finish(AdblockOutcome.Task.SWITCH, FAILED, "Couldn't ${want.action} adblock: ${e.message}")
+                return finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(R.string.adblock_switch_lost, want.action, e.uiText()))
             }
             if (!result.ok) {
                 // The init's own refusal: exit 1, nothing printed, while another adblock run is alive.
                 val now = read()
                 if (now?.status == target) return finish(AdblockOutcome.Task.SWITCH, OK, switched(now, on))
+                val refused = said(result)?.let { UiText.res(R.string.adblock_switch_refused_said, want.action, result.exitCode, UiText.verbatim(it)) }
+                    ?: UiText.res(R.string.adblock_switch_refused, want.action, result.exitCode)
+                val reads = now?.let { UiText.res(R.string.adblock_it_reads, Adblock.reads(it.runtime)) }
+                    ?: UiText.res(R.string.adblock_reread_failed, errorText())
                 return finish(
                     AdblockOutcome.Task.SWITCH, FAILED,
-                    "adblock's init script refused the ${want.action} (exit ${result.exitCode})" +
-                        (said(result)?.let { ": $it" } ?: ", as it does while another adblock run is going") +
-                        ". " + (now?.let { "It reads ${it.runtime?.statusWord ?: it.status.word}." } ?: "The router couldn't be re-read: $error."),
+                    UiText.res(R.string.common_sentences_2, refused, reads),
+                    exitCode = result.exitCode,
                 )
             }
             // adblock 4.2's resume runs f_main again, as a reload does: it rebuilds the whole list,
@@ -242,7 +250,7 @@ class AdblockStore(
                     target -> return finish(AdblockOutcome.Task.SWITCH, OK, switched(now, on))
                     AdblockStatus.ERROR -> return finish(
                         AdblockOutcome.Task.SWITCH, FAILED,
-                        "adblock's ${want.action} ended in an error, and it isn't blocking: logread -e adblock says why.",
+                        UiText.res(R.string.adblock_switch_error, want.action),
                     )
                     else -> Unit
                 }
@@ -251,16 +259,14 @@ class AdblockStore(
             val after = last
             return when {
                 after == null ->
-                    finish(AdblockOutcome.Task.SWITCH, FAILED, "The ${want.action} ran, but the router couldn't be re-read: $error.")
+                    finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(R.string.adblock_switch_lost_reread, want.action, errorText()))
                 on && after.status == AdblockStatus.PROCESSING -> finish(
                     AdblockOutcome.Task.SWITCH, NOTE,
-                    "After $waited s adblock was still resuming (it reads ${after.runtime?.statusWord ?: after.status.word}); " +
-                        "pull to refresh to see it finish.",
+                    UiText.res(R.string.adblock_switch_still_resuming, waited.toInt(), Adblock.reads(after.runtime)),
                 )
                 else -> finish(
                     AdblockOutcome.Task.SWITCH, FAILED,
-                    "After $waited s adblock still reads ${after.runtime?.statusWord ?: after.status.word}, not ${target.word}. " +
-                        "logread -e adblock says why.",
+                    UiText.res(R.string.adblock_switch_not_there, waited.toInt(), Adblock.reads(after.runtime), target.word),
                 )
             }
         } finally {
@@ -269,16 +275,18 @@ class AdblockStore(
         }
     }
 
-    private fun switched(now: AdblockState, on: Boolean): String {
-        val dns = now.runtime?.dns ?: "the DNS server"
+    private fun switched(now: AdblockState, on: Boolean): UiText {
+        val dns = now.runtime?.dns?.let { UiText.verbatim(it) } ?: UiText.res(R.string.adblock_the_dns_server)
         return if (on) {
-            "Blocking is on: adblock reads back enabled" +
-                (Adblock.names(now.runtime)?.let { ", with ${Adblock.grouped(it)} names" } ?: "") + ". It restarted $dns with its list."
+            Adblock.names(now.runtime)?.let { UiText.plural(R.plurals.adblock_switched_on_names, Adblock.count(it), Adblock.grouped(it), dns) }
+                ?: UiText.res(R.string.adblock_switched_on, dns)
         } else {
-            "Blocking is off: adblock reads back paused. It restarted $dns without its list, until the next reload, " +
-                "reboot or this switch."
+            UiText.res(R.string.adblock_switched_off, dns)
         }
     }
+
+    /** The read's error for a sentence, or that there was no answer. */
+    private fun errorText(): UiText = error ?: UiText.res(R.string.common_no_answer)
 
     // ---- the allowlist ----
 
@@ -295,15 +303,14 @@ class AdblockStore(
             is DomainCheck.Ok -> c.domain
             is DomainCheck.Bad -> return finish(AdblockOutcome.Task.ALLOW, FAILED, c.reason)
         }
-        val s = state ?: return finish(AdblockOutcome.Task.ALLOW, FAILED, "The router hasn't been read yet.")
-        val word = s.runtime?.statusWord ?: s.status.word
+        val s = state ?: return finish(AdblockOutcome.Task.ALLOW, FAILED, UiText.res(R.string.adblock_not_read))
+        val word = Adblock.reads(s.runtime)
         val refusal = when {
-            applying -> "Another change is still running."
-            !s.installed -> "adblock isn't installed."
-            s.status == AdblockStatus.PAUSED ->
-                "Blocking is suspended. Turn it on first: the reload that takes the name in would end the suspend anyway."
-            s.status == AdblockStatus.PROCESSING -> "adblock is building its lists, and would refuse a reload now. Try again once it is done."
-            s.status != AdblockStatus.ENABLED -> "adblock isn't blocking (it reads $word), so there's no list to take the name out of."
+            applying -> UiText.res(R.string.adblock_busy)
+            !s.installed -> UiText.res(R.string.adblock_not_installed)
+            s.status == AdblockStatus.PAUSED -> UiText.res(R.string.adblock_allow_suspended)
+            s.status == AdblockStatus.PROCESSING -> UiText.res(R.string.adblock_allow_building)
+            s.status != AdblockStatus.ENABLED -> UiText.res(R.string.adblock_allow_not_blocking, word)
             !s.bootEnabled -> NOT_ENABLED
             else -> null
         }
@@ -317,30 +324,32 @@ class AdblockStore(
         try {
             val result = try {
                 journal = session.journal?.begin(
-                    JournalArea.Network, "Network › DNS ad-blocking", "Allow $domain past ad blocking",
+                    JournalArea.Network, UiText.res(R.string.adblock_journal_screen), UiText.res(R.string.adblock_journal_allow, domain),
                     diff = listOf("+ $domain"), commands = listOf(Commands.adblockAllow(file, domain)),
                 )
                 session.exec(Commands.adblockAllow(file, domain), timeoutMs = ALLOW_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return finish(AdblockOutcome.Task.ALLOW, FAILED, "Couldn't allow $domain: ${e.message}")
+                return finish(AdblockOutcome.Task.ALLOW, FAILED, UiText.res(R.string.adblock_allow_lost, domain, e.uiText()))
             }
             var now = read()
-                ?: return finish(AdblockOutcome.Task.ALLOW, FAILED, "The command ran, but the router couldn't be re-read: $error.")
+                ?: return finish(AdblockOutcome.Task.ALLOW, FAILED, UiText.res(R.string.adblock_allow_lost_reread, errorText()))
             // The re-read lists the file's first 2000 lines; the script read the name back from all of it.
             val readBack = result.stdout.lines().any { it.trim() == Commands.ADBLOCK_LISTED }
             if (domain !in now.allowlist && !readBack) {
                 return finish(
                     AdblockOutcome.Task.ALLOW, FAILED,
-                    "$file still doesn't list $domain" + (said(result)?.let { ": $it" } ?: " (exit ${result.exitCode})") + ".",
+                    said(result)?.let { UiText.res(R.string.adblock_allow_not_listed_said, file, domain, UiText.verbatim(it)) }
+                        ?: UiText.res(R.string.adblock_allow_not_listed, file, domain, result.exitCode),
+                    exitCode = result.exitCode,
                 )
             }
-            val listed = if (listedBefore) "$domain was already in $file" else "$file lists $domain"
+            val listed = if (listedBefore) UiText.res(R.string.adblock_allow_listed_before, domain, file)
+            else UiText.res(R.string.adblock_allow_listed, file, domain)
             if (!result.ok) {
                 return finish(
                     AdblockOutcome.Task.ALLOW, NOTE,
-                    "$listed, but adblock's init script refused the reload (exit ${result.exitCode}), as it does while " +
-                        "another adblock run is going. The name is let through from adblock's next reload.",
+                    UiText.res(R.string.adblock_allow_reload_refused, listed, result.exitCode),
                 )
             }
             work = AdblockWork.RELOADING
@@ -350,16 +359,11 @@ class AdblockStore(
                 when (now.status) {
                     AdblockStatus.PROCESSING -> sawProcessing = true
                     AdblockStatus.ENABLED -> if (sawProcessing || (before != null && now.runtime?.lastRun.let { it != null && it != before })) {
-                        return finish(
-                            AdblockOutcome.Task.ALLOW, OK,
-                            "Allowed $domain. $listed, and adblock reloaded" +
-                                (Adblock.clock(now.runtime?.lastRun)?.let { " at $it" } ?: "") +
-                                (Adblock.names(now.runtime)?.let { " with ${Adblock.grouped(it)} names" } ?: "") + ".",
-                        )
+                        return finish(AdblockOutcome.Task.ALLOW, OK, allowed(domain, listed, now))
                     }
                     AdblockStatus.ERROR -> return finish(
                         AdblockOutcome.Task.ALLOW, FAILED,
-                        "$listed, but adblock's reload ended in an error and it isn't blocking: logread -e adblock says why.",
+                        UiText.res(R.string.adblock_allow_reload_error, listed),
                     )
                     else -> Unit
                 }
@@ -372,24 +376,35 @@ class AdblockStore(
             if (reread == 0) {
                 return finish(
                     AdblockOutcome.Task.ALLOW, NOTE,
-                    "$listed, but the router couldn't be re-read while adblock reloaded: $error. Pull to refresh to see how it went.",
+                    UiText.res(R.string.adblock_allow_reload_unread, listed, errorText()),
                 )
             }
-            val waited = reloadTries * reloadStepMs / 1000
+            val waited = (reloadTries * reloadStepMs / 1000).toInt()
             return finish(
                 AdblockOutcome.Task.ALLOW, NOTE,
                 if (sawProcessing || now.status != AdblockStatus.ENABLED) {
-                    "$listed. After $waited s adblock was still reloading (it reads " +
-                        "${now.runtime?.statusWord ?: now.status.word}); pull to refresh to see it finish."
+                    UiText.res(R.string.adblock_allow_still_reloading, listed, waited, Adblock.reads(now.runtime))
                 } else {
-                    "$listed, but after $waited s adblock still shows its last run" +
-                        (Adblock.clock(before)?.let { " from $it" } ?: "") + ": the reload hasn't run, and the name is let " +
-                        "through from the next one. logread -e adblock says why."
+                    Adblock.clock(before)?.let { UiText.res(R.string.adblock_allow_no_reload_from, listed, waited, it) }
+                        ?: UiText.res(R.string.adblock_allow_no_reload, listed, waited)
                 },
             )
         } finally {
             applying = false
             work = null
+        }
+    }
+
+    /** "Allowed x. <listed>, and adblock reloaded[ at 21:42][ with 76,412 names]." */
+    private fun allowed(domain: String, listed: UiText, now: AdblockState): UiText {
+        val at = Adblock.clock(now.runtime?.lastRun)
+        val names = Adblock.names(now.runtime)
+        return when {
+            at != null && names != null ->
+                UiText.plural(R.plurals.adblock_allow_ok_at_names, Adblock.count(names), domain, listed, at, Adblock.grouped(names))
+            at != null -> UiText.res(R.string.adblock_allow_ok_at, domain, listed, at)
+            names != null -> UiText.plural(R.plurals.adblock_allow_ok_names, Adblock.count(names), domain, listed, Adblock.grouped(names))
+            else -> UiText.res(R.string.adblock_allow_ok, domain, listed)
         }
     }
 
@@ -401,13 +416,13 @@ class AdblockStore(
      * another adblock instance runs.
      */
     suspend fun buildReport(): AdblockOutcome {
-        val s = state ?: return finish(AdblockOutcome.Task.REPORT, FAILED, "The router hasn't been read yet.")
+        val s = state ?: return finish(AdblockOutcome.Task.REPORT, FAILED, UiText.res(R.string.adblock_not_read))
         val refusal = when {
-            applying -> "Another change is still running."
-            !s.installed -> "adblock isn't installed."
-            !s.reportsOn -> "adblock's DNS report is off (adb_report), so there is no capture to build one from."
-            !s.tcpdump -> "tcpdump isn't installed, so adblock has captured nothing to build a report from."
-            s.status == AdblockStatus.PROCESSING -> "adblock is building its lists, and would refuse a report now. Try again once it is done."
+            applying -> UiText.res(R.string.adblock_busy)
+            !s.installed -> UiText.res(R.string.adblock_not_installed)
+            !s.reportsOn -> UiText.res(R.string.adblock_report_off)
+            !s.tcpdump -> UiText.res(R.string.adblock_report_no_tcpdump)
+            s.status == AdblockStatus.PROCESSING -> UiText.res(R.string.adblock_report_building)
             else -> null
         }
         if (refusal != null) return finish(AdblockOutcome.Task.REPORT, FAILED, refusal)
@@ -418,14 +433,14 @@ class AdblockStore(
             val result = try {
                 session.exec(Commands.ADBLOCK_REPORT_GEN, timeoutMs = REPORT_GEN_TIMEOUT_MS)
             } catch (e: SshException) {
-                return finish(AdblockOutcome.Task.REPORT, FAILED, "Couldn't build a report: ${e.message}")
+                return finish(AdblockOutcome.Task.REPORT, FAILED, UiText.res(R.string.adblock_report_lost, e.uiText()))
             }
             if (!result.ok) {
                 read()
                 return finish(
                     AdblockOutcome.Task.REPORT, FAILED,
-                    "adblock's init script refused the report (exit ${result.exitCode})" +
-                        (said(result)?.let { ": $it." } ?: ", as it does while another adblock run is going."),
+                    said(result)?.let { UiText.res(R.string.adblock_report_refused_said, result.exitCode, UiText.verbatim(it)) }
+                        ?: UiText.res(R.string.adblock_report_refused, result.exitCode),
                 )
             }
         } finally {
@@ -437,21 +452,17 @@ class AdblockStore(
         // read the report this run built.
         return when (val answer = reportLock.withLock { readReport() }) {
             is ReportAnswer.Failed ->
-                finish(AdblockOutcome.Task.REPORT, FAILED, "The report was built, but reading it failed: ${answer.message}")
-            ReportAnswer.Refused -> finish(
-                AdblockOutcome.Task.REPORT, NOTE,
-                "The report was built, but adblock's init script refused to print it (exit 1), as it does while " +
-                    "another adblock run is going. Pull to refresh once it is done.",
-            )
+                finish(AdblockOutcome.Task.REPORT, FAILED, UiText.res(R.string.adblock_report_unread, answer.message))
+            ReportAnswer.Refused -> finish(AdblockOutcome.Task.REPORT, NOTE, UiText.res(R.string.adblock_report_print_refused))
             is ReportAnswer.Read -> answer.report?.let { r ->
                 finish(
                     AdblockOutcome.Task.REPORT, OK,
-                    "Report built: ${Adblock.window(r, state?.now?.substringBefore(' '))}, ${Adblock.grouped(r.total)} queries.",
+                    UiText.plural(
+                        R.plurals.adblock_report_built, Adblock.count(r.total),
+                        Adblock.window(r, state?.now?.substringBefore(' ')), Adblock.grouped(r.total),
+                    ),
                 )
-            } ?: finish(
-                AdblockOutcome.Task.REPORT, NOTE,
-                "adblock built no report: tcpdump hasn't captured a lookup with an answer yet.",
-            )
+            } ?: finish(AdblockOutcome.Task.REPORT, NOTE, UiText.res(R.string.adblock_report_none))
         }
     }
 
@@ -472,58 +483,64 @@ class AdblockStore(
      * offers the install only without one, but its dialog can stay open across a re-read.
      */
     /** Journaled (#25) from the install command on: the checks before it send nothing. */
-    suspend fun install(): String = installRun().also { msg ->
-        journal?.judge(msg)
+    suspend fun install(): Outcome = installRun().also { outcome ->
+        journal?.judge(outcome)
         journal = null
     }
 
-    private suspend fun installRun(): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(): Outcome {
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.adblock_install_busy)))
         applying = true
         work = AdblockWork.INSTALLING
         try {
-            val before = read() ?: return "Failed: re-reading the router first failed: $error"
-            if (before.installed) return "Failed: adblock is on the router already."
+            val before = read() ?: return Outcome.notSent(failed(UiText.res(R.string.adblock_install_reread_first, errorText())))
+            if (before.installed) return Outcome.notSent(failed(UiText.res(R.string.adblock_install_there)))
             if (before.anyBlocker) {
-                return "Failed: this router has " + listOfNotNull(
-                    "AdGuard Home".takeIf { before.aghPresent },
-                    Adblock.LEAN.takeIf { before.lean },
-                    Adblock.FAST.takeIf { before.fast },
-                ).joinToString(" and ") + " already, and the app doesn't add a second blocker."
+                return Outcome.notSent(failed(UiText.res(R.string.adblock_install_other, Adblock.otherBlockers(before))))
             }
-            journal = session.journal?.begin(JournalArea.System, "Network › DNS ad-blocking", "Install adblock", commands = listOf(Commands.ADBLOCK_INSTALL))
+            journal = session.journal?.begin(
+                JournalArea.System, UiText.res(R.string.adblock_journal_screen), UiText.res(R.string.adblock_journal_install),
+                commands = listOf(Commands.ADBLOCK_INSTALL),
+            )
             val result = try {
                 session.exec(Commands.ADBLOCK_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
+            val after = read() ?: return Outcome.failed(failed(UiText.res(R.string.adblock_install_reread_failed, errorText())))
             if (!after.installed) {
-                return "Failed: " + (said(result) ?: "adblock still isn't on the router (exit ${result.exitCode}).")
+                return Outcome.failed(
+                    failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.adblock_install_missing, result.exitCode)),
+                    exitCode = result.exitCode,
+                )
             }
-            return "Installed — adblock reads ${after.runtime?.statusWord ?: after.status.word}. " +
+            val reads = Adblock.reads(after.runtime)
+            return Outcome.done(
                 when (after.status) {
-                    AdblockStatus.ENABLED -> "It is blocking now."
-                    AdblockStatus.PROCESSING, AdblockStatus.NONE ->
-                        "It fetches its default feeds and builds its list, then restarts the DNS server with it."
-                    else -> "This page says what it does next."
-                }
+                    AdblockStatus.ENABLED -> UiText.res(R.string.adblock_installed_blocking, reads)
+                    AdblockStatus.PROCESSING, AdblockStatus.NONE -> UiText.res(R.string.adblock_installed_building, reads)
+                    else -> UiText.res(R.string.adblock_installed_other, reads)
+                },
+            )
         } finally {
             applying = false
             work = null
         }
     }
 
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
+
     /** The journal entry (#25) of the switch, allow or install in flight; [finish] closes the first two. */
     private var journal: JournalHandle? = null
 
-    private fun finish(task: AdblockOutcome.Task, tone: AdblockOutcome.Tone, message: String): AdblockOutcome =
+    /** [exitCode] is the router's, when the failure has one: the journal keeps it beside the words. */
+    private fun finish(task: AdblockOutcome.Task, tone: AdblockOutcome.Tone, message: UiText, exitCode: Int? = null): AdblockOutcome =
         AdblockOutcome(task, tone, message).also {
             outcome = it
             journal?.let { j ->
                 when (tone) {
-                    AdblockOutcome.Tone.FAILED -> j.failed(message)
-                    else -> j.kept(readBack = message, rollback = "none armed")
+                    AdblockOutcome.Tone.FAILED -> j.failed(message, exitCode = exitCode)
+                    else -> j.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none))
                 }
             }
             journal = null
@@ -541,9 +558,7 @@ class AdblockStore(
         private val FAILED = AdblockOutcome.Tone.FAILED
 
         /** Why a write is refused while rc.d doesn't start adblock. */
-        const val NOT_ENABLED =
-            "rc.d doesn't start adblock, and its init script ignores suspend, resume and reload until it does: " +
-                "/etc/init.d/adblock enable."
+        val NOT_ENABLED: UiText = UiText.res(R.string.adblock_not_enabled)
 
         const val READ_TIMEOUT_MS = 20_000L
         const val REPORT_TIMEOUT_MS = 60_000L

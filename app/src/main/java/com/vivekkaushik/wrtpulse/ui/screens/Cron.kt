@@ -50,6 +50,7 @@ import com.vivekkaushik.wrtpulse.ops.CronJob
 import com.vivekkaushik.wrtpulse.ops.CronOther
 import com.vivekkaushik.wrtpulse.ops.CronState
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
@@ -321,8 +322,8 @@ private fun JobCard(store: CronStore?, s: CronState, job: CronJob, now: LocalDat
                 when {
                     !job.enabled -> "switched off"
                     next == null -> "next run unknown"
-                    job.action == CronAction.REBOOT -> "next ${Pause.whenLabel(next.at, now!!)}"
-                    else -> "next ${next.what} ${Pause.whenLabel(next.at, now!!)}"
+                    job.action == CronAction.REBOOT -> "next ${Pause.whenLabel(next.at, now!!).resolve()}"
+                    else -> "next ${next.what} ${Pause.whenLabel(next.at, now!!).resolve()}"
                 },
                 style = mono(10.5f, 600, if (job.enabled) Wrt.AccentInk else Wrt.TextDim),
                 maxLines = 1,

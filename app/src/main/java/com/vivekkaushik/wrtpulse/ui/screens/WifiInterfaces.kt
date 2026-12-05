@@ -1950,9 +1950,8 @@ private fun meshSummary(
 private fun adblockSummary(ab: com.vivekkaushik.wrtpulse.data.AdblockStore?): String {
     if (ab == null) return stringResource(R.string.network_hub_not_connected)
     val state = ab.state
-    // The store's own words until its batch (8) converts it.
-    if (!ab.loaded || state == null) return ab.error ?: stringResource(R.string.network_hub_reading)
-    return com.vivekkaushik.wrtpulse.ops.Adblock.hubSummary(state)
+    if (!ab.loaded || state == null) return ab.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+    return com.vivekkaushik.wrtpulse.ops.Adblock.hubSummary(state).resolve()
 }
 
 /** "wg0 up · 2 of 3 peers seen in 24 h", or that there is no WireGuard at all. */

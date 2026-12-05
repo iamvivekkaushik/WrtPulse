@@ -454,7 +454,7 @@ internal fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime
     val t = time?.time
     RouterClockRow(
         when {
-            t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel}"
+            t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel.resolve()}"
             time?.error != null -> "couldn't read it: ${time.error}"
             else -> "reading…"
         },

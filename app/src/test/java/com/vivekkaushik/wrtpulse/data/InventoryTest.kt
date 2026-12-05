@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,7 +91,7 @@ class InventoryTest {
         assertEquals("Casa · 5G", pixel.network)
         assertEquals(4, pixel.bars)
         assertEquals(-52, pixel.signalDbm)
-        assertEquals("lease 23 h", pixel.leaseLabel)
+        assertEquals("lease 23 h", pixel.leaseLabel?.en())
         assertEquals(866.7f, pixel.downMbps!!, 0.01f)
 
         val nas = clients.first { it.mac == "00:11:32:6f:b2:44" }
@@ -214,8 +215,8 @@ class InventoryTest {
 
     @Test
     fun `lease label formats hours and minutes`() {
-        assertEquals("lease 23 h", Inventory.leaseLabel(1_000_000 + 82_800, 1_000_000))
-        assertEquals("lease 30 min", Inventory.leaseLabel(1_000_000 + 1_800, 1_000_000))
+        assertEquals("lease 23 h", Inventory.leaseLabel(1_000_000 + 82_800, 1_000_000)?.en())
+        assertEquals("lease 30 min", Inventory.leaseLabel(1_000_000 + 1_800, 1_000_000)?.en())
         assertNull(Inventory.leaseLabel(0, 1_000_000))
     }
 

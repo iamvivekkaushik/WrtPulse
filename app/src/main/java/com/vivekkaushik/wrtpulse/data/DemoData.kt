@@ -29,7 +29,7 @@ data class Client(
     val blocked: Boolean = false,
     val offline: Boolean = false,
     val signalDbm: Int? = null,
-    val leaseLabel: String? = null,
+    val leaseLabel: com.vivekkaushik.wrtpulse.text.UiText? = null,
     val downMbps: Float? = null,
     val upMbps: Float? = null,
     /** Cumulative traffic this nlbwmon accounting period, when nlbwmon is installed. */

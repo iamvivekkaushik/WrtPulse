@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -19,6 +20,9 @@ import com.vivekkaushik.wrtpulse.ops.Station
 import com.vivekkaushik.wrtpulse.ops.Usage
 import com.vivekkaushik.wrtpulse.ops.UsageHost
 import com.vivekkaushik.wrtpulse.ops.WifiIface
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.delay
 
 /**
@@ -104,8 +108,11 @@ class Inventory(private val session: RouterSession) {
         remerge()
     }
 
+    /** The usage figures on Clients cover today only: nlbwmon counts by day and the month's days aren't read. */
+    val periodToday: Boolean get() = nlbwDaily && periodBase == null
+
     /** What the usage figures on Clients cover: "this period", or "today" while the month's days aren't read. */
-    val periodLabel: String get() = if (nlbwDaily && periodBase == null) "today" else "this period"
+    val periodLabel: UiText get() = UiText.res(if (periodToday) R.string.clients_period_today else R.string.clients_period_this)
 
     suspend fun run(tickMs: Long = 5_000L) {
         while (true) {
@@ -162,15 +169,15 @@ class Inventory(private val session: RouterSession) {
     }
 
     /** Runs the install the user just approved. opkg on slow flash can take a while. */
-    suspend fun installNlbw(): String {
-        val msg = action(
+    suspend fun installNlbw(): Outcome {
+        val outcome = action(
             Commands.NLBW_INSTALL,
-            "Installed — usage appears within a tick or two",
+            UiText.res(R.string.clients_installed_nlbw),
             timeoutMs = 120_000,
-            journal = Triple(JournalArea.System, "Clients", "Install nlbwmon"),
+            journal = JournalArea.System to UiText.res(R.string.clients_journal_install_nlbw),
         )
-        if (!msg.startsWith("Failed")) nlbwPresent = true
-        return msg
+        if (outcome.ok) nlbwPresent = true
+        return outcome
     }
 
     /** What installing etherwake would take, for the consent dialog the WoL button opens. */
@@ -181,52 +188,56 @@ class Inventory(private val session: RouterSession) {
         InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
     }
 
-    suspend fun installWol(): String {
-        val msg = action(
-            Commands.WOL_INSTALL, "Installed etherwake", timeoutMs = 120_000,
-            journal = Triple(JournalArea.System, "Clients", "Install etherwake"),
+    suspend fun installWol(): Outcome {
+        val outcome = action(
+            Commands.WOL_INSTALL, UiText.res(R.string.clients_installed_wol), timeoutMs = 120_000,
+            journal = JournalArea.System to UiText.res(R.string.clients_journal_install_wol),
         )
-        if (!msg.startsWith("Failed")) wolPresent = true
-        return msg
+        if (outcome.ok) wolPresent = true
+        return outcome
     }
 
     /**
      * Runs one action command, then refreshes the list so the UI shows the router's truth. A
-     * [journal] (area, screen, title) puts it in the change journal (#25); Wake on LAN has none,
+     * [journal] (area, title) puts it in the change journal (#25); Wake on LAN has none,
      * as it changes nothing on the router.
      */
     private suspend fun action(
         command: String,
-        okMessage: String,
+        okMessage: UiText,
         timeoutMs: Long = 15_000,
-        journal: Triple<JournalArea, String, String>? = null,
-    ): String {
-        val run: suspend () -> String = {
+        journal: Pair<JournalArea, UiText>? = null,
+    ): Outcome {
+        val run: suspend () -> Outcome = {
             try {
                 val result = session.exec(command, timeoutMs = timeoutMs)
                 if (result.exitCode == 0) {
                     tickOnce()
-                    okMessage
+                    Outcome.done(okMessage)
                 } else {
-                    "Failed: ${result.stderr.trim().ifEmpty { "exit ${result.exitCode}" }}"
+                    val said = result.stderr.trim()
+                    Outcome.failed(
+                        failed(if (said.isEmpty()) UiText.res(R.string.common_exit_code, result.exitCode) else UiText.verbatim(said)),
+                        exitCode = result.exitCode,
+                    )
                 }
             } catch (e: SshException) {
-                "Failed: ${e.message}"
+                Outcome.failed(failed(e.uiText()))
             }
         }
         return if (journal == null) run()
-        else session.journal.action(journal.first, journal.second, journal.third, listOf(command)) { run() }
+        else session.journal.action(journal.first, SCREEN, journal.second, listOf(command)) { run() }
     }
 
     /** A client as the journal names it: its name when the list has one, and its MAC. */
-    private fun who(mac: String): String =
+    private fun who(mac: String): UiText =
         clients.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name?.takeIf { it.isNotBlank() && it != mac }
-            ?.let { "$it ($mac)" } ?: mac
+            ?.let { UiText.res(R.string.clients_who, it, mac) } ?: UiText.verbatim(mac)
 
-    suspend fun setBlocked(mac: String, blocked: Boolean): String = action(
+    suspend fun setBlocked(mac: String, blocked: Boolean): Outcome = action(
         if (blocked) Commands.blockClient(mac) else Commands.unblockClient(mac),
-        if (blocked) "Blocked — firewall reloaded" else "Unblocked — firewall reloaded",
-        journal = Triple(JournalArea.Clients, "Clients", "${if (blocked) "Block" else "Unblock"} ${who(mac)}"),
+        UiText.res(if (blocked) R.string.clients_blocked else R.string.clients_unblocked),
+        journal = JournalArea.Clients to UiText.res(if (blocked) R.string.clients_journal_block else R.string.clients_journal_unblock, who(mac)),
     )
 
     /** The router's clock, zone, and firewall engine, for the pause sheet. */
@@ -236,28 +247,34 @@ class Inventory(private val session: RouterSession) {
      * Writes the pause [Commands.pauseClient] builds and reports the end as the live ruleset
      * holds it — the line nft printed, not the time the app asked for.
      */
-    suspend fun pause(mac: String, until: String): String =
-        session.journal.action(JournalArea.Clients, "Clients", "Pause ${who(mac)} until $until", listOf(Commands.pauseClient(mac, until))) {
+    suspend fun pause(mac: String, until: String): Outcome =
+        session.journal.action(
+            JournalArea.Clients, SCREEN, UiText.res(R.string.clients_journal_pause, who(mac), until),
+            listOf(Commands.pauseClient(mac, until)),
+        ) {
             pauseRun(mac, until)
         }
 
-    private suspend fun pauseRun(mac: String, until: String): String = try {
+    private suspend fun pauseRun(mac: String, until: String): Outcome = try {
         val result = session.exec(Commands.pauseClient(mac, until), timeoutMs = 45_000)
         if (result.exitCode == 0) {
             tickOnce()
             val live = LIVE_END.find(result.stdout)?.groupValues?.get(1)
-            if (live != null) "Paused — the live rule ends $live" else "Paused — firewall reloaded"
+            Outcome.done(live?.let { UiText.res(R.string.clients_paused_live, it) } ?: UiText.res(R.string.clients_paused))
         } else {
-            "Failed: " + result.stderr.trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
-                .ifEmpty { "exit ${result.exitCode}" }
+            val said = result.stderr.trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
+            Outcome.failed(
+                failed(if (said.isEmpty()) UiText.res(R.string.common_exit_code, result.exitCode) else UiText.verbatim(said)),
+                exitCode = result.exitCode,
+            )
         }
     } catch (e: SshException) {
-        "Failed: ${e.message}"
+        Outcome.failed(failed(e.uiText()))
     }
 
-    suspend fun resume(mac: String): String = action(
-        Commands.resumeClient(mac), "Resumed — the rule is gone from the live firewall",
-        journal = Triple(JournalArea.Clients, "Clients", "Resume ${who(mac)}"),
+    suspend fun resume(mac: String): Outcome = action(
+        Commands.resumeClient(mac), UiText.res(R.string.clients_resumed),
+        journal = JournalArea.Clients to UiText.res(R.string.clients_journal_resume, who(mac)),
     )
 
     /** Deletes pause rules whose end has passed, once per rule; the next tick shows the result. */
@@ -273,18 +290,20 @@ class Inventory(private val session: RouterSession) {
         }
     }
 
-    suspend fun wake(mac: String): String =
-        action(Commands.wake(mac), "Magic packet sent")
+    suspend fun wake(mac: String): Outcome =
+        action(Commands.wake(mac), UiText.res(R.string.clients_woke))
 
-    suspend fun reserve(mac: String, ip: String, name: String): String = action(
-        Commands.reserveIp(mac, ip, name), "Reserved $ip — reconnect the device to pick it up",
-        journal = Triple(JournalArea.Clients, "Clients", "Reserve $ip for ${who(mac)}"),
+    suspend fun reserve(mac: String, ip: String, name: String): Outcome = action(
+        Commands.reserveIp(mac, ip, name), UiText.res(R.string.clients_reserved, ip),
+        journal = JournalArea.Clients to UiText.res(R.string.clients_journal_reserve, ip, who(mac)),
     )
 
-    suspend fun release(mac: String): String = action(
-        Commands.releaseIp(mac), "Back to DHCP — reconnect the device to pick it up",
-        journal = Triple(JournalArea.Clients, "Clients", "Release the reserved address of ${who(mac)}"),
+    suspend fun release(mac: String): Outcome = action(
+        Commands.releaseIp(mac), UiText.res(R.string.clients_released),
+        journal = JournalArea.Clients to UiText.res(R.string.clients_journal_release, who(mac)),
     )
+
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
 
     internal fun ingest(sections: Map<String, String>, nowEpoch: Long, updateRates: Boolean = true) {
         lastSections = sections
@@ -352,6 +371,9 @@ class Inventory(private val session: RouterSession) {
 
     companion object {
 
+        /** The journal's screen for every change made here. */
+        private val SCREEN: UiText = UiText.res(R.string.clients_title)
+
         /** 8 samples x 5 s ticks ≈ a 40 s window — longer than nlbwmon's 30 s refresh. */
         const val MAX_NLBW_SAMPLES = 8
 
@@ -385,12 +407,12 @@ class Inventory(private val session: RouterSession) {
             else -> 1
         }
 
-        fun leaseLabel(expiry: Long, nowEpoch: Long): String? {
+        fun leaseLabel(expiry: Long, nowEpoch: Long): UiText? {
             val left = expiry - nowEpoch
             return when {
                 expiry <= 0 || left <= 0 -> null
-                left >= 3600 -> "lease ${left / 3600} h"
-                else -> "lease ${(left / 60).coerceAtLeast(1)} min"
+                left >= 3600 -> (left / 3600).toInt().let { UiText.plural(R.plurals.clients_lease_h, it) }
+                else -> (left / 60).coerceAtLeast(1).toInt().let { UiText.plural(R.plurals.clients_lease_min, it) }
             }
         }
 
@@ -506,7 +528,6 @@ class Inventory(private val session: RouterSession) {
  * Bridge (#18): whether a String install result is a failure, for the install dialog's callers
  * that still return words. Stores converted to [com.vivekkaushik.wrtpulse.text.Outcome] use
  * `PackageInstallDialogOutcome` instead. Delete it, and the dialog's String entry, once no
- * String install is left (the batches converting Clients, DNS, DDNS, UPnP, WireGuard,
- * Diagnostics and Time each move theirs).
+ * String install is left (Diagnostics and Time, batch 11, are the last).
  */
 fun installFailed(message: String): Boolean = message.startsWith("Failed")

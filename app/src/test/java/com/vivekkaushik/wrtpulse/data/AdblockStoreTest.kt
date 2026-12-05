@@ -13,6 +13,7 @@ import com.vivekkaushik.wrtpulse.ops.Adblock
 import com.vivekkaushik.wrtpulse.ops.AdblockStatus
 import com.vivekkaushik.wrtpulse.ops.AdblockSwitch
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -294,7 +295,7 @@ class AdblockStoreTest {
         s.load()
         assertEquals(listOf(Commands.ADBLOCK_STATE), router.execs)
         assertEquals(AdblockStatus.ENABLED, s.state!!.status)
-        assertEquals("adblock · on · 76,412 names", Adblock.hubSummary(s.state!!))
+        assertEquals("adblock · on · 76,412 names", Adblock.hubSummary(s.state!!).en())
         assertEquals("192.168.1.1", s.routerHost)
         s.loadReport()
         assertEquals(listOf(Commands.ADBLOCK_STATE, Commands.ADBLOCK_REPORT), router.execs)
@@ -352,7 +353,7 @@ class AdblockStoreTest {
         assertEquals(
             "Blocking is off: adblock reads back paused. It restarted dnsmasq without its list, until the next reload, " +
                 "reboot or this switch.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(AdblockStatus.PAUSED, s.state!!.status)
         // The read before, one still as it was, one processing, then paused.
@@ -371,7 +372,7 @@ class AdblockStoreTest {
         val o = s.setBlocking(true)
         assertEquals(listOf("/etc/init.d/adblock resume"), writes())
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertEquals("Blocking is on: adblock reads back enabled, with 76,412 names. It restarted dnsmasq with its list.", o.message)
+        assertEquals("Blocking is on: adblock reads back enabled, with 76,412 names. It restarted dnsmasq with its list.", o.message.en())
         assertEquals(6, reads())
     }
 
@@ -384,7 +385,7 @@ class AdblockStoreTest {
         assertEquals(AdblockOutcome.Tone.FAILED, o.tone)
         assertEquals(
             "adblock's init script refused the suspend (exit 1), as it does while another adblock run is going. It reads enabled.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(2, reads())
     }
@@ -396,7 +397,7 @@ class AdblockStoreTest {
         s.load()
         val o = s.setBlocking(false)
         assertEquals(AdblockOutcome.Tone.FAILED, o.tone)
-        assertEquals("After 60 s adblock still reads enabled, not paused. logread -e adblock says why.", o.message)
+        assertEquals("After 60 s adblock still reads enabled, not paused. logread -e adblock says why.", o.message.en())
         assertEquals(61, reads())
     }
 
@@ -413,7 +414,7 @@ class AdblockStoreTest {
             s.setBlocking(false)
         }
         assertEquals(AdblockOutcome.Tone.FAILED, o.tone)
-        assertEquals("adblock's suspend ended in an error, and it isn't blocking: logread -e adblock says why.", o.message)
+        assertEquals("adblock's suspend ended in an error, and it isn't blocking: logread -e adblock says why.", o.message.en())
     }
 
     @Test
@@ -422,22 +423,22 @@ class AdblockStoreTest {
         s.load()
         assertEquals(
             "adblock isn't suspended (it reads enabled), so there is nothing to resume.",
-            s.setBlocking(true).message,
+            s.setBlocking(true).message.en(),
         )
         router.status = "processing"
         s.load()
-        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message)
+        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message.en())
         router.status = "stopped"
         s.load()
-        assertEquals("adblock isn't blocking (it reads stopped), so there is nothing to suspend.", s.setBlocking(false).message)
-        assertEquals("adblock isn't suspended (it reads stopped), so there is nothing to resume.", s.setBlocking(true).message)
+        assertEquals("adblock isn't blocking (it reads stopped), so there is nothing to suspend.", s.setBlocking(false).message.en())
+        assertEquals("adblock isn't suspended (it reads stopped), so there is nothing to resume.", s.setBlocking(true).message.en())
         router.status = "enabled"
         router.bootEnabled = false
         s.load()
         assertEquals(AdblockStore.NOT_ENABLED, s.setBlocking(false).message)
         router.installed = false
         s.load()
-        assertEquals("adblock isn't installed.", s.setBlocking(false).message)
+        assertEquals("adblock isn't installed.", s.setBlocking(false).message.en())
         assertEquals(emptyList<String>(), writes())
     }
 
@@ -466,7 +467,7 @@ class AdblockStoreTest {
         assertEquals(
             "Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded at 21:42 " +
                 "with 76,398 names.",
-            o.message,
+            o.message.en(),
         )
         assertTrue("s.youtube.com" in s.state!!.allowlist)
         // The read before; the re-read of the allowlist, with the reload not begun; two while it
@@ -480,7 +481,7 @@ class AdblockStoreTest {
         s.load()
         val o = s.allow("good.example.org")
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.startsWith("Allowed good.example.org. good.example.org was already in /etc/adblock/adblock.allowlist"))
+        assertTrue(o.message.en(), o.message.en().startsWith("Allowed good.example.org. good.example.org was already in /etc/adblock/adblock.allowlist"))
     }
 
     @Test
@@ -490,19 +491,19 @@ class AdblockStoreTest {
         s.load()
         assertEquals(
             "Blocking is suspended. Turn it on first: the reload that takes the name in would end the suspend anyway.",
-            s.allow("s.youtube.com").message,
+            s.allow("s.youtube.com").message.en(),
         )
         router.status = "processing"
         s.load()
         assertEquals(
             "adblock is building its lists, and would refuse a reload now. Try again once it is done.",
-            s.allow("s.youtube.com").message,
+            s.allow("s.youtube.com").message.en(),
         )
         router.status = "error"
         s.load()
         assertEquals(
             "adblock isn't blocking (it reads error), so there's no list to take the name out of.",
-            s.allow("s.youtube.com").message,
+            s.allow("s.youtube.com").message.en(),
         )
         router.status = "enabled"
         router.bootEnabled = false
@@ -521,7 +522,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist lists s.youtube.com, but adblock's init script refused the reload (exit 1), " +
                 "as it does while another adblock run is going. The name is let through from adblock's next reload.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(2, reads())
     }
@@ -536,7 +537,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist still doesn't list s.youtube.com: sh: can't create " +
                 "/etc/adblock/adblock.allowlist: Read-only file system.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(2, reads())
     }
@@ -551,7 +552,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist lists s.youtube.com, but adblock's reload ended in an error and it isn't " +
                 "blocking: logread -e adblock says why.",
-            failed.message,
+            failed.message.en(),
         )
 
         router.status = "enabled"
@@ -563,7 +564,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist lists t.example.com. After 180 s adblock was still reloading (it reads " +
                 "processing); pull to refresh to see it finish.",
-            slow.message,
+            slow.message.en(),
         )
     }
 
@@ -577,7 +578,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist lists s.youtube.com, but after 180 s adblock still shows its last run from " +
                 "21:40: the reload hasn't run, and the name is let through from the next one. logread -e adblock says why.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(92, reads())
     }
@@ -594,7 +595,7 @@ class AdblockStoreTest {
         assertEquals(
             "/etc/adblock/adblock.allowlist lists s.youtube.com, but the router couldn't be re-read while adblock " +
                 "reloaded: Can't reach 192.168.1.1. Pull to refresh to see how it went.",
-            o.message,
+            o.message.en(),
         )
     }
 
@@ -607,8 +608,8 @@ class AdblockStoreTest {
         val o = s.allow("s.youtube.com")
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
         assertTrue(
-            o.message,
-            o.message.startsWith("Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded"),
+            o.message.en(),
+            o.message.en().startsWith("Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded"),
         )
         assertTrue("s.youtube.com" !in s.state!!.allowlist)
         // Again, with the name there already: the script finds it and only reloads.
@@ -627,7 +628,7 @@ class AdblockStoreTest {
         val o = s.buildReport()
         assertEquals(listOf(Commands.ADBLOCK_REPORT_GEN), writes())
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message.en())
         assertEquals(4_812L, s.report?.blocked)
     }
 
@@ -638,14 +639,14 @@ class AdblockStoreTest {
         s.load()
         assertEquals(
             "adblock's DNS report is off (adb_report), so there is no capture to build one from.",
-            s.buildReport().message,
+            s.buildReport().message.en(),
         )
         router.adbReport = "1"
         router.tcpdump = false
         s.load()
         assertEquals(
             "tcpdump isn't installed, so adblock has captured nothing to build a report from.",
-            s.buildReport().message,
+            s.buildReport().message.en(),
         )
         assertEquals(emptyList<String>(), writes())
         router.tcpdump = true
@@ -653,7 +654,7 @@ class AdblockStoreTest {
         s.load()
         val o = s.buildReport()
         assertEquals(AdblockOutcome.Tone.FAILED, o.tone)
-        assertEquals("adblock's init script refused the report (exit 1), as it does while another adblock run is going.", o.message)
+        assertEquals("adblock's init script refused the report (exit 1), as it does while another adblock run is going.", o.message.en())
     }
 
     @Test
@@ -670,7 +671,7 @@ class AdblockStoreTest {
         router.reportGate!!.complete(Unit)
         val o = build.await()
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message.en())
         assertEquals(31_460L, s.report?.total)
         assertEquals(2, router.execs.count { it == Commands.ADBLOCK_REPORT })
     }
@@ -707,7 +708,7 @@ class AdblockStoreTest {
         assertEquals(
             "The report was built, but adblock's init script refused to print it (exit 1), as it does while another " +
                 "adblock run is going. Pull to refresh once it is done.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(31_460L, s.report?.total)
     }
@@ -722,15 +723,15 @@ class AdblockStoreTest {
         val s = store()
         s.load()
         assertEquals(AdblockStatus.PROCESSING, s.state!!.status)
-        assertEquals("adblock · building its lists", Adblock.hubSummary(s.state!!))
-        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message)
+        assertEquals("adblock · building its lists", Adblock.hubSummary(s.state!!).en())
+        assertEquals("adblock is building its lists. The switch works again once it is done.", s.setBlocking(false).message.en())
         assertEquals(
             "adblock is building its lists, and would refuse a reload now. Try again once it is done.",
-            s.allow("s.youtube.com").message,
+            s.allow("s.youtube.com").message.en(),
         )
         assertEquals(
             "adblock is building its lists, and would refuse a report now. Try again once it is done.",
-            s.buildReport().message,
+            s.buildReport().message.en(),
         )
         assertEquals(emptyList<String>(), writes())
     }
@@ -763,7 +764,7 @@ class AdblockStoreTest {
         assertEquals(
             "Allowed s.youtube.com. /etc/adblock/adblock.allowlist lists s.youtube.com, and adblock reloaded at 21:42 " +
                 "with 76,398 names.",
-            o.message,
+            o.message.en(),
         )
     }
 
@@ -783,8 +784,8 @@ class AdblockStoreTest {
         router.frames.addLast { router.status = "enabled"; router.domains = "76 412" }
         val o = s.setBlocking(true)
         assertEquals(listOf("/etc/init.d/adblock resume"), writes())
-        assertEquals(o.message, AdblockOutcome.Tone.OK, o.tone)
-        assertEquals("Blocking is on: adblock reads back enabled, with 76,412 names. It restarted dnsmasq with its list.", o.message)
+        assertEquals(o.message.en(), AdblockOutcome.Tone.OK, o.tone)
+        assertEquals("Blocking is on: adblock reads back enabled, with 76,412 names. It restarted dnsmasq with its list.", o.message.en())
         assertEquals(1 + 73, reads())
 
         // Still building after a reload's 180 s: a note that it goes on, not a failure.
@@ -795,7 +796,7 @@ class AdblockStoreTest {
         router.frames.addLast { router.status = "running" }
         val slow = s.setBlocking(true)
         assertEquals(AdblockOutcome.Tone.NOTE, slow.tone)
-        assertEquals("After 180 s adblock was still resuming (it reads running); pull to refresh to see it finish.", slow.message)
+        assertEquals("After 180 s adblock was still resuming (it reads running); pull to refresh to see it finish.", slow.message.en())
         // One re-read at 1 s, every 2 s after it to 179 s, and the last at 180 s.
         assertEquals(91, reads())
         assertEquals(false, s.applying)
@@ -813,7 +814,7 @@ class AdblockStoreTest {
         // A resume procd never runs still fails after the switch's own 60 s.
         val stuck = s.setBlocking(true)
         assertEquals(AdblockOutcome.Tone.FAILED, stuck.tone)
-        assertEquals("After 60 s adblock still reads paused, not enabled. logread -e adblock says why.", stuck.message)
+        assertEquals("After 60 s adblock still reads paused, not enabled. logread -e adblock says why.", stuck.message.en())
         assertEquals(1 + 60, reads())
 
         // A rebuild that ends in adblock's error state, past the 60 s, is a failure.
@@ -822,7 +823,7 @@ class AdblockStoreTest {
         router.frames.addLast { router.status = "error" }
         val failed = s.setBlocking(true)
         assertEquals(AdblockOutcome.Tone.FAILED, failed.tone)
-        assertEquals("adblock's resume ended in an error, and it isn't blocking: logread -e adblock says why.", failed.message)
+        assertEquals("adblock's resume ended in an error, and it isn't blocking: logread -e adblock says why.", failed.message.en())
 
         // A suspend that reads running keeps the switch's 60 s.
         router.status = "enabled"
@@ -832,7 +833,7 @@ class AdblockStoreTest {
         router.frames.addLast { router.status = "running" }
         val off = s.setBlocking(false)
         assertEquals(AdblockOutcome.Tone.FAILED, off.tone)
-        assertEquals("After 60 s adblock still reads running, not paused. logread -e adblock says why.", off.message)
+        assertEquals("After 60 s adblock still reads running, not paused. logread -e adblock says why.", off.message.en())
         assertEquals(60, reads())
     }
 
@@ -848,7 +849,7 @@ class AdblockStoreTest {
         val o = s.buildReport()
         assertEquals(listOf(Commands.ADBLOCK_REPORT_GEN), writes())
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message)
+        assertEquals("Report built: report window 00:04–21:40, 31,460 queries.", o.message.en())
         assertEquals(listOf("app-measurement.com", "googleads.g.doubleclick.net"), s.report!!.topBlocked.map { it.domain })
     }
 
@@ -859,7 +860,7 @@ class AdblockStoreTest {
         s.load()
         val idn = s.allow("shop.example.xn--p1ai")
         assertEquals(AdblockOutcome.Tone.FAILED, idn.tone)
-        assertEquals("This router's adblock takes only letters in the last part, and would skip this name.", idn.message)
+        assertEquals("This router's adblock takes only letters in the last part, and would skip this name.", idn.message.en())
         assertEquals(emptyList<String>(), writes())
         router.legacy = "4.2.3"
         s.load()
@@ -867,7 +868,7 @@ class AdblockStoreTest {
         val o = s.allow("s.youtube.com")
         assertEquals(listOf(Commands.adblockAllow(Adblock.WHITELIST, "s.youtube.com")), writes())
         assertEquals(AdblockOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.startsWith("Allowed s.youtube.com. /etc/adblock/adblock.whitelist lists s.youtube.com"))
+        assertTrue(o.message.en(), o.message.en().startsWith("Allowed s.youtube.com. /etc/adblock/adblock.whitelist lists s.youtube.com"))
     }
 
     // ---- install ----
@@ -877,7 +878,7 @@ class AdblockStoreTest {
         router.installed = false
         val s = store()
         s.load()
-        assertEquals("none installed", Adblock.hubSummary(s.state!!))
+        assertEquals("none installed", Adblock.hubSummary(s.state!!).en())
         val plan = s.planInstall()
         assertEquals("apk", plan.packageManager)
         assertEquals(listOf("gawk", "coreutils-sort", "adblock"), plan.packages.map { it.first })
@@ -885,7 +886,7 @@ class AdblockStoreTest {
         assertEquals(
             "Installed — adblock reads processing. It fetches its default feeds and builds its list, then restarts the " +
                 "DNS server with it.",
-            s.install(),
+            s.install().text.en(),
         )
         assertTrue(s.state!!.installed)
         assertEquals(listOf(Commands.ADBLOCK_PLAN, Commands.ADBLOCK_INSTALL), writes())
@@ -897,7 +898,7 @@ class AdblockStoreTest {
         router.installLands = false
         val s = store()
         s.load()
-        assertEquals("Failed: ERROR: unable to select packages: adblock (no such package)", s.install())
+        assertEquals("Failed: ERROR: unable to select packages: adblock (no such package)", s.install().text.en())
         assertEquals(false, s.state!!.installed)
     }
 
@@ -908,10 +909,10 @@ class AdblockStoreTest {
         s.load()
         // AdGuard Home lands from elsewhere while the install dialog is open.
         router.others = listOf(Adblock.AGH)
-        assertEquals("Failed: this router has AdGuard Home already, and the app doesn't add a second blocker.", s.install())
+        assertEquals("Failed: this router has AdGuard Home already, and the app doesn't add a second blocker.", s.install().text.en())
         router.others = emptyList()
         router.installed = true
-        assertEquals("Failed: adblock is on the router already.", s.install())
+        assertEquals("Failed: adblock is on the router already.", s.install().text.en())
         assertTrue(Commands.ADBLOCK_INSTALL !in router.execs)
         assertEquals(false, s.applying)
         assertNull(s.work)

@@ -79,4 +79,6 @@
     <string name="common_off">off</string>
     <!-- Where a reason would go and the router gave none. -->
     <string name="common_no_answer">no answer</string>
+    <!-- The button on an offer to install a package. -->
+    <string name="common_set_up">Set up</string>
 </resources>

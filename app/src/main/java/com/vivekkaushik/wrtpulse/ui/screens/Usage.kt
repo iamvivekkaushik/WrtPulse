@@ -32,11 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Client
+import com.vivekkaushik.wrtpulse.data.LanStore
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.UsageStore
@@ -48,6 +52,8 @@ import com.vivekkaushik.wrtpulse.ops.UsageRange
 import com.vivekkaushik.wrtpulse.ops.UsageState
 import com.vivekkaushik.wrtpulse.ops.UsageSwitches
 import com.vivekkaushik.wrtpulse.ops.UsageView
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -82,9 +88,9 @@ fun UsageScreen(store: UsageStore?, clients: List<Client>, latencyMs: Int, onBac
     if (store != null) LaunchedEffect(store) { store.load() }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-            FormTopBar("Usage", onBack = { if (!busy) onBack() }) {
+            FormTopBar(stringResource(R.string.usage_title), onBack = { if (!busy) onBack() }) {
                 Text(
-                    "$latencyMs ms",
+                    stringResource(R.string.common_latency_ms, latencyMs),
                     style = mono(10.5f, 500, Wrt.TextTertiary),
                     modifier = Modifier
                         .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -100,18 +106,19 @@ fun UsageScreen(store: UsageStore?, clients: List<Client>, latencyMs: Int, onBac
                 ) {
                     if (s == null) {
                         Text(
-                            store?.error ?: "reading nlbwmon over ssh…",
+                            store?.error?.resolve() ?: stringResource(R.string.usage_reading),
                             style = mono(10.5f, 500, if (store?.error != null) Wrt.Red else Wrt.TextDim),
                         )
                         ReadCommand(null)
                     } else {
-                        store?.error?.let { Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red)) }
-                        store?.outcome?.let { OutcomeLines(it.ok, it.lines) }
+                        store?.error?.let { Text(stringResource(R.string.usage_error_reread, it.resolve()), style = mono(9.5f, 500, Wrt.Red)) }
+                        store?.outcome?.let { o -> OutcomeLines(o.ok, o.lines.map { it.resolve() }) }
                         if (s.uncommitted.isNotEmpty()) {
                             UsageAmber(
-                                "uci holds nlbwmon changes it hasn't committed (uci changes nlbwmon lists ${s.uncommitted.size}). " +
-                                    "The page reads them as set, but nlbwmon doesn't run with them and a reboot loses them." +
-                                    if (store?.commitOnly == true) " Review & Apply commits them." else ""
+                                stringResource(
+                                    if (store?.commitOnly == true) R.string.usage_uncommitted_commit else R.string.usage_uncommitted,
+                                    s.uncommitted.size,
+                                ),
                             )
                         }
                         if (!s.installed) {
@@ -123,7 +130,7 @@ fun UsageScreen(store: UsageStore?, clients: List<Client>, latencyMs: Int, onBac
                     }
                     if (store == null) {
                         Text(
-                            "Demo router. Connect to a router to see its usage.",
+                            stringResource(R.string.usage_demo),
                             style = sans(10.5f, 400, Wrt.TextDim),
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
@@ -136,8 +143,8 @@ fun UsageScreen(store: UsageStore?, clients: List<Client>, latencyMs: Int, onBac
                 val n = store.pendingCount
                 FormActionBar(
                     pendingCount = n,
-                    countLabel = (if (store.commitOnly) "Uncommitted line" else "Unsaved change") + if (n == 1) "" else "s",
-                    saveLabel = "Review & Apply",
+                    countLabel = pluralStringResource(if (store.commitOnly) R.plurals.usage_pending_uncommitted else R.plurals.usage_pending_unsaved, n),
+                    saveLabel = stringResource(R.string.common_review_apply),
                     saveEnabled = !store.applying,
                     onCancel = { store.revert() },
                     onSave = { reviewOpen = true },
@@ -153,11 +160,9 @@ fun UsageScreen(store: UsageStore?, clients: List<Client>, latencyMs: Int, onBac
                 )
             }
             if (installOpen) {
-                PackageInstallDialog(
-                    title = "Install nlbwmon?",
-                    blurb = "Adds nlbwmon, which counts each device's traffic from conntrack. It starts counting " +
-                        "when it is installed: there is no history from before. It keeps its database in " +
-                        "${Usage.RAM_DIR}, which is RAM, until Keep across reboots moves it.",
+                PackageInstallDialogOutcome(
+                    title = stringResource(R.string.usage_install_title),
+                    blurb = stringResource(R.string.usage_install_blurb, Usage.RAM_DIR),
                     plan = store::planInstall,
                     install = store::install,
                     onDismiss = { installOpen = false },
@@ -178,19 +183,18 @@ private fun Page(store: UsageStore?, s: UsageState, names: Map<String, Client>) 
     if (range == UsageRange.TODAY && !daily) range = UsageRange.THIS
     val clock = s.clock
     if (interval == null) {
-        UsageAmber(
-            "database_interval is '${s.config.effectiveInterval}', which nlbwmon doesn't take as a day of the month " +
-                "or as YYYY-MM-DD/N, so the page can't tell where its periods start."
-        )
+        UsageAmber(stringResource(R.string.usage_interval_unreadable, s.config.effectiveInterval))
     }
-    if (clock == null) UsageAmber("The router's clock didn't read back, so the periods can't be placed.")
+    if (clock == null) UsageAmber(stringResource(R.string.usage_clock_unread))
     s.current?.error?.let { said ->
-        UsageAmber(
-            (if (s.running) "nlbw didn't answer for the current period: " else "nlbwmon isn't running, so nothing is counted now. nlbw said: ") + said
-        )
+        UsageAmber(stringResource(if (s.running) R.string.usage_current_error else R.string.usage_current_stopped, said.resolve()))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        listOf(UsageRange.TODAY to "Today", UsageRange.THIS to "This period", UsageRange.LAST to "Last period").forEach { (r, label) ->
+        listOf(
+            UsageRange.TODAY to stringResource(R.string.usage_range_today),
+            UsageRange.THIS to stringResource(R.string.usage_range_this),
+            UsageRange.LAST to stringResource(R.string.usage_range_last),
+        ).forEach { (r, label) ->
             Box(Modifier.alpha(if (r == UsageRange.TODAY && !daily) 0.45f else 1f)) {
                 FilterChip(label, selected = r == range, size = 12.5f, padH = 14.dp, padV = 7.dp, onClick = {
                     if (r != UsageRange.TODAY || daily) { range = r; picked = null }
@@ -200,7 +204,7 @@ private fun Page(store: UsageStore?, s: UsageState, names: Map<String, Client>) 
     }
     if (!daily && interval != null) {
         Text(
-            "Today and a bar per day need nlbwmon to count in one-day periods: Count by day, below.",
+            stringResource(R.string.usage_today_needs_daily),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(horizontal = 2.dp),
         )
@@ -232,14 +236,16 @@ private fun SummaryCard(v: UsageView, clock: com.vivekkaushik.wrtpulse.ops.Route
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         val head = when (v.range) {
-            UsageRange.TODAY -> "${Usage.dayLabel(v.from)} · from ${Usage.dayCut(clock)}"
-            else -> Usage.rangeLabel(v.from, v.to) + if (v.live && v.to != v.from) " · so far" else ""
+            UsageRange.TODAY -> stringResource(R.string.usage_head_today, Usage.dayLabel(v.from), Usage.dayCut(clock))
+            else -> Usage.rangeLabel(v.from, v.to).resolve().let {
+                if (v.live && v.to != v.from) stringResource(R.string.usage_head_so_far, it) else it
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(head.uppercase(), size = 9.5f, tracking = 0.14, modifier = Modifier.weight(1f))
             val peak = v.bars?.filter { it.total != null }?.maxByOrNull { it.total!! }
             if (peak != null && (peak.total ?: 0) > 0 && v.range != UsageRange.TODAY) {
-                Text("peak ${Telemetry.bytesLabel(peak.total!!)} · ${Usage.dayLabel(peak.stamp)}", style = mono(9.5f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.usage_peak, Telemetry.bytesLabel(peak.total!!), Usage.dayLabel(peak.stamp)), style = mono(9.5f, 500, Wrt.TextDim))
             }
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -258,7 +264,7 @@ private fun SummaryCard(v: UsageView, clock: com.vivekkaushik.wrtpulse.ops.Route
             }
         } else if (!daily) {
             Text(
-                "One nlbwmon period: no split by day.",
+                stringResource(R.string.usage_one_period),
                 style = sans(10.5f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -292,27 +298,27 @@ private fun DayBars(bars: List<UsageBar>, modifier: Modifier) {
 private fun Notes(v: UsageView) {
     v.blocks.forEach { b ->
         Text(
-            "${Telemetry.bytesLabel(b.total)} in the period from ${Usage.dayLabel(b.stamp)}, counted before nlbwmon " +
-                "counted by day: in the totals, not in the bars.",
+            stringResource(R.string.usage_block_note, Telemetry.bytesLabel(b.total), Usage.dayLabel(b.stamp)),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
     if (v.missing.isNotEmpty()) {
-        val one = v.missing.size == 1
+        val n = v.missing.size
         UsageAmber(
-            "nlbwmon kept no file for " + (if (one) Usage.dayLabel(v.missing[0]) else "${v.missing.size} " +
-                (if (v.bars != null) "days" else "periods") + " here (from ${Usage.dayLabel(v.missing.first())})") +
-                ": it wasn't running then, or its files were in RAM across a reboot. " +
-                (if (one) "It is" else "They are") + " left out of the totals, not counted as zero."
+            when {
+                n == 1 -> stringResource(R.string.usage_missing_one, Usage.dayLabel(v.missing[0]))
+                v.bars != null -> pluralStringResource(R.plurals.usage_missing_days, n, n, Usage.dayLabel(v.missing.first()))
+                else -> pluralStringResource(R.plurals.usage_missing_periods, n, n, Usage.dayLabel(v.missing.first()))
+            },
         )
     }
     if (v.unread.isNotEmpty()) {
-        UsageAmber(
-            "nlbw couldn't read ${v.unread.size} period file${if (v.unread.size == 1) "" else "s"} in this range (" +
-                v.unread.entries.take(3).joinToString("; ") { (st, why) -> "${Usage.isoDate(st)}: $why" } +
-                "), so the totals leave ${if (v.unread.size == 1) "it" else "them"} out."
+        val which = LanStore.join(
+            v.unread.entries.take(3).map { (st, why) -> UiText.res(R.string.usage_unread_item, Usage.isoDate(st), why) },
+            R.string.common_list_semicolon,
         )
+        UsageAmber(pluralStringResource(R.plurals.usage_unread, v.unread.size, v.unread.size, which.resolve()))
     }
 }
 
@@ -321,10 +327,10 @@ private fun Notes(v: UsageView) {
 @Composable
 private fun Devices(v: UsageView, names: Map<String, Client>, onPick: (String) -> Unit) {
     var all by remember(v.range) { mutableStateOf(false) }
-    SectionLabel("BY DEVICE · ${v.hosts.size}", size = 9.5f, tracking = 0.16, modifier = Modifier.padding(top = 4.dp))
+    SectionLabel(stringResource(R.string.usage_by_device, v.hosts.size), size = 9.5f, tracking = 0.16, modifier = Modifier.padding(top = 4.dp))
     if (v.hosts.isEmpty()) {
         Text(
-            if (v.missing.isNotEmpty() && !v.live) "nlbwmon has no data for this range." else "No device has traffic in this range yet.",
+            stringResource(if (v.missing.isNotEmpty() && !v.live) R.string.usage_no_data else R.string.usage_no_traffic),
             style = sans(12f, 400, Wrt.TextDim),
             modifier = Modifier
                 .fillMaxWidth()
@@ -357,7 +363,7 @@ private fun Devices(v: UsageView, names: Map<String, Client>, onPick: (String) -
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (offline) MonoTag("OFFLINE") else if (client == null) MonoTag("NOT LISTED")
+                    if (offline) MonoTag(stringResource(R.string.clients_tag_offline)) else if (client == null) MonoTag(stringResource(R.string.usage_tag_not_listed))
                     Text(Telemetry.bytesLabel(h.total), style = mono(11.5f, 600))
                 }
                 Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).background(Wrt.BorderHair, RoundedCornerShape(2.dp))) {
@@ -373,7 +379,7 @@ private fun Devices(v: UsageView, names: Map<String, Client>, onPick: (String) -
         if (!all && v.hosts.size > TOP_DEVICES) {
             val rest = v.hosts.drop(TOP_DEVICES)
             Row(Modifier.fillMaxWidth().clickable { all = true }.padding(vertical = 10.dp)) {
-                Text("${rest.size} more", style = sans(12.5f, 500, Wrt.TextTertiary))
+                Text(pluralStringResource(R.plurals.usage_more, rest.size, rest.size), style = sans(12.5f, 500, Wrt.TextTertiary))
                 FlexSpacer()
                 Text(Telemetry.bytesLabel(rest.sumOf { it.total }), style = mono(11.5f, 500, Wrt.TextTertiary))
             }
@@ -397,7 +403,7 @@ private fun DeviceDetail(s: UsageState, range: UsageRange, mac: String, client: 
                 Text(client?.name ?: mac, style = sans(13.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(mac, style = mono(9.5f, 500, Wrt.TextDim))
             }
-            Icon(WrtIcons.Close, "close", Modifier.size(18.dp).clickable(onClick = onClose), tint = Wrt.TextTertiary)
+            Icon(WrtIcons.Close, stringResource(R.string.common_close), Modifier.size(18.dp).clickable(onClick = onClose), tint = Wrt.TextTertiary)
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("↓ ${Telemetry.bytesLabel(v.down)}", style = mono(14f, 650, Wrt.AccentInk))
@@ -416,13 +422,13 @@ private fun DeviceDetail(s: UsageState, range: UsageRange, mac: String, client: 
             }
         } else {
             Text(
-                "Per day needs daily periods. Each nlbwmon period the router keeps:",
+                stringResource(R.string.usage_per_day_needs),
                 style = sans(10.5f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 8.dp),
             )
             Usage.history(s, mac).forEach { (stamp, h) ->
                 Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
-                    Text("from ${Usage.dayLabel(stamp)} ${stamp / 10000}", style = mono(10f, 500, Wrt.TextTertiary))
+                    Text(stringResource(R.string.usage_from_year, Usage.dayLabel(stamp), stamp / 10000), style = mono(10f, 500, Wrt.TextTertiary))
                     FlexSpacer()
                     Text(
                         if (h == null) "—" else "↓ ${Telemetry.bytesLabel(h.down)}  ↑ ${Telemetry.bytesLabel(h.up)}",
@@ -439,10 +445,7 @@ private fun DeviceDetail(s: UsageState, range: UsageRange, mac: String, client: 
 @Composable
 private fun Switches(store: UsageStore?, s: UsageState) {
     if (!s.config.present) {
-        UsageAmber(
-            "uci has no nlbwmon section, so nlbwmon runs on its defaults and there is nothing for the switches to set. " +
-                "Reinstalling the package puts its config back."
-        )
+        UsageAmber(stringResource(R.string.usage_no_section))
         return
     }
     val saved = Usage.switches(s)
@@ -456,14 +459,14 @@ private fun Switches(store: UsageStore?, s: UsageState) {
             .padding(horizontal = 14.dp, vertical = 2.dp),
     ) {
         UsageSwitchRow(
-            "Count by day",
-            "Today and a bar per day · database_interval '<date>/1', ${Usage.DAILY_GENERATIONS} kept",
+            stringResource(R.string.usage_daily_title),
+            stringResource(R.string.usage_daily_sub, Usage.DAILY_GENERATIONS),
             on = shown.daily, edited = shown.daily != saved.daily, enabled = editable,
         ) { store?.setDaily(!shown.daily) }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderHair))
         UsageSwitchRow(
-            "Keep across reboots",
-            "Moves the database to ${Usage.FLASH_DIR} on flash · database_directory",
+            stringResource(R.string.usage_flash_title),
+            stringResource(R.string.usage_flash_sub, Usage.FLASH_DIR),
             on = shown.flash, edited = shown.flash != saved.flash, enabled = editable,
         ) { store?.setFlash(!shown.flash) }
     }
@@ -476,15 +479,15 @@ private fun Switches(store: UsageStore?, s: UsageState) {
                 .background(Wrt.BgCode, RoundedCornerShape(9.dp))
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
-            ops.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) }
-            Text("$ uci commit nlbwmon; nlbwmon stop, ${if (shown.flash != saved.flash) "copy, " else ""}start", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
+            ops.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) } // i18n-keep: the command shown
+            Text("$ uci commit nlbwmon; nlbwmon stop, ${if (shown.flash != saved.flash) "copy, " else ""}start", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)) // i18n-keep: the steps, as commands
         }
     }
     if (shown.flash) {
+        val size = avgSize(s)
         Text(
-            "Flash wear: nlbwmon writes the current period every ${s.config.effectiveCommit} (commit_interval) and each " +
-                "finished period once" + avgSize(s)?.let { ", about $it a file" }.orEmpty() + ". At 24h that is a write " +
-                "or two a day, which flash takes for years; a short commit_interval multiplies it.",
+            if (size != null) stringResource(R.string.usage_flash_wear_size, s.config.effectiveCommit, size)
+            else stringResource(R.string.usage_flash_wear, s.config.effectiveCommit),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(horizontal = 2.dp),
         )
@@ -495,7 +498,7 @@ private fun avgSize(s: UsageState): String? {
     val sized = s.files.mapNotNull { it.bytes }
     if (sized.isEmpty()) return null
     val avg = sized.sum() / sized.size
-    return if (avg >= 1_000_000) "%.1f MB".format(avg / 1e6) else "${(avg / 1000).coerceAtLeast(1)} KB"
+    return if (avg >= 1_000_000) "%.1f MB".format(avg / 1e6) else "${(avg / 1000).coerceAtLeast(1)} KB" // i18n-keep: unit symbols
 }
 
 @Composable
@@ -508,7 +511,7 @@ private fun UsageSwitchRow(title: String, subtitle: String, on: Boolean, edited:
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, style = sans(13.5f, 600))
-                if (edited) MonoTag("EDITED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+                if (edited) MonoTag(stringResource(R.string.common_tag_edited), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
             }
             Text(subtitle, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
         }
@@ -524,7 +527,7 @@ private fun ReadCommand(newest: Int?) {
     var full by remember { mutableStateOf(false) }
     if (!full) {
         CodeLine(
-            (if (newest != null) Commands.usageReadAt(newest) else Commands.USAGE_READ) + "  # one read per period",
+            (if (newest != null) Commands.usageReadAt(newest) else Commands.USAGE_READ) + "  # one read per period", // i18n-keep: a shell comment on the command
             onView = { full = true },
         )
     } else {
@@ -535,28 +538,27 @@ private fun ReadCommand(newest: Int?) {
 @Composable
 private fun Footnote(s: UsageState, interval: NlbwInterval?) {
     val clock = s.clock
+    val gens = s.config.effectiveGenerations
+    val commit = s.config.effectiveCommit
     val periods = when {
         interval is NlbwInterval.Fixed && interval.days == 1 && clock != null ->
-            "Days are nlbwmon periods of one day, ${s.config.effectiveGenerations} kept, cut at 00:00 UTC, which is " +
-                "${Usage.dayCut(clock)} on the router's clock. This period and Last period are calendar months of them."
+            stringResource(R.string.usage_foot_daily, gens, Usage.dayCut(clock))
         interval is NlbwInterval.Fixed ->
-            "Periods are ${interval.days} days long, from ${Usage.isoDate(Usage.stamp(interval.base))}, cut at 00:00 UTC; " +
-                "${s.config.effectiveGenerations} kept."
+            pluralStringResource(R.plurals.usage_foot_fixed, interval.days, interval.days, Usage.isoDate(Usage.stamp(interval.base)), gens)
         interval is NlbwInterval.Monthly ->
-            "Periods are months from day ${interval.day} (database_interval '${s.config.effectiveInterval}'); " +
-                "${s.config.effectiveGenerations} kept."
-        else -> ""
+            stringResource(R.string.usage_foot_monthly, interval.day, s.config.effectiveInterval, gens)
+        else -> null
     }
     val where = when (s.inRam) {
-        true -> "nlbwmon writes every ${s.config.effectiveCommit} to ${s.directory}, which is RAM: a reboot loses all of it. " +
-            "On flash, a power cut loses at most the last ${s.config.effectiveCommit}; a clean reboot stops nlbwmon, which writes first."
-        false -> "nlbwmon writes every ${s.config.effectiveCommit} to ${s.directory} (${s.filesystem}): a power cut loses at " +
-            "most the last ${s.config.effectiveCommit}; a clean reboot stops nlbwmon, which writes first."
-        null -> "nlbwmon writes every ${s.config.effectiveCommit} to ${s.directory}."
+        true -> stringResource(R.string.usage_foot_ram, commit, s.directory)
+        false -> stringResource(R.string.usage_foot_flash, commit, s.directory, s.filesystem.orEmpty())
+        null -> stringResource(R.string.usage_foot_where, commit, s.directory)
     }
-    val listed = if (s.fileCount > s.files.size) " The directory has ${s.fileCount} period files; the newest ${s.files.size} are read." else ""
+    val listed = if (s.fileCount > s.files.size) {
+        pluralStringResource(R.plurals.usage_foot_listed, s.fileCount, s.fileCount, s.files.size)
+    } else null
     Text(
-        "$periods $where$listed".trim(),
+        listOfNotNull(periods, where, listed).reduce { a, b -> stringResource(R.string.common_sentences_2, a, b) },
         style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
         modifier = Modifier.padding(horizontal = 2.dp),
     )
@@ -574,10 +576,9 @@ private fun InstallCard(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("nlbwmon isn't installed", style = sans(12.5f, 600))
+            Text(stringResource(R.string.usage_not_installed), style = sans(12.5f, 600))
             Text(
-                "Usage history comes from nlbwmon, which counts each device's traffic on the router. It keeps its " +
-                    "database in RAM unless you move it to flash here, and writes it every 24 h by default.",
+                stringResource(R.string.usage_not_installed_about),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -587,7 +588,7 @@ private fun InstallCard(onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.common_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -606,14 +607,13 @@ private fun ReviewSheet(store: UsageStore, onApply: () -> Unit, onRevertAll: () 
     // SheetHost scrolls the sheet itself.
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} op${if (store.ops().size == 1) "" else "s"}", style = mono(10.5f, 500, Wrt.TextDim))
+            val ops = store.ops().size
+            Text(pluralStringResource(R.plurals.common_review_ops, ops, ops), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These run on the router when you apply. Then uci commits nlbwmon, nlbwmon is stopped (it writes the " +
-                "current period as it stops)" + (if (want.flash != saved.flash) ", its files are copied to the new directory" else "") +
-                ", and it is started again with the new settings.",
+            stringResource(if (want.flash != saved.flash) R.string.usage_review_about_copy else R.string.usage_review_about),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -625,42 +625,36 @@ private fun ReviewSheet(store: UsageStore, onApply: () -> Unit, onRevertAll: () 
                 .background(Wrt.BgCode, RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp),
         ) {
-            Text("# nlbwmon", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            Text("# nlbwmon", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp)) // i18n-keep: the uci config's name
             store.diffLines().forEach { (line, added) ->
                 Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
             }
             s.uncommitted.takeIf { it.isNotEmpty() }?.let { lines ->
-                Text("# uci changes nlbwmon: not on flash yet, and the commit takes them", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+                Text(stringResource(R.string.usage_review_uncommitted), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
                 lines.forEach { Text(it, style = mono(11f, 500, Wrt.Amber, lineHeight = 19.sp)) }
             }
             Text(
-                if (full) command else "· show the whole command",
+                if (full) command else stringResource(R.string.usage_review_show_command),
                 style = mono(if (full) 9.5f else 10.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 4.dp).clickable { full = !full },
             )
         }
-        if (clock != null) reviewNotes(s, want, saved, clock).forEach { ReviewText(it) }
-        ReviewText(
-            "No dry run: nlbwmon has none. After Apply the app re-reads uci and procd until a new nlbwmon runs " +
-                "with what uci holds, for up to 10 s."
-        )
+        if (clock != null) reviewNotes(s, want, saved, clock).forEach { ReviewText(it.resolve()) }
+        ReviewText(stringResource(R.string.usage_review_no_dry_run))
         store.outcome?.takeIf { tried && !it.ok }?.let { o ->
-            o.lines.forEach { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 6.dp)) }
+            o.lines.forEach { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 6.dp)) }
         }
         Spacer(Modifier.height(14.dp))
         PrimaryButton(
-            when {
-                store.applying -> "Applying…"
-                count == 1 -> "Apply 1 change"
-                else -> "Apply $count changes"
-            },
+            if (store.applying) stringResource(R.string.common_applying)
+            else pluralStringResource(R.plurals.common_apply_changes, count, count),
             enabled = !store.applying && count > 0,
             onClick = { tried = true; onApply() },
         )
         Box(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onRevertAll),
             contentAlignment = Alignment.Center,
-        ) { Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary)) }
+        ) { Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary)) }
     }
 }
 
@@ -670,32 +664,21 @@ internal fun reviewNotes(
     want: UsageSwitches,
     saved: UsageSwitches,
     clock: com.vivekkaushik.wrtpulse.ops.RouterDay,
-): List<String> = buildList {
+): List<UiText> = buildList {
     val oldInterval = Usage.parseInterval(s.config.effectiveInterval)
     val cur = oldInterval?.let { Usage.periodStart(it, clock, 0) }
     if (want.daily && !saved.daily) {
         add(
-            "nlbwmon's counter starts again at 0 for today. As it stops it writes this period so far as " +
-                (cur?.let { Usage.isoDate(it) } ?: "its file") + ", and nlbw keeps reading that file: the page counts it in " +
-                "This period as one block, not split into days. From then on each day is a period of its own, cut at " +
-                "00:00 UTC (${Usage.dayCut(clock)} here)."
+            cur?.let { UiText.res(R.string.usage_note_daily, Usage.isoDate(it), Usage.dayCut(clock)) }
+                ?: UiText.res(R.string.usage_note_daily_file, Usage.dayCut(clock)),
         )
-        add(
-            "The \"this period\" figures on Clients then mean this calendar month: today's counter plus the month's " +
-                "earlier days, read when Clients opens."
-        )
+        add(UiText.res(R.string.usage_note_clients_month))
         if (oldInterval is NlbwInterval.Monthly && oldInterval.day != 1) {
-            add(
-                "Your periods start on day ${oldInterval.day} of the month. With daily periods This period and Last " +
-                    "period here are calendar months, and going back to monthly periods starts them on the 1st."
-            )
+            add(UiText.res(R.string.usage_note_monthly_day, oldInterval.day))
         }
     }
     if (!want.daily && saved.daily) {
-        add(
-            "nlbwmon goes back to monthly periods from the 1st, ${Usage.MONTHLY_GENERATIONS} kept. This month's day " +
-                "files stay and nlbw still reads them: the page adds them into the month."
-        )
+        add(UiText.res(R.string.usage_note_back_monthly, Usage.MONTHLY_GENERATIONS))
     }
     // database_cleanup runs as nlbwmon starts, under the new interval and generations.
     val newInterval = if (want.daily) Usage.parseInterval("${Usage.isoDate(Usage.stamp(clock.today))}/1") else if (want.daily != saved.daily) Usage.parseInterval("1") else oldInterval
@@ -703,32 +686,32 @@ internal fun reviewNotes(
     if (newInterval != null) {
         val doomed = Usage.cleanup(s.files, newInterval, gens, clock)
         if (doomed.isNotEmpty()) {
+            val dates = doomed.take(4).map { UiText.verbatim(Usage.isoDate(it.stamp)) } +
+                listOfNotNull(UiText.verbatim("…").takeIf { doomed.size > 4 })
             add(
-                "As it starts, nlbwmon deletes every period file dated ${Usage.isoDate(Usage.periodStart(newInterval, clock, -(gens.toIntOrNull() ?: 0)))} " +
-                    "or earlier: ${doomed.size} here (" + doomed.take(4).joinToString(", ") { Usage.isoDate(it.stamp) } +
-                    (if (doomed.size > 4) ", …" else "") + "). Their usage is gone after Apply."
+                UiText.plural(
+                    R.plurals.usage_note_deletes, doomed.size,
+                    Usage.isoDate(Usage.periodStart(newInterval, clock, -(gens.toIntOrNull() ?: 0))), doomed.size,
+                    LanStore.commaList(dates),
+                ),
             )
         } else if (want.daily != saved.daily) {
-            add("No period file is old enough for nlbwmon to delete as it starts.")
+            add(UiText.res(R.string.usage_note_none_old))
         }
     }
     val bytes = Usage.filesBytes(s)
-    val size = if (bytes >= 1_000_000) "%.1f MB".format(bytes / 1e6) else "${(bytes / 1000).coerceAtLeast(if (bytes > 0) 1 else 0)} KB"
+    val size = if (bytes >= 1_000_000) "%.1f MB".format(bytes / 1e6) else "${(bytes / 1000).coerceAtLeast(if (bytes > 0) 1 else 0)} KB" // i18n-keep: unit symbols
     if (want.flash && !saved.flash) {
+        val n = s.fileCount
         add(
-            "Copies ${s.fileCount} period file${if (s.fileCount == 1) "" else "s"} ($size) from ${s.directory} to " +
-                "${Usage.FLASH_DIR}" + (s.flashFreeKb?.let { "; /etc has ${it / 1024} MB free" } ?: "") + ". The copies left in " +
-                "${s.directory} are in RAM and go at the next reboot. A firmware upgrade doesn't keep ${Usage.FLASH_DIR} " +
-                "unless it is listed in /etc/sysupgrade.conf."
+            s.flashFreeKb?.let { UiText.plural(R.plurals.usage_note_copy_flash_free, n, n, size, s.directory, Usage.FLASH_DIR, it / 1024) }
+                ?: UiText.plural(R.plurals.usage_note_copy_flash, n, n, size, s.directory, Usage.FLASH_DIR),
         )
         val free = s.flashFreeKb
-        if (free != null && bytes / 1024 > free) add("That is more than /etc has free: the copy will fail part-way.")
+        if (free != null && bytes / 1024 > free) add(UiText.res(R.string.usage_note_too_big))
     }
     if (!want.flash && saved.flash) {
-        add(
-            "Copies the period files to ${Usage.RAM_DIR}, which is RAM: from then on a reboot loses them. The files in " +
-                "${s.directory} ($size) stay on flash; the app doesn't delete them."
-        )
+        add(UiText.res(R.string.usage_note_copy_ram, Usage.RAM_DIR, s.directory, size))
     }
 }
 

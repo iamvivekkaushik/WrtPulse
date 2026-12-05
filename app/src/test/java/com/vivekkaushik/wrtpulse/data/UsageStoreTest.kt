@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -144,9 +145,10 @@ class UsageStoreTest {
         assertNull(s.staged)
         assertEquals(UsageSwitches(daily = true, flash = true), s.saved())
         val o = s.outcome!!
+        val lines = o.lines.map { it.en() }
         assertTrue(o.ok)
-        assertTrue(o.lines.joinToString("\n"), o.lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /etc/nlbwmon") })
-        assertTrue(o.lines.any { it.startsWith("Copied 1 period file") })
+        assertTrue(lines.joinToString("\n"), lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /etc/nlbwmon") })
+        assertTrue(lines.any { it.startsWith("Copied 1 period file") })
         // Switching back off stages the defaults.
         s.setDaily(false)
         assertEquals(listOf("set nlbwmon.@nlbwmon[0].database_interval='1'", "set nlbwmon.@nlbwmon[0].database_generations='10'"), s.ops())
@@ -160,8 +162,9 @@ class UsageStoreTest {
         s.setDaily(true)
         assertFalse(s.apply())
         val o = s.outcome!!
+        val lines = o.lines.map { it.en() }
         assertFalse(o.ok)
-        assertEquals("nlbwmon still runs as pid 2210, so it didn't restart.", o.lines.first())
+        assertEquals("nlbwmon still runs as pid 2210, so it didn't restart.", lines.first())
         assertNull(s.staged)
     }
 
@@ -172,7 +175,7 @@ class UsageStoreTest {
         s.load()
         s.setFlash(true)
         assertFalse(s.apply())
-        assertTrue(s.outcome!!.lines.first(), s.outcome!!.lines.first().startsWith("uci holds the lines but didn't commit them"))
+        assertTrue(s.outcome!!.lines.first().en(), s.outcome!!.lines.first().en().startsWith("uci holds the lines but didn't commit them"))
         // uci now reads the delta: the page shows it as set, and Apply would only commit.
         assertTrue(s.commitOnly)
         assertEquals(Commands.USAGE_COMMIT, s.command())

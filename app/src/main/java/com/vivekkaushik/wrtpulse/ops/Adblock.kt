@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // DNS ad-blocking on the Network hub: adblock (the package), read, switched and allow-listed;
@@ -38,7 +42,10 @@ enum class AdblockStatus(val word: String) {
     /** A word this app doesn't know. */
     UNKNOWN("unknown"),
 
-    /** `status` has no runtime information: adblock hasn't run since boot. */
+    /**
+     * `status` has no runtime information: adblock hasn't run since boot. Its [word] is never
+     * shown: [Adblock.reads] puts the app's own words there.
+     */
     NONE("no runtime information");
 
     companion object {
@@ -147,7 +154,7 @@ enum class AdblockSwitch(val action: String) {
 /** Why the allow field's text can't go on the allowlist, or the name that can. */
 sealed interface DomainCheck {
     data class Ok(val domain: String) : DomainCheck
-    data class Bad(val reason: String) : DomainCheck
+    data class Bad(val reason: UiText) : DomainCheck
 }
 
 /** Where AdGuard Home's own page is, from the phone. */
@@ -175,6 +182,9 @@ object Adblock {
     const val LEAN = "adblock-lean"
     const val FAST = "adblock-fast"
     const val AGH = "adguardhome"
+
+    /** AdGuard Home's own name for itself: a brand, the same in every language. */
+    const val AGH_NAME = "AdGuard Home"
 
     /**
      * The allowlist file a write goes to: the one adblock's version reads ([allowlistOf]), else
@@ -240,27 +250,23 @@ object Adblock {
      */
     fun checkDomain(raw: String, lettersOnlyTld: Boolean = false): DomainCheck {
         val text = raw.trim().lowercase(Locale.ROOT)
+        fun bad(id: Int) = DomainCheck.Bad(UiText.res(id))
         return when {
-            text.isEmpty() -> DomainCheck.Bad("Type a name, like ads.example.com.")
-            text.any { it.isWhitespace() } -> DomainCheck.Bad("One name at a time, without spaces.")
-            text.contains("://") || text.contains('/') -> DomainCheck.Bad("Just the name, without http:// or a path.")
-            text.contains('*') -> DomainCheck.Bad("No wildcards: allowing a name allows every name under it too.")
-            text.endsWith(".") -> DomainCheck.Bad("Leave off the dot at the end: adblock skips such a line.")
-            text.any { !(it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '-') } ->
-                DomainCheck.Bad("Only a–z, 0–9, dots and dashes: adblock skips anything else.")
-            text.length > 253 -> DomainCheck.Bad("Too long: a name is at most 253 characters.")
-            '.' !in text -> DomainCheck.Bad("A whole name with a dot in it, like example.com.")
-            text.split('.').any { it.isEmpty() } -> DomainCheck.Bad("There's an empty part between two dots.")
-            text.split('.').any { it.length > 63 } -> DomainCheck.Bad("Each part between dots is at most 63 characters.")
-            text.split('.').any { it.startsWith("-") || it.endsWith("-") } ->
-                DomainCheck.Bad("A part can't start or end with a dash.")
-            text.substringAfterLast('.').first() !in 'a'..'z' ->
-                DomainCheck.Bad("The last part has to start with a letter: adblock takes names, not addresses.")
-            lettersOnlyTld && text.substringAfterLast('.').any { it !in 'a'..'z' } ->
-                DomainCheck.Bad("This router's adblock takes only letters in the last part, and would skip this name.")
-            text == "localhost" || text.startsWith("localhost.") || text.startsWith("loopback.") ->
-                DomainCheck.Bad("adblock never blocks localhost or loopback names, and skips them here.")
-            !CHKDOM.matches(text) -> DomainCheck.Bad("adblock wouldn't read this as a name.")
+            text.isEmpty() -> bad(R.string.adblock_domain_empty)
+            text.any { it.isWhitespace() } -> bad(R.string.adblock_domain_spaces)
+            text.contains("://") || text.contains('/') -> bad(R.string.adblock_domain_url)
+            text.contains('*') -> bad(R.string.adblock_domain_wildcard)
+            text.endsWith(".") -> bad(R.string.adblock_domain_trailing_dot)
+            text.any { !(it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '-') } -> bad(R.string.adblock_domain_chars)
+            text.length > 253 -> bad(R.string.adblock_domain_long)
+            '.' !in text -> bad(R.string.adblock_domain_no_dot)
+            text.split('.').any { it.isEmpty() } -> bad(R.string.adblock_domain_empty_part)
+            text.split('.').any { it.length > 63 } -> bad(R.string.adblock_domain_part_long)
+            text.split('.').any { it.startsWith("-") || it.endsWith("-") } -> bad(R.string.adblock_domain_dash)
+            text.substringAfterLast('.').first() !in 'a'..'z' -> bad(R.string.adblock_domain_letter_first)
+            lettersOnlyTld && text.substringAfterLast('.').any { it !in 'a'..'z' } -> bad(R.string.adblock_domain_letters_only)
+            text == "localhost" || text.startsWith("localhost.") || text.startsWith("loopback.") -> bad(R.string.adblock_domain_localhost)
+            !CHKDOM.matches(text) -> bad(R.string.adblock_domain_unreadable)
             else -> DomainCheck.Ok(text)
         }
     }
@@ -296,12 +302,30 @@ object Adblock {
     fun names(rt: AdblockRuntime?): Long? =
         rt?.domains?.takeIf { rt.status == AdblockStatus.ENABLED && it > 0 }
 
+    /**
+     * What adblock reads, as shown: the word the router printed, or adblock's own status word;
+     * the app's words when there is no runtime information at all.
+     */
+    fun reads(rt: AdblockRuntime?): UiText {
+        rt?.statusWord?.let { return UiText.verbatim(it) }
+        val status = rt?.status ?: AdblockStatus.NONE
+        return if (status == AdblockStatus.NONE) UiText.res(R.string.adblock_status_none) else UiText.verbatim(status.word)
+    }
+
+    /** "76,412 names". */
+    fun namesText(n: Long): UiText = UiText.plural(R.plurals.adblock_names, count(n), grouped(n))
+
+    /** A plural's quantity for a count that may be past Int: past it, any large number picks the same form. */
+    fun count(n: Long): Int = n.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
     /** "read back: enabled · 76,412 names · dnsmasq". */
-    fun readBack(rt: AdblockRuntime): String = listOfNotNull(
-        "read back: " + (rt.statusWord ?: rt.status.word),
-        names(rt)?.let { "${grouped(it)} names" },
-        rt.dns,
-    ).joinToString(" · ")
+    fun readBack(rt: AdblockRuntime): UiText = WireGuard.dotList(
+        listOfNotNull(
+            UiText.res(R.string.adblock_read_back, reads(rt)),
+            names(rt)?.let { namesText(it) },
+            rt.dns?.let { UiText.verbatim(it) },
+        ),
+    )
 
     /** 4812 of 31460 → "15.3%". */
     fun share(r: AdblockReport): String =
@@ -311,48 +335,60 @@ object Adblock {
      * "report window 00:04–21:40", with the dates when either end isn't the router's today, so
      * a report built days ago reads as that.
      */
-    fun window(r: AdblockReport, today: String?): String {
+    fun window(r: AdblockReport, today: String?): UiText {
         fun hm(t: String) = t.take(5)
         val sameDay = r.startDate == r.endDate
         return if (sameDay && r.endDate == today) {
-            "report window ${hm(r.startTime)}–${hm(r.endTime)}"
+            UiText.res(R.string.adblock_window_today, hm(r.startTime), hm(r.endTime))
         } else if (sameDay) {
-            "report window ${day(r.startDate)} ${hm(r.startTime)}–${hm(r.endTime)}"
+            UiText.res(R.string.adblock_window_day, day(r.startDate), hm(r.startTime), hm(r.endTime))
         } else {
-            "report window ${day(r.startDate)} ${hm(r.startTime)} – ${day(r.endDate)} ${hm(r.endTime)}"
+            UiText.res(R.string.adblock_window_span, day(r.startDate), hm(r.startTime), day(r.endDate), hm(r.endTime))
         }
     }
 
-    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-    /** "2026-12-03" → "3 Dec"; anything else as it is. */
+    /** "2026-12-03" → "3 Dec", in the language shown; anything else as it is. */
     fun day(date: String): String {
         val parts = date.split('-')
+        val year = parts.getOrNull(0)?.toIntOrNull() ?: return date
         val month = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return date
         val d = parts.getOrNull(2)?.toIntOrNull() ?: return date
-        return "$d ${MONTHS[month - 1]}"
+        val at = runCatching { LocalDate.of(year, month, d) }.getOrNull() ?: return date
+        return at.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
     }
 
     /** "21:40" of a `YYYY-MM-DD HH:MM:SS`. */
     fun clock(dateTime: String?): String? = dateTime?.substringAfter(' ', "")?.take(5)?.takeIf { it.length == 5 }
 
     /** The hub card's line: "adblock · on · 76,412 names", "AdGuard Home · running", or that there is none. */
-    fun hubSummary(s: AdblockState): String = when {
-        s.installed -> "adblock · " + when (s.status) {
-            AdblockStatus.ENABLED -> "on" + (names(s.runtime)?.let { " · ${grouped(it)} names" } ?: "")
-            AdblockStatus.PAUSED -> "off · suspended"
-            AdblockStatus.PROCESSING -> "building its lists"
-            AdblockStatus.DISABLED -> "disabled in its config"
-            AdblockStatus.STOPPED -> "stopped"
-            AdblockStatus.ERROR -> "error, not blocking"
-            AdblockStatus.NONE -> "not running"
-            AdblockStatus.UNKNOWN -> s.runtime?.statusWord ?: "unknown"
+    fun hubSummary(s: AdblockState): UiText = when {
+        s.installed -> when (s.status) {
+            AdblockStatus.ENABLED -> names(s.runtime)?.let { UiText.plural(R.plurals.adblock_hub_on_names, count(it), grouped(it)) }
+                ?: UiText.res(R.string.adblock_hub_on)
+            AdblockStatus.PAUSED -> UiText.res(R.string.adblock_hub_paused)
+            AdblockStatus.PROCESSING -> UiText.res(R.string.adblock_hub_processing)
+            AdblockStatus.DISABLED -> UiText.res(R.string.adblock_hub_disabled)
+            AdblockStatus.STOPPED -> UiText.res(R.string.adblock_hub_stopped)
+            AdblockStatus.ERROR -> UiText.res(R.string.adblock_hub_error)
+            AdblockStatus.NONE -> UiText.res(R.string.adblock_hub_none)
+            AdblockStatus.UNKNOWN -> s.runtime?.statusWord?.let { UiText.res(R.string.adblock_hub_word, it) }
+                ?: UiText.res(R.string.adblock_hub_unknown)
         }
-        s.aghPresent -> "AdGuard Home · " + if (s.agh.running) "running" else "not running"
-        s.lean -> "adblock-lean installed"
-        s.fast -> "adblock-fast installed"
-        else -> "none installed"
+        s.aghPresent -> UiText.res(if (s.agh.running) R.string.adblock_hub_agh_running else R.string.adblock_hub_agh_stopped)
+        s.lean -> UiText.res(R.string.adblock_hub_other_installed, LEAN)
+        s.fast -> UiText.res(R.string.adblock_hub_other_installed, FAST)
+        else -> UiText.res(R.string.adblock_hub_nothing)
     }
+
+    /** The other blockers on the router by name, "AdGuard Home and adblock-lean", for a sentence. */
+    fun otherBlockers(s: AdblockState): UiText =
+        com.vivekkaushik.wrtpulse.data.LanStore.andList(
+            listOfNotNull(
+                UiText.verbatim(AGH_NAME).takeIf { s.aghPresent },
+                UiText.verbatim(LEAN).takeIf { s.lean },
+                UiText.verbatim(FAST).takeIf { s.fast },
+            ),
+        )
 
     /** The hub line in amber: adblock is installed and its last run failed. */
     fun hubWarns(s: AdblockState): Boolean = s.installed && s.status == AdblockStatus.ERROR

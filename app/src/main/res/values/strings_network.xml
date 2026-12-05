@@ -2845,4 +2845,243 @@
     <string name="ddns_installed_scripts">Installed — ddns-scripts %1$s is there. Its own sample services are off; nothing registers until a service here is applied.</string>
     <string name="ddns_installed_ca">Installed — %1$s is there.</string>
     <string name="ddns_installed_provider">Installed — the provider file is there.</string>
+
+    <!-- Network › DNS ad-blocking. "adblock" is the package's name (OpenWrt's adblock), and
+         suspend, resume and reload are its commands: keep them as they are. -->
+    <string name="adblock_not_connected">Connect to a router to see its ad-blocking.</string>
+    <string name="adblock_reading">reading the router over ssh…</string>
+    <string name="adblock_error_reread">Couldn\'t re-read the router: %1$s</string>
+    <!-- %1$s: the other blockers by name ("AdGuard Home and adblock-lean"). -->
+    <string name="adblock_also_has">This router also has %1$s. Two blockers on one router get in each other\'s way; this page reads and switches adblock only.</string>
+    <!-- %1$d: seconds between the status reads. -->
+    <string name="adblock_footer_report">Status re-read every %1$d s while open; the report on open and on a pull. Counts are adblock\'s DNS report: the lookups tcpdump captured in its window, on the router\'s clock. Blocked is the NXDOMAIN answers among them, which also counts names that don\'t exist.</string>
+    <string name="adblock_footer_status">Status re-read every %1$d s while open.</string>
+    <string name="adblock_footer_reread">Re-read every %1$d s while open.</string>
+    <string name="adblock_install_title">Install adblock?</string>
+    <string name="adblock_install_blurb">Adds adblock and what it needs from the package feed. It starts as soon as it lands: it fetches its default feeds, builds a blocklist and restarts the DNS server with it, so lookups of listed names fail for every device here. /etc/config/adblock holds its settings. The page re-reads after.</string>
+    <!-- The status card's title, from adblock's status. -->
+    <string name="adblock_state_on">Blocking on</string>
+    <string name="adblock_state_off">Blocking off</string>
+    <string name="adblock_state_building">Building lists</string>
+    <string name="adblock_state_disabled">Disabled</string>
+    <string name="adblock_state_stopped">Stopped</string>
+    <string name="adblock_state_error">Not blocking</string>
+    <string name="adblock_state_none">Not running</string>
+    <string name="adblock_state_unknown">Unknown</string>
+    <!-- %1$s: what adblock reads back (adblock_read_back and the rest of the line). -->
+    <string name="adblock_suspending">suspending… %1$s</string>
+    <string name="adblock_resuming">resuming… %1$s</string>
+    <!-- %1$s: the DNS server's name (dnsmasq), or adblock_the_dns_server. -->
+    <string name="adblock_off_note">Off is adblock\'s suspend: it lasts until the next reload or reboot, and /etc/config/adblock is not touched. Off and on both restart %1$s. There is no dry run; the status is read back after.</string>
+    <!-- Where the DNS server's name goes when adblock didn't name it. -->
+    <string name="adblock_the_dns_server">the DNS server</string>
+    <string name="adblock_switch_building">adblock is building its lists. The switch works again once it is done.</string>
+    <!-- %1$s: adb_enabled as uci has it ('0'). -->
+    <string name="adblock_disabled_note">adb_enabled is \'%1$s\' in /etc/config/adblock, so adblock doesn\'t run at all. The app doesn\'t change that; LuCI\'s Services › Adblock does.</string>
+    <string name="adblock_stopped_note">adblock was stopped, and its list is gone. /etc/init.d/adblock start brings it back, from Terminal or LuCI; the switch here only suspends and resumes.</string>
+    <string name="adblock_error_note">adblock\'s last run failed, and it isn\'t blocking. logread -e adblock says why.</string>
+    <string name="adblock_none_note">adblock hasn\'t run since the router started, so it isn\'t blocking.</string>
+    <!-- %1$s: the status word adblock printed. -->
+    <string name="adblock_unknown_note">adblock reads \'%1$s\', which this app doesn\'t know, so the switch stays off.</string>
+    <string name="adblock_boot_off">rc.d doesn\'t start adblock, so its init script ignores start, suspend, resume and reload. /etc/init.d/adblock enable turns that on.</string>
+    <!-- Count tiles. -->
+    <string name="adblock_tile_blocklist">BLOCKLIST</string>
+    <string name="adblock_tile_blocked">BLOCKED</string>
+    <string name="adblock_tile_queries">QUERIES</string>
+    <string name="adblock_tile_share">SHARE BLOCKED</string>
+    <!-- %1$s: a number already grouped ("76,412"). -->
+    <plurals name="adblock_names">
+        <item quantity="one">%1$s name</item>
+        <item quantity="other">%1$s names</item>
+    </plurals>
+    <string name="adblock_report_off_note">No lookup counts: adblock\'s DNS report is off. It needs tcpdump (or tcpdump-mini) and DNS Report on in LuCI\'s Services › Adblock; the app doesn\'t switch it on.</string>
+    <string name="adblock_no_tcpdump_note">adb_report is on, but tcpdump isn\'t installed, so adblock captures nothing to count. tcpdump-mini is enough.</string>
+    <!-- %1$s: the report window (adblock_window_*), %2$s: the interface tcpdump listens on. -->
+    <string name="adblock_window_iface">%1$s · tcpdump on %2$s</string>
+    <string name="adblock_report_read_error">Couldn\'t read adblock\'s report: %1$s</string>
+    <string name="adblock_report_reading">reading adblock\'s last report…</string>
+    <string name="adblock_report_wait_build">adblock is building its lists; its report can be read once it is done.</string>
+    <string name="adblock_report_none_yet">No DNS report yet. adblock builds one on request from what tcpdump has captured.</string>
+    <string name="adblock_building">Building…</string>
+    <string name="adblock_build">Build</string>
+    <string name="adblock_rebuild">Rebuild</string>
+    <string name="adblock_top_blocked">TOP BLOCKED DOMAINS</string>
+    <string name="adblock_top_lookups">LOOKUPS</string>
+    <!-- Tag on a blocked name that is in the allowlist. -->
+    <string name="adblock_tag_allowed">ALLOWED</string>
+    <string name="adblock_top_tap">Tap a name to put it in the field below.</string>
+    <string name="adblock_top_from_report">From adblock\'s last report.</string>
+    <string name="adblock_allow_title">Allow a domain</string>
+    <string name="adblock_allow_about">Stops blocking one name and the names under it. Takes a reload, which fetches adblock\'s feeds again and rebuilds its list; the page waits for it.</string>
+    <string name="adblock_allowing">Allowing…</string>
+    <string name="adblock_reloading">Reloading…</string>
+    <string name="adblock_allow">Allow</string>
+    <string name="adblock_allow_suspended">Blocking is suspended. Turn it on first: the reload that takes the name in would end the suspend anyway.</string>
+    <string name="adblock_allow_no_list">adblock isn\'t blocking, so there\'s no list to take a name out of.</string>
+    <!-- %1$s: a domain name. -->
+    <string name="adblock_allow_already">%1$s is in the allowlist already; Allow only reloads adblock.</string>
+    <string name="adblock_allow_suffix">%1$s looks like a suffix many sites share, not one site: allowing it lets every name under it through.</string>
+    <!-- %1$s: what adblock reads (its status word). -->
+    <string name="adblock_allow_waiting">adblock reads %1$s; waiting for the reload to finish…</string>
+    <!-- AdGuard Home's card. -->
+    <string name="adblock_agh_running">Running</string>
+    <string name="adblock_agh_stopped">Not running</string>
+    <string name="adblock_agh_read_back_pid">read back: AdGuardHome has a pid</string>
+    <string name="adblock_agh_read_back_none">read back: no AdGuardHome process</string>
+    <!-- %1$s: a listen address (0.0.0.0:3000). -->
+    <string name="adblock_agh_listens">listens on %1$s</string>
+    <string name="adblock_agh_about">The app doesn\'t read AdGuard Home\'s counts or switch its protection yet: its API needs the web login, which the app doesn\'t hold. Its own page has both.</string>
+    <string name="adblock_agh_open">Open</string>
+    <string name="adblock_agh_no_browser">No app on this phone opens http:// links. Type the address above into a browser.</string>
+    <string name="adblock_agh_local_only">It listens on %1$s only, so its page can\'t be opened from this phone.</string>
+    <string name="adblock_agh_unknown">Its config didn\'t give a listen address the app could read.</string>
+    <!-- %1$s: adblock-lean or adblock-fast. -->
+    <string name="adblock_other_installed">%1$s is installed</string>
+    <string name="adblock_lean_note">The app reads and switches adblock, the package. adblock-lean has its own commands, which Terminal can run: service adblock-lean status, pause and resume.</string>
+    <string name="adblock_fast_note">The app doesn\'t read or switch adblock-fast yet; its own LuCI page does.</string>
+    <string name="adblock_nothing_title">Nothing blocks ads on this router</string>
+    <string name="adblock_nothing_about">adblock gives the router\'s own DNS server a blocklist built from public feeds, so every device on the network is covered. It adds no DNS server of its own.</string>
+    <string name="adblock_setup_title">Set up adblock</string>
+    <string name="adblock_setup_about">Install it from the package feed. The plan shows the size and the space left first.</string>
+
+    <!-- What adblock reads back. %1$s: its status word (enabled, paused…), as adblock prints it. -->
+    <string name="adblock_read_back">read back: %1$s</string>
+    <!-- Where adblock's status word goes when it has no runtime information. -->
+    <string name="adblock_status_none">no runtime information</string>
+    <!-- The report's window, on the router's clock. %1$s/%2$s: start and end times; dates are "3 Dec". -->
+    <string name="adblock_window_today">report window %1$s–%2$s</string>
+    <string name="adblock_window_day">report window %1$s %2$s–%3$s</string>
+    <string name="adblock_window_span">report window %1$s %2$s – %3$s %4$s</string>
+    <!-- The Network hub's line. %1$s: a grouped number. -->
+    <string name="adblock_hub_on">adblock · on</string>
+    <plurals name="adblock_hub_on_names">
+        <item quantity="one">adblock · on · %1$s name</item>
+        <item quantity="other">adblock · on · %1$s names</item>
+    </plurals>
+    <string name="adblock_hub_paused">adblock · off · suspended</string>
+    <string name="adblock_hub_processing">adblock · building its lists</string>
+    <string name="adblock_hub_disabled">adblock · disabled in its config</string>
+    <string name="adblock_hub_stopped">adblock · stopped</string>
+    <string name="adblock_hub_error">adblock · error, not blocking</string>
+    <string name="adblock_hub_none">adblock · not running</string>
+    <!-- %1$s: a status word this app doesn't know, as adblock printed it. -->
+    <string name="adblock_hub_word">adblock · %1$s</string>
+    <string name="adblock_hub_unknown">adblock · unknown</string>
+    <string name="adblock_hub_agh_running">AdGuard Home · running</string>
+    <string name="adblock_hub_agh_stopped">AdGuard Home · not running</string>
+    <!-- %1$s: adblock-lean or adblock-fast. -->
+    <string name="adblock_hub_other_installed">%1$s installed</string>
+    <string name="adblock_hub_nothing">none installed</string>
+    <!-- Why a name can't go on the allowlist. -->
+    <string name="adblock_domain_empty">Type a name, like ads.example.com.</string>
+    <string name="adblock_domain_spaces">One name at a time, without spaces.</string>
+    <string name="adblock_domain_url">Just the name, without http:// or a path.</string>
+    <string name="adblock_domain_wildcard">No wildcards: allowing a name allows every name under it too.</string>
+    <string name="adblock_domain_trailing_dot">Leave off the dot at the end: adblock skips such a line.</string>
+    <string name="adblock_domain_chars">Only a–z, 0–9, dots and dashes: adblock skips anything else.</string>
+    <string name="adblock_domain_long">Too long: a name is at most 253 characters.</string>
+    <string name="adblock_domain_no_dot">A whole name with a dot in it, like example.com.</string>
+    <string name="adblock_domain_empty_part">There\'s an empty part between two dots.</string>
+    <string name="adblock_domain_part_long">Each part between dots is at most 63 characters.</string>
+    <string name="adblock_domain_dash">A part can\'t start or end with a dash.</string>
+    <string name="adblock_domain_letter_first">The last part has to start with a letter: adblock takes names, not addresses.</string>
+    <string name="adblock_domain_letters_only">This router\'s adblock takes only letters in the last part, and would skip this name.</string>
+    <string name="adblock_domain_localhost">adblock never blocks localhost or loopback names, and skips them here.</string>
+    <string name="adblock_domain_unreadable">adblock wouldn\'t read this as a name.</string>
+
+    <!-- What the store reports. %1$s "action": suspend or resume, adblock's command. -->
+    <string name="adblock_journal_screen">Network › DNS ad-blocking</string>
+    <string name="adblock_journal_on">Ad blocking on (resume)</string>
+    <string name="adblock_journal_off">Ad blocking off (suspend)</string>
+    <!-- %1$s: a domain name. -->
+    <string name="adblock_journal_allow">Allow %1$s past ad blocking</string>
+    <string name="adblock_journal_install">Install adblock</string>
+    <string name="adblock_not_read">The router hasn\'t been read yet.</string>
+    <string name="adblock_busy">Another change is still running.</string>
+    <string name="adblock_not_installed">adblock isn\'t installed.</string>
+    <string name="adblock_not_enabled">rc.d doesn\'t start adblock, and its init script ignores suspend, resume and reload until it does: /etc/init.d/adblock enable.</string>
+    <!-- %1$s: what adblock reads (its status word). -->
+    <string name="adblock_switch_nothing_resume">adblock isn\'t suspended (it reads %1$s), so there is nothing to resume.</string>
+    <string name="adblock_switch_nothing_suspend">adblock isn\'t blocking (it reads %1$s), so there is nothing to suspend.</string>
+    <!-- %1$s: suspend or resume, %2$s: why. -->
+    <string name="adblock_switch_lost">Couldn\'t %1$s adblock: %2$s</string>
+    <!-- %1$s: suspend or resume, %2$d: the exit code, %3$s: what the router printed. -->
+    <string name="adblock_switch_refused_said">adblock\'s init script refused the %1$s (exit %2$d): %3$s.</string>
+    <string name="adblock_switch_refused">adblock\'s init script refused the %1$s (exit %2$d), as it does while another adblock run is going.</string>
+    <string name="adblock_it_reads">It reads %1$s.</string>
+    <string name="adblock_reread_failed">The router couldn\'t be re-read: %1$s.</string>
+    <string name="adblock_switch_error">adblock\'s %1$s ended in an error, and it isn\'t blocking: logread -e adblock says why.</string>
+    <string name="adblock_switch_lost_reread">The %1$s ran, but the router couldn\'t be re-read: %2$s.</string>
+    <!-- %1$d: seconds waited, %2$s: what adblock reads. -->
+    <string name="adblock_switch_still_resuming">After %1$d s adblock was still resuming (it reads %2$s); pull to refresh to see it finish.</string>
+    <!-- %1$d: seconds waited, %2$s: what adblock reads, %3$s: the status asked for (enabled, paused). -->
+    <string name="adblock_switch_not_there">After %1$d s adblock still reads %2$s, not %3$s. logread -e adblock says why.</string>
+    <!-- %1$s: the DNS server's name or adblock_the_dns_server. -->
+    <string name="adblock_switched_on">Blocking is on: adblock reads back enabled. It restarted %1$s with its list.</string>
+    <!-- %1$s: a grouped number of names, %2$s: the DNS server. -->
+    <plurals name="adblock_switched_on_names">
+        <item quantity="one">Blocking is on: adblock reads back enabled, with %1$s name. It restarted %2$s with its list.</item>
+        <item quantity="other">Blocking is on: adblock reads back enabled, with %1$s names. It restarted %2$s with its list.</item>
+    </plurals>
+    <string name="adblock_switched_off">Blocking is off: adblock reads back paused. It restarted %1$s without its list, until the next reload, reboot or this switch.</string>
+    <string name="adblock_allow_building">adblock is building its lists, and would refuse a reload now. Try again once it is done.</string>
+    <string name="adblock_allow_not_blocking">adblock isn\'t blocking (it reads %1$s), so there\'s no list to take the name out of.</string>
+    <!-- %1$s: a domain, %2$s: why. -->
+    <string name="adblock_allow_lost">Couldn\'t allow %1$s: %2$s</string>
+    <string name="adblock_allow_lost_reread">The command ran, but the router couldn\'t be re-read: %1$s.</string>
+    <!-- %1$s: the allowlist file, %2$s: the domain, %3$s: what the router printed / %3$d: the exit code. -->
+    <string name="adblock_allow_not_listed_said">%1$s still doesn\'t list %2$s: %3$s.</string>
+    <string name="adblock_allow_not_listed">%1$s still doesn\'t list %2$s (exit %3$d).</string>
+    <!-- The start of the sentences below (their %1$s). %1$s: the domain, %2$s: the allowlist file. -->
+    <string name="adblock_allow_listed_before">%1$s was already in %2$s</string>
+    <!-- %1$s: the allowlist file, %2$s: the domain. -->
+    <string name="adblock_allow_listed">%1$s lists %2$s</string>
+    <!-- %1$s: adblock_allow_listed(_before); %2$d: the exit code. -->
+    <string name="adblock_allow_reload_refused">%1$s, but adblock\'s init script refused the reload (exit %2$d), as it does while another adblock run is going. The name is let through from adblock\'s next reload.</string>
+    <string name="adblock_allow_reload_error">%1$s, but adblock\'s reload ended in an error and it isn\'t blocking: logread -e adblock says why.</string>
+    <!-- %2$s: why. -->
+    <string name="adblock_allow_reload_unread">%1$s, but the router couldn\'t be re-read while adblock reloaded: %2$s. Pull to refresh to see how it went.</string>
+    <!-- %2$d: seconds waited, %3$s: what adblock reads. -->
+    <string name="adblock_allow_still_reloading">%1$s. After %2$d s adblock was still reloading (it reads %3$s); pull to refresh to see it finish.</string>
+    <!-- %2$d: seconds waited, %3$s: the time of the last run. -->
+    <string name="adblock_allow_no_reload_from">%1$s, but after %2$d s adblock still shows its last run from %3$s: the reload hasn\'t run, and the name is let through from the next one. logread -e adblock says why.</string>
+    <string name="adblock_allow_no_reload">%1$s, but after %2$d s adblock still shows its last run: the reload hasn\'t run, and the name is let through from the next one. logread -e adblock says why.</string>
+    <!-- %1$s: the domain, %2$s: adblock_allow_listed(_before), %3$s: the time of the reload, %4$s (or %3$s): a grouped number of names. -->
+    <string name="adblock_allow_ok">Allowed %1$s. %2$s, and adblock reloaded.</string>
+    <string name="adblock_allow_ok_at">Allowed %1$s. %2$s, and adblock reloaded at %3$s.</string>
+    <plurals name="adblock_allow_ok_names">
+        <item quantity="one">Allowed %1$s. %2$s, and adblock reloaded with %3$s name.</item>
+        <item quantity="other">Allowed %1$s. %2$s, and adblock reloaded with %3$s names.</item>
+    </plurals>
+    <plurals name="adblock_allow_ok_at_names">
+        <item quantity="one">Allowed %1$s. %2$s, and adblock reloaded at %3$s with %4$s name.</item>
+        <item quantity="other">Allowed %1$s. %2$s, and adblock reloaded at %3$s with %4$s names.</item>
+    </plurals>
+    <string name="adblock_report_off">adblock\'s DNS report is off (adb_report), so there is no capture to build one from.</string>
+    <string name="adblock_report_no_tcpdump">tcpdump isn\'t installed, so adblock has captured nothing to build a report from.</string>
+    <string name="adblock_report_building">adblock is building its lists, and would refuse a report now. Try again once it is done.</string>
+    <string name="adblock_report_lost">Couldn\'t build a report: %1$s</string>
+    <!-- %1$d: the exit code, %2$s: what the router printed. -->
+    <string name="adblock_report_refused_said">adblock\'s init script refused the report (exit %1$d): %2$s.</string>
+    <string name="adblock_report_refused">adblock\'s init script refused the report (exit %1$d), as it does while another adblock run is going.</string>
+    <string name="adblock_report_unread">The report was built, but reading it failed: %1$s</string>
+    <string name="adblock_report_print_refused">The report was built, but adblock\'s init script refused to print it (exit 1), as it does while another adblock run is going. Pull to refresh once it is done.</string>
+    <!-- %1$s: the report window (adblock_window_*), %2$s: the grouped number of queries. -->
+    <plurals name="adblock_report_built">
+        <item quantity="one">Report built: %1$s, %2$s query.</item>
+        <item quantity="other">Report built: %1$s, %2$s queries.</item>
+    </plurals>
+    <string name="adblock_report_none">adblock built no report: tcpdump hasn\'t captured a lookup with an answer yet.</string>
+    <!-- Shown after "Failed: ". -->
+    <string name="adblock_install_busy">another change is still running.</string>
+    <string name="adblock_install_reread_first">re-reading the router first failed: %1$s</string>
+    <string name="adblock_install_there">adblock is on the router already.</string>
+    <!-- %1$s: the blockers by name ("AdGuard Home and adblock-lean"). -->
+    <string name="adblock_install_other">this router has %1$s already, and the app doesn\'t add a second blocker.</string>
+    <string name="adblock_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <string name="adblock_install_missing">adblock still isn\'t on the router (exit %1$d).</string>
+    <!-- %1$s: what adblock reads (its status word). -->
+    <string name="adblock_installed_blocking">Installed — adblock reads %1$s. It is blocking now.</string>
+    <string name="adblock_installed_building">Installed — adblock reads %1$s. It fetches its default feeds and builds its list, then restarts the DNS server with it.</string>
+    <string name="adblock_installed_other">Installed — adblock reads %1$s. This page says what it does next.</string>
 </resources>

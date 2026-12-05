@@ -7,10 +7,8 @@
 17 ui/Components.kt
 2 ui/Modifiers.kt
 70 ui/screens/About.kt
-107 ui/screens/Adblock.kt
 42 ui/screens/Alerts.kt
 85 ui/screens/Backup.kt
-152 ui/screens/Clients.kt
 101 ui/screens/Cron.kt
 84 ui/screens/Dashboard.kt
 68 ui/screens/Diagnostics.kt
@@ -32,7 +30,6 @@
 99 ui/screens/System.kt
 66 ui/screens/Terminal.kt
 103 ui/screens/Time.kt
-129 ui/screens/Usage.kt
 7 ui/theme/ThemeSetting.kt
 14 widget/WidgetConfigActivity.kt
 3 widget/WidgetStore.kt
