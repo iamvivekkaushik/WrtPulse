@@ -57,6 +57,7 @@ import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
+import com.vivekkaushik.wrtpulse.data.CronStore
 import com.vivekkaushik.wrtpulse.data.DdnsStore
 import com.vivekkaushik.wrtpulse.data.DnsStore
 import com.vivekkaushik.wrtpulse.data.SqmStore
@@ -116,6 +117,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.OnboardingSshKeyScreen
 import com.vivekkaushik.wrtpulse.ui.screens.PackagesScreen
 import com.vivekkaushik.wrtpulse.ui.screens.RouterListScreen
 import com.vivekkaushik.wrtpulse.ui.screens.LedsScreen
+import com.vivekkaushik.wrtpulse.ui.screens.CronScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ServicesScreen
 import com.vivekkaushik.wrtpulse.ui.screens.SheetHost
 import com.vivekkaushik.wrtpulse.ui.screens.SshKeysScreen
@@ -275,6 +277,9 @@ private fun WrtPulseApp() {
     val serviceStore = remember(session) { session?.let { ServiceStore(it) } }
     // LEDs: a sysfs walk plus the device tree, read when the LED screen opens.
     val ledStore = remember(session) { session?.let { LedStore(it) } }
+    // System › Schedules: root's crontab, read when the page opens. Its writes run in the app's
+    // scope, so leaving the page doesn't cut off the re-read after one.
+    val cronStore = remember(session) { session?.let { CronStore(it, scope) } }
     val firmwareStore = remember(session) { session?.let { FirmwareStore(it) } }
     // Read when the section opens — it is a full `uci show firewall` plus the lease table.
     val firewallStore = remember(session) { session?.let { FirewallStore(it) } }
@@ -516,6 +521,7 @@ private fun WrtPulseApp() {
     var packagesOpen by remember { mutableStateOf(false) }
     var servicesOpen by remember { mutableStateOf(false) }
     var ledsOpen by remember { mutableStateOf(false) }
+    var schedulesOpen by remember { mutableStateOf(false) }
     var firmwareOpen by remember { mutableStateOf(false) }
     var resetOpen by remember { mutableStateOf(false) }
     var countryOpen by remember { mutableStateOf(false) }
@@ -1143,6 +1149,14 @@ private fun WrtPulseApp() {
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { servicesOpen = false },
                                     )
+                                } else if (schedulesOpen && !timeOpen) {
+                                    CronScreen(
+                                        store = cronStore,
+                                        time = timeStore,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        onBack = { schedulesOpen = false },
+                                        onOpenTime = { timeOpen = true },
+                                    )
                                 } else if (ledsOpen) {
                                     LedsScreen(
                                         store = ledStore,
@@ -1204,6 +1218,7 @@ private fun WrtPulseApp() {
                                         packages = packageStore,
                                         services = serviceStore,
                                         leds = ledStore,
+                                        cron = cronStore,
                                         backups = backupStore,
                                         time = timeStore,
                                         routerName = currentRouter,
@@ -1214,6 +1229,7 @@ private fun WrtPulseApp() {
                                         onOpenPackages = { packagesOpen = true },
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
+                                        onOpenSchedules = { schedulesOpen = true },
                                         onOpenFirmware = { firmwareOpen = true },
                                         onOpenReset = { resetOpen = true },
                                         onOpenCountry = { countryOpen = true },
@@ -1257,6 +1273,7 @@ private fun WrtPulseApp() {
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
+                                    schedulesOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
                                     rootPwOpen = false
                                     aboutOpen = false
@@ -1385,6 +1402,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && tab == MainTab.System && packagesOpen -> packagesOpen = false
             dest == Dest.Main && tab == MainTab.System && diagnosticsOpen -> diagnosticsOpen = false
             dest == Dest.Main && tab == MainTab.System && timeOpen -> timeOpen = false
+            dest == Dest.Main && tab == MainTab.System && schedulesOpen -> schedulesOpen = false
             dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }

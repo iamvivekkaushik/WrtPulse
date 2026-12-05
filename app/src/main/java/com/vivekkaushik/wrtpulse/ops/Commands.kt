@@ -2124,6 +2124,72 @@ object Commands {
         "rm -f $MESH_WATCH_PATH; [ -f /etc/crontabs/root ] && sed -i '/wrtpulse-meshwatch/d' /etc/crontabs/root; " +
         "/etc/init.d/cron restart >/dev/null 2>&1; echo unwatched"
 
+    // ---- System › Schedules: root's crontab (#23) ----
+
+    /**
+     * Root's crontab as it is, whether cron is there, enabled and running, the router's clock
+     * and zone, and the wireless sections a job can switch: type, ssid, mode, band, device and
+     * disabled only, so no key leaves the router. The `echo` after `cat` keeps the next marker
+     * on its own line when the file has no final newline.
+     */
+    val CRON_STATE: String = listOf(
+        "echo $SECTION crontab" to "cat ${Cron.CRONTAB} 2>/dev/null; echo",
+        "echo $SECTION cron" to "[ -f ${Cron.CRONTAB} ] && echo file; [ -x ${Cron.INIT} ] && echo present; " +
+            "${Cron.INIT} enabled 2>/dev/null && echo enabled; pidof crond >/dev/null && echo running; true",
+        "echo $SECTION date" to "date +%Y-%m-%dT%H:%M:%S",
+        "echo $SECTION zone" to "uci -q get system.@system[0].zonename",
+        "echo $SECTION wireless" to
+            "uci -q show wireless | grep -E '^wireless\\.[A-Za-z0-9_]+(=|\\.(ssid|disabled|mode|band|device)=)'; true",
+    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
+
+    /** `/etc/init.d/cron enable; /etc/init.d/cron restart`: an append is not something crond notices by itself (see [Cron]). */
+    fun cronRestart(init: String = Cron.INIT): String = "$init enable; $init restart"
+
+    /**
+     * Appends [lines] to the crontab, ending the file's last line first when it has no newline,
+     * then restarts cron. Every other line stays where it is, as it is. Refuses (exit 3) when an
+     * id is in the file already, which means the read the lines were made from is stale.
+     * [path] and [init] are for the tests, which run this in sh against a temp file.
+     */
+    fun cronAdd(lines: List<String>, path: String = Cron.CRONTAB, init: String = Cron.INIT): String {
+        require(lines.isNotEmpty())
+        val ids = lines.map { l ->
+            val tag = Cron.parseLine(l).tag
+            require(tag != null && l.endsWith(" ${Cron.TAG}$tag") && '\n' !in l && '\'' !in l) { "not a line the app writes" }
+            tag
+        }
+        val f = escapeValue(path)
+        return buildString {
+            append("f='$f'; mkdir -p \"\${f%/*}\" && touch \"\$f\" || exit 1; ")
+            ids.forEach { id -> append("grep -q ' ${Cron.TAG}$id\$' \"\$f\" && { echo 'wrtpulse:$id is in the crontab already' >&2; exit 3; }; ") }
+            append("[ -s \"\$f\" ] && [ -n \"\$(tail -c 1 \"\$f\")\" ] && echo >> \"\$f\"; ")
+            append("printf '%s\\n' ")
+            append(lines.joinToString(" ") { "'${escapeValue(it)}'" })
+            append(" >> \"\$f\" || exit 1; ")
+            append(cronRestart(init))
+        }
+    }
+
+    /**
+     * Switches the job's lines off (a leading `#`, which crond skips) or back on. Only lines
+     * ending in their exact tag are touched; sed -i keeps the rest of the file as it is.
+     */
+    fun cronSetEnabled(ids: List<String>, on: Boolean, path: String = Cron.CRONTAB, init: String = Cron.INIT): String {
+        require(ids.isNotEmpty() && ids.all { Cron.validId(it) }) { "not an id" }
+        val exprs = ids.joinToString(" ") { id ->
+            if (on) "-e 's/^[[:space:]]*#[[:space:]]*\\(.* ${Cron.TAG}$id\\)\$/\\1/'"
+            else "-e 's/^\\([^#[:space:]].* ${Cron.TAG}$id\\)\$/#\\1/'"
+        }
+        return "sed -i $exprs '${escapeValue(path)}' || exit 1; " + cronRestart(init)
+    }
+
+    /** Deletes the job's lines, by their exact tag, and nothing else. */
+    fun cronDelete(ids: List<String>, path: String = Cron.CRONTAB, init: String = Cron.INIT): String {
+        require(ids.isNotEmpty() && ids.all { Cron.validId(it) }) { "not an id" }
+        val exprs = ids.joinToString(" ") { id -> "-e '/ ${Cron.TAG}$id\$/d'" }
+        return "sed -i $exprs '${escapeValue(path)}' || exit 1; " + cronRestart(init)
+    }
+
     /**
      * The router's own SSH host keys as public lines — what the app pins for a router it has
      * only ever reached through the primary, so its first direct contact is not a first contact.
