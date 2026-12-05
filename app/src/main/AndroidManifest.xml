@@ -65,6 +65,32 @@
             android:authorities="${applicationId}.memshare"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- The home-screen widget (#22). Exported because the launcher delivers its updates;
+             it only draws what the background check stored. -->
+        <receiver
+            android:name=".widget.WrtWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wrt_widget_info" />
+        </receiver>
+
+        <!-- Picks the widget's router when it is placed. Exported for the launcher, which starts
+             it with the widget's id; it only lists saved routers by name and saves the pick. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_label"
+            android:theme="@style/Theme.WrtPulse">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

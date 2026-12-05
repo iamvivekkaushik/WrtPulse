@@ -1,0 +1,160 @@
+package com.vivekkaushik.wrtpulse.ops
+
+import java.util.Locale
+
+/**
+ * The home-screen widget (#22): what one router's tile says, decided here from what the
+ * background check (#17) last stored, so the honesty rules are held by JVM tests and the
+ * Glance layer (`widget/`) only draws. Nothing here reaches the router.
+ */
+enum class WidgetDot { Green, Amber, Red, Grey }
+
+data class WidgetModel(
+    val name: String,
+    val dot: WidgetDot,
+    /** The numbers are old (or the router isn't answering): drawn dimmed. */
+    val dim: Boolean,
+    /** "42.6", "—" without a rate. */
+    val down: String,
+    val up: String,
+    val clients: String,
+    val uptime: String,
+    /** When the numbers were read off the router; null before the first answer. */
+    val readAtMs: Long?,
+    /** Older than a missed check: drawn amber, with the time it is from rather than "updated". */
+    val stale: Boolean,
+    /** One short line saying why, or what the rate is; null when there is nothing to add. */
+    val note: String?,
+    /** The note is a problem to see to (amber/red), not a footnote. */
+    val noteAlarm: Boolean = false,
+    /** A refresh tapped and not finished yet. */
+    val refreshing: Boolean = false,
+)
+
+object Widget {
+
+    /**
+     * Past one period plus slack, a check was missed: the phone left Wi-Fi, Doze held the job,
+     * or the router stopped answering. The numbers are then shown as old.
+     */
+    const val STALE_MS = (Alerts.PERIOD_MIN + 5) * 60_000L
+
+    /** A tapped refresh that hasn't come back in this long is no longer shown as running. */
+    const val REFRESH_SHOWN_MS = 2 * 60_000L
+
+    /**
+     * The tile for one router. [snapshot] and [state] are what the last checks stored;
+     * [refreshTappedMs] is when the refresh button was last tapped for it.
+     *
+     * The age of the numbers comes from the last answer: a check that got no answer restamps
+     * the snapshot (reachable = false) without reading anything, so its time is not the data's.
+     */
+    fun model(
+        name: String,
+        snapshot: RouterSnapshot?,
+        state: AlertState?,
+        nowMs: Long,
+        refreshTappedMs: Long? = null,
+    ): WidgetModel {
+        val answeredAt = if (snapshot?.reachable == true) snapshot.epochMs else state?.lastAnswerMs
+        val refreshing = refreshTappedMs != null && nowMs - refreshTappedMs in 0..REFRESH_SHOWN_MS &&
+            (state?.lastCheckMs ?: 0) < refreshTappedMs
+        val outcome = state?.lastOutcome
+        if (answeredAt == null || snapshot == null) {
+            return WidgetModel(
+                name, WidgetDot.Grey, dim = true, down = DASH, up = DASH, clients = DASH, uptime = DASH,
+                readAtMs = null, stale = false,
+                note = problem(outcome)?.first ?: if (outcome == CheckOutcome.Skipped || outcome == CheckOutcome.Away) {
+                    "waiting for its Wi-Fi"
+                } else "waiting for the first check",
+                noteAlarm = problem(outcome) != null,
+                refreshing = refreshing,
+            )
+        }
+        val stale = nowMs - answeredAt > STALE_MS
+        val down = outcome == CheckOutcome.Silent || !snapshot.reachable
+        val trouble = problem(outcome)
+        val dot = when {
+            down || trouble?.second == true -> WidgetDot.Red
+            stale || trouble != null -> WidgetDot.Amber
+            else -> WidgetDot.Green
+        }
+        // A rate is only shown when it came with the last answer: after a silence the old one is gone.
+        val rateOk = snapshot.reachable
+        val note = when {
+            down -> "not answering"
+            trouble != null -> trouble.first
+            // The last check didn't dial or got no answer away from home: say so, whatever the age.
+            outcome == CheckOutcome.Skipped -> "not on Wi-Fi"
+            outcome == CheckOutcome.Away -> "not on its network"
+            rateOk && snapshot.rxBps != null -> snapshot.rateWindowS?.let { "avg over ${window(it)}" }
+            rateOk -> "rate after the next check"
+            else -> null
+        }
+        return WidgetModel(
+            name = name,
+            dot = dot,
+            dim = stale || down || trouble != null,
+            down = if (rateOk) mbps(snapshot.rxBps) else DASH,
+            up = if (rateOk) mbps(snapshot.txBps) else DASH,
+            clients = snapshot.clientCount?.toString() ?: DASH,
+            uptime = snapshot.uptimeS?.let(::uptime) ?: DASH,
+            readAtMs = answeredAt,
+            stale = stale,
+            note = note,
+            noteAlarm = down || trouble != null,
+            refreshing = refreshing,
+        )
+    }
+
+    /** What the user has to do something about, and whether it is red. */
+    private fun problem(outcome: CheckOutcome?): Pair<String, Boolean>? = when (outcome) {
+        CheckOutcome.KeyChanged -> "host key changed · open the app" to true
+        CheckOutcome.AuthRejected -> "sign-in refused" to true
+        CheckOutcome.NotPinned -> "confirm its key in the app" to false
+        CheckOutcome.NoCredential -> "no saved sign-in" to false
+        else -> null
+    }
+
+    const val DASH = "—"
+
+    /** Bytes per second as the design's Mbps figure: "42.6", "312", "0.0"; a dash for none. */
+    fun mbps(bytesPerSecond: Long?): String {
+        val b = bytesPerSecond ?: return DASH
+        val m = b * 8.0 / 1_000_000.0
+        return if (m >= 100) String.format(Locale.ROOT, "%.0f", m) else String.format(Locale.ROOT, "%.1f", m)
+    }
+
+    /** "18d 4h", "4h 12m", "12m", "0m". */
+    fun uptime(seconds: Long): String {
+        val d = seconds / 86_400
+        val h = (seconds % 86_400) / 3_600
+        val m = (seconds % 3_600) / 60
+        return when {
+            d > 0 -> "${d}d ${h}h"
+            h > 0 -> "${h}h ${m}m"
+            else -> "${m}m"
+        }
+    }
+
+    /** "15 min", "42 s", "2 h". */
+    fun window(seconds: Long): String = when {
+        seconds < 90 -> "$seconds s"
+        seconds < 90 * 60 -> "${(seconds + 30) / 60} min"
+        else -> "${(seconds + 1800) / 3600} h"
+    }
+}
+
+/**
+ * Which router each placed widget shows, by app-widget id. Kept as plain "id → identity"
+ * pairs; only ids the launcher still has count, so a widget removed while the app wasn't told
+ * (or a mapping restored from a backup) never keeps the background job alive.
+ */
+object WidgetLinks {
+    /** The identities shown by the widgets that exist now. */
+    fun liveRouters(mapping: Map<Int, String>, liveIds: Collection<Int>): Set<String> =
+        liveIds.mapNotNull { mapping[it] }.toSet()
+
+    /** Mappings whose widget is gone. */
+    fun ghosts(mapping: Map<Int, String>, liveIds: Collection<Int>): Set<Int> = mapping.keys - liveIds.toSet()
+}

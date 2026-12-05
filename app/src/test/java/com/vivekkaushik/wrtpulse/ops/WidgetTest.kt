@@ -1,0 +1,155 @@
+package com.vivekkaushik.wrtpulse.ops
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The home-screen widget (#22): what a tile says, and that old numbers never pass for fresh ones. */
+class WidgetModelTest {
+    private val now = 1_764_950_000_000L
+    private val min = 60_000L
+
+    private fun answered(at: Long, rx: Long? = 5_325_000, tx: Long? = 387_500, window: Long? = 900) = RouterSnapshot(
+        epochMs = at, reachable = true, uptimeS = 18 * 86_400L + 4 * 3_600 + 12 * 60, clientCount = 14,
+        rxBytes = 1, txBytes = 1, rxBps = rx, txBps = tx, rateWindowS = window,
+    )
+
+    private fun st(answer: Long?, outcome: CheckOutcome?, check: Long? = answer) =
+        AlertState(lastAnswerMs = answer, lastOutcome = outcome, lastCheckMs = check)
+
+    @Test
+    fun `a fresh answer is green, bright, in Mbps`() {
+        val m = Widget.model("home-gw", answered(now - 3 * min), st(now - 3 * min, CheckOutcome.Answered), now)
+        assertEquals(WidgetDot.Green, m.dot)
+        assertFalse(m.dim)
+        assertFalse(m.stale)
+        assertEquals("42.6", m.down)
+        assertEquals("3.1", m.up)
+        assertEquals("14", m.clients)
+        assertEquals("18d 4h", m.uptime)
+        assertEquals(now - 3 * min, m.readAtMs)
+        assertEquals("avg over 15 min", m.note)
+        assertFalse(m.noteAlarm)
+    }
+
+    @Test
+    fun `past a missed check it is amber and dimmed, keeping the time it is from`() {
+        val at = now - 21 * min
+        val m = Widget.model("cabin-ap", answered(at), st(at, CheckOutcome.Answered), now)
+        assertEquals(WidgetDot.Amber, m.dot)
+        assertTrue(m.dim)
+        assertTrue(m.stale)
+        assertEquals(at, m.readAtMs)
+        // Exactly at the line it is still fresh.
+        assertFalse(Widget.model("x", answered(now - Widget.STALE_MS), st(now - Widget.STALE_MS, CheckOutcome.Answered), now).stale)
+    }
+
+    @Test
+    fun `off Wi-Fi it says so, and the numbers age from the last answer`() {
+        val at = now - 40 * min
+        val m = Widget.model("home-gw", answered(at), st(at, CheckOutcome.Skipped, check = now - min), now)
+        assertTrue(m.stale)
+        assertEquals("not on Wi-Fi", m.note)
+        assertEquals(at, m.readAtMs)
+        assertEquals("not on its network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note)
+    }
+
+    @Test
+    fun `a silence restamps the snapshot, but the age still comes from the last answer`() {
+        val answer = now - 50 * min
+        // What AlertRunner stores after "did not answer" at home: new time, reachable false, counters gone.
+        val silent = answered(answer).copy(epochMs = now - min, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null)
+        val m = Widget.model("home-gw", silent, st(answer, CheckOutcome.Silent, check = now - min), now)
+        assertEquals(WidgetDot.Red, m.dot)
+        assertTrue(m.dim)
+        assertEquals(answer, m.readAtMs)
+        assertEquals("not answering", m.note)
+        assertTrue(m.noteAlarm)
+        assertEquals("no rate after a silence", Widget.DASH, m.down)
+        assertEquals("the last known count, dimmed", "14", m.clients)
+    }
+
+    @Test
+    fun `a changed key or refused sign-in is red even with recent numbers`() {
+        val at = now - 2 * min
+        val key = Widget.model("h", answered(at), st(at, CheckOutcome.KeyChanged), now)
+        assertEquals(WidgetDot.Red, key.dot)
+        assertEquals("host key changed · open the app", key.note)
+        assertTrue(key.dim)
+        assertEquals(WidgetDot.Red, Widget.model("h", answered(at), st(at, CheckOutcome.AuthRejected), now).dot)
+        assertEquals(WidgetDot.Amber, Widget.model("h", answered(at), st(at, CheckOutcome.NotPinned), now).dot)
+    }
+
+    @Test
+    fun `nothing read yet is grey dashes waiting for the first check`() {
+        val m = Widget.model("home-gw", null, null, now)
+        assertEquals(WidgetDot.Grey, m.dot)
+        assertEquals(Widget.DASH, m.down)
+        assertEquals(Widget.DASH, m.clients)
+        assertNull(m.readAtMs)
+        assertEquals("waiting for the first check", m.note)
+        assertEquals("waiting for its Wi-Fi", Widget.model("h", null, st(null, CheckOutcome.Skipped, now), now).note)
+        assertEquals("no saved sign-in", Widget.model("h", null, st(null, CheckOutcome.NoCredential, now), now).note)
+    }
+
+    @Test
+    fun `the first answer has no rate yet and says when it will`() {
+        val m = Widget.model("h", answered(now, rx = null, tx = null, window = null), st(now, CheckOutcome.Answered), now)
+        assertEquals(Widget.DASH, m.down)
+        assertEquals("rate after the next check", m.note)
+    }
+
+    @Test
+    fun `a tapped refresh shows as running until a check lands after it, or two minutes pass`() {
+        val at = now - 10 * min
+        val tap = now - 20_000
+        assertTrue(Widget.model("h", answered(at), st(at, CheckOutcome.Answered), now, refreshTappedMs = tap).refreshing)
+        // The check after the tap finished.
+        assertFalse(Widget.model("h", answered(now), st(now, CheckOutcome.Answered), now, refreshTappedMs = tap).refreshing)
+        // Never came back.
+        assertFalse(Widget.model("h", answered(at), st(at, CheckOutcome.Answered), now, refreshTappedMs = now - 3 * min).refreshing)
+    }
+
+    @Test
+    fun `rates read as the design's Mbps`() {
+        assertEquals("42.6", Widget.mbps(5_325_000))
+        assertEquals("312", Widget.mbps(39_000_000))
+        assertEquals("0.0", Widget.mbps(0))
+        assertEquals(Widget.DASH, Widget.mbps(null))
+    }
+
+    @Test
+    fun `uptime and window are short`() {
+        assertEquals("18d 4h", Widget.uptime(18 * 86_400L + 4 * 3_600 + 59 * 60))
+        assertEquals("4h 12m", Widget.uptime(4 * 3_600L + 12 * 60))
+        assertEquals("12m", Widget.uptime(12 * 60L + 5))
+        assertEquals("42 s", Widget.window(42))
+        assertEquals("15 min", Widget.window(900))
+        assertEquals("2 h", Widget.window(7_000))
+    }
+}
+
+/** Which widgets count: only those the launcher still has. */
+class WidgetLinksTest {
+    @Test
+    fun `only live widgets name routers, and the rest are ghosts`() {
+        val mapping = mapOf(1 to "home", 2 to "cabin", 3 to "home")
+        assertEquals(setOf("home"), WidgetLinks.liveRouters(mapping, listOf(1, 3, 9)))
+        assertEquals(setOf(2), WidgetLinks.ghosts(mapping, listOf(1, 3, 9)))
+        assertEquals(emptySet<String>(), WidgetLinks.liveRouters(mapping, emptyList()))
+    }
+
+    @Test
+    fun `no live widget and every alert off cancels the job, even with stale mappings`() {
+        val mapping = mapOf(7 to "home")
+        val widgets = WidgetLinks.liveRouters(mapping, emptyList())
+        var cancelled = false
+        Alerts.sync(mapOf("home" to AlertSettings()), widgets, object : AlertScheduler {
+            override fun schedule() = error("must not schedule")
+            override fun cancel() { cancelled = true }
+        })
+        assertTrue(cancelled)
+    }
+}
