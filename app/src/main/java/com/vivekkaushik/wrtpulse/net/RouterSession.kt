@@ -37,6 +37,13 @@ open class RouterSession(
     private val mutex = Mutex()
     private var connection: SshConnection? = null
 
+    /**
+     * This router's change journal (#25), set by the app for the session it drives; null in demo
+     * mode, for side sessions to other routers, and in tests that don't ask for one. Stores
+     * write to it when they apply; the transport itself never does.
+     */
+    @Volatile var journal: com.vivekkaushik.wrtpulse.data.Journal? = null
+
     /** What every (re)connect signs in with. Replaced by [useCredentials]; read under [mutex]. */
     @Volatile private var credentials: suspend () -> SshAuth = credentials
 

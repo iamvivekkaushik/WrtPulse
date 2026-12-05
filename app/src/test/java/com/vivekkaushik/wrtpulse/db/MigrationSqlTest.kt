@@ -39,4 +39,20 @@ class MigrationSqlTest {
         val impl = generatedImpl().readText()
         assertTrue(impl.lines().none { "CREATE" in it && "INDEX" in it && "`snippets`" in it })
     }
+
+    @Test
+    fun `the migration creates the journal table the way Room does`() {
+        val impl = generatedImpl().readText()
+        assertTrue(
+            "MIGRATION_8_9's CREATE TABLE differs from the one Room generates for JournalEntity " +
+                "(copy it from ${generatedImpl().path})",
+            impl.contains("execSQL(\"${WrtDb.CREATE_JOURNAL}\")"),
+        )
+    }
+
+    @Test
+    fun `the journal table has no index for a migration to miss`() {
+        val impl = generatedImpl().readText()
+        assertTrue(impl.lines().none { "CREATE" in it && "INDEX" in it && "`journal`" in it })
+    }
 }

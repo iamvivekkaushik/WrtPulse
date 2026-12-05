@@ -131,6 +131,12 @@ class RootPasswordStore(
         var ran: ExecResult? = null
         var lost: SshException? = null
         val stdin = Commands.passwdStdin(secret)
+        // The journal (#25) is told the command and the verdict, never the password: it goes on
+        // stdin, and every message this store writes is scrubbed of it already.
+        journal = session.journal?.begin(
+            JournalArea.System, "System › Root password", "Root password changed",
+            commands = listOf("${Commands.PASSWD_ROOT}   # the new password on stdin, never on a command line"),
+        )
         try {
             ran = session.execWithInput(Commands.PASSWD_ROOT, stdin, timeoutMs = 30_000)
         } catch (e: SshException) {
@@ -260,8 +266,22 @@ class RootPasswordStore(
         }.ifEmpty { "exit ${ran.exitCode}" }
 
     /** Records the outcome. The password is kept only while a retry could use it. */
+    /** The journal entry of the change in flight, closed by [finish]. */
+    private var journal: JournalHandle? = null
+
     private fun finish(result: PasswordChange, secret: CharArray?): PasswordChange {
         outcome = result
+        journal?.let { j ->
+            when (result) {
+                is PasswordChange.Verified -> j.kept(
+                    readBack = if (result.byLogin) "root's entry changed, and a fresh login with the new password worked"
+                    else "root's entry in /etc/shadow changed; this router refuses root password logins, so that is the proof",
+                )
+                is PasswordChange.Unproven -> j.failed("Not proven yet: ${result.message}", exitCode = null)
+                is PasswordChange.Failed -> j.failed(result.message, exitCode = null)
+            }
+        }
+        journal = null
         if (result is PasswordChange.Unproven && result.canRetry && secret != null) {
             forget()
             pending = secret.copyOf()

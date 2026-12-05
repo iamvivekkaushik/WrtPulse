@@ -44,13 +44,15 @@ enum class SpeedPhase { Download, Upload }
 /** One-shot router actions from the dashboard's quick-action row. */
 class RouterOps(private val session: RouterSession, private val telemetry: Telemetry? = null) {
 
-    suspend fun reboot(): String = try {
-        session.exec(Commands.REBOOT, timeoutMs = 10_000)
-        "Reboot sent — the router goes down in a moment"
-    } catch (e: SshException) {
-        // The link can die before the reply lands; the command still reached the router.
-        if (e is SshException.Disconnected || e is SshException.Timeout) "Reboot sent"
-        else "Failed: ${e.message}"
+    suspend fun reboot(): String = session.journal.action(JournalArea.System, "Dashboard", "Reboot", listOf(Commands.REBOOT)) {
+        try {
+            session.exec(Commands.REBOOT, timeoutMs = 10_000)
+            "Reboot sent — the router goes down in a moment"
+        } catch (e: SshException) {
+            // The link can die before the reply lands; the command still reached the router.
+            if (e is SshException.Disconnected || e is SshException.Timeout) "Reboot sent"
+            else "Failed: ${e.message}"
+        }
     }
 
     /**

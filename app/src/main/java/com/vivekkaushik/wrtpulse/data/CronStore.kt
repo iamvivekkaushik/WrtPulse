@@ -8,6 +8,7 @@ import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Cron
+import com.vivekkaushik.wrtpulse.ops.CronAction
 import com.vivekkaushik.wrtpulse.ops.CronDraft
 import com.vivekkaushik.wrtpulse.ops.CronJob
 import com.vivekkaushik.wrtpulse.ops.CronState
@@ -76,7 +77,8 @@ class CronStore(
         val problems = Cron.problems(d, s)
         if (problems.isNotEmpty()) return done(false, problems)
         val p = plan(d, s) ?: return done(false, listOf("Nothing was written: a line isn't one the app writes."))
-        return write(p.command, before = s) { after ->
+        val what = if (d.action == CronAction.REBOOT) "Nightly reboot at ${d.from}" else "Wi-Fi ${d.target ?: ""} off ${d.from}–${d.to}"
+        return write(p.command, before = s, title = "Add schedule: $what", diff = p.lines.map { "+ $it" }) { after ->
             val have = after.lines.map { it.trimEnd('\r') }
             val missing = p.lines.filter { it !in have }
             if (missing.isEmpty()) {
@@ -89,7 +91,7 @@ class CronStore(
         if (applying) return false
         val s = state ?: return false
         val ids = job.lines.mapNotNull { it.tag }
-        return write(Commands.cronSetEnabled(ids, on), before = s) { after ->
+        return write(Commands.cronSetEnabled(ids, on), before = s, title = "${if (on) "Switch on" else "Switch off"} schedule: ${label(job)}") { after ->
             val now = after.jobs.firstOrNull { it.id == job.id }
             if (now != null && now.enabled == on) {
                 listOf("${if (on) "Switched on" else "Switched off"}: read back from ${Cron.CRONTAB}" +
@@ -102,7 +104,10 @@ class CronStore(
         if (applying) return false
         val s = state ?: return false
         val ids = job.lines.mapNotNull { it.tag }
-        return write(Commands.cronDelete(ids), before = s) { after ->
+        return write(
+            Commands.cronDelete(ids), before = s, title = "Delete schedule: ${label(job)}",
+            diff = job.lines.map { "- ${it.raw}" },
+        ) { after ->
             val left = after.lines.count { Cron.parseLine(it).tag in ids }
             if (left == 0) listOf("Deleted: no line tagged wrtpulse:${job.id} is left in ${Cron.CRONTAB}.") else null
         }
@@ -122,10 +127,18 @@ class CronStore(
      * Runs [command], then re-reads until [check] says the file holds the change and crond runs.
      * Says whether the other lines came through the write as they were.
      */
-    private suspend fun write(command: String, before: CronState, check: (CronState) -> List<String>?): Boolean {
+    private suspend fun write(
+        command: String,
+        before: CronState,
+        title: String,
+        diff: List<String> = emptyList(),
+        check: (CronState) -> List<String>?,
+    ): Boolean {
         applying = true
         error = null
         outcome = null
+        // Crontab writes are journaled (#25) like uci changes: the lines, the command, the re-read.
+        journal = session.journal?.begin(JournalArea.System, "System › Schedules", title, diff, listOf(command))
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -177,8 +190,21 @@ class CronStore(
         }
     }
 
+    /** The journal entry of the write in flight, closed by [done]. */
+    private var journal: JournalHandle? = null
+
+    private fun label(job: CronJob): String =
+        if (job.action == CronAction.REBOOT) "reboot at ${job.at}" else "Wi-Fi ${job.target ?: ""} off ${job.at}–${job.until ?: ""}"
+
     private fun done(ok: Boolean, lines: List<String>): Boolean {
         outcome = CronOutcome(ok, lines)
+        journal?.let { j ->
+            val text = lines.joinToString(" ")
+            if (ok) j.kept(readBack = text, rollback = "none armed")
+            else if (JournalHandle.notSent(text)) j.discard()
+            else j.failed(text)
+        }
+        journal = null
         return ok
     }
 

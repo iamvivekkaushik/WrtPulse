@@ -150,6 +150,8 @@ class UsageStore(
         error = null
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
+        val diff = JournalTitles.diff(diffLines())
+        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command))
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -182,8 +184,13 @@ class UsageStore(
         }
     }
 
+    /** The journal entry (#25) of the Apply in flight, closed by [finish]. */
+    private var journal: JournalHandle? = null
+
     private fun finish(kept: Boolean, lines: List<String>): Boolean {
         outcome = UsageOutcome(kept, lines)
+        journal?.let { if (kept) it.kept(readBack = lines.joinToString(" "), rollback = "none armed") else it.failed(lines.joinToString(" ")) }
+        journal = null
         afterApply?.invoke(kept)
         return kept
     }
@@ -234,7 +241,11 @@ class UsageStore(
     }
 
     /** Runs the install the user approved, then re-reads: nlbw has to be on the router now. */
-    suspend fun install(): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(): String =
+        session.journal.action(JournalArea.System, "Clients › Usage", "Install nlbwmon", listOf(Commands.NLBW_INSTALL)) { installRun() }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {

@@ -461,6 +461,11 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         notice = null
         rolledBack = false
         val script = Commands.wanApply(ops(), listOf("network"), Commands.NETWORK_RELOAD, seconds)
+        val diff = JournalTitles.diff(diffLines())
+        val journal = session.journal?.begin(
+            JournalArea.Network, "Network › Static routes", JournalTitles.of("Static routes", diff), diff,
+            listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
+        )
         return try {
             beforeApply?.invoke()
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
@@ -468,11 +473,14 @@ class RouteStore(private val session: RouterSession) : Refreshable {
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
             revert()
             notice = "Applied — rollback disarmed"
+            journal?.kept(readBack = "re-read after the reload, as staged", rollback = "armed $seconds s · disarmed")
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
             error = e.message
             checkRollback()
+            if (rolledBack) journal?.rolledBack(e.message, rollback = "armed $seconds s · the router put the old config back")
+            else journal?.failed(e.message, rollback = "armed $seconds s")
             afterApply?.invoke(false)
             false
         } finally {

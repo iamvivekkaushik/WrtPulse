@@ -524,6 +524,12 @@ class TimeStore(
         val firewall = reloadsFirewall
         val sysntpd = stopsSysntpd
         val script = applyScript()
+        val diff = JournalTitles.diff(diffLines())
+        val journal = session.journal?.begin(
+            JournalArea.System, "System › Time",
+            zone?.let { "Timezone → ${it.name}" } ?: JournalTitles.of("Time", diff), diff,
+            listOf(commitLine().removePrefix("$ ")),
+        )
         return scope.async {
             try {
                 beforeApply?.invoke()
@@ -566,10 +572,13 @@ class TimeStore(
                     if (ok) TimeCheck.applied(read!!, zone != null, ntp, firewall, rewrites.count { it.mac in read.pauses }, sysntpd) else problems,
                 )
                 if (ok) clearStaged() else prune()
+                if (ok) journal?.kept(readBack = outcome?.lines?.joinToString(" "), rollback = "none: a zone or NTP change can't cut the link", exitCode = result.exitCode)
+                else journal?.failed(problems.joinToString(" "), exitCode = result.exitCode)
                 afterApply?.invoke(ok)
                 ok
             } catch (e: SshException) {
                 applyError = e.message
+                journal?.failed(e.message)
                 afterApply?.invoke(false)
                 false
             } finally {
@@ -607,7 +616,11 @@ class TimeStore(
      * the re-read's — ISC ntpd there, and running unless NTP is off or has no server. Like
      * [apply], it runs in [scope], so leaving the screen does not drop the re-read.
      */
-    suspend fun installNtpd(): String {
+    /** Journaled (#25) as an install; the body is [installNtpdRun]. */
+    suspend fun installNtpd(): String =
+        session.journal.action(JournalArea.System, "System › Time", "Install ntpd", listOf(Commands.NTPD_INSTALL)) { installNtpdRun() }
+
+    private suspend fun installNtpdRun(): String {
         if (installing || applying || syncing) return "Failed: wait for the change under way to finish."
         installing = true
         return scope.async {
@@ -730,6 +743,7 @@ class TimeStore(
         val daemon = time?.ntp?.daemon
         val restart = daemon != null && command == Commands.ntpRestart(daemon)
         val retries = if (daemon == NtpDaemon.ISC) SYNC_RETRIES_ISC else SYNC_RETRIES
+        val journal = session.journal?.begin(JournalArea.System, "System › Time", "Sync the clock now", commands = listOf(command))
         scope.launch {
             try {
                 val result = session.exec(command, timeoutMs = if (restart) 30_000 else Commands.NTP_ONCE_TIMEOUT_MS)
@@ -742,8 +756,13 @@ class TimeStore(
                 }
                 read?.let { time = it; error = null }
                 syncOutcome = TimeCheck.sync(restart, result, before, read?.agreement, daemon?.service ?: NtpDaemon.BUSYBOX.service)
+                syncOutcome?.let { o ->
+                    if (o.ok) journal?.kept(readBack = o.lines.joinToString(" "), rollback = "none armed", exitCode = result.exitCode)
+                    else journal?.failed(o.lines.joinToString(" "), exitCode = result.exitCode)
+                }
             } catch (e: SshException) {
                 syncOutcome = TimeOutcome(false, listOf("Failed: ${e.message}"))
+                journal?.failed(e.message)
             } finally {
                 syncing = false
             }

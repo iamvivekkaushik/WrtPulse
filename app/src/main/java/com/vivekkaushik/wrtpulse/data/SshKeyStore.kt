@@ -68,9 +68,18 @@ class SshKeyStore(
                 "file — it starts with ssh-ed25519 or ssh-rsa."
         val (type, blob, comment) = parsed
         if (keys.any { it.blob == blob }) return "That key is already installed."
+        val rebuilt = listOf(type, blob, comment).filter { it.isNotBlank() }.joinToString(" ")
+        // Journaled (#25) with the key's blob masked: the type, the comment and the fingerprint name it.
+        return session.journal.action(
+            JournalArea.System, "System › SSH keys",
+            "Add SSH key ${comment.ifBlank { type }} (${Parsers.keyFingerprint(blob).take(20)}…)",
+            listOf(Commands.installKey(rebuilt)), secrets = listOf(blob),
+        ) { addRun(rebuilt, blob) }
+    }
+
+    private suspend fun addRun(rebuilt: String, blob: String): String {
         busy = true
         return try {
-            val rebuilt = listOf(type, blob, comment).filter { it.isNotBlank() }.joinToString(" ")
             val out = session.exec(Commands.installKey(rebuilt), timeoutMs = 30_000)
             load()
             if (out.ok && keys.any { it.blob == blob }) {
@@ -91,6 +100,14 @@ class SshKeyStore(
      */
     suspend fun remove(key: AuthorizedKey): String {
         removalBlock(key, keys.size, auth)?.let { return "Failed: $it" }
+        return session.journal.action(
+            JournalArea.System, "System › SSH keys",
+            "Remove SSH key ${key.comment.ifBlank { key.shortType }} (${Parsers.keyFingerprint(key.blob).take(20)}…)",
+            listOf(Commands.removeKey(key.blob)), secrets = listOf(key.blob),
+        ) { removeRun(key) }
+    }
+
+    private suspend fun removeRun(key: AuthorizedKey): String {
         busy = true
         return try {
             val out = session.exec(Commands.removeKey(key.blob), timeoutMs = 30_000)
@@ -117,6 +134,13 @@ class SshKeyStore(
     suspend fun rename(key: AuthorizedKey, label: String): String {
         val comment = Commands.cleanComment(label)
         if (comment == key.comment) return "That is already its label."
+        return session.journal.action(
+            JournalArea.System, "System › SSH keys", "Relabel SSH key ${key.comment.ifBlank { key.shortType }} → ${comment.ifBlank { "(no label)" }}",
+            listOf(Commands.renameKey(key.blob, comment)), secrets = listOf(key.blob),
+        ) { renameRun(key, comment) }
+    }
+
+    private suspend fun renameRun(key: AuthorizedKey, comment: String): String {
         busy = true
         return try {
             val out = session.exec(Commands.renameKey(key.blob, comment), timeoutMs = 30_000)

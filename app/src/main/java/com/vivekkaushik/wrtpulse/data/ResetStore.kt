@@ -97,7 +97,11 @@ class ResetStore(private val session: RouterSession, private val directory: File
      * confirming re-read afterwards: the router that comes back has a different host key
      * and a different address, which is the router list's problem, not this screen's.
      */
-    suspend fun reset(): String {
+    suspend fun reset(): String = session.journal.action(
+        JournalArea.System, "System › Factory reset", "Factory reset", listOf(Commands.FACTORY_RESET),
+    ) { resetRun() }
+
+    private suspend fun resetRun(): String {
         busy = true
         return try {
             session.exec(Commands.FACTORY_RESET, timeoutMs = 20_000)

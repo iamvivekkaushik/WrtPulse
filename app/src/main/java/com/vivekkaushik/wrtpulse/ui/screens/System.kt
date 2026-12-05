@@ -90,6 +90,9 @@ fun SystemScreen(
     onOpenServices: () -> Unit = {},
     onOpenLeds: () -> Unit = {},
     onOpenSchedules: () -> Unit = {},
+    /** Entries in this router's change journal (#25); null while it is read. */
+    journalCount: Int? = null,
+    onOpenJournal: () -> Unit = {},
     onOpenFirmware: () -> Unit = {},
     onOpenReset: () -> Unit = {},
     onOpenCountry: () -> Unit = {},
@@ -234,6 +237,16 @@ fun SystemScreen(
                         else -> "reboot · Wi-Fi off · /etc/crontabs/root"
                     },
                     onClick = onOpenSchedules,
+                )
+                // Every change the app applied here (#25). On this phone, so the demo opens it too.
+                SystemRow(
+                    WrtIcons.Rules, "Change journal",
+                    when (journalCount) {
+                        null -> "every change applied · on this phone"
+                        0 -> "nothing applied from this phone yet"
+                        else -> "$journalCount change${if (journalCount == 1) "" else "s"} · on this phone · secrets masked"
+                    },
+                    onClick = onOpenJournal,
                 )
                 SystemRow(WrtIcons.LiveLogs, "Live logs", "logread -f · streaming", onClick = onOpenLogs, last = true)
             }
