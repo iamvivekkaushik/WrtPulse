@@ -1,0 +1,442 @@
+package com.vivekkaushik.wrtpulse.ui.screens
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.data.MemoryShareProvider
+import com.vivekkaushik.wrtpulse.data.WgAddStep
+import com.vivekkaushik.wrtpulse.data.WgAdded
+import com.vivekkaushik.wrtpulse.data.WgPeerHost
+import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.ops.SessionPath
+import com.vivekkaushik.wrtpulse.ops.WgAdd
+import com.vivekkaushik.wrtpulse.ops.WgPeerDraft
+import com.vivekkaushik.wrtpulse.ops.WgPeerPrep
+import com.vivekkaushik.wrtpulse.ops.WifiQr
+import com.vivekkaushik.wrtpulse.ui.FlexSpacer
+import com.vivekkaushik.wrtpulse.ui.GhostButton
+import com.vivekkaushik.wrtpulse.ui.MonoTag
+import com.vivekkaushik.wrtpulse.ui.PrimaryButton
+import com.vivekkaushik.wrtpulse.ui.StatusDot
+import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.mono
+import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import kotlinx.coroutines.launch
+
+// WireGuard › Add peer (design 20-1) and Scan into WireGuard (design 20-2).
+
+/** What the endpoint menu offers past the router's own names: a field to type one. */
+private const val TYPE_ANOTHER = "Type another…"
+
+/**
+ * The form: name, the next free address, Route all traffic through home, the endpoint (the DDNS
+ * name when there is one), DNS, and the uci lines it writes. Staged, then Review & Apply. The
+ * keys were made on the router when the form opened; Cancel and Back delete them.
+ */
+@Composable
+internal fun AddPeerPage(host: WgPeerHost, step: WgAddStep, latencyMs: Int, path: SessionPath?, demo: Boolean) {
+    val scope = rememberCoroutineScope()
+    var reviewOpen by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+            FormTopBar("Add peer · ${step.iface}", { scope.launch { host.cancelAdd() } }) { WgLatencyTag(latencyMs) }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (step) {
+                    is WgAddStep.Making -> {
+                        Text("Making the keys on the router…", style = mono(10.5f, 500, Wrt.TextDim))
+                        CodeLine(Commands.WG_PEER_KEYGEN_SHOWN)
+                    }
+                    is WgAddStep.Failed -> {
+                        Text(step.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp))
+                        GhostButton("Back") { scope.launch { host.cancelAdd() } }
+                    }
+                    is WgAddStep.Form -> PeerForm(host, step.prep, step.draft, demo)
+                    is WgAddStep.Added -> Unit
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            if (step is WgAddStep.Form) {
+                FormActionBar(
+                    pendingCount = WgAdd.ops(step.prep, step.draft).size,
+                    countLabel = "Unsaved peer",
+                    saveLabel = if (host.addBusy) "Applying…" else "Review & Apply",
+                    saveEnabled = !host.addBusy && host.problems().isEmpty(),
+                    onCancel = { scope.launch { host.cancelAdd() } },
+                    onSave = { reviewOpen = true },
+                )
+            }
+        }
+        if (step is WgAddStep.Form) {
+            SheetHost(visible = reviewOpen, onDismiss = { if (!host.addBusy) reviewOpen = false }) {
+                PeerReviewSheet(host, step.prep, step.draft, path, demo) {
+                    scope.launch { if (host.applyAdd()) reviewOpen = false }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeerForm(host: WgPeerHost, prep: WgPeerPrep, d: WgPeerDraft, demo: Boolean) {
+    val editable = !host.addBusy
+    Column {
+        FieldLabel("NAME")
+        FormTextField(d.name, { v -> if (editable) host.editAdd { it.copy(name = v.trim()) } })
+        Hint("Its description in uci, and the tunnel's name in the WireGuard app.")
+    }
+    Column {
+        FieldLabel("ADDRESS")
+        FormTextField(d.address, { v -> if (editable) host.editAdd { it.copy(address = v.trim()) } }) {
+            if (prep.suggested != null && WgAdd.address32(d.address) == prep.suggested) {
+                MonoTag("NEXT FREE", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+            }
+        }
+        Text(WgAdd.addressHint(prep), style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp, start = 2.dp))
+    }
+    ToggleCard {
+        ToggleRow(
+            "Route all traffic through home",
+            WgAdd.routeHint(prep),
+            d.routeAll,
+            divider = false,
+        ) { if (editable) host.editAdd { it.copy(routeAll = !it.routeAll) } }
+    }
+    EndpointField(host, prep, d, editable)
+    Column {
+        FieldLabel("DNS")
+        FormTextField(d.dns, { v -> if (editable) host.editAdd { it.copy(dns = v) } })
+        Hint("What the phone asks while the tunnel is up. Empty keeps its own.")
+    }
+    Text(
+        buildAnnotatedString {
+            append(if (demo) "On a router, the keys are made on the router, in /tmp, when this form opens: " else "The keys were made on the router, in /tmp, when this form opened: ")
+            withStyle(SpanStyle(fontFamily = mono(10f, 500).fontFamily)) { append("wg genkey | wg pubkey") }
+            append(". Only the public key goes into uci; the private one is shown once, as the QR, then deleted.")
+        },
+        style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+    )
+    CodeBlock(WgAdd.formLines(prep, d))
+    WgAdd.problems(prep, d).filter { d.name.isNotEmpty() || !it.startsWith("Give the peer") }.forEach { ProblemCard(it) }
+    host.addOutcome?.let { Text(it, style = mono(10f, 500, Wrt.Red, lineHeight = 14.sp)) }
+}
+
+/** The endpoint: a menu of the router's names (DDNS first, then the WAN address), or one typed. */
+@Composable
+private fun EndpointField(host: WgPeerHost, prep: WgPeerPrep, d: WgPeerDraft, editable: Boolean) {
+    val port = prep.listenPort
+    fun label(h: String): String {
+        val kind = prep.endpoints.firstOrNull { it.host == h }?.kind?.tag
+        val full = if (port != null) WgAdd.endpoint(h, port) else h
+        return if (kind != null) "$full · $kind" else full
+    }
+    val known = prep.endpoints.any { it.host == d.endpoint }
+    var typing by remember { mutableStateOf(prep.endpoints.isEmpty()) }
+    Column {
+        FieldLabel("ENDPOINT")
+        if (prep.endpoints.isNotEmpty()) {
+            FormSelect(
+                if (known && !typing) label(d.endpoint) else TYPE_ANOTHER,
+                prep.endpoints.map { label(it.host) } + TYPE_ANOTHER,
+            ) { picked ->
+                if (!editable) return@FormSelect
+                if (picked == TYPE_ANOTHER) {
+                    typing = true
+                } else {
+                    typing = false
+                    prep.endpoints.firstOrNull { label(it.host) == picked }?.let { e -> host.editAdd { it.copy(endpoint = e.host) } }
+                }
+            }
+        }
+        if (typing || (!known && d.endpoint.isNotEmpty())) {
+            FormTextField(d.endpoint, { v -> if (editable) host.editAdd { it.copy(endpoint = v.trim()) } }) {
+                if (port != null) Text(":$port", style = mono(12f, 500, Wrt.TextDim))
+            }
+        }
+        Hint(WgAdd.endpointHint(prep, d.endpoint))
+    }
+}
+
+/** The review: every line Apply runs, what the restart costs, and what happens to the key. */
+@Composable
+private fun PeerReviewSheet(host: WgPeerHost, prep: WgPeerPrep, d: WgPeerDraft, path: SessionPath?, demo: Boolean, onApply: () -> Unit) {
+    val ops = WgAdd.ops(prep, d)
+    val problems = WgAdd.problems(prep, d)
+    val rides = path is SessionPath.Over && path.iface == prep.iface
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp).verticalScroll(rememberScrollState())) {
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Review peer", style = sans(16f, 650))
+            FlexSpacer()
+            Text("uci batch · ${ops.size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+        }
+        Text(
+            "These run on the router when you apply. The batch goes to uci on stdin" +
+                (if (prep.up) ", then ifup restarts ${prep.iface} so wg loads the peer." else ". ${prep.iface} is down, so it isn't started: the peer loads when it next starts."),
+            style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .border(1.dp, Wrt.BorderHair, RoundedCornerShape(12.dp))
+                .background(Wrt.BgCode, RoundedCornerShape(12.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 13.dp, vertical = 12.dp),
+        ) {
+            Commands.wgPeerApplyShown(ops, prep.iface, prep.up).forEach { line ->
+                Text(line, style = mono(11f, 500, if (line.startsWith("set ")) Wrt.Green else Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+            }
+            Text("# then, once uci and wg show have the peer:", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+            Text(Commands.wgPeerFetchShown(prep.dir), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+        }
+        if (prep.up) {
+            val (text, color) = when {
+                rides -> "This app is connected over ${prep.iface}. The restart drops that connection while it goes down and up; " +
+                    "the app reconnects to fetch the key, and if it can't, Apply again writes the same peer and fetches it." to Wrt.Amber
+                path is SessionPath.Unknown || path == null && !demo ->
+                    "The app can't tell whether this phone comes in over ${prep.iface}. If it does, the restart drops the app's connection for a moment." to Wrt.Amber
+                else -> "The restart drops ${prep.iface}'s peers for a moment; they reconnect on their next handshake." to Wrt.TextSecondary
+            }
+            Text(text, style = sans(11f, 500, color, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
+        }
+        ReviewNote(
+            "No dry run: uci has none for a batch, and ifup has none. These lines are the preview. Afterwards the app " +
+                "re-reads uci and wg show until the peer is there, then fetches the private key once and deletes the router's copy."
+        )
+        if (prep.uncommitted > 0) {
+            NoteCard(
+                "uci already holds ${prep.uncommitted} uncommitted network change${if (prep.uncommitted == 1) "" else "s"} from outside " +
+                    "the app. The commit writes ${if (prep.uncommitted == 1) "it" else "them"} too" +
+                    (if (prep.up) ", and ifup may load ${if (prep.uncommitted == 1) "it" else "them"}." else ".")
+            )
+        }
+        problems.forEach { ProblemCard(it, top = 10.dp) }
+        host.addOutcome?.let {
+            Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton(
+            if (host.addBusy) "Applying…" else "Add ${d.name} to ${prep.iface}",
+            enabled = !host.addBusy && problems.isEmpty(),
+            onClick = onApply,
+        )
+    }
+}
+
+@Composable
+private fun ReviewNote(text: String) {
+    Text(text, style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp), modifier = Modifier.padding(top = 10.dp))
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp), modifier = Modifier.padding(top = 5.dp, start = 2.dp))
+}
+
+@Composable
+private fun CodeBlock(lines: List<String>) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderHair, RoundedCornerShape(10.dp))
+            .background(Wrt.BgCode, RoundedCornerShape(10.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        lines.forEach { line ->
+            Text(line, style = mono(10.5f, 500, if (line.startsWith("#")) Wrt.TextDim else Wrt.TextSecondary, lineHeight = 15.sp), softWrap = false)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Scan into WireGuard
+// ---------------------------------------------------------------------------
+
+/**
+ * After Apply: the peer as the router read it back, its config as a QR code for the WireGuard
+ * app, the config text with the private key masked, and Share .conf or Done. The key is held
+ * only by this page's state; Done or Back drops it.
+ */
+@Composable
+internal fun PeerQrPage(host: WgPeerHost, a: WgAdded, latencyMs: Int) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    // A code that joins the tunnel: keep it out of the recents thumbnail while the page is up,
+    // as the Wi-Fi share sheet does. The offered .conf goes when the page does.
+    DisposableEffect(activity) {
+        if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(false)
+        onDispose {
+            if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(true)
+            MemoryShareProvider.clear()
+        }
+    }
+    val payload = a.payload()
+    val qr = remember(payload) { payload?.let { p -> runCatching { WifiQr.encode(p).toBitmap().asImageBitmap() }.getOrNull() } }
+    Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+        FormTopBar("Scan into WireGuard", { scope.launch { host.finishAdd() } }) { WgLatencyTag(latencyMs) }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusDot(if (a.live) Wrt.DotOff else Wrt.Amber, 7.dp)
+                    Text(a.draft.name, style = sans(13.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    MonoTag("ADDED", color = Wrt.Green, border = Wrt.Green.copy(alpha = 0.5f))
+                    FlexSpacer()
+                    Text(WgAdd.address32(a.draft.address) ?: a.draft.address, style = mono(10f, 500, Wrt.TextTertiary))
+                }
+                Text(a.readBack, style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    qr != null -> Image(
+                        qr,
+                        "QR code with ${a.draft.name}'s WireGuard config",
+                        // One bitmap pixel per module, scaled up unfiltered, as the Wi-Fi code is.
+                        Modifier.size(228.dp).clip(RoundedCornerShape(10.dp)),
+                        filterQuality = FilterQuality.None,
+                    )
+                    a.key == null -> Column(Modifier.padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(a.fetchError ?: "The key isn't here.", style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp), textAlign = TextAlign.Center)
+                        if (a.canRetry) {
+                            Spacer(Modifier.height(10.dp))
+                            GhostButton(if (host.addBusy) "Fetching…" else "Fetch the key again", enabled = !host.addBusy) {
+                                scope.launch { host.retryFetch() }
+                            }
+                        }
+                    }
+                    else -> Text("The code could not be drawn.", style = mono(10.5f, 500, Wrt.Red))
+                }
+            }
+            if (qr != null) {
+                Text(
+                    "In the WireGuard app: + then Scan from QR code",
+                    style = sans(10.5f, 400, Wrt.TextDim),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 0.dp),
+                )
+            }
+            ConfText(a.shown())
+            a.warnings.forEach { w ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(13.dp), tint = Wrt.Amber)
+                    Text(w, style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp))
+                }
+            }
+            if (a.key != null) KeyNote(a.routerCopyGone)
+            CodeLine(Commands.wgPeerFetchShown(a.prep.dir))
+            if (payload != null) {
+                PrimaryButton("Share .conf") { shareConf(context, a.draft.name, payload) }
+            }
+            GhostButton("Done") { scope.launch { host.finishAdd() } }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+/** The config as text, `[Interface]` and `[Peer]` brighter, the private key already masked. */
+@Composable
+private fun ConfText(text: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderHair, RoundedCornerShape(10.dp))
+            .background(Wrt.BgCode, RoundedCornerShape(10.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        text.trimEnd().lines().filter { it.isNotEmpty() }.forEach { line ->
+            val head = line.startsWith("[")
+            Text(line, style = mono(10.5f, if (head) 650 else 500, if (head) Wrt.TextPrimary else Wrt.TextSecondary, lineHeight = 15.sp), softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun KeyNote(gone: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.Amber.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .background(Wrt.Amber.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(WrtIcons.Key, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Amber)
+        Text(
+            "This is the only time the private key is shown. It is not kept on this phone; " +
+                if (gone) "the router deleted its copy." else "the router's copy may still be in /tmp: the delete couldn't be confirmed.",
+            style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+        )
+    }
+}
+
+/** Share .conf: the file comes from memory ([MemoryShareProvider]) and is never written to storage. */
+private fun shareConf(context: Context, name: String, conf: String) {
+    val file = WgAdd.fileName(name)
+    val uri = MemoryShareProvider.offer(context, file, "text/plain", conf.toByteArray())
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TITLE, file)
+        clipData = ClipData.newRawUri(file, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, "Share $file"))
+}
