@@ -451,7 +451,7 @@ data class RemovePlan(
     /** Name to the space it occupies now, as far as the installed list knows. */
     val packages: List<Pair<String, Long?>>,
     val availKb: Long?,                  // overlay space before removal
-    val problem: String?,                // the manager refused, or has nothing to remove
+    val problem: UiText?,                // the manager refused, or has nothing to remove
 ) {
     val totalBytes: Long? get() =
         if (packages.isNotEmpty() && packages.all { it.second != null }) packages.sumOf { it.second!! } else null
@@ -707,6 +707,8 @@ data class RouterLed(
 ) {
     val colour: String? get() = LedOps.colourOf(sysfs)
     val label: String get() = LedOps.label(sysfs)
+    /** [label] in the language shown. */
+    val labelText: UiText get() = LedOps.labelText(sysfs)
     val multicolor: Boolean get() = channels.isNotEmpty()
     val lit: Boolean get() = brightness > 0
 }
@@ -1531,12 +1533,12 @@ object Parsers {
             plan.contains("depended upon by", ignoreCase = true) ||
                 plan.contains("cannot remove", ignoreCase = true) ||
                 plan.contains("would break dependency", ignoreCase = true) ->
-                "Another installed package depends on it. Remove that one first."
+                UiText.res(R.string.packages_remove_depended)
             names.isNotEmpty() -> null
             plan.contains("ERROR", ignoreCase = true) ->
-                plan.lineSequence().firstOrNull { it.contains("ERROR", ignoreCase = true) }?.trim()
-                    ?: "$pm refused the removal."
-            else -> "$pm has nothing to remove under that name."
+                plan.lineSequence().firstOrNull { it.contains("ERROR", ignoreCase = true) }?.trim()?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.packages_remove_refused, pm)
+            else -> UiText.res(R.string.packages_remove_nothing, pm)
         }
         return RemovePlan(
             packageManager = pm,

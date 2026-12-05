@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.PackageStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -202,7 +203,7 @@ class RemovePlanTest {
             ),
         )
         assertNotNull(plan.problem)
-        assertTrue(plan.problem!!.contains("depends"))
+        assertTrue(plan.problem!!.en().contains("depends"))
     }
 
     @Test
@@ -226,10 +227,10 @@ class FeedAgeTest {
 
     @Test
     fun `an age in seconds becomes a phrase`() {
-        assertEquals("list just refreshed", PackageStore.feedAgeLabel(30))
-        assertEquals("list 45 min old", PackageStore.feedAgeLabel(2_700))
-        assertEquals("list 5 h old", PackageStore.feedAgeLabel(18_000))
-        assertEquals("list 3 d old", PackageStore.feedAgeLabel(259_200))
+        assertEquals("list just refreshed", PackageStore.feedAgeLabel(30)?.en())
+        assertEquals("list 45 min old", PackageStore.feedAgeLabel(2_700)?.en())
+        assertEquals("list 5 h old", PackageStore.feedAgeLabel(18_000)?.en())
+        assertEquals("list 3 d old", PackageStore.feedAgeLabel(259_200)?.en())
     }
 
     @Test

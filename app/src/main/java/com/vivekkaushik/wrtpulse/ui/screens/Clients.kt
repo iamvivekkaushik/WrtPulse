@@ -890,7 +890,7 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
             )
             Text(
                 listOfNotNull(
-                    Schedules.summary(w),
+                    Schedules.summary(w).resolve(),
                     stringResource(R.string.common_off).takeIf { !w.enabled },
                     (s.windows.size - 1).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.clients_schedule_more, it, it) },
                 ).joinToString(" · "),
@@ -903,9 +903,9 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
         }
         when {
             s.until != null && now != null ->
-                Text(Schedules.untilLabel(s.until, now), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
+                Text(Schedules.untilLabel(s.until, now).resolve(), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
             s.next != null && now != null ->
-                Text(Schedules.startsIn(s.next, now), style = mono(10f, 500, Wrt.AccentInk), maxLines = 1, softWrap = false)
+                Text(Schedules.startsIn(s.next, now).resolve(), style = mono(10f, 500, Wrt.AccentInk), maxLines = 1, softWrap = false)
             now != null -> Text(stringResource(R.string.common_off), style = mono(10f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
         }
     }
@@ -1117,7 +1117,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                         MonoTag(stringResource(R.string.clients_tag_bedtime), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
                         if (s.until != null && s.now != null) {
                             Text(
-                                Schedules.untilLabel(s.until, s.now),
+                                Schedules.untilLabel(s.until, s.now).resolve(),
                                 style = mono(9.5f, 500, Wrt.Amber),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1129,7 +1129,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                     client.network.isNotEmpty() -> MonoTag(client.network, size = 9f)
                 }
                 // A window later today, on the router's clock: when this device goes to sleep.
-                val sleeps = client.schedule?.takeIf { !client.blocked && pause == null }?.let { Schedules.sleepsLabel(it) }
+                val sleeps = client.schedule?.takeIf { !client.blocked && pause == null }?.let { Schedules.sleepsLabel(it) }?.resolve()
                 if (sleeps != null) {
                     Text(
                         sleeps,

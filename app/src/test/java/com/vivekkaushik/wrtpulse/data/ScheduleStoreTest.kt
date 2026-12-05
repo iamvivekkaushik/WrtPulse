@@ -1018,7 +1018,7 @@ class ScheduleStoreTest {
         inv.ingest(tick("2026-12-07T20:41:00", listOf(SCHOOL_NIGHTS, WEEKEND)), 1_000_000L)
         val early = inv.clients.first { it.mac == KIDS }
         assertFalse(early.bedtime)
-        assertEquals("sleeps 21:00", Schedules.sleepsLabel(early.schedule!!))
+        assertEquals("sleeps 21:00", Schedules.sleepsLabel(early.schedule!!)?.en())
         // With no clock nothing is in effect, but the windows still show.
         inv.ingest(tick("", listOf(SCHOOL_NIGHTS)), 1_000_000L)
         val blind = inv.clients.first { it.mac == KIDS }

@@ -121,7 +121,17 @@ object Schedules {
     val DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
     private val FULL = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-    private val TWO = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
+    /** The day buttons' and summaries' names for [DAYS]. */
+    private val TWO = listOf(
+        R.string.schedule_day_mo, R.string.schedule_day_tu, R.string.schedule_day_we, R.string.schedule_day_th,
+        R.string.schedule_day_fr, R.string.schedule_day_sa, R.string.schedule_day_su,
+    )
+
+    /** A day before a time a day or more ahead, "Fri 21:00", for [DAYS]. */
+    private val THREE = listOf(
+        R.string.schedule_day_mon, R.string.schedule_day_tue, R.string.schedule_day_wed, R.string.schedule_day_thu,
+        R.string.schedule_day_fri, R.string.schedule_day_sat, R.string.schedule_day_sun,
+    )
 
     /** The evening half ends on the last second of the day. */
     const val EVENING_END = "23:59:59"
@@ -244,20 +254,21 @@ object Schedules {
     }
 
     /** `Mo–Fr`, `Su–Th`, `Fr Sa`, `Mo We Fr`, `every day`. */
-    fun daysLabel(days: Set<String>): String {
+    fun daysLabel(days: Set<String>): UiText {
         val ordered = order(days)
-        if (ordered.isEmpty()) return "no day"
-        if (ordered.size == 7) return "every day"
+        if (ordered.isEmpty()) return UiText.res(R.string.schedule_days_none)
+        if (ordered.size == 7) return UiText.res(R.string.schedule_days_every)
         val idx = ordered.map { DAYS.indexOf(it) }
         val run = idx.zipWithNext().all { (a, b) -> (a + 1) % 7 == b }
-        val two = ordered.map { TWO[DAYS.indexOf(it)] }
-        return if (run && two.size >= 3) "${two.first()}–${two.last()}" else two.joinToString(" ")
+        val two = ordered.map { twoLetter(it) }
+        return if (run && two.size >= 3) UiText.res(R.string.schedule_days_range, two.first(), two.last())
+        else two.reduce { a, b -> UiText.res(R.string.schedule_days_list, a, b) }
     }
 
-    fun twoLetter(day: String): String = TWO[DAYS.indexOf(day)]
+    fun twoLetter(day: String): UiText = UiText.res(TWO[DAYS.indexOf(day)])
 
     /** `Su–Th 21:00–07:00`. */
-    fun summary(w: SchedWindow): String = "${daysLabel(w.days)} ${w.from}–${w.to}"
+    fun summary(w: SchedWindow): UiText = UiText.res(R.string.schedule_summary, daysLabel(w.days), w.from, w.to)
 
     // ---- windows into rules ----
 
@@ -334,7 +345,7 @@ object Schedules {
         if (w.label.isEmpty()) UiText.res(R.string.schedule_window_n, w.n) else UiText.verbatim(w.label)
 
     /** A list inside a sentence, folded through [R.string.common_list_comma]. */
-    private fun commaList(items: List<UiText>): UiText =
+    fun commaList(items: List<UiText>): UiText =
         items.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) } ?: UiText.verbatim("")
 
     /** The minutes of the week each window covers, Monday 00:00 = 0; a window over Sunday night wraps. */
@@ -428,37 +439,44 @@ object Schedules {
     }
 
     private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val DAY_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
+
+    /** `Mon 07:00`: the day by name, then the time. */
+    private fun dayHm(at: LocalDateTime): UiText =
+        UiText.res(R.string.schedule_day_time, UiText.res(THREE[at.dayOfWeek.value - 1]), at.format(HM))
 
     /** `until 07:00`, or `until Mon 07:00` when the run ends more than a day away. */
-    fun untilLabel(until: LocalDateTime, now: LocalDateTime): String =
-        "until " + if (ChronoUnit.HOURS.between(now, until) < 24) until.format(HM) else until.format(DAY_HM)
+    fun untilLabel(until: LocalDateTime, now: LocalDateTime): UiText =
+        UiText.res(R.string.schedule_until, if (ChronoUnit.HOURS.between(now, until) < 24) UiText.verbatim(until.format(HM)) else dayHm(until))
 
     /** `in 19 min`, `in 2 h 5 min`, or `Fri 21:00` a day or more ahead. */
-    fun startsIn(next: LocalDateTime, now: LocalDateTime): String {
+    fun startsIn(next: LocalDateTime, now: LocalDateTime): UiText {
         val min = ChronoUnit.MINUTES.between(now, next).coerceAtLeast(0)
         return when {
-            min < 1 -> "in <1 min"
-            min < 60 -> "in $min min"
-            min < 24 * 60 -> if (min % 60 == 0L) "in ${min / 60} h" else "in ${min / 60} h ${min % 60} min"
-            else -> next.format(DAY_HM)
+            min < 1 -> UiText.res(R.string.schedule_starts_now)
+            min < 60 -> UiText.plural(R.plurals.schedule_starts_min, min.toInt())
+            min < 24 * 60 -> if (min % 60 == 0L) UiText.plural(R.plurals.schedule_starts_h, (min / 60).toInt())
+            else UiText.res(R.string.schedule_starts_h_min, (min / 60).toInt(), (min % 60).toInt())
+            else -> dayHm(next)
         }
     }
 
     /** The Clients row's `sleeps 23:00`: the next window starts later today on the router's clock. */
-    fun sleepsLabel(s: ScheduleState): String? {
+    fun sleepsLabel(s: ScheduleState): UiText? {
         val now = s.now ?: return null
         val next = s.next ?: return null
         if (s.active || next.toLocalDate() != now.toLocalDate()) return null
-        return "sleeps " + next.format(HM)
+        return UiText.res(R.string.schedule_sleeps, next.format(HM))
     }
 
-    /** The editor's tag: `UNTIL 07:00`, `NEXT 21:00`, `NEXT FRI 21:00`; null with nothing on. */
-    fun tag(s: ScheduleState): String? {
+    /**
+     * The editor's tag, `until 07:00`, `next 21:00`, `next Fri 21:00`; null with nothing on.
+     * The tag shows it in capitals (`UNTIL 07:00`), uppercased once resolved.
+     */
+    fun tag(s: ScheduleState): UiText? {
         val now = s.now ?: return null
-        s.until?.let { return untilLabel(it, now).uppercase() }
+        s.until?.let { return untilLabel(it, now) }
         val next = s.next ?: return null
-        return "NEXT " + (if (next.toLocalDate() == now.toLocalDate()) next.format(HM) else next.format(DAY_HM)).uppercase()
+        return UiText.res(R.string.schedule_next, if (next.toLocalDate() == now.toLocalDate()) UiText.verbatim(next.format(HM)) else dayHm(next))
     }
 
     // ---- the live ruleset ----
@@ -501,7 +519,6 @@ object Schedules {
                                 w.enabled -> R.string.schedule_verify_holds_off
                                 else -> R.string.schedule_verify_holds_both_off
                             },
-                            // summary() is "Su–Th 21:00–07:00"; its day names are batch 10's to translate.
                             who, title(w), summary(s), summary(w),
                         )
                     )

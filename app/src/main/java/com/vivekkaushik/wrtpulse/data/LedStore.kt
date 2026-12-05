@@ -3,6 +3,8 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -16,6 +18,8 @@ import com.vivekkaushik.wrtpulse.ops.LedwatchState
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.RouterLed
 import com.vivekkaushik.wrtpulse.ops.ServiceAction
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
  * The router's LEDs: what /sys/class/leds lists, what the device tree and /etc/config/system
@@ -42,8 +46,8 @@ class LedStore(private val session: RouterSession) {
     var loading by mutableStateOf(false); private set
     var applying by mutableStateOf(false); private set
     var previewing by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
-    var notice by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+    var notice by mutableStateOf<UiText?>(null); private set
 
     /** The colours the lens can show, derived from the LEDs in it. */
     val palette: List<LedPattern> get() = LedOps.palette(leds, lens)
@@ -63,10 +67,10 @@ class LedStore(private val session: RouterSession) {
         try {
             val out = session.exec(Commands.LEDS, timeoutMs = 30_000)
             ingest(Parsers.sections(out.stdout))
-            error = if (leds.isEmpty()) "No LEDs under /sys/class/leds on this router." else null
+            error = if (leds.isEmpty()) UiText.res(R.string.leds_error_none) else null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read the LEDs: ${e.message}"
+            error = UiText.res(R.string.leds_error_read, e.uiText())
         } finally {
             loading = false
         }
@@ -95,14 +99,15 @@ class LedStore(private val session: RouterSession) {
 
     /** Puts one LED into a mode; the board default deletes its section. */
     suspend fun setMode(sysfs: String, mode: LedMode): Boolean {
-        val led = leds.firstOrNull { it.sysfs == sysfs } ?: return fail("No LED called $sysfs.")
-        if (!Commands.safeLedName(sysfs)) return fail("Unsupported LED name.")
-        if (sysfs in watchedLeds) return fail("${led.label} is driven by the connectivity watch. Remove the watch, or take the LED out of its lens.")
-        if (mode is LedMode.Netdev && mode.dev.isBlank()) return fail("Pick a network device for the LED to follow.")
-        if (mode is LedMode.Netdev && mode.dev !in netdevs) return fail("${mode.dev} is not a device on this router.")
+        val led = leds.firstOrNull { it.sysfs == sysfs } ?: return fail(UiText.res(R.string.leds_fail_no_led, sysfs))
+        if (!Commands.safeLedName(sysfs)) return fail(UiText.res(R.string.leds_fail_name))
+        if (sysfs in watchedLeds) return fail(UiText.res(R.string.leds_fail_watched, led.labelText))
+        if (mode is LedMode.Netdev && mode.dev.isBlank()) return fail(UiText.res(R.string.leds_fail_pick_dev))
+        if (mode is LedMode.Netdev && mode.dev !in netdevs) return fail(UiText.res(R.string.leds_fail_no_dev, mode.dev))
         val write = LedOps.modeOps(led, mode, sectionOf(sysfs), uci, dtOf(sysfs))
-        if (write.isEmpty) { notice = "${led.label} already has its board default."; return true }
-        return run(Commands.ledApply(write.uci, write.direct), "${led.label} → ${LedOps.describe(mode)}")
+        if (write.isEmpty) { notice = UiText.res(R.string.leds_notice_default, led.labelText); return true }
+        val done = UiText.res(R.string.leds_done_mode, led.labelText, LedOps.describe(mode))
+        return run(Commands.ledApply(write.uci, write.direct), done, title = done)
     }
 
     /** Every configured LED back to its board default; the watch's LEDs are left to the watch. */
@@ -113,16 +118,16 @@ class LedStore(private val session: RouterSession) {
         // state written back — so the deletes can go in the order uci needs.
         val ops = sectionDeletes(reset.map { it.sysfs })
         val direct = reset.flatMap { LedOps.dtRestore(it, dtOf(it.sysfs)) }
-        if (ops.isEmpty() && direct.isEmpty()) { notice = "Every LED is already at its board default."; return true }
-        return run(Commands.ledApply(ops, direct), "LEDs back to their board defaults.")
+        if (ops.isEmpty() && direct.isEmpty()) { notice = UiText.res(R.string.leds_notice_all_default); return true }
+        return run(Commands.ledApply(ops, direct), R.string.leds_done_reset, R.string.leds_title_reset)
     }
 
     /** Shows a pattern for a few seconds, then puts the LEDs back. Nothing is written to config. */
     suspend fun flash(pattern: LedPattern, seconds: Int = 3): Boolean {
         if (previewing) return true
         val touched = leds.filter { it.sysfs in pattern.levels.keys }
-        if (touched.isEmpty()) return fail("None of that pattern's LEDs are on this router.")
-        if (!touched.all { Commands.safeLedName(it.sysfs) }) return fail("Unsupported LED name.")
+        if (touched.isEmpty()) return fail(UiText.res(R.string.leds_fail_pattern))
+        if (!touched.all { Commands.safeLedName(it.sysfs) }) return fail(UiText.res(R.string.leds_fail_name))
         previewing = true
         error = null
         return try {
@@ -130,7 +135,7 @@ class LedStore(private val session: RouterSession) {
             session.exec(LedOps.flashCommand(touched, pattern, seconds, configured), timeoutMs = 30_000).requireOk("led flash")
             true
         } catch (e: SshException) {
-            error = "Preview failed: ${e.message}"
+            error = UiText.res(R.string.leds_error_preview, e.uiText())
             false
         } finally {
             previewing = false
@@ -139,26 +144,25 @@ class LedStore(private val session: RouterSession) {
 
     /** Installs the watch, or rewrites it with new colours. */
     suspend fun installWatch(cfg: LedwatchConfig): Boolean {
-        if (cfg.leds.isEmpty()) return fail("The lens has no LEDs in it.")
-        if (!cfg.leds.all { Commands.safeLedName(it) }) return fail("Unsupported LED name.")
+        if (cfg.leds.isEmpty()) return fail(UiText.res(R.string.leds_fail_lens_empty))
+        if (!cfg.leds.all { Commands.safeLedName(it) }) return fail(UiText.res(R.string.leds_fail_name))
         val existed = watch?.installed == true
-        return run(
-            Commands.ledwatchInstall(LedOps.watchScript(cfg), LedOps.WATCH_INIT, sectionDeletes(cfg.leds)),
-            if (existed) "Connectivity watch updated." else "Connectivity watch installed and running.",
-            timeoutMs = 90_000,
-        )
+        val command = Commands.ledwatchInstall(LedOps.watchScript(cfg), LedOps.WATCH_INIT, sectionDeletes(cfg.leds))
+        return if (existed) run(command, R.string.leds_done_watch_updated, R.string.leds_title_watch_updated, timeoutMs = 90_000)
+        else run(command, R.string.leds_done_watch_installed, R.string.leds_title_watch_installed, timeoutMs = 90_000)
     }
 
     suspend fun removeWatch(): Boolean {
         val restore = leds.filter { it.sysfs in watchedLeds }.flatMap { LedOps.dtRestore(it, dtOf(it.sysfs)) }
-        return run(Commands.ledwatchRemove(restore), "Connectivity watch removed.")
+        return run(Commands.ledwatchRemove(restore), R.string.leds_done_watch_removed, R.string.leds_title_watch_removed)
     }
 
     /** Start + enable at boot, or stop + disable — the watch stays installed either way. */
     suspend fun setWatchEnabled(on: Boolean): Boolean {
         val verbs = if (on) listOf(ServiceAction.Enable, ServiceAction.Start) else listOf(ServiceAction.Stop, ServiceAction.Disable)
         val cmd = verbs.joinToString("; ") { "${Commands.LEDWATCH_INIT} ${it.verb} >/dev/null 2>&1" } + "; sleep 1; echo done"
-        return run(cmd, if (on) "Connectivity watch running." else "Connectivity watch stopped.")
+        return if (on) run(cmd, R.string.leds_done_watch_running, R.string.leds_title_watch_running)
+        else run(cmd, R.string.leds_done_watch_stopped, R.string.leds_title_watch_stopped)
     }
 
     /**
@@ -169,27 +173,31 @@ class LedStore(private val session: RouterSession) {
     private fun sectionDeletes(sysfs: Collection<String>): List<String> =
         Commands.uciDeleteOrder(sections.filter { it.sysfs in sysfs }.map { it.section }).map { "delete system.$it" }
 
-    private fun fail(message: String): Boolean {
+    private fun fail(message: UiText): Boolean {
         error = message
         return false
     }
 
-    private suspend fun run(command: String, done: String, timeoutMs: Long = 60_000): Boolean {
+    private suspend fun run(command: String, @StringRes done: Int, @StringRes title: Int, timeoutMs: Long = 60_000): Boolean =
+        run(command, UiText.res(done), UiText.res(title), timeoutMs)
+
+    /** One write, then a re-read; [done] is the notice after it, [title] the journal's. */
+    private suspend fun run(command: String, done: UiText, title: UiText, timeoutMs: Long = 60_000): Boolean {
         if (applying) return false
         applying = true
         error = null
         notice = null
         // Journaled (#25) under what it does; the flash preview writes nothing and is left out.
-        val journal = session.journal?.begin(JournalArea.System, "System › LEDs", done.removeSuffix("."), commands = listOf(command))
+        val journal = session.journal?.begin(JournalArea.System, UiText.res(R.string.leds_journal_screen), title, commands = listOf(command))
         return try {
             session.exec(command, timeoutMs = timeoutMs).requireOk("led apply")
             load()
             notice = done
-            journal?.kept(readBack = "LEDs re-read", rollback = "none armed")
+            journal?.kept(readBack = UiText.res(R.string.leds_reread), rollback = UiText.res(R.string.common_rollback_none))
             true
         } catch (e: SshException) {
-            error = e.message
-            journal?.failed(e.message)
+            error = e.uiText()
+            journal?.failed(e.uiText(), exitCode = (e as? SshException.CommandFailed)?.exitCode)
             false
         } finally {
             applying = false

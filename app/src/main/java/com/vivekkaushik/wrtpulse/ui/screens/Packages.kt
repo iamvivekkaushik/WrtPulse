@@ -31,14 +31,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.PackageStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.RemovePlan
 import com.vivekkaushik.wrtpulse.ops.RouterPackage
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -70,14 +76,14 @@ fun PackagesScreen(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<RouterPackage?>(null) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Packages", onBack) {
+        FormTopBar(stringResource(R.string.system_row_packages), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -86,7 +92,7 @@ fun PackagesScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage packages.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.packages_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -95,36 +101,37 @@ fun PackagesScreen(
             FlashCard(store, live, onRefresh = { scope.launch { toast = store.refreshFeed() } })
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FilterChip("Installed ${store.installed.size}", tab == PkgTab.Installed, size = 11.5f) {
+                FilterChip(pluralStringResource(R.plurals.packages_tab_installed, store.installed.size, store.installed.size), tab == PkgTab.Installed, size = 11.5f) {
                     tab = PkgTab.Installed
                 }
                 FilterChip(
-                    if (store.upgrades.isEmpty()) "Updates" else "Updates ${store.upgrades.size}",
+                    if (store.upgrades.isEmpty()) stringResource(R.string.packages_tab_updates)
+                    else pluralStringResource(R.plurals.packages_tab_updates_n, store.upgrades.size, store.upgrades.size),
                     tab == PkgTab.Updates,
                     size = 11.5f,
                     selectedColor = if (store.upgrades.isEmpty()) Wrt.Accent else Wrt.AmberFill,
                 ) { tab = PkgTab.Updates }
-                FilterChip("Search", tab == PkgTab.Search, size = 11.5f) { tab = PkgTab.Search }
+                FilterChip(stringResource(R.string.packages_tab_search), tab == PkgTab.Search, size = 11.5f) { tab = PkgTab.Search }
             }
             Spacer(Modifier.height(9.dp))
             when (tab) {
                 PkgTab.Installed -> SearchField(
-                    filter, { filter = it }, "filter installed", busy = false, onSubmit = null,
+                    filter, { filter = it }, stringResource(R.string.packages_hint_filter), busy = false, onSubmit = null,
                 )
                 PkgTab.Search -> SearchField(
-                    query, { query = it }, "search the ${store.manager} feed",
+                    query, { query = it }, stringResource(R.string.packages_hint_search, store.manager),
                     busy = store.searching,
                     onSubmit = { scope.launch { store.search(query) } },
                 )
                 PkgTab.Updates -> Unit
             }
             store.error?.let {
-                Text(it, style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
+                Text(it.resolve(), style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
             }
             toast?.let {
                 Text(
-                    it,
-                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                    it.text.resolve(),
+                    style = mono(10.5f, 500, if (it.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 8.dp).clickable { toast = null },
                 )
             }
@@ -139,7 +146,7 @@ fun PackagesScreen(
             if (rows.isEmpty()) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.TopCenter) {
                     Text(
-                        emptyLine(tab, store, filter, query),
+                        emptyLine(tab, store, filter, query).resolve(),
                         style = sans(11.5f, 500, Wrt.TextDim),
                     )
                 }
@@ -165,16 +172,15 @@ fun PackagesScreen(
     }
 }
 
-private fun emptyLine(tab: PkgTab, store: PackageStore, filter: String, query: String): String = when {
-    store.loading -> "Reading the package database…"
-    tab == PkgTab.Installed && filter.isNotBlank() -> "No installed package matches “$filter”."
-    tab == PkgTab.Installed -> "Nothing installed — or ${store.manager} didn't answer."
-    tab == PkgTab.Updates -> "Everything is at the version the feed offers."
-    store.searching -> "Searching the feed…"
-    store.searchedTerm != null -> "No package matches “${store.searchedTerm}”. " +
-        "If that seems wrong, refresh the package list."
-    query.isNotBlank() -> "Tap the magnifier to search."
-    else -> "Type at least two characters to search the feed."
+private fun emptyLine(tab: PkgTab, store: PackageStore, filter: String, query: String): UiText = when {
+    store.loading -> UiText.res(R.string.packages_empty_reading)
+    tab == PkgTab.Installed && filter.isNotBlank() -> UiText.res(R.string.packages_empty_filter, filter)
+    tab == PkgTab.Installed -> UiText.res(R.string.packages_empty_installed, store.manager)
+    tab == PkgTab.Updates -> UiText.res(R.string.packages_empty_updates)
+    store.searching -> UiText.res(R.string.packages_empty_searching)
+    store.searchedTerm != null -> UiText.res(R.string.packages_empty_no_match, store.searchedTerm.orEmpty())
+    query.isNotBlank() -> UiText.res(R.string.packages_empty_tap)
+    else -> UiText.res(R.string.packages_empty_type)
 }
 
 /** Flash is the constraint on a router, so it leads — every install eats into this bar. */
@@ -188,7 +194,7 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("OVERLAY FLASH", size = 9.5f, tracking = 0.14)
+            SectionLabel(stringResource(R.string.packages_flash), size = 9.5f, tracking = 0.14)
             FlexSpacer()
             MonoTag(store.manager.uppercase(), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
         }
@@ -210,15 +216,15 @@ private fun FlashCard(store: PackageStore, live: Telemetry?, onRefresh: () -> Un
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOfNotNull(
-                    store.availKb?.let { preciseBytes(it * 1024) + " free" } ?: live?.flashFree,
-                    "${store.installed.size} installed",
-                    PackageStore.feedAgeLabel(store.feedAgeSeconds),
+                    store.availKb?.let { stringResource(R.string.system_packages_free, preciseBytes(it * 1024)) } ?: live?.flashFree,
+                    pluralStringResource(R.plurals.system_packages_installed, store.installed.size, store.installed.size),
+                    PackageStore.feedAgeLabel(store.feedAgeSeconds)?.resolve(),
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (store.busy) "working…" else "Refresh list",
+                if (store.busy) stringResource(R.string.packages_working) else stringResource(R.string.packages_refresh),
                 style = sans(11.5f, 650, if (store.busy) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.busy, onClick = onRefresh),
             )
@@ -239,7 +245,7 @@ private fun SearchField(
             if (onSubmit != null) {
                 Icon(
                     WrtIcons.Search,
-                    "search",
+                    stringResource(R.string.packages_cd_search),
                     Modifier.size(16.dp).clickable(enabled = !busy, onClick = onSubmit),
                     tint = if (busy) Wrt.TextDim else Wrt.AccentInk,
                 )
@@ -276,14 +282,15 @@ private fun PackageRow(pkg: RouterPackage, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (pkg.upgradeTo != null) MonoTag("UPDATE", Wrt.Amber, Wrt.Amber.copy(alpha = 0.5f))
-                else if (pkg.installed && pkg.auto) MonoTag("DEP", Wrt.TextDim)
-                else if (!pkg.installed) MonoTag("AVAILABLE", Wrt.TextDim)
+                if (pkg.upgradeTo != null) MonoTag(stringResource(R.string.packages_tag_update), Wrt.Amber, Wrt.Amber.copy(alpha = 0.5f))
+                else if (pkg.installed && pkg.auto) MonoTag(stringResource(R.string.packages_tag_dep), Wrt.TextDim)
+                else if (!pkg.installed) MonoTag(stringResource(R.string.packages_tag_available), Wrt.TextDim)
             }
+            val installedWord = stringResource(R.string.packages_installed)
             Text(
                 buildString {
                     if (pkg.upgradeTo != null) {
-                        append(pkg.version.ifBlank { "installed" }).append(" → ").append(pkg.upgradeTo)
+                        append(pkg.version.ifBlank { installedWord }).append(" → ").append(pkg.upgradeTo)
                     } else {
                         append(pkg.version.ifBlank { "—" })
                     }
@@ -314,15 +321,15 @@ private fun PackageDialog(
     store: PackageStore,
     pkg: RouterPackage,
     onDismiss: () -> Unit,
-    onResult: (String) -> Unit,
+    onResult: (Outcome) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var action by remember { mutableStateOf(PkgAction.None) }
-    var info by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<UiText?>(null) }
     var installPlan by remember { mutableStateOf<InstallPlan?>(null) }
     var removePlan by remember { mutableStateOf<RemovePlan?>(null) }
     var running by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(pkg.name) { info = store.info(pkg.name) }
     LaunchedEffect(action) {
@@ -347,21 +354,21 @@ private fun PackageDialog(
                 listOfNotNull(
                     pkg.version.ifBlank { null },
                     pkg.sizeBytes?.let { preciseBytes(it) },
-                    if (pkg.installed) "installed" else "not installed",
-                    pkg.upgradeTo?.let { "update to $it" },
+                    if (pkg.installed) stringResource(R.string.packages_installed) else stringResource(R.string.packages_not_installed),
+                    pkg.upgradeTo?.let { stringResource(R.string.packages_update_to, it) },
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 4.dp),
             )
 
             when (action) {
-                PkgAction.None -> InfoBox(info)
+                PkgAction.None -> InfoBox(info?.resolve())
                 PkgAction.Install -> PlanBox(installPlan)
                 PkgAction.Remove -> RemoveBox(removePlan, pkg.name)
                 PkgAction.Upgrade -> Column(Modifier.padding(top = 12.dp)) {
-                    Note(PackageStore.UPGRADE_CAUTION, Wrt.Amber)
+                    Note(stringResource(PackageStore.UPGRADE_CAUTION), Wrt.Amber)
                     Text(
-                        "${pkg.version.ifBlank { "installed" }} → ${pkg.upgradeTo}",
+                        "${pkg.version.ifBlank { stringResource(R.string.packages_installed) }} → ${pkg.upgradeTo}",
                         style = mono(12f, 600, Wrt.AccentInk),
                         modifier = Modifier.padding(top = 8.dp),
                     )
@@ -369,33 +376,33 @@ private fun PackageDialog(
             }
 
             failure?.let {
-                Text(it, style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
             }
             if (action == PkgAction.None && block != null && pkg.installed) {
-                Note(block, Wrt.TextDim)
+                Note(block.resolve(), Wrt.TextDim)
             }
 
             Spacer(Modifier.height(16.dp))
             when (action) {
                 PkgAction.None -> {
                     if (pkg.upgradeTo != null) {
-                        PrimaryButton("Upgrade", color = Wrt.AmberFill, textColor = Wrt.OnAccent) {
+                        PrimaryButton(stringResource(R.string.packages_upgrade), color = Wrt.AmberFill, textColor = Wrt.OnAccent) {
                             failure = null; action = PkgAction.Upgrade
                         }
                         Spacer(Modifier.height(6.dp))
                     }
                     if (!pkg.installed) {
-                        PrimaryButton("Install") { failure = null; action = PkgAction.Install }
+                        PrimaryButton(stringResource(R.string.install_install)) { failure = null; action = PkgAction.Install }
                         Spacer(Modifier.height(6.dp))
                     } else if (block == null) {
                         GhostButton(
-                            "Remove",
+                            stringResource(R.string.packages_remove),
                             border = Wrt.Red.copy(alpha = 0.45f),
                             textColor = Wrt.Red,
                         ) { failure = null; action = PkgAction.Remove }
                         Spacer(Modifier.height(6.dp))
                     }
-                    GhostButton("Close", onClick = onDismiss)
+                    GhostButton(stringResource(R.string.common_close), onClick = onDismiss)
                 }
                 else -> {
                     val ready = when (action) {
@@ -405,12 +412,12 @@ private fun PackageDialog(
                     }
                     if (ready) {
                         val (label, color, textColor) = when (action) {
-                            PkgAction.Remove -> Triple("Remove", Wrt.RedFill, Wrt.OnRed)
-                            PkgAction.Upgrade -> Triple("Upgrade", Wrt.AmberFill, Wrt.OnAccent)
-                            else -> Triple("Install", Wrt.Accent, Wrt.OnAccent)
+                            PkgAction.Remove -> Triple(stringResource(R.string.packages_remove), Wrt.RedFill, Wrt.OnRed)
+                            PkgAction.Upgrade -> Triple(stringResource(R.string.packages_upgrade), Wrt.AmberFill, Wrt.OnAccent)
+                            else -> Triple(stringResource(R.string.install_install), Wrt.Accent, Wrt.OnAccent)
                         }
                         PrimaryButton(
-                            if (running) "Working…" else label,
+                            if (running) stringResource(R.string.common_working) else label,
                             color = if (running) Wrt.BorderCard else color,
                             textColor = if (running) Wrt.TextDim else textColor,
                         ) {
@@ -418,19 +425,19 @@ private fun PackageDialog(
                                 running = true
                                 failure = null
                                 scope.launch {
-                                    val message = when (action) {
+                                    val outcome = when (action) {
                                         PkgAction.Install -> store.install(pkg.name)
                                         PkgAction.Remove -> store.remove(pkg.name)
                                         else -> store.upgrade(pkg.name)
                                     }
                                     running = false
-                                    if (message.startsWith("Failed")) failure = message else onResult(message)
+                                    if (outcome.kind == Outcome.Kind.Failed) failure = outcome.text else onResult(outcome)
                                 }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                     }
-                    GhostButton("Back") { if (!running) { action = PkgAction.None; failure = null } }
+                    GhostButton(stringResource(R.string.common_back)) { if (!running) { action = PkgAction.None; failure = null } }
                 }
             }
         }
@@ -449,7 +456,7 @@ private fun InfoBox(text: String?) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Text(text ?: "Asking the router…", style = mono(10f, 500, Wrt.TextSecondary))
+        Text(text ?: stringResource(R.string.packages_asking), style = mono(10f, 500, Wrt.TextSecondary))
     }
 }
 
@@ -457,7 +464,7 @@ private fun InfoBox(text: String?) {
 private fun PlanBox(plan: InstallPlan?) {
     Column(Modifier.padding(top = 12.dp)) {
         when {
-            plan == null -> Text("Resolving the install…", style = mono(11f, 500, Wrt.TextDim))
+            plan == null -> Text(stringResource(R.string.packages_resolving), style = mono(11f, 500, Wrt.TextDim))
             plan.problem != null -> Text(plan.problem!!, style = sans(12f, 500, Wrt.Red))
             else -> Column(
                 Modifier
@@ -469,26 +476,28 @@ private fun PlanBox(plan: InstallPlan?) {
                 val total = plan.totalBytes
                 val free = plan.availKb?.let { it * 1024 }
                 PlanRow(
-                    "Install size",
+                    stringResource(R.string.install_size),
                     total?.let {
-                        preciseBytes(it) + if (plan.packages.size > 1) " · ${plan.packages.size} packages" else ""
-                    } ?: "unknown (${plan.packageManager})",
+                        if (plan.packages.size > 1) {
+                            pluralStringResource(R.plurals.install_size_packages, plan.packages.size, preciseBytes(it), plan.packages.size)
+                        } else preciseBytes(it)
+                    } ?: stringResource(R.string.install_size_unknown, plan.packageManager),
                 )
-                PlanRow("Free space now", free?.let { preciseBytes(it) } ?: "—")
+                PlanRow(stringResource(R.string.install_free_now), free?.let { preciseBytes(it) } ?: "—")
                 PlanRow(
-                    "After install",
+                    stringResource(R.string.install_after),
                     if (total != null && free != null) "≈ ${preciseBytes(free - total)}" else "—",
                     highlight = true,
                 )
                 if (plan.packages.size > 1) {
                     Text(
-                        "Pulls in: " + plan.packages.joinToString(", ") { it.first },
+                        stringResource(R.string.packages_pulls_in, plan.packages.joinToString(", ") { it.first }),
                         style = sans(9.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
                 Text(
-                    "Its service is started too, if the package ships one.",
+                    stringResource(R.string.packages_service_started),
                     style = sans(9.5f, 400, Wrt.TextDim),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -501,8 +510,8 @@ private fun PlanBox(plan: InstallPlan?) {
 private fun RemoveBox(plan: RemovePlan?, name: String) {
     Column(Modifier.padding(top = 12.dp)) {
         when {
-            plan == null -> Text("Asking what would go…", style = mono(11f, 500, Wrt.TextDim))
-            plan.problem != null -> Text(plan.problem!!, style = sans(12f, 500, Wrt.Red))
+            plan == null -> Text(stringResource(R.string.packages_asking_remove), style = mono(11f, 500, Wrt.TextDim))
+            plan.problem != null -> Text(plan.problem!!.resolve(), style = sans(12f, 500, Wrt.Red))
             else -> Column(
                 Modifier
                     .fillMaxWidth()
@@ -510,10 +519,10 @@ private fun RemoveBox(plan: RemovePlan?, name: String) {
                     .background(Wrt.Red.copy(alpha = 0.05f), RoundedCornerShape(11.dp))
                     .padding(horizontal = 13.dp, vertical = 11.dp)
             ) {
-                PlanRow("Removes", "${plan.packages.size} package${if (plan.packages.size == 1) "" else "s"}")
-                PlanRow("Reclaims", plan.totalBytes?.let { preciseBytes(it) } ?: "unknown")
+                PlanRow(stringResource(R.string.packages_removes), pluralStringResource(R.plurals.packages_removes_n, plan.packages.size, plan.packages.size))
+                PlanRow(stringResource(R.string.packages_reclaims), plan.totalBytes?.let { preciseBytes(it) } ?: stringResource(R.string.packages_unknown))
                 PlanRow(
-                    "Free after",
+                    stringResource(R.string.packages_free_after),
                     (plan.availKb?.let { it * 1024 })?.let { free ->
                         plan.totalBytes?.let { "≈ ${preciseBytes(free + it)}" } ?: preciseBytes(free)
                     } ?: "—",
@@ -532,7 +541,7 @@ private fun RemoveBox(plan: RemovePlan?, name: String) {
         // everything that would go, not only the row that was tapped.
         val going = (plan?.packages?.map { it.first } ?: listOf(name)).ifEmpty { listOf(name) }
         going.mapNotNull { PackageStore.removalWarning(it) }.distinct()
-            .forEach { Note(it, Wrt.Amber) }
+            .forEach { Note(it.resolve(), Wrt.Amber) }
     }
 }
 

@@ -686,4 +686,544 @@
         <item quantity="one">No answer after %1$d minute? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
         <item quantity="other">No answer after %1$d minutes? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
     </plurals>
+    <!-- System › Packages: the router's package manager (opkg before 25.12, apk after). Package
+         names, opkg, apk and LuCI stay as they are. -->
+    <string name="packages_connect">Connect to a router to manage packages.</string>
+    <string name="packages_journal_screen">System › Packages</string>
+    <!-- %1$s: the package manager, opkg or apk. -->
+    <string name="packages_error_none">%1$s returned no installed packages.</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="packages_error_read">Couldn\'t read packages: %1$s</string>
+    <string name="packages_error_search_terms">Search terms are letters, digits and . _ + -</string>
+    <string name="packages_error_search">Search failed: %1$s</string>
+    <string name="packages_unsupported_name">Unsupported package name.</string>
+    <!-- After "Failed: ". -->
+    <string name="packages_unsupported_name_why">unsupported package name.</string>
+    <!-- %1$s: the package manager; %2$s: the package. -->
+    <string name="packages_info_empty">%1$s has nothing on file for %2$s.</string>
+    <!-- After a write, read back. %1$s: the package. -->
+    <string name="packages_done_installed">Installed %1$s</string>
+    <string name="packages_done_removed">Removed %1$s</string>
+    <string name="packages_done_upgraded">Upgraded %1$s</string>
+    <!-- The journal's title for the write. %1$s: the package. -->
+    <string name="packages_title_install">Install %1$s</string>
+    <string name="packages_title_remove">Remove %1$s</string>
+    <string name="packages_title_upgrade">Upgrade %1$s</string>
+    <string name="packages_done_refreshed">Package list refreshed</string>
+    <!-- %1$s: the package. -->
+    <string name="packages_block_critical">%1$s is part of how the router boots and how this app reaches it. Removing it from a list row is not something the app will do.</string>
+    <string name="packages_warn_wifi">Wi-Fi stops until a replacement is installed. If you reach this router over Wi-Fi, you lose it.</string>
+    <string name="packages_warn_kmod">Kernel modules are built against the running kernel — reinstalling one needs a feed that still matches this exact build.</string>
+    <string name="packages_warn_luci">The LuCI web interface loses this component.</string>
+    <string name="packages_upgrade_caution">OpenWrt\'s supported upgrade path is a firmware image, not the package feed. Upgrading one package can pull in libraries built for a newer release.</string>
+    <!-- How old the package list is, shown with the flash figures. -->
+    <string name="packages_feed_fresh">list just refreshed</string>
+    <plurals name="packages_feed_min">
+        <item quantity="one">list %1$d min old</item>
+        <item quantity="other">list %1$d min old</item>
+    </plurals>
+    <plurals name="packages_feed_h">
+        <item quantity="one">list %1$d h old</item>
+        <item quantity="other">list %1$d h old</item>
+    </plurals>
+    <plurals name="packages_feed_d">
+        <item quantity="one">list %1$d d old</item>
+        <item quantity="other">list %1$d d old</item>
+    </plurals>
+    <!-- What the manager's dry run of a removal said. %1$s: the package manager. -->
+    <string name="packages_remove_depended">Another installed package depends on it. Remove that one first.</string>
+    <string name="packages_remove_refused">%1$s refused the removal.</string>
+    <string name="packages_remove_nothing">%1$s has nothing to remove under that name.</string>
+    <!-- Tabs. %1$d: how many. -->
+    <plurals name="packages_tab_installed">
+        <item quantity="one">Installed %1$d</item>
+        <item quantity="other">Installed %1$d</item>
+    </plurals>
+    <string name="packages_tab_updates">Updates</string>
+    <plurals name="packages_tab_updates_n">
+        <item quantity="one">Updates %1$d</item>
+        <item quantity="other">Updates %1$d</item>
+    </plurals>
+    <string name="packages_tab_search">Search</string>
+    <string name="packages_hint_filter">filter installed</string>
+    <!-- %1$s: the package manager. -->
+    <string name="packages_hint_search">search the %1$s feed</string>
+    <string name="packages_empty_reading">Reading the package database…</string>
+    <!-- %1$s: what was typed. -->
+    <string name="packages_empty_filter">No installed package matches “%1$s”.</string>
+    <string name="packages_empty_installed">Nothing installed — or %1$s didn\'t answer.</string>
+    <string name="packages_empty_updates">Everything is at the version the feed offers.</string>
+    <string name="packages_empty_searching">Searching the feed…</string>
+    <string name="packages_empty_no_match">No package matches “%1$s”. If that seems wrong, refresh the package list.</string>
+    <string name="packages_empty_tap">Tap the magnifier to search.</string>
+    <string name="packages_empty_type">Type at least two characters to search the feed.</string>
+    <string name="packages_flash">OVERLAY FLASH</string>
+    <string name="packages_working">working…</string>
+    <string name="packages_refresh">Refresh list</string>
+    <string name="packages_cd_search">search</string>
+    <!-- Tags on a row: an update is waiting; installed only as another package's dependency; in the feed, not installed. -->
+    <string name="packages_tag_update">UPDATE</string>
+    <string name="packages_tag_dep">DEP</string>
+    <string name="packages_tag_available">AVAILABLE</string>
+    <!-- A row without a version: the installed one is unknown. -->
+    <string name="packages_installed">installed</string>
+    <string name="packages_not_installed">not installed</string>
+    <!-- %1$s: the version. -->
+    <string name="packages_update_to">update to %1$s</string>
+    <string name="packages_upgrade">Upgrade</string>
+    <string name="packages_remove">Remove</string>
+    <string name="packages_asking">Asking the router…</string>
+    <string name="packages_resolving">Resolving the install…</string>
+    <!-- %1$s: the packages the install brings, comma-separated. -->
+    <string name="packages_pulls_in">Pulls in: %1$s</string>
+    <string name="packages_service_started">Its service is started too, if the package ships one.</string>
+    <string name="packages_asking_remove">Asking what would go…</string>
+    <string name="packages_removes">Removes</string>
+    <plurals name="packages_removes_n">
+        <item quantity="one">%1$d package</item>
+        <item quantity="other">%1$d packages</item>
+    </plurals>
+    <string name="packages_reclaims">Reclaims</string>
+    <string name="packages_unknown">unknown</string>
+    <string name="packages_free_after">Free after</string>
+    <!-- System › Schedules: jobs the app keeps in root's crontab (#18). cron, crond, uci, the
+         wrtpulse:<id> tag, paths and section names stay as they are. -->
+    <string name="cron_journal_screen">System › Schedules</string>
+    <!-- Notes under a crontab line the screen shows but never changes. -->
+    <string name="cron_other_unparsed">Not written by WrtPulse, and not a line this screen reads. Shown, never changed.</string>
+    <string name="cron_other_tagged">Tagged by WrtPulse, but not a job this screen writes. Shown, never changed.</string>
+    <string name="cron_other_mesh">Mesh watch. Managed in Network › Mesh.</string>
+    <string name="cron_other_foreign">Not written by WrtPulse. Shown, never changed.</string>
+    <!-- A Wi-Fi radio a job can switch off. %1$s: its band (2g, 5g) or section name. -->
+    <string name="cron_target_radio">radio %1$s</string>
+    <!-- Why the add form can't add. %1$s: /etc/init.d/cron. -->
+    <string name="cron_problem_no_init">This router has no %1$s, so nothing would run the job.</string>
+    <!-- %1$s: what was typed for a time. -->
+    <string name="cron_problem_time">%1$s is not a time of day.</string>
+    <string name="cron_problem_same">Off and on at the same minute does nothing.</string>
+    <string name="cron_problem_pick">Pick the network or radio to turn off.</string>
+    <!-- %1$s: a uci section name. -->
+    <string name="cron_problem_unknown_target">%1$s is not a named network or radio on this router.</string>
+    <!-- Warnings that don't stop the add. "on" is the line that turns Wi-Fi back on. %1$s: a network (SSID) or a radio (cron_target_radio). -->
+    <string name="cron_warn_reboot_twice">There is a reboot job already. Both will run.</string>
+    <string name="cron_warn_window_twice">%1$s has a Wi-Fi window already. Where they overlap, the first one\'s \"on\" turns it back on.</string>
+    <string name="cron_warn_off_now">%1$s is off in uci now. The window\'s \"on\" line will turn it on.</string>
+    <string name="cron_warn_radio">A radio off takes every network on it off with it, mesh links included.</string>
+    <!-- %1$s: the network; %2$s: the other radios it is on (cron_twin, comma-separated); %3$s: the section this window switches. -->
+    <string name="cron_warn_twins">%1$s is also on %2$s. This window turns off only %3$s; add one for each to take the whole network off.</string>
+    <!-- %1$s: a radio (radio0); %2$s: the section. -->
+    <string name="cron_twin">%1$s (%2$s)</string>
+    <string name="cron_twin_other_radio">another radio (%1$s)</string>
+    <string name="cron_warn_client_mode">%1$s is how this router joins another network (client mode). Off, it loses that uplink.</string>
+    <!-- What the job will do. %1$s and %2$s: times, 23:00; for a reboot %2$s is the days (schedule_days_*). -->
+    <string name="cron_explain_reboot">→ reboots at %1$s + 70 s on %2$s</string>
+    <string name="cron_explain_next_morning">→ off at %1$s, back on at %2$s the next morning</string>
+    <string name="cron_explain_same_day">→ off at %1$s, back on at %2$s the same day</string>
+    <!-- The journal's title for a write. %1$s: a time; for Wi-Fi %1$s is the section, %2$s and %3$s the times. -->
+    <string name="cron_title_add_reboot">Add schedule: Nightly reboot at %1$s</string>
+    <string name="cron_title_add_wifi">Add schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_on_reboot">Switch on schedule: reboot at %1$s</string>
+    <string name="cron_title_on_wifi">Switch on schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_off_reboot">Switch off schedule: reboot at %1$s</string>
+    <string name="cron_title_off_wifi">Switch off schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_delete_reboot">Delete schedule: reboot at %1$s</string>
+    <string name="cron_title_delete_wifi">Delete schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <!-- What the re-read after a write found. %1$d: lines; %2$s: the job's id (s3); %3$s: the crontab's path. -->
+    <plurals name="cron_done_added">
+        <item quantity="one">Added: %1$d line tagged wrtpulse:%2$s, read back from %3$s.</item>
+        <item quantity="other">Added: %1$d lines tagged wrtpulse:%2$s, read back from %3$s.</item>
+    </plurals>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_done_on">Switched on: read back from %1$s.</string>
+    <string name="cron_done_off">Switched off: read back from %1$s, where its lines stay, commented out.</string>
+    <!-- %1$s: the job's id; %2$s: the crontab's path. -->
+    <string name="cron_done_deleted">Deleted: no line tagged wrtpulse:%1$s is left in %2$s.</string>
+    <string name="cron_not_written_line">Nothing was written: a line isn\'t one the app writes.</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="cron_write_failed">Couldn\'t write: %1$s</string>
+    <!-- %1$s: what the router said. -->
+    <string name="cron_not_written_said">Nothing was written: %1$s. Read again and retry.</string>
+    <string name="cron_not_written_changed">Nothing was written: the crontab changed since it was read. Read again and retry.</string>
+    <!-- %1$d: the command's exit code; %2$s: why the re-read failed. -->
+    <string name="cron_reread_failed">The command ran (exit %1$d), but the crontab couldn\'t be re-read: %2$s</string>
+    <string name="cron_no_change">The crontab doesn\'t show the change.</string>
+    <!-- %1$d: the exit code; %2$s: what the router said. -->
+    <string name="cron_no_change_exit">The crontab doesn\'t show the change: the command exited %1$d.</string>
+    <string name="cron_no_change_exit_said">The crontab doesn\'t show the change: the command exited %1$d, %2$s.</string>
+    <!-- The lines the app doesn't own, after a write. -->
+    <plurals name="cron_others_unchanged">
+        <item quantity="one">The other %1$d line read back unchanged, in order.</item>
+        <item quantity="other">The other %1$d lines read back unchanged, in order.</item>
+    </plurals>
+    <string name="cron_others_differ">The other lines differ from the last read: something else changed the file in between.</string>
+    <string name="cron_crond_ok">cron restarted: crond runs and starts at boot.</string>
+    <string name="cron_crond_not_enabled">crond runs, but cron isn\'t enabled at boot.</string>
+    <string name="cron_crond_idle">crond isn\'t running; with no jobs in the file, nothing is missed.</string>
+    <string name="cron_crond_down">crond isn\'t running after the restart.</string>
+    <!-- The screen. -->
+    <string name="cron_add">Add schedule</string>
+    <string name="cron_adding">Adding…</string>
+    <string name="cron_demo">Demo router. Connect to a router to schedule jobs on it.</string>
+    <string name="cron_reading">reading /etc/crontabs/root over ssh…</string>
+    <!-- %1$s: why. -->
+    <string name="cron_reread_error">Couldn\'t re-read the router: %1$s</string>
+    <string name="cron_jobs">JOBS</string>
+    <string name="cron_jobs_none">None yet. The app\'s jobs show here, each tagged in the file so it can find them.</string>
+    <string name="cron_also">ALSO IN THIS FILE</string>
+    <string name="cron_read_only">read-only</string>
+    <string name="cron_footer">Jobs run on the router whether or not this app is open, at the router\'s local time. A Wi-Fi off is saved to /etc/config/wireless, so a reboot inside the window keeps the network off until its \"on\" line runs.</string>
+    <string name="cron_status_none">no cron on this router</string>
+    <string name="cron_status_running">cron is running</string>
+    <string name="cron_status_stopped">cron isn\'t running</string>
+    <!-- cron enabled at boot, or not. -->
+    <string name="cron_tag_enabled">ENABLED</string>
+    <string name="cron_tag_disabled">DISABLED</string>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_file_missing">%1$s · not there yet</string>
+    <!-- Shown after the crontab's path, joined with " · ". -->
+    <plurals name="cron_lines_n">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="cron_jobs_here">
+        <item quantity="one">%1$d job from here</item>
+        <item quantity="other">%1$d jobs from here</item>
+    </plurals>
+    <!-- %1$s: /etc/init.d/cron. -->
+    <string name="cron_no_init">%1$s is missing. OpenWrt\'s cron is busybox\'s crond, part of the base system rather than a package the app can offer, so a router without it needs a firmware that has it.</string>
+    <string name="cron_starts_on_file">cron starts only once /etc/crontabs has a file. Adding a schedule creates it and starts cron.</string>
+    <string name="cron_not_running">The file has jobs, but crond isn\'t running, so none of them run. The next write here restarts it.</string>
+    <string name="cron_zone_note">Cron reads the router\'s clock and zone (System › Time, #16): a wrong zone runs every job at the wrong hour.</string>
+    <string name="cron_job_reboot">Reboot</string>
+    <!-- %1$s: the network or radio. -->
+    <string name="cron_job_wifi">Wi-Fi off · %1$s</string>
+    <string name="cron_switched_off">switched off</string>
+    <string name="cron_next_unknown">next run unknown</string>
+    <!-- %1$s: when, "04:00 tomorrow" (pause_when_*). -->
+    <string name="cron_next_reboot">next %1$s</string>
+    <string name="cron_next_off">next off %1$s</string>
+    <string name="cron_next_on">next on %1$s</string>
+    <!-- %1$s: the network or radio. disabled \'1\' is the uci option. -->
+    <string name="cron_inside_off">Inside the window: %1$s is off now (disabled \'1\').</string>
+    <string name="cron_inside_on">Inside the window, but %1$s is on: it was added or switched on after the window started.</string>
+    <string name="cron_tag_this_app">THIS APP</string>
+    <string name="cron_tag_other">OTHER</string>
+    <string name="cron_action">ACTION</string>
+    <string name="cron_action_reboot">REBOOT</string>
+    <string name="cron_action_wifi">WI-FI OFF</string>
+    <string name="cron_network">NETWORK</string>
+    <!-- Over the day buttons: the days a reboot runs on, or the days Wi-Fi goes off. -->
+    <string name="cron_days_on">ON</string>
+    <string name="cron_days_off_during">OFF DURING</string>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_adds_to">ADDS TO %1$s</string>
+    <string name="cron_hide_command">Hide the whole command</string>
+    <string name="cron_show_command">Show the whole command</string>
+    <string name="cron_no_dry_run">No dry run: crond has none. The write appends these lines and leaves every other line as it is; then the app re-reads the file and checks crond is running.</string>
+    <!-- %1$s: the router's clock and zone, "21:40 · Asia/Kolkata". -->
+    <string name="cron_clock_now">The router\'s clock and timezone decide when this runs: now %1$s.</string>
+    <string name="cron_clock_reboot">The reboot waits 70 s past the minute and touches /etc/banner first, so a router with no battery clock doesn\'t come back inside the same minute and reboot again.</string>
+    <string name="cron_clock_wifi">The off state is saved to /etc/config, so a reboot inside the window keeps it off.</string>
+    <string name="cron_clock_inside">It is inside the window now: nothing changes until the next off time.</string>
+    <string name="cron_no_named">no named network</string>
+    <string name="cron_off_now">off now</string>
+    <string name="cron_named_only">Named sections only: an unnamed one (@wifi-iface[1]) moves when a network is added. Mesh links are left out.</string>
+    <!-- The confirm before a switch or delete. %1$s: the network or radio. -->
+    <string name="cron_confirm_delete_reboot">Delete the reboot?</string>
+    <string name="cron_confirm_delete_wifi">Delete Wi-Fi off · %1$s?</string>
+    <string name="cron_confirm_on_reboot">Switch the reboot on?</string>
+    <string name="cron_confirm_on_wifi">Switch Wi-Fi off · %1$s on?</string>
+    <string name="cron_confirm_off_reboot">Switch the reboot off?</string>
+    <string name="cron_confirm_off_wifi">Switch Wi-Fi off · %1$s off?</string>
+    <string name="cron_runs_on_router">RUNS ON THE ROUTER</string>
+    <!-- %1$d: the job's lines; %2$s: its id. "#" comments a crontab line out. -->
+    <plurals name="cron_confirm_body_delete">
+        <item quantity="one">Deletes the %1$d line tagged wrtpulse:%2$s, and nothing else. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Deletes the %1$d lines tagged wrtpulse:%2$s, and nothing else. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <plurals name="cron_confirm_body_on">
+        <item quantity="one">Takes the # off its line, so crond runs it again. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Takes the # off its lines, so crond runs them again. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <plurals name="cron_confirm_body_off">
+        <item quantity="one">Puts a # in front of its line: crond skips it, and the file keeps it for switching on later. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Puts a # in front of its lines: crond skips them, and the file keeps them for switching on later. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <!-- %1$s: the network or radio. -->
+    <string name="cron_confirm_stays_off">%1$s is off now, and with no \"on\" line to run it stays off. Turn it on in Network › Wi-Fi afterwards.</string>
+    <string name="cron_confirm_stays_off_disabled">%1$s is off now (disabled \'1\'), and with no \"on\" line to run it stays off. Turn it on in Network › Wi-Fi afterwards.</string>
+    <string name="cron_writing">Writing…</string>
+    <string name="cron_switch_on">Switch on</string>
+    <string name="cron_switch_off">Switch off</string>
+
+    <!-- Clients › Schedule: one client's bedtime windows (#18; the read-back sentences are above,
+         with Firewall). fw4, fw3, NTP and uci options stay as they are. -->
+    <!-- Days, Monday first, as the day buttons and summaries show them. -->
+    <string name="schedule_day_mo">Mo</string>
+    <string name="schedule_day_tu">Tu</string>
+    <string name="schedule_day_we">We</string>
+    <string name="schedule_day_th">Th</string>
+    <string name="schedule_day_fr">Fr</string>
+    <string name="schedule_day_sa">Sa</string>
+    <string name="schedule_day_su">Su</string>
+    <!-- A day before a time a day or more ahead, "Fri 21:00". -->
+    <string name="schedule_day_mon">Mon</string>
+    <string name="schedule_day_tue">Tue</string>
+    <string name="schedule_day_wed">Wed</string>
+    <string name="schedule_day_thu">Thu</string>
+    <string name="schedule_day_fri">Fri</string>
+    <string name="schedule_day_sat">Sat</string>
+    <string name="schedule_day_sun">Sun</string>
+    <string name="schedule_days_none">no day</string>
+    <string name="schedule_days_every">every day</string>
+    <!-- A run of days, "Mo–Fr". -->
+    <string name="schedule_days_range">%1$s–%2$s</string>
+    <!-- Days that aren't a run, one after another: "Mo We Fr". -->
+    <string name="schedule_days_list">%1$s %2$s</string>
+    <!-- %1$s: the days; %2$s and %3$s: from and to, "Su–Th 21:00–07:00". -->
+    <string name="schedule_summary">%1$s %2$s–%3$s</string>
+    <!-- %1$s: a time, or a day and a time (schedule_day_time). -->
+    <string name="schedule_until">until %1$s</string>
+    <string name="schedule_next">next %1$s</string>
+    <!-- %1$s: a day (schedule_day_mon…); %2$s: a time. -->
+    <string name="schedule_day_time">%1$s %2$s</string>
+    <string name="schedule_starts_now">in &lt;1 min</string>
+    <plurals name="schedule_starts_min">
+        <item quantity="one">in %1$d min</item>
+        <item quantity="other">in %1$d min</item>
+    </plurals>
+    <plurals name="schedule_starts_h">
+        <item quantity="one">in %1$d h</item>
+        <item quantity="other">in %1$d h</item>
+    </plurals>
+    <string name="schedule_starts_h_min">in %1$d h %2$d min</string>
+    <!-- On the Clients row: the next window starts later today. %1$s: a time. -->
+    <string name="schedule_sleeps">sleeps %1$s</string>
+    <string name="schedule_title">Schedule</string>
+    <string name="schedule_connect">Connect to a router to schedule a client.</string>
+    <string name="schedule_reading">reading the firewall over ssh…</string>
+    <string name="schedule_fw3">This router runs fw3. Schedules need firewall4 (OpenWrt 22.03 or newer), whose rules match on the router\'s clock and can be read back from the live ruleset.</string>
+    <string name="schedule_no_internet">NO INTERNET DURING</string>
+    <!-- %1$s: the client. -->
+    <string name="schedule_none">No windows yet: %1$s has internet at every hour.</string>
+    <string name="schedule_add_window">Add a window</string>
+    <string name="schedule_add_another">Add another window</string>
+    <string name="schedule_established">A window stops new connections. One already open when it starts, a stream or a game, carries on: fw4 lets established connections through ahead of every rule.</string>
+    <string name="schedule_unsaved">Unsaved schedule</string>
+    <plurals name="schedule_batch_others">
+        <item quantity="one">This batch also carries %1$d other staged firewall change, listed with it.</item>
+        <item quantity="other">This batch also carries %1$d other staged firewall changes, listed with it.</item>
+    </plurals>
+    <string name="schedule_cd_wired">wired</string>
+    <string name="schedule_cd_offline">offline</string>
+    <string name="schedule_cd_rename">rename</string>
+    <string name="schedule_rename_title">Name this window</string>
+    <string name="schedule_rename_label">NAME</string>
+    <string name="schedule_rename_save">Save name</string>
+    <!-- A window with no name of its own, as its card titles it. %1$d: its number. -->
+    <string name="schedule_window_title">Window %1$d</string>
+    <!-- Over the uci options a window is written as. -->
+    <string name="schedule_lead_two">→ runs past midnight, so it is written as two rules</string>
+    <string name="schedule_lead_midnight">→ ends at midnight: one rule, to the day\'s last second</string>
+    <string name="schedule_lead_one">→ written as one rule</string>
+    <!-- %1$s: the other windows, comma-separated. -->
+    <string name="schedule_overlaps">Overlaps %1$s. Both apply, so the device is out from the earlier start to the later end.</string>
+    <string name="schedule_remove">Remove window</string>
+    <!-- Time fields and the time dialog (also System › Schedules). -->
+    <string name="schedule_field_at">AT</string>
+    <string name="schedule_field_from">FROM</string>
+    <string name="schedule_field_to">TO</string>
+    <string name="schedule_time_at">At</string>
+    <string name="schedule_time_from">From</string>
+    <string name="schedule_time_to">To</string>
+    <string name="schedule_set_at">Set at</string>
+    <string name="schedule_set_from">Set from</string>
+    <string name="schedule_set_to">Set to</string>
+    <string name="schedule_time_hint">24-hour time on the router\'s clock, like 21:00 or 0700.</string>
+    <string name="schedule_time_invalid">Not a time of day.</string>
+    <string name="schedule_clock_decides">THE ROUTER\'S CLOCK DECIDES</string>
+    <!-- %1$s: why. -->
+    <string name="schedule_clock_error">couldn\'t read it: %1$s</string>
+    <string name="schedule_ntp_on">NTP ON</string>
+    <string name="schedule_ntp_off">NTP OFF</string>
+    <string name="schedule_cd_time">Time</string>
+    <string name="schedule_warn_ntp">NTP is off on the router, so nothing keeps its clock right, and the windows drift with it.</string>
+    <!-- %1$s: the router's zone; %2$s: how far apart, "5 h 30 min". With _example, %3$s is a window's start on the router's clock and %4$s the same moment on this phone's. -->
+    <string name="schedule_warn_behind">The router keeps time in %1$s, %2$s behind this phone. The windows run on the router\'s clock:</string>
+    <string name="schedule_warn_behind_example">The router keeps time in %1$s, %2$s behind this phone. The windows run on the router\'s clock: %3$s there is %4$s here.</string>
+    <string name="schedule_warn_ahead">The router keeps time in %1$s, %2$s ahead of this phone. The windows run on the router\'s clock:</string>
+    <string name="schedule_warn_ahead_example">The router keeps time in %1$s, %2$s ahead of this phone. The windows run on the router\'s clock: %3$s there is %4$s here.</string>
+    <string name="schedule_warn_rules">The router\'s zone reads the same as this phone\'s today, but changes for daylight saving on other dates, so the windows will run off for part of the year.</string>
+    <string name="schedule_open_time">Set the router\'s zone and NTP in Time ›</string>
+
+    <!-- System › LEDs (#18). sysfs names, trigger names (phy0, switch0), procd, START and the
+         netdev modes link, tx and rx stay as they are. -->
+    <string name="leds_journal_screen">System › LEDs</string>
+    <!-- An LED by what it lights for, from its sysfs name. WAN, LAN, USB, WPS, SIM and LED are names. -->
+    <string name="leds_name_power">Power</string>
+    <string name="leds_name_status">Status</string>
+    <string name="leds_name_system">System</string>
+    <string name="leds_name_wifi_2g">Wi-Fi 2.4G</string>
+    <string name="leds_name_wifi_5g">Wi-Fi 5G</string>
+    <string name="leds_name_wifi_6g">Wi-Fi 6G</string>
+    <string name="leds_name_wifi">Wi-Fi</string>
+    <string name="leds_name_wan">WAN</string>
+    <string name="leds_name_lan">LAN</string>
+    <string name="leds_name_ethernet">Ethernet</string>
+    <string name="leds_name_internet">Internet</string>
+    <string name="leds_name_usb">USB</string>
+    <string name="leds_name_wps">WPS</string>
+    <string name="leds_name_mesh">Mesh</string>
+    <string name="leds_name_signal">Signal</string>
+    <string name="leds_name_bluetooth">Bluetooth</string>
+    <string name="leds_name_sd">SD card</string>
+    <string name="leds_name_sim">SIM</string>
+    <string name="leds_name_port">Port</string>
+    <string name="leds_name_led">LED</string>
+    <!-- %1$s: the name; %2$s: its number, "LAN 2". -->
+    <string name="leds_name_numbered">%1$s %2$s</string>
+    <!-- Colours an LED, or LEDs together, can show. -->
+    <string name="leds_colour_white">White</string>
+    <string name="leds_colour_red">Red</string>
+    <string name="leds_colour_green">Green</string>
+    <string name="leds_colour_blue">Blue</string>
+    <string name="leds_colour_yellow">Yellow</string>
+    <string name="leds_colour_amber">Amber</string>
+    <string name="leds_colour_orange">Orange</string>
+    <string name="leds_colour_cyan">Cyan</string>
+    <string name="leds_colour_magenta">Magenta</string>
+    <string name="leds_colour_violet">Violet</string>
+    <string name="leds_colour_purple">Purple</string>
+    <string name="leds_colour_pink">Pink</string>
+    <string name="leds_colour_lime">Lime</string>
+    <!-- A lone LED's patterns. -->
+    <string name="leds_pattern_solid">Solid</string>
+    <string name="leds_pattern_slow">Slow blink</string>
+    <string name="leds_pattern_fast">Fast blink</string>
+    <!-- An installed watch's colour that no choice here reproduces. -->
+    <string name="leds_pattern_custom">Custom</string>
+    <!-- The three states the connectivity watch tells apart, and what each means. -->
+    <string name="leds_state_internet">Internet</string>
+    <string name="leds_state_internet_body">A default route is up and a public address answers</string>
+    <string name="leds_state_upstream">Upstream, no internet</string>
+    <string name="leds_state_upstream_body">Route and link are there, nothing answers</string>
+    <string name="leds_state_down">No upstream</string>
+    <string name="leds_state_down_body">No default route, or its link has no carrier</string>
+    <!-- The state the watch shows now, after "showing". -->
+    <string name="leds_current_internet">internet</string>
+    <string name="leds_current_upstream">upstream, no internet</string>
+    <string name="leds_current_down">no upstream</string>
+    <!-- Modes an LED can be put in; the first ones also name kernel triggers. -->
+    <string name="leds_mode_default">Board default</string>
+    <string name="leds_mode_off">Off</string>
+    <string name="leds_mode_on">On</string>
+    <string name="leds_mode_blink">Blink</string>
+    <string name="leds_mode_heartbeat">Heartbeat</string>
+    <string name="leds_mode_netdev">Network activity</string>
+    <!-- Kernel triggers. %1$s: the radio's phy number, or the trigger's own name (switch0, mmc0, cpu1). -->
+    <string name="leds_trigger_phy_traffic">Wi-Fi traffic · phy%1$s</string>
+    <string name="leds_trigger_phy_rx">Wi-Fi receive · phy%1$s</string>
+    <string name="leds_trigger_phy_tx">Wi-Fi transmit · phy%1$s</string>
+    <string name="leds_trigger_phy_clients">Wi-Fi clients · phy%1$s</string>
+    <string name="leds_trigger_phy_radio">Wi-Fi radio on · phy%1$s</string>
+    <string name="leds_trigger_oneshot">One-shot</string>
+    <string name="leds_trigger_switch">Switch port activity · %1$s</string>
+    <string name="leds_trigger_usbport">USB port</string>
+    <string name="leds_trigger_mmc">SD card activity · %1$s</string>
+    <string name="leds_trigger_disk">Disk activity</string>
+    <string name="leds_trigger_cpu">CPU activity · %1$s</string>
+    <string name="leds_trigger_panic">Kernel panic</string>
+    <!-- %1$d and %2$d: milliseconds on and off. -->
+    <string name="leds_describe_blink">Blink · %1$d/%2$d ms</string>
+    <!-- %1$s: a network device; %2$s: the netdev modes, "link tx rx". -->
+    <string name="leds_describe_netdev">Activity on %1$s</string>
+    <string name="leds_describe_netdev_modes">Activity on %1$s · %2$s</string>
+    <!-- What the store says. %1$s: an LED. -->
+    <string name="leds_error_none">No LEDs under /sys/class/leds on this router.</string>
+    <string name="leds_error_read">Couldn\'t read the LEDs: %1$s</string>
+    <string name="leds_fail_no_led">No LED called %1$s.</string>
+    <string name="leds_fail_name">Unsupported LED name.</string>
+    <string name="leds_fail_watched">%1$s is driven by the connectivity watch. Remove the watch, or take the LED out of its lens.</string>
+    <string name="leds_fail_pick_dev">Pick a network device for the LED to follow.</string>
+    <!-- %1$s: a network device. -->
+    <string name="leds_fail_no_dev">%1$s is not a device on this router.</string>
+    <string name="leds_notice_default">%1$s already has its board default.</string>
+    <!-- %1$s: an LED; %2$s: its new mode. Also the journal's title. -->
+    <string name="leds_done_mode">%1$s → %2$s</string>
+    <string name="leds_notice_all_default">Every LED is already at its board default.</string>
+    <string name="leds_done_reset">LEDs back to their board defaults.</string>
+    <string name="leds_fail_pattern">None of that pattern\'s LEDs are on this router.</string>
+    <!-- %1$s: why. -->
+    <string name="leds_error_preview">Preview failed: %1$s</string>
+    <string name="leds_fail_lens_empty">The lens has no LEDs in it.</string>
+    <string name="leds_done_watch_updated">Connectivity watch updated.</string>
+    <string name="leds_done_watch_installed">Connectivity watch installed and running.</string>
+    <string name="leds_done_watch_removed">Connectivity watch removed.</string>
+    <string name="leds_done_watch_running">Connectivity watch running.</string>
+    <string name="leds_done_watch_stopped">Connectivity watch stopped.</string>
+    <!-- The journal's titles for the same changes. -->
+    <string name="leds_title_reset">LEDs back to their board defaults</string>
+    <string name="leds_title_watch_updated">Connectivity watch updated</string>
+    <string name="leds_title_watch_installed">Connectivity watch installed and running</string>
+    <string name="leds_title_watch_removed">Connectivity watch removed</string>
+    <string name="leds_title_watch_running">Connectivity watch running</string>
+    <string name="leds_title_watch_stopped">Connectivity watch stopped</string>
+    <string name="leds_reread">LEDs re-read</string>
+    <!-- The screen. -->
+    <string name="leds_connect">Connect to a router to see its LEDs.</string>
+    <string name="leds_reading">Reading /sys/class/leds…</string>
+    <!-- %1$d: LEDs the kernel lists. -->
+    <string name="leds_count">LEDS · %1$d</string>
+    <string name="leds_reset_all">Reset all to board defaults</string>
+    <string name="leds_watch_title">Connectivity watch</string>
+    <string name="leds_watch_not_installed">Not installed · colours the LEDs white, yellow or red by internet state</string>
+    <!-- %1$s: the state shown now (leds_current_*). -->
+    <string name="leds_watch_running">Running · showing %1$s</string>
+    <string name="leds_watch_running_no_boot">Running · showing %1$s · not at boot</string>
+    <string name="leds_watch_stopped_boot">Stopped · starts at boot</string>
+    <string name="leds_watch_installed_stopped">Installed · stopped</string>
+    <string name="leds_legacy">A hand-installed ledwatch service is on this router. Installing the watch from here replaces it.</string>
+    <!-- The LEDs behind one window of the case, which mix into colours. -->
+    <string name="leds_lens">Lens</string>
+    <string name="leds_lens_none">No LEDs picked</string>
+    <string name="leds_lens_about">The LEDs that share one window. Colours below are what they can make together — a red, green and blue LED behind one lens give seven.</string>
+    <!-- %1$s: an LED; %2$s: its colour word as the kernel names it (red, green). -->
+    <string name="leds_lens_chip">%1$s · %2$s</string>
+    <string name="leds_lens_chip_no_colour">%1$s · no colour</string>
+    <string name="leds_lens_too_few">This lens cannot tell three states apart. Pick more LEDs, or a multicolour one.</string>
+    <string name="leds_check_every">Check every</string>
+    <!-- %1$d: seconds between checks. -->
+    <string name="leds_seconds">%1$d s</string>
+    <string name="leds_save">Save colours</string>
+    <string name="leds_install">Install on router</string>
+    <string name="leds_remove_watch">Remove the watch</string>
+    <string name="leds_watch_about">Installs a small script and a procd service (START 97, kept across upgrades). It pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 out of the upstream device.</string>
+    <string name="leds_showing">showing…</string>
+    <string name="leds_preview">Preview</string>
+    <string name="leds_tag_watch">WATCH</string>
+    <string name="leds_driven">driven by the connectivity watch</string>
+    <!-- %1$s: what the LED does now. -->
+    <string name="leds_now">now %1$s</string>
+    <!-- %1$d: the LED's max_brightness. -->
+    <string name="leds_max">max %1$d</string>
+    <!-- What the device tree sets the LED to. %1$s: a trigger. -->
+    <string name="leds_board">board: %1$s</string>
+    <string name="leds_board_on">board: on</string>
+    <string name="leds_board_off">board: off</string>
+    <string name="leds_mode">MODE</string>
+    <string name="leds_mode_default_body">Delete this LED\'s setting; the device tree decides again</string>
+    <string name="leds_mode_blink_body">Pick on and off times</string>
+    <string name="leds_mode_netdev_body">Follow a network device\'s link or traffic</string>
+    <string name="leds_blink_ms">BLINK · MS</string>
+    <!-- %1$d and %2$d: milliseconds on and off. -->
+    <string name="leds_blink_fast">Fast · %1$d/%2$d</string>
+    <string name="leds_blink_medium">Medium · %1$d/%2$d</string>
+    <string name="leds_blink_slow">Slow · %1$d/%2$d</string>
+    <string name="leds_blink_pulse">Pulse · %1$d/%2$d</string>
+    <string name="leds_blink_apply">Blink %1$d/%2$d ms</string>
+    <string name="leds_device">DEVICE</string>
+    <string name="leds_no_devices">No network devices were listed.</string>
+    <string name="leds_light_on">LIGHT ON</string>
+    <!-- %1$s: a network device. -->
+    <string name="leds_follow">Follow %1$s</string>
 </resources>

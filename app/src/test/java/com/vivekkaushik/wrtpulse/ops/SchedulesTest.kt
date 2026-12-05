@@ -222,12 +222,12 @@ class SchedulesTest {
         assertEquals(listOf("Sat", "Sun"), Schedules.order(setOf("Sun", "Sat")))
         assertEquals(listOf("Mon", "Wed", "Fri"), Schedules.order(setOf("Fri", "Mon", "Wed")))
         assertEquals(Schedules.DAYS, Schedules.order(Schedules.DAYS.toSet()))
-        assertEquals("Su–Th", Schedules.daysLabel(schoolNights.days))
-        assertEquals("Mo–Fr", Schedules.daysLabel(weekdays))
-        assertEquals("Fr Sa", Schedules.daysLabel(weekend.days))
-        assertEquals("Mo We Fr", Schedules.daysLabel(setOf("Mon", "Wed", "Fri")))
-        assertEquals("every day", Schedules.daysLabel(Schedules.DAYS.toSet()))
-        assertEquals("Su–Th 21:00–07:00", Schedules.summary(schoolNights))
+        assertEquals("Su–Th", Schedules.daysLabel(schoolNights.days).en())
+        assertEquals("Mo–Fr", Schedules.daysLabel(weekdays).en())
+        assertEquals("Fr Sa", Schedules.daysLabel(weekend.days).en())
+        assertEquals("Mo We Fr", Schedules.daysLabel(setOf("Mon", "Wed", "Fri")).en())
+        assertEquals("every day", Schedules.daysLabel(Schedules.DAYS.toSet()).en())
+        assertEquals("Su–Th 21:00–07:00", Schedules.summary(schoolNights).en())
         assertEquals("Mon", Schedules.day("monday"))
         assertEquals("Thu", Schedules.day("Th"))
         // As fw4's parse_enum: the first day the prefix fits.
@@ -396,14 +396,14 @@ class SchedulesTest {
         val s = stateAt("2026-12-07T20:41", w)
         assertFalse(s.active)
         assertEquals(at("2026-12-07T21:00"), s.next)
-        assertEquals("sleeps 21:00", Schedules.sleepsLabel(s))
-        assertEquals("in 19 min", Schedules.startsIn(s.next!!, s.now!!))
-        assertEquals("NEXT 21:00", Schedules.tag(s))
+        assertEquals("sleeps 21:00", Schedules.sleepsLabel(s)?.en())
+        assertEquals("in 19 min", Schedules.startsIn(s.next!!, s.now!!).en())
+        assertEquals("NEXT 21:00", Schedules.tag(s)?.en()?.uppercase())
         // Saturday morning after seven: nothing until Monday night.
         val sat = stateAt("2026-12-12T08:00", w)
         assertEquals(at("2026-12-14T21:00"), sat.next)
         assertNull(Schedules.sleepsLabel(sat))
-        assertEquals("NEXT MON 21:00", Schedules.tag(sat))
+        assertEquals("NEXT MON 21:00", Schedules.tag(sat)?.en()?.uppercase())
     }
 
     @Test
@@ -421,8 +421,8 @@ class SchedulesTest {
         val morning = SchedWindow(2, "Morning", setOf("Sat"), "00:00", "07:00")
         val s = stateAt("2026-12-11T22:00", evening, morning)
         assertEquals(at("2026-12-12T07:00"), s.until)
-        assertEquals("until 07:00", Schedules.untilLabel(s.until!!, s.now!!))
-        assertEquals("UNTIL 07:00", Schedules.tag(s))
+        assertEquals("until 07:00", Schedules.untilLabel(s.until!!, s.now!!).en())
+        assertEquals("UNTIL 07:00", Schedules.tag(s)?.en()?.uppercase())
         assertEquals(evening, s.focus)
         // The next start is after the run, a week on.
         assertEquals(at("2026-12-18T21:00"), s.next)
@@ -434,7 +434,7 @@ class SchedulesTest {
         val s = stateAt("2026-12-07T22:30", w)
         assertFalse(s.active)
         assertNull(s.next)
-        assertNull(Schedules.tag(s))
+        assertNull(Schedules.tag(s)?.en()?.uppercase())
         val blind = Schedules.state(listOf(schoolNights), Schedules.routerRules(mac, listOf(schoolNights)), null)
         assertFalse(blind.active)
         assertEquals(schoolNights, blind.focus)
@@ -452,10 +452,10 @@ class SchedulesTest {
 
     @Test
     fun `a run a day or more away names its day`() {
-        assertEquals("until Mon 07:00", Schedules.untilLabel(at("2026-12-14T07:00"), at("2026-12-12T22:00")))
-        assertEquals("in 2 h 5 min", Schedules.startsIn(at("2026-12-07T21:00"), at("2026-12-07T18:55")))
-        assertEquals("in 3 h", Schedules.startsIn(at("2026-12-07T21:00"), at("2026-12-07T18:00")))
-        assertEquals("Fri 21:00", Schedules.startsIn(at("2026-12-11T21:00"), at("2026-12-07T18:00")))
+        assertEquals("until Mon 07:00", Schedules.untilLabel(at("2026-12-14T07:00"), at("2026-12-12T22:00")).en())
+        assertEquals("in 2 h 5 min", Schedules.startsIn(at("2026-12-07T21:00"), at("2026-12-07T18:55")).en())
+        assertEquals("in 3 h", Schedules.startsIn(at("2026-12-07T21:00"), at("2026-12-07T18:00")).en())
+        assertEquals("Fri 21:00", Schedules.startsIn(at("2026-12-11T21:00"), at("2026-12-07T18:00")).en())
     }
 
     // ---- the live ruleset ----

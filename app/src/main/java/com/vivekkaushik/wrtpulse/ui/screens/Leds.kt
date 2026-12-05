@@ -30,10 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.ops.LedMode
 import com.vivekkaushik.wrtpulse.ops.LedOps
@@ -41,6 +43,8 @@ import com.vivekkaushik.wrtpulse.ops.LedPattern
 import com.vivekkaushik.wrtpulse.ops.LedwatchConfig
 import com.vivekkaushik.wrtpulse.ops.RouterLed
 import com.vivekkaushik.wrtpulse.ops.WatchState
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
@@ -71,9 +75,9 @@ fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: () -> Unit) {
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("LEDs", onBack) {
+        FormTopBar(stringResource(R.string.system_row_leds), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -82,7 +86,7 @@ fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: () -> Unit) {
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to see its LEDs.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.leds_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -95,18 +99,18 @@ fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: () -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                store.error?.let { Text(it, style = sans(11f, 500, Wrt.Red)) }
+                store.error?.let { Text(it.resolve(), style = sans(11f, 500, Wrt.Red)) }
                 store.notice?.let {
-                    Text(it, style = mono(10.5f, 500, Wrt.AccentInk), modifier = Modifier.clickable { /* dismiss on reload */ })
+                    Text(it.resolve(), style = mono(10.5f, 500, Wrt.AccentInk), modifier = Modifier.clickable { /* dismiss on reload */ })
                 }
                 when {
-                    store.loading && !store.loaded -> Text("Reading /sys/class/leds…", style = sans(11.5f, 500, Wrt.TextDim))
+                    store.loading && !store.loaded -> Text(stringResource(R.string.leds_reading), style = sans(11.5f, 500, Wrt.TextDim))
                     store.loaded && store.leds.isEmpty() -> Unit
                     store.loaded -> {
                         WatchCard(store)
-                        SectionLabel("LEDS · ${store.leds.size}", tracking = 0.14)
+                        SectionLabel(stringResource(R.string.leds_count, store.leds.size), tracking = 0.14)
                         LedCard(store, onEdit = { editing = it })
-                        GhostButton("Reset all to board defaults") {
+                        GhostButton(stringResource(R.string.leds_reset_all)) {
                             if (!store.applying) scope.launch { store.resetAll() }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -155,14 +159,16 @@ private fun WatchCard(store: LedStore) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(WrtIcons.Leds, null, Modifier.size(18.dp), tint = Wrt.TextTertiary)
             Column(Modifier.weight(1f)) {
-                Text("Connectivity watch", style = sans(13f, 600))
+                Text(stringResource(R.string.leds_watch_title), style = sans(13f, 600))
                 Text(
                     when {
-                        !installed -> "Not installed · colours the LEDs white, yellow or red by internet state"
-                        watch?.running == true -> "Running · showing ${stateLabel(watch.current)}" +
-                            (if (watch.enabled) "" else " · not at boot")
-                        watch?.enabled == true -> "Stopped · starts at boot"
-                        else -> "Installed · stopped"
+                        !installed -> stringResource(R.string.leds_watch_not_installed)
+                        watch?.running == true -> stringResource(
+                            if (watch.enabled) R.string.leds_watch_running else R.string.leds_watch_running_no_boot,
+                            stateLabel(watch.current),
+                        )
+                        watch?.enabled == true -> stringResource(R.string.leds_watch_stopped_boot)
+                        else -> stringResource(R.string.leds_watch_installed_stopped)
                     },
                     style = sans(10.5f, 400, if (installed && watch?.running != true) Wrt.Amber else Wrt.TextDim),
                 )
@@ -176,7 +182,7 @@ private fun WatchCard(store: LedStore) {
 
         if (watch?.legacy == true) {
             Text(
-                "A hand-installed ledwatch service is on this router. Installing the watch from here replaces it.",
+                stringResource(R.string.leds_legacy),
                 style = sans(10.5f, 500, Wrt.Amber, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -191,9 +197,10 @@ private fun WatchCard(store: LedStore) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Lens", style = sans(12.5f, 600))
+                Text(stringResource(R.string.leds_lens), style = sans(12.5f, 600))
                 Text(
-                    store.lens.map { s -> LedOps.label(s) }.sorted().joinToString(" · ").ifEmpty { "No LEDs picked" },
+                    store.lens.map { s -> LedOps.labelText(s).resolve() }.sorted().joinToString(" · ")
+                        .ifEmpty { stringResource(R.string.leds_lens_none) },
                     style = sans(10.5f, 400, Wrt.TextDim), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -201,13 +208,18 @@ private fun WatchCard(store: LedStore) {
         }
         if (lensOpen) {
             Text(
-                "The LEDs that share one window. Colours below are what they can make together — a red, green and blue LED behind one lens give seven.",
+                stringResource(R.string.leds_lens_about),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (if (coloured.isEmpty()) store.leds else coloured).forEach { led ->
-                    FilterChip(led.label + " · " + (led.colour ?: "no colour"), led.sysfs in store.lens, size = 11f) {
+                    val name = led.labelText.resolve()
+                    FilterChip(
+                        led.colour?.let { stringResource(R.string.leds_lens_chip, name, it) } ?: stringResource(R.string.leds_lens_chip_no_colour, name),
+                        led.sysfs in store.lens,
+                        size = 11f,
+                    ) {
                         store.toggleLens(led.sysfs)
                     }
                 }
@@ -218,7 +230,7 @@ private fun WatchCard(store: LedStore) {
 
         if (palette.size < 2) {
             Text(
-                "This lens cannot tell three states apart. Pick more LEDs, or a multicolour one.",
+                stringResource(R.string.leds_lens_too_few),
                 style = sans(11f, 500, Wrt.Amber), modifier = Modifier.padding(vertical = 10.dp),
             )
         } else {
@@ -235,21 +247,23 @@ private fun WatchCard(store: LedStore) {
             }
             HorizontalHairline()
             Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Check every", style = sans(11.5f, 500, Wrt.TextSecondary))
+                Text(stringResource(R.string.leds_check_every), style = sans(11.5f, 500, Wrt.TextSecondary))
                 FlexSpacer()
                 listOf(3, 5, 10, 30).forEach { s ->
-                    FilterChip("$s s", interval == s, size = 11f, mono = true, padH = 9.dp, padV = 4.dp) { interval = s }
+                    FilterChip(stringResource(R.string.leds_seconds, s), interval == s, size = 11f, mono = true, padH = 9.dp, padV = 4.dp) { interval = s }
                 }
             }
             val chosen = WatchState.values().mapNotNull { st -> palette.firstOrNull { it.id == picks[st] }?.let { st to it } }.toMap()
             val cfg = if (chosen.size == WatchState.values().size) LedwatchConfig(chosen, intervalS = interval) else null
             val working = store.applying
             PrimaryButton(
-                when {
-                    working -> "Working…"
-                    installed -> "Save colours"
-                    else -> "Install on router"
-                },
+                stringResource(
+                    when {
+                        working -> R.string.common_working
+                        installed -> R.string.leds_save
+                        else -> R.string.leds_install
+                    }
+                ),
                 color = if (working || cfg == null) Wrt.BorderCard else Wrt.Accent,
                 textColor = if (working || cfg == null) Wrt.TextDim else Wrt.OnAccent,
             ) {
@@ -257,12 +271,12 @@ private fun WatchCard(store: LedStore) {
             }
             if (installed) {
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Remove the watch", textColor = Wrt.Red, border = Wrt.Red.copy(alpha = 0.4f)) {
+                GhostButton(stringResource(R.string.leds_remove_watch), textColor = Wrt.Red, border = Wrt.Red.copy(alpha = 0.4f)) {
                     if (!working) scope.launch { store.removeWatch() }
                 }
             }
             Text(
-                "Installs a small script and a procd service (START 97, kept across upgrades). It pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 out of the upstream device.",
+                stringResource(R.string.leds_watch_about),
                 style = sans(10f, 400, Wrt.TextFaint, lineHeight = 14.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -270,7 +284,9 @@ private fun WatchCard(store: LedStore) {
     }
 }
 
-private fun stateLabel(key: String?): String = WatchState.values().firstOrNull { it.key == key }?.label?.lowercase() ?: (key ?: "—")
+@Composable
+private fun stateLabel(key: String?): String =
+    WatchState.values().firstOrNull { it.key == key }?.let { stringResource(it.current) } ?: (key ?: "—")
 
 @Composable
 private fun StateRow(
@@ -284,13 +300,13 @@ private fun StateRow(
     Column(Modifier.padding(vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(state.label, style = sans(12.5f, 600))
-                Text(state.body, style = sans(10.5f, 400, Wrt.TextDim))
+                Text(stringResource(state.label), style = sans(12.5f, 600))
+                Text(stringResource(state.body), style = sans(10.5f, 400, Wrt.TextDim))
             }
             val chosen = palette.firstOrNull { it.id == picked }
             if (chosen != null) {
                 Text(
-                    if (previewing) "showing…" else "Preview",
+                    stringResource(if (previewing) R.string.leds_showing else R.string.leds_preview),
                     style = mono(10f, 600, if (previewing) Wrt.TextDim else Wrt.AccentInk),
                     modifier = Modifier
                         .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -327,7 +343,7 @@ private fun PatternChip(pattern: LedPattern, selected: Boolean, onClick: () -> U
                 .background(Color(pattern.swatch), CircleShape)
                 .border(1.dp, Wrt.BorderInput, CircleShape),
         )
-        Text(pattern.label, style = sans(11f, if (selected) 600 else 500, if (selected) Wrt.TextPrimary else Wrt.TextSecondary), maxLines = 1)
+        Text(pattern.label.resolve(), style = sans(11f, if (selected) 600 else 500, if (selected) Wrt.TextPrimary else Wrt.TextSecondary), maxLines = 1)
     }
 }
 
@@ -356,13 +372,16 @@ private fun LedCard(store: LedStore, onEdit: (String) -> Unit) {
                 LedDot(led)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(led.label, style = sans(13f, 600))
-                        if (led.multicolor) MonoTag("RGB")
-                        if (watched) MonoTag("WATCH", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+                        Text(led.labelText.resolve(), style = sans(13f, 600))
+                        if (led.multicolor) MonoTag("RGB") // i18n-keep: the LED kind's name
+                        if (watched) MonoTag(stringResource(R.string.leds_tag_watch), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                     }
                     Text(
-                        led.sysfs + " · " + (if (watched) "driven by the connectivity watch" else LedOps.describe(mode)) +
-                            (if (mode is LedMode.BoardDefault && !watched) " · now ${LedOps.liveLabel(led).lowercase()}" else ""),
+                        listOfNotNull(
+                            led.sysfs,
+                            if (watched) stringResource(R.string.leds_driven) else LedOps.describe(mode).resolve(),
+                            if (mode is LedMode.BoardDefault && !watched) stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve().lowercase()) else null,
+                        ).joinToString(" · "),
                         style = mono(10f, 500, Wrt.TextDim),
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
@@ -379,7 +398,7 @@ private fun LedCard(store: LedStore, onEdit: (String) -> Unit) {
 @Composable
 private fun LedDot(led: RouterLed) {
     val colour = Color(LedOps.swatch(led.colour ?: led.channels.firstOrNull()))
-    val on = led.lit || led.trigger != "none"
+    val on = led.lit || led.trigger != "none" // i18n-keep: the kernel's trigger name
     Box(
         Modifier
             .size(12.dp)
@@ -396,7 +415,7 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
     val current = store.modeOf(led)
     var draft by remember(led.sysfs) { mutableStateOf<LedMode?>(null) }
     var working by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<UiText?>(null) }
 
     fun apply(mode: LedMode) {
         if (working) return
@@ -420,14 +439,20 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LedDot(led)
-                Text(led.label, style = sans(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(led.labelText.resolve(), style = sans(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 listOfNotNull(
                     led.sysfs,
-                    "now ${LedOps.liveLabel(led).lowercase()}",
-                    "max ${led.maxBrightness}",
-                    store.dtOf(led.sysfs)?.let { dt -> "board: ${dt.trigger?.let(LedOps::triggerLabel) ?: if (dt.defaultOn == true) "on" else "off"}" },
+                    stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve().lowercase()),
+                    stringResource(R.string.leds_max, led.maxBrightness),
+                    store.dtOf(led.sysfs)?.let { dt ->
+                        when {
+                            dt.trigger != null -> stringResource(R.string.leds_board, LedOps.triggerLabel(dt.trigger).resolve())
+                            dt.defaultOn == true -> stringResource(R.string.leds_board_on)
+                            else -> stringResource(R.string.leds_board_off)
+                        }
+                    },
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 4.dp),
@@ -437,16 +462,16 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
             Spacer(Modifier.height(14.dp))
             when (d) {
                 null -> {
-                    SectionLabel("MODE", size = 9f, tracking = 0.14)
+                    SectionLabel(stringResource(R.string.leds_mode), size = 9f, tracking = 0.14)
                     Spacer(Modifier.height(6.dp))
                     LedOps.modesFor(led).forEach { mode ->
                         val isCurrent = mode::class == current::class && (mode !is LedMode.Raw || mode == current)
                         ModeRow(
-                            label = LedOps.modeLabel(mode),
+                            label = LedOps.modeLabel(mode).resolve(),
                             body = when (mode) {
-                                LedMode.BoardDefault -> "Delete this LED's setting; the device tree decides again"
-                                is LedMode.Blink -> "Pick on and off times"
-                                is LedMode.Netdev -> "Follow a network device's link or traffic"
+                                LedMode.BoardDefault -> stringResource(R.string.leds_mode_default_body)
+                                is LedMode.Blink -> stringResource(R.string.leds_mode_blink_body)
+                                is LedMode.Netdev -> stringResource(R.string.leds_mode_netdev_body)
                                 is LedMode.Raw -> mode.trigger
                                 else -> null
                             },
@@ -461,29 +486,34 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
                     }
                 }
                 is LedMode.Blink -> {
-                    SectionLabel("BLINK · MS", size = 9f, tracking = 0.14)
+                    SectionLabel(stringResource(R.string.leds_blink_ms), size = 9f, tracking = 0.14)
                     Spacer(Modifier.height(6.dp))
                     listOf(100 to 100, 200 to 200, 500 to 500, 1000 to 1000, 100 to 900, 2000 to 2000).forEach { (on, off) ->
                         val pick = LedMode.Blink(on, off)
                         ModeRow(
-                            label = when {
-                                on == off && on <= 200 -> "Fast · $on/$off"
-                                on == off && on <= 500 -> "Medium · $on/$off"
-                                on == off -> "Slow · $on/$off"
-                                else -> "Pulse · $on/$off"
-                            },
+                            label = stringResource(
+                                when {
+                                    on == off && on <= 200 -> R.string.leds_blink_fast
+                                    on == off && on <= 500 -> R.string.leds_blink_medium
+                                    on == off -> R.string.leds_blink_slow
+                                    else -> R.string.leds_blink_pulse
+                                },
+                                on, off,
+                            ),
                             body = null,
                             current = d == pick,
                         ) { draft = pick }
                     }
                     Spacer(Modifier.height(10.dp))
-                    PrimaryButton(if (working) "Working…" else "Blink ${d.onMs}/${d.offMs} ms") { apply(d) }
+                    PrimaryButton(
+                        if (working) stringResource(R.string.common_working) else stringResource(R.string.leds_blink_apply, d.onMs, d.offMs),
+                    ) { apply(d) }
                 }
                 is LedMode.Netdev -> {
-                    SectionLabel("DEVICE", size = 9f, tracking = 0.14)
+                    SectionLabel(stringResource(R.string.leds_device), size = 9f, tracking = 0.14)
                     Spacer(Modifier.height(6.dp))
                     if (store.netdevs.isEmpty()) {
-                        Text("No network devices were listed.", style = sans(11f, 500, Wrt.Amber))
+                        Text(stringResource(R.string.leds_no_devices), style = sans(11f, 500, Wrt.Amber))
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             store.netdevs.forEach { dev ->
@@ -492,17 +522,17 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    SectionLabel("LIGHT ON", size = 9f, tracking = 0.14)
+                    SectionLabel(stringResource(R.string.leds_light_on), size = 9f, tracking = 0.14)
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip("link", d.link, size = 11f, mono = true) { draft = d.copy(link = !d.link) }
-                        FilterChip("tx", d.tx, size = 11f, mono = true) { draft = d.copy(tx = !d.tx) }
-                        FilterChip("rx", d.rx, size = 11f, mono = true) { draft = d.copy(rx = !d.rx) }
+                        FilterChip("link", d.link, size = 11f, mono = true) { draft = d.copy(link = !d.link) } // i18n-keep: netdev's mode word
+                        FilterChip("tx", d.tx, size = 11f, mono = true) { draft = d.copy(tx = !d.tx) } // i18n-keep: netdev's mode word
+                        FilterChip("rx", d.rx, size = 11f, mono = true) { draft = d.copy(rx = !d.rx) } // i18n-keep: netdev's mode word
                     }
                     Spacer(Modifier.height(12.dp))
                     val ok = d.dev.isNotBlank() && (d.link || d.tx || d.rx)
                     PrimaryButton(
-                        if (working) "Working…" else "Follow ${d.dev.ifEmpty { "—" }}",
+                        if (working) stringResource(R.string.common_working) else stringResource(R.string.leds_follow, d.dev.ifEmpty { "—" }),
                         color = if (ok && !working) Wrt.Accent else Wrt.BorderCard,
                         textColor = if (ok && !working) Wrt.OnAccent else Wrt.TextDim,
                     ) { if (ok) apply(d) }
@@ -511,10 +541,10 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
             }
 
             failure?.let {
-                Text(it, style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(10.dp))
-            GhostButton(if (d == null) "Close" else "Back") {
+            GhostButton(stringResource(if (d == null) R.string.common_close else R.string.common_back)) {
                 if (!working) { if (d == null) onDismiss() else { draft = null; failure = null } }
             }
         }
