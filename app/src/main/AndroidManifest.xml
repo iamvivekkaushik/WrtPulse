@@ -4,6 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Background alerts (#17), Android 13+. Asked for in context, when the first alert is
+         switched on, never at launch. No location permission: the alerts' home check goes by the
+         Wi-Fi network's gateway and the router's pinned host key, not by the Wi-Fi name. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
         <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -25,11 +29,14 @@
              it. Everything then moves twice: the step bar slides under the status bar, Connect
              lands on top of the password field, and a keyboard-sized gap opens under the
              button. Resizing leaves the insets to Compose, which is the only one measuring. -->
+        <!-- singleTop so an alert's tap reaches the running app through onNewIntent instead of
+             stacking a second activity, and a second composition, on top of it. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|uiMode"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.WrtPulse"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

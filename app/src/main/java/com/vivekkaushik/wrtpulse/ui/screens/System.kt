@@ -93,6 +93,9 @@ fun SystemScreen(
     /** Entries in this router's change journal (#25); null while it is read. */
     journalCount: Int? = null,
     onOpenJournal: () -> Unit = {},
+    /** How many background alerts (#17) are on for this router; null while read. */
+    alertsOn: Int? = null,
+    onOpenAlerts: () -> Unit = {},
     onOpenFirmware: () -> Unit = {},
     onOpenReset: () -> Unit = {},
     onOpenCountry: () -> Unit = {},
@@ -247,6 +250,16 @@ fun SystemScreen(
                         else -> "$journalCount change${if (journalCount == 1) "" else "s"} · on this phone · secrets masked"
                     },
                     onClick = onOpenJournal,
+                )
+                // Background alerts (#17). Settings on this phone, so the demo opens it too.
+                SystemRow(
+                    WrtIcons.Bell, "Alerts",
+                    when (alertsOn) {
+                        null -> "router down · new device · flash · firmware"
+                        0 -> "off · nothing runs in the background"
+                        else -> "$alertsOn on · a short check every 15 min"
+                    },
+                    onClick = onOpenAlerts,
                 )
                 SystemRow(WrtIcons.LiveLogs, "Live logs", "logread -f · streaming", onClick = onOpenLogs, last = true)
             }
