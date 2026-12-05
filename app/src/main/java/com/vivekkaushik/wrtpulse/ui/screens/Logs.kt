@@ -59,6 +59,16 @@ import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Dmesg
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import com.vivekkaushik.wrtpulse.ops.LogSearch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -96,7 +106,14 @@ fun LogsScreen(
         live != null -> live.logs.toList()
         else -> ticker.logs
     }
-    val logs = if (filtering) allLogs.filter { it.src.startsWith(sources[sourceFilter]) } else allLogs
+    val byChip = if (filtering) allLogs.filter { it.src.startsWith(sources[sourceFilter]) } else allLogs
+    // The search row: plain text, or a regex with `.*` on. It filters what is on the phone,
+    // matching the line as shown and as Copy takes it; nothing is sent to the router.
+    var query by rememberSaveable { mutableStateOf("") }
+    var regex by rememberSaveable { mutableStateOf(false) }
+    val search = remember(query, regex) { LogSearch(query, regex) }
+    val logs = search.filter(byChip) { it.searchText }
+    val focus = LocalFocusManager.current
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         ConnectionTopBar(
             routerName = routerName,
@@ -156,25 +173,60 @@ fun LogsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(".*", style = mono(10f, 600, Wrt.AccentInk))
+            // `.*` switches between plain text (dim) and regex (lit).
             Text(
-                when {
-                    dmesg -> kernel?.error?.let { "couldn't read: $it" } ?: "kernel ring buffer"
-                    live != null -> if (sourceFilter >= 0) sources[sourceFilter] else "all sources"
-                    else -> "dhcp|dnsmasq"
-                },
-                style = mono(11f, 500, if (dmesg && kernel?.error != null) Wrt.AmberText else Wrt.TextTertiary),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                ".*",
+                style = mono(10f, 600, if (regex) Wrt.AccentInk else Wrt.TextFaint),
+                modifier = Modifier
+                    .clickable { regex = !regex }
+                    .semantics { contentDescription = if (regex) "regex search on" else "regex search off" }
+                    .padding(vertical = 8.dp),
             )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val error = if (dmesg) kernel?.error else null
+                if (query.isEmpty()) {
+                    Text(
+                        when {
+                            error != null -> "couldn't read: $error"
+                            dmesg -> "search kernel ring buffer"
+                            filtering -> "search ${sources[sourceFilter]}"
+                            else -> "search all sources"
+                        },
+                        style = mono(11f, 500, if (error != null) Wrt.AmberText else Wrt.TextFaint),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it.replace("\n", " ").take(LogSearch.MAX_QUERY) },
+                    textStyle = mono(11f, 500, Wrt.TextPrimary),
+                    singleLine = true,
+                    cursorBrush = SolidColor(Wrt.AccentInk),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (query.isNotEmpty()) {
+                Text(
+                    "✕",
+                    style = mono(10f, 600, Wrt.TextDim),
+                    modifier = Modifier
+                        .clickable { query = ""; focus.clearFocus() }
+                        .semantics { contentDescription = "clear search" }
+                        .padding(horizontal = 2.dp, vertical = 8.dp),
+                )
+            }
             Text(
                 when {
                     dmesg && kernel != null && !kernel.loaded -> "reading…"
-                    dmesg || live != null -> "${logs.size} lines"
-                    else -> "214 match"
+                    search.invalidPattern -> "not a regex · ${logs.size} match"
+                    search.active -> "${logs.size} match"
+                    else -> "${logs.size} lines"
                 },
-                style = mono(9.5f, 500, Wrt.TextDim),
+                style = mono(9.5f, 500, if (search.invalidPattern) Wrt.AmberText else Wrt.TextDim),
+                maxLines = 1,
             )
         }
         // stream
@@ -386,3 +438,4 @@ private fun KernelRow(ln: com.vivekkaushik.wrtpulse.data.LogLine, onTap: () -> U
         )
     }
 }
+

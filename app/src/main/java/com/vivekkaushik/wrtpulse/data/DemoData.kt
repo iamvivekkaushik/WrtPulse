@@ -92,6 +92,13 @@ enum class LogTone {
 
 data class LogLine(val time: String, val tone: LogTone, val src: String, val msg: String, val tok: String, val raw: String = "") {
     val color: Color get() = tone.color
+
+    /**
+     * What the Logs search matches: the line as the router printed it, which is what Copy line
+     * takes. The demo's made-up lines have no raw text, so theirs is put together from what shows.
+     */
+    val searchText: String
+        get() = raw.ifEmpty { listOf(time, src, msg, tok).filter { it.isNotEmpty() }.joinToString(" ") }
 }
 
 object Demo {
