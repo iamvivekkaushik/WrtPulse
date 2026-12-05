@@ -266,7 +266,7 @@ class UsageStore(
         val out = session.exec(Commands.NLBW_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout))
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /**

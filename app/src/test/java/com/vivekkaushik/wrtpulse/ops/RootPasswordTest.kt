@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -184,8 +185,8 @@ class RootPasswordInputTest {
 
     @Test
     fun `the hint counts characters the way the design does`() {
-        assertEquals("16 characters · hard to guess", RootPassword.strength("blue-kettle-orbi").words)
-        assertEquals("1 character · easy to guess", RootPassword.strength("x").words)
+        assertEquals("16 characters · hard to guess", RootPassword.strength("blue-kettle-orbi").words?.en())
+        assertEquals("1 character · easy to guess", RootPassword.strength("x").words?.en())
     }
 }
 

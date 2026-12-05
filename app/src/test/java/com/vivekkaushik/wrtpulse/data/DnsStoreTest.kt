@@ -396,10 +396,9 @@ class DnsStoreTest {
         val store = store(router)
         store.load()
         store.lookupName = "; reboot"
-        assertTrue(store.lookupTargetProblem() != null)
+        assertEquals("A target can't contain spaces.", store.lookupProblem()?.en())
         assertNull(store.startLookup())
         store.lookupName = "1.1.1.1"
-        assertNull(store.lookupTargetProblem())
         assertEquals("Type a name to look up, not an address.", store.lookupProblem()?.en())
         assertNull(store.startLookup())
         store.lookupName = "example.org"

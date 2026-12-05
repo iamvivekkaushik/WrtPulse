@@ -29,15 +29,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.data.LossLine
 import com.vivekkaushik.wrtpulse.data.LossText
 import com.vivekkaushik.wrtpulse.data.ResetStore
 import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
+import com.vivekkaushik.wrtpulse.ui.styledFormat
+import com.vivekkaushik.wrtpulse.ui.styledResource
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.mono
@@ -55,8 +63,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var result by remember { mutableStateOf<String?>(null) }
-    // The backup's outcome, typed with ConfigArchive (#18, batch 9); the reset's stays a String.
+    var result by remember { mutableStateOf<Outcome?>(null) }
     var backup by remember { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { store?.load() }
@@ -72,13 +79,13 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                WrtIcons.ChevronLeft, "back",
+                WrtIcons.ChevronLeft, stringResource(R.string.common_back),
                 Modifier.size(18.dp).clickable(onClick = onBack),
                 tint = Wrt.DangerText,
             )
-            Text("Factory reset", style = sans(15f, 650, Wrt.DangerText), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.reset_title), style = sans(15f, 650, Wrt.DangerText), modifier = Modifier.weight(1f))
             Text(
-                "DANGER ZONE",
+                stringResource(R.string.reset_danger_zone),
                 style = mono(9f, 600, Wrt.Red),
                 modifier = Modifier
                     .border(1.dp, Wrt.Red.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
@@ -88,7 +95,7 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
 
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to reset it.", style = sans(12f, 500, Wrt.DangerDim))
+                Text(stringResource(R.string.reset_connect), style = sans(12f, 500, Wrt.DangerDim))
             }
             return@Column
         }
@@ -98,7 +105,7 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
             return@Column
         }
 
-        val name = store.board?.hostname?.ifBlank { null } ?: "this router"
+        val name = store.board?.hostname?.ifBlank { null }
         val release = store.board?.release
         Column(
             Modifier
@@ -109,16 +116,14 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(7.dp).background(Wrt.Red, CircleShape))
-                Text("CANNOT BE UNDONE", style = mono(10f, 600, Wrt.Red))
+                Text(stringResource(R.string.reset_cannot_undo), style = mono(10f, 600, Wrt.Red))
             }
             Text(
-                "Reset $name to factory defaults?",
+                name?.let { stringResource(R.string.reset_question_named, it) } ?: stringResource(R.string.reset_question),
                 style = sans(21f, 650, Wrt.DangerText, lineHeight = 26.sp),
             )
             Text(
-                "Erases every setting in /overlay and reboots. " +
-                    (release?.let { "Firmware $it stays; " } ?: "The firmware stays; ") +
-                    "the router comes back as a fresh OpenWrt install.",
+                release?.let { stringResource(R.string.reset_erases_release, it) } ?: stringResource(R.string.reset_erases),
                 style = sans(12f, 400, Wrt.DangerBody, lineHeight = 18.sp),
             )
 
@@ -135,21 +140,21 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
                     .background(Wrt.DangerCodeBg, RoundedCornerShape(12.dp))
                     .padding(horizontal = 13.dp, vertical = 10.dp),
             ) {
-                Text("# runs on hold", style = mono(10.5f, 400, Wrt.DangerDim, lineHeight = 18.sp))
+                Text(stringResource(R.string.common_runs_on_hold), style = mono(10.5f, 400, Wrt.DangerDim, lineHeight = 18.sp))
                 Text(
-                    "$ firstboot -y && reboot",
+                    "$ firstboot -y && reboot", // i18n-keep: the command
                     style = mono(10.5f, 400, Wrt.DangerLoss, lineHeight = 18.sp),
                 )
             }
 
-            store.error?.let { Text(it, style = sans(11f, 500, Wrt.Red, lineHeight = 16.sp)) }
+            store.error?.let { Text(it.resolve(), style = sans(11f, 500, Wrt.Red, lineHeight = 16.sp)) }
 
             Spacer(Modifier.height(2.dp))
-            HoldToConfirm("Hold to reset & reboot") {
+            HoldToConfirm(stringResource(R.string.reset_hold)) {
                 scope.launch { result = store.reset() }
             }
             Text(
-                "Hold 3 s to confirm · release to cancel",
+                stringResource(R.string.common_hold_hint),
                 style = sans(10.5f, 400, Wrt.DangerDim),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -158,7 +163,7 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().height(38.dp).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Cancel", style = sans(13f, 600, Wrt.DangerOutlineText))
+                Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.DangerOutlineText))
             }
         }
     }
@@ -174,12 +179,12 @@ private fun LossCard(store: ResetStore) {
             .background(Wrt.DangerCode, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text("WHAT YOU LOSE", style = mono(9f, 600, Wrt.DangerDim))
+        Text(stringResource(R.string.reset_what_you_lose), style = mono(9f, 600, Wrt.DangerDim))
         Spacer(Modifier.height(9.dp))
         val losses = store.losses
         if (losses.isEmpty()) {
             Text(
-                if (store.loading) "Reading the config…" else "Couldn't read the config — reset anyway only if you know what is on here.",
+                stringResource(if (store.loading) R.string.reset_reading else R.string.reset_unread),
                 style = sans(12f, 400, Wrt.DangerBody, lineHeight = 18.sp),
             )
             return@Column
@@ -199,24 +204,33 @@ private fun LossCard(store: ResetStore) {
     }
 }
 
-/** Values in mono and the verdict in bold, as the design sets them. */
+/** Values in mono and the verdict in bold, as the design sets them, in the line's one sentence. */
 @Composable
-private fun annotate(line: List<LossText>) = buildAnnotatedString {
-    line.forEach { piece ->
+private fun annotate(line: LossLine): AnnotatedString {
+    if (line.args.isEmpty()) return AnnotatedString(line.pattern.resolve())
+    val pattern = when (val p = line.pattern) {
+        is UiText.Res -> stringResource(p.id)
+        is UiText.Plural -> pluralStringResource(p.id, p.count)
+        is UiText.Verbatim -> p.text
+    }
+    val args = line.args.map { piece ->
         when (piece) {
-            is LossText.Plain -> append(piece.text)
-            is LossText.Mono -> withStyle(
-                SpanStyle(
-                    fontFamily = mono(10.5f, 500, Wrt.DangerMono).fontFamily,
-                    fontSize = 10.5.sp,
-                    color = Wrt.DangerMono,
-                )
-            ) { append(piece.text) }
-            is LossText.Strong -> withStyle(
-                SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight(650))
-            ) { append(piece.text) }
+            is LossText.Plain -> AnnotatedString(piece.text.resolve())
+            is LossText.Mono -> buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        fontFamily = mono(10.5f, 500, Wrt.DangerMono).fontFamily,
+                        fontSize = 10.5.sp,
+                        color = Wrt.DangerMono,
+                    )
+                ) { append(piece.text) }
+            }
+            is LossText.Strong -> buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight(650))) { append(piece.text.resolve()) }
+            }
         }
     }
+    return styledFormat(pattern, *args.toTypedArray())
 }
 
 /**
@@ -224,7 +238,7 @@ private fun annotate(line: List<LossText>) = buildAnnotatedString {
  * one when there is not — the reset is still allowed either way, it is the user's router.
  */
 @Composable
-private fun BackupLine(store: ResetStore, result: String?, backup: Outcome?, onBackUp: () -> Unit) {
+private fun BackupLine(store: ResetStore, result: Outcome?, backup: Outcome?, onBackUp: () -> Unit) {
     val file = store.backupFile
     val context = LocalContext.current
     if (file != null) {
@@ -238,17 +252,18 @@ private fun BackupLine(store: ResetStore, result: String?, backup: Outcome?, onB
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.Green)
+            val fileName = buildAnnotatedString {
+                withStyle(SpanStyle(fontSize = 10.sp, color = Wrt.AccentInk)) { append(file.name) }
+            }
+            val files = store.backupFiles
             Text(
-                buildAnnotatedString {
-                    append("Backup saved to this phone first · ")
-                    withStyle(SpanStyle(fontSize = 10.sp, color = Wrt.AccentInk)) { append(file.name) }
-                    store.backupFiles?.let { append(" · $it files") }
-                },
+                if (files != null) styledFormat(pluralStringResource(R.plurals.reset_backup_saved_files, files), AnnotatedString(files.toString()), fileName)
+                else styledResource(R.string.reset_backup_saved, fileName),
                 style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "Share",
+                stringResource(R.string.common_share),
                 style = sans(11f, 600, Wrt.AccentInk),
                 modifier = Modifier.clickable { shareBackup(context, file) },
             )
@@ -267,13 +282,13 @@ private fun BackupLine(store: ResetStore, result: String?, backup: Outcome?, onB
         Icon(WrtIcons.Warning, null, Modifier.size(13.dp), tint = Wrt.Amber)
         Text(
             store.progress?.resolve() ?: backup?.takeIf { it.kind == Outcome.Kind.Failed }?.text?.resolve()
-                ?: result?.takeIf { it.startsWith("Failed") }
-                ?: "No backup on this phone yet — after the reset there is nothing to put back.",
+                ?: result?.takeIf { it.kind == Outcome.Kind.Failed }?.text?.resolve()
+                ?: stringResource(R.string.reset_no_backup),
             style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp),
             modifier = Modifier.weight(1f),
         )
         Text(
-            if (store.busy) "Working…" else "Back up now",
+            stringResource(if (store.busy) R.string.common_working else R.string.reset_back_up_now),
             style = sans(11f, 600, if (store.busy) Wrt.DangerDim else Wrt.AccentInk),
             modifier = Modifier.clickable(enabled = !store.busy, onClick = onBackUp),
         )
@@ -295,11 +310,10 @@ private fun AmberNote(store: ResetStore) {
     ) {
         Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(13.dp), tint = Wrt.Amber)
         Text(
-            buildAnnotatedString {
-                append("If you reach this router over its Wi-Fi, there is no Wi-Fi after the reset — plug in by cable and re-add it at ")
-                withStyle(SpanStyle(fontSize = 10.5.sp)) { append(ResetStore.DEFAULT_ADDRESS) }
-                append(".")
-            },
+            styledResource(
+                R.string.reset_wifi_note,
+                buildAnnotatedString { withStyle(SpanStyle(fontSize = 10.5.sp)) { append(ResetStore.DEFAULT_ADDRESS) } },
+            ),
             style = sans(11f, 400, Wrt.AmberText, lineHeight = 17.sp),
         )
     }
@@ -317,21 +331,17 @@ private fun ResettingPanel(store: ResetStore) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(7.dp).background(Wrt.Amber, CircleShape))
-            Text("RESETTING — DON'T POWER OFF", style = mono(10f, 600, Wrt.Amber))
+            Text(stringResource(R.string.reset_resetting), style = mono(10f, 600, Wrt.Amber))
         }
-        Text("Erasing settings…", style = sans(22f, 650, Wrt.DangerText))
+        Text(stringResource(R.string.reset_erasing), style = sans(22f, 650, Wrt.DangerText))
         Text(
-            "firstboot is away and the link is gone — that is expected. " +
-                "The router reboots as a fresh install at " +
-                "${ResetStore.DEFAULT_ADDRESS}, with a new host key, so it comes back as a new " +
-                "entry rather than this one.",
+            stringResource(R.string.reset_away, ResetStore.DEFAULT_ADDRESS),
             style = sans(12.5f, 400, Wrt.DangerBody, lineHeight = 19.sp),
         )
         store.backupFile?.let {
             Spacer(Modifier.height(6.dp))
             Text(
-                "Your settings are on this phone as ${it.name} — restore them from Backup once " +
-                    "the router is added again.",
+                stringResource(R.string.reset_settings_on_phone, it.name),
                 style = sans(12f, 400, Wrt.AccentBody, lineHeight = 18.sp),
             )
         }

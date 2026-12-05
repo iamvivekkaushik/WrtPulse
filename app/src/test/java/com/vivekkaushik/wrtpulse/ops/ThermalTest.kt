@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.Demo
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,7 +12,7 @@ class ThermalTest {
     @Test
     fun `a filogic router reads as CPU and two radios labelled by band, hottest first`() {
         val s = Thermal.parse(Demo.tempsRaw, mapOf("phy0-ap0" to "2.4G", "phy1-ap0" to "5G"))
-        assertEquals(listOf("CPU", "Wi-Fi 5G radio", "Wi-Fi 2.4G radio"), s.map { it.label })
+        assertEquals(listOf("CPU", "Wi-Fi 5G radio", "Wi-Fi 2.4G radio"), s.map { it.label.en() })
         assertEquals("thermal_zone0 · cpu-thermal", s[0].source)
         assertEquals("hwmon2 · mt7915_phy1", s[1].source)
         assertEquals("hwmon1 · mt7915_phy0", s[2].source)
@@ -37,7 +38,7 @@ class ThermalTest {
             /sys/class/net/wlan0-1/phy80211/name:phy0
         """.trimIndent()
         val s = Thermal.parse(text, mapOf("wlan0" to "5G", "wlan0-1" to "5G"))
-        assertEquals("Wi-Fi 5G radio", s.single().label)
+        assertEquals("Wi-Fi 5G radio", s.single().label.en())
     }
 
     @Test
@@ -49,7 +50,7 @@ class ThermalTest {
             /sys/class/net/phy0-ap0/phy80211/name:phy0
         """.trimIndent()
         val s = Thermal.parse(text, mapOf("phy0-ap0" to "2.4G"))
-        assertEquals("Wi-Fi radio (phy1)", s.single().label)
+        assertEquals("Wi-Fi radio (phy1)", s.single().label.en())
     }
 
     @Test
@@ -59,7 +60,7 @@ class ThermalTest {
             /sys/class/hwmon/hwmon3/temp1_input:51000
             /sys/class/net/phy1-ap0/phy80211/name:phy1
         """.trimIndent()
-        assertEquals("Wi-Fi 5G radio", Thermal.parse(text, mapOf("phy1-ap0" to "5G")).single().label)
+        assertEquals("Wi-Fi 5G radio", Thermal.parse(text, mapOf("phy1-ap0" to "5G")).single().label.en())
     }
 
     @Test
@@ -71,7 +72,7 @@ class ThermalTest {
             /sys/class/net/wlan1/phy80211/name:phy1
         """.trimIndent()
         val s = Thermal.parse(text, mapOf("wlan1" to "5G"))
-        assertEquals("Wi-Fi 5G radio", s.single().label)
+        assertEquals("Wi-Fi 5G radio", s.single().label.en())
         assertEquals("hwmon2 · ath10k_hwmon", s.single().source)
     }
 
@@ -85,7 +86,7 @@ class ThermalTest {
             /sys/class/net/phy0.1-ap0/phy80211/name:phy0
         """.trimIndent()
         val s = Thermal.parse(text, mapOf("phy0.0-ap0" to "2.4G", "phy0.1-ap0" to "5G"))
-        assertEquals("Wi-Fi 2.4G/5G radio", s.single().label)
+        assertEquals("Wi-Fi 2.4G/5G radio", s.single().label.en())
     }
 
     @Test
@@ -100,9 +101,9 @@ class ThermalTest {
             /sys/class/thermal/thermal_zone0/temp:41000
         """.trimIndent()
         val s = Thermal.parse(text)
-        assertEquals(setOf("CPU package", "CPU core 0"), s.filter { it.source.startsWith("hwmon") }.map { it.label }.toSet())
-        assertEquals("hwmon1 · coretemp · Core 0", s.first { it.label == "CPU core 0" }.source)
-        assertEquals("CPU package", s.first { it.source.startsWith("thermal_zone0") }.label)
+        assertEquals(setOf("CPU package", "CPU core 0"), s.filter { it.source.startsWith("hwmon") }.map { it.label.en() }.toSet())
+        assertEquals("hwmon1 · coretemp · Core 0", s.first { it.label.en() == "CPU core 0" }.source)
+        assertEquals("CPU package", s.first { it.source.startsWith("thermal_zone0") }.label.en())
     }
 
     @Test
@@ -113,7 +114,7 @@ class ThermalTest {
             /sys/class/hwmon/hwmon4/temp2_input:35000
         """.trimIndent()
         val s = Thermal.parse(text)
-        assertEquals(listOf("nct6775 · temp2", "nct6775 · temp1"), s.map { it.label })
+        assertEquals(listOf("nct6775 · temp2", "nct6775 · temp1"), s.map { it.label.en() })
         assertEquals("hwmon4 · nct6775 · temp2", s[0].source)
     }
 
@@ -124,7 +125,7 @@ class ThermalTest {
             /sys/class/thermal/thermal_zone0/temp:48686
         """.trimIndent()
         val s = Thermal.parse(text).single()
-        assertEquals("CPU", s.label)
+        assertEquals("CPU", s.label.en())
         assertEquals(48.686f, s.celsius, 0.001f)
     }
 
@@ -161,11 +162,11 @@ class ThermalTest {
 
     @Test
     fun `zone types read as what they measure`() {
-        assertEquals("CPU", Thermal.zoneLabel("cpu_thermal"))
-        assertEquals("SoC", Thermal.zoneLabel("soc-thermal"))
-        assertEquals("CPU package", Thermal.zoneLabel("x86_pkg_temp"))
-        assertEquals("Board (ACPI)", Thermal.zoneLabel("acpitz"))
-        assertEquals("wifi-thermal", Thermal.zoneLabel("wifi-thermal"))
+        assertEquals("CPU", Thermal.zoneLabel("cpu_thermal").en())
+        assertEquals("SoC", Thermal.zoneLabel("soc-thermal").en())
+        assertEquals("CPU package", Thermal.zoneLabel("x86_pkg_temp").en())
+        assertEquals("Board (ACPI)", Thermal.zoneLabel("acpitz").en())
+        assertEquals("wifi-thermal", Thermal.zoneLabel("wifi-thermal").en())
     }
 
     @Test

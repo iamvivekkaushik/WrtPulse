@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.security.MessageDigest
 
 /** What root's entry says about logging in with a password. */
@@ -54,8 +56,8 @@ data class RootPasswordInfo(
     val hasPasswd: Boolean get() = passwdPath != null
 }
 
-/** The strength hint under the new-password field: how many of four segments, and in words. */
-data class PasswordStrength(val level: Int, val words: String)
+/** The strength hint under the new-password field: how many of four segments, and in words (null at level 0). */
+data class PasswordStrength(val level: Int, val words: UiText?)
 
 object RootPassword {
 
@@ -124,11 +126,11 @@ object RootPassword {
      * Nothing else is guessed at — length or alphabet limits are left to the fresh login,
      * which is the real test of what passwd stored.
      */
-    fun problem(password: CharSequence, repeat: CharSequence): String? = when {
-        password.isEmpty() -> "Type a new password."
-        password.any { it.isISOControl() } -> "Line breaks and control characters can't be typed into passwd."
-        repeat.isEmpty() -> "Type it again to be sure."
-        !sameChars(password, repeat) -> "The two entries don't match."
+    fun problem(password: CharSequence, repeat: CharSequence): UiText? = when {
+        password.isEmpty() -> UiText.res(R.string.rootpw_problem_empty)
+        password.any { it.isISOControl() } -> UiText.res(R.string.rootpw_problem_control)
+        repeat.isEmpty() -> UiText.res(R.string.rootpw_problem_repeat)
+        !sameChars(password, repeat) -> UiText.res(R.string.rootpw_mismatch)
         else -> null
     }
 
@@ -152,8 +154,7 @@ object RootPassword {
      */
     fun strength(password: CharSequence): PasswordStrength {
         val n = password.length
-        if (n == 0) return PasswordStrength(0, "")
-        val count = "$n character${if (n == 1) "" else "s"}"
+        if (n == 0) return PasswordStrength(0, null)
         val lower = password.toString().lowercase()
         val obvious = password.all { it == password[0] } ||
             isRun(password) ||
@@ -171,12 +172,12 @@ object RootPassword {
             else -> 2
         }
         val words = when (level) {
-            1 -> "easy to guess"
-            2 -> "could be guessed"
-            3 -> "hard to guess"
-            else -> "very hard to guess"
+            1 -> R.plurals.rootpw_strength_1
+            2 -> R.plurals.rootpw_strength_2
+            3 -> R.plurals.rootpw_strength_3
+            else -> R.plurals.rootpw_strength_4
         }
-        return PasswordStrength(level, "$count · $words")
+        return PasswordStrength(level, UiText.plural(words, n))
     }
 
     /** 12345678, abcdefg, 87654321: each character one step from the last. */
@@ -197,6 +198,22 @@ object RootPassword {
         if (password == null || password.isEmpty() || text.isEmpty()) return text
         val secret = String(password)
         return if (text.contains(secret)) text.replace(secret, "••••••") else text
+    }
+
+    /**
+     * [scrub] through a message (#18): every piece that came from outside the app — the
+     * router's words, an exception's — is scrubbed, however deep in the arguments it sits.
+     */
+    fun scrub(text: UiText, password: CharArray?): UiText = when (text) {
+        is UiText.Verbatim -> UiText.verbatim(scrub(text.text, password))
+        is UiText.Res -> text.copy(args = text.args.map { scrubArg(it, password) })
+        is UiText.Plural -> text.copy(args = text.args.map { scrubArg(it, password) })
+    }
+
+    private fun scrubArg(arg: Any, password: CharArray?): Any = when (arg) {
+        is UiText -> scrub(arg, password)
+        is String -> scrub(arg, password)
+        else -> arg
     }
 }
 

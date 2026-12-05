@@ -227,6 +227,15 @@
     <string name="install_sources">Sizes come from %1$s; free space from df /overlay.</string>
     <string name="install_installing">Installing…</string>
     <string name="install_install">Install</string>
+    <!-- Why the install plan failed (#18, with batch 11). %1$s: the package manager (opkg, apk); %2$s: a package. -->
+    <string name="install_plan_not_in_feed">The %1$s feed doesn\'t offer %2$s — is the router online, and is the package list fresh?</string>
+    <!-- %1$s: a package. -->
+    <string name="install_plan_installed">%1$s is already installed — it only needs to be started.</string>
+    <string name="install_plan_unresolved">Couldn\'t resolve the install — is the router online?</string>
+    <!-- %1$s: the package; %2$s: the kernel module it needs (kmod-crypto-md5); %3$s: the package manager. -->
+    <string name="install_plan_kmod_named">%1$s needs the kernel module %2$s, which the %3$s feed has no build of for this router\'s kernel.</string>
+    <!-- %1$s: the package; %2$s: the package manager. -->
+    <string name="install_plan_kmod">%1$s needs a kernel module the %2$s feed has no build of for this router\'s kernel.</string>
 
     <!-- Clients › Pause: times and lengths. Times are the router's clock (21:40). -->
     <string name="pause_zone_router_time">router time</string>

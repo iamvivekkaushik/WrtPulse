@@ -110,13 +110,13 @@ class PackageStore(private val session: RouterSession) {
 
     suspend fun planInstall(name: String): InstallPlan = try {
         if (!Commands.safePackageName(name)) {
-            InstallPlan(manager, emptyList(), availKb, "Unsupported package name.")
+            InstallPlan(manager, emptyList(), availKb, UiText.res(R.string.packages_unsupported_name))
         } else {
             val out = session.exec(Commands.installPlan(name), timeoutMs = 90_000)
             Parsers.installPlan(Parsers.sections(out.stdout), name)
         }
     } catch (e: SshException) {
-        InstallPlan(manager, emptyList(), availKb, "Failed: ${e.message}")
+        InstallPlan(manager, emptyList(), availKb, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     suspend fun planRemove(name: String): RemovePlan = try {

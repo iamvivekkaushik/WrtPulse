@@ -165,7 +165,7 @@ class Inventory(private val session: RouterSession) {
         val out = session.exec(Commands.NLBW_PLAN, timeoutMs = 60_000)
         Parsers.installPlan(Parsers.sections(out.stdout))
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /** Runs the install the user just approved. opkg on slow flash can take a while. */
@@ -185,7 +185,7 @@ class Inventory(private val session: RouterSession) {
         val out = session.exec(Commands.WOL_PLAN, timeoutMs = 60_000)
         Parsers.installPlan(Parsers.sections(out.stdout), pkg = "etherwake")
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     suspend fun installWol(): Outcome {
@@ -523,11 +523,3 @@ class Inventory(private val session: RouterSession) {
         }
     }
 }
-
-/**
- * Bridge (#18): whether a String install result is a failure, for the install dialog's callers
- * that still return words. Stores converted to [com.vivekkaushik.wrtpulse.text.Outcome] use
- * `PackageInstallDialogOutcome` instead. Delete it, and the dialog's String entry, once no
- * String install is left (Diagnostics and Time, batch 11, are the last).
- */
-fun installFailed(message: String): Boolean = message.startsWith("Failed")

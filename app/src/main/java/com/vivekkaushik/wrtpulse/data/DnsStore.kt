@@ -278,18 +278,14 @@ class DnsStore(
         return if (c is TargetCheck.Ok && c.kind == TargetKind.HOSTNAME) c.target else DEFAULT_NAME
     }
 
-    /** Why the typed name can't be looked up, in the app's words; null when it can (see [lookupTargetProblem]). */
+    /**
+     * Why the typed name can't be looked up, or null when it can: no target at all ([DiagTarget]'s
+     * reason), or an address where a name has to go.
+     */
     fun lookupProblem(): UiText? = when (val c = DiagTarget.check(lookupName)) {
-        is TargetCheck.Bad -> null
+        is TargetCheck.Bad -> c.reason
         is TargetCheck.Ok -> if (c.kind != TargetKind.HOSTNAME) UiText.res(R.string.dns_lookup_not_name) else null
     }
-
-    /**
-     * Why the typed text is no target at all: [DiagTarget]'s own words (ops/Diagnostics.kt),
-     * a String shown as it is until the diagnostics batch (11) of #18 gives them resources —
-     * then this folds into [lookupProblem].
-     */
-    fun lookupTargetProblem(): String? = (DiagTarget.check(lookupName) as? TargetCheck.Bad)?.reason
 
     private suspend fun runLookup(name: String): DnsLookup? = try {
         val out = session.exec(Commands.dnsLookup(name), timeoutMs = LOOKUP_TIMEOUT_MS)
@@ -301,7 +297,7 @@ class DnsStore(
 
     /** Run test: [lookupName] through dnsmasq, as clients ask it. */
     fun startLookup(): Job? {
-        if (lookingUp || lookupProblem() != null || lookupTargetProblem() != null) return null
+        if (lookingUp || lookupProblem() != null) return null
         return scope.launch {
             lookingUp = true
             try {
@@ -319,7 +315,7 @@ class DnsStore(
         val out = session.exec(Commands.dnsPlan(Dns.DOH_PACKAGE), timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout), pkg = Dns.DOH_PACKAGE)
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /**

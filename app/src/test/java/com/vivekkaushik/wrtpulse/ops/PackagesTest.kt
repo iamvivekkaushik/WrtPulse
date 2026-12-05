@@ -1,7 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
-import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.PackageStore
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -161,7 +161,7 @@ class InstallPlanTest {
             mapOf("pm" to "apk", "plan" to "ERROR: unable to select packages"),
             "tcpdump",
         )
-        assertTrue(plan.problem!!.contains("tcpdump"))
+        assertTrue(plan.problem!!.en().contains("tcpdump"))
     }
 }
 

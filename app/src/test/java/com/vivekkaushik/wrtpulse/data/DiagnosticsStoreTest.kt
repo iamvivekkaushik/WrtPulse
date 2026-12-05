@@ -16,6 +16,7 @@ import com.vivekkaushik.wrtpulse.ops.DiagProgram
 import com.vivekkaushik.wrtpulse.ops.DiagTool
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WAN_DUMP
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -340,7 +341,7 @@ class DiagnosticsStoreTest {
         s.start()
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost", s.error)
+        assertEquals("Connection lost", s.error?.en())
         // A new run can follow.
         router.streamFails = false
         assertTrue(s.start())
@@ -356,7 +357,7 @@ class DiagnosticsStoreTest {
         s.stop()
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost", s.error)
+        assertEquals("Connection lost", s.error?.en())
         assertNull(s.stopCheck)
         assertTrue(router.execs.isEmpty())
     }
@@ -376,7 +377,7 @@ class DiagnosticsStoreTest {
         advanceTimeBy(DiagnosticsStore.PID_WAIT_MS + DiagnosticsStore.DRAIN_MS + 1)
         runCurrent()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Couldn't reach the router; the run didn't start.", s.error)
+        assertEquals("Couldn't reach the router; the run didn't start.", s.error?.en())
         assertNull(s.stopCheck)
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
@@ -397,7 +398,7 @@ class DiagnosticsStoreTest {
         router.lines.close()
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost before the run finished.", s.error)
+        assertEquals("Connection lost before the run finished.", s.error?.en())
         assertNull(s.stopCheck)
         assertTrue(router.execs.isEmpty())
     }
@@ -410,11 +411,11 @@ class DiagnosticsStoreTest {
         s.target = "1.1.1.1"
         s.start()
         advanceUntilIdle()
-        assertEquals("Connection lost", s.error)
+        assertEquals("Connection lost", s.error?.en())
         s.target = "a b"
         assertFalse(s.start())
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost", s.error)
+        assertEquals("Connection lost", s.error?.en())
     }
 
     /** The stream ends quietly when the link drops, just as it does when the tool exits. */
@@ -433,7 +434,7 @@ class DiagnosticsStoreTest {
         router.lines.close()
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost before the run finished.", s.error)
+        assertEquals("Connection lost before the run finished.", s.error?.en())
 
         // A ping whose summary came in had finished, whatever the link did next.
         router.connected = true
@@ -476,7 +477,7 @@ class DiagnosticsStoreTest {
         router.lines.close()
         advanceUntilIdle()
         assertEquals(DiagPhase.FAILED, s.phase)
-        assertEquals("Connection lost before the run finished.", s.error)
+        assertEquals("Connection lost before the run finished.", s.error?.en())
     }
 
     /** A latency read that times out makes the session let go of a link that is still up. */
@@ -667,7 +668,7 @@ class DiagnosticsStoreTest {
         assertFalse(s.canPick(DiagTool.PING6))
         assertEquals(
             "Installed iputils-ping, but IPv6 no longer routes out, so Ping6 stays hidden.",
-            s.install(DiagOffer.PING6),
+            s.install(DiagOffer.PING6).text.en(),
         )
         assertFalse(s.canPick(DiagTool.PING6))
         s.pick(DiagTool.PING6)
@@ -726,7 +727,7 @@ class DiagnosticsStoreTest {
         assertEquals(listOf("kmod-crypto-md5", "iputils-ping"), plan.packages.map { it.first })
         assertEquals(79_476L, plan.availKb)
 
-        assertEquals("Installed iputils-ping. Ping6 runs ping -6.", s.install(DiagOffer.PING6))
+        assertEquals("Installed iputils-ping. Ping6 runs ping -6.", s.install(DiagOffer.PING6).text.en())
         // Confirmed by reading the router again, not by the exit code: busybox's ping is there either way.
         assertEquals(
             listOf(Commands.DIAG_PROBE, Commands.installPlan("iputils-ping"), Commands.installPackage("iputils-ping"), Commands.DIAG_PROBE),
@@ -766,7 +767,7 @@ class DiagnosticsStoreTest {
         s.load()
         assertEquals(
             "Failed: ERROR: unable to select packages: kmod-crypto-md5 (no such package)",
-            s.install(DiagOffer.PING6),
+            s.install(DiagOffer.PING6).text.en(),
         )
         assertEquals(Commands.DIAG_PROBE, router.execs.last())
         assertEquals(listOf(DiagOffer.PING6), s.offers)
@@ -806,7 +807,7 @@ class DiagnosticsStoreTest {
         assertEquals(
             "iputils-ping needs the kernel module kmod-crypto-md5, which the opkg feed has no build of " +
                 "for this router's kernel.",
-            s.planInstall(DiagOffer.PING6).problem,
+            s.planInstall(DiagOffer.PING6).problem?.en(),
         )
     }
 
@@ -867,7 +868,7 @@ class DiagnosticsStoreTest {
         assertEquals(listOf("iputils-tracepath"), plan.packages.map { it.first })
         assertEquals(79_476L, plan.availKb)
 
-        assertEquals("Installed iputils-tracepath. Traceroute6 runs tracepath -6.", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals("Installed iputils-tracepath. Traceroute6 runs tracepath -6.", s.install(DiagOffer.TRACEROUTE6).text.en())
         assertEquals(Commands.DIAG_PROBE, router.execs.last())
         assertEquals(DiagnosticsStore.BASE_TOOLS + DiagTool.TRACEROUTE6, s.tools)
         // ping6 is still missing and still offered; ping is still busybox's.
@@ -918,8 +919,8 @@ class DiagnosticsStoreTest {
         // Not in the feed: the read after the plan finds nothing new, and the plan's problem stands.
         router.execs.clear()
         assertEquals(
-            Parsers.installPlan(Parsers.sections(pingPlan), "iputils-ping").problem,
-            s.planInstall(DiagOffer.PING6).problem,
+            Parsers.installPlan(Parsers.sections(pingPlan), "iputils-ping").problem?.en(),
+            s.planInstall(DiagOffer.PING6).problem?.en(),
         )
         assertEquals(listOf(Commands.installPlan("iputils-ping"), Commands.DIAG_PROBE), router.execs)
         assertEquals(listOf(DiagOffer.PING6, DiagOffer.TRACEROUTE6), s.offers)
@@ -927,7 +928,7 @@ class DiagnosticsStoreTest {
         // iputils-ping went in from a terminal meanwhile.
         iputils = true
         pingPlan = plan("apk", "OK: 33.4 MiB in 193 packages")
-        assertEquals("Nothing to install: Ping6 already runs ping -6 on this router.", s.planInstall(DiagOffer.PING6).problem)
+        assertEquals("Nothing to install: Ping6 already runs ping -6 on this router.", s.planInstall(DiagOffer.PING6).problem?.en())
         assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
         assertTrue(DiagTool.PING6 in s.tools)
 
@@ -935,7 +936,7 @@ class DiagnosticsStoreTest {
         tools += " tracepath"
         assertEquals(
             "Nothing to install: Traceroute6 already runs tracepath -6 on this router.",
-            s.planInstall(DiagOffer.TRACEROUTE6).problem,
+            s.planInstall(DiagOffer.TRACEROUTE6).problem?.en(),
         )
         assertTrue(s.offers.isEmpty())
         assertTrue(DiagTool.TRACEROUTE6 in s.tools)
@@ -1036,7 +1037,7 @@ class DiagnosticsStoreTest {
         }
         s.load()
         assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
-        assertEquals("Failed: Unknown package 'iputils-tracepath'.", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals("Failed: Unknown package 'iputils-tracepath'.", s.install(DiagOffer.TRACEROUTE6).text.en())
         assertEquals(Commands.DIAG_PROBE, router.execs.last())
         assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
 
@@ -1072,7 +1073,7 @@ class DiagnosticsStoreTest {
         s.load()
         assertEquals(
             "iputils-tracepath is in, though the install didn't answer (Timed out: installing). Traceroute6 runs tracepath -6.",
-            s.install(DiagOffer.TRACEROUTE6),
+            s.install(DiagOffer.TRACEROUTE6).text.en(),
         )
         assertEquals(Commands.DIAG_PROBE, router.execs.last())
         assertTrue(DiagTool.TRACEROUTE6 in s.tools)
@@ -1088,7 +1089,7 @@ class DiagnosticsStoreTest {
                 else -> null
             }
         }
-        assertEquals("Failed: Timed out: installing", s.install(DiagOffer.TRACEROUTE6))
+        assertEquals("Failed: Timed out: installing", s.install(DiagOffer.TRACEROUTE6).text.en())
         assertEquals(listOf(DiagOffer.TRACEROUTE6), s.offers)
     }
 
@@ -1118,7 +1119,7 @@ class DiagnosticsStoreTest {
         assertEquals(
             "Failed: ERROR: unable to select packages: kmod-crypto-md5 (no such package); " +
                 "re-reading the router failed too: Timed out: reading the router",
-            s.install(DiagOffer.PING6),
+            s.install(DiagOffer.PING6).text.en(),
         )
         // The same for an install that didn't answer at all.
         router.answer = { cmd ->
@@ -1130,7 +1131,7 @@ class DiagnosticsStoreTest {
         }
         assertEquals(
             "Failed: Timed out: installing; re-reading the router failed too: Timed out: reading the router",
-            s.install(DiagOffer.PING6),
+            s.install(DiagOffer.PING6).text.en(),
         )
         assertEquals(listOf(DiagOffer.PING6), s.offers)
     }

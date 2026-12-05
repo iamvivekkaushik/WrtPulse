@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshConnection
@@ -19,6 +20,9 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.PingStats
 import com.vivekkaushik.wrtpulse.ops.TargetCheck
 import com.vivekkaushik.wrtpulse.ops.WanLink
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -130,11 +134,11 @@ class DiagnosticsStore(
     /** The app stopped the run because it outlasted [DiagTool.watchdogMs]. */
     var timedOut by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
         private set
 
     /** Why the interface and tool probe failed; runs still work without it. */
-    var loadError by mutableStateOf<String?>(null)
+    var loadError by mutableStateOf<UiText?>(null)
         private set
     var startedAt by mutableLongStateOf(0L)
         private set
@@ -196,7 +200,7 @@ class DiagnosticsStore(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        loadError = e.message ?: "no answer"
+        loadError = if (e.message != null) e.uiText() else UiText.res(R.string.common_no_answer)
         null
     }
 
@@ -225,11 +229,11 @@ class DiagnosticsStore(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+            return InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
         }
         if (plan.problem == null) return plan
         val now = probe()?.let { DiagProgram.of(offer.tool, it) } ?: return plan
-        return plan.copy(problem = "Nothing to install: ${offer.tool.label} already runs ${now.runsAs} on this router.")
+        return plan.copy(problem = UiText.res(R.string.diag_install_nothing, UiText.res(offer.tool.label), now.runsAs))
     }
 
     /**
@@ -241,38 +245,58 @@ class DiagnosticsStore(
      * outlast the wait and still go in, and the page goes by what the router has.
      */
     /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(offer: DiagOffer): String =
-        session.journal.action(JournalArea.System, "System › Diagnostics", "Install ${offer.pkg}", listOf(Commands.installPackage(offer.pkg))) { installRun(offer) }
+    suspend fun install(offer: DiagOffer): Outcome = session.journal.action(
+        JournalArea.System, UiText.res(R.string.diag_journal_screen), UiText.res(R.string.diag_journal_install, offer.pkg),
+        listOf(Commands.installPackage(offer.pkg)),
+    ) { installRun(offer) }
 
-    private suspend fun installRun(offer: DiagOffer): String {
-        var lost: String? = null
+    private suspend fun installRun(offer: DiagOffer): Outcome {
+        var lost: UiText? = null
         val result = try {
             session.exec(Commands.installPackage(offer.pkg), timeoutMs = INSTALL_TIMEOUT_MS)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            lost = e.message ?: "no answer"
+            lost = if (e.message != null) e.uiText() else UiText.res(R.string.common_no_answer)
             null
         }
+        val tool = UiText.res(offer.tool.label)
+        val exit = result?.takeUnless { it.ok }?.exitCode
         // A read that fails says nothing either way; the install's own complaint still stands.
-        val after = probe() ?: return "Failed: " + when {
-            result == null -> "$lost; re-reading the router failed too: $loadError"
-            result.ok -> "the install ran, but re-reading the router failed: $loadError"
-            else -> "${said(result) ?: "exit ${result.exitCode}"}; re-reading the router failed too: $loadError"
-        }
+        val after = probe() ?: return Outcome.failed(
+            UiText.res(
+                R.string.common_failed,
+                when {
+                    result == null -> UiText.res(R.string.diag_install_reread_failed_too, lost!!, loadError!!)
+                    result.ok -> UiText.res(R.string.diag_install_reread_failed, loadError!!)
+                    else -> UiText.res(R.string.diag_install_reread_failed_too, saidText(result), loadError!!)
+                },
+            ),
+            exit,
+        )
         val now = DiagProgram.of(offer.tool, after)
         if (now == null) {
             val why = when {
-                result == null -> lost
-                result.ok -> "${offer.pkg} went in, but ${offer.tool.label} still has nothing to run."
-                else -> said(result) ?: "exit ${result.exitCode}"
+                result == null -> lost!!
+                result.ok -> UiText.res(R.string.diag_install_still_nothing, offer.pkg, tool)
+                else -> saidText(result)
             }
-            return "Failed: $why"
+            return Outcome.failed(UiText.res(R.string.common_failed, why), exit)
         }
-        val done = if (result == null) "${offer.pkg} is in, though the install didn't answer ($lost)" else "Installed ${offer.pkg}"
-        if (!after.ipv6Up) return "$done, but IPv6 no longer routes out, so ${offer.tool.label} stays hidden."
-        return "$done. ${offer.tool.label} runs ${now.runsAs}."
+        val runs = now.runsAs
+        return Outcome.done(
+            when {
+                result == null && !after.ipv6Up -> UiText.res(R.string.diag_install_unanswered_hidden, offer.pkg, lost!!, tool)
+                result == null -> UiText.res(R.string.diag_install_unanswered, offer.pkg, lost!!, tool, runs)
+                !after.ipv6Up -> UiText.res(R.string.diag_install_done_hidden, offer.pkg, tool)
+                else -> UiText.res(R.string.diag_install_done, offer.pkg, tool, runs)
+            },
+        )
     }
+
+    /** What the package manager said, else its exit status. */
+    private fun saidText(result: ExecResult): UiText =
+        said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, result.exitCode)
 
     /**
      * [next]'s chip is on the page and no run is going. The card shows a run's own command while
@@ -316,7 +340,7 @@ class DiagnosticsStore(
         val pidLine = CompletableDeferred<Int?>()
         announced = pidLine
         job = scope.launch {
-            var failure: String? = null
+            var failure: UiText? = null
             // Set once the stream has ended by itself: the connection it ran on, which is the one
             // to ask whether it was cut off. The session's may be a newer one by then.
             var endedOn: SshConnection? = null
@@ -341,7 +365,7 @@ class DiagnosticsStore(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failure = e.message ?: "The connection dropped."
+                failure = if (e.message != null) e.uiText() else UiText.res(R.string.diag_connection_dropped)
             } finally {
                 pidLine.complete(null)
                 if (runId == id) {
@@ -397,7 +421,7 @@ class DiagnosticsStore(
             if (p == null && late != null) check = endOnRouter(late, prog, id)
             watchdog?.cancel()
             // Still dialling when the Stop gave up on it: the command never left the phone.
-            if (!reached && error == null) error = "Couldn't reach the router; the run didn't start."
+            if (!reached && error == null) error = UiText.res(R.string.diag_unreached)
             if (pid == null && error != null) {
                 // The run never got going on the router, or its stream failed or was cut off
                 // before it said it had: why is the answer.
@@ -433,9 +457,9 @@ class DiagnosticsStore(
      * connection it ran on, is asked: not the session's, which a reconnect may have replaced by
      * then. A ping that printed its summary was through, whatever the link did next.
      */
-    private fun cutOff(t: DiagTool, link: SshConnection): String? =
+    private fun cutOff(t: DiagTool, link: SshConnection): UiText? =
         if (link.isConnected || (t.isPing && stats.summary != null)) null
-        else "Connection lost before the run finished."
+        else UiText.res(R.string.diag_cut_off)
 
     /** The run as text, command first — what Copy and Share hand over. */
     fun transcript(): String = buildString {

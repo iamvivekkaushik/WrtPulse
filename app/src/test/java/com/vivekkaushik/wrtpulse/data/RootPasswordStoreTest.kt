@@ -5,6 +5,7 @@ import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,7 +122,7 @@ class RootPasswordStoreTest {
         store.load()
         val loginsBefore = router.logins.size
         val result = store.change(NEW.toCharArray())
-        assertEquals(PasswordChange.Failed("passwd refused it: passwd: unknown user root"), result)
+        assertEquals("passwd refused it: passwd: unknown user root", (result as PasswordChange.Failed).message.en())
         assertEquals("no fresh login after a failure", loginsBefore, router.logins.size)
         assertTrue(saved.isEmpty())
         assertFalse(store.holdingPassword)
@@ -134,7 +135,7 @@ class RootPasswordStoreTest {
         val (_, store) = passwordRouter(router)
         val result = store.change(NEW.toCharArray())
         assertTrue(result is PasswordChange.Failed)
-        assertTrue((result as PasswordChange.Failed).message.contains("did not change"))
+        assertTrue((result as PasswordChange.Failed).message.en().contains("did not change"))
         assertTrue(saved.isEmpty())
     }
 

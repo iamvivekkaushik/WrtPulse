@@ -473,7 +473,7 @@ class AdblockStore(
         val out = session.exec(Commands.ADBLOCK_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout), pkg = Adblock.PACKAGE)
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /**

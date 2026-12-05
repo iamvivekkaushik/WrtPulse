@@ -460,7 +460,7 @@ internal fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime
     RouterClockRow(
         when {
             t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel.resolve()}"
-            time?.error != null -> stringResource(R.string.schedule_clock_error, time.error.orEmpty())
+            time?.error != null -> stringResource(R.string.schedule_clock_error, time.error?.resolve().orEmpty())
             else -> stringResource(R.string.common_reading)
         },
         ntp = t?.ntp?.enabled,

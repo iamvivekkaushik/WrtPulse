@@ -465,7 +465,7 @@ private fun PlanBox(plan: InstallPlan?) {
     Column(Modifier.padding(top = 12.dp)) {
         when {
             plan == null -> Text(stringResource(R.string.packages_resolving), style = mono(11f, 500, Wrt.TextDim))
-            plan.problem != null -> Text(plan.problem!!, style = sans(12f, 500, Wrt.Red))
+            plan.problem != null -> Text(plan.problem!!.resolve(), style = sans(12f, 500, Wrt.Red))
             else -> Column(
                 Modifier
                     .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -8,6 +9,8 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.TimedRule
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.ZoneSettings
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -94,6 +97,19 @@ enum class ZoneMismatch {
     RULES,
 }
 
+/** A read that came back without a clock in it: `date` printed nothing the app could read. */
+class ClockSilent : IllegalStateException("The router's clock did not answer")
+
+/**
+ * Why a read of the router's clock failed, for a screen (#18): the app's words for a clock that
+ * did not answer, the transport's for anything else; null when the failure says nothing.
+ */
+fun Throwable.clockReadText(): UiText? = when {
+    this is ClockSilent -> UiText.res(R.string.time_error_clock_silent)
+    message != null -> uiText()
+    else -> null
+}
+
 object RouterTimes {
 
     /** The pause sheet's read: the clock, its zone, and whether fw4 is there to end a rule. */
@@ -102,7 +118,7 @@ object RouterTimes {
         val out = session.exec(Commands.PAUSE_CLOCK, timeoutMs = 10_000)
         val readAt = (before + clocks.elapsedMs()) / 2
         RouterClock.from(Parsers.sections(out.stdout), readAt)?.let { Result.success(it) }
-            ?: Result.failure(IllegalStateException("The router's clock did not answer"))
+            ?: Result.failure(ClockSilent())
     } catch (e: SshException) {
         Result.failure(e)
     }
@@ -124,7 +140,7 @@ object RouterTimes {
         val readAt = (elapsedBefore + clocks.elapsedMs()) / 2
         val out = session.exec(Commands.TIME_STATE, timeoutMs = 15_000)
         parse(Parsers.sections(out.stdout) + ("date" to date.stdout), readAt, before, after)?.let { Result.success(it) }
-            ?: Result.failure(IllegalStateException("The router's clock did not answer"))
+            ?: Result.failure(ClockSilent())
     } catch (e: SshException) {
         Result.failure(e)
     }
@@ -179,7 +195,7 @@ object RouterTimes {
 sealed interface ZoneShift {
 
     /** What the screen says was used. */
-    val label: String
+    val label: UiText
 
     /** [end] read in the old zone → the same instant, read in the new one. */
     fun carry(end: LocalDateTime): LocalDateTime
@@ -190,7 +206,7 @@ sealed interface ZoneShift {
      * repeated hour as its first pass — java.time's reading of a wall time that is not one instant.
      */
     data class ByZone(val from: ZoneId, val to: ZoneId) : ZoneShift {
-        override val label: String get() = "tz database, ${from.id} → ${to.id}"
+        override val label: UiText get() = UiText.res(R.string.time_shift_by_zone, from.id, to.id)
         override fun carry(end: LocalDateTime): LocalDateTime =
             ZonedDateTime.ofLocal(end, from, null).withZoneSameInstant(to).toLocalDateTime()
     }
@@ -200,12 +216,20 @@ sealed interface ZoneShift {
      * a daylight-saving change in either zone falls before the end — used only when the tz
      * database cannot say what the router's clock follows.
      */
-    data class ByOffset(val fromSec: Int, val toSec: Int, val source: String) : ZoneShift {
-        override val label: String
-            get() = "offsets now, ${TimeZones.numericOffset(fromSec)} → ${TimeZones.numericOffset(toSec)} ($source)"
+    data class ByOffset(val fromSec: Int, val toSec: Int, val source: OffsetSource) : ZoneShift {
+        override val label: UiText
+            get() = UiText.res(
+                R.string.time_shift_by_offset, TimeZones.numericOffset(fromSec), TimeZones.numericOffset(toSec), UiText.res(source.label),
+            )
         override fun carry(end: LocalDateTime): LocalDateTime =
             LocalDateTime.ofEpochSecond(end.toEpochSecond(ZoneOffset.ofTotalSeconds(fromSec)), 0, ZoneOffset.ofTotalSeconds(toSec))
     }
+}
+
+/** Where [ZoneShift.ByOffset] took the new zone's offset from. */
+enum class OffsetSource(@param:androidx.annotation.StringRes val label: Int) {
+    DRY_RUN(R.string.time_source_dry_run),
+    PHONE(R.string.time_source_phone),
 }
 
 /** One pause's end as uci holds it, and as the zone change rewrites it (both `YYYY-MM-DDTHH:MM:SS`). */
@@ -220,17 +244,17 @@ data class PauseRewrite(val mac: String, val from: String, val to: String) {
 object TimeText {
 
     /** 41 → `41 s`, 192 → `3 min 12 s`, 19800 → `5 h 30 min`, 190800 → `2 d 5 h`. Signs are dropped. */
-    fun span(sec: Long): String {
+    fun span(sec: Long): UiText {
         val s = abs(sec)
-        val d = s / 86_400
-        val h = s % 86_400 / 3600
-        val m = s % 3600 / 60
-        val rest = s % 60
+        val d = (s / 86_400).toInt()
+        val h = (s % 86_400 / 3600).toInt()
+        val m = (s % 3600 / 60).toInt()
+        val rest = (s % 60).toInt()
         return when {
-            d > 0 -> if (h > 0) "$d d $h h" else "$d d"
-            h > 0 -> if (m > 0) "$h h $m min" else "$h h"
-            m > 0 -> if (rest > 0) "$m min $rest s" else "$m min"
-            else -> "$rest s"
+            d > 0 -> if (h > 0) UiText.plural(R.plurals.time_span_d_h, h, d, h) else UiText.plural(R.plurals.time_span_d, d)
+            h > 0 -> if (m > 0) UiText.plural(R.plurals.time_span_h_min, m, h, m) else UiText.plural(R.plurals.time_span_h, h)
+            m > 0 -> if (rest > 0) UiText.plural(R.plurals.time_span_min_s, rest, m, rest) else UiText.plural(R.plurals.time_span_min, m)
+            else -> UiText.plural(R.plurals.time_span_s, rest)
         }
     }
 
@@ -246,18 +270,18 @@ object TimeText {
      * A server list in one line: `0–3.openwrt.pool.ntp.org` for a numbered pool run, the name
      * for one, the first and a count for anything else.
      */
-    fun servers(list: List<String>): String {
-        if (list.isEmpty()) return "no servers"
-        if (list.size == 1) return list.single()
+    fun servers(list: List<String>): UiText {
+        if (list.isEmpty()) return UiText.res(R.string.time_no_servers)
+        if (list.size == 1) return UiText.verbatim(list.single())
         val numbered = list.map { NUMBERED.matchEntire(it) }
         // Digits past what an Int holds are no pool run, just a name that starts with them.
         val numbers = numbered.mapNotNull { it?.groupValues?.get(1)?.toIntOrNull() }
         if (numbers.size == list.size) {
             val suffix = numbered.map { it!!.groupValues[2] }.distinct().singleOrNull()
             if (suffix != null && numbers == (numbers.first()..numbers.first() + list.size - 1).toList()) {
-                return "${numbers.first()}–${numbers.last()}.$suffix"
+                return UiText.verbatim("${numbers.first()}–${numbers.last()}.$suffix")
             }
         }
-        return "${list.first()} +${list.size - 1} more"
+        return UiText.plural(R.plurals.time_servers_more, list.size - 1, list.first(), list.size - 1)
     }
 }

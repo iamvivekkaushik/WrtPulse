@@ -477,9 +477,9 @@ private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
         when {
             !isLive -> null
             t == null -> stringResource(R.string.system_time_sub)
-            mismatch == ZoneMismatch.OFFSET -> stringResource(R.string.system_time_offset, TimeText.span((store?.apartSec() ?: 0).toLong()))
+            mismatch == ZoneMismatch.OFFSET -> stringResource(R.string.system_time_offset, TimeText.span((store?.apartSec() ?: 0).toLong()).resolve())
             mismatch == ZoneMismatch.RULES -> stringResource(R.string.system_time_rules)
-            off != null -> stringResource(R.string.system_time_clock_off, TimeCheck.offText(off.sec))
+            off != null -> stringResource(R.string.system_time_clock_off, TimeCheck.offText(off.sec).resolve())
             else -> stringResource(R.string.system_time_sub)
         },
         when {

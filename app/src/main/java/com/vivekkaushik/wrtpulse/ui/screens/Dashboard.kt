@@ -67,6 +67,7 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.text.resolve
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -154,7 +155,7 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderHair))
                 Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(sensor.label, style = sans(13.5f, 600))
+                        Text(sensor.label.resolve(), style = sans(13.5f, 600))
                         Text(
                             sensor.source,
                             style = mono(10.5f, 500, Wrt.TextDim),

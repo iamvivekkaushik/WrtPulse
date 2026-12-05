@@ -430,9 +430,7 @@ private fun LookupCard(store: DnsStore?, staged: Boolean) {
     val name = store?.lookupName ?: DnsStore.DEFAULT_NAME
     val result: DnsLookup? = if (store == null) Demo.dnsLookup else store.lookup
     val problem = store?.lookupProblem()
-    // DiagTarget's own words, a String until the diagnostics batch of #18 gives them resources.
-    val targetProblem = store?.lookupTargetProblem()
-    val enabled = store != null && !store.lookingUp && !store.applying && problem == null && targetProblem == null
+    val enabled = store != null && !store.lookingUp && !store.applying && problem == null
     Column(
         Modifier
             .fillMaxWidth()
@@ -462,7 +460,6 @@ private fun LookupCard(store: DnsStore?, staged: Boolean) {
         }
         if (store != null) {
             FormTextField(store.lookupName, { store.lookupName = it })
-            targetProblem?.let { Text(it, style = mono(10f, 500, Wrt.Red)) }
             problem?.let { Text(it.resolve(), style = mono(10f, 500, Wrt.Red)) }
         }
         result?.let { r ->

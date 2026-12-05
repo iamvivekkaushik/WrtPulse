@@ -439,7 +439,7 @@ data class InstallPlan(
     val packageManager: String,          // "opkg" or "apk"
     val packages: List<Pair<String, Long?>>, // name to installed size in bytes (null = unknown)
     val availKb: Long?,                  // overlay space before install
-    val problem: String?,                // set when the plan itself failed (no net, no package)
+    val problem: UiText?,                // set when the plan itself failed (no net, no package)
 ) {
     val totalBytes: Long? get() =
         if (packages.isNotEmpty() && packages.all { it.second != null }) packages.sumOf { it.second!! } else null
@@ -1454,12 +1454,12 @@ object Parsers {
             plan.contains("Unknown package", ignoreCase = true) ||
                 plan.contains("unable to select packages", ignoreCase = true) ||
                 (pm == "apk" && plan.contains("ERROR")) ->
-                "The $pm feed doesn't offer $pkg — is the router online, and is the package list fresh?"
+                UiText.res(R.string.install_plan_not_in_feed, pm, pkg)
             // Package present but the binary wasn't found: the service exists, just isn't running.
             plan.contains("is up to date", ignoreCase = true) ->
-                "$pkg is already installed — it only needs to be started."
+                UiText.res(R.string.install_plan_installed, pkg)
             !plan.contains("Installing", ignoreCase = true) ->
-                "Couldn't resolve the install — is the router online?"
+                UiText.res(R.string.install_plan_unresolved)
             else -> null
         }
         // "<package>|<size>" lines, one per package the resolve pulled in.
@@ -1493,7 +1493,7 @@ object Parsers {
      *
      * A module only counts if it isn't [pkg] itself: that one missing is the feed's problem.
      */
-    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): String? {
+    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): UiText? {
         val failed = plan.substringAfter("unable to select packages:", "")
             .ifEmpty { plan.substringAfter("Cannot satisfy the following dependencies", "") }
         val missing = PLAN_MISSING_KMOD.findAll(failed).map { it.groupValues[1] }.firstOrNull { it != pkg }
@@ -1501,9 +1501,9 @@ object Parsers {
         val module = missing
             ?: PLAN_KMOD.findAll(failed).map { it.value.replace(PLAN_KMOD_VERSION, "") }.firstOrNull { it != pkg }
         return if (module != null) {
-            "$pkg needs the kernel module $module, which the $pm feed has no build of for this router's kernel."
+            UiText.res(R.string.install_plan_kmod_named, pkg, module, pm)
         } else {
-            "$pkg needs a kernel module the $pm feed has no build of for this router's kernel."
+            UiText.res(R.string.install_plan_kmod, pkg, pm)
         }
     }
 

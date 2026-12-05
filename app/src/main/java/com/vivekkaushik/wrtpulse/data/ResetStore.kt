@@ -11,14 +11,21 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.io.File
 
-/** One run of a loss line. The design sets values in mono and the verdict in bold. */
+/** One value in a loss line. The design sets values in mono and the verdict in bold. */
 sealed interface LossText {
-    data class Plain(val text: String) : LossText
+    data class Plain(val text: UiText) : LossText
     data class Mono(val text: String) : LossText
-    data class Strong(val text: String) : LossText
+    data class Strong(val text: UiText) : LossText
 }
+
+/**
+ * One line of what a reset erases, as one sentence (#18): [pattern]'s `%1$s` slots take [args]
+ * in order, each set as its kind says. With no [args], [pattern] is the whole line.
+ */
+data class LossLine(val pattern: UiText, val args: List<LossText> = emptyList())
 
 /**
  * A factory reset, which is the one action in the app with nothing behind it.
@@ -41,7 +48,7 @@ class ResetStore(private val session: RouterSession, private val directory: File
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
     /** [ConfigArchive]'s step while [backUp] runs (#18: typed with batch 9's archive). */
     var progress by mutableStateOf<UiText?>(null); private set
 
@@ -49,7 +56,7 @@ class ResetStore(private val session: RouterSession, private val directory: File
     var resetting by mutableStateOf(false); private set
 
     /** What the screen names before it lets the hold arm. */
-    val losses: List<List<LossText>> get() = losses(summary)
+    val losses: List<LossLine> get() = losses(summary)
 
     suspend fun load() {
         if (loading) return
@@ -68,7 +75,7 @@ class ResetStore(private val session: RouterSession, private val directory: File
             error = null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read what a reset would erase: ${e.message}"
+            error = UiText.res(R.string.reset_error_read, e.uiText())
         } finally {
             loading = false
         }
@@ -101,20 +108,20 @@ class ResetStore(private val session: RouterSession, private val directory: File
      * confirming re-read afterwards: the router that comes back has a different host key
      * and a different address, which is the router list's problem, not this screen's.
      */
-    suspend fun reset(): String = session.journal.action(
-        JournalArea.System, "System › Factory reset", "Factory reset", listOf(Commands.FACTORY_RESET),
+    suspend fun reset(): Outcome = session.journal.action(
+        JournalArea.System, UiText.res(R.string.reset_journal_screen), UiText.res(R.string.reset_title), listOf(Commands.FACTORY_RESET),
     ) { resetRun() }
 
-    private suspend fun resetRun(): String {
+    private suspend fun resetRun(): Outcome {
         busy = true
         return try {
             session.exec(Commands.FACTORY_RESET, timeoutMs = 20_000)
             resetting = true
-            "Reset started — the router is rebooting."
+            Outcome.done(UiText.res(R.string.reset_started))
         } catch (e: SshException) {
             // The link dying IS the expected outcome, so a dropped session is not a failure.
             resetting = true
-            "Reset started — the link dropped, which is expected."
+            Outcome.done(UiText.res(R.string.reset_started_dropped))
         } finally {
             busy = false
         }
@@ -131,55 +138,41 @@ class ResetStore(private val session: RouterSession, private val directory: File
          * A line the router has nothing behind is left out rather than shown as zero: an
          * empty count reads as reassurance, and the point of the list is the opposite.
          */
-        fun losses(summary: Parsers.ResetSummary?): List<List<LossText>> = buildList {
+        fun losses(summary: Parsers.ResetSummary?): List<LossLine> = buildList {
             val s = summary ?: return@buildList
             if (s.ssids.isNotEmpty()) {
                 add(
-                    listOf(
-                        LossText.Plain("Wi-Fi networks "),
-                        LossText.Mono(s.ssids.joinToString(" · ")),
-                        LossText.Plain(" — radios come back "),
-                        LossText.Strong("disabled"),
+                    LossLine(
+                        UiText.res(R.string.reset_loss_wifi),
+                        listOf(LossText.Mono(s.ssids.joinToString(" · ")), LossText.Strong(UiText.res(R.string.reset_loss_disabled))),
                     )
                 )
             }
             val counts = buildList {
-                if (s.wanProto == "pppoe") add("PPPoE login")
-                if (s.forwards > 0) add("${s.forwards} forwards")
-                if (s.rules > 0) add("${s.rules} rules")
-                if (s.reservations > 0) add("${s.reservations} reservations")
-            }
-            if (s.lanAddress != null || counts.isNotEmpty()) {
-                add(
-                    buildList {
-                        if (s.lanAddress != null && s.lanAddress != DEFAULT_ADDRESS) {
-                            add(LossText.Plain("LAN "))
-                            add(LossText.Mono(s.lanAddress))
-                            add(LossText.Plain(" → "))
-                            add(LossText.Mono(DEFAULT_ADDRESS))
-                            if (counts.isNotEmpty()) add(LossText.Plain(" · "))
-                        }
-                        if (counts.isNotEmpty()) add(LossText.Plain(counts.joinToString(", ")))
-                    }
-                )
-            }
-            // Always: there is no router without these, so there is nothing to check first.
-            add(
-                listOf(
-                    LossText.Plain(
-                        "Root password, this app's SSH key, and the host key — expect a " +
-                            "changed-key warning"
+                if (s.wanProto == "pppoe") add(UiText.res(R.string.reset_loss_pppoe))
+                if (s.forwards > 0) add(UiText.plural(R.plurals.reset_loss_forwards, s.forwards))
+                if (s.rules > 0) add(UiText.plural(R.plurals.reset_loss_rules, s.rules))
+                if (s.reservations > 0) add(UiText.plural(R.plurals.reset_loss_reservations, s.reservations))
+            }.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) }
+            val moves = s.lanAddress != null && s.lanAddress != DEFAULT_ADDRESS
+            when {
+                moves && counts != null -> add(
+                    LossLine(
+                        UiText.res(R.string.reset_loss_lan_and),
+                        listOf(LossText.Mono(s.lanAddress!!), LossText.Mono(DEFAULT_ADDRESS), LossText.Plain(counts)),
                     )
                 )
-            )
+                moves -> add(LossLine(UiText.res(R.string.reset_loss_lan), listOf(LossText.Mono(s.lanAddress!!), LossText.Mono(DEFAULT_ADDRESS))))
+                counts != null -> add(LossLine(counts))
+            }
+            // Always: there is no router without these, so there is nothing to check first.
+            add(LossLine(UiText.res(R.string.reset_loss_credentials)))
             if (s.packages.isNotEmpty()) {
+                val n = s.packages.size
                 add(
-                    listOf(
-                        LossText.Plain(
-                            if (s.packages.size == 1) "1 package you installed: "
-                            else "${s.packages.size} packages you installed: "
-                        ),
-                        LossText.Mono(s.packages.joinToString(", ")),
+                    LossLine(
+                        UiText.plural(R.plurals.reset_loss_packages, n),
+                        listOf(LossText.Plain(UiText.verbatim(n.toString())), LossText.Mono(s.packages.joinToString(", "))),
                     )
                 )
             }

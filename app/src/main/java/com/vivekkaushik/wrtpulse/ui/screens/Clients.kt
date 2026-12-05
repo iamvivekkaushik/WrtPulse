@@ -66,10 +66,9 @@ import com.vivekkaushik.wrtpulse.data.Client
 import com.vivekkaushik.wrtpulse.data.Demo
 import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.data.Inventory
-import com.vivekkaushik.wrtpulse.data.installFailed
+import com.vivekkaushik.wrtpulse.data.clockReadText
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
-import com.vivekkaushik.wrtpulse.text.uiText
 import com.vivekkaushik.wrtpulse.text.resolve
 import androidx.compose.ui.platform.LocalResources
 import com.vivekkaushik.wrtpulse.data.LiveTicker
@@ -403,26 +402,8 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
  * Nothing installs until the user has seen the size and the space that will remain. [then]
  * is what the package was wanted for, offered once it lands; without it the dialog just closes.
  * Also the WireGuard page's offer of wireguard-tools, which passes the [command] Install runs
- * so it is on screen before it runs.
- */
-@Composable
-internal fun PackageInstallDialog(
-    title: String,
-    blurb: String,
-    plan: suspend () -> InstallPlan,
-    install: suspend () -> String,
-    onDismiss: () -> Unit,
-    thenLabel: String? = null,
-    then: (() -> Unit)? = null,
-    command: String? = null,
-) = InstallDialog(
-    title, blurb, plan, { install().let { InstallResult(it, failed = installFailed(it)) } },
-    onDismiss, thenLabel, then, command,
-)
-
-/**
- * [PackageInstallDialog] for a store whose install returns an [Outcome] (#18): its kind, not its
- * words, says whether the install failed.
+ * so it is on screen before it runs. The install's [Outcome] kind, not its words, says whether
+ * it failed (#18).
  */
 @Composable
 internal fun PackageInstallDialogOutcome(
@@ -480,7 +461,7 @@ private fun InstallDialog(
             Spacer(Modifier.height(14.dp))
             val p = plan
             if (p?.problem != null) {
-                Text(p.problem!!, style = sans(12f, 500, Wrt.Red))
+                Text(p.problem!!.resolve(), style = sans(12f, 500, Wrt.Red))
             } else {
                 // Drawn while the plan is still being fetched too, its figures pending, so the
                 // dialog keeps one height instead of growing under the user's thumb.
@@ -1196,7 +1177,7 @@ private fun PauseSheet(
                 lastRead = now
                 live.routerClock()
                     .onSuccess { clock = it; clockError = null }
-                    .onFailure { if (clock == null) clockError = if (it.message != null) it.uiText() else UiText.res(R.string.clients_pause_no_answer) }
+                    .onFailure { if (clock == null) clockError = it.clockReadText() ?: UiText.res(R.string.clients_pause_no_answer) }
             }
             elapsed = SystemClock.elapsedRealtime()
             delay(1_000)

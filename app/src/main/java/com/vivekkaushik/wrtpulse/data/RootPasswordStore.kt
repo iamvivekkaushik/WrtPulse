@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
@@ -15,6 +16,8 @@ import com.vivekkaushik.wrtpulse.ops.RootNudgeLedger
 import com.vivekkaushik.wrtpulse.ops.RootPassword
 import com.vivekkaushik.wrtpulse.ops.RootPasswordInfo
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -36,10 +39,10 @@ sealed interface PasswordChange {
      * this session is still signed in. [canRetry]: the login could not be tried at all (the
      * router did not answer), so trying again is worth it; a refusal is not.
      */
-    data class Unproven(val message: String, val canRetry: Boolean) : PasswordChange
+    data class Unproven(val message: UiText, val canRetry: Boolean) : PasswordChange
 
     /** Nothing changed on the router: passwd refused it, or never ran. */
-    data class Failed(val message: String) : PasswordChange
+    data class Failed(val message: UiText) : PasswordChange
 }
 
 /**
@@ -68,7 +71,7 @@ class RootPasswordStore(
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** How the last change ended, for the screen; null before one, or once dismissed. */
     var outcome by mutableStateOf<PasswordChange?>(null); private set
@@ -94,7 +97,7 @@ class RootPasswordStore(
         } catch (e: CancellationException) {
             throw e
         } catch (e: SshException) {
-            error = "Couldn't read root's entry: ${e.message}"
+            error = UiText.res(R.string.rootpw_error_read, e.uiText())
             null
         } finally {
             loading = false
@@ -108,7 +111,7 @@ class RootPasswordStore(
     suspend fun change(password: CharArray): PasswordChange {
         RootPassword.problem(java.nio.CharBuffer.wrap(password), java.nio.CharBuffer.wrap(password))
             ?.let { return finish(PasswordChange.Failed(it), null) }
-        if (busy) return PasswordChange.Failed("A change is already running.")
+        if (busy) return PasswordChange.Failed(UiText.res(R.string.rootpw_busy_change))
         busy = true
         forget()
         val secret = password.copyOf()
@@ -134,7 +137,7 @@ class RootPasswordStore(
         // The journal (#25) is told the command and the verdict, never the password: it goes on
         // stdin, and every message this store writes is scrubbed of it already.
         journal = session.journal?.begin(
-            JournalArea.System, "System › Root password", "Root password changed",
+            JournalArea.System, UiText.res(R.string.rootpw_journal_screen), UiText.res(R.string.rootpw_journal_title),
             commands = listOf("${Commands.PASSWD_ROOT}   # the new password on stdin, never on a command line"),
         )
         try {
@@ -153,9 +156,9 @@ class RootPasswordStore(
         }
         if (moved == false) {
             val why = when {
-                lost != null -> "The connection dropped before passwd answered, and root's entry did not change: ${lost.message}"
-                ran != null && !ran.ok -> "passwd refused it: ${said(ran)}"
-                else -> "passwd exited cleanly, but root's entry in ${after?.account?.source ?: "/etc/shadow"} did not change."
+                lost != null -> UiText.res(R.string.rootpw_failed_dropped, lost.uiText())
+                ran != null && !ran.ok -> UiText.res(R.string.rootpw_failed_refused, said(ran))
+                else -> UiText.res(R.string.rootpw_failed_unchanged, after?.account?.source ?: "/etc/shadow")
             }
             return finish(PasswordChange.Failed(RootPassword.scrub(why, secret)), secret)
         }
@@ -164,8 +167,8 @@ class RootPasswordStore(
 
     /** The router did not answer the fresh login last time: try it again with the same password. */
     suspend fun checkAgain(): PasswordChange {
-        val secret = pending?.copyOf() ?: return PasswordChange.Failed("Type the new password again.")
-        if (busy) return PasswordChange.Failed("A check is already running.")
+        val secret = pending?.copyOf() ?: return PasswordChange.Failed(UiText.res(R.string.rootpw_type_again))
+        if (busy) return PasswordChange.Failed(UiText.res(R.string.rootpw_busy_check))
         busy = true
         return withContext(NonCancellable) {
             try {
@@ -191,11 +194,7 @@ class RootPasswordStore(
         val policy = info
         if (policy != null && !policy.rootPasswordLogin) {
             return if (moved == true) PasswordChange.Verified(byLogin = false, savedLoginUpdated = false)
-            else PasswordChange.Unproven(
-                "dropbear refuses root password logins and root's entry could not be re-read, so " +
-                    "nothing could check the new password. The saved login was left as it was.",
-                canRetry = true,
-            )
+            else PasswordChange.Unproven(UiText.res(R.string.rootpw_unproven_no_check), canRetry = true)
         }
         return when (val refused = freshLogin(secret)) {
             null -> {
@@ -206,17 +205,11 @@ class RootPasswordStore(
                 PasswordChange.Verified(byLogin = true, savedLoginUpdated = saved)
             }
             is SshException.AuthFailed -> PasswordChange.Unproven(
-                "A fresh login as root with the new password was refused" +
-                    (if (moved == true) ", although root's entry changed." else ".") +
-                    " The saved login was left as it was, and this session is still signed in: set it again.",
+                UiText.res(if (moved == true) R.string.rootpw_unproven_refused_moved else R.string.rootpw_unproven_refused),
                 canRetry = false,
             )
             else -> PasswordChange.Unproven(
-                RootPassword.scrub(
-                    "Couldn't open a fresh login to check it: ${refused.message}. " +
-                        "The saved login was left as it was; this session is still signed in.",
-                    secret,
-                ),
+                RootPassword.scrub(UiText.res(R.string.rootpw_unproven_no_login, refused.uiText()), secret),
                 canRetry = true,
             )
         }
@@ -260,10 +253,10 @@ class RootPasswordStore(
     }
 
     /** What passwd said when it refused, from stderr, else the last line of stdout, else the exit code. */
-    private fun said(ran: ExecResult): String =
+    private fun said(ran: ExecResult): UiText =
         ran.stderr.trim().ifEmpty {
             ran.stdout.trim().lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
-        }.ifEmpty { "exit ${ran.exitCode}" }
+        }.ifEmpty { null }?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, ran.exitCode)
 
     /** Records the outcome. The password is kept only while a retry could use it. */
     /** The journal entry of the change in flight, closed by [finish]. */
@@ -274,10 +267,9 @@ class RootPasswordStore(
         journal?.let { j ->
             when (result) {
                 is PasswordChange.Verified -> j.kept(
-                    readBack = if (result.byLogin) "root's entry changed, and a fresh login with the new password worked"
-                    else "root's entry in /etc/shadow changed; this router refuses root password logins, so that is the proof",
+                    readBack = UiText.res(if (result.byLogin) R.string.rootpw_journal_by_login else R.string.rootpw_journal_by_shadow),
                 )
-                is PasswordChange.Unproven -> j.failed("Not proven yet: ${result.message}", exitCode = null)
+                is PasswordChange.Unproven -> j.failed(UiText.res(R.string.rootpw_journal_unproven, result.message), exitCode = null)
                 is PasswordChange.Failed -> j.failed(result.message, exitCode = null)
             }
         }

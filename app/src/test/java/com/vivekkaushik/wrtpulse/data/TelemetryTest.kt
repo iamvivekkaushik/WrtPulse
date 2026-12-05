@@ -6,6 +6,7 @@ import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -281,7 +282,7 @@ class TelemetryTest {
             /sys/class/net/phy1-ap0/phy80211/name:phy1
         """.trimIndent()
         t.ingest(mapOf("essid" to essid, "temp" to temp), 0L)
-        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label })
+        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label.en() })
         // The first reading fills the line instead of climbing from zero.
         assertTrue(t.tempSpark.all { it == 61f })
 

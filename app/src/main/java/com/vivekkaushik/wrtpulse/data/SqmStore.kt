@@ -459,7 +459,7 @@ class SqmStore(
         val out = session.exec(Commands.SQM_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout), pkg = Sqm.PACKAGE)
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /**

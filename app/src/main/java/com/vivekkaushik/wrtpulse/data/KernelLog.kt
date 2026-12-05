@@ -5,12 +5,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Dmesg
 import com.vivekkaushik.wrtpulse.ops.DmesgMerge
 import com.vivekkaushik.wrtpulse.ops.DmesgLine
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.delay
 
 /**
@@ -30,7 +33,7 @@ class KernelLog(private val session: RouterSession) {
         private set
 
     /** Why the last read failed; the lines already read stay on screen. Null after a good read. */
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
         private set
 
     /** Polls while called from a started lifecycle; returns only when the host key changed. */
@@ -43,7 +46,7 @@ class KernelLog(private val session: RouterSession) {
             } catch (e: Exception) {
                 // Not only SshException: opening the channel or reading it can fail with
                 // JSch's or an I/O exception, and one of those must not end the polling.
-                error = e.message ?: "The router did not answer."
+                error = if (e.message != null) e.uiText() else UiText.res(R.string.logs_no_answer)
                 if (e is SshException.HostKeyChanged) return
             }
             delay(INTERVAL_MS)
@@ -55,7 +58,8 @@ class KernelLog(private val session: RouterSession) {
         val r = session.exec(Commands.DMESG, timeoutMs = 20_000)
         if (!r.ok) {
             val why = r.stderr.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-            error = "${Commands.DMESG} failed (exit ${r.exitCode})" + if (why != null) ": $why" else ""
+            error = if (why != null) UiText.res(R.string.logs_dmesg_failed_said, Commands.DMESG, r.exitCode, why)
+            else UiText.res(R.string.logs_dmesg_failed, Commands.DMESG, r.exitCode)
             return
         }
         error = null
