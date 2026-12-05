@@ -62,6 +62,15 @@ class Telemetry(private val session: RouterSession) {
     var load5 by mutableFloatStateOf(0f); private set
     var load15 by mutableFloatStateOf(0f); private set
     var uptimeLabel by mutableStateOf("—"); private set
+
+    /**
+     * Every temperature sensor the router exposes, hottest first. Null until a tick has
+     * answered the question; empty when the router has none, which hides the tile.
+     */
+    var temps by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>?>(null); private set
+
+    /** The hottest sensor per tick, °C. */
+    val tempSpark = mutableStateListOf<Float>().apply { repeat(SPARK) { add(0f) } }
     /** Every link with a default route, best first — usually one, two on a failover setup. */
     val upstreams = mutableStateListOf<com.vivekkaushik.wrtpulse.ops.Upstream>()
 
@@ -175,6 +184,23 @@ class Telemetry(private val session: RouterSession) {
             if (json.contains("\"interface\"")) {
                 upstreams.clear()
                 upstreams.addAll(Parsers.upstreams(json, essids))
+            }
+        }
+        // Absent only when the tick was cut short; holding the last reading beats a tile that
+        // blinks out. Present but empty means the router has no sensors.
+        sections["temp"]?.let { text ->
+            val bands = sections["essid"]?.takeIf { it.trimStart().startsWith("{") }
+                ?.let { Parsers.wirelessStatus(it) }
+                ?.filter { it.ifname.isNotEmpty() }
+                ?.associate { it.ifname to it.band }
+                .orEmpty()
+            val list = com.vivekkaushik.wrtpulse.ops.Thermal.parse(text, bands)
+            val first = temps == null || temps?.isEmpty() == true
+            temps = list
+            list.firstOrNull()?.let { hottest ->
+                // The first reading fills the line rather than climbing up from zero.
+                if (first) tempSpark.indices.forEach { tempSpark[it] = hottest.celsius }
+                else shift(tempSpark, hottest.celsius)
             }
         }
         sections["overlay"]?.let { line ->

@@ -260,6 +260,45 @@ class TelemetryTest {
         assertTrue(flat.all { it == 0f })                        // ...but this one did not
         assertTrue(t.upFor("phy1-sta9").all { it == 0f })
     }
+
+    /**
+     * Temperatures ride the same tick. The band of a radio's sensor comes from the essid
+     * section's netifd status in that tick; a tick without a temp section keeps the last
+     * reading, and one whose section is empty means the router has no sensors.
+     */
+    @Test
+    fun `temperatures come with the tick and label radios by band`() {
+        val t = telemetry()
+        assertEquals(null, t.temps)
+        val essid = """{"radio1": {"up": true, "config": {"band": "5g"}, "interfaces": [""" +
+            """{"section": "default_radio1", "ifname": "phy1-ap0", "config": {"mode": "ap", "ssid": "Casa"}}]}}"""
+        val temp = """
+            /sys/class/thermal/thermal_zone0/type:cpu-thermal
+            /sys/class/thermal/thermal_zone0/temp:54000
+            /sys/class/hwmon/hwmon2/name:mt7915_phy1
+            /sys/class/hwmon/hwmon2/temp1_input:61000
+            /sys/class/ieee80211/phy1/hwmon2/name:mt7915_phy1
+            /sys/class/net/phy1-ap0/phy80211/name:phy1
+        """.trimIndent()
+        t.ingest(mapOf("essid" to essid, "temp" to temp), 0L)
+        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label })
+        // The first reading fills the line instead of climbing from zero.
+        assertTrue(t.tempSpark.all { it == 61f })
+
+        t.ingest(mapOf("essid" to essid), 1L)
+        assertEquals(2, t.temps!!.size)
+
+        t.ingest(mapOf("essid" to essid, "temp" to ""), 2L)
+        assertTrue(t.temps!!.isEmpty())
+    }
+
+    @Test
+    fun `the tick's temp section is parsed out of the batched output`() {
+        val out = tickOutput(1000, 1000, 0, 0) + "\n___wrt___ temp\n/sys/class/thermal/thermal_zone0/temp:47000"
+        val t = telemetry()
+        t.ingest(Parsers.sections(out), 0L)
+        assertEquals(47f, t.temps!!.single().celsius, 0.001f)
+    }
 }
 
 /**
