@@ -201,6 +201,10 @@ class AdblockStore(
         work = if (on) AdblockWork.RESUMING else AdblockWork.SUSPENDING
         outcome = null
         try {
+            journal = session.journal?.begin(
+                JournalArea.Network, "Network › DNS ad-blocking", if (on) "Ad blocking on (resume)" else "Ad blocking off (suspend)",
+                commands = listOf(Commands.adblockSwitch(want)),
+            )
             val result = try {
                 session.exec(Commands.adblockSwitch(want), timeoutMs = SWITCH_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -312,6 +316,10 @@ class AdblockStore(
         outcome = null
         try {
             val result = try {
+                journal = session.journal?.begin(
+                    JournalArea.Network, "Network › DNS ad-blocking", "Allow $domain past ad blocking",
+                    diff = listOf("+ $domain"), commands = listOf(Commands.adblockAllow(file, domain)),
+                )
                 session.exec(Commands.adblockAllow(file, domain), timeoutMs = ALLOW_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
@@ -463,7 +471,13 @@ class AdblockStore(
      * Refused, with nothing run, when a fresh read finds a blocker there already: the page
      * offers the install only without one, but its dialog can stay open across a re-read.
      */
-    suspend fun install(): String {
+    /** Journaled (#25) from the install command on: the checks before it send nothing. */
+    suspend fun install(): String = installRun().also { msg ->
+        journal?.judge(msg)
+        journal = null
+    }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         work = AdblockWork.INSTALLING
@@ -477,6 +491,7 @@ class AdblockStore(
                     Adblock.FAST.takeIf { before.fast },
                 ).joinToString(" and ") + " already, and the app doesn't add a second blocker."
             }
+            journal = session.journal?.begin(JournalArea.System, "Network › DNS ad-blocking", "Install adblock", commands = listOf(Commands.ADBLOCK_INSTALL))
             val result = try {
                 session.exec(Commands.ADBLOCK_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -499,8 +514,20 @@ class AdblockStore(
         }
     }
 
+    /** The journal entry (#25) of the switch, allow or install in flight; [finish] closes the first two. */
+    private var journal: JournalHandle? = null
+
     private fun finish(task: AdblockOutcome.Task, tone: AdblockOutcome.Tone, message: String): AdblockOutcome =
-        AdblockOutcome(task, tone, message).also { outcome = it }
+        AdblockOutcome(task, tone, message).also {
+            outcome = it
+            journal?.let { j ->
+                when (tone) {
+                    AdblockOutcome.Tone.FAILED -> j.failed(message)
+                    else -> j.kept(readBack = message, rollback = "none armed")
+                }
+            }
+            journal = null
+        }
 
     /** What a command said about itself, on one line: apk's "ERROR: …" and the like. */
     private fun said(result: ExecResult): String? =

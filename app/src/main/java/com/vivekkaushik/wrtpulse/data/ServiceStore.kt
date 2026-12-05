@@ -81,6 +81,12 @@ class ServiceStore(private val session: RouterSession) {
     suspend fun act(name: String, action: ServiceAction): String {
         if (!Commands.safeServiceName(name)) return "Failed: unsupported service name."
         actionBlock(name, action)?.let { return "Failed: $it" }
+        return session.journal.action(
+            JournalArea.System, "System › Services", "${action.label} $name", listOf(Commands.serviceAction(name, action)),
+        ) { actRun(name, action) }
+    }
+
+    private suspend fun actRun(name: String, action: ServiceAction): String {
         busy = true
         return try {
             val out = session.exec(Commands.serviceAction(name, action), timeoutMs = 90_000)

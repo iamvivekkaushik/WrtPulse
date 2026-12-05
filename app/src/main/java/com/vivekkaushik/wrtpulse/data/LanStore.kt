@@ -1379,6 +1379,11 @@ class LanStore(private val session: RouterSession) : Refreshable {
         val following = if (movesSubnet && nodes.isNotEmpty()) {
             armNodes(leaveBehind) ?: run { applying = false; return false }
         } else emptyList()
+        val diff = JournalTitles.diff(diffLines())
+        val journal = session.journal?.begin(
+            JournalArea.Network, "Network › LAN & local network", JournalTitles.of("LAN", diff), diff,
+            listOf(commitLine().removePrefix("$ ")),
+        )
         return try {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             settleNodes(following)
@@ -1390,6 +1395,10 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 revert()
                 load()
             }
+            journal?.kept(
+                readBack = if (moves) "the router moves to $target; the app follows it there" else "LAN re-read as staged",
+                rollback = "none armed",
+            )
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
@@ -1398,11 +1407,17 @@ class LanStore(private val session: RouterSession) : Refreshable {
             if (moves && (e is SshException.Disconnected || e is SshException.Timeout)) {
                 settleNodes(following)
                 movedTo = target
+                journal?.kept(
+                    readBack = "the link dropped as the router moved to $target, as expected",
+                    rollback = "none armed",
+                    exitCode = null,
+                )
                 afterApply?.invoke(true)
                 true
             } else {
                 cancelNodes(following)
                 error = e.message
+                journal?.failed(e.message, rollback = "none armed")
                 afterApply?.invoke(false)
                 false
             }

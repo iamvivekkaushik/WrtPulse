@@ -176,6 +176,10 @@ class DnsStore(
             } catch (e: SshException) {
                 return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
             }
+            val diff = JournalTitles.batch(steps.ops)
+            journal = session.journal?.begin(
+                JournalArea.Network, "Network › Internet & WAN › DNS", JournalTitles.of("DNS", diff), diff, Commands.dnsApplyShown(steps),
+            )
             val result = try {
                 if (steps.ops.isEmpty()) session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
                 else session.execWithInput(command, Commands.dnsBatch(steps.ops), timeoutMs = WRITE_TIMEOUT_MS)
@@ -213,8 +217,13 @@ class DnsStore(
         return done
     }
 
+    /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
+    private var journal: JournalHandle? = null
+
     private fun applied(kept: Boolean, message: String): Boolean {
         outcome = DnsOutcome(kept, message)
+        journal?.let { if (kept) it.kept(readBack = message, rollback = "none armed") else it.failed(message) }
+        journal = null
         afterApply?.invoke(kept)
         return kept
     }
@@ -280,7 +289,11 @@ class DnsStore(
      * installs, so what the re-read finds is said as it is: the proxy running, and which
      * resolvers dnsmasq now asks.
      */
-    suspend fun install(): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(): String =
+        session.journal.action(JournalArea.System, "Network › Internet & WAN › DNS", "Install ${Dns.DOH_PACKAGE}", listOf(Commands.dnsInstall(Dns.DOH_PACKAGE))) { installRun() }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {
