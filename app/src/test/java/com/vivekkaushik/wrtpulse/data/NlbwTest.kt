@@ -359,6 +359,35 @@ class NlbwTest {
     }
 
     @Test
+    fun `a day cut passed in the background makes the base stale though the counters only grew`() {
+        val inv = inventory()
+        val base = mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000))
+        fun at(clock: String, rx: Long) = tick(rx, 100) + ("nlbwint" to "2026-12-05/1") + ("clock" to clock)
+        inv.ingest(at("2026-12-05T08:00:00", 300), 1_000_000L)
+        // Read at 08:00 on a +05:30 router: nlbwmon's next cut is 00:00 UTC, 05:30 there.
+        val clock = com.vivekkaushik.wrtpulse.ops.Usage.parseClock("1796437800 +0530 2026-12-05")!!
+        assertEquals(java.time.LocalDateTime.parse("2026-12-06T05:30:00"), Inventory.cutAfter(clock))
+        inv.usePeriodBase(base, clock)
+        assertFalse(inv.periodBaseStale)
+        // The next night at 03:00 local is still the same UTC day: nothing to read again.
+        inv.ingest(at("2026-12-06T03:00:00", 900), 1_000_005L)
+        assertEquals(0, inv.periodRolls)
+        assertFalse(inv.periodBaseStale)
+        // Back from the background the next evening, the counters above where they were: the
+        // cut has passed, so the base is read again, and counted once.
+        inv.ingest(at("2026-12-06T20:00:00", 2_000), 1_000_010L)
+        assertEquals(1, inv.periodRolls)
+        assertTrue(inv.periodBaseStale)
+        inv.ingest(at("2026-12-06T20:00:05", 2_100), 1_000_015L)
+        assertEquals(1, inv.periodRolls)
+        // A base read now holds until the following cut.
+        inv.usePeriodBase(base, com.vivekkaushik.wrtpulse.ops.Usage.parseClock("1796567405 +0530 2026-12-06")!!)
+        assertFalse(inv.periodBaseStale)
+        inv.ingest(at("2026-12-06T20:01:00", 2_200), 1_000_020L)
+        assertFalse(inv.periodBaseStale)
+    }
+
+    @Test
     fun `monthly periods ignore a base and keep the counters as they are`() {
         val inv = inventory()
         inv.ingest(tick(1_000, 100) + ("nlbwint" to ""), 1_000_000L)

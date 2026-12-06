@@ -193,6 +193,21 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
     store?.problems()?.forEach { ProblemCard(it.resolve()) }
     AnsweringCard(s, staged = store?.staged != null)
     Dns.health(s).forEach { ProblemCard(it.resolve()) }
+    if (store != null && store.staged == null && Dns.startPending(s)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                stringResource(R.string.dns_start_pending, Dns.DOH_PACKAGE),
+                style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .border(1.dp, Wrt.BorderInput, RoundedCornerShape(9.dp))
+                    .clickable(enabled = editable, onClick = store::stageStart)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) { Text(stringResource(R.string.dns_start_button), style = sans(12f, 600)) }
+        }
+    }
     LookupCard(store, staged = store?.staged != null)
     store?.steps()?.takeIf { !it.isEmpty }?.let { steps ->
         Column(
@@ -572,12 +587,13 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
         }
         ReviewNote(stringResource(R.string.dns_review_no_dry_run))
         ReviewNote(stringResource(R.string.dns_review_reread, DnsStore.DEFAULT_NAME))
-        val swept = s.uncommitted - s.uncommittedOutside(steps.commits)
-        if (swept > 0 && steps.commits.isNotEmpty()) {
+        val swept = s.uncommitted - s.uncommittedOutside(steps.writes)
+        if (swept > 0 && steps.writes.isNotEmpty()) {
             NoteCard(
                 pluralStringResource(
-                    R.plurals.dns_review_uncommitted, swept, swept,
-                    steps.commits.sorted().joinToString(", "),
+                    if ("dhcp" in steps.writes) R.plurals.dns_review_uncommitted_dhcp else R.plurals.dns_review_uncommitted, // i18n-keep: a uci package
+                    swept, swept,
+                    steps.writes.sorted().joinToString(", "),
                 )
             )
         }

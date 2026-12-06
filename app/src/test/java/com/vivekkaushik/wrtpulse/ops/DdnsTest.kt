@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.text.en
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.ui.screens.logLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -354,6 +355,28 @@ class DdnsTest {
         assertTrue(p.toString(), p.any { it.en().contains("ca-bundle") })
         // A section name uci can't take is still refused.
         assertTrue(Ddns.problems(s, off.copy(section = "bad name")).isNotEmpty())
+    }
+
+    @Test
+    fun `switching a service on still needs what it runs with`() {
+        val (s, cf) = luciCloudflare()
+        val on = Ddns.saved(cf.copy(enabled = "0")).copy(on = true)
+        val off = s.copy(services = s.services.map { if (it.section == "cfapex") it.copy(enabled = "0") else it })
+        assertEquals(emptyList<UiText>(), Ddns.problems(off, on))
+        // ddns-scripts came back after a sysupgrade without its Cloudflare provider file.
+        val noFile = off.copy(providers = off.providers - "cloudflare.com-v4")
+        val p = Ddns.problems(noFile, on).map { it.en() }
+        assertTrue(p.toString(), p.single().startsWith("This router has no cloudflare.com-v4 provider file"))
+        assertTrue(Ddns.problems(off.copy(installed = false), on).map { it.en() }.contains("ddns-scripts isn't installed."))
+        // Switching it off is never held up.
+        assertEquals(emptyList<UiText>(), Ddns.problems(noFile, Ddns.saved(cf).copy(on = false)))
+        // The CA bundle only when the service checks certificates against it.
+        val noCa = off.copy(caBundle = false)
+        assertEquals(emptyList<UiText>(), Ddns.problems(noCa, on))
+        val httpsSvc = cf.copy(enabled = "0", useHttps = "1", cacert = Ddns.CA_FILE)
+        val httpsState = noCa.copy(services = noCa.services.map { if (it.section == "cfapex") httpsSvc else it })
+        val q = Ddns.problems(httpsState, Ddns.saved(httpsSvc).copy(on = true)).map { it.en() }
+        assertTrue(q.toString(), q.single().contains("ca-bundle"))
     }
 
     @Test

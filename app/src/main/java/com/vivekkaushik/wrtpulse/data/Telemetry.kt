@@ -73,14 +73,23 @@ class Telemetry(private val session: RouterSession) {
     var temps by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>?>(null); private set
 
     /**
-     * The sensor the tile's line follows: the hottest one when the line started, kept by
-     * its sysfs path so a change of hottest sensor isn't drawn as a temperature step. When it
-     * stops answering (a radio taken down), the line starts again from the hottest one left.
+     * Each sensor's own last [SPARK] readings, by sysfs path. A sensor seen for the first time
+     * starts flat at its first reading; one that stops answering (a radio taken down) is dropped.
      */
-    var tempTracked by mutableStateOf<com.vivekkaushik.wrtpulse.ops.TempSensor?>(null); private set
+    private val tempBy = mutableMapOf<String, MutableList<Float>>()
 
-    /** [tempTracked] per tick, °C. */
+    /**
+     * The hottest sensor's own history, °C — the same sensor as the tile's number and colour.
+     * When another sensor becomes the hottest, the line shows that sensor's readings, so the
+     * change isn't drawn as a step from one sensor's value to another's.
+     */
     val tempSpark = mutableStateListOf<Float>().apply { repeat(SPARK) { add(0f) } }
+
+    /**
+     * The disk (`drivetemp`) sensors of a router that has no other sensor, read once by
+     * [readDisksOnly] so such a router still gets a tile. Empty otherwise.
+     */
+    var disksOnly by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>>(emptyList()); private set
     /** Every link with a default route, best first — usually one, two on a failover setup. */
     val upstreams = mutableStateListOf<com.vivekkaushik.wrtpulse.ops.Upstream>()
 
@@ -206,16 +215,13 @@ class Telemetry(private val session: RouterSession) {
                 .orEmpty()
             val list = com.vivekkaushik.wrtpulse.ops.Thermal.parse(text, bands)
             temps = list
-            val same = tempTracked?.path?.let { path -> list.firstOrNull { it.path == path } }
-            if (same != null) {
-                shift(tempSpark, same.celsius)
-                tempTracked = same
-            } else {
-                // The first reading (or a new sensor) fills the line rather than climbing up
-                // from zero or stepping from another sensor's value.
-                tempTracked = list.firstOrNull()
-                tempTracked?.let { hottest -> tempSpark.indices.forEach { tempSpark[it] = hottest.celsius } }
+            tempBy.keys.retainAll(list.map { it.path }.toSet())
+            list.forEach { sensor ->
+                // A new sensor fills its line rather than climbing up from zero.
+                val line = tempBy[sensor.path]
+                if (line == null) tempBy[sensor.path] = MutableList(SPARK) { sensor.celsius } else shift(line, sensor.celsius)
             }
+            list.firstOrNull()?.let { hottest -> tempBy.getValue(hottest.path).forEachIndexed { i, v -> tempSpark[i] = v } }
         }
         sections["overlay"]?.let { line ->
             flashPct = Parsers.overlayUsedPercent(line)
@@ -257,6 +263,17 @@ class Telemetry(private val session: RouterSession) {
 
     private fun window(): SnapshotStateList<Float> =
         mutableStateListOf<Float>().apply { repeat(WINDOW) { add(0f) } }
+
+    /**
+     * When a tick has answered that the router has no other sensor, reads its disks once into
+     * [disksOnly] (never again while one is known: polling can keep a disk from spinning down).
+     * [fresh] is a reading the sheet just made, taken instead of a read of its own when it found disks.
+     */
+    suspend fun readDisksOnly(fresh: List<com.vivekkaushik.wrtpulse.ops.TempSensor>? = null) {
+        if (temps?.isEmpty() != true) return
+        if (!fresh.isNullOrEmpty()) disksOnly = fresh
+        else if (disksOnly.isEmpty()) disksOnly = readDiskTemps().sortedByDescending { it.celsius }
+    }
 
     /**
      * The disk (`drivetemp`) sensors the tick leaves out ([Commands.DISK_TEMPS]), read once on

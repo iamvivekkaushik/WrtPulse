@@ -403,6 +403,7 @@
     <string name="mesh_journal_aps_back">every AP back on the air with a channel</string>
     <string name="mesh_journal_rollback_disarmed">armed · disarmed</string>
     <string name="mesh_journal_rollback_app">armed · put back by the app</string>
+    <string name="mesh_journal_rollback_unconfirmed">armed · not confirmed; the router\'s watcher puts the old wireless config back</string>
     <string name="mesh_journal_rollback_none">none armed</string>
     <!-- %1$d: seconds waited. -->
     <string name="mesh_error_rolled_back">Rolled back: the SSIDs did not come back within %1$d s. The previous wireless settings are restored.</string>
@@ -1385,14 +1386,18 @@
     <string name="dns_doh_missing">DNS over HTTPS needs the %1$s package, which this router does not have.</string>
     <string name="dns_setup">Set up</string>
     <plurals name="dns_uncommitted">
-        <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
-        <item quantity="other">uci holds %1$d uncommitted lines in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
+        <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too. It doesn\'t commit dhcp itself, but starting or stopping https-dns-proxy does: its init script commits dhcp, lines from outside included.</item>
+        <item quantity="other">uci holds %1$d uncommitted lines in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too. It doesn\'t commit dhcp itself, but starting or stopping https-dns-proxy does: its init script commits dhcp, lines from outside included.</item>
     </plurals>
     <!-- %2$s: the uci packages that hold them, "dhcp, network". -->
     <plurals name="dns_uncommitted_in">
-        <item quantity="one">uci holds %1$d uncommitted line in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
-        <item quantity="other">uci holds %1$d uncommitted lines in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
+        <item quantity="one">uci holds %1$d uncommitted line in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too. It doesn\'t commit dhcp itself, but starting or stopping https-dns-proxy does: its init script commits dhcp, lines from outside included.</item>
+        <item quantity="other">uci holds %1$d uncommitted lines in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too. It doesn\'t commit dhcp itself, but starting or stopping https-dns-proxy does: its init script commits dhcp, lines from outside included.</item>
     </plurals>
+    <!-- DNS over HTTPS is the saved choice but its proxy is stopped or not enabled at boot. %1$s: the package, https-dns-proxy. -->
+    <string name="dns_start_pending">DNS over HTTPS is chosen, but %1$s isn\'t running or isn\'t enabled at boot.</string>
+    <!-- The button beside dns_start_pending: stages starting the proxy, reviewed and applied like any change. -->
+    <string name="dns_start_button">Start</string>
     <string name="dns_other_note">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, set outside the app. ISP\'s servers and Custom would change nothing while it does; change its forwardings in LuCI › DHCP and DNS. DNS over HTTPS works on top: https-dns-proxy keeps that list and puts it back when it stops.</string>
     <!-- The mode switch: three chips across the screen. -->
     <string name="dns_mode_isp">ISP\'S SERVERS</string>
@@ -1492,6 +1497,11 @@
     <plurals name="dns_review_uncommitted">
         <item quantity="one">uci already holds %1$d uncommitted line from outside the app in what Apply commits (%2$s). The commit writes it too.</item>
         <item quantity="other">uci already holds %1$d uncommitted lines from outside the app in what Apply commits (%2$s). The commit writes them too.</item>
+    </plurals>
+    <!-- As dns_review_uncommitted, when the Apply starts or stops https-dns-proxy, whose init script commits dhcp. %2$s: the packages, dhcp among them. -->
+    <plurals name="dns_review_uncommitted_dhcp">
+        <item quantity="one">uci already holds %1$d uncommitted line from outside the app in what Apply commits (%2$s; dhcp through https-dns-proxy\'s init script). The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted lines from outside the app in what Apply commits (%2$s; dhcp through https-dns-proxy\'s init script). The commit writes them too.</item>
     </plurals>
     <!-- Why a draft can\'t be applied. -->
     <string name="dns_problem_noresolv">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, so this would change nothing. Change dnsmasq\'s forwardings in LuCI › DHCP and DNS.</string>
@@ -2286,6 +2296,7 @@
     <string name="firewall_rollback_kept_new">armed %1$d s · the router kept the new rules</string>
     <string name="firewall_rollback_watcher_kept">armed %1$d s · the watcher found it kept</string>
     <string name="firewall_rollback_not_armed">not armed: nothing was committed</string>
+    <string name="firewall_rollback_unconfirmed">armed %1$d s · not confirmed; the router\'s watcher puts the old firewall back</string>
     <!-- A schedule's Apply, line by line under the client's windows. %1$d: the rollback window in seconds. -->
     <string name="firewall_sched_waiting">Waiting for the router\'s watcher, which puts the old firewall back %1$d s after Apply unless the confirm got there, then reading the firewall again.</string>
     <string name="firewall_sched_kept">The router kept it: a read once its watcher was due finds the schedule in uci, and nothing put the old firewall back.</string>
@@ -2576,7 +2587,7 @@
     <!-- The user switched to another router while the new peer's keys were made. -->
     <string name="wgadd_keys_released">The app disconnected from the router while the keys were made, so the form wasn\'t opened.</string>
     <!-- The user switched to another router after the peer was written, before it was read back. -->
-    <string name="wgadd_released_after_write">The peer was written, but the app disconnected from the router before the re-reads showed whether it took. Its key is still on the router.</string>
+    <string name="wgadd_released_after_write">The peer was written, but the app disconnected from the router before the re-reads showed whether it took. Its key is still on the router, in /tmp, until the next Add peer there or a reboot.</string>
     <string name="wgadd_fetch_released">The peer is added, but the app disconnected from the router before the key was fetched.</string>
     <string name="wgadd_keys_failed_said">wg couldn\'t make the keys: %1$s</string>
     <string name="wgadd_keys_failed_exit">wg couldn\'t make the keys (exit %1$d).</string>

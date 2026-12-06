@@ -529,7 +529,7 @@ private fun WrtPulseApp() {
     }
     // Each usage read gives the Clients strip this month's earlier days, when nlbwmon counts by day.
     LaunchedEffect(usageStore, inventory) {
-        usageStore?.onRead = { s -> inventory?.usePeriodBase(com.vivekkaushik.wrtpulse.ops.Usage.periodBase(s)) }
+        usageStore?.onRead = { s -> inventory?.usePeriodBase(com.vivekkaushik.wrtpulse.ops.Usage.periodBase(s), s.clock) }
     }
     LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, usageStore, sqmStore, ddnsStore, dnsStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }

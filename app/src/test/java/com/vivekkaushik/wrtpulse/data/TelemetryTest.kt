@@ -11,7 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -294,9 +293,12 @@ class TelemetryTest {
         assertTrue(t.temps!!.isEmpty())
     }
 
-    /** The line follows one sensor by path, so a change of hottest sensor isn't drawn as a step. */
+    /**
+     * The line is the hottest sensor's own history, so the tile's number, colour and line are
+     * about one sensor, and a change of hottest sensor isn't drawn as a step between two.
+     */
     @Test
-    fun `the temperature line follows one sensor and restarts when it goes`() {
+    fun `the temperature line is the hottest sensor's own history`() {
         val t = telemetry()
         val both = """
             /sys/class/thermal/thermal_zone0/type:cpu-thermal
@@ -305,20 +307,55 @@ class TelemetryTest {
             /sys/class/hwmon/hwmon2/temp1_input:61000
         """.trimIndent()
         t.ingest(mapOf("temp" to both), 0L)
-        assertEquals("/sys/class/hwmon/hwmon2/temp1_input", t.tempTracked!!.path)
-        // The CPU gets hotter than the radio: the line still follows the radio.
+        assertTrue(t.tempSpark.all { it == 61f })
+        // The CPU gets hotter than the radio: the line is the CPU's, 54 then 70, ending at the tile's number.
         t.ingest(mapOf("temp" to both.replace("54000", "70000").replace("61000", "62000")), 1L)
-        assertEquals("/sys/class/hwmon/hwmon2/temp1_input", t.tempTracked!!.path)
-        assertEquals(62f, t.tempSpark.last(), 0.001f)
-        assertEquals(61f, t.tempSpark[t.tempSpark.size - 2], 0.001f)
-        // The radio goes down and stops answering: the line starts again, flat, from the CPU.
+        assertEquals("CPU", t.temps!!.first().label.en())
+        assertEquals(70f, t.tempSpark.last(), 0.001f)
+        assertEquals(54f, t.tempSpark[t.tempSpark.size - 2], 0.001f)
+        assertTrue(t.tempSpark.dropLast(1).all { it == 54f })
+        // The radio goes back on top: its own readings, 61 then 62 then 75.
+        t.ingest(mapOf("temp" to both.replace("54000", "71000").replace("61000", "75000")), 2L)
+        assertEquals(listOf(61f, 62f, 75f), t.tempSpark.takeLast(3))
+        // The radio stops answering and comes back: its line starts again, flat.
         val cpuOnly = both.lines().filterNot { "hwmon2/temp1_input" in it }.joinToString("\n")
-        t.ingest(mapOf("temp" to cpuOnly), 2L)
-        assertEquals("/sys/class/thermal/thermal_zone0/temp", t.tempTracked!!.path)
-        assertTrue(t.tempSpark.all { it == 54f })
-        // No sensors at all: nothing to follow.
-        t.ingest(mapOf("temp" to ""), 3L)
-        assertNull(t.tempTracked)
+        t.ingest(mapOf("temp" to cpuOnly), 3L)
+        assertEquals(listOf(70f, 71f, 54f), t.tempSpark.takeLast(3))
+        t.ingest(mapOf("temp" to both.replace("61000", "80000")), 4L)
+        assertTrue(t.tempSpark.all { it == 80f })
+    }
+
+    @Test
+    fun `a router whose only sensors are disks reads them once for the tile`() = runTest {
+        var reads = 0
+        var disks = "/sys/class/hwmon/hwmon3/name:drivetemp\n/sys/class/hwmon/hwmon3/temp1_input:38000\n"
+        val session = object : RouterSession(SshTarget("router.test"), unusedClient, { error("unused") }) {
+            override suspend fun exec(command: String, timeoutMs: Long): com.vivekkaushik.wrtpulse.net.ExecResult {
+                reads++
+                return com.vivekkaushik.wrtpulse.net.ExecResult(disks, "", 0)
+            }
+        }
+        val t = Telemetry(session)
+        // No tick has answered yet: nothing is read.
+        t.readDisksOnly()
+        assertEquals(0, reads)
+        t.ingest(mapOf("temp" to ""), 0L)
+        t.readDisksOnly()
+        t.readDisksOnly()
+        assertEquals(1, reads)
+        assertEquals(38f, t.disksOnly.single().celsius, 0.001f)
+        // The sheet's own read updates it; one that found nothing keeps the last.
+        val newer = com.vivekkaushik.wrtpulse.ops.Thermal.parse(disks.replace("38000", "41000"))
+        t.readDisksOnly(fresh = newer)
+        assertEquals(41f, t.disksOnly.single().celsius, 0.001f)
+        t.readDisksOnly(fresh = emptyList())
+        assertEquals(41f, t.disksOnly.single().celsius, 0.001f)
+        // A router with tick sensors never reads its disks for the tile.
+        val other = Telemetry(session)
+        other.ingest(mapOf("temp" to "/sys/class/thermal/thermal_zone0/temp:47000"), 0L)
+        other.readDisksOnly()
+        assertEquals(1, reads)
+        assertTrue(other.disksOnly.isEmpty())
     }
 
     @Test

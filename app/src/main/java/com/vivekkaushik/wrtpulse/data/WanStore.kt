@@ -1419,14 +1419,20 @@ class WanStore(private val session: RouterSession) : Refreshable {
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
                 secrets = secretsStaged(),
             )
-        }?.closeOnCancel()
+        }
+        // What a cancel finds armed: until the confirm has answered, the router's watcher puts
+        // the old config back by itself.
+        var armed = UiText.res(R.string.common_rollback_unconfirmed, window)
         return try {
             beforeApply?.invoke()
+            // Armed only now: leaving during the snapshot sent nothing, and writes no entry.
+            journal.closeOnCancel { armed }
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             // Re-reading is the confirmation. If the link went with the change, this throws,
             // and the router puts the old config back on its own.
             load()
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
+            armed = UiText.res(R.string.common_rollback_disarmed, window)
             revert()
             load()
             notice = UiText.res(R.string.common_applied_disarmed)

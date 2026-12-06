@@ -81,6 +81,8 @@
     <!-- %1$d: the rollback window in seconds. -->
     <string name="common_rollback_disarmed">armed %1$d s · disarmed</string>
     <string name="common_rollback_armed">armed %1$d s</string>
+    <!-- Journal: an apply left (screen closed) before the confirm answered; the router's own watcher puts the old config back. -->
+    <string name="common_rollback_unconfirmed">armed %1$d s · not confirmed; the router\'s watcher puts the old config back</string>
     <string name="common_rollback_put_back">armed %1$d s · the router put the old config back</string>
     <!-- A switch or feature that is off (a hub row, a status tile). -->
     <string name="common_off">off</string>

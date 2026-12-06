@@ -407,7 +407,7 @@ class UsageTest {
             case "${'$'}1" in
               get) grep -F "${'$'}2=" '${opts.path}' | tail -n 1 | sed 's/^[^=]*=//' ;;
               batch) while read -r l; do case "${'$'}l" in set\ *) k=${'$'}{l#set }; echo "${'$'}{k%%=*}=${'$'}(echo "${'$'}{k#*=}" | tr -d "'")" >> '${opts.path}';; esac; done ;;
-              set) echo "${'$'}2" >> '${opts.path}' ;;
+              set) [ -e '${File(dir, "set.fails").path}' ] && exit 1; echo "${'$'}2" >> '${opts.path}' ;;
               commit) echo commit >> '${File(dir, "uci.log").path}' ;;
               show) cat '${opts.path}' ;;
             esac
@@ -519,6 +519,54 @@ class UsageTest {
             assertEquals(old.path, File(dir, "uci.opts").readLines().last().substringAfter('='))
             assertEquals(listOf("stop", "start"), File(dir, "init.log").readLines())
             assertEquals("current", File(old, "20261203.db").readText())
+        }
+    }
+
+    @Test
+    fun `a rollback that can't set the old directory back says so`() {
+        for (busybox in shells()) {
+            val dir = tmp.newFolder()
+            val old = File(dir, "ram").apply { mkdirs() }
+            val new = File(dir, "flash").apply { mkdirs() }
+            File(old, "20261201.db.gz").writeText("dec")
+            File(old, "20261203.db").writeText("current")
+            File(dir, "uci.opts").writeText("nlbwmon.@nlbwmon[0].database_directory=${old.path}\n")
+            File(new, "20261201.db.gz").apply { writeText("old"); setLastModified(1_000_000_000_000L); setWritable(false) }
+            File(dir, "set.fails").writeText("")
+            val script = Commands.usageApply(listOf("set nlbwmon.@nlbwmon[0].database_directory='${Usage.FLASH_DIR}'"))
+                .replace(Usage.FLASH_DIR, new.path)
+            val r = run(script, dir, busybox)
+            assertEquals(r.err, 0, r.exit)
+            assertEquals(
+                listOf(
+                    "${Commands.USAGE_COPIED} 20261203.db",
+                    "${Commands.USAGE_COPY_FAILED} 20261201.db.gz",
+                    "${Commands.USAGE_ROLLBACK_FAILED} ${old.path}",
+                ),
+                r.out.lines().filter { it.startsWith("wrtpulse-") },
+            )
+            // What it had copied is gone either way, and nlbwmon is started again.
+            assertFalse(File(new, "20261203.db").exists())
+            assertEquals(listOf("stop", "start"), File(dir, "init.log").readLines())
+        }
+    }
+
+    @Test
+    fun `a directory that can't be made is named in the failure`() {
+        for (busybox in shells()) {
+            val dir = tmp.newFolder()
+            val old = File(dir, "ram").apply { mkdirs() }
+            File(old, "20261203.db").writeText("current")
+            // A file where the directory should go: mkdir -p fails.
+            val new = File(dir, "flash").apply { writeText("in the way") }
+            File(dir, "uci.opts").writeText("nlbwmon.@nlbwmon[0].database_directory=${old.path}\n")
+            val script = Commands.usageApply(listOf("set nlbwmon.@nlbwmon[0].database_directory='${Usage.FLASH_DIR}'"))
+                .replace(Usage.FLASH_DIR, new.path)
+            val r = run(script, dir, busybox)
+            assertEquals(
+                listOf("${Commands.USAGE_COPY_FAILED} ${new.path}", "${Commands.USAGE_ROLLED_BACK} ${old.path}"),
+                r.out.lines().filter { it.startsWith("wrtpulse-") },
+            )
         }
     }
 

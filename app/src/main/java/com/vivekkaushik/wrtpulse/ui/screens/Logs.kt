@@ -339,11 +339,13 @@ fun LogsScreen(
                 Text(ln.raw, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3)
                 val stamp = ln.time.removeSurrounding("[", "]").trim()
                 val src = ln.src.ifEmpty { stringResource(R.string.logs_src_kernel) }
+                // The tool by name: Commands.DMESG also reads the boot id first.
+                val tool = "dmesg" // i18n-keep: a command
                 Text(
                     when {
                         !dmesg -> stringResource(R.string.common_list_dot, ln.src, ln.time)
-                        stamp.isEmpty() -> stringResource(R.string.logs_kernel_detail_no_time, src, Commands.DMESG)
-                        else -> stringResource(R.string.logs_kernel_detail, src, stamp, Commands.DMESG)
+                        stamp.isEmpty() -> stringResource(R.string.logs_kernel_detail_no_time, src, tool)
+                        else -> stringResource(R.string.logs_kernel_detail, src, stamp, tool)
                     },
                     style = sans(12.5f, 400, Wrt.TextPrimary, lineHeight = 19.sp),
                     modifier = Modifier.padding(top = 6.dp),
@@ -406,7 +408,7 @@ private fun SourceSwitch(source: LogSource, onSelect: (LogSource) -> Unit) {
     ) {
         listOf(
             Triple(LogSource.System, R.string.logs_source_system, "logread"), // i18n-keep: a command
-            Triple(LogSource.Kernel, R.string.logs_source_kernel, Commands.DMESG),
+            Triple(LogSource.Kernel, R.string.logs_source_kernel, "dmesg"), // i18n-keep: a command
         ).forEach { (s, label, cmd) ->
             val on = s == source
             Row(

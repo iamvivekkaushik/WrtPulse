@@ -86,9 +86,12 @@ object Widget {
         // check was refused, met another key, or found the phone away.
         val down = outcome == CheckOutcome.Silent || (outcome == null && !snapshot.reachable)
         val trouble = problem(outcome)
+        // The last check that could reach it found it silent, and a later one that couldn't
+        // (off Wi-Fi, or no answer away from home) doesn't overturn that: never green.
+        val unconfirmed = !snapshot.reachable && (outcome == CheckOutcome.Skipped || outcome == CheckOutcome.Away)
         val dot = when {
             down || trouble?.second == true -> WidgetDot.Red
-            stale || trouble != null -> WidgetDot.Amber
+            stale || trouble != null || unconfirmed -> WidgetDot.Amber
             else -> WidgetDot.Green
         }
         // A rate is only shown when it came with the last answer: after a silence the old one is gone.
@@ -107,7 +110,7 @@ object Widget {
         return WidgetModel(
             name = name,
             dot = dot,
-            dim = stale || down || trouble != null,
+            dim = stale || down || trouble != null || unconfirmed,
             down = if (rateOk) mbps(snapshot.rxBps) else DASH,
             up = if (rateOk) mbps(snapshot.txBps) else DASH,
             clients = snapshot.clientCount?.toString() ?: DASH,
@@ -123,6 +126,8 @@ object Widget {
     /** What the user has to do something about, and whether it is red. */
     private fun problem(outcome: CheckOutcome?): Pair<UiText, Boolean>? = when (outcome) {
         CheckOutcome.KeyChanged -> UiText.res(R.string.widget_note_key_changed) to true
+        // Off the home connection: maybe the router's key, maybe another network's device.
+        CheckOutcome.KeyElsewhere -> UiText.res(R.string.widget_note_key_elsewhere) to false
         CheckOutcome.AuthRejected -> UiText.res(R.string.widget_note_refused) to true
         CheckOutcome.NotPinned -> UiText.res(R.string.widget_note_confirm_key) to false
         CheckOutcome.NoCredential -> UiText.res(R.string.widget_note_no_sign_in) to false

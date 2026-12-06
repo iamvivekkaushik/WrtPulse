@@ -118,6 +118,12 @@ class DnsStore(
         draft()?.let { stage(change(it)) }
     }
 
+    /** Stages the start of a chosen but stopped https-dns-proxy, as the health card offers. */
+    fun stageStart() {
+        if (applying || staged != null) return
+        state?.takeIf { Dns.startPending(it) }?.let { stage(Dns.saved(it)) }
+    }
+
     fun setMode(mode: DnsMode) {
         if (mode == DnsMode.OTHER) return
         edit { d ->

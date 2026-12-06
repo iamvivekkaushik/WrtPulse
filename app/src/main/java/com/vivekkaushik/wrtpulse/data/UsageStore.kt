@@ -176,8 +176,16 @@ class UsageStore(
             // directory switch stays staged.
             val rolledBackTo = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLED_BACK) }
                 ?.removePrefix(Commands.USAGE_ROLLED_BACK)?.trim()
+            // A failed copy whose rollback didn't go through either: what was copied is gone, and
+            // uci may still name the new directory. Never "Applied" or "Copied" after that.
+            val rollbackFailedAt = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLBACK_FAILED) }
+                ?.removePrefix(Commands.USAGE_ROLLBACK_FAILED)?.trim()
             val target = if (rolledBackTo != null) want.copy(flash = Usage.switches(s).flash) else want
-            val copyNote = if (rolledBackTo != null) rolledBackLines(failed, rolledBackTo) else null
+            val copyNote = when {
+                rolledBackTo != null -> rolledBackLines(failed, rolledBackTo)
+                rollbackFailedAt != null -> rollbackFailedLines(failed, rollbackFailedAt)
+                else -> null
+            }
             var last: UsageState? = null
             repeat(settleTries) {
                 delay(settleStepMs)
@@ -254,8 +262,23 @@ class UsageStore(
     }
 
     private fun rolledBackLines(failed: List<String>, dir: String): List<UiText> = listOf(
-        if (failed.isEmpty()) UiText.res(R.string.usage_copy_rolled_back_any, dir)
-        else UiText.res(R.string.usage_copy_rolled_back, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir),
+        when {
+            failed.any { it.startsWith("/") } -> UiText.res(R.string.usage_mkdir_rolled_back, failed.first { it.startsWith("/") }, dir)
+            failed.isEmpty() -> UiText.res(R.string.usage_copy_rolled_back_any, dir)
+            else -> UiText.res(R.string.usage_copy_rolled_back, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir)
+        },
+    )
+
+    /**
+     * A failed copy (or a directory that couldn't be made: the script names the directory, a
+     * path, instead of a file) whose rollback couldn't set or commit the old directory either.
+     */
+    private fun rollbackFailedLines(failed: List<String>, dir: String): List<UiText> = listOf(
+        when {
+            failed.any { it.startsWith("/") } -> UiText.res(R.string.usage_mkdir_rollback_failed, failed.first { it.startsWith("/") }, dir)
+            failed.isEmpty() -> UiText.res(R.string.usage_copy_rollback_failed_any, dir)
+            else -> UiText.res(R.string.usage_copy_rollback_failed, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir)
+        },
     )
 
     private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<UiText> {

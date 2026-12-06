@@ -684,9 +684,12 @@ object Ddns {
         val p = d.provider ?: return@buildList
         val svc = s.services.firstOrNull { it.section == d.section }
         // A switch on an existing service writes `enabled` alone; the form's checks are about
-        // options it doesn't write (a LuCI apex zone, plain http without a CA bundle) and must
-        // not stop it being switched off, or back on as it was.
-        if (svc != null && changes(svc, d).all { it.first == "enabled" }) return@buildList
+        // options it doesn't write (a LuCI apex zone, a hand-set interface) and must not stop it
+        // being switched off, or back on as it was. Switched on, it still has to be able to run.
+        if (svc != null && changes(svc, d).all { it.first == "enabled" }) {
+            if (d.on) addAll(runChecks(s, p, https = svc.useHttps?.trim() == "1" && svc.cacert?.trim() == CA_FILE))
+            return@buildList
+        }
         val host = fullHost(d)
         when {
             host.isEmpty() -> add(UiText.res(R.string.ddns_problem_host_missing))
@@ -729,11 +732,19 @@ object Ddns {
             d.iface.isEmpty() -> add(UiText.res(R.string.ddns_problem_iface_missing))
             !safeIface(d.iface) -> add(UiText.res(R.string.ddns_problem_iface_bad, d.iface))
         }
+        addAll(runChecks(s, p, https = p != DdnsProvider.CUSTOM))
+    }
+
+    /**
+     * What a service with provider [p] needs on this router to run at all: ddns-scripts, the
+     * provider file, and the CA bundle when it checks the provider's certificate ([https]).
+     */
+    private fun runChecks(s: DdnsState, p: DdnsProvider, https: Boolean): List<UiText> = buildList {
         if (!s.installed) add(UiText.res(R.string.ddns_problem_not_installed))
         val needs = p.serviceName
         if (s.installed && needs != null && needs !in s.providers) {
             add(UiText.res(R.string.ddns_problem_no_provider, needs, p.pkg ?: "ddns-scripts-services"))
         }
-        if (p != DdnsProvider.CUSTOM && !s.caBundle) add(UiText.res(R.string.ddns_problem_no_ca, CA_PACKAGE, p.site))
+        if (https && !s.caBundle) add(UiText.res(R.string.ddns_problem_no_ca, CA_PACKAGE, p.site))
     }
 }

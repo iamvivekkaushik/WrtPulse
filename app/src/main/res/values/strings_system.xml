@@ -2294,7 +2294,7 @@
     <string name="alerts_any_title">Any network</string>
     <string name="alerts_any_sub">Only for a router you reach over a VPN: away from home it reports \"not answering\"</string>
     <!-- %1$s: the router's address. -->
-    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home on the Wi-Fi connection where %1$s last answered with the host key pinned for it, so another network using the same address can\'t raise an alarm. Rejoining that Wi-Fi counts again once it answers. Off Wi-Fi the check is skipped and says nothing.</string>
+    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home on the Wi-Fi connection where %1$s last answered with the host key pinned for it, so silence on another network using the same address can\'t raise an alarm. Rejoining that Wi-Fi counts again once it answers. Off Wi-Fi the check is skipped and says nothing. A different host key at %1$s alerts on any network, once per key: away from home it may be another network\'s device, and the alert says so.</string>
     <!-- %1$s: the router's name. -->
     <string name="alerts_home_ap_note">If %1$s is also your Wi-Fi access point, unplugging it takes the phone off that Wi-Fi, and the check is skipped like any time away from home: it can\'t tell a router that is off from a phone that has left. It alerts when the phone still has the Wi-Fi, from a separate access point or Ethernet.</string>
     <string name="alerts_last_title">Last check</string>
@@ -2348,6 +2348,10 @@
     <string name="alerts_notify_key">WrtPulse did not sign in. Open it to compare the keys.</string>
     <!-- %1$s: the presented key's fingerprint, SHA256:…. -->
     <string name="alerts_notify_key_long">WrtPulse did not sign in. It offered %1$s. Open the app to compare it with the pinned key. On another network that uses the same address? Then this is not your router.</string>
+    <!-- A different host key at the router's address, on a network that isn't the one it last answered on. %1$s: the router's address. -->
+    <string name="alerts_notify_key_elsewhere_title">A different host key answered at %1$s</string>
+    <!-- %1$s: the presented key's fingerprint, SHA256:…; %2$s: the router's name. -->
+    <string name="alerts_notify_key_elsewhere_long">WrtPulse did not sign in. It offered %1$s. On %2$s\'s own network this means %2$s\'s key changed (reset, reflashed or replaced): open the app to compare it with the pinned key. On another network that uses the same address, it is that network\'s device, not yours: don\'t accept it.</string>
     <string name="alerts_notify_device_title">New device on %1$s</string>
     <!-- A new device's network when it holds a lease but is not online now. -->
     <string name="alerts_notify_device_offline">offline</string>

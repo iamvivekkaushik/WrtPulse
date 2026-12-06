@@ -45,6 +45,12 @@ private class NlbwRouter(override val target: SshTarget) : SshConnection {
     /** The copy to the new directory fails: the script puts the old directory back and starts there. */
     var copyFails = false
 
+    /** With [copyFails]: setting the old directory back fails too, so uci keeps the new one. */
+    var rollbackFails = false
+
+    /** The new directory can't be made: the script names it as the failure and puts the old one back. */
+    var mkdirFails = false
+
     private var args = argsNow()
 
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
@@ -72,6 +78,23 @@ private class NlbwRouter(override val target: SshTarget) : SshConnection {
         }
         if (commitFails) return ExecResult("", "uci: I/O error", 1)
         pending.clear()
+        if (mkdirFails && command.contains("mkdir -p")) {
+            uci["database_directory"] = Usage.RAM_DIR
+            pid += 100
+            args = argsNow()
+            return ExecResult(
+                "${Commands.USAGE_COPY_FAILED} ${Usage.FLASH_DIR}\n${Commands.USAGE_ROLLED_BACK} ${Usage.RAM_DIR}\n", "", 0,
+            )
+        }
+        if (copyFails && rollbackFails && command.contains("cp -p")) {
+            pid += 100
+            args = argsNow()
+            return ExecResult(
+                "${Commands.USAGE_COPIED} 20261203.db\n${Commands.USAGE_COPY_FAILED} 20261101.db.gz\n" +
+                    "${Commands.USAGE_ROLLBACK_FAILED} ${Usage.RAM_DIR}\n",
+                "", 0,
+            )
+        }
         if (copyFails && command.contains("cp -p")) {
             uci["database_directory"] = Usage.RAM_DIR
             pid += 100
@@ -198,6 +221,39 @@ class UsageStoreTest {
         assertEquals(listOf("set nlbwmon.@nlbwmon[0].database_directory='${Usage.FLASH_DIR}'"), s.ops())
         // It settled on the first re-read instead of waiting out the settle time.
         assertEquals(3, router.execs.size)
+    }
+
+    @Test
+    fun `a failed copy whose rollback failed too never says applied or copied`() = runTest {
+        router.copyFails = true
+        router.rollbackFails = true
+        val s = store()
+        s.load()
+        s.setFlash(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertFalse(o.ok)
+        val lines = o.lines.map { it.en() }
+        assertTrue(
+            lines.first(),
+            lines.first().startsWith(
+                "Couldn't copy 20261101.db.gz to the new directory. The files this Apply had copied were removed, " +
+                    "but setting the directory back to /var/lib/nlbwmon didn't go through",
+            ),
+        )
+        assertFalse(lines.any { it.startsWith("Applied") || it.startsWith("Copied") })
+    }
+
+    @Test
+    fun `a directory that couldn't be made is named as such, not as a file to copy`() = runTest {
+        router.mkdirFails = true
+        val s = store()
+        s.load()
+        s.setFlash(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        val first = o.lines.first().en()
+        assertTrue(first, first.startsWith("Couldn't create ${Usage.FLASH_DIR}, so the directory was put back to /var/lib/nlbwmon"))
     }
 
     @Test

@@ -3705,6 +3705,12 @@ object Commands {
     /** After a failed copy [usageApply] put uci's directory back to the old one, where nlbwmon starts again. */
     const val USAGE_ROLLED_BACK = "wrtpulse-usage-rolled-back"
 
+    /**
+     * After a failed copy [usageApply] removed what it had copied, but couldn't set uci's directory
+     * back or commit it (a full /etc can refuse the commit too): nlbwmon may start in the new one.
+     */
+    const val USAGE_ROLLBACK_FAILED = "wrtpulse-usage-rollback-failed"
+
     private val USAGE_OP = Regex(
         "^set nlbwmon\\.@nlbwmon\\[0\\]\\.(" +
             "database_interval='([0-9]{4}-[0-9]{2}-[0-9]{2}/1|1)'|" +
@@ -3719,7 +3725,8 @@ object Commands {
      * (a file the new directory has already is kept unless the old one is newer); start it
      * again. A failed copy stops the copying: the partial file and the ones this run copied are
      * removed, and uci's directory is set back to the old one and committed, so nlbwmon starts
-     * where its files are instead of counting from 0 in a full /etc. The old directory is the one
+     * where its files are instead of counting from 0 in a full /etc ([USAGE_ROLLBACK_FAILED] if
+     * that set or commit fails too). The old directory is the one
      * the running nlbwmon was given (`-o` in /proc), else uci's before the batch, so nothing
      * about it comes from the phone.
      */
@@ -3732,7 +3739,8 @@ object Commands {
             "if cp -p \"\$o/\$f\" \"\$n/\$f\"; then c=\"\$c \$f\"; echo \"$USAGE_COPIED \$f\"; " +
             "else rm -f \"\$n/\$f\"; echo \"$USAGE_COPY_FAILED \$f\"; r=1; break; fi; done; " +
             "if [ \$r != 0 ]; then for f in \$c; do rm -f \"\$n/\$f\"; done; " +
-            "uci set '${Usage.SECTION}.database_directory'=\"\$o\" && uci commit nlbwmon && echo \"$USAGE_ROLLED_BACK \$o\"; fi; fi",
+            "{ uci set '${Usage.SECTION}.database_directory'=\"\$o\" && uci commit nlbwmon && echo \"$USAGE_ROLLED_BACK \$o\"; } || " +
+            "echo \"$USAGE_ROLLBACK_FAILED \$o\"; fi; fi",
         "$NLBW_INIT start",
     ).joinToString("; ")
 

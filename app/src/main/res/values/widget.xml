@@ -16,6 +16,8 @@
     <string name="widget_note_average">avg over %1$s</string>
     <string name="widget_note_rate_next">rate after the next check</string>
     <string name="widget_note_key_changed">host key changed · open the app</string>
+    <!-- A different key answered at the router's address on a network that isn't home: the router's, or another network's device. -->
+    <string name="widget_note_key_elsewhere">a different key answers here · open the app</string>
     <string name="widget_note_refused">sign-in refused</string>
     <string name="widget_note_confirm_key">confirm its key in the app</string>
     <string name="widget_note_no_sign_in">no saved sign-in</string>

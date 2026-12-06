@@ -50,6 +50,9 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
     var dropOnIfup = false
     var dropOnFetch = false
 
+    /** The next delete of a key folder is lost with the link (it doesn't run). */
+    var dropOnDiscard = false
+
     /** The fetch runs on the router, but its reply never arrives: the channel closes with no exit status. */
     var loseFetchReply = false
 
@@ -89,6 +92,10 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
             command == Commands.wgSettle("wg0") ->
                 ExecResult("${Commands.SECTION} status\n{\"up\":$up,\"pending\":false,\"uptime\":1}\n" + state(), "", 0)
             dir != null && command == Commands.wgPeerDiscard(dir) -> {
+                if (dropOnDiscard) {
+                    dropOnDiscard = false
+                    throw SshException.Timeout(command)
+                }
                 dirs.remove(dir)
                 ExecResult("gone\n", "", 0)
             }
@@ -348,6 +355,20 @@ class WgAddStoreTest {
         assertFalse(a.canRetry)
         assertTrue(a.fetchError!!.en().contains("isn't the private half"))
         assertFalse(s.visible().contains(WgAddKeys.SERVER_PRIV))
+    }
+
+    @Test
+    fun `Done deletes a wrong key's folder when its delete after the fetch was lost`() = runTest {
+        val router = WgAddRouter(target).apply { keyInFolder = WgAddKeys.SERVER_PRIV; dropOnDiscard = true }
+        val s = store(router)
+        s.fill()
+        assertTrue(s.applyAdd())
+        val a = (s.addStep as WgAddStep.Added).added
+        assertFalse(a.canRetry)
+        assertFalse(a.routerCopyGone)
+        assertEquals(1, router.dirs.size)
+        s.finishAdd()
+        assertTrue(router.dirs.isEmpty())
     }
 
     @Test

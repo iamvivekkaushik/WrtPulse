@@ -167,7 +167,10 @@ enum class AwayWhy(val key: String) {
     NotSeen("not_seen"),
     /** Not the network it last answered on (or that Wi-Fi rejoined before it answered). */
     OtherNetwork("other_network"),
-    /** A host with another key answered at the router's address, on another network. */
+    /**
+     * A host with another key answered at the router's address, on another network. Only in a
+     * state stored before that became [CheckOutcome.KeyElsewhere] (#17 round 2); read, never written.
+     */
     StrangerKey("stranger_key");
 
     companion object {
@@ -193,7 +196,13 @@ sealed interface AlertNote {
 
     data class NotAnswering(val sinceMs: Long?) : AlertNote { override val kind = AlertKind.Offline }
     data object SignInRefused : AlertNote { override val kind = AlertKind.Offline }
-    data class KeyChanged(val presented: String) : AlertNote { override val kind = AlertKind.Offline }
+    /**
+     * A key other than the pinned one answered at the router's address. [atHome]: on the
+     * connection where the router last answered with its pin, so it is the router's key that
+     * changed. Otherwise the check can't tell that from another network's device at the same
+     * address (or the home Wi-Fi rejoined after the router's own reboot), and says both.
+     */
+    data class KeyChanged(val presented: String, val atHome: Boolean = true) : AlertNote { override val kind = AlertKind.Offline }
     data class NewDevices(val clients: List<SeenClient>) : AlertNote { override val kind = AlertKind.NewDevice }
     data class FlashFull(val pct: Int, val freeKb: Long?) : AlertNote { override val kind = AlertKind.Flash }
     data class FirmwareUpdate(val from: String?, val to: String, val safe: Boolean) : AlertNote {
@@ -226,6 +235,12 @@ data class AlertState(
     val homeKeys: Set<String> = emptySet(),
     /** Why the last check counted as [CheckOutcome.Away]; null for any other outcome. */
     val lastAway: AwayWhy? = null,
+    /**
+     * Keys that answered off the home connection and were alerted on, newest last, at most
+     * [Alerts.MAX_STRANGER_KEYS]. Not cleared by an answer at home, so another network's device
+     * at the same address alerts once, not on every visit.
+     */
+    val strangerKeys: List<String> = emptyList(),
 ) {
     fun toJson(): String = JSONObject().apply {
         lastAnswerMs?.let { put("lastAnswerMs", it) }
@@ -240,6 +255,7 @@ data class AlertState(
         lastOutcome?.let { put("lastOutcome", it.key) }
         if (homeKeys.isNotEmpty()) put("homeKeys", org.json.JSONArray(homeKeys.sorted()))
         lastAway?.let { put("lastAway", it.key) }
+        if (strangerKeys.isNotEmpty()) put("strangerKeys", org.json.JSONArray(strangerKeys))
     }.toString()
 
     companion object {
@@ -260,6 +276,8 @@ data class AlertState(
                 homeKeys = o.optJSONArray("homeKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() }
                     ?: emptySet(),
                 lastAway = AwayWhy.of(str("lastAway")),
+                strangerKeys = o.optJSONArray("strangerKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } }
+                    ?: emptyList(),
             )
         }
     }
@@ -275,6 +293,11 @@ enum class CheckOutcome(val key: String) {
     /** No answer from home (or from anywhere, with "any network" on): down. */
     Silent("silent"),
     KeyChanged("key_changed"),
+    /**
+     * A key other than the pinned one, off the home connection: the router's key changed, or
+     * another network's device at its address. Alerted, but not claimed as either.
+     */
+    KeyElsewhere("key_elsewhere"),
     NotPinned("not_pinned"),
     AuthRejected("auth_rejected"),
     NoCredential("no_credential");
@@ -308,6 +331,9 @@ object Alerts {
 
     /** The most devices one notification lists by name; past it, a count. */
     const val MAX_NAMED = 3
+
+    /** Off-home keys remembered so each alerts once ([AlertState.strangerKeys]). */
+    const val MAX_STRANGER_KEYS = 8
 
     /**
      * The routers the periodic job checks: every one with an alert on, and every one a home-
@@ -497,9 +523,19 @@ object Alerts {
                 }
                 st = st.copy(lastReadBytes = snap.bytesRead, lastOutcome = CheckOutcome.Answered)
             }
-            outcome is DialOutcome.KeyChanged && !(plan as CheckPlan.Dial).silenceIsDown ->
-                // Another network's host at the router's address: a stranger, not a changed router.
-                st = st.copy(lastOutcome = CheckOutcome.Away, lastAway = AwayWhy.StrangerKey)
+            outcome is DialOutcome.KeyChanged && !(plan as CheckPlan.Dial).silenceIsDown -> {
+                // Not the connection home was recorded on: another network's device at the
+                // router's address, or the home Wi-Fi rejoined after the router itself was reset,
+                // reflashed or replaced (its reboot drops the Wi-Fi, and the rejoin is a new
+                // connection that no pinned answer can mark as home any more). A changed key is
+                // too serious to keep quiet on a guess, so it alerts, worded for both, once per key.
+                val seen = outcome.presented in st.strangerKeys || outcome.presented == st.keyAlerted
+                if (AlertKind.Offline in on && !seen) {
+                    notes += AlertNote.KeyChanged(outcome.presented, atHome = false)
+                    st = st.copy(strangerKeys = (st.strangerKeys + outcome.presented).takeLast(MAX_STRANGER_KEYS))
+                }
+                st = st.copy(lastOutcome = CheckOutcome.KeyElsewhere)
+            }
             outcome is DialOutcome.KeyChanged -> {
                 if (AlertKind.Offline in on && st.keyAlerted != outcome.presented) notes += AlertNote.KeyChanged(outcome.presented)
                 st = st.copy(keyAlerted = outcome.presented, lastOutcome = CheckOutcome.KeyChanged)
@@ -544,6 +580,7 @@ object Alerts {
         }
         CheckOutcome.Silent -> UiText.res(R.string.alerts_line_silent, name)
         CheckOutcome.KeyChanged -> UiText.res(R.string.alerts_line_key_changed, name)
+        CheckOutcome.KeyElsewhere -> UiText.res(R.string.alerts_line_stranger_key, name)
         CheckOutcome.NotPinned -> UiText.res(R.string.alerts_line_not_pinned, name)
         CheckOutcome.AuthRejected -> UiText.res(R.string.alerts_line_refused, name)
         CheckOutcome.NoCredential -> UiText.res(R.string.alerts_line_no_credential, name)

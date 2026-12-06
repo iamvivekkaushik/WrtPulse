@@ -80,6 +80,33 @@ class JournalCancelTest {
     }
 
     @Test
+    fun `a cancelled apply that armed a rollback records what was armed when it was left`() = runBlocking {
+        val sink = ListSink()
+        val journal = testJournal(sink)
+        var armed = UiText.res(R.string.common_rollback_unconfirmed, 90)
+        val job = launch {
+            journal.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Routes"), commands = listOf("x"))
+                .closeOnCancel { armed }
+            awaitCancellation()
+        }
+        yield()
+        job.cancelAndJoin()
+        val e = sink.entries.single()
+        assertEquals(R.string.journal_left_early.en(), e.why)
+        assertEquals("armed 90 s · not confirmed; the router's watcher puts the old config back", e.rollback)
+        // Read when the cancel lands, not when the handler is armed.
+        armed = UiText.res(R.string.common_rollback_disarmed, 90)
+        val sink2 = ListSink()
+        val j2 = testJournal(sink2)
+        launch {
+            j2.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Routes"), commands = listOf("x"))
+                .closeOnCancel { armed }
+            awaitCancellation()
+        }.also { yield() }.cancelAndJoin()
+        assertEquals("armed 90 s · disarmed", sink2.entries.single().rollback)
+    }
+
+    @Test
     fun `an entry closed before the cancel keeps its verdict, and one never cancelled is not touched`() = runBlocking {
         val sink = ListSink()
         val journal = testJournal(sink)
@@ -475,6 +502,25 @@ class JournalStoreTest {
         assertEquals(JournalResult.Failed, e.result)
         assertEquals(R.string.journal_left_early.en(), e.why)
         assertNull(e.exitCode)
+    }
+
+    /**
+     * The screen goes while the pre-apply snapshot runs ("Snapshot before every Apply"): no
+     * batch was sent, so there is no "may still have landed" entry, and no entry at all.
+     */
+    @Test
+    fun `an Apply cancelled during its snapshot, before the batch, writes no entry`() = runBlocking {
+        val sink = ListSink()
+        val router = QuietRouter(SshTarget("192.168.1.1", identity = "home"), ExecResult("", "", 0))
+        val store = WifiStore(session(router).also { it.journal = testJournal(sink) })
+        var snapshotting = false
+        store.beforeApply = { snapshotting = true; awaitCancellation() }
+        store.stage("radio0", "channel", "6", "11")
+        val job = launch { store.apply() }
+        while (!snapshotting) yield()
+        job.cancelAndJoin()
+        assertFalse(router.batchSent)
+        assertEquals(emptyList<JournalEntry>(), sink.entries)
     }
 
     /** A demo or test session has no journal, and an apply runs as before. */

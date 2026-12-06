@@ -75,7 +75,16 @@ object AlertNotifier {
                 .setContentTitle(context.getString(R.string.alerts_notify_refused_title, name))
                 .setContentText(context.getString(R.string.alerts_notify_refused))
                 .setContentIntent(link(context, id, LinkTarget.Router))
-            is AlertNote.KeyChanged -> b
+            is AlertNote.KeyChanged -> if (!note.atHome) b
+                .setContentTitle(context.getString(R.string.alerts_notify_key_elsewhere_title, router.host))
+                .setContentText(context.getString(R.string.alerts_notify_key))
+                .setStyle(
+                    NotificationCompat.BigTextStyle().bigText(
+                        context.getString(R.string.alerts_notify_key_elsewhere_long, note.presented, name),
+                    )
+                )
+                .setContentIntent(link(context, id, LinkTarget.Router))
+            else b
                 .setContentTitle(context.getString(R.string.alerts_notify_key_title, name))
                 .setContentText(context.getString(R.string.alerts_notify_key))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.alerts_notify_key_long, note.presented)))

@@ -264,7 +264,8 @@ class RootPasswordStore(
 
     /**
      * Records the outcome. The password is kept only while a retry could use it. [moved]: root's
-     * entry changed, so a change not proven by a fresh login still landed, and is journaled kept.
+     * entry changed, so a change not proven by a fresh login yet still landed, and is journaled
+     * kept while Check again can prove it; one the fresh login refused is journaled failed.
      */
     private fun finish(result: PasswordChange, secret: CharArray?, moved: Boolean? = null): PasswordChange {
         outcome = result
@@ -276,7 +277,11 @@ class RootPasswordStore(
                     readBack = UiText.res(if (result.byLogin) R.string.rootpw_journal_by_login else R.string.rootpw_journal_by_shadow),
                 )
                 is PasswordChange.Unproven -> when {
-                    moved == true -> j.kept(readBack = UiText.res(R.string.rootpw_journal_unproven_moved, result.message))
+                    // Landed, and a retry can still prove it (the login timed out, say).
+                    moved == true && result.canRetry ->
+                        j.kept(readBack = UiText.res(R.string.rootpw_journal_unproven_moved, result.message))
+                    // Landed, but the fresh login with it was refused: nothing to retry, set it again.
+                    moved == true -> j.failed(result.message, exitCode = null)
                     else -> j.failed(UiText.res(R.string.rootpw_journal_unproven, result.message), exitCode = null)
                 }
                 is PasswordChange.Failed -> j.failed(result.message, exitCode = null)
