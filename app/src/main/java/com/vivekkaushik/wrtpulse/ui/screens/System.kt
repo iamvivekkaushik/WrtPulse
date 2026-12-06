@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.vivekkaushik.wrtpulse.BuildConfig
 import com.vivekkaushik.wrtpulse.data.BackupStore
+import com.vivekkaushik.wrtpulse.data.CronStore
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.PackageStore
@@ -76,6 +77,7 @@ fun SystemScreen(
     packages: PackageStore? = null,
     services: ServiceStore? = null,
     leds: LedStore? = null,
+    cron: CronStore? = null,
     backups: BackupStore? = null,
     /** The router's clock, zone and NTP; read once when this screen first shows. */
     time: TimeStore? = null,
@@ -87,6 +89,7 @@ fun SystemScreen(
     onOpenPackages: () -> Unit = {},
     onOpenServices: () -> Unit = {},
     onOpenLeds: () -> Unit = {},
+    onOpenSchedules: () -> Unit = {},
     onOpenFirmware: () -> Unit = {},
     onOpenReset: () -> Unit = {},
     onOpenCountry: () -> Unit = {},
@@ -219,8 +222,19 @@ fun SystemScreen(
                     WrtIcons.Diagnostics, "Diagnostics", "ping · traceroute · nslookup, from the router",
                     onClick = if (isLive) onOpenDiagnostics else null,
                 )
-                // Scheduled tasks (cron) is hidden until it does something: a row that only
-                // ever said "Coming soon" is a promise the screen cannot keep yet.
+                // Root's crontab (#23): read when the screen opens, like Services. The demo opens
+                // its page too, with the demo router's jobs.
+                val jobs = cron?.state?.jobs
+                SystemRow(
+                    WrtIcons.Clock, "Schedules",
+                    when {
+                        !isLive -> "nightly reboot · Wi-Fi off at night"
+                        jobs != null -> "${jobs.count { it.enabled }} job${if (jobs.count { it.enabled } == 1) "" else "s"} on · " +
+                            if (cron.state?.running == true) "cron running" else "cron not running"
+                        else -> "reboot · Wi-Fi off · /etc/crontabs/root"
+                    },
+                    onClick = onOpenSchedules,
+                )
                 SystemRow(WrtIcons.LiveLogs, "Live logs", "logread -f · streaming", onClick = onOpenLogs, last = true)
             }
             SectionLabel("ROUTER · APP", tracking = 0.14)
