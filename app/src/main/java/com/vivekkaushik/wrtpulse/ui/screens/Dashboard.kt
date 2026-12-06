@@ -320,7 +320,7 @@ fun DashboardScreen(
                         Modifier.weight(1f),
                         "TEMP",
                         "${hottest.celsius.roundToInt()}",
-                        unit = "°",
+                        unit = "°C", // i18n-keep: the unit's symbol; tight like the other tiles' "%"
                         onClick = { tempOpen = true },
                     ) {
                         Sparkline(
@@ -597,7 +597,7 @@ private fun GaugeCard(
         SectionLabel(label, size = 9.5f)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
             Text(value, style = mono(16f, 600), maxLines = 1, softWrap = false)
-            Text(unit, style = mono(10.5f, 500, Wrt.TextDim), modifier = Modifier.padding(bottom = 1.dp))
+            Text(unit, style = mono(10.5f, 500, Wrt.TextDim), maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 1.dp))
         }
         chart()
     }
