@@ -304,11 +304,17 @@ class WireGuardStore(
         addStep = WgAddStep.Making(iface)
         addOutcome = null
         dropWhenMade = false
+        val live = session.state.value != ConnectionState.Idle
         withContext(NonCancellable) {
             val result = try {
                 session.exec(Commands.wgPeerPrepare(iface), timeoutMs = READ_TIMEOUT_MS)
             } catch (e: SshException) {
                 addStep = WgAddStep.Failed(iface, "Couldn't make the keys: ${e.message}")
+                return@withContext
+            }
+            if (released(live)) {
+                // A discard would dial the router again; the prepare's own sweep deletes the folder within the hour.
+                addStep = WgAddStep.Failed(iface, "The app disconnected from the router while the keys were made, so the form wasn't opened.")
                 return@withContext
             }
             val prep = if (result.ok) WgAdd.prep(result.stdout, known) else null
@@ -381,18 +387,28 @@ class WireGuardStore(
         val section = WgAdd.section(f.prep, f.draft.name)
         val iface = f.prep.iface
         val rides = ridesOver(iface)
+        // Whether the session going Idle later can mean the app let it go: see released().
+        val live = session.state.value != ConnectionState.Idle
         addBusy = true
         applying = true
         addOutcome = null
         try {
-            return withContext(NonCancellable) { writePeer(f, ops, command, section, iface, rides) }
+            return withContext(NonCancellable) { writePeer(f, ops, command, section, iface, rides, live) }
         } finally {
             addBusy = false
             applying = false
         }
     }
 
-    private suspend fun writePeer(f: WgAddStep.Form, ops: List<String>, command: String, section: String, iface: String, rides: Boolean): Boolean {
+    private suspend fun writePeer(
+        f: WgAddStep.Form,
+        ops: List<String>,
+        command: String,
+        section: String,
+        iface: String,
+        rides: Boolean,
+        live: Boolean,
+    ): Boolean {
         try {
             beforeApply?.invoke()
         } catch (e: SshException) {
@@ -432,26 +448,51 @@ class WireGuardStore(
         }
 
         // The re-read: the section with the new key in uci, and wg running it after a restart.
-        var seen: Seen? = null
         var lost: String? = null
-        for (i in 0 until settleTries) {
-            delay(settleStepMs)
-            val out = try {
-                session.exec(Commands.wgSettle(iface), timeoutMs = READ_TIMEOUT_MS).stdout
-            } catch (e: SshException) {
-                lost = e.message
-                continue
+        var released = false
+        suspend fun reread(): Seen? {
+            var seen: Seen? = null
+            for (i in 0 until settleTries) {
+                delay(settleStepMs)
+                if (released(live)) {
+                    released = true
+                    return seen
+                }
+                val out = try {
+                    session.exec(Commands.wgSettle(iface), timeoutMs = READ_TIMEOUT_MS).stdout
+                } catch (e: SshException) {
+                    lost = e.message
+                    continue
+                }
+                val read = Parsers.wgState(out)
+                took(read)
+                val uci = Parsers.wgUci(Parsers.uciShow(Parsers.sections(out)["uci"].orEmpty()))
+                val inUci = uci.peers.any { it.section == section && it.iface == iface && it.publicKey == f.prep.publicKey }
+                val ifNow = read.interfaces.firstOrNull { it.name == iface }
+                val running = ifNow?.peers?.any { it.publicKey == f.prep.publicKey && it.live } == true
+                seen = Seen(inUci, running, ifNow)
+                if (inUci && (running || !f.prep.up)) break
             }
-            val read = Parsers.wgState(out)
-            took(read)
-            val uci = Parsers.wgUci(Parsers.uciShow(Parsers.sections(out)["uci"].orEmpty()))
-            val inUci = uci.peers.any { it.section == section && it.iface == iface && it.publicKey == f.prep.publicKey }
-            val ifNow = read.interfaces.firstOrNull { it.name == iface }
-            val live = ifNow?.peers?.any { it.publicKey == f.prep.publicKey && it.live } == true
-            seen = Seen(inUci, live, ifNow)
-            if (inUci && (live || !f.prep.up)) break
+            return seen
         }
-        val got = seen
+        var got = reread()
+        // The write's link dropped but the batch landed, so ifup was never sent: send it now.
+        if (!released && wrote == null && f.prep.up && got != null && got.inUci && !got.live) {
+            try {
+                val up = session.exec(Commands.wgUp(iface), timeoutMs = WRITE_TIMEOUT_MS)
+                restarted = up.ok
+                if (!up.ok) warnings += "ifup $iface exited ${up.exitCode}" + (said(up)?.let { ": $it" } ?: ".")
+            } catch (e: SshException) {
+                warnings += if (rides) "ifup $iface took this app's connection with it, as warned." else "ifup $iface: ${e.message}"
+            }
+            got = reread() ?: got
+        }
+        if (released) {
+            addOutcome = "The peer was written, but the app disconnected from the router before the re-reads showed " +
+                "whether it took. Its key is still on the router."
+            journal?.failed(addOutcome, exitCode = wrote?.exitCode)
+            return false
+        }
         if (got == null || !got.inUci) {
             val why = if (got == null) {
                 "The router couldn't be re-read after the write (${lost ?: error}), so the app can't say whether " +
@@ -494,15 +535,29 @@ class WireGuardStore(
             rollback = "none armed",
             exitCode = wrote?.exitCode,
         )
+        if (released(live)) {
+            addStep = WgAddStep.Added(
+                added.with(null, routerCopyGone = false, canRetry = true, fetchError = "The peer is added, but the app disconnected from the router before the key was fetched.")
+            )
+            return true
+        }
         addStep = WgAddStep.Added(fetch(added))
         return true
     }
 
+    /**
+     * The app let this session go since [live] was taken: a switch to another router leaves the
+     * old session Idle, and [RouterSession.exec] would dial it again. See [settle].
+     */
+    private fun released(live: Boolean): Boolean = live && session.state.value == ConnectionState.Idle
+
     private class Seen(val inUci: Boolean, val live: Boolean, val iface: com.vivekkaushik.wrtpulse.ops.WgInterface?)
 
     /**
-     * The one fetch of the private key ([Commands.wgPeerFetch]), which deletes the router's
-     * copy. The key is shown only if it is the private half of the public key uci was given.
+     * The fetch of the private key ([Commands.wgPeerFetch]). The key is shown only if it is the
+     * private half of the public key uci was given, and only then is the router's copy deleted
+     * ([Commands.wgPeerDiscard]), as a second command: a reply lost on the way leaves the key
+     * on the router for Fetch the key again.
      */
     private suspend fun fetch(a: WgAdded): WgAdded {
         val out = try {
@@ -518,21 +573,21 @@ class WireGuardStore(
                     "shown. Delete the peer and add a new one.",
             )
         }
-        val text = s["key"]?.trim()
-        val gone = s["left"]?.trim() == "no"
+        val text = s["key"]?.trim()?.takeIf { it.isNotEmpty() }
         if (text == null) {
             return a.with(
-                null, routerCopyGone = gone, canRetry = !gone,
+                null, routerCopyGone = false, canRetry = true,
                 fetchError = "The router didn't return the key (exit ${out.exitCode})" + (said(out)?.let { ": $it" } ?: "."),
             )
         }
         if (WgAdd.publicOf(text) != a.prep.publicKey) {
+            // No use to anyone: it goes.
             return a.with(
-                null, routerCopyGone = gone, canRetry = false,
+                null, routerCopyGone = discard(a.prep.dir), canRetry = false,
                 fetchError = "The key the router returned isn't the private half of the public key ${a.section} was given, so it isn't shown. Delete the peer and add a new one.",
             )
         }
-        return a.with(WgPrivateKey(text), routerCopyGone = gone, fetchError = null, canRetry = false)
+        return a.with(WgPrivateKey(text), routerCopyGone = discard(a.prep.dir), fetchError = null, canRetry = false)
     }
 
     override suspend fun retryFetch() {
@@ -548,14 +603,17 @@ class WireGuardStore(
     }
 
     /**
-     * Done: the key goes from the phone with the page. If it was never fetched, the router's
-     * copy goes now; the peer stays in uci either way.
+     * Done: the key goes from the phone with the page. If the router's copy is still there (never
+     * fetched, or the delete after the fetch wasn't confirmed), it goes now; the peer stays in uci
+     * either way. The page asks first when the key never reached the phone.
      */
     override suspend fun finishAdd() {
         val a = (addStep as? WgAddStep.Added)?.added
         addStep = null
         addOutcome = null
-        if (a != null && a.key == null && a.canRetry) withContext(NonCancellable) { discard(a.prep.dir) }
+        if (a == null) return
+        val leftOnRouter = if (a.key == null) a.canRetry else !a.routerCopyGone
+        if (leftOnRouter) withContext(NonCancellable) { discard(a.prep.dir) }
     }
 
     // ---- wireguard-tools ----

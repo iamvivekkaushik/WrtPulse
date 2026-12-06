@@ -1097,7 +1097,7 @@ private fun WrtPulseApp() {
                                     },
                                     onSchedule = { scheduleMac = it.mac },
                                     onUsage = { usageOpen = true },
-                                    loadPeriodBase = { usageStore?.load() },
+                                    loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
                                 ) }
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }

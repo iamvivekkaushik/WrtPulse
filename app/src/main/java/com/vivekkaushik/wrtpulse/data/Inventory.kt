@@ -98,6 +98,20 @@ class Inventory(private val session: RouterSession) {
 
     private var lastNlbwSum = -1L
 
+    /** The [periodRolls] the strip last asked for [periodBase] at. */
+    private var rollsAsked = 0
+
+    /**
+     * For the Clients strip, each time it shows with daily periods: true when [periodBase] has
+     * to be read again (a day rolled since the last ask, or no base landed), false when the
+     * Usage page's last read is still good. Marks the current roll as asked.
+     */
+    fun periodBaseStale(): Boolean {
+        val stale = periodRolls != rollsAsked || periodBase == null
+        rollsAsked = periodRolls
+        return stale
+    }
+
     /** Sets [periodBase] (null to drop it) and redraws the list with it. */
     fun usePeriodBase(base: Map<String, UsageHost>?) {
         periodBase = base
@@ -311,7 +325,9 @@ class Inventory(private val session: RouterSession) {
         val hosts = Parsers.nlbwHosts(sections["nlbw"].orEmpty())
         // Cumulative counters need no sampling — they are whatever the router reports now.
         if (sections.containsKey("nlbw")) totals = hosts.associateBy { it.mac }
-        if (updateRates && sections.containsKey("nlbw")) {
+        // An empty answer is nlbw failing (the tick runs it `|| true`), not a new day: it leaves
+        // the last sum as it was, so the next good tick doesn't count a roll either.
+        if (updateRates && hosts.isNotEmpty()) {
             val sum = hosts.sumOf { it.totalBytes }
             if (lastNlbwSum >= 0 && sum < lastNlbwSum) periodRolls++
             lastNlbwSum = sum

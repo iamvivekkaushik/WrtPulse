@@ -394,6 +394,9 @@ class DdnsStore(
                 JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", "Dynamic DNS: update $section now",
                 commands = listOf(Commands.ddnsUpdateNow(section)),
             )
+            // The updater that ran before the restart is stopped with SIGTERM and logs it; nothing
+            // it logs is this update's outcome.
+            val oldTag = before.runs[section]?.pid?.let { "ddns-scripts[$it]" }
             try {
                 session.exec(Commands.ddnsUpdateNow(section), timeoutMs = UPDATE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -411,8 +414,8 @@ class DdnsStore(
                             "DNS shows it at the next check.",
                     )
                 }
-                val failed = now.log.filter { it !in seen && it.contains("$section:") }
-                    .lastOrNull { line -> FAILURES.any { line.contains(it, ignoreCase = true) } }
+                val failed = now.log.filter { it !in seen && it.contains("$section:") && (oldTag == null || oldTag !in it) }
+                    .lastOrNull { line -> failure(line) }
                 if (failed != null) return updated(section, false, "The update didn't go through: ${failed.substringAfter("$section: ").trim()}")
             }
             val pid = state?.runs?.get(section)?.pid
@@ -495,6 +498,15 @@ class DdnsStore(
         const val INSTALL_TIMEOUT_MS = 300_000L
 
         /** What the updater logs when an update didn't go through. */
-        private val FAILURES = listOf("not accepted", "No update send", "Error", "failed", "TERMINATE", "disabled")
+        private val FAILURES = listOf("not accepted", "No update send", "Error", "failed", "disabled")
+
+        /**
+         * write_log appends " - TERMINATE" to a fatal message, in capitals; matched as written so
+         * the trap handler's "terminated by 'SIGTERM'" (a notice) is not taken for one.
+         */
+        private const val FATAL = " - TERMINATE"
+
+        internal fun failure(line: String): Boolean =
+            FATAL in line || FAILURES.any { line.contains(it, ignoreCase = true) }
     }
 }

@@ -65,6 +65,9 @@ private class DdnsRouter(override val target: SshTarget) : SshConnection {
     var commitFails = false
     var startFails = false
     var updateAccepted = true
+    /** The provider answers only after this many re-reads; the old updater's SIGTERM notice is logged first. */
+    var slowReads = 0
+    private var pending: String? = null
     var dropOnApply = false
     private var nextPid = 5000L
 
@@ -76,7 +79,10 @@ private class DdnsRouter(override val target: SshTarget) : SshConnection {
         execs += command
         uptime += 1
         return when {
-            command == Commands.DDNS_STATE -> ExecResult(state(), "", 0)
+            command == Commands.DDNS_STATE -> {
+                pending?.let { sec -> if (slowReads-- <= 0) { updates[sec] = uptime; pending = null } }
+                ExecResult(state(), "", 0)
+            }
             command.startsWith("d=\$(uci -q get ddns.global.ddns_rundir)") -> updateNow(command)
             command == Commands.ddnsPlan(Ddns.PACKAGE) -> ExecResult(PLAN, "", 0)
             command == Commands.ddnsInstall(Ddns.PACKAGE) -> {
@@ -118,8 +124,13 @@ private class DdnsRouter(override val target: SshTarget) : SshConnection {
     private fun updateNow(command: String): ExecResult {
         val section = Regex("start '(\\w+)'").find(command)?.groupValues?.get(1) ?: return ExecResult("", "?", 1)
         updates.remove(section)
+        pids[section]?.let { old ->
+            log += "Fri Dec  5 19:31:05 2026 user.notice ddns-scripts[$old]: $section: PID '$old' terminated by 'SIGTERM' at 2026-12-05 19:31"
+        }
         pids[section] = nextPid++
-        if (updateAccepted) {
+        if (slowReads > 0) {
+            pending = section
+        } else if (updateAccepted) {
             updates[section] = uptime
         } else {
             log += "Fri Dec  5 19:31:07 2026 user.err ddns-scripts[${pids[section]}]: $section: IP update not accepted by DDNS Provider"
@@ -403,6 +414,23 @@ class DdnsStoreTest {
         store.load()
         assertFalse(store.updateNow("myddns"))
         assertEquals("The update didn't go through: IP update not accepted by DDNS Provider", store.updateOutcome!!.second.message)
+    }
+
+    @Test
+    fun `the old updater's SIGTERM notice isn't taken for a failed update`() = runTest {
+        val router = DdnsRouter(target).apply { slowReads = 2 }
+        val store = store(router)
+        store.load()
+        assertTrue(store.updateOutcome?.second?.message, store.updateNow("myddns"))
+        assertTrue(router.log.any { "terminated by 'SIGTERM'" in it })
+        assertTrue(store.updateOutcome!!.second.message.startsWith("Sent:"))
+    }
+
+    @Test
+    fun `a fatal updater line still fails the update`() {
+        assertTrue(DdnsStore.failure("ddns-scripts[5001]: myddns: No valid IP found - TERMINATE"))
+        assertFalse(DdnsStore.failure("ddns-scripts[4000]: myddns: PID '4000' terminated by 'SIGTERM' at 2026-12-05 19:31"))
+        assertTrue(DdnsStore.failure("ddns-scripts[5001]: myddns: IP update not accepted by DDNS Provider"))
     }
 
     @Test

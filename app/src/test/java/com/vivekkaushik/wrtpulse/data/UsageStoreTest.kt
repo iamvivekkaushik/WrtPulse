@@ -41,6 +41,9 @@ private class NlbwRouter(override val target: SshTarget) : SshConnection {
     /** The commit fails: the lines stay in uci's delta and nothing restarts. */
     var commitFails = false
 
+    /** The copy to the new directory fails: the script puts the old directory back and starts there. */
+    var copyFails = false
+
     private var args = argsNow()
 
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
@@ -68,6 +71,14 @@ private class NlbwRouter(override val target: SshTarget) : SshConnection {
         }
         if (commitFails) return ExecResult("", "uci: I/O error", 1)
         pending.clear()
+        if (copyFails && command.contains("cp -p")) {
+            uci["database_directory"] = Usage.RAM_DIR
+            pid += 100
+            args = argsNow()
+            return ExecResult(
+                "${Commands.USAGE_COPY_FAILED} 20261101.db.gz\n${Commands.USAGE_ROLLED_BACK} ${Usage.RAM_DIR}\n", "", 0,
+            )
+        }
         if (!restartIgnored) {
             pid += 100
             args = argsNow()
@@ -163,6 +174,26 @@ class UsageStoreTest {
         assertFalse(o.ok)
         assertEquals("nlbwmon still runs as pid 2210, so it didn't restart.", o.lines.first())
         assertNull(s.staged)
+    }
+
+    @Test
+    fun `a failed copy that put the directory back says so at once and keeps the move staged`() = runTest {
+        router.copyFails = true
+        val s = store()
+        s.load()
+        s.setDaily(true)
+        s.setFlash(true)
+        assertFalse(s.apply())
+        val o = s.outcome!!
+        assertFalse(o.ok)
+        assertTrue(o.lines.first(), o.lines.first().startsWith("Couldn't copy 20261101.db.gz to the new directory, so the directory was put back to /var/lib/nlbwmon"))
+        assertTrue(o.lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /var/lib/nlbwmon") })
+        assertFalse(o.lines.any { it.startsWith("Copied") })
+        // The daily switch landed; only the move to flash is left to apply.
+        assertEquals(UsageSwitches(daily = true, flash = false), s.saved())
+        assertEquals(listOf("set nlbwmon.@nlbwmon[0].database_directory='${Usage.FLASH_DIR}'"), s.ops())
+        // It settled on the first re-read instead of waiting out the settle time.
+        assertEquals(3, router.execs.size)
     }
 
     @Test

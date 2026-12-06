@@ -131,7 +131,8 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
             SheetHost(visible = reviewOpen, onDismiss = { reviewOpen = false }) {
                 DnsReviewSheet(
                     store = store,
-                    onApply = { scope.launch { if (store.startApply().await()) reviewOpen = false } },
+                    // A failed Apply that left nothing staged has no review to show: its outcome is on the page.
+                    onApply = { scope.launch { if (store.startApply().await() || store.steps() == null) reviewOpen = false } },
                     onRevertAll = { store.revert(); reviewOpen = false },
                 )
             }
@@ -175,8 +176,11 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
     }
     if (s.uncommitted > 0) {
         NoteCard(
-            "uci holds ${s.uncommitted} uncommitted line${if (s.uncommitted == 1) "" else "s"} in network, " +
-                "https-dns-proxy or dhcp from outside the app. Apply's commit, or https-dns-proxy's own, writes them too."
+            "uci holds ${s.uncommitted} uncommitted line${if (s.uncommitted == 1) "" else "s"} in " +
+                s.uncommittedIn.filter { it.value > 0 && it.key != DnsState.ANY_PACKAGE }.keys.sorted()
+                    .joinToString(", ").ifEmpty { "network, https-dns-proxy or dhcp" } +
+                " from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it " +
+                "changes the provider, which writes the lines there too; it doesn't commit dhcp."
         )
     }
     when (d.mode) {
@@ -576,12 +580,14 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
         )
         ReviewNote(
             "After Apply the app re-reads uci, the service, dnsmasq's options and the resolv file until they show " +
-                "the change, then looks up ${store.lookupName.trim().ifEmpty { DnsStore.DEFAULT_NAME }} through dnsmasq."
+                "the change, then looks up ${DnsStore.DEFAULT_NAME} through dnsmasq."
         )
-        if (s.uncommitted > 0) {
+        val swept = s.uncommitted - s.uncommittedOutside(steps.commits)
+        if (swept > 0 && steps.commits.isNotEmpty()) {
             NoteCard(
-                "uci already holds ${s.uncommitted} uncommitted line${if (s.uncommitted == 1) "" else "s"} from outside " +
-                    "the app. The commit writes ${if (s.uncommitted == 1) "it" else "them"} too."
+                "uci already holds $swept uncommitted line${if (swept == 1) "" else "s"} from outside the app in " +
+                    "what Apply commits (${steps.commits.sorted().joinToString(", ").ifEmpty { "nothing" }}). " +
+                    "The commit writes ${if (swept == 1) "it" else "them"} too."
             )
         }
         problems.forEach { ProblemCard(it, top = 10.dp) }
