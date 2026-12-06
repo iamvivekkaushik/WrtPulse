@@ -118,8 +118,11 @@ class DemoWgPeers : WgPeerHost {
 
     override suspend fun openAdd(iface: String) {
         if (addStep != null) return
-        addStep = WgAddStep.Making(iface)
+        val making = WgAddStep.Making(iface)
+        addStep = making
         delay(400)
+        // Back while the keys were made: the form doesn't open after all.
+        if (addStep !== making) return
         val (priv, pub) = WgAdd.demoKeys()
         key = WgPrivateKey(priv)
         val prep = Demo.wgPrep(pub)

@@ -204,7 +204,7 @@ class AdblockStore(
             journal = session.journal?.begin(
                 JournalArea.Network, "Network › DNS ad-blocking", if (on) "Ad blocking on (resume)" else "Ad blocking off (suspend)",
                 commands = listOf(Commands.adblockSwitch(want)),
-            )
+            ).closeOnCancel()
             val result = try {
                 session.exec(Commands.adblockSwitch(want), timeoutMs = SWITCH_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -319,7 +319,7 @@ class AdblockStore(
                 journal = session.journal?.begin(
                     JournalArea.Network, "Network › DNS ad-blocking", "Allow $domain past ad blocking",
                     diff = listOf("+ $domain"), commands = listOf(Commands.adblockAllow(file, domain)),
-                )
+                ).closeOnCancel()
                 session.exec(Commands.adblockAllow(file, domain), timeoutMs = ALLOW_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
@@ -491,7 +491,7 @@ class AdblockStore(
                     Adblock.FAST.takeIf { before.fast },
                 ).joinToString(" and ") + " already, and the app doesn't add a second blocker."
             }
-            journal = session.journal?.begin(JournalArea.System, "Network › DNS ad-blocking", "Install adblock", commands = listOf(Commands.ADBLOCK_INSTALL))
+            journal = session.journal?.begin(JournalArea.System, "Network › DNS ad-blocking", "Install adblock", commands = listOf(Commands.ADBLOCK_INSTALL)).closeOnCancel()
             val result = try {
                 session.exec(Commands.ADBLOCK_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {

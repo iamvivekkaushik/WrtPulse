@@ -200,7 +200,7 @@ class UpnpStore(
         journal = session.journal?.begin(
             JournalArea.Network, "Network › UPnP & NAT-PMP",
             if (onlyCommit) "UPnP: commit what uci already holds" else JournalTitles.of("UPnP", diff), diff, listOf(command),
-        )
+        ).closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -330,7 +330,7 @@ class UpnpStore(
             JournalArea.Network, "Network › UPnP & NAT-PMP",
             "Remove mapping ${lease.proto} ${lease.extPort} → ${lease.intAddr}:${lease.intPort}",
             commands = listOf(Commands.upnpRemove(lease)),
-        )
+        ).closeOnCancel()
         try {
             val result = try {
                 session.exec(Commands.upnpRemove(lease), timeoutMs = REMOVE_TIMEOUT_MS)

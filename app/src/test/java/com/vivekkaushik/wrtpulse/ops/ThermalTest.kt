@@ -169,16 +169,29 @@ class ThermalTest {
     }
 
     @Test
-    fun `the tick reads sensors in one read-only process`() {
+    fun `the tick reads sensors in one read-only grep and skips disk chips`() {
         val cmd = Commands.TEMPS
         assertTrue(cmd.startsWith("grep -H . "))
         assertTrue(cmd.endsWith("2>/dev/null || true"))
         assertTrue(cmd.contains("/sys/class/thermal/thermal_zone*/temp"))
-        assertTrue(cmd.contains("/sys/class/hwmon/hwmon*/temp*_input"))
-        // Nothing in it writes, pipes or substitutes.
-        listOf(">", "|", "$", "`", ";", "&&").forEach { bad ->
-            assertTrue(bad, !cmd.removeSuffix("2>/dev/null || true").contains(bad))
-        }
+        // hwmon inputs only for chips not named drivetemp: reading a disk's sensor can keep it awake.
+        assertTrue(cmd.contains("[ \"\$n\" = drivetemp ] || echo \$d/temp*_input \$d/temp*_label"))
+        // Nothing in it writes or chains: the only redirections are reading a name and dropping errors.
+        val stripped = cmd.replace("2>/dev/null", "").replace("< \$d/name", "").replace("drivetemp ] || echo", "")
+        listOf(">", "<", "|", "`", "&&", "rm ", "echo 1").forEach { bad -> assertTrue(bad, !stripped.removeSuffix("|| true").contains(bad)) }
         assertTrue(Commands.DASHBOARD_TICK.contains("echo ${Commands.SECTION} temp; $cmd"))
+    }
+
+    @Test
+    fun `disk sensors are read on their own, in the same form`() {
+        val cmd = Commands.DISK_TEMPS
+        assertTrue(cmd.contains("[ \"\$n\" = drivetemp ] && grep -H . \$d/name \$d/temp*_input \$d/temp*_label"))
+        val out = """
+            /sys/class/hwmon/hwmon3/name:drivetemp
+            /sys/class/hwmon/hwmon3/temp1_input:38000
+        """.trimIndent()
+        val disk = Thermal.parse(out).single()
+        assertEquals("Disk", disk.label)
+        assertEquals("/sys/class/hwmon/hwmon3/temp1_input", disk.path)
     }
 }

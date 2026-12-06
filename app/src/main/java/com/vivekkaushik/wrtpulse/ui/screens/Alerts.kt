@@ -127,6 +127,8 @@ fun AlertsScreen(
                 )
             }
 
+            // Firmware shows where owut is, and stays while it is on so it can still be turned off.
+            val firmwareRow = Alerts.firmwareOffered(settings, owut)
             SectionLabel("ALERT ME ABOUT ${routerName.uppercase()}", tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
                 ToggleRow(
@@ -146,10 +148,10 @@ fun AlertsScreen(
                         val next = steps.getOrNull(steps.indexOf(settings.flashPct) + 1) ?: steps.first()
                         change(settings.copy(flashPct = next))
                     },
-                    last = owut != true,
+                    last = !firmwareRow,
                 ) { change(settings.with(AlertKind.Flash, it)) }
                 // Hidden where owut is not installed: there is nothing on the router to ask.
-                if (owut == true) {
+                if (firmwareRow) {
                     ToggleRow(
                         "Firmware update available", "Asks owut on the router, once a day",
                         AlertKind.Firmware in settings.enabled,
@@ -165,11 +167,13 @@ fun AlertsScreen(
 
             SectionLabel("CHECK ONLY FROM HOME", tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
+                val homeKeys = state?.homeKeys.orEmpty()
                 val (homeSub, home) = when {
-                    net == null -> "Connected now · gateway $routerHost" to true
+                    net == null -> "Connected now · where $routerHost last answered" to true
                     !net.onLocalNetwork -> "Not on Wi-Fi now · checks wait for it" to false
-                    net.gatewayIsRouter -> "Connected now · this Wi-Fi's gateway is $routerHost" to true
-                    else -> "This Wi-Fi's gateway isn't $routerHost · home only if it answers with its key" to false
+                    net.vpn -> "A VPN is up · silence can't say $routerName is down" to false
+                    net.keys.any { it in homeKeys } -> "Connected now · where $routerHost last answered" to true
+                    else -> "Not yet seen answering on this network · home once it answers with its key" to false
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -192,9 +196,16 @@ fun AlertsScreen(
             }
             Note(
                 "Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks " +
-                    "in the background. WrtPulse doesn't ask for it. It counts the phone as home when it is on Wi-Fi " +
-                    "whose gateway is $routerHost, or when $routerHost answers with the host key pinned for it. " +
-                    "Anywhere else the check is skipped and says nothing."
+                    "in the background. WrtPulse doesn't ask for it. It counts the phone as home on the Wi-Fi " +
+                    "connection where $routerHost last answered with the host key pinned for it, so another network " +
+                    "using the same address can't raise an alarm. Rejoining that Wi-Fi counts again once it answers. " +
+                    "Off Wi-Fi the check is skipped and says nothing."
+            )
+            Note(
+                "If $routerName is also your Wi-Fi access point, unplugging it takes the phone off that Wi-Fi, " +
+                    "and the check is skipped like any time away from home: it can't tell a router that is off " +
+                    "from a phone that has left. It alerts when the phone still has the Wi-Fi, from a separate " +
+                    "access point or Ethernet."
             )
 
             AlertCard(Modifier.padding(top = 6.dp)) {
