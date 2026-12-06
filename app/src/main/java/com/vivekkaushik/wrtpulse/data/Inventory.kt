@@ -13,6 +13,7 @@ import com.vivekkaushik.wrtpulse.ops.Lease
 import com.vivekkaushik.wrtpulse.ops.Neigh
 import com.vivekkaushik.wrtpulse.ops.NlbwHost
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.ops.RouterDay
 import com.vivekkaushik.wrtpulse.ops.ScheduleState
 import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ops.Station
@@ -20,6 +21,8 @@ import com.vivekkaushik.wrtpulse.ops.Usage
 import com.vivekkaushik.wrtpulse.ops.UsageHost
 import com.vivekkaushik.wrtpulse.ops.WifiIface
 import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 /**
  * Live client list and SSID summary, fed by [Commands.CLIENTS] — one batched round trip.
@@ -91,7 +94,10 @@ class Inventory(private val session: RouterSession) {
 
     /**
      * Bumped when the live counters fall back, which with daily periods is a new day: the
-     * day that ended is a file now, and [periodBase] has to be read again to include it.
+     * day that ended is a file now, and [periodBase] has to be read again to include it. Also
+     * bumped when a tick's router clock is past the day cut after the last base's read
+     * ([nextCut]): the app may have been in the background across it, and the first tick
+     * back then sees the counters already above where they were.
      */
     var periodRolls by mutableIntStateOf(0)
         private set
@@ -102,6 +108,12 @@ class Inventory(private val session: RouterSession) {
     private var baseRolls = 0
 
     /**
+     * nlbwmon's next day cut (00:00 UTC) after the last base's read, on the router's wall clock
+     * as the tick reads it; null when no base carried its clock, or once a tick has passed it.
+     */
+    private var nextCut: LocalDateTime? = null
+
+    /**
      * For the Clients strip, each time it shows with daily periods: true when [periodBase] has
      * to be read again (none has landed, or a day rolled since the last one did), false when the
      * last read, the Usage page's included, still holds. A read that was cancelled or failed
@@ -109,10 +121,14 @@ class Inventory(private val session: RouterSession) {
      */
     val periodBaseStale: Boolean get() = periodBase == null || baseRolls != periodRolls
 
-    /** Sets [periodBase] (null to drop it) and redraws the list with it. */
-    fun usePeriodBase(base: Map<String, UsageHost>?) {
+    /**
+     * Sets [periodBase] (null to drop it) and redraws the list with it. [clock] is the router's
+     * clock at the read the base came from, so a later tick can tell the day it covers is over.
+     */
+    fun usePeriodBase(base: Map<String, UsageHost>?, clock: RouterDay? = null) {
         periodBase = base
         baseRolls = periodRolls
+        nextCut = clock?.let { cutAfter(it) }
         remerge()
     }
 
@@ -291,8 +307,18 @@ class Inventory(private val session: RouterSession) {
         // the last sum as it was, so the next good tick doesn't count a roll either.
         if (updateRates && hosts.isNotEmpty()) {
             val sum = hosts.sumOf { it.totalBytes }
-            if (lastNlbwSum >= 0 && sum < lastNlbwSum) periodRolls++
+            if (lastNlbwSum >= 0 && sum < lastNlbwSum) {
+                periodRolls++
+                nextCut = null
+            }
             lastNlbwSum = sum
+        }
+        // A day cut passed that no fall in the counters showed (the app was in the background
+        // across it): counted once, so the strip reads the base again.
+        val cut = nextCut
+        if (cut != null && now != null && !now.isBefore(cut)) {
+            periodRolls++
+            nextCut = null
         }
         if (updateRates) sampleUsage(hosts, nowEpoch)
         // null = nlbwmon absent (PHY link rates are the honest fallback); with it installed,
@@ -329,6 +355,15 @@ class Inventory(private val session: RouterSession) {
     }
 
     companion object {
+        /**
+         * nlbwmon's first day cut after [clock] (it counts days from 00:00 UTC), as the router's
+         * wall clock reads it with [clock]'s offset.
+         */
+        fun cutAfter(clock: RouterDay): LocalDateTime {
+            val cut = (Math.floorDiv(clock.epoch, 86_400L) + 1) * 86_400L
+            return LocalDateTime.ofEpochSecond(cut, 0, ZoneOffset.ofTotalSeconds(clock.offsetSeconds))
+        }
+
 
         /** 8 samples x 5 s ticks ≈ a 40 s window — longer than nlbwmon's 30 s refresh. */
         const val MAX_NLBW_SAMPLES = 8
