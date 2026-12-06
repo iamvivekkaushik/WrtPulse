@@ -248,6 +248,9 @@ private fun WrtPulseApp() {
     val guestStore = remember(session) { session?.let { GuestStore(it) } }
     val iotStore = remember(session) { session?.let { GuestStore(it, com.vivekkaushik.wrtpulse.data.NetworkKind.IOT) } }
     val liveLogs = remember(session) { session?.let { LiveLogs(it) } }
+    // The kernel buffer (`dmesg`): read only while the Logs screen shows it, kept across visits.
+    val kernelLog = remember(session) { session?.let { com.vivekkaushik.wrtpulse.data.KernelLog(it) } }
+    var logSource by remember(session) { mutableStateOf(com.vivekkaushik.wrtpulse.ui.screens.LogSource.System) }
     // Ping, traceroute and nslookup. Runs live in the app's scope so that leaving the screen can
     // still reach the router to end one; recent targets are kept on this phone, per router.
     val diagStore = remember(session) {
@@ -1157,6 +1160,9 @@ private fun WrtPulseApp() {
                                         liveLatencyMs = telemetry?.latencyMs,
                                         routerName = currentRouter,
                                         onRouterTap = { showSwitcher = true },
+                                        kernel = kernelLog,
+                                        source = logSource,
+                                        onSource = { logSource = it },
                                     )
                                 } else {
                                     SystemScreen(
