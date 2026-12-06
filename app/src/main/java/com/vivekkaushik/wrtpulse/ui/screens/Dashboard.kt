@@ -71,6 +71,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The one-time ask for a Play rating, as the Dashboard draws it; [com.vivekkaushik.wrtpulse.data.RatePrompt]
@@ -112,6 +113,112 @@ class RootNudgeAsk(
 
 private val cpuSpark = listOf(13f, 11f, 14f, 9f, 12f, 7f, 11f, 5f, 10f, 8f, 12f, 9f)
 private val ramSpark = listOf(10f, 9f, 10f, 8f, 9f, 8f, 7f, 8f, 7f, 8f, 7f, 7f)
+private val demoTempSpark = listOf(52f, 53f, 53f, 52f, 54f, 54f, 53f, 54f, 55f, 54f, 54f, 54f)
+
+/** Quiet while a router is merely warm; amber from 80 °C, red from 95 °C. */
+private fun tempColor(c: Float) = when {
+    c >= 95f -> Wrt.Red
+    c >= 80f -> Wrt.Amber
+    else -> Wrt.TextTertiary
+}
+
+/**
+ * Every sensor the router exposes, hottest first: what it is, where it was read, a 0–100 °C
+ * bar and the value. Below them, the exact command the dashboard runs for them.
+ */
+@Composable
+private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, onClose: () -> Unit) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Temperature", style = sans(16f, 650))
+            FlexSpacer()
+            Text(
+                "${sensors.size} sensor${if (sensors.size == 1) "" else "s"}",
+                style = mono(10.5f, 500, Wrt.TextDim),
+            )
+        }
+        Text(
+            "The hottest one is on the dashboard tile. Bars run 0 to 100 °C.",
+            style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
+                .background(Wrt.BgCard, RoundedCornerShape(13.dp))
+                .padding(horizontal = 13.dp),
+        ) {
+            sensors.forEachIndexed { i, sensor ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderHair))
+                Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(sensor.label, style = sans(13.5f, 600))
+                        Text(
+                            sensor.source,
+                            style = mono(10.5f, 500, Wrt.TextDim),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        Text(
+                            sensor.path,
+                            style = mono(9.5f, 500, Wrt.TextFaint),
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                        Box(
+                            Modifier
+                                .padding(top = 8.dp)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(Wrt.ProgressTrack, RoundedCornerShape(2.dp)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((sensor.celsius / 100f).coerceIn(0.02f, 1f))
+                                    .height(3.dp)
+                                    .background(tempColor(sensor.celsius), RoundedCornerShape(2.dp)),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(width = 18.dp, height = 1.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${sensor.celsius.roundToInt()}", style = mono(16f, 600))
+                        Text(
+                            " °C",
+                            style = mono(10.5f, 500, Wrt.TextDim),
+                            modifier = Modifier.padding(bottom = 1.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
+                .background(Wrt.BgCode, RoundedCornerShape(11.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text("# millidegrees; names from type and name", style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp))
+            Text("$ ${Commands.TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
+            Text(
+                "# disks (drivetemp), only while this sheet is open",
+                style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text("$ ${Commands.DISK_TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
+        }
+        Text(
+            "Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile; " +
+                "one with only disk sensors gets a tile from one read at connect. " +
+                "Disk sensors are read once when this sheet opens: polling them can keep a disk from spinning down.",
+            style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        GhostButton("Close", Modifier.padding(top = 14.dp), onClick = onClose)
+    }
+}
 
 @Composable
 fun DashboardScreen(
@@ -136,6 +243,21 @@ fun DashboardScreen(
     var speedOpen by remember { mutableStateOf(false) }
     var guestOpen by remember { mutableStateOf(false) }
     var iotOpen by remember { mutableStateOf(false) }
+    var tempOpen by remember { mutableStateOf(false) }
+    // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.
+    val ticked = if (live != null) live.temps.orEmpty() else Demo.temps
+    // A router whose only sensors are disks: they are read once (not in the tick) for the tile.
+    val noTickSensors = live != null && live.temps?.isEmpty() == true
+    LaunchedEffect(live, noTickSensors) { if (noTickSensors) live?.readDisksOnly() }
+    val temps = ticked.ifEmpty { if (noTickSensors) live?.disksOnly.orEmpty() else emptyList() }
+    // A tick with no sensors hides the sheet; it must not come back by itself when they return.
+    LaunchedEffect(temps.isEmpty()) { if (temps.isEmpty()) tempOpen = false }
+    // Disk sensors are not in the 1 Hz tick (see Commands.TEMPS): read once each time the sheet opens.
+    var diskTemps by remember { mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>>(emptyList()) }
+    LaunchedEffect(tempOpen, live) {
+        diskTemps = if (tempOpen && live != null) live.readDiskTemps() else emptyList()
+        if (diskTemps.isNotEmpty()) live?.readDisksOnly(fresh = diskTemps)
+    }
     if (rebootOpen && ops != null) {
         RebootDialog(ops, routerName, onDismiss = { rebootOpen = false })
     }
@@ -190,6 +312,23 @@ fun DashboardScreen(
                                 .fillMaxWidth(((live?.flashPct ?: 34) / 100f).coerceIn(0.02f, 1f))
                                 .height(3.dp)
                                 .background(Wrt.TextTertiary, RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
+                temps.firstOrNull()?.let { hottest ->
+                    GaugeCard(
+                        Modifier.weight(1f),
+                        "TEMP",
+                        "${hottest.celsius.roundToInt()}",
+                        unit = "°",
+                        onClick = { tempOpen = true },
+                    ) {
+                        Sparkline(
+                            // A disk-only router has no line: its one reading, flat.
+                            if (ticked.isEmpty()) List(demoTempSpark.size) { hottest.celsius } else live?.tempSpark ?: demoTempSpark,
+                            tempColor(hottest.celsius),
+                            Modifier.fillMaxWidth().height(18.dp).padding(top = 4.dp),
+                            maxY = 100f,
                         )
                     }
                 }
@@ -262,6 +401,11 @@ fun DashboardScreen(
     }
     SheetHost(visible = iotOpen, onDismiss = { iotOpen = false }) {
         GuestSheet(iot, board?.hostname, onDismiss = { iotOpen = false }, node = nodeOf)
+    }
+    // The list is read here, not captured on open, so the sheet updates with every tick.
+    SheetHost(visible = tempOpen && temps.isNotEmpty(), onDismiss = { tempOpen = false }) {
+        // Until the sheet's own disk read is back, a disk-only router shows the reading from connect.
+        TempSheet((ticked + diskTemps.ifEmpty { if (ticked.isEmpty()) temps else emptyList() }).sortedByDescending { it.celsius }, onClose = { tempOpen = false })
     }
   }
 }
@@ -434,17 +578,26 @@ private fun StatCard(modifier: Modifier, label: String, value: String, suffix: S
 }
 
 @Composable
-private fun GaugeCard(modifier: Modifier, label: String, value: String, chart: @Composable () -> Unit) {
+private fun GaugeCard(
+    modifier: Modifier,
+    label: String,
+    value: String,
+    unit: String = "%",
+    onClick: (() -> Unit)? = null,
+    chart: @Composable () -> Unit,
+) {
     Column(
         modifier
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(12.dp))
-            .background(Wrt.BgCard, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Wrt.BgCard)
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         SectionLabel(label, size = 9.5f)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
-            Text(value, style = mono(16f, 600))
-            Text("%", style = mono(10.5f, 500, Wrt.TextDim), modifier = Modifier.padding(bottom = 1.dp))
+            Text(value, style = mono(16f, 600), maxLines = 1, softWrap = false)
+            Text(unit, style = mono(10.5f, 500, Wrt.TextDim), modifier = Modifier.padding(bottom = 1.dp))
         }
         chart()
     }

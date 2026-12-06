@@ -260,6 +260,134 @@ class TelemetryTest {
         assertTrue(flat.all { it == 0f })                        // ...but this one did not
         assertTrue(t.upFor("phy1-sta9").all { it == 0f })
     }
+
+    /**
+     * Temperatures ride the same tick. The band of a radio's sensor comes from the essid
+     * section's netifd status in that tick; a tick without a temp section keeps the last
+     * reading, and one whose section is empty means the router has no sensors.
+     */
+    @Test
+    fun `temperatures come with the tick and label radios by band`() {
+        val t = telemetry()
+        assertEquals(null, t.temps)
+        val essid = """{"radio1": {"up": true, "config": {"band": "5g"}, "interfaces": [""" +
+            """{"section": "default_radio1", "ifname": "phy1-ap0", "config": {"mode": "ap", "ssid": "Casa"}}]}}"""
+        val temp = """
+            /sys/class/thermal/thermal_zone0/type:cpu-thermal
+            /sys/class/thermal/thermal_zone0/temp:54000
+            /sys/class/hwmon/hwmon2/name:mt7915_phy1
+            /sys/class/hwmon/hwmon2/temp1_input:61000
+            /sys/class/ieee80211/phy1/hwmon2/name:mt7915_phy1
+            /sys/class/net/phy1-ap0/phy80211/name:phy1
+        """.trimIndent()
+        t.ingest(mapOf("essid" to essid, "temp" to temp), 0L)
+        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label })
+        // The first reading fills the line instead of climbing from zero.
+        assertTrue(t.tempSpark.all { it == 61f })
+
+        t.ingest(mapOf("essid" to essid), 1L)
+        assertEquals(2, t.temps!!.size)
+
+        t.ingest(mapOf("essid" to essid, "temp" to ""), 2L)
+        assertTrue(t.temps!!.isEmpty())
+    }
+
+    /**
+     * The line is the hottest sensor's own history, so the tile's number, colour and line are
+     * about one sensor, and a change of hottest sensor isn't drawn as a step between two.
+     */
+    @Test
+    fun `the temperature line is the hottest sensor's own history`() {
+        val t = telemetry()
+        val both = """
+            /sys/class/thermal/thermal_zone0/type:cpu-thermal
+            /sys/class/thermal/thermal_zone0/temp:54000
+            /sys/class/hwmon/hwmon2/name:mt7915_phy1
+            /sys/class/hwmon/hwmon2/temp1_input:61000
+        """.trimIndent()
+        t.ingest(mapOf("temp" to both), 0L)
+        assertTrue(t.tempSpark.all { it == 61f })
+        // The CPU gets hotter than the radio: the line is the CPU's, 54 then 70, ending at the tile's number.
+        t.ingest(mapOf("temp" to both.replace("54000", "70000").replace("61000", "62000")), 1L)
+        assertEquals("CPU", t.temps!!.first().label)
+        assertEquals(70f, t.tempSpark.last(), 0.001f)
+        assertEquals(54f, t.tempSpark[t.tempSpark.size - 2], 0.001f)
+        assertTrue(t.tempSpark.dropLast(1).all { it == 54f })
+        // The radio goes back on top: its own readings, 61 then 62 then 75.
+        t.ingest(mapOf("temp" to both.replace("54000", "71000").replace("61000", "75000")), 2L)
+        assertEquals(listOf(61f, 62f, 75f), t.tempSpark.takeLast(3))
+        // The radio stops answering and comes back: its line starts again, flat.
+        val cpuOnly = both.lines().filterNot { "hwmon2/temp1_input" in it }.joinToString("\n")
+        t.ingest(mapOf("temp" to cpuOnly), 3L)
+        assertEquals(listOf(70f, 71f, 54f), t.tempSpark.takeLast(3))
+        t.ingest(mapOf("temp" to both.replace("61000", "80000")), 4L)
+        assertTrue(t.tempSpark.all { it == 80f })
+    }
+
+    @Test
+    fun `a router whose only sensors are disks reads them once for the tile`() = runTest {
+        var reads = 0
+        var disks = "/sys/class/hwmon/hwmon3/name:drivetemp\n/sys/class/hwmon/hwmon3/temp1_input:38000\n"
+        val session = object : RouterSession(SshTarget("router.test"), unusedClient, { error("unused") }) {
+            override suspend fun exec(command: String, timeoutMs: Long): com.vivekkaushik.wrtpulse.net.ExecResult {
+                reads++
+                return com.vivekkaushik.wrtpulse.net.ExecResult(disks, "", 0)
+            }
+        }
+        val t = Telemetry(session)
+        // No tick has answered yet: nothing is read.
+        t.readDisksOnly()
+        assertEquals(0, reads)
+        t.ingest(mapOf("temp" to ""), 0L)
+        t.readDisksOnly()
+        t.readDisksOnly()
+        assertEquals(1, reads)
+        assertEquals(38f, t.disksOnly.single().celsius, 0.001f)
+        // The sheet's own read updates it; one that found nothing keeps the last.
+        val newer = com.vivekkaushik.wrtpulse.ops.Thermal.parse(disks.replace("38000", "41000"))
+        t.readDisksOnly(fresh = newer)
+        assertEquals(41f, t.disksOnly.single().celsius, 0.001f)
+        t.readDisksOnly(fresh = emptyList())
+        assertEquals(41f, t.disksOnly.single().celsius, 0.001f)
+        // A router with tick sensors never reads its disks for the tile.
+        val other = Telemetry(session)
+        other.ingest(mapOf("temp" to "/sys/class/thermal/thermal_zone0/temp:47000"), 0L)
+        other.readDisksOnly()
+        assertEquals(1, reads)
+        assertTrue(other.disksOnly.isEmpty())
+    }
+
+    @Test
+    fun `disk sensors are read on request, and a failed read is just no disks`() = runTest {
+        val sent = mutableListOf<String>()
+        var fail: Exception? = null
+        val session = object : RouterSession(SshTarget("router.test"), unusedClient, { error("unused") }) {
+            override suspend fun exec(command: String, timeoutMs: Long): com.vivekkaushik.wrtpulse.net.ExecResult {
+                sent += command
+                fail?.let { throw it }
+                return com.vivekkaushik.wrtpulse.net.ExecResult(
+                    "/sys/class/hwmon/hwmon3/name:drivetemp\n/sys/class/hwmon/hwmon3/temp1_input:38000\n", "", 0,
+                )
+            }
+        }
+        val t = Telemetry(session)
+        val disk = t.readDiskTemps().single()
+        assertEquals(listOf(com.vivekkaushik.wrtpulse.ops.Commands.DISK_TEMPS), sent)
+        assertEquals("Disk", disk.label)
+        assertEquals(38f, disk.celsius, 0.001f)
+        fail = java.io.IOException("channel is not opened")
+        assertTrue(t.readDiskTemps().isEmpty())
+        fail = com.vivekkaushik.wrtpulse.net.SshException.Disconnected()
+        assertTrue(t.readDiskTemps().isEmpty())
+    }
+
+    @Test
+    fun `the tick's temp section is parsed out of the batched output`() {
+        val out = tickOutput(1000, 1000, 0, 0) + "\n___wrt___ temp\n/sys/class/thermal/thermal_zone0/temp:47000"
+        val t = telemetry()
+        t.ingest(Parsers.sections(out), 0L)
+        assertEquals(47f, t.temps!!.single().celsius, 0.001f)
+    }
 }
 
 /**
