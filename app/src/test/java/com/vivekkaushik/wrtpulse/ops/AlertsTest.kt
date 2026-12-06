@@ -510,6 +510,7 @@ class WidgetOnlyCheckTest {
             CheckPlan.Dial(true) to DialOutcome.Silent("timeout") to CheckOutcome.Silent,
             CheckPlan.Dial(false) to DialOutcome.Silent("no route") to CheckOutcome.Away,
             CheckPlan.Dial(true) to DialOutcome.KeyChanged("SHA256:x") to CheckOutcome.KeyChanged,
+            CheckPlan.Dial(false) to DialOutcome.KeyChanged("SHA256:stranger") to CheckOutcome.Away,
             CheckPlan.Dial(true) to DialOutcome.NotPinned to CheckOutcome.NotPinned,
             CheckPlan.Dial(true) to DialOutcome.AuthRejected to CheckOutcome.AuthRejected,
             CheckPlan.Dial(true) to DialOutcome.NoCredential to CheckOutcome.NoCredential,
