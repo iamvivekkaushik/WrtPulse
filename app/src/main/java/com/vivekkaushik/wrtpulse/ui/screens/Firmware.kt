@@ -1186,9 +1186,9 @@ private fun readDocumentBytes(context: android.content.Context, uri: android.net
     }.getOrNull()
 
 @Composable
-internal fun Card(border: Color = Wrt.BorderCard, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, border: Color = Wrt.BorderCard, content: @Composable () -> Unit) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .border(1.dp, border, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))

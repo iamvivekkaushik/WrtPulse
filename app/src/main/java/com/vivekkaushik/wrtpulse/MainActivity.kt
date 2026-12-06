@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -99,6 +100,7 @@ import com.vivekkaushik.wrtpulse.net.WrtRuntime
 import com.vivekkaushik.wrtpulse.ui.MainTab
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNav
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNavHeight
+import com.vivekkaushik.wrtpulse.ui.makeRoomForKeyboard
 import com.vivekkaushik.wrtpulse.ui.screens.BackupScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ScheduleScreen
@@ -926,8 +928,17 @@ private fun WrtPulseApp() {
                         maxHeight - WrtBottomNavHeight < TerminalRoomyHeight
                     // The backdrop under the navigation bar is drawn outside this box.
                     SideEffect { terminalNavHidden = terminalNeedsTheRow }
+                    val navShown = !(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow
                     Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f)) {
+                        // The page ends at the keyboard's top edge while the keyboard is open,
+                        // so a field low on it can be scrolled clear (#83). Only the page is
+                        // shortened: the nav stays where it is, behind the keyboard, and its
+                        // height comes off what the page gives up. The Terminal keeps its full
+                        // height. Its snippet search raises the keyboard too, and a shorter
+                        // pane would squeeze the key rows and resize the live shell's pty.
+                        val keyboardRoom = if (tab == MainTab.Terminal) Modifier
+                            else Modifier.makeRoomForKeyboard(alreadyCovered = if (navShown) WrtBottomNavHeight else 0.dp)
+                        Box(Modifier.weight(1f).then(keyboardRoom)) {
                             when (tab) {
                                 MainTab.Dashboard -> DashboardScreen(
                                     ticker = ticker,
@@ -1513,7 +1524,7 @@ private fun WrtPulseApp() {
                                 }
                             }
                         }
-                        if (!(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow) {
+                        if (navShown) {
                             WrtBottomNav(current = tab) { picked ->
                                 // Clients again while a schedule is open goes back to the list.
                                 if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
