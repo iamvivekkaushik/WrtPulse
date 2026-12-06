@@ -340,17 +340,21 @@ class NlbwTest {
     @Test
     fun `the strip reads the base again only after a roll or while it has none`() {
         val inv = inventory()
+        val base = mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000))
         inv.ingest(tick(1_000, 100) + ("nlbwint" to "2026-12-05/1"), 1_000_000L)
-        // No base yet: read.
-        assertTrue(inv.periodBaseStale())
-        inv.usePeriodBase(mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000)))
+        // No base yet: read. Asking doesn't settle it; only a base landing does.
+        assertTrue(inv.periodBaseStale)
+        assertTrue(inv.periodBaseStale)
+        inv.usePeriodBase(base)
         // Each later visit the same day: the read still holds.
-        assertFalse(inv.periodBaseStale())
-        assertFalse(inv.periodBaseStale())
-        // A day rolls: read once more, then not again.
+        assertFalse(inv.periodBaseStale)
+        // A day rolls: stale until a read after the roll lands (a read cut off by leaving the
+        // tab lands nothing, and the next visit asks again).
         inv.ingest(tick(10, 1) + ("nlbwint" to "2026-12-05/1"), 1_000_005L)
-        assertTrue(inv.periodBaseStale())
-        assertFalse(inv.periodBaseStale())
+        assertTrue(inv.periodBaseStale)
+        assertTrue(inv.periodBaseStale)
+        inv.usePeriodBase(base)
+        assertFalse(inv.periodBaseStale)
     }
 
     @Test

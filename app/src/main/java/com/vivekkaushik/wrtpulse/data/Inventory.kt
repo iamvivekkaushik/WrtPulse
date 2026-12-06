@@ -98,23 +98,21 @@ class Inventory(private val session: RouterSession) {
 
     private var lastNlbwSum = -1L
 
-    /** The [periodRolls] the strip last asked for [periodBase] at. */
-    private var rollsAsked = 0
+    /** The [periodRolls] the last [periodBase] arrived at. */
+    private var baseRolls = 0
 
     /**
      * For the Clients strip, each time it shows with daily periods: true when [periodBase] has
-     * to be read again (a day rolled since the last ask, or no base landed), false when the
-     * Usage page's last read is still good. Marks the current roll as asked.
+     * to be read again (none has landed, or a day rolled since the last one did), false when the
+     * last read, the Usage page's included, still holds. A read that was cancelled or failed
+     * leaves it true, so the next visit tries again.
      */
-    fun periodBaseStale(): Boolean {
-        val stale = periodRolls != rollsAsked || periodBase == null
-        rollsAsked = periodRolls
-        return stale
-    }
+    val periodBaseStale: Boolean get() = periodBase == null || baseRolls != periodRolls
 
     /** Sets [periodBase] (null to drop it) and redraws the list with it. */
     fun usePeriodBase(base: Map<String, UsageHost>?) {
         periodBase = base
+        baseRolls = periodRolls
         remerge()
     }
 

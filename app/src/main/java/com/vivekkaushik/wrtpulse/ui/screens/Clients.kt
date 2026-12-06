@@ -107,7 +107,7 @@ fun ClientsScreen(
     val daily = live?.nlbwDaily == true
     LaunchedEffect(live, daily, live?.periodRolls) {
         if (live == null) return@LaunchedEffect
-        if (daily) loadPeriodBase(live.periodBaseStale()) else if (live.periodBase != null) live.usePeriodBase(null)
+        if (daily) loadPeriodBase(live.periodBaseStale) else if (live.periodBase != null) live.usePeriodBase(null)
     }
     val fresh = (if (live != null) live.clients.toList() else Demo.clients)
         .let { if (byUsage && hasUsage) it.sortedByDescending { c -> c.usageTotal } else it }
