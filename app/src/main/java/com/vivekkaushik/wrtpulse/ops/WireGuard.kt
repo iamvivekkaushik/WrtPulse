@@ -297,8 +297,8 @@ object WireGuard {
 
     /**
      * Whether the page ends [iface]'s peers with Add peer, as design 13 ends wg0's. Adding a peer
-     * (#20, a later update) is for one interface: it writes a `wireguard_<iface>` section to uci
-     * network and runs `ifup <iface>`, with the keys made by wg on the router. So the row shows
+     * (#20, [WgAdd]) is for one interface: it writes a `wireguard_<iface>` section to uci network
+     * and runs `ifup <iface>`, with the keys made by wg on the router. So the row shows
      * where the card offers ifup, Start or Restart: on an interface uci has and hasn't disabled
      * (ifup reloads netifd's config first, which leaves a disabled one out even while it is up),
      * and only while wireguard-tools is installed.

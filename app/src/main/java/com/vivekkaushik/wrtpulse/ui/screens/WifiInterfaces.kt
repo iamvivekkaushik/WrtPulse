@@ -1918,7 +1918,8 @@ private fun adblockSummary(ab: com.vivekkaushik.wrtpulse.data.AdblockStore?): St
 
 /** "wg0 up · 2 of 3 peers seen in 24 h", or that there is no WireGuard at all. */
 private fun wireguardSummary(wg: com.vivekkaushik.wrtpulse.data.WireGuardStore?): String {
-    if (wg == null) return "not connected"
+    // No router: the demo router's wg0, which the page shows too.
+    if (wg == null) return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.wg)
     val state = wg.state
     if (!wg.loaded || state == null) return wg.error ?: "reading…"
     return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(state)

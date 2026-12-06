@@ -249,6 +249,80 @@ object Demo {
     /** The demo router's dynamic DNS, parsed the way a live read is. */
     val ddns = com.vivekkaushik.wrtpulse.ops.Ddns.state(ddnsRaw)
 
+    private fun sectioned(parts: List<Pair<String, String>>): String =
+        parts.joinToString("") { (name, body) -> "${com.vivekkaushik.wrtpulse.ops.Commands.SECTION} $name\n$body\n" }
+
+    /** The demo wg0's public key: the one the mock's config shows (`hG7fQ2xkV1pR…Kq4TzAM=`). */
+    const val WG_SERVER_KEY = "hG7fQ2xkV1pRzYqN0aS3dL5eW8tK9mJ2cU4vKq4TzAM="
+
+    /** The WireGuard part of uci network on the demo router, as [com.vivekkaushik.wrtpulse.ops.Commands.WG_UCI] reads it. */
+    private val wgUci = """
+        network.loopback=interface
+        network.lan=interface
+        network.wan=interface
+        network.wg0=interface
+        network.wg0.proto='wireguard'
+        network.wg0.listen_port='51820'
+        network.wg0.addresses='10.8.0.1/24'
+        network.@wireguard_wg0[0]=wireguard_wg0
+        network.@wireguard_wg0[0].description='pixel-8'
+        network.@wireguard_wg0[0].public_key='kP3vXw2nY7rT1sQ9wE5uI8oP4aS6dF2gH0jK3l8d9xQ='
+        network.@wireguard_wg0[0].allowed_ips='10.8.0.2/32'
+        network.@wireguard_wg0[1]=wireguard_wg0
+        network.@wireguard_wg0[1].description='old-thinkpad'
+        network.@wireguard_wg0[1].public_key='Zt81LmQeR4tY6uI8oP0aS2dF4gH6jK8lZ0xC2v47fKc='
+        network.@wireguard_wg0[1].allowed_ips='10.8.0.4/32'
+    """.trimIndent()
+
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.WG_STATE] prints on the demo router: the
+     * mock's wg0 on 10.8.0.1/24, port 51820, with pixel-8 (.2, seen a minute ago) and
+     * old-thinkpad (.4, six days ago). The keys are blanked as the router's read leaves them.
+     */
+    val wgRaw: String = sectioned(
+        listOf(
+            "now" to "1764950000",
+            "wg" to "/usr/bin/wg",
+            "client" to "192.168.1.34",
+            "route" to "192.168.1.34 dev br-lan src 192.168.1.1",
+            "uci" to wgUci,
+            "dump" to listOf(
+                "wg0\t(hidden)\t$WG_SERVER_KEY\t51820\toff",
+                "wg0\tkP3vXw2nY7rT1sQ9wE5uI8oP4aS6dF2gH0jK3l8d9xQ=\t(none)\t203.0.113.38:38412\t10.8.0.2/32\t1764949958\t1200000000\t148000000\toff",
+                "wg0\tZt81LmQeR4tY6uI8oP0aS2dF4gH6jK8lZ0xC2v47fKc=\t(none)\t198.51.100.117:53310\t10.8.0.4/32\t1764431600\t3400000000\t212000000\t25",
+            ).joinToString("\n"),
+        )
+    )
+
+    /** The demo router's WireGuard, parsed the way a live read is. */
+    val wg = com.vivekkaushik.wrtpulse.ops.Parsers.wgState(wgRaw)
+
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.wgPeerPrepare] prints on the demo router, for
+     * a new peer whose public key is [pub]: the DDNS names come from [ddnsRaw], the LAN and WAN
+     * from its netifd dump.
+     */
+    fun wgPrepRaw(pub: String): String {
+        val ddns = com.vivekkaushik.wrtpulse.ops.Parsers.sections(ddnsRaw)
+        return sectioned(
+            listOf(
+                "dir" to "/tmp/wrtpulse-wg.Dem0Ab",
+                "pub" to pub,
+                "server" to WG_SERVER_KEY,
+                "hosts" to ddns["uci"].orEmpty().lines()
+                    .filter { Regex("""^ddns\.[^.=]+\.(enabled|lookup_host|use_ipv6)=""").containsMatchIn(it) }
+                    .joinToString("\n"),
+                "dump" to ddns["dump"].orEmpty(),
+                "changes" to "0",
+                "uci" to wgUci,
+            )
+        )
+    }
+
+    /** The form's facts on the demo router's wg0. */
+    fun wgPrep(pub: String): com.vivekkaushik.wrtpulse.ops.WgPeerPrep? =
+        wg.interfaces.firstOrNull { it.name == "wg0" }?.let { com.vivekkaushik.wrtpulse.ops.WgAdd.prep(wgPrepRaw(pub), it) }
+
     const val SAVED_HOST_KEY = "SHA256:Ml3f9K2vQ8xJ4nP7wRsT1uYbC6dE0aGhIjLmN5oZqXk"
     const val NEW_HOST_KEY = "SHA256:e177vBqU3cW9kD5mA8sF2gH6jK1lZ4xN7pR0tY3uQmR"
 }

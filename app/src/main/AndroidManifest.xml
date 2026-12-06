@@ -50,6 +50,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- WireGuard's Share .conf: the file is served from memory through a pipe and never
+             written to storage, since it holds the new peer's private key. -->
+        <provider
+            android:name=".data.MemoryShareProvider"
+            android:authorities="${applicationId}.memshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>
