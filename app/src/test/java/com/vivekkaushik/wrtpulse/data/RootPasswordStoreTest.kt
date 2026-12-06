@@ -132,6 +132,22 @@ class RootPasswordStoreTest {
         assertEquals(1, sink.entries.size)
     }
 
+    /** Root's entry moved, but the fresh login with the new password was refused: no retry, so not kept. */
+    @Test
+    fun `a change whose fresh login was refused is journaled failed, not kept`() = runBlocking {
+        val router = FakeRootRouter(dropbear = "", keys = 0)
+        val (live, store) = keyRouter(router)
+        val sink = ListSink()
+        live.journal = testJournal(sink)
+        router.refusePasswordLogins = true
+        val result = store.change(NEW.toCharArray())
+        assertTrue(result is PasswordChange.Unproven && !result.canRetry)
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertTrue(e.why!!, e.why!!.startsWith("A fresh login as root with the new password was refused, although root's entry changed."))
+        assertEquals(null, e.readBack)
+    }
+
     @Test
     fun `a refusal from passwd is a failure, and nothing is logged into or saved`() = runBlocking {
         val router = FakeRootRouter().apply { passwdExit = 1; passwdStderr = "passwd: unknown user root" }

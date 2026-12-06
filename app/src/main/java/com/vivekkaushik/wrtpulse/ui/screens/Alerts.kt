@@ -197,9 +197,10 @@ fun AlertsScreen(
             Note(
                 "Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks " +
                     "in the background. WrtPulse doesn't ask for it. It counts the phone as home on the Wi-Fi " +
-                    "connection where $routerHost last answered with the host key pinned for it, so another network " +
-                    "using the same address can't raise an alarm. Rejoining that Wi-Fi counts again once it answers. " +
-                    "Off Wi-Fi the check is skipped and says nothing."
+                    "connection where $routerHost last answered with the host key pinned for it, so silence on another " +
+                    "network using the same address can't raise an alarm. Rejoining that Wi-Fi counts again once it answers. " +
+                    "Off Wi-Fi the check is skipped and says nothing. A different host key at $routerHost alerts on any " +
+                    "network, once per key: away from home it may be another network's device, and the alert says so."
             )
             Note(
                 "If $routerName is also your Wi-Fi access point, unplugging it takes the phone off that Wi-Fi, " +

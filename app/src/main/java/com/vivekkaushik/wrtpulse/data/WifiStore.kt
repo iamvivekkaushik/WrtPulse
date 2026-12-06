@@ -816,9 +816,11 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             listOf(commitLine().removePrefix("$ ")),
             secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
                 drafts.map { it.key },
-        ).closeOnCancel()
+        )
         return try {
             beforeApply?.invoke()
+            // Armed only now: leaving during the snapshot sent nothing, and writes no entry.
+            journal.closeOnCancel()
             val netOps = networkOps()
             val packages = listOf("wireless") + if (netOps.isEmpty()) emptyList() else listOf("network")
             val script = Commands.uciBatch(ops() + netOps, packages, reload = reload())

@@ -68,7 +68,19 @@ object AlertNotifier {
                 .setContentTitle("$name refused the saved sign-in")
                 .setContentText("Open WrtPulse to sign in again")
                 .setContentIntent(link(context, id, LinkTarget.Router))
-            is AlertNote.KeyChanged -> b
+            is AlertNote.KeyChanged -> if (!note.atHome) b
+                .setContentTitle("A different host key answered at ${router.host}")
+                .setContentText("WrtPulse did not sign in. Open it to compare the keys.")
+                .setStyle(
+                    NotificationCompat.BigTextStyle().bigText(
+                        "WrtPulse did not sign in. It offered ${note.presented}. On $name's own network this means " +
+                            "$name's key changed (reset, reflashed or replaced): open the app to compare it with the " +
+                            "pinned key. On another network that uses the same address, it is that network's device, " +
+                            "not yours: don't accept it."
+                    )
+                )
+                .setContentIntent(link(context, id, LinkTarget.Router))
+            else b
                 .setContentTitle("$name presented a different host key")
                 .setContentText("WrtPulse did not sign in. Open it to compare the keys.")
                 .setStyle(

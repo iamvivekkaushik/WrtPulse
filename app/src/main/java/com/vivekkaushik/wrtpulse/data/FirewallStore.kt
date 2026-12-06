@@ -889,6 +889,9 @@ class FirewallStore(private val session: RouterSession) {
         // The journal entry (#25) is opened with the diff as the sheet shows it now: a kept batch
         // is reverted out of the drafts before the outcome is known.
         val diff = JournalTitles.diff(diffLines())
+        // What a cancel finds armed (the batch without schedules; with them the Apply runs to its
+        // end): until the confirm has answered, the router's watcher puts the old firewall back.
+        var armed = "armed $seconds s · not confirmed; the router's watcher puts the old firewall back"
         val journal = session.journal?.let { j ->
             val schedules = expected.isNotEmpty()
             j.begin(
@@ -903,7 +906,7 @@ class FirewallStore(private val session: RouterSession) {
                     add("uci commit firewall && ${Commands.FIREWALL_RELOAD}")
                     add(Commands.FIREWALL_CONFIRM)
                 },
-            ).closeOnCancel()
+            ).closeOnCancel { armed }
         }
         // It runs to its end even if the screen that started it goes: a tap on another tab
         // disposes the schedule editor and cancels its scope, and stopping between the commit
@@ -915,6 +918,7 @@ class FirewallStore(private val session: RouterSession) {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             load()
             session.exec(Commands.FIREWALL_CONFIRM, timeoutMs = 15_000)
+            armed = "armed $seconds s · disarmed"
             revert()
             notice = "Applied — rollback disarmed"
             journal?.kept(readBack = "firewall re-read as staged", rollback = "armed $seconds s · disarmed")
