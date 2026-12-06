@@ -56,6 +56,7 @@ import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
+import com.vivekkaushik.wrtpulse.data.UsageStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
 import com.vivekkaushik.wrtpulse.data.CronStore
 import com.vivekkaushik.wrtpulse.data.DdnsStore
@@ -96,6 +97,7 @@ import com.vivekkaushik.wrtpulse.ui.WrtBottomNavHeight
 import com.vivekkaushik.wrtpulse.ui.screens.BackupScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ScheduleScreen
+import com.vivekkaushik.wrtpulse.ui.screens.UsageScreen
 import com.vivekkaushik.wrtpulse.ui.screens.CountryScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DashboardScreen
 import com.vivekkaushik.wrtpulse.ui.screens.DiagnosticsScreen
@@ -291,6 +293,10 @@ private fun WrtPulseApp() {
     // UPnP & NAT-PMP: read once each time the Firewall hub shows, for its row, and every few
     // seconds while its own page is open.
     val upnpStore = remember(session) { session?.let { UpnpStore(it) } }
+    // Clients › Usage: every nlbwmon period, read when the page opens, and with daily periods
+    // also when Clients opens and when a day rolls over, for the "this period" strip. Apply runs
+    // in the app's scope, so leaving the page doesn't cut off its re-read.
+    val usageStore = remember(session) { session?.let { UsageStore(it, scope) } }
     // DNS ad-blocking: adblock's status, read once each time the Network tab's hub shows, for its
     // card, and every few seconds while its own page is open; its DNS report only on that page.
     val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
@@ -468,7 +474,11 @@ private fun WrtPulseApp() {
     LaunchedEffect(upnpStore, inventory) {
         upnpStore?.clientName = { ip -> inventory?.clients?.firstOrNull { it.ip == ip }?.name }
     }
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, sqmStore, ddnsStore, dnsStore) {
+    // Each usage read gives the Clients strip this month's earlier days, when nlbwmon counts by day.
+    LaunchedEffect(usageStore, inventory) {
+        usageStore?.onRead = { s -> inventory?.usePeriodBase(com.vivekkaushik.wrtpulse.ops.Usage.periodBase(s), s.clock) }
+    }
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, usageStore, sqmStore, ddnsStore, dnsStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
@@ -477,6 +487,7 @@ private fun WrtPulseApp() {
         firewallStore?.afterApply = hook
         timeStore?.afterApply = hook
         upnpStore?.afterApply = hook
+        usageStore?.afterApply = hook
         sqmStore?.afterApply = hook
         ddnsStore?.afterApply = hook
         dnsStore?.afterApply = hook
@@ -515,6 +526,8 @@ private fun WrtPulseApp() {
     // The client whose bedtime schedule is open on the Clients tab, by MAC. Held here rather than
     // in the Clients screen so that a trip to System › Time and back finds it still open.
     var scheduleMac by remember(session) { mutableStateOf<String?>(null) }
+    // Clients › Usage is open over the list.
+    var usageOpen by remember(session) { mutableStateOf(false) }
     // The Clients list's own state (open card, filter, scroll) while a schedule covers it, so Back
     // returns to the list as it was. Dropped on a switch to another tab, as before.
     val clientsList = rememberSaveableStateHolder()
@@ -1035,7 +1048,12 @@ private fun WrtPulseApp() {
                                         },
                                     ),
                                 )
-                                MainTab.Clients -> scheduleMac?.let { mac ->
+                                MainTab.Clients -> if (usageOpen) UsageScreen(
+                                    store = usageStore,
+                                    clients = inventory?.clients.orEmpty(),
+                                    latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                    onBack = { usageOpen = false },
+                                ) else scheduleMac?.let { mac ->
                                     ScheduleScreen(
                                         mac = mac,
                                         client = inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) },
@@ -1062,6 +1080,8 @@ private fun WrtPulseApp() {
                                         }
                                     },
                                     onSchedule = { scheduleMac = it.mac },
+                                    onUsage = { usageOpen = true },
+                                    loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
                                 ) }
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }
@@ -1268,7 +1288,7 @@ private fun WrtPulseApp() {
                         if (!(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow) {
                             WrtBottomNav(current = tab) { picked ->
                                 // Clients again while a schedule is open goes back to the list.
-                                if (picked == MainTab.Clients && tab == MainTab.Clients) scheduleMac = null
+                                if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
                                 if (picked != MainTab.Clients) clientsList.removeState("clients")
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
