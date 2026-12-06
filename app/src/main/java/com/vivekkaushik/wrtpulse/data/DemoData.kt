@@ -294,6 +294,51 @@ object Demo {
         ),
     )
 
+    /**
+     * What [com.vivekkaushik.wrtpulse.ops.Commands.CRON_STATE] prints on the demo router, as the
+     * design draws it: a nightly reboot and a guest Wi-Fi window from the app, a backup script
+     * of the user's, and the mesh watch.
+     */
+    val cronRaw: String = sectioned(
+        listOf(
+            "crontab" to """
+                0 3 * * 0 /root/backup-config.sh
+                * * * * * /usr/bin/wrtpulse-meshwatch
+                0 4 * * * sleep 70 && touch /etc/banner && reboot # wrtpulse:s1
+                0 23 * * * uci set wireless.wrtpulse_guest.disabled=1 && uci commit wireless && wifi reload # wrtpulse:s2-off
+                0 6 * * * uci set wireless.wrtpulse_guest.disabled=0 && uci commit wireless && wifi reload # wrtpulse:s2-on
+            """.trimIndent(),
+            "cron" to "file\npresent\nenabled\nrunning",
+            "date" to "2026-12-05T20:41:00",
+            "zone" to "Asia/Kolkata",
+            "wireless" to """
+                wireless.radio0=wifi-device
+                wireless.radio0.band='2g'
+                wireless.radio1=wifi-device
+                wireless.radio1.band='5g'
+                wireless.default_radio0=wifi-iface
+                wireless.default_radio0.device='radio0'
+                wireless.default_radio0.mode='ap'
+                wireless.default_radio0.ssid='Casa'
+                wireless.default_radio1=wifi-iface
+                wireless.default_radio1.device='radio1'
+                wireless.default_radio1.mode='ap'
+                wireless.default_radio1.ssid='Casa'
+                wireless.iot=wifi-iface
+                wireless.iot.device='radio0'
+                wireless.iot.mode='ap'
+                wireless.iot.ssid='Casa-IoT'
+                wireless.wrtpulse_guest=wifi-iface
+                wireless.wrtpulse_guest.device='radio1'
+                wireless.wrtpulse_guest.mode='ap'
+                wireless.wrtpulse_guest.ssid='Casa-Guest'
+            """.trimIndent(),
+        )
+    )
+
+    /** The demo router's crontab, parsed the way a live read is. */
+    val cron = com.vivekkaushik.wrtpulse.ops.Cron.state(cronRaw)
+
     private fun sectioned(parts: List<Pair<String, String>>): String =
         parts.joinToString("") { (name, body) -> "${com.vivekkaushik.wrtpulse.ops.Commands.SECTION} $name\n$body\n" }
 

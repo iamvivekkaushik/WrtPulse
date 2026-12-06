@@ -406,7 +406,7 @@ private fun WindowRow(w: SchedWindow, onOpen: () -> Unit, onToggle: () -> Unit) 
 }
 
 @Composable
-private fun TimeField(label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun TimeField(label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
             .height(40.dp)
@@ -424,7 +424,7 @@ private fun TimeField(label: String, value: String, modifier: Modifier, onClick:
 
 /** The design's dashed "Add another window". */
 @Composable
-private fun DashedButton(text: String, onClick: () -> Unit) {
+internal fun DashedButton(text: String, onClick: () -> Unit) {
     val dash = Wrt.BorderInput
     Row(
         Modifier
@@ -449,15 +449,29 @@ private fun DashedButton(text: String, onClick: () -> Unit) {
 
 /** What decides when a window starts: the router's clock, its zone and NTP. A tap opens Time. */
 @Composable
-private fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime?, onOpenTime: () -> Unit) {
+internal fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime?, onOpenTime: () -> Unit) {
     val t = time?.time
+    RouterClockRow(
+        when {
+            t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel}"
+            time?.error != null -> "couldn't read it: ${time.error}"
+            else -> "reading…"
+        },
+        ntp = t?.ntp?.enabled,
+        onOpenTime = onOpenTime,
+    )
+}
+
+/** The same row from a clock read elsewhere — System › Schedules' demo. [onOpenTime] null: no tap. */
+@Composable
+internal fun RouterClockRow(text: String, ntp: Boolean?, onOpenTime: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
             .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
             .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
-            .clickable(onClick = onOpenTime)
+            .clickable(enabled = onOpenTime != null) { onOpenTime?.invoke() }
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -465,23 +479,18 @@ private fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime?
         Column(Modifier.weight(1f)) {
             Text("THE ROUTER'S CLOCK DECIDES", style = mono(10f, 500, Wrt.TextDim))
             Text(
-                when {
-                    t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel}"
-                    time?.error != null -> "couldn't read it: ${time.error}"
-                    else -> "reading…"
-                },
+                text,
                 style = mono(11.5f, 600),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
-        if (t != null) {
-            val on = t.ntp.enabled
-            val color = if (on) Wrt.Green else Wrt.Amber
-            MonoTag(if (on) "NTP ON" else "NTP OFF", color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
+        if (ntp != null) {
+            val color = if (ntp) Wrt.Green else Wrt.Amber
+            MonoTag(if (ntp) "NTP ON" else "NTP OFF", color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
         }
-        Icon(WrtIcons.ChevronRight, "Time", Modifier.size(13.dp), tint = Wrt.TextDim)
+        if (onOpenTime != null) Icon(WrtIcons.ChevronRight, "Time", Modifier.size(13.dp), tint = Wrt.TextDim)
     }
 }
 
@@ -490,7 +499,7 @@ private fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime?
  * phone's — say what that does to the windows, with both clocks and the way to Time.
  */
 @Composable
-private fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed: Long, onOpenTime: () -> Unit) {
+internal fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed: Long, onOpenTime: () -> Unit) {
     val t = time.time ?: return
     val notes = buildList {
         if (!t.ntp.enabled) {
@@ -543,7 +552,7 @@ private fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed: 
 }
 
 @Composable
-private fun OutcomeLines(ok: Boolean, lines: List<String>) {
+internal fun OutcomeLines(ok: Boolean, lines: List<String>) {
     val color = if (ok) Wrt.AccentInk else Wrt.Red
     Column(
         Modifier
@@ -559,7 +568,7 @@ private fun OutcomeLines(ok: Boolean, lines: List<String>) {
 
 /** A time typed in, `21:00` — or `2100`, since a number pad may have no colon. */
 @Composable
-private fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var value by remember { mutableStateOf(initial) }
     val parsed = Schedules.typedTime(value)
     Dialog(onDismissRequest = onDismiss) {
