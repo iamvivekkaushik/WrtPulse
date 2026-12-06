@@ -3667,8 +3667,11 @@ object Commands {
     /** [usageApply] copied one period file to the new directory. */
     const val USAGE_COPIED = "wrtpulse-usage-copied"
 
-    /** [usageApply] couldn't copy one. */
+    /** [usageApply] couldn't copy one (or make the new directory), and stopped copying. */
     const val USAGE_COPY_FAILED = "wrtpulse-usage-copy-failed"
+
+    /** After a failed copy [usageApply] put uci's directory back to the old one, where nlbwmon starts again. */
+    const val USAGE_ROLLED_BACK = "wrtpulse-usage-rolled-back"
 
     private val USAGE_OP = Regex(
         "^set nlbwmon\\.@nlbwmon\\[0\\]\\.(" +
@@ -3679,17 +3682,25 @@ object Commands {
 
     /**
      * What runs after the commit: stop nlbwmon, which on SIGTERM writes the current period to the
-     * directory it was started with; wait for it to exit; if the directory changed, copy every
-     * period file across (a file the new directory has already is kept unless the old one is
-     * newer); start it again. The old directory is the one the running nlbwmon was given (`-o`
-     * in /proc), else uci's before the batch, so nothing about it comes from the phone.
+     * directory it was started with; wait for it to exit; if the directory changed, copy the
+     * period files across, newest first, so the current period goes while there is most room
+     * (a file the new directory has already is kept unless the old one is newer); start it
+     * again. A failed copy stops the copying: the partial file and the ones this run copied are
+     * removed, and uci's directory is set back to the old one and committed, so nlbwmon starts
+     * where its files are instead of counting from 0 in a full /etc. The old directory is the one
+     * the running nlbwmon was given (`-o` in /proc), else uci's before the batch, so nothing
+     * about it comes from the phone.
      */
     private val USAGE_RESTART: String = listOf(
         "$NLBW_INIT stop; i=0; while pidof nlbwmon >/dev/null && [ \$i -lt 10 ]; do sleep 1; i=\$((i+1)); done",
         "n=\$(uci -q get '${Usage.SECTION}.database_directory'); [ -n \"\$n\" ] || n=${Usage.RAM_DIR}",
-        "if [ \"\$o\" != \"\$n\" ]; then mkdir -p \"\$n\" && for f in \$(ls \"\$o\" 2>/dev/null | grep -E '^[0-9]{8}\\.db(\\.gz)?\$'); do " +
+        "if [ \"\$o\" != \"\$n\" ]; then r=0; c=; mkdir -p \"\$n\" || { r=1; echo \"$USAGE_COPY_FAILED \$n\"; }; " +
+            "[ \$r = 0 ] && for f in \$(ls \"\$o\" 2>/dev/null | grep -E '^[0-9]{8}\\.db(\\.gz)?\$' | sort -r); do " +
             "if [ -e \"\$n/\$f\" ] && [ ! \"\$o/\$f\" -nt \"\$n/\$f\" ]; then continue; fi; " +
-            "cp -p \"\$o/\$f\" \"\$n/\$f\" && echo \"$USAGE_COPIED \$f\" || echo \"$USAGE_COPY_FAILED \$f\"; done; fi",
+            "if cp -p \"\$o/\$f\" \"\$n/\$f\"; then c=\"\$c \$f\"; echo \"$USAGE_COPIED \$f\"; " +
+            "else rm -f \"\$n/\$f\"; echo \"$USAGE_COPY_FAILED \$f\"; r=1; break; fi; done; " +
+            "if [ \$r != 0 ]; then for f in \$c; do rm -f \"\$n/\$f\"; done; " +
+            "uci set '${Usage.SECTION}.database_directory'=\"\$o\" && uci commit nlbwmon && echo \"$USAGE_ROLLED_BACK \$o\"; fi; fi",
         "$NLBW_INIT start",
     ).joinToString("; ")
 

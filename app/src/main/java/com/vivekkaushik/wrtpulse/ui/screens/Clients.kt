@@ -90,8 +90,11 @@ fun ClientsScreen(
     onSchedule: (Client) -> Unit = {},
     /** Opens Clients › Usage. */
     onUsage: () -> Unit = {},
-    /** With daily nlbwmon periods: reads the month's earlier days for "this period". */
-    loadPeriodBase: suspend () -> Unit = {},
+    /**
+     * With daily nlbwmon periods: reads the month's earlier days for "this period". `reread` is
+     * false when an earlier read still holds (only read if there was none).
+     */
+    loadPeriodBase: suspend (reread: Boolean) -> Unit = {},
 ) {
     // Saveable, so that a trip into a client's schedule and back finds the card, the filter and
     // the sort as they were (MainActivity holds them only for that trip).
@@ -104,7 +107,7 @@ fun ClientsScreen(
     val daily = live?.nlbwDaily == true
     LaunchedEffect(live, daily, live?.periodRolls) {
         if (live == null) return@LaunchedEffect
-        if (daily) loadPeriodBase() else if (live.periodBase != null) live.usePeriodBase(null)
+        if (daily) loadPeriodBase(live.periodBaseStale()) else if (live.periodBase != null) live.usePeriodBase(null)
     }
     val fresh = (if (live != null) live.clients.toList() else Demo.clients)
         .let { if (byUsage && hasUsage) it.sortedByDescending { c -> c.usageTotal } else it }
