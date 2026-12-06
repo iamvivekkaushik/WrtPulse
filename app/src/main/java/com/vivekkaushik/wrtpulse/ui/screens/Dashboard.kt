@@ -210,7 +210,8 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
             Text("$ ${Commands.DISK_TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
         }
         Text(
-            "Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile. " +
+            "Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile; " +
+                "one with only disk sensors gets a tile from one read at connect. " +
                 "Disk sensors are read once when this sheet opens: polling them can keep a disk from spinning down.",
             style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 10.dp),
@@ -244,13 +245,18 @@ fun DashboardScreen(
     var iotOpen by remember { mutableStateOf(false) }
     var tempOpen by remember { mutableStateOf(false) }
     // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.
-    val temps = if (live != null) live.temps.orEmpty() else Demo.temps
+    val ticked = if (live != null) live.temps.orEmpty() else Demo.temps
+    // A router whose only sensors are disks: they are read once (not in the tick) for the tile.
+    val noTickSensors = live != null && live.temps?.isEmpty() == true
+    LaunchedEffect(live, noTickSensors) { if (noTickSensors) live?.readDisksOnly() }
+    val temps = ticked.ifEmpty { if (noTickSensors) live?.disksOnly.orEmpty() else emptyList() }
     // A tick with no sensors hides the sheet; it must not come back by itself when they return.
     LaunchedEffect(temps.isEmpty()) { if (temps.isEmpty()) tempOpen = false }
     // Disk sensors are not in the 1 Hz tick (see Commands.TEMPS): read once each time the sheet opens.
     var diskTemps by remember { mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>>(emptyList()) }
     LaunchedEffect(tempOpen, live) {
         diskTemps = if (tempOpen && live != null) live.readDiskTemps() else emptyList()
+        if (diskTemps.isNotEmpty()) live?.readDisksOnly(fresh = diskTemps)
     }
     if (rebootOpen && ops != null) {
         RebootDialog(ops, routerName, onDismiss = { rebootOpen = false })
@@ -318,7 +324,8 @@ fun DashboardScreen(
                         onClick = { tempOpen = true },
                     ) {
                         Sparkline(
-                            live?.tempSpark ?: demoTempSpark,
+                            // A disk-only router has no line: its one reading, flat.
+                            if (ticked.isEmpty()) List(demoTempSpark.size) { hottest.celsius } else live?.tempSpark ?: demoTempSpark,
                             tempColor(hottest.celsius),
                             Modifier.fillMaxWidth().height(18.dp).padding(top = 4.dp),
                             maxY = 100f,
@@ -397,7 +404,8 @@ fun DashboardScreen(
     }
     // The list is read here, not captured on open, so the sheet updates with every tick.
     SheetHost(visible = tempOpen && temps.isNotEmpty(), onDismiss = { tempOpen = false }) {
-        TempSheet((temps + diskTemps).sortedByDescending { it.celsius }, onClose = { tempOpen = false })
+        // Until the sheet's own disk read is back, a disk-only router shows the reading from connect.
+        TempSheet((ticked + diskTemps.ifEmpty { if (ticked.isEmpty()) temps else emptyList() }).sortedByDescending { it.celsius }, onClose = { tempOpen = false })
     }
   }
 }
