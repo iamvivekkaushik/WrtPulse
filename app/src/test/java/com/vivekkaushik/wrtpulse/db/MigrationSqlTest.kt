@@ -55,4 +55,20 @@ class MigrationSqlTest {
         val impl = generatedImpl().readText()
         assertTrue(impl.lines().none { "CREATE" in it && "INDEX" in it && "`journal`" in it })
     }
+
+    @Test
+    fun `the migration creates the known-devices table the way Room does`() {
+        val impl = generatedImpl().readText()
+        assertTrue(
+            "MIGRATION_9_10's CREATE TABLE differs from the one Room generates for KnownMacEntity " +
+                "(copy it from ${generatedImpl().path})",
+            impl.contains("execSQL(\"${WrtDb.CREATE_KNOWN_MACS}\")"),
+        )
+    }
+
+    @Test
+    fun `the known-devices table has no index for a migration to miss`() {
+        val impl = generatedImpl().readText()
+        assertTrue(impl.lines().none { "CREATE" in it && "INDEX" in it && "`known_macs`" in it })
+    }
 }

@@ -46,6 +46,7 @@ android {
         buildConfigField("String", "LIB_JSCH", "\"${libs.versions.jsch.get()}\"")
         buildConfigField("String", "LIB_BOUNCYCASTLE", "\"${libs.versions.bouncycastle.get()}\"")
         buildConfigField("String", "LIB_ZXING", "\"${libs.versions.zxing.get()}\"")
+        buildConfigField("String", "LIB_WORK", "\"${libs.versions.work.get()}\"")
     }
 
     signingConfigs {
@@ -103,6 +104,7 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.work.runtime)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     // Android stubs org.json in JVM tests; use the real implementation for parser tests.

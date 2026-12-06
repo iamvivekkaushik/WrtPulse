@@ -1,0 +1,226 @@
+package com.vivekkaushik.wrtpulse.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import androidx.core.content.edit
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.vivekkaushik.wrtpulse.db.KnownMacEntity
+import com.vivekkaushik.wrtpulse.db.RouterEntity
+import com.vivekkaushik.wrtpulse.net.SshAuth
+import com.vivekkaushik.wrtpulse.net.WrtRuntime
+import com.vivekkaushik.wrtpulse.ops.AlertScheduler
+import com.vivekkaushik.wrtpulse.ops.AlertSettings
+import com.vivekkaushik.wrtpulse.ops.AlertState
+import com.vivekkaushik.wrtpulse.ops.Alerts
+import com.vivekkaushik.wrtpulse.ops.CheckPlan
+import com.vivekkaushik.wrtpulse.ops.DialOutcome
+import com.vivekkaushik.wrtpulse.ops.NetView
+import com.vivekkaushik.wrtpulse.ops.RouterSnapshot
+import kotlinx.coroutines.CancellationException
+import java.net.Inet4Address
+import java.util.concurrent.TimeUnit
+
+/**
+ * Background alerts' choices and memory, per router identity, on this phone: what to watch
+ * ([AlertSettings]), what the last checks established ([AlertState]) and the last reading
+ * ([RouterSnapshot], which the widget in #22 will draw).
+ */
+class AlertStore(private val prefs: SharedPreferences) {
+
+    fun settings(router: String): AlertSettings = AlertSettings.fromJson(prefs.getString(SETTINGS + router, null))
+
+    fun setSettings(router: String, settings: AlertSettings) {
+        prefs.edit { putString(SETTINGS + router, settings.toJson()) }
+    }
+
+    /** Every router that has alert settings, by identity. */
+    fun allSettings(): Map<String, AlertSettings> = prefs.all
+        .filterKeys { it.startsWith(SETTINGS) }
+        .map { (k, v) -> k.removePrefix(SETTINGS) to AlertSettings.fromJson(v as? String) }
+        .toMap()
+
+    fun state(router: String): AlertState = AlertState.fromJson(prefs.getString(STATE + router, null))
+
+    fun setState(router: String, state: AlertState) {
+        prefs.edit { putString(STATE + router, state.toJson()) }
+    }
+
+    fun snapshot(router: String): RouterSnapshot? = RouterSnapshot.fromJson(prefs.getString(SNAPSHOT + router, null))
+
+    fun setSnapshot(router: String, snapshot: RouterSnapshot) {
+        prefs.edit { putString(SNAPSHOT + router, snapshot.toJson()) }
+    }
+
+    /** A forgotten router's alerts go with it. */
+    fun forget(router: String) {
+        prefs.edit { remove(SETTINGS + router).remove(STATE + router).remove(SNAPSHOT + router) }
+    }
+
+    /** Calls [onChange] whenever any of it changes: a toggle, or a check finishing in the background. */
+    fun listen(onChange: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChange() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
+    fun unlisten(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.unregisterOnSharedPreferenceChangeListener(l)
+
+    companion object {
+        private const val PREFS = "wrtpulse.alerts"
+        private const val SETTINGS = "settings:"
+        private const val STATE = "state:"
+        private const val SNAPSHOT = "snapshot:"
+
+        fun of(context: Context) = AlertStore(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+    }
+}
+
+/** The one periodic job behind every router's alerts. */
+class WorkAlertScheduler(context: Context) : AlertScheduler {
+    private val app = context.applicationContext
+
+    override fun schedule() {
+        // No network constraint: Android's "connected" means a validated internet connection,
+        // and a router that is down (or a LAN-only one) leaves the home Wi-Fi without one, which
+        // would hold the very check that should say so. Whether to dial is decided in the check
+        // (Alerts.plan); off Wi-Fi it is skipped without touching the network.
+        val request = PeriodicWorkRequestBuilder<AlertWorker>(Alerts.PERIOD_MIN, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    override fun cancel() {
+        WorkManager.getInstance(app).cancelUniqueWork(NAME)
+        WorkManager.getInstance(app).cancelUniqueWork(NOW)
+    }
+
+    /** One check now, outside the period: the settings screen's Check now. Same worker, same rules. */
+    fun checkNow() {
+        val request = OneTimeWorkRequestBuilder<AlertWorker>().build()
+        WorkManager.getInstance(app).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    companion object {
+        const val NAME = "wrtpulse-alerts"
+        const val NOW = "wrtpulse-alerts-now"
+
+        /** Schedules or cancels to match what is switched on now. */
+        fun sync(context: Context) = Alerts.sync(AlertStore.of(context).allSettings().values, WorkAlertScheduler(context))
+    }
+}
+
+/** WorkManager's entry point. Never retries: the next period is the retry. */
+class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        try {
+            AlertRunner(applicationContext).runOnce()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // One bad check must not end the schedule; the next one starts clean.
+        }
+        return Result.success()
+    }
+}
+
+/** One pass over every router with an alert on. */
+class AlertRunner(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
+
+    suspend fun runOnce() {
+        WrtRuntime.init(context)
+        val store = AlertStore.of(context)
+        val all = store.allSettings()
+        if (all.values.none { it.any }) {
+            // Switched off between scheduling and now: stop, and stop the schedule.
+            WorkAlertScheduler(context).cancel()
+            return
+        }
+        val poller = AlertPoller(WrtRuntime.client)
+        for (row in WrtRuntime.db.routers().list()) {
+            val settings = all[row.identity]?.takeIf { it.any } ?: continue
+            try {
+                checkOne(row, settings, store, poller)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The next router still gets its check.
+            }
+        }
+    }
+
+    private suspend fun checkOne(row: RouterEntity, settings: AlertSettings, store: AlertStore, poller: AlertPoller) {
+        val id = row.identity
+        val state = store.state(id)
+        val previous = store.snapshot(id)
+        val net = AlertNet.view(context)
+        val plan = Alerts.plan(settings, net, state.homeKeys)
+        val polled = if (plan is CheckPlan.Dial) {
+            poller.poll(row.sshTarget, auth(row), previous, now) { snap -> Alerts.firmwareDue(settings, state, snap, now()) }
+        } else null
+        val outcome = polled?.outcome
+        val known = if (outcome is DialOutcome.Answered) WrtRuntime.db.knownMacs().macs(id).toSet() else emptySet()
+        val at = now()
+        val ev = Alerts.evaluate(
+            row.name, settings, state, plan, outcome, known, at,
+            firmware = polled?.firmware, firmwareAsked = polled?.firmwareAsked == true, net = net,
+        )
+        if (ev.newMacs.isNotEmpty()) WrtRuntime.db.knownMacs().addAll(ev.newMacs.map { KnownMacEntity(id, it, at) })
+        when {
+            outcome is DialOutcome.Answered -> store.setSnapshot(id, outcome.read.snapshot)
+            outcome is DialOutcome.Silent && (plan as CheckPlan.Dial).silenceIsDown ->
+                store.setSnapshot(id, Alerts.silentSnapshot(previous, at))
+        }
+        store.setState(id, ev.state)
+        ev.clears.forEach { AlertNotifier.clear(context, id, it) }
+        ev.notes.forEach { AlertNotifier.post(context, row, it) }
+    }
+
+    /** The row's sealed sign-in, key first, the way the app's own side sessions open it. */
+    private fun auth(row: RouterEntity): (() -> SshAuth)? {
+        val keyPem = runCatching { row.privateKey?.let { WrtRuntime.vault.open(it) } }.getOrNull()
+        val secret = runCatching { row.credential?.let { WrtRuntime.vault.open(it) } }.getOrNull()
+        return when {
+            keyPem != null -> ({ SshAuth.PrivateKey(keyPem.copyOf()) })
+            secret != null -> ({ SshAuth.Password(String(secret, Charsets.UTF_8).toCharArray()) })
+            else -> null
+        }
+    }
+}
+
+/** The home check's view of the phone's networks: no Wi-Fi name, so no location permission. */
+object AlertNet {
+
+    /**
+     * Walks every network rather than the active one: with a VPN up, the active network is the
+     * VPN and its routes say nothing about which Wi-Fi the phone is on. No name lookups, so it
+     * is safe on the main thread (the settings screen calls it there).
+     */
+    @Suppress("DEPRECATION") // allNetworks: the callback API would need a listener for a one-shot read.
+    fun view(context: Context): NetView {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return NetView(false)
+        var local = false
+        var vpn = false
+        val keys = mutableSetOf<String>()
+        for (n in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(n) ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) { vpn = true; continue }
+            val isLocal = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            if (!isLocal) continue
+            local = true
+            val lp = cm.getLinkProperties(n) ?: continue
+            val gateways = lp.routes.filter { it.isDefaultRoute }.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
+            val dhcp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lp.dhcpServerAddress?.hostAddress else null
+            keys += Alerts.netKey(n.networkHandle, gateways, dhcp, lp.domains)
+        }
+        return NetView(onLocalNetwork = local, keys = keys, vpn = vpn)
+    }
+}
