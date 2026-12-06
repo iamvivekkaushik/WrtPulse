@@ -49,6 +49,7 @@ import androidx.compose.ui.zIndex
 import com.vivekkaushik.wrtpulse.data.LanV6
 import com.vivekkaushik.wrtpulse.data.Socket
 import com.vivekkaushik.wrtpulse.data.DdnsStore
+import com.vivekkaushik.wrtpulse.data.DnsStore
 import com.vivekkaushik.wrtpulse.data.SqmStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.V6Mode
@@ -56,6 +57,7 @@ import com.vivekkaushik.wrtpulse.data.WanRow
 import com.vivekkaushik.wrtpulse.data.WanStore
 import com.vivekkaushik.wrtpulse.ops.PingResult
 import com.vivekkaushik.wrtpulse.ops.Ddns
+import com.vivekkaushik.wrtpulse.ops.Dns
 import com.vivekkaushik.wrtpulse.ops.Sqm
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -73,7 +75,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The pages behind the WAN card — design screens 26 through 29, and the smart queue (design 08). */
-internal enum class WanPage { Hub, Port, Ipv4, Ipv6, Sqm, Ddns }
+internal enum class WanPage { Hub, Port, Ipv4, Ipv6, Sqm, Ddns, Dns }
 
 /**
  * Internet & WAN gateways.
@@ -93,6 +95,8 @@ fun WanSection(
     sqm: SqmStore? = null,
     /** Dynamic DNS: its own staging and Review & Apply too. */
     ddns: DdnsStore? = null,
+    /** Upstream DNS and DNS over HTTPS: its own staging and Review & Apply as well. */
+    dns: DnsStore? = null,
 ) {
     val scope = rememberCoroutineScope()
     var page by remember(store) { mutableStateOf(WanPage.Hub) }
@@ -100,7 +104,7 @@ fun WanSection(
     var addOpen by remember { mutableStateOf(false) }
 
     // The smart queue keeps the tab bar, as its design draws it; the gateway editors don't.
-    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm && page != WanPage.Ddns) }
+    LaunchedEffect(page) { onFullScreen(page != WanPage.Hub && page != WanPage.Sqm && page != WanPage.Ddns && page != WanPage.Dns) }
     androidx.activity.compose.BackHandler(enabled = page != WanPage.Hub) { page = WanPage.Hub }
 
     // The queue is sqm's, not the network's: its own page, pending bar and review sheet, and none
@@ -116,6 +120,11 @@ fun WanSection(
         DdnsScreen(ddns, latencyMs, onBack = { page = WanPage.Hub })
         return
     }
+    // DNS too: dnsmasq's upstreams and https-dns-proxy, staged and applied on their own.
+    if (page == WanPage.Dns) {
+        DnsScreen(dns, latencyMs, onBack = { page = WanPage.Hub })
+        return
+    }
 
     com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
 
@@ -126,6 +135,7 @@ fun WanSection(
         WanPage.Ipv6 -> "${store?.selected.orEmpty()} · IPv6"
         WanPage.Sqm -> "Smart queue (SQM)"
         WanPage.Ddns -> "Dynamic DNS"
+        WanPage.Dns -> "DNS"
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
@@ -144,6 +154,7 @@ fun WanSection(
                 Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                DnsCard(Dns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.dns)) { page = WanPage.Dns }
                 DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns)) { page = WanPage.Ddns }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text("Connect to a router to manage its uplinks.", style = sans(12f, 500, Wrt.TextDim))
@@ -157,6 +168,7 @@ fun WanSection(
                 if (!store.applying && !store.refreshPaused) store.load()
                 if (page == WanPage.Hub) sqm?.let { if (!it.applying) it.load() }
                 if (page == WanPage.Hub) ddns?.let { if (!it.applying && it.updating == null) it.load() }
+                if (page == WanPage.Hub) dns?.let { if (!it.applying) it.load() }
             },
         ) {
             when (page) {
@@ -168,11 +180,12 @@ fun WanSection(
                     onAdd = { addOpen = true },
                     sqm = sqm,
                     ddns = ddns,
+                    dns = dns,
                 )
                 WanPage.Port -> PortPage(store)
                 WanPage.Ipv4 -> Ipv4Page(store)
                 WanPage.Ipv6 -> Ipv6Page(store)
-                WanPage.Sqm, WanPage.Ddns -> Unit
+                WanPage.Sqm, WanPage.Ddns, WanPage.Dns -> Unit
             }
         }
         if (store.pendingCount > 0) {
@@ -221,6 +234,7 @@ private fun WanHub(
     onAdd: () -> Unit,
     sqm: SqmStore? = null,
     ddns: DdnsStore? = null,
+    dns: DnsStore? = null,
 ) {
     val rows = store.wanRows()
     val selected = rows.firstOrNull { it.section == store.selected } ?: rows.firstOrNull()
@@ -296,6 +310,7 @@ private fun WanHub(
             }
         }
         if (sqm != null) SqmRow(sqm) { onOpen(WanPage.Sqm) }
+        if (dns != null) DnsRow(dns) { onOpen(WanPage.Dns) }
         if (ddns != null) DdnsRow(ddns) { onOpen(WanPage.Ddns) }
         if (rows.isNotEmpty()) FailoverCard(store, rows)
         // A wired uplink is one batch: the socket leaves the LAN, an interface is created on
@@ -747,6 +762,32 @@ private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
             .padding(horizontal = 14.dp),
     ) {
         NavRow("Smart queue", detail, divider = false, onClick = onOpen)
+    }
+}
+
+/** Upstream DNS, a card of its own, read once each time the hub shows. */
+@Composable
+private fun DnsRow(dns: DnsStore, onOpen: () -> Unit) {
+    LaunchedEffect(dns) { dns.load() }
+    val state = dns.state
+    val detail = when {
+        !dns.loaded || state == null -> dns.error ?: "reading…"
+        dns.pendingCount > 0 -> "${Dns.hubSummary(state)} · ±${dns.pendingCount} unsaved"
+        else -> Dns.hubSummary(state)
+    }
+    DnsCard(detail, onOpen)
+}
+
+@Composable
+private fun DnsCard(detail: String, onOpen: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .background(Wrt.BgCard, RoundedCornerShape(13.dp))
+            .padding(horizontal = 14.dp),
+    ) {
+        NavRow("DNS", detail, divider = false, onClick = onOpen)
     }
 }
 
