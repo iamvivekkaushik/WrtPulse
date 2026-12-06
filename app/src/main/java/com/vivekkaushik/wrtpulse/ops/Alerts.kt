@@ -277,7 +277,9 @@ object Alerts {
         net.vpn -> CheckPlan.Dial(silenceIsDown = false, away = "a VPN is up · silence here can't say it is down")
         net.keys.any { it in homeKeys } -> CheckPlan.Dial(silenceIsDown = true)
         homeKeys.isEmpty() -> CheckPlan.Dial(silenceIsDown = false, away = "not yet seen answering on this network · silence can't say it is down")
-        else -> CheckPlan.Dial(silenceIsDown = false)
+        // Another network, or the home Wi-Fi rejoined (a new connection) before the router
+        // answered on it: the check can't tell which, so it doesn't say "away".
+        else -> CheckPlan.Dial(silenceIsDown = false, away = "not the network it last answered on · silence can't say it is down")
     }
 
     /**
