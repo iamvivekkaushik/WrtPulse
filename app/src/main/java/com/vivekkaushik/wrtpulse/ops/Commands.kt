@@ -22,18 +22,28 @@ object Commands {
         "mount_root >/dev/null 2>&1; firstboot -y >/dev/null 2>&1; (sleep 1; reboot -f) >/dev/null 2>&1 & echo wiped"
 
     /**
-     * Every temperature sensor, read in one process: `grep -H .` prints `path:value` for each
+     * Every temperature sensor, read by one `grep` (a subshell lists the hwmon inputs): `grep -H .` prints `path:value` for each
      * readable file and skips one whose driver refuses the read (an mt76 radio that is down).
      * Values are millidegrees; names come from `type` (thermal zones) and `name` (hwmon).
      * The last three globs only label: which hwmon is a thermal zone's own mirror, which hangs
      * off a Wi-Fi phy, and which netdev runs on which phy, so a radio's sensor can be given its
      * band. [Thermal.parse] reads it.
+     *
+     * A `drivetemp` chip (a SATA disk) is left out: reading it sends the drive a SMART command,
+     * which on some drives resets the spin-down timer, so a 1 Hz poll would keep the disk awake.
+     * Its name is still read; its temperatures come from [DISK_TEMPS], once, when the sheet opens.
      */
     const val TEMPS =
         "grep -H . /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp " +
-            "/sys/class/hwmon/hwmon*/name /sys/class/hwmon/hwmon*/temp*_input /sys/class/hwmon/hwmon*/temp*_label " +
+            "/sys/class/hwmon/hwmon*/name \$(for d in /sys/class/hwmon/hwmon*; do n=; read -r n < \$d/name; " +
+            "[ \"\$n\" = drivetemp ] || echo \$d/temp*_input \$d/temp*_label; done 2>/dev/null) " +
             "/sys/class/thermal/thermal_zone*/hwmon*/name /sys/class/ieee80211/*/hwmon*/name " +
             "/sys/class/ieee80211/*/device/hwmon/hwmon*/name /sys/class/net/*/phy80211/name 2>/dev/null || true"
+
+    /** The `drivetemp` (disk) sensors [TEMPS] skips, in the same `path:value` form. */
+    const val DISK_TEMPS =
+        "for d in /sys/class/hwmon/hwmon*; do n=; read -r n < \$d/name; [ \"\$n\" = drivetemp ] && " +
+            "grep -H . \$d/name \$d/temp*_input \$d/temp*_label; done 2>/dev/null; true"
 
     /** One tick of dashboard state. Sections are delimited so the parser can split cheaply. */
     val DASHBOARD_TICK = listOf(
@@ -436,9 +446,10 @@ object Commands {
     /**
      * The kernel's ring buffer, back to boot: busybox `dmesg` with no options. It only reads;
      * `-c` (read and clear) must never be added — the Logs screen re-reads this every few
-     * seconds and keeps what is new (see `Dmesg.merge`).
+     * seconds and keeps what is new (see `Dmesg.merge`). The boot id printed first tells a
+     * reboot apart from a buffer that simply moved on (see `Dmesg.read`).
      */
-    const val DMESG = "dmesg"
+    const val DMESG = "cat /proc/sys/kernel/random/boot_id; dmesg"
 
     /** Snapshot of the current wireless config, used as the "before" side of the diff. */
     const val WIRELESS_EXPORT = "uci export wireless"
@@ -2766,7 +2777,7 @@ object Commands {
             )
     }
 
-    /** What the form shows of [wgPeerPrepare]: the key pipeline, the rest a tap away. */
+    /** What the form shows of [wgPeerPrepare]: the key pipeline; the whole command is a tap away. */
     const val WG_PEER_KEYGEN_SHOWN = "umask 077; wg genkey > \$d/key; wg pubkey < \$d/key"
 
     /** The only lines an Add peer batch may hold: one named `wireguard_<iface>` section and its four options. */
@@ -2801,21 +2812,21 @@ object Commands {
     }
 
     /**
-     * Brings the new peer's private key to the phone, once, and deletes the router's copy:
-     * whether the file was there, the key, then whether the folder is gone. The phone checks
-     * the key against the public key uci was given before it shows anything.
+     * Brings the new peer's private key to the phone: whether the file was there, then the key.
+     * It deletes nothing: a reply lost on the way leaves the key for the retry. The phone checks
+     * the key against the public key uci was given, and only then deletes the router's copy
+     * with [wgPeerDiscard], a second command.
      */
     fun wgPeerFetch(dir: String): String {
         require(safePeerDir(dir)) { "not a key folder: $dir" }
         return "d='$dir'; if [ ! -s \"\$d/key\" ]; then echo $SECTION missing; exit 3; fi; " +
-            "echo $SECTION key; cat \"\$d/key\"; rm -rf \"\$d\"; " +
-            "echo $SECTION left; if [ -e \"\$d\" ]; then echo yes; else echo no; fi"
+            "echo $SECTION key; cat \"\$d/key\""
     }
 
-    /** What the QR page shows of [wgPeerFetch]. */
-    fun wgPeerFetchShown(dir: String): String = "cat $dir/key; rm -rf $dir"
+    /** What the QR page shows of [wgPeerFetch], then of the [wgPeerDiscard] after it. */
+    fun wgPeerFetchShown(dir: String): List<String> = listOf("cat $dir/key", "rm -rf $dir")
 
-    /** Cancel: the form's keys go, unused. */
+    /** Cancel, or a fetched key checked: the folder goes. */
     fun wgPeerDiscard(dir: String): String {
         require(safePeerDir(dir)) { "not a key folder: $dir" }
         return "rm -rf '$dir'; if [ -e '$dir' ]; then echo left; else echo gone; fi"
