@@ -365,6 +365,51 @@ class CronTest {
     }
 
     @Test
+    fun `the next id skips a tag on a line the parser doesn't read as a job`() {
+        assertEquals("s2", Cron.nextId(listOf("@reboot /root/x.sh # wrtpulse:s1")))
+        assertEquals("s2", Cron.nextId(listOf("# note # wrtpulse:s1")))
+        assertEquals("s4", Cron.nextId(listOf("@reboot /root/x.sh # wrtpulse:s3-off \r")))
+        // A tag inside a command, not at the end, is no tag: cronAdd's guard wouldn't see it either.
+        assertEquals("s1", Cron.nextId(listOf("15 2 * * * echo '# wrtpulse:s1' >/tmp/lookalike")))
+    }
+
+    @Test
+    fun `the id the next job gets is never one cronAdd's own guard refuses`() {
+        for (busybox in shells()) {
+            val f = crontab("@reboot /root/x.sh # wrtpulse:s1\n# note # wrtpulse:s2 \n")
+            val id = Cron.nextId(f.readLines())
+            val lines = Cron.lines(CronDraft(CronAction.REBOOT), id)
+            val r = run(Commands.cronAdd(lines), f, busybox)
+            assertEquals(r.err, 0, r.exit)
+        }
+    }
+
+    @Test
+    fun `switch and delete reach the lines the parser reads as jobs, indented or with trailing blanks or CRLF`() {
+        for (busybox in shells()) {
+            val reboot = Cron.lines(CronDraft(CronAction.REBOOT), "s1")[0]
+            for (shape in listOf("$reboot ", "  $reboot", "$reboot\r", "\t$reboot \t")) {
+                val f = crontab("0 3 * * 0 /root/backup-config.sh\n$shape\n")
+                assertEquals("s1", Cron.parseLine(shape).tag)
+                assertEquals(0, run(Commands.cronSetEnabled(listOf("s1"), on = false), f, busybox).exit)
+                val off = f.readText()
+                assertEquals(shape, "0 3 * * 0 /root/backup-config.sh\n#$reboot\n", off)
+                assertFalse(Cron.parseLine(off.lines()[1]).let { it.tag == "s1" && !it.commented })
+                assertEquals(0, run(Commands.cronSetEnabled(listOf("s1"), on = true), f, busybox).exit)
+                assertEquals(shape, "0 3 * * 0 /root/backup-config.sh\n$reboot\n", f.readText())
+
+                val g = crontab("0 3 * * 0 /root/backup-config.sh\n$shape\n")
+                assertEquals(0, run(Commands.cronDelete(listOf("s1")), g, busybox).exit)
+                assertEquals(shape, "0 3 * * 0 /root/backup-config.sh\n", g.readText())
+
+                // And the guard sees it, so an add can't write a second s1.
+                val h = crontab("$shape\n")
+                assertEquals(shape, 3, run(Commands.cronAdd(listOf(reboot)), h, busybox).exit)
+            }
+        }
+    }
+
+    @Test
     fun `the mesh watch's own install and remove leave the app's lines alone`() {
         for (busybox in shells()) {
             val ours = Cron.lines(CronDraft(CronAction.REBOOT), "s1")[0]

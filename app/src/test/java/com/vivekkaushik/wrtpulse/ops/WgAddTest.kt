@@ -398,11 +398,16 @@ class WgAddTest {
         assertEquals(listOf("home-gw.duckdns.org"), p.endpoints.map { it.host })
         assertEquals(listOf("192.168.1.0/24"), p.lanSubnets)
 
-        // The fetch: the key once, then the folder is gone, and it says so.
+        // The fetch: the key, and the folder stays, so a reply lost on the way can be fetched again.
         val (_, fetched) = run(Commands.wgPeerFetch(dir), bin, busybox)
         val f = Parsers.sections(fetched)
         assertEquals(WgAddKeys.PRIV, f["key"]!!.trim())
-        assertEquals("no", f["left"]!!.trim())
+        assertTrue("the fetch deleted the key", File(dir, "key").exists())
+        val (_, again1) = run(Commands.wgPeerFetch(dir), bin, busybox)
+        assertEquals(WgAddKeys.PRIV, Parsers.sections(again1)["key"]!!.trim())
+        // Once the phone has checked it, the discard deletes it, as a second command.
+        val (_, discarded) = run(Commands.wgPeerDiscard(dir), bin, busybox)
+        assertEquals("gone", discarded.trim())
         assertFalse(File(dir).exists())
         assertFalse(log.readText().contains(WgAddKeys.PRIV))
 

@@ -98,10 +98,15 @@ fun ClientsScreen(
     onSchedule: (Client) -> Unit = {},
     /** Opens Clients › Usage. */
     onUsage: () -> Unit = {},
-    /** With daily nlbwmon periods: reads the month's earlier days for "this period". */
-    loadPeriodBase: suspend () -> Unit = {},
+    /**
+     * With daily nlbwmon periods: reads the month's earlier days for "this period". `reread` is
+     * false when an earlier read still holds (only read if there was none).
+     */
+    loadPeriodBase: suspend (reread: Boolean) -> Unit = {},
     /** A device to open the card of: a new-device alert's tap (#17). */
     focusMac: String? = null,
+    /** Called once [focusMac] has opened its card, so a later return to the list keeps the user's own. */
+    onFocusConsumed: () -> Unit = {},
     /**
      * A device to review blocking: a new-device alert's Block (#17). The alert never changes the
      * firewall itself; this sheet shows the device and the exact command, and Block here applies it.
@@ -120,7 +125,7 @@ fun ClientsScreen(
     val daily = live?.nlbwDaily == true
     LaunchedEffect(live, daily, live?.periodRolls) {
         if (live == null) return@LaunchedEffect
-        if (daily) loadPeriodBase() else if (live.periodBase != null) live.usePeriodBase(null)
+        if (daily) loadPeriodBase(live.periodBaseStale) else if (live.periodBase != null) live.usePeriodBase(null)
     }
     val fresh = (if (live != null) live.clients.toList() else Demo.clients)
         .let { if (byUsage && hasUsage) it.sortedByDescending { c -> c.usageTotal } else it }
@@ -156,7 +161,13 @@ fun ClientsScreen(
     // one. Either way it is pinned, so a refresh that changes who comes first cannot fold it.
     val expandKey = expandedMac?.takeIf { mac -> shown.any { it.mac == mac } } ?: defaultExpand
     LaunchedEffect(expandKey) { if (expandKey != null) expandedMac = expandKey }
-    LaunchedEffect(focusMac) { if (focusMac != null) { filter = 0; expandedMac = focusMac } }
+    LaunchedEffect(focusMac) {
+        if (focusMac != null) {
+            filter = 0
+            expandedMac = focusMac
+            onFocusConsumed()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {

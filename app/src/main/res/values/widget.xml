@@ -7,9 +7,11 @@
     <!-- The widget's tile (#22). A short line under the rates: why the numbers are old, or what the rate is. -->
     <string name="widget_note_waiting_wifi">waiting for its Wi-Fi</string>
     <string name="widget_note_waiting_first">waiting for the first check</string>
+    <!-- Never answered yet, and the last check found no answer on a network it hasn't answered on. -->
+    <string name="widget_note_waiting_answer">waiting for it to answer</string>
     <string name="widget_note_down">not answering</string>
     <string name="widget_note_off_wifi">not on Wi-Fi</string>
-    <string name="widget_note_away">not on its network</string>
+    <string name="widget_note_away">no answer on this network</string>
     <!-- %1$s: the time the rate is averaged over, "15 min". -->
     <string name="widget_note_average">avg over %1$s</string>
     <string name="widget_note_rate_next">rate after the next check</string>

@@ -63,18 +63,28 @@ object Widget {
             (state?.lastCheckMs ?: 0) < refreshTappedMs
         val outcome = state?.lastOutcome
         if (answeredAt == null || snapshot == null) {
+            val silent = outcome == CheckOutcome.Silent
             return WidgetModel(
-                name, WidgetDot.Grey, dim = true, down = DASH, up = DASH, clients = DASH, uptime = DASH,
+                name, if (silent) WidgetDot.Red else WidgetDot.Grey, dim = true,
+                down = DASH, up = DASH, clients = DASH, uptime = DASH,
                 readAtMs = null, stale = false,
-                note = problem(outcome)?.first ?: if (outcome == CheckOutcome.Skipped || outcome == CheckOutcome.Away) {
-                    UiText.res(R.string.widget_note_waiting_wifi)
-                } else UiText.res(R.string.widget_note_waiting_first),
-                noteAlarm = problem(outcome) != null,
+                note = problem(outcome)?.first ?: when (outcome) {
+                    // Checks have run and found it silent: never answered is not "not checked yet".
+                    CheckOutcome.Silent -> UiText.res(R.string.widget_note_down)
+                    CheckOutcome.Skipped -> UiText.res(R.string.widget_note_waiting_wifi)
+                    // No answer on a network it hasn't answered on: maybe away, maybe the home
+                    // Wi-Fi rejoined. Neither is claimed.
+                    CheckOutcome.Away -> UiText.res(R.string.widget_note_waiting_answer)
+                    else -> UiText.res(R.string.widget_note_waiting_first)
+                },
+                noteAlarm = silent || problem(outcome) != null,
                 refreshing = refreshing,
             )
         }
         val stale = nowMs - answeredAt > STALE_MS
-        val down = outcome == CheckOutcome.Silent || !snapshot.reachable
+        // The last check's outcome first: a silence kept in the snapshot is history once a later
+        // check was refused, met another key, or found the phone away.
+        val down = outcome == CheckOutcome.Silent || (outcome == null && !snapshot.reachable)
         val trouble = problem(outcome)
         val dot = when {
             down || trouble?.second == true -> WidgetDot.Red
@@ -84,10 +94,11 @@ object Widget {
         // A rate is only shown when it came with the last answer: after a silence the old one is gone.
         val rateOk = snapshot.reachable
         val note = when {
-            down -> UiText.res(R.string.widget_note_down)
             trouble != null -> trouble.first
+            down -> UiText.res(R.string.widget_note_down)
             // The last check didn't dial or got no answer away from home: say so, whatever the age.
             outcome == CheckOutcome.Skipped -> UiText.res(R.string.widget_note_off_wifi)
+            // No answer on a network it hasn't answered on (away, or the home Wi-Fi rejoined).
             outcome == CheckOutcome.Away -> UiText.res(R.string.widget_note_away)
             rateOk && snapshot.rxBps != null -> snapshot.rateWindowS?.let { UiText.res(R.string.widget_note_average, window(it)) }
             rateOk -> UiText.res(R.string.widget_note_rate_next)
@@ -156,6 +167,15 @@ object WidgetLinks {
     /** The identities shown by the widgets that exist now. */
     fun liveRouters(mapping: Map<Int, String>, liveIds: Collection<Int>): Set<String> =
         liveIds.mapNotNull { mapping[it] }.toSet()
+
+    /**
+     * Widgets restored onto new ids ([oldIds][i] → [newIds][i]), in one pass: every old id's
+     * router is read before any is moved, so overlapping old and new ids neither lose nor swap.
+     */
+    fun remap(mapping: Map<Int, String>, oldIds: IntArray, newIds: IntArray): Map<Int, String> {
+        val moved = oldIds.zip(newIds).mapNotNull { (from, to) -> mapping[from]?.let { to to it } }.toMap()
+        return mapping - oldIds.toSet() + moved
+    }
 
     /** Mappings whose widget is gone. */
     fun ghosts(mapping: Map<Int, String>, liveIds: Collection<Int>): Set<Int> = mapping.keys - liveIds.toSet()

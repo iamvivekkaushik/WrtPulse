@@ -209,7 +209,7 @@ class AdblockStore(
                 JournalArea.Network, UiText.res(R.string.adblock_journal_screen),
                 UiText.res(if (on) R.string.adblock_journal_on else R.string.adblock_journal_off),
                 commands = listOf(Commands.adblockSwitch(want)),
-            )
+            ).closeOnCancel()
             val result = try {
                 session.exec(Commands.adblockSwitch(want), timeoutMs = SWITCH_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -326,7 +326,7 @@ class AdblockStore(
                 journal = session.journal?.begin(
                     JournalArea.Network, UiText.res(R.string.adblock_journal_screen), UiText.res(R.string.adblock_journal_allow, domain),
                     diff = listOf("+ $domain"), commands = listOf(Commands.adblockAllow(file, domain)),
-                )
+                ).closeOnCancel()
                 session.exec(Commands.adblockAllow(file, domain), timeoutMs = ALLOW_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
@@ -501,7 +501,7 @@ class AdblockStore(
             journal = session.journal?.begin(
                 JournalArea.System, UiText.res(R.string.adblock_journal_screen), UiText.res(R.string.adblock_journal_install),
                 commands = listOf(Commands.ADBLOCK_INSTALL),
-            )
+            ).closeOnCancel()
             val result = try {
                 session.exec(Commands.ADBLOCK_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {

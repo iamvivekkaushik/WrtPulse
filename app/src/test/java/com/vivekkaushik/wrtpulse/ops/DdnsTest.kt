@@ -313,6 +313,49 @@ class DdnsTest {
         assertEquals(listOf("delete ddns.cfg0a1b2c"), Ddns.ops(s, DdnsChange.Remove("cfg0a1b2c")))
     }
 
+    /** A Cloudflare service LuCI made with the Global API Key: an e-mail as username, the apex as a bare domain. */
+    private fun luciCloudflare(caBundle: Boolean = true): Pair<DdnsState, DdnsService> {
+        val s = Ddns.state(stateOutput())
+        val cf = DdnsService(
+            section = "cfapex", enabled = "1", serviceName = "cloudflare.com-v4", lookupHost = "example.com",
+            domain = "example.com", username = "me@example.com", passwordSet = true,
+            iface = "wan", ipSource = "network", ipNetwork = "wan",
+        )
+        return s.copy(services = s.services + cf, caBundle = caBundle) to cf
+    }
+
+    @Test
+    fun `a token typed into a Cloudflare service set up with a key also writes username Bearer`() {
+        val (s, cf) = luciCloudflare()
+        val typed = Ddns.saved(cf).copy(secret = "n3w-t0ken")
+        val ops = Ddns.ops(s, DdnsChange.Upsert(typed))
+        assertEquals(listOf("set ddns.cfapex.username='Bearer'", "set ddns.cfapex.password='n3w-t0ken'"), ops)
+        assertEquals(listOf("set ddns.cfapex.username='Bearer'", "set ddns.cfapex.password='${Ddns.MASK}'"), Ddns.shown(ops))
+        // Already Bearer: the token alone.
+        val bearer = s.copy(services = s.services.map { if (it.section == "cfapex") it.copy(username = "Bearer") else it })
+        assertEquals(
+            listOf("set ddns.cfapex.password='n3w-t0ken'"),
+            Ddns.ops(bearer, DdnsChange.Upsert(Ddns.saved(cf.copy(username = "Bearer")).copy(secret = "n3w-t0ken"))),
+        )
+        // No token typed: a switch writes enabled alone, the e-mail left as it is.
+        assertEquals(listOf("set ddns.cfapex.enabled='0'"), Ddns.ops(s, DdnsChange.Upsert(Ddns.saved(cf).copy(on = false))))
+    }
+
+    @Test
+    fun `a switch-only edit isn't blocked by checks on options it doesn't write`() {
+        // An apex zone without '@' reads back as no zone, and there is no CA bundle.
+        val (s, cf) = luciCloudflare(caBundle = false)
+        val off = Ddns.saved(cf).copy(on = false)
+        assertEquals(emptyList<String>(), Ddns.problems(s, off))
+        assertEquals(emptyList<String>(), Ddns.problems(s, off.copy(on = true)))
+        // An edit that writes more still gets every check.
+        val p = Ddns.problems(s, Ddns.saved(cf).copy(secret = "n3w-t0ken"))
+        assertTrue(p.toString(), p.any { it.en().startsWith("Type the Cloudflare zone") })
+        assertTrue(p.toString(), p.any { it.en().contains("ca-bundle") })
+        // A section name uci can't take is still refused.
+        assertTrue(Ddns.problems(s, off.copy(section = "bad name")).isNotEmpty())
+    }
+
     @Test
     fun `a new host on an existing service writes the name options, the interface its own`() {
         val s = Ddns.state(stateOutput())

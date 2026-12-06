@@ -55,7 +55,11 @@ class AlertSettingsTest {
 
     @Test
     fun `state and snapshot survive a round trip`() {
-        val st = AlertState(lastAnswerMs = 5, downAlerted = true, keyAlerted = "SHA256:x", seeded = true, firmwareAlerted = "26.03.1", lastReadBytes = 3174)
+        val st = AlertState(
+            lastAnswerMs = 5, downAlerted = true, keyAlerted = "SHA256:x", seeded = true, firmwareAlerted = "26.03.1", lastReadBytes = 3174,
+            homeKeys = setOf("net=1;gw=192.168.1.1;dhcp=;dns=lan", "net=2;gw=;dhcp=;dns="),
+            lastOutcome = CheckOutcome.Away, lastAway = AwayWhy.OtherNetwork,
+        )
         assertEquals(st, AlertState.fromJson(st.toJson()))
         val snap = RouterSnapshot(10, true, uptimeS = 3, clientCount = 2, flashPct = 92, rxBps = null, owut = false, bytesRead = 3100)
         assertEquals(snap, RouterSnapshot.fromJson(snap.toJson()))
@@ -157,27 +161,55 @@ class AlertScheduleTest {
 
 class HomeCheckTest {
     private val on = AlertSettings(setOf(AlertKind.Offline))
+    // Home and a hotel whose router also sits at 192.168.1.1: only the connection tells them apart.
+    private val homeKey = Alerts.netKey(101, listOf("192.168.1.1"), "192.168.1.1", "lan")
+    private val hotelKey = Alerts.netKey(117, listOf("192.168.1.1"), "192.168.1.1", "lan")
+    private val atHome = NetView(onLocalNetwork = true, keys = setOf(homeKey))
+    private val atHotel = NetView(onLocalNetwork = true, keys = setOf(hotelKey))
 
     @Test
     fun `off Wi-Fi the check is skipped, never an alert`() {
-        assertTrue(Alerts.plan(on, NetView(onLocalNetwork = false, gatewayIsRouter = false)) is CheckPlan.Skip)
+        assertTrue(Alerts.plan(on, NetView(onLocalNetwork = false), setOf(homeKey)) is CheckPlan.Skip)
     }
 
     @Test
-    fun `on the router's own Wi-Fi silence means down`() {
-        assertEquals(CheckPlan.Dial(silenceIsDown = true), Alerts.plan(on, NetView(true, true)))
+    fun `on the network where the router last answered, silence means down`() {
+        assertEquals(true, (Alerts.plan(on, atHome, setOf(homeKey)) as CheckPlan.Dial).silenceIsDown)
     }
 
     @Test
-    fun `on another Wi-Fi it dials, but silence only means away`() {
-        assertEquals(CheckPlan.Dial(silenceIsDown = false), Alerts.plan(on, NetView(true, false)))
+    fun `another network with the same gateway address is not home`() {
+        val p = Alerts.plan(on, atHotel, setOf(homeKey)) as CheckPlan.Dial
+        assertFalse(p.silenceIsDown)
+        // Which may be the home Wi-Fi rejoined: the line doesn't claim the phone is away.
+        assertEquals(AwayWhy.OtherNetwork, p.away)
+    }
+
+    @Test
+    fun `before the router has ever answered, nowhere is home`() {
+        val p = Alerts.plan(on, atHome, emptySet()) as CheckPlan.Dial
+        assertFalse(p.silenceIsDown)
+        assertEquals(AwayWhy.NotSeen, p.away)
+    }
+
+    @Test
+    fun `with a VPN up silence says nothing, even on the home Wi-Fi`() {
+        val p = Alerts.plan(on, atHome.copy(vpn = true), setOf(homeKey)) as CheckPlan.Dial
+        assertFalse(p.silenceIsDown)
+        assertEquals(AwayWhy.Vpn, p.away)
     }
 
     @Test
     fun `any network always dials and treats silence as down`() {
         val any = on.copy(anyNetwork = true)
-        assertEquals(CheckPlan.Dial(true), Alerts.plan(any, NetView(false, false)))
-        assertEquals(CheckPlan.Dial(true), Alerts.plan(any, NetView(true, false)))
+        assertEquals(CheckPlan.Dial(true), Alerts.plan(any, NetView(false)))
+        assertEquals(CheckPlan.Dial(true), Alerts.plan(any, atHotel, setOf(homeKey)))
+    }
+
+    @Test
+    fun `a network key is the connection, IPv4 gateway, DHCP server and domains, in a stable order`() {
+        assertEquals("net=7;gw=10.0.0.1+192.168.1.1;dhcp=192.168.1.1;dns=lan", Alerts.netKey(7, listOf("192.168.1.1", "10.0.0.1"), "192.168.1.1", " lan "))
+        assertEquals("net=7;gw=;dhcp=;dns=", Alerts.netKey(7, emptyList(), null, null))
     }
 }
 
@@ -219,6 +251,34 @@ class AlertSnapshotTest {
         val s = Alerts.snapshot(pollOutput(now), now, prev).snapshot
         assertEquals((1_000_000L - 100_000) * 1000 / 900_000, s.rxBps)
         assertEquals((500_000L - 50_000) * 1000 / 900_000, s.txBps)
+    }
+
+    @Test
+    fun `a silent check drops the counters, so the next answer has no rate rather than an inflated one`() {
+        val t0 = now - 30 * 60_000L
+        val answered = RouterSnapshot(t0, true, uptimeS = 5, clientCount = 3, rxBytes = 1_000_000, txBytes = 500_000, rxBps = 10, txBps = 5)
+        val silent = Alerts.silentSnapshot(answered, now - 15 * 60_000L)
+        assertFalse(silent.reachable)
+        assertNull(silent.rxBytes)
+        assertNull(silent.txBytes)
+        assertNull(silent.rxBps)
+        assertNull(silent.rateWindowS)
+        assertEquals(3, silent.clientCount)
+        val next = Alerts.snapshot(pollOutput(now), now, silent).snapshot
+        assertNull(next.rxBps)
+        assertNull(next.txBps)
+        assertEquals(1_000_000L, next.rxBytes)
+    }
+
+    @Test
+    fun `the firmware switch shows with owut, and while it is on even without owut`() {
+        val off = AlertSettings(setOf(AlertKind.Offline))
+        val fw = off.with(AlertKind.Firmware, true)
+        assertTrue(Alerts.firmwareOffered(off, true))
+        assertFalse(Alerts.firmwareOffered(off, false))
+        assertFalse(Alerts.firmwareOffered(off, null))
+        assertTrue("owut gone: the switch stays so it can be turned off", Alerts.firmwareOffered(fw, false))
+        assertTrue(Alerts.firmwareOffered(fw, null))
     }
 
     @Test
@@ -268,7 +328,8 @@ class AlertEvaluateTest {
         settings: AlertSettings = all,
         firmware: UpgradeCheck? = null,
         asked: Boolean = false,
-    ) = Alerts.evaluate(settings, state, plan, outcome, known, now, firmware, asked)
+        net: NetView? = null,
+    ) = Alerts.evaluate(settings, state, plan, outcome, known, now, firmware, asked, net)
 
     @Test
     fun `the first answer records every device without alerting`() {
@@ -327,6 +388,10 @@ class AlertEvaluateTest {
         assertEquals("home-gw answered · 812 B", line(CheckOutcome.Answered, 812))
         assertEquals("home-gw did not answer", line(CheckOutcome.Silent))
         assertEquals("away from home · home-gw not on this network", line(CheckOutcome.Away))
+        fun away(why: AwayWhy) = Alerts.lastLine(AlertState(lastOutcome = CheckOutcome.Away, lastAway = why), "home-gw")?.en()
+        assertEquals("a VPN is up · silence here can't say it is down", away(AwayWhy.Vpn))
+        assertEquals("not yet seen answering on this network · silence can't say it is down", away(AwayWhy.NotSeen))
+        assertEquals("not the network it last answered on · silence can't say it is down", away(AwayWhy.OtherNetwork))
         assertEquals("home-gw refused the saved sign-in", line(CheckOutcome.AuthRejected))
         assertEquals("no saved sign-in for home-gw", line(CheckOutcome.NoCredential))
         assertEquals("home-gw presented a different host key · not signed in", line(CheckOutcome.KeyChanged))
@@ -349,8 +414,31 @@ class AlertEvaluateTest {
     }
 
     @Test
-    fun `a changed host key alerts once per presented key, even away from home`() {
-        val e = eval(AlertState(), DialOutcome.KeyChanged("SHA256:new"), plan = away)
+    fun `a different key on a network that is not home is a stranger, not news`() {
+        val e = eval(AlertState(), DialOutcome.KeyChanged("SHA256:stranger"), plan = away)
+        assertTrue(e.notes.isEmpty())
+        assertNull("nothing remembered, so the real router changing its key still alerts", e.state.keyAlerted)
+        assertEquals(
+            "a host with another key answers at home-gw's address · not the network it last answered on",
+            Alerts.lastLine(e.state, "home-gw")?.en(),
+        )
+    }
+
+    @Test
+    fun `an answer on a local network with no VPN makes it home, but not over a VPN or with any network`() {
+        val wifi = NetView(onLocalNetwork = true, keys = setOf("net=101;gw=192.168.1.1;dhcp=;dns=lan"))
+        assertEquals(wifi.keys, eval(AlertState(), answered(), plan = away, net = wifi).state.homeKeys)
+        val old = AlertState(homeKeys = setOf("net=90;gw=;dhcp=;dns="))
+        assertEquals(old.homeKeys, eval(old, answered(), plan = away, net = wifi.copy(vpn = true)).state.homeKeys)
+        assertEquals(old.homeKeys, eval(old, answered(), net = wifi, settings = all.copy(anyNetwork = true)).state.homeKeys)
+        // A mesh node or a router saved by name: home is wherever it answered, whatever its address.
+        val then = eval(AlertState(), answered(), plan = away, net = wifi).state
+        assertEquals(true, (Alerts.plan(all, wifi, then.homeKeys) as CheckPlan.Dial).silenceIsDown)
+    }
+
+    @Test
+    fun `a changed host key at home alerts once per presented key`() {
+        val e = eval(AlertState(), DialOutcome.KeyChanged("SHA256:new"))
         assertEquals(AlertNote.KeyChanged("SHA256:new"), e.notes.single())
         assertTrue(eval(e.state, DialOutcome.KeyChanged("SHA256:new")).notes.isEmpty())
         assertEquals(1, eval(e.state, DialOutcome.KeyChanged("SHA256:other")).notes.size)
@@ -448,6 +536,7 @@ class WidgetOnlyCheckTest {
             CheckPlan.Dial(true) to DialOutcome.Silent("timeout") to CheckOutcome.Silent,
             CheckPlan.Dial(false) to DialOutcome.Silent("no route") to CheckOutcome.Away,
             CheckPlan.Dial(true) to DialOutcome.KeyChanged("SHA256:x") to CheckOutcome.KeyChanged,
+            CheckPlan.Dial(false) to DialOutcome.KeyChanged("SHA256:stranger") to CheckOutcome.Away,
             CheckPlan.Dial(true) to DialOutcome.NotPinned to CheckOutcome.NotPinned,
             CheckPlan.Dial(true) to DialOutcome.AuthRejected to CheckOutcome.AuthRejected,
             CheckPlan.Dial(true) to DialOutcome.NoCredential to CheckOutcome.NoCredential,
@@ -538,7 +627,7 @@ class AlertPollCommandTest {
     @Test
     fun `the Wi-Fi secret blanker is the expected sed`() {
         assertEquals(
-            """sed -E 's/^([[:space:]]*"(key[0-9]?|[a-z_]*password|[a-z_]*secret|[a-z_]*psk[a-z_]*)":[[:space:]]*)".*"(,?)[[:space:]]*${'$'}/\1""\3/'""",
+            """sed -E 's/^([[:space:]]*"(key[0-9]?|[a-z_]*password|[a-z_]*passwd|[a-z0-9_]*pwd|[a-z_]*secret|[a-z_]*psk[a-z_]*)":[[:space:]]*)".*"(,?)[[:space:]]*${'$'}/\1""\3/'""",
             Commands.BLANK_WIFI_SECRETS,
         )
     }
@@ -551,13 +640,18 @@ class AlertPollCommandTest {
         val ubus = "{\n\t\"radio0\": {\n\t\t\"up\": true,\n\t\t\"config\": {\n\t\t\t\"band\": \"2g\"\n\t\t},\n" +
             "\t\t\"interfaces\": [\n\t\t\t{\n\t\t\t\t\"section\": \"default_radio0\",\n\t\t\t\t\"ifname\": \"phy0-ap0\",\n" +
             "\t\t\t\t\"config\": {\n\t\t\t\t\t\"mode\": \"ap\",\n\t\t\t\t\t\"ssid\": \"home\",\n" +
-            "\t\t\t\t\t\"key\": \"pa\\\"ss,w0rd\",\n\t\t\t\t\t\"sae_password\": \"s3cret\"\n\t\t\t\t}\n\t\t\t}\n\t\t]\n\t}\n}\n"
+            "\t\t\t\t\t\"key\": \"pa\\\"ss,w0rd\",\n\t\t\t\t\t\"sae_password\": \"s3cret\",\n" +
+            "\t\t\t\t\t\"priv_key_pwd\": \"tlsPass1\",\n\t\t\t\t\t\"priv_key2_pwd\": \"tlsPass2\",\n" +
+            "\t\t\t\t\t\"auth_passwd\": \"radPass3\"\n\t\t\t\t}\n\t\t\t}\n\t\t]\n\t}\n}\n"
         val p = ProcessBuilder("sh", "-c", Commands.BLANK_WIFI_SECRETS).start()
         p.outputStream.use { it.write(ubus.toByteArray()) }
         val out = p.inputStream.bufferedReader().readText()
         p.waitFor()
         assertFalse(out.contains("w0rd"))
         assertFalse(out.contains("s3cret"))
+        // WPA-Enterprise client (sta) private-key passphrases.
+        assertFalse(out.contains("tlsPass"))
+        assertFalse(out.contains("radPass3"))
         val iface = Parsers.wirelessStatus(out).single()
         assertEquals("home", iface.ssid)
         assertEquals("phy0-ap0", iface.ifname)

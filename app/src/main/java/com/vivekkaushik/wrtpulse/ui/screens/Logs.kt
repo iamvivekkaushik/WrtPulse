@@ -227,14 +227,17 @@ fun LogsScreen(
                         .padding(horizontal = 2.dp, vertical = 8.dp),
                 )
             }
+            val kernelPending = dmesg && kernel != null && !kernel.loaded
             Text(
                 when {
-                    dmesg && kernel != null && !kernel.loaded -> stringResource(R.string.common_reading)
+                    // Nothing read yet: say whether it is still coming or failing, since the
+                    // reason in the placeholder is hidden once a query is typed.
+                    kernelPending -> stringResource(if (kernel?.error != null) R.string.logs_read_failed else R.string.common_reading)
                     search.invalidPattern -> pluralStringResource(R.plurals.logs_count_not_regex, logs.size, logs.size)
                     search.active -> pluralStringResource(R.plurals.logs_count_match, logs.size, logs.size)
                     else -> pluralStringResource(R.plurals.logs_count_lines, logs.size, logs.size)
                 },
-                style = mono(9.5f, 500, if (search.invalidPattern) Wrt.AmberText else Wrt.TextDim),
+                style = mono(9.5f, 500, if (search.invalidPattern || (kernelPending && kernel?.error != null)) Wrt.AmberText else Wrt.TextDim),
                 maxLines = 1,
             )
         }

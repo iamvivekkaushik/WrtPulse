@@ -393,8 +393,7 @@ class WrtWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
         super.onRestored(context, oldWidgetIds, newWidgetIds)
-        val store = WidgetStore.of(context)
-        oldWidgetIds.zip(newWidgetIds).forEach { (from, to) -> store.move(from, to) }
+        WidgetStore.of(context).restore(oldWidgetIds, newWidgetIds)
         WorkAlertScheduler.sync(context)
     }
 

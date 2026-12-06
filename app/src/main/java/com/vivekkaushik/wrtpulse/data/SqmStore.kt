@@ -349,7 +349,7 @@ class SqmStore(
                     JournalArea.Network, UiText.res(R.string.sqm_journal_screen),
                     JournalTitles.of(UiText.res(R.string.sqm_journal_subject), diff), diff, listOf(command),
                 )
-            }
+            }?.closeOnCancel()
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {

@@ -72,7 +72,14 @@ class Telemetry(private val session: RouterSession) {
      */
     var temps by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>?>(null); private set
 
-    /** The hottest sensor per tick, °C. */
+    /**
+     * The sensor the tile's line follows: the hottest one when the line started, kept by
+     * its sysfs path so a change of hottest sensor isn't drawn as a temperature step. When it
+     * stops answering (a radio taken down), the line starts again from the hottest one left.
+     */
+    var tempTracked by mutableStateOf<com.vivekkaushik.wrtpulse.ops.TempSensor?>(null); private set
+
+    /** [tempTracked] per tick, °C. */
     val tempSpark = mutableStateListOf<Float>().apply { repeat(SPARK) { add(0f) } }
     /** Every link with a default route, best first — usually one, two on a failover setup. */
     val upstreams = mutableStateListOf<com.vivekkaushik.wrtpulse.ops.Upstream>()
@@ -198,12 +205,16 @@ class Telemetry(private val session: RouterSession) {
                 ?.associate { it.ifname to it.band }
                 .orEmpty()
             val list = com.vivekkaushik.wrtpulse.ops.Thermal.parse(text, bands)
-            val first = temps == null || temps?.isEmpty() == true
             temps = list
-            list.firstOrNull()?.let { hottest ->
-                // The first reading fills the line rather than climbing up from zero.
-                if (first) tempSpark.indices.forEach { tempSpark[it] = hottest.celsius }
-                else shift(tempSpark, hottest.celsius)
+            val same = tempTracked?.path?.let { path -> list.firstOrNull { it.path == path } }
+            if (same != null) {
+                shift(tempSpark, same.celsius)
+                tempTracked = same
+            } else {
+                // The first reading (or a new sensor) fills the line rather than climbing up
+                // from zero or stepping from another sensor's value.
+                tempTracked = list.firstOrNull()
+                tempTracked?.let { hottest -> tempSpark.indices.forEach { tempSpark[it] = hottest.celsius } }
             }
         }
         sections["overlay"]?.let { line ->
@@ -246,6 +257,20 @@ class Telemetry(private val session: RouterSession) {
 
     private fun window(): SnapshotStateList<Float> =
         mutableStateListOf<Float>().apply { repeat(WINDOW) { add(0f) } }
+
+    /**
+     * The disk (`drivetemp`) sensors the tick leaves out ([Commands.DISK_TEMPS]), read once on
+     * request. Empty when there are none or the read fails.
+     */
+    suspend fun readDiskTemps(): List<com.vivekkaushik.wrtpulse.ops.TempSensor> = try {
+        val r = session.exec(Commands.DISK_TEMPS, timeoutMs = 8_000)
+        com.vivekkaushik.wrtpulse.ops.Thermal.parse(r.stdout)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Not only SshException: JSch or an I/O exception from the channel must not crash the sheet.
+        emptyList()
+    }
 
     private fun shift(list: MutableList<Float>, v: Float) {
         list.removeAt(0)

@@ -1084,7 +1084,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
         notice = null
         val journal = session.journal?.begin(
             JournalArea.Network, UiText.res(R.string.wan_journal_screen), title, commands = listOf(command),
-        )
+        ).closeOnCancel()
         try {
             session.exec(command, timeoutMs = 30_000).requireOk(command.substringBefore(' '))
             load()
@@ -1419,7 +1419,7 @@ class WanStore(private val session: RouterSession) : Refreshable {
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
                 secrets = secretsStaged(),
             )
-        }
+        }?.closeOnCancel()
         return try {
             beforeApply?.invoke()
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")

@@ -59,6 +59,12 @@ private class DnsRouter(override val target: SshTarget) : SshConnection {
 
     var commitFails = false
 
+    /** Uncommitted dhcp lines left from the shell, which no Apply here commits. */
+    var strayDhcp = 0
+
+    /** Names that don't exist: nslookup answers NXDOMAIN for them. */
+    val nxdomain = mutableSetOf<String>()
+
     /** netifd hasn't rewritten the resolv file for this many reads after a reload. */
     var resolvLag = 0
     private var resolvSeen: List<String>? = null
@@ -189,6 +195,7 @@ private class DnsRouter(override val target: SshTarget) : SshConnection {
         val up = upstreams()
         val proxyDead = up.any { it.startsWith("127.0.0.1#") } && !running
         val out = if (up.isEmpty() || proxyDead) ";; connection timed out; no servers could be reached"
+        else if (name in nxdomain) "Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\n** server can't find $name: NXDOMAIN\n"
         else "Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\nNon-authoritative answer:\nName:\t$name\nAddress: 64.226.122.113\n"
         return ExecResult(
             listOf("t0" to "1000.10", "out" to out, "t1" to "1000.41", "rc" to "0")
@@ -229,7 +236,7 @@ private class DnsRouter(override val target: SshTarget) : SshConnection {
             backupNoresolv?.let { append("dhcp.cfg01411c.doh_backup_noresolv='$it'\n") }
         })
         section("resolv", "# file /tmp/resolv.conf.d/resolv.conf.auto\n" + resolvRead().joinToString("\n"))
-        section("changes", if (commitFails) "3" else "0")
+        section("changes", "network ${if (commitFails) 3 else 0}\nhttps-dns-proxy 0\ndhcp $strayDhcp")
         section("dump", DUMP)
         section("fw", "firewall.cfg03dc81=zone\nfirewall.cfg03dc81.name='wan'\nfirewall.cfg03dc81.network='wan' 'wan6'")
     }
@@ -408,6 +415,58 @@ class DnsStoreTest {
         assertEquals("example.org", store.lookup!!.name)
         assertTrue(router.execs.any { it.contains("nslookup 'example.org' 127.0.0.1") })
         router.execs.forEach { assertFalse(it, it.contains("reboot")) }
+    }
+
+    @Test
+    fun `a configured proxy that was stopped can be started by picking DNS over HTTPS again`() = runTest {
+        val router = DnsRouter(target)
+        val store = store(router)
+        store.load()
+        store.install()
+        store.pickPreset(DnsPreset.QUAD9)
+        assertTrue(store.apply())
+        // Someone ran its init script's stop; it stays enabled at boot.
+        router.running = false
+        store.load()
+        assertEquals(DnsMode.DOH, Dns.savedMode(store.state!!))
+        assertEquals(store.draft(), Dns.saved(store.state!!))
+        store.setMode(DnsMode.DOH)
+        val steps = store.steps()!!
+        assertTrue(steps.startDoh)
+        assertTrue(steps.ops.isEmpty())
+        assertTrue(store.apply())
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
+        assertTrue(router.running && router.boot)
+    }
+
+    @Test
+    fun `Apply's result doesn't hang on the name typed for Run test`() = runTest {
+        val router = DnsRouter(target)
+        router.nxdomain += "printer.home"
+        val store = store(router)
+        store.load()
+        store.lookupName = "printer.home"
+        store.pickPreset(DnsPreset.QUAD9)
+        assertTrue(store.apply())
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
+        assertEquals(DnsStore.DEFAULT_NAME, store.lookup!!.name)
+        // Run test still asks for the typed name.
+        store.startLookup()
+        advanceUntilIdle()
+        assertEquals("printer.home", store.lookup!!.name)
+        assertFalse(store.lookup!!.ok)
+    }
+
+    @Test
+    fun `a dhcp line left uncommitted from the shell doesn't fail an Apply that commits only network`() = runTest {
+        val router = DnsRouter(target).apply { strayDhcp = 1 }
+        val store = store(router)
+        store.load()
+        assertEquals(1, store.state!!.uncommitted)
+        store.pickPreset(DnsPreset.QUAD9)
+        assertEquals(setOf("network"), store.steps()!!.commits)
+        assertTrue(store.apply())
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
     }
 
     @Test

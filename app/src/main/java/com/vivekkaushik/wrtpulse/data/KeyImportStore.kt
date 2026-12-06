@@ -312,7 +312,7 @@ class KeyImportStore(
                 JournalArea.System, UiText.res(R.string.keyimport_journal_screen), UiText.res(R.string.keyimport_journal_switch, nameOf(key)),
                 commands = listOfNotNull(plan.add, Commands.KEY_PROOF, plan.removeOld?.let { Commands.removeKey(it.blob) }),
                 secrets = listOfNotNull(key.blob, plan.removeOld?.blob),
-            )
+            ).closeOnCancel()
         }
 
         if (plan.add != null && addAt != null) {
@@ -416,7 +416,7 @@ class KeyImportStore(
         journal = session.journal?.begin(
             JournalArea.System, UiText.res(R.string.keyimport_journal_screen), UiText.res(R.string.keyimport_journal_remove, nameOf(old)),
             commands = listOf(Commands.removeKey(old.blob)), secrets = listOf(old.blob),
-        )
+        ).closeOnCancel()
         val ran = execOrNull(Commands.removeKey(old.blob))
         val after = readRouter() ?: return failed(R.string.keyimport_reason_reread)
         router = after

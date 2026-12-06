@@ -188,7 +188,7 @@ class LedStore(private val session: RouterSession) {
         error = null
         notice = null
         // Journaled (#25) under what it does; the flash preview writes nothing and is left out.
-        val journal = session.journal?.begin(JournalArea.System, UiText.res(R.string.leds_journal_screen), title, commands = listOf(command))
+        val journal = session.journal?.begin(JournalArea.System, UiText.res(R.string.leds_journal_screen), title, commands = listOf(command)).closeOnCancel()
         return try {
             session.exec(command, timeoutMs = timeoutMs).requireOk("led apply")
             load()

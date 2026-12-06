@@ -208,7 +208,7 @@ class UpnpStore(
                 if (onlyCommit) UiText.res(R.string.upnp_journal_commit_only) else JournalTitles.of(UiText.verbatim("UPnP"), diff),
                 diff, listOf(command),
             )
-        }
+        }?.closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -356,7 +356,7 @@ class UpnpStore(
             JournalArea.Network, UiText.res(R.string.upnp_journal_screen),
             UiText.res(R.string.upnp_journal_remove, label(lease)),
             commands = listOf(Commands.upnpRemove(lease)),
-        )
+        ).closeOnCancel()
         try {
             val result = try {
                 session.exec(Commands.upnpRemove(lease), timeoutMs = REMOVE_TIMEOUT_MS)

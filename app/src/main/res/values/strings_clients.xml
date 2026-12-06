@@ -484,6 +484,10 @@
 
     <!-- %1$s: the files. -->
     <string name="usage_copy_failed">Couldn\'t copy %1$s: still only in the old directory.</string>
+    <!-- A failed copy put the counting directory back. %1$s: the files that failed (a list); %2$s: the directory it went back to. -->
+    <string name="usage_copy_rolled_back">Couldn\'t copy %1$s to the new directory, so the directory was put back to %2$s and nlbwmon restarted there with all its files. Free space under /etc and try again.</string>
+    <!-- As usage_copy_rolled_back, when the router did not name the file. %1$s: the directory it went back to. -->
+    <string name="usage_copy_rolled_back_any">Couldn\'t copy a period file to the new directory, so the directory was put back to %1$s and nlbwmon restarted there with all its files. Free space under /etc and try again.</string>
 
     <!-- %1$d: the exit code, %2$s: what the command printed. -->
     <string name="usage_exit_said">The command exited %1$d: %2$s</string>

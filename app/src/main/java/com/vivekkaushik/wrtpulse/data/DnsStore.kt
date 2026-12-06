@@ -154,8 +154,8 @@ class DnsStore(
 
     /**
      * Runs [Commands.dnsApply], then re-reads until [Dns.missing] is empty, then asks dnsmasq
-     * for [lookupName] (or openwrt.org). The exit code doesn't decide; the re-read and the
-     * lookup do.
+     * for [DEFAULT_NAME] (not the name typed for Run test, which may not exist). The exit code
+     * doesn't decide; the re-read and the lookup do.
      */
     suspend fun apply(): Boolean {
         val s = state ?: return false
@@ -187,7 +187,7 @@ class DnsStore(
                     JournalArea.Network, UiText.res(R.string.dns_journal_screen),
                     JournalTitles.of(UiText.res(R.string.dns_journal_subject), diff), diff, Commands.dnsApplyShown(steps),
                 )
-            }
+            }?.closeOnCancel()
             val result = try {
                 if (steps.ops.isEmpty()) session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
                 else session.execWithInput(command, Commands.dnsBatch(steps.ops), timeoutMs = WRITE_TIMEOUT_MS)
@@ -200,9 +200,10 @@ class DnsStore(
                 if (i > 0) delay(settleStepMs)
                 val now = read() ?: continue
                 last = now
-                if (Dns.missing(now, d).isEmpty()) {
+                if (Dns.missing(now, d, steps.commits).isEmpty()) {
                     staged = null
-                    val test = runLookup(lookupTarget())
+                    // A fixed name: whether Apply took can't hang on a name typed for Run test.
+                    val test = runLookup(DEFAULT_NAME)
                     val message = if (test == null) UiText.res(R.string.dns_outcome_applied, readBack(now))
                     else UiText.res(R.string.dns_outcome_applied_then, readBack(now), Dns.lookupLine(test), test.name)
                     return applied(test?.ok != false, message)
@@ -222,7 +223,7 @@ class DnsStore(
             // uci holding the lines decides whether the draft stays staged; the service is told apart.
             if (Dns.netOps(after, d).isEmpty() && Dns.dohOps(after, d).isEmpty()) staged = null
             val waited = ((settleTries - 1) * settleStepMs / 1000).toInt()
-            val missing = Dns.missing(after, d).reduceOrNull { a, b -> UiText.res(R.string.common_list_semicolon, a, b) }
+            val missing = Dns.missing(after, d, steps.commits).reduceOrNull { a, b -> UiText.res(R.string.common_list_semicolon, a, b) }
                 ?: UiText.res(R.string.dns_value_unknown)
             return applied(false, withExit(UiText.res(R.string.dns_outcome_not_applied, waited, missing), exit), exitCode)
         } finally {

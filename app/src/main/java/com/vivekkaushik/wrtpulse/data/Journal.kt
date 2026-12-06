@@ -10,6 +10,8 @@ import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -254,6 +256,21 @@ class JournalHandle internal constructor(
             secrets,
         )
     }
+}
+
+/**
+ * For a store that opens its handle itself, as [action] does for its own: if the coroutine
+ * that opened it is cancelled before the entry is closed (a tab tap cancels the screen's scope,
+ * and a [CancellationException] passes every `catch (e: SshException)`), the entry is closed as
+ * `journal_left_early` instead of dropped. An entry already closed stays as it is; so does a
+ * handle a store keeps in a field, which a later task then cannot close under its own text.
+ */
+suspend fun JournalHandle?.closeOnCancel(): JournalHandle? {
+    val handle = this ?: return null
+    currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+        if (cause is CancellationException) handle.failed(UiText.res(R.string.journal_left_early), exitCode = null)
+    }
+    return handle
 }
 
 /**

@@ -155,11 +155,29 @@ data class DnsState(
     val doh: List<DohInstance> = emptyList(),
     /** `https-dns-proxy.config.*`: dnsmasq_config_update, force_dns, listen_addr. */
     val dohGlobal: Map<String, String> = emptyMap(),
-    /** Uncommitted uci lines in network, https-dns-proxy and dhcp. */
-    val uncommitted: Int = 0,
+    /**
+     * Uncommitted uci lines per package: network, https-dns-proxy and dhcp. A count the read
+     * couldn't tie to a package is under [ANY_PACKAGE].
+     */
+    val uncommittedIn: Map<String, Int> = emptyMap(),
 ) {
+    /** Uncommitted uci lines in network, https-dns-proxy and dhcp together. */
+    val uncommitted: Int get() = uncommittedIn.values.sum()
+
+    /** The packages that hold uncommitted lines, those Apply's [commits] write first. */
+    fun uncommittedOutside(commits: Set<String>): Int =
+        uncommittedIn.filterKeys { it != ANY_PACKAGE && it !in commits }.values.sum()
+
     /** The dnsmasq that answers the LAN. https-dns-proxy's `*` takes them all; this page reads the first. */
     val main: DnsmasqConf? get() = dnsmasq.firstOrNull()
+
+    companion object {
+        /** The packages the read counts uncommitted lines in. */
+        val PACKAGES = setOf("network", "https-dns-proxy", "dhcp")
+
+        /** A count with no package named. */
+        const val ANY_PACKAGE = "*"
+    }
 
     /** The `server` entries https-dns-proxy's instances give dnsmasq. */
     val dohEntries: List<String>
@@ -197,6 +215,12 @@ data class DnsSteps(
 ) {
     val ops: List<String> get() = netOps + dohOps
     val reloadNetwork: Boolean get() = netOps.isNotEmpty()
+
+    /** The packages Apply commits: network for the uplinks' lines, https-dns-proxy for the provider's. */
+    val commits: Set<String> get() = buildSet {
+        if (netOps.isNotEmpty()) add("network")
+        if (dohOps.isNotEmpty()) add("https-dns-proxy")
+    }
     val isEmpty: Boolean get() = ops.isEmpty() && !stopDoh && !startDoh && !disableDoh
 
     /** The pending bar's count: each uci line, and each service step that isn't one. */
@@ -273,8 +297,19 @@ object Dns {
             doh = dohInstances(hdp),
             dohGlobal = hdp.filterKeys { it.startsWith("https-dns-proxy.config.") }
                 .mapKeys { it.key.removePrefix("https-dns-proxy.config.") },
-            uncommitted = s["changes"].orEmpty().trim().toIntOrNull() ?: 0,
+            uncommittedIn = uncommittedIn(s["changes"].orEmpty()),
         )
+    }
+
+    /** `network 2` per line; a bare count (an older read) belongs to no one package. */
+    private fun uncommittedIn(text: String): Map<String, Int> = buildMap {
+        text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+            val parts = line.split(Regex("\\s+"))
+            when {
+                parts.size == 2 && parts[1].toIntOrNull() != null -> put(parts[0], (get(parts[0]) ?: 0) + parts[1].toInt())
+                parts.size == 1 && parts[0].toIntOrNull() != null -> put(DnsState.ANY_PACKAGE, (get(DnsState.ANY_PACKAGE) ?: 0) + parts[0].toInt())
+            }
+        }
     }
 
     private fun list(v: String?): List<String> =
@@ -464,7 +499,10 @@ object Dns {
     /** Everything Apply does for [d]; empty when it matches the router. */
     fun steps(s: DnsState, d: DnsDraft): DnsSteps {
         val saved = saved(s)
-        if (d == saved) return DnsSteps(emptyList(), emptyList(), false, false, false)
+        // An unchanged DNS over HTTPS draft still has something to do while the proxy is stopped or
+        // not enabled at boot: dnsmasq asks its dead listener until it starts (the health card says so).
+        val dohDown = d.mode == DnsMode.DOH && !(s.dohRunning > 0 && s.dohBoot)
+        if (d == saved && !dohDown) return DnsSteps(emptyList(), emptyList(), false, false, false)
         val wasDoh = saved.mode == DnsMode.DOH
         return when (d.mode) {
             DnsMode.DOH -> {
@@ -609,8 +647,12 @@ object Dns {
 
     // ---- reading back after Apply ----
 
-    /** What the router doesn't show yet of [d]; empty once it does. */
-    fun missing(s: DnsState, d: DnsDraft): List<UiText> = buildList {
+    /**
+     * What the router doesn't show yet of [d]; empty once it does. Of the uncommitted lines only
+     * those in the packages Apply [commits] count: a dhcp line someone left from the shell isn't
+     * one Apply was meant to write.
+     */
+    fun missing(s: DnsState, d: DnsDraft, commits: Set<String> = DnsState.PACKAGES): List<UiText> = buildList {
         val m = s.main
         when (d.mode) {
             DnsMode.ISP, DnsMode.CUSTOM -> {
@@ -646,7 +688,16 @@ object Dns {
             }
             DnsMode.OTHER -> Unit
         }
-        if (s.uncommitted > 0) add(UiText.plural(R.plurals.dns_missing_uncommitted, s.uncommitted))
+        val left = s.uncommittedIn.filterKeys { it == DnsState.ANY_PACKAGE || it in commits }
+        val n = left.values.sum()
+        if (n > 0) {
+            // uci package names, as uci writes them.
+            val where = left.keys.filter { it != DnsState.ANY_PACKAGE }.sorted().joinToString(", ").ifEmpty { null }
+            add(
+                where?.let { UiText.plural(R.plurals.dns_missing_uncommitted_in, n, n, it) }
+                    ?: UiText.plural(R.plurals.dns_missing_uncommitted, n),
+            )
+        }
     }
 
     // ---- the lookup test ----

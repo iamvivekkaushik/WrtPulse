@@ -1324,12 +1324,14 @@
     <string name="rootpw_busy_check">A check is already running.</string>
     <string name="rootpw_type_again">Type the new password again.</string>
     <string name="rootpw_journal_screen">System › Root password</string>
-    <string name="rootpw_journal_title">Root password changed</string>
+    <string name="rootpw_journal_title">Change root password</string>
     <!-- The journal's read-back after a change that was proved. -->
     <string name="rootpw_journal_by_login">root\'s entry changed, and a fresh login with the new password worked</string>
     <string name="rootpw_journal_by_shadow">root\'s entry in /etc/shadow changed; this router refuses root password logins, so that is the proof</string>
     <!-- %1$s: why the change is not proven (one of the rootpw_unproven_* sentences). -->
     <string name="rootpw_journal_unproven">Not proven yet: %1$s</string>
+    <!-- The journal's read-back when root's entry changed but no fresh login proved it yet. %1$s: why (one of the rootpw_unproven_* sentences). -->
+    <string name="rootpw_journal_unproven_moved">root\'s entry changed; not proven by a fresh login yet: %1$s</string>
     <!-- %1$s: the transport's error. -->
     <string name="rootpw_failed_dropped">The connection dropped before passwd answered, and root\'s entry did not change: %1$s</string>
     <!-- %1$s: what passwd printed, or its exit status. -->
@@ -1443,6 +1445,8 @@
     <string name="logs_source_kernel">Kernel buffer</string>
     <!-- When the kernel buffer's read failed without a reason. -->
     <string name="logs_no_answer">The router did not answer.</string>
+    <!-- The line count's place while the kernel buffer's first read failed. -->
+    <string name="logs_read_failed">read failed</string>
     <!-- %1$s: dmesg; %2$d: its exit status; %3$s: what it printed. -->
     <string name="logs_dmesg_failed">%1$s failed (exit %2$d)</string>
     <string name="logs_dmesg_failed_said">%1$s failed (exit %2$d): %3$s</string>
@@ -2280,14 +2284,17 @@
     <!-- %1$s: the router's name. -->
     <string name="alerts_home_title">%1$s\'s own network</string>
     <!-- %1$s: the router's address. -->
-    <string name="alerts_home_demo">Connected now · gateway %1$s</string>
+    <string name="alerts_home_here">Connected now · where %1$s last answered</string>
     <string name="alerts_home_off_wifi">Not on Wi-Fi now · checks wait for it</string>
-    <string name="alerts_home_here">Connected now · this Wi-Fi\'s gateway is %1$s</string>
-    <string name="alerts_home_elsewhere">This Wi-Fi\'s gateway isn\'t %1$s · home only if it answers with its key</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_vpn">A VPN is up · silence can\'t say %1$s is down</string>
+    <string name="alerts_home_not_seen">Not yet seen answering on this network · home once it answers with its key</string>
     <string name="alerts_any_title">Any network</string>
     <string name="alerts_any_sub">Only for a router you reach over a VPN: away from home it reports \"not answering\"</string>
-    <!-- %1$s: the router's address, twice. -->
-    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home when it is on Wi-Fi whose gateway is %1$s, or when %1$s answers with the host key pinned for it. Anywhere else the check is skipped and says nothing.</string>
+    <!-- %1$s: the router's address. -->
+    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home on the Wi-Fi connection where %1$s last answered with the host key pinned for it, so another network using the same address can\'t raise an alarm. Rejoining that Wi-Fi counts again once it answers. Off Wi-Fi the check is skipped and says nothing.</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_ap_note">If %1$s is also your Wi-Fi access point, unplugging it takes the phone off that Wi-Fi, and the check is skipped like any time away from home: it can\'t tell a router that is off from a phone that has left. It alerts when the phone still has the Wi-Fi, from a separate access point or Ethernet.</string>
     <string name="alerts_last_title">Last check</string>
     <!-- The demo's last check. %1$s: the demo router's name. -->
     <string name="alerts_last_demo">%1$s answered · 3.1 kB · next about 21:45</string>
@@ -2315,6 +2322,12 @@
     <string name="alerts_line_refused">%1$s refused the saved sign-in</string>
     <string name="alerts_line_silent">%1$s did not answer</string>
     <string name="alerts_line_away">away from home · %1$s not on this network</string>
+    <!-- Why a silent check said nothing: the phone is not on the network where the router last answered. -->
+    <string name="alerts_line_away_vpn">a VPN is up · silence here can\'t say it is down</string>
+    <string name="alerts_line_away_not_seen">not yet seen answering on this network · silence can\'t say it is down</string>
+    <string name="alerts_line_away_other">not the network it last answered on · silence can\'t say it is down</string>
+    <!-- %1$s: the router's name. Another network's host answered at its address, with another host key. -->
+    <string name="alerts_line_stranger_key">a host with another key answers at %1$s\'s address · not the network it last answered on</string>
     <string name="alerts_line_skipped">skipped · not on Wi-Fi</string>
 
     <!-- Alert notifications (#17). The channel, as Android's notification settings list it. -->

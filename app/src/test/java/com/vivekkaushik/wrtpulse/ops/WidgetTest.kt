@@ -54,7 +54,7 @@ class WidgetModelTest {
         assertTrue(m.stale)
         assertEquals("not on Wi-Fi", m.note?.en())
         assertEquals(at, m.readAtMs)
-        assertEquals("not on its network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note?.en())
+        assertEquals("no answer on this network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note?.en())
     }
 
     @Test
@@ -81,6 +81,39 @@ class WidgetModelTest {
         assertTrue(key.dim)
         assertEquals(WidgetDot.Red, Widget.model("h", answered(at), st(at, CheckOutcome.AuthRejected), now).dot)
         assertEquals(WidgetDot.Amber, Widget.model("h", answered(at), st(at, CheckOutcome.NotPinned), now).dot)
+    }
+
+    @Test
+    fun `after a silence, a later key change, refused sign-in or leaving home says so`() {
+        val answer = now - 50 * min
+        val silent = answered(answer).copy(epochMs = now - 20 * min, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null)
+        val key = Widget.model("h", silent, st(answer, CheckOutcome.KeyChanged, check = now - min), now)
+        assertEquals("host key changed · open the app", key.note?.en())
+        assertEquals(WidgetDot.Red, key.dot)
+        assertEquals("sign-in refused", Widget.model("h", silent, st(answer, CheckOutcome.AuthRejected, check = now - min), now).note?.en())
+        val away = Widget.model("h", silent, st(answer, CheckOutcome.Away, check = now - min), now)
+        assertEquals("no answer on this network", away.note?.en())
+        assertFalse(away.noteAlarm)
+        assertEquals("not on Wi-Fi", Widget.model("h", silent, st(answer, CheckOutcome.Skipped, check = now - min), now).note?.en())
+        assertEquals("the rate stays hidden after the silence", Widget.DASH, away.down)
+        // A state from before outcomes were kept: the snapshot's silence still reads as down.
+        assertEquals("not answering", Widget.model("h", silent, st(answer, null), now).note?.en())
+    }
+
+    @Test
+    fun `an unconfirmed network says so, without claiming the phone is away`() {
+        val m = Widget.model("h", null, st(null, CheckOutcome.Away, now - min), now)
+        assertEquals("waiting for it to answer", m.note?.en())
+        assertEquals(WidgetDot.Grey, m.dot)
+        assertFalse(m.noteAlarm)
+    }
+
+    @Test
+    fun `a router that never answered but was found silent says not answering`() {
+        val m = Widget.model("h", null, st(null, CheckOutcome.Silent, now - min), now)
+        assertEquals("not answering", m.note?.en())
+        assertEquals(WidgetDot.Red, m.dot)
+        assertTrue(m.noteAlarm)
     }
 
     @Test
@@ -134,6 +167,14 @@ class WidgetModelTest {
 
 /** Which widgets count: only those the launcher still has. */
 class WidgetLinksTest {
+    @Test
+    fun `restored ids that overlap keep their routers`() {
+        val mapping = mapOf(1 to "A", 2 to "B")
+        assertEquals(mapOf(2 to "A", 3 to "B"), WidgetLinks.remap(mapping, intArrayOf(1, 2), intArrayOf(2, 3)))
+        // Swapped ids swap cleanly; an id the backup didn't map stays as it was.
+        assertEquals(mapOf(1 to "B", 2 to "A", 7 to "C"), WidgetLinks.remap(mapping + (7 to "C"), intArrayOf(1, 2), intArrayOf(2, 1)))
+    }
+
     @Test
     fun `only live widgets name routers, and the rest are ghosts`() {
         val mapping = mapOf(1 to "home", 2 to "cabin", 3 to "home")

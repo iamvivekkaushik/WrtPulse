@@ -41,9 +41,10 @@ class DnsTest {
         pids: String = "",
         boot: String = "",
         hdp: String = "",
+        changes: String = "0",
     ) = sectioned(
         "pkg" to pkg, "pids" to pids, "boot" to boot, "hdp" to hdp, "net" to net, "dhcp" to dhcp,
-        "resolv" to resolv, "changes" to "0", "dump" to dump, "fw" to fw,
+        "resolv" to resolv, "changes" to changes, "dump" to dump, "fw" to fw,
     )
 
     private val hdpDefault = """
@@ -476,5 +477,45 @@ class DnsTest {
             )
         )
         assertTrue(Dns.missing(early, d).single().en().contains("doesn't list 9.9.9.9"))
+    }
+
+    @Test
+    fun `uncommitted lines count only in the packages Apply commits`() {
+        val s = Dns.state(ispRead(changes = "network 0\nhttps-dns-proxy 0\ndhcp 2"))
+        assertEquals(mapOf("network" to 0, "https-dns-proxy" to 0, "dhcp" to 2), s.uncommittedIn)
+        assertEquals(2, s.uncommitted)
+        val d = Dns.withPreset(Dns.saved(s), DnsPreset.QUAD9)
+        val steps = Dns.steps(s, d)
+        assertEquals(setOf("network"), steps.commits)
+        assertFalse(Dns.missing(s, d, steps.commits).any { it.en().contains("uncommitted") })
+        assertTrue(Dns.missing(s, d).any { it.en().contains("uci still lists 2 uncommitted lines in dhcp") })
+        // A network line left over is one the commit should have written.
+        val left = Dns.state(ispRead(changes = "network 1\nhttps-dns-proxy 0\ndhcp 0"))
+        assertTrue(Dns.missing(left, d, steps.commits).any { it.en() == "uci still lists 1 uncommitted line in network" })
+        // An older read's bare count belongs to no one package, and counts.
+        assertEquals(3, Dns.state(ispRead(changes = "3")).uncommitted)
+    }
+
+    @Test
+    fun `the read counts uncommitted lines per package`() {
+        assertTrue(Commands.DNS_STATE.contains("for p in network https-dns-proxy dhcp; do echo \"\$p \$(uci -q changes \$p | wc -l)\"; done"))
+    }
+
+    @Test
+    fun `an unchanged DNS over HTTPS draft starts a proxy that isn't running or isn't enabled`() {
+        val one = "https-dns-proxy.config=main\nhttps-dns-proxy.config.dnsmasq_config_update='*'\n" +
+            "https-dns-proxy.cfg026a8b=https-dns-proxy\n" +
+            "https-dns-proxy.cfg026a8b.bootstrap_dns='1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001'\n" +
+            "https-dns-proxy.cfg026a8b.resolver_url='https://cloudflare-dns.com/dns-query'\n" +
+            "https-dns-proxy.cfg026a8b.listen_port='5053'"
+        for ((pids, boot) in listOf("" to "enabled", "2200" to "", "" to "")) {
+            val s = Dns.state(ispRead(pkg = "present 2026.05.06-r1", pids = pids, boot = boot, hdp = one))
+            val d = Dns.saved(s).copy(mode = DnsMode.DOH)
+            val steps = Dns.steps(s, d)
+            assertTrue("$pids/$boot", steps.startDoh)
+            assertTrue(steps.ops.isEmpty())
+        }
+        val on = Dns.state(ispRead(pkg = "present 2026.05.06-r1", pids = "2200", boot = "enabled", hdp = one))
+        assertTrue(Dns.steps(on, Dns.saved(on)).isEmpty)
     }
 }

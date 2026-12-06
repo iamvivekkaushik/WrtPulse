@@ -25,6 +25,7 @@ import org.junit.Test
 /** A router whose kernel buffer the test writes to; `dmesg` prints it, anything else is refused. */
 private class KernelRouter(override val target: SshTarget) : SshConnection {
     val buffer = mutableListOf<String>()
+    var bootId = "3f1c2a9e-5b7d-4e21-9a0c-8d6f4b2e1a73"
     val execs = mutableListOf<String>()
     var fail: ExecResult? = null
     var throws: Exception? = null
@@ -36,8 +37,8 @@ private class KernelRouter(override val target: SshTarget) : SshConnection {
         execs += command
         throws?.let { throw it }
         fail?.let { return it }
-        require(command == "dmesg") { "unexpected command: $command" }
-        return ExecResult(buffer.joinToString("\n", postfix = "\n"), "", 0)
+        require(command == Commands.DMESG) { "unexpected command: $command" }
+        return ExecResult((listOf(bootId) + buffer).joinToString("\n", postfix = "\n"), "", 0)
     }
 
     override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = error("unused")
@@ -111,6 +112,17 @@ class KernelLogTest {
         router.buffer += line(0.0, "Booting Linux")
         log.refresh()
         assertEquals(listOf(line(0.0, "Booting Linux")), log.logs.map { it.raw })
+    }
+
+    @Test
+    fun `a reboot whose buffer already wrapped still replaces the list`() = runTest {
+        router.buffer += (1..3).map { line(it * 100.0, "old $it") }
+        log.refresh()
+        router.bootId = "9b0e7d11-2c4a-4f6e-8a1d-0e5c3b7f9a24"
+        router.buffer.clear()
+        router.buffer += listOf(line(5012.4, "wlan0: deauth"), line(5013.0, "wlan0: auth"))
+        log.refresh()
+        assertEquals(listOf(line(5012.4, "wlan0: deauth"), line(5013.0, "wlan0: auth")), log.logs.map { it.raw })
     }
 
     @Test

@@ -144,7 +144,7 @@ class CronStore(
         error = null
         outcome = null
         // Crontab writes are journaled (#25) like uci changes: the lines, the command, the re-read.
-        journal = session.journal?.begin(JournalArea.System, UiText.res(R.string.cron_journal_screen), title, diff, listOf(command))
+        journal = session.journal?.begin(JournalArea.System, UiText.res(R.string.cron_journal_screen), title, diff, listOf(command)).closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)

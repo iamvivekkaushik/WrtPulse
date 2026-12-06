@@ -902,7 +902,7 @@ class FirewallStore(private val session: RouterSession) {
                     add("uci commit firewall && ${Commands.FIREWALL_RELOAD}")
                     add(Commands.FIREWALL_CONFIRM)
                 },
-            )
+            ).closeOnCancel()
         }
         // It runs to its end even if the screen that started it goes: a tap on another tab
         // disposes the schedule editor and cancels its scope, and stopping between the commit
@@ -943,20 +943,26 @@ class FirewallStore(private val session: RouterSession) {
         val before = expected.keys.associateWith { savedSchedule(it) }
         val script = Commands.firewallApply(ops(), seconds, check = true)
         val name: (String) -> String = { mac -> clientName(mac) ?: mac }
-        // [oldBack]: the lines speak of the old firewall going back. The journal used to find that
-        // in the English itself ("old firewall back", "has the old firewall"); each caller now
-        // says it, true exactly where those words were among its lines.
-        fun failed(lines: List<UiText>, oldBack: Boolean, unsettled: Boolean = false, exitCode: Int? = null): Boolean {
+        // [oldBack]: a read found the old firewall in place (the app's rollback said so, or uci
+        // holds the windows as they were). Said by the caller, never guessed from the sentences:
+        // "could not put the old firewall back" and "nothing put the old firewall back" are not.
+        // [kept]: uci holds the new rules, but no read-back passed them. [exitCode]: the failed
+        // command's, when one failed.
+        fun failed(
+            lines: List<UiText>, unsettled: Boolean = false, oldBack: Boolean = false, kept: Boolean = false, exitCode: Int? = null,
+        ): Boolean {
             error = lines.first()
             scheduleOutcome = ScheduleOutcome(false, lines, expected.keys, unsettled)
             val why = lines.reduce { a, b -> UiText.res(R.string.common_sentences_2, a, b) }
-            if (rolledBack || oldBack) {
+            if (oldBack) {
                 journal?.rolledBack(why, UiText.res(R.string.firewall_rollback_old_back, seconds), exitCode)
             } else {
-                journal?.failed(
-                    why, exitCode = null,
-                    rollback = UiText.res(if (unsettled) R.string.firewall_rollback_unknown else R.string.common_rollback_armed, seconds),
-                )
+                val rollback = when {
+                    unsettled -> R.string.firewall_rollback_unknown
+                    kept -> R.string.firewall_rollback_kept_new
+                    else -> R.string.common_rollback_armed
+                }
+                journal?.failed(why, exitCode = exitCode, rollback = UiText.res(rollback, seconds))
             }
             afterApply?.invoke(false)
             return false
@@ -973,9 +979,8 @@ class FirewallStore(private val session: RouterSession) {
         // both by `applying`: a read meanwhile cannot let the draft go, and a second Apply cannot
         // copy this batch over the file the watcher puts back. Then one read says which way it
         // went, from uci itself: `last` is read once, and another read may have taken it.
-        // [leadBack]: [lead] already speaks of the old firewall going back (see failed()).
-        // [exitCode]: the failed command's, for a rolled-back entry (the old word test read it from [lead]).
-        suspend fun settle(lead: List<UiText>, since: TimeMark, leadBack: Boolean = false, exitCode: Int? = null): Boolean {
+        // [exitCode]: the failed command's (the re-read's, or the undo's), for the journal entry.
+        suspend fun settle(lead: List<UiText>, since: TimeMark, exitCode: Int? = null): Boolean {
             val wait = (seconds + SETTLE_MARGIN_SECONDS).toDuration(DurationUnit.SECONDS) - since.elapsedNow()
             val waiting = UiText.res(R.string.firewall_sched_waiting, seconds)
             error = UiText.res(R.string.common_sentences_2, lead.first(), waiting)
@@ -1000,16 +1005,14 @@ class FirewallStore(private val session: RouterSession) {
                         if (problems.isEmpty()) R.string.firewall_sched_kept_unchecked else R.string.firewall_sched_kept_wrong
                     )
                     revert()
-                    // Both say "nothing put the old firewall back", which the journal's old word
-                    // test read as a rollback: kept as it was (see the batch 6 note in #18).
-                    failed(lead + unchecked, oldBack = true, exitCode = exitCode)
+                    failed(lead + unchecked, kept = true, exitCode = exitCode)
                 }
                 read && windowsHeld(expected, before, want = before) -> {
                     val back = UiText.res(if (rolledBack) R.string.firewall_sched_watcher_put_back else R.string.firewall_sched_has_old)
                     failed(lead + back, oldBack = true, exitCode = exitCode)
                 }
                 else -> {
-                    failed(lead + UiText.res(R.string.firewall_sched_unknown), oldBack = leadBack, unsettled = true, exitCode = exitCode)
+                    failed(lead + UiText.res(R.string.firewall_sched_unknown), unsettled = true, exitCode = exitCode)
                 }
             }
         }
@@ -1065,7 +1068,7 @@ class FirewallStore(private val session: RouterSession) {
                 // wakes. Wait for it as when nothing confirmed the batch: Apply stays held, so a
                 // second one cannot meet that watcher, and the read after it says how it went.
                 val stuck = UiText.res(R.string.firewall_sched_stuck, why)
-                return settle(problems + stuck, sent, leadBack = true)
+                return settle(problems + stuck, sent, exitCode = undo.exitCode.takeUnless { undo.ok })
             }
             verified = true
             val now = Pause.parse(back["clock"].orEmpty())
@@ -1098,7 +1101,7 @@ class FirewallStore(private val session: RouterSession) {
         } catch (e: SshException) {
             // Whether the batch got there at all is unknown; the watcher decides if it did.
             val lost = UiText.res(if (problems.isEmpty()) R.string.firewall_sched_link_dropped else R.string.firewall_sched_link_dropped_undo, e.uiText())
-            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow(), leadBack = problems.isNotEmpty(), exitCode = e.exitCode())
+            settle(problems + lost, answered ?: TimeSource.Monotonic.markNow(), exitCode = e.exitCode())
         } finally {
             applying = false
         }

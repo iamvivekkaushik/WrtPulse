@@ -129,6 +129,8 @@ fun AlertsScreen(
                 )
             }
 
+            // Firmware shows where owut is, and stays while it is on so it can still be turned off.
+            val firmwareRow = Alerts.firmwareOffered(settings, owut)
             SectionLabel(stringResource(R.string.alerts_section_router, routerName.uppercase()), tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
                 ToggleRow(
@@ -148,10 +150,10 @@ fun AlertsScreen(
                         val next = steps.getOrNull(steps.indexOf(settings.flashPct) + 1) ?: steps.first()
                         change(settings.copy(flashPct = next))
                     },
-                    last = owut != true,
+                    last = !firmwareRow,
                 ) { change(settings.with(AlertKind.Flash, it)) }
                 // Hidden where owut is not installed: there is nothing on the router to ask.
-                if (owut == true) {
+                if (firmwareRow) {
                     ToggleRow(
                         stringResource(R.string.alerts_firmware_title), stringResource(R.string.alerts_firmware_sub),
                         AlertKind.Firmware in settings.enabled,
@@ -167,11 +169,13 @@ fun AlertsScreen(
 
             SectionLabel(stringResource(R.string.alerts_section_home), tracking = 0.14, modifier = Modifier.padding(top = 6.dp))
             AlertCard {
+                val homeKeys = state?.homeKeys.orEmpty()
                 val (homeSub, home) = when {
-                    net == null -> stringResource(R.string.alerts_home_demo, routerHost) to true
+                    net == null -> stringResource(R.string.alerts_home_here, routerHost) to true
                     !net.onLocalNetwork -> stringResource(R.string.alerts_home_off_wifi) to false
-                    net.gatewayIsRouter -> stringResource(R.string.alerts_home_here, routerHost) to true
-                    else -> stringResource(R.string.alerts_home_elsewhere, routerHost) to false
+                    net.vpn -> stringResource(R.string.alerts_home_vpn, routerName) to false
+                    net.keys.any { it in homeKeys } -> stringResource(R.string.alerts_home_here, routerHost) to true
+                    else -> stringResource(R.string.alerts_home_not_seen) to false
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -193,6 +197,7 @@ fun AlertsScreen(
                 ) { change(settings.copy(anyNetwork = it)) }
             }
             Note(stringResource(R.string.alerts_home_note, routerHost))
+            Note(stringResource(R.string.alerts_home_ap_note, routerName))
 
             AlertCard(Modifier.padding(top = 6.dp)) {
                 val last = state?.lastCheckMs

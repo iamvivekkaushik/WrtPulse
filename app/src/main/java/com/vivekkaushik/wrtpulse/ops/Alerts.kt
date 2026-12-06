@@ -31,7 +31,7 @@ data class AlertSettings(
     /**
      * Check from any network, not only from home: for a router reached over a VPN or a public
      * address. Off, the check runs only on Wi-Fi or Ethernet and only alerts "not answering"
-     * when the phone is on the router's own network (see [Alerts.plan]).
+     * or a changed key on the network where the router last answered (see [Alerts.plan]).
      */
     val anyNetwork: Boolean = false,
 ) {
@@ -136,8 +136,13 @@ data class PollRead(val snapshot: RouterSnapshot, val clients: List<SeenClient>)
 data class NetView(
     /** On Wi-Fi or Ethernet (a VPN on top doesn't count against it). */
     val onLocalNetwork: Boolean,
-    /** That network's gateway, or its DHCP server, is the router's address. */
-    val gatewayIsRouter: Boolean,
+    /**
+     * One key per Wi-Fi or Ethernet network the phone is on now ([Alerts.netKey]): that
+     * connection, its IPv4 gateway, DHCP server and DNS domains.
+     */
+    val keys: Set<String> = emptySet(),
+    /** A VPN is up: the dial may go through it, so its silence says nothing about this network. */
+    val vpn: Boolean = false,
 )
 
 /** Whether to dial at all, and what silence would mean. */
@@ -146,10 +151,28 @@ sealed interface CheckPlan {
     data object Skip : CheckPlan
 
     /**
-     * Dial. [silenceIsDown]: no answer means the router is down (the phone is on its network,
-     * or the user asked for any network). Otherwise no answer just means "not home".
+     * Dial. [silenceIsDown]: the phone is on the network where the router last answered with
+     * its pinned key (or the user asked for any network), so no answer means the router is
+     * down and a different key is news. Otherwise either just means "not home": another
+     * network can hand out the same address. [away] says why, for the settings screen.
      */
-    data class Dial(val silenceIsDown: Boolean) : CheckPlan
+    data class Dial(val silenceIsDown: Boolean, val away: AwayWhy? = null) : CheckPlan
+}
+
+/** Why a silence (or a stranger's key) only meant "not home", kept in [AlertState.lastAway]. */
+enum class AwayWhy(val key: String) {
+    /** A VPN is up: the dial may go through it. */
+    Vpn("vpn"),
+    /** The router has not yet answered with its key on any network the app saw. */
+    NotSeen("not_seen"),
+    /** Not the network it last answered on (or that Wi-Fi rejoined before it answered). */
+    OtherNetwork("other_network"),
+    /** A host with another key answered at the router's address, on another network. */
+    StrangerKey("stranger_key");
+
+    companion object {
+        fun of(key: String?): AwayWhy? = entries.firstOrNull { it.key == key }
+    }
 }
 
 /** How the dial went. Credentials are only ever sent after the pinned host key matched. */
@@ -196,6 +219,13 @@ data class AlertState(
     val lastReadBytes: Int? = null,
     /** How the last check ended, for the home-screen widget (#22) to say why its numbers are old. */
     val lastOutcome: CheckOutcome? = null,
+    /**
+     * The [NetView.keys] of the networks the phone was on when the router last answered there
+     * with its pinned key, no VPN up: "home". Replaced by every such answer.
+     */
+    val homeKeys: Set<String> = emptySet(),
+    /** Why the last check counted as [CheckOutcome.Away]; null for any other outcome. */
+    val lastAway: AwayWhy? = null,
 ) {
     fun toJson(): String = JSONObject().apply {
         lastAnswerMs?.let { put("lastAnswerMs", it) }
@@ -208,6 +238,8 @@ data class AlertState(
         lastCheckMs?.let { put("lastCheckMs", it) }
         lastReadBytes?.let { put("lastReadBytes", it) }
         lastOutcome?.let { put("lastOutcome", it.key) }
+        if (homeKeys.isNotEmpty()) put("homeKeys", org.json.JSONArray(homeKeys.sorted()))
+        lastAway?.let { put("lastAway", it.key) }
     }.toString()
 
     companion object {
@@ -225,6 +257,9 @@ data class AlertState(
                 lastCheckMs = if (o.has("lastCheckMs")) o.optLong("lastCheckMs") else null,
                 lastReadBytes = if (o.has("lastReadBytes")) o.optInt("lastReadBytes") else null,
                 lastOutcome = CheckOutcome.of(str("lastOutcome")),
+                homeKeys = o.optJSONArray("homeKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() }
+                    ?: emptySet(),
+                lastAway = AwayWhy.of(str("lastAway")),
             )
         }
     }
@@ -293,16 +328,39 @@ object Alerts {
      * The home check, without the Wi-Fi name (that needs location, "all the time" in the
      * background — the owner's call, not this code's):
      * - [AlertSettings.anyNetwork]: always dial; silence means down.
-     * - otherwise only on Wi-Fi or Ethernet. When that network's gateway is the router, the
-     *   phone is home: silence means down. When it isn't, dial anyway — the router answering
-     *   with its pinned host key is what proves home — but silence only means "away".
+     * - otherwise only on Wi-Fi or Ethernet, and always dial: the router answering with its
+     *   pinned host key is what proves home, and records this network in [homeKeys]. On that
+     *   same network, silence or a different key is news. Anywhere else (a hotel whose gateway
+     *   is also 192.168.1.1, say), or with a VPN up, it only means "away". A gateway address
+     *   is never proof: it is the same on every network left at its default.
      */
-    fun plan(settings: AlertSettings, net: NetView): CheckPlan = when {
+    fun plan(settings: AlertSettings, net: NetView, homeKeys: Set<String> = emptySet()): CheckPlan = when {
         settings.anyNetwork -> CheckPlan.Dial(silenceIsDown = true)
         !net.onLocalNetwork -> CheckPlan.Skip
-        net.gatewayIsRouter -> CheckPlan.Dial(silenceIsDown = true)
-        else -> CheckPlan.Dial(silenceIsDown = false)
+        net.vpn -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.Vpn)
+        net.keys.any { it in homeKeys } -> CheckPlan.Dial(silenceIsDown = true)
+        homeKeys.isEmpty() -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.NotSeen)
+        // Another network, or the home Wi-Fi rejoined (a new connection) before the router
+        // answered on it: the check can't tell which, so it doesn't say "away".
+        else -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.OtherNetwork)
     }
+
+    /**
+     * One network's key for [NetView.keys]: the connection (a rejoin is a new one), its IPv4
+     * default gateways, DHCP server and DNS domains. Nothing that lapses while the router is
+     * down (IPv6 router advertisements) and nothing of the phone's own address.
+     */
+    fun netKey(handle: Long, ipv4Gateways: Collection<String>, dhcpServer: String?, domains: String?): String =
+        listOf(
+            "net=$handle",
+            "gw=${ipv4Gateways.sorted().joinToString("+")}",
+            "dhcp=${dhcpServer.orEmpty()}",
+            "dns=${domains.orEmpty().trim()}",
+        ).joinToString(";")
+
+    /** The Firmware switch shows where owut is, and stays while it is on so it can be turned off. */
+    fun firmwareOffered(settings: AlertSettings, owut: Boolean?): Boolean =
+        owut == true || AlertKind.Firmware in settings.enabled
 
     /** Reads [Commands.ALERT_POLL]'s output. [previous] gives the rate its baseline. */
     fun snapshot(output: String, nowMs: Long, previous: RouterSnapshot?): PollRead {
@@ -343,6 +401,16 @@ object Alerts {
         )
     }
 
+    /**
+     * What a silent check at home keeps: the last reading, marked unreachable at [nowMs]. The
+     * byte counters go with the rates: kept under the new time, the next answer would divide
+     * the bytes since the last answer by the time since this silence, and overstate its rate.
+     */
+    fun silentSnapshot(previous: RouterSnapshot?, nowMs: Long): RouterSnapshot =
+        (previous ?: RouterSnapshot(nowMs, false)).copy(
+            epochMs = nowMs, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null, rateWindowS = null,
+        )
+
     /** One `/proc/net/dev` line → (rx bytes, tx bytes). */
     fun netDevCounters(line: String): Pair<Long, Long>? {
         val body = line.lineSequence().firstOrNull { ':' in it }?.substringAfter(':') ?: return null
@@ -381,11 +449,13 @@ object Alerts {
         nowMs: Long,
         firmware: UpgradeCheck? = null,
         firmwareAsked: Boolean = false,
+        /** Where the phone is now; an answer over a local network with no VPN makes it home. */
+        net: NetView? = null,
     ): Evaluation {
         val on = settings.enabled
         val notes = mutableListOf<AlertNote>()
         val clears = mutableSetOf<AlertKind>()
-        var st = state.copy(lastCheckMs = nowMs)
+        var st = state.copy(lastCheckMs = nowMs, lastAway = null)
         var newMacs = emptyList<String>()
         when {
             plan is CheckPlan.Skip || outcome == null ->
@@ -394,6 +464,11 @@ object Alerts {
                 val snap = outcome.read.snapshot
                 if (st.downAlerted) clears += AlertKind.Offline
                 st = st.copy(lastAnswerMs = nowMs, downAlerted = false, keyAlerted = null)
+                // Home is where the pinned key answered: not over a VPN (a tunnel home from a
+                // hotel proves nothing about the hotel's Wi-Fi), not with "any network" on.
+                if (net != null && !settings.anyNetwork && net.onLocalNetwork && !net.vpn && net.keys.isNotEmpty()) {
+                    st = st.copy(homeKeys = net.keys)
+                }
                 // Devices: every check records what it saw; only a seeded baseline alerts.
                 val fresh = outcome.read.clients.filter { it.mac !in known }.distinctBy { it.mac }
                 newMacs = fresh.map { it.mac }
@@ -422,6 +497,9 @@ object Alerts {
                 }
                 st = st.copy(lastReadBytes = snap.bytesRead, lastOutcome = CheckOutcome.Answered)
             }
+            outcome is DialOutcome.KeyChanged && !(plan as CheckPlan.Dial).silenceIsDown ->
+                // Another network's host at the router's address: a stranger, not a changed router.
+                st = st.copy(lastOutcome = CheckOutcome.Away, lastAway = AwayWhy.StrangerKey)
             outcome is DialOutcome.KeyChanged -> {
                 if (AlertKind.Offline in on && st.keyAlerted != outcome.presented) notes += AlertNote.KeyChanged(outcome.presented)
                 st = st.copy(keyAlerted = outcome.presented, lastOutcome = CheckOutcome.KeyChanged)
@@ -440,7 +518,7 @@ object Alerts {
                     if (AlertKind.Offline in on && !st.downAlerted) notes += AlertNote.NotAnswering(st.lastAnswerMs)
                     st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastOutcome = CheckOutcome.Silent)
                 } else {
-                    st = st.copy(lastOutcome = CheckOutcome.Away)
+                    st = st.copy(lastOutcome = CheckOutcome.Away, lastAway = plan.away)
                 }
             }
         }
@@ -455,7 +533,13 @@ object Alerts {
         null -> null
         CheckOutcome.Answered -> UiText.res(R.string.alerts_line_answered, name, kb(state.lastReadBytes ?: 0))
         CheckOutcome.Skipped -> UiText.res(R.string.alerts_line_skipped)
-        CheckOutcome.Away -> UiText.res(R.string.alerts_line_away, name)
+        CheckOutcome.Away -> when (state.lastAway) {
+            AwayWhy.Vpn -> UiText.res(R.string.alerts_line_away_vpn)
+            AwayWhy.NotSeen -> UiText.res(R.string.alerts_line_away_not_seen)
+            AwayWhy.OtherNetwork -> UiText.res(R.string.alerts_line_away_other)
+            AwayWhy.StrangerKey -> UiText.res(R.string.alerts_line_stranger_key, name)
+            null -> UiText.res(R.string.alerts_line_away, name)
+        }
         CheckOutcome.Silent -> UiText.res(R.string.alerts_line_silent, name)
         CheckOutcome.KeyChanged -> UiText.res(R.string.alerts_line_key_changed, name)
         CheckOutcome.NotPinned -> UiText.res(R.string.alerts_line_not_pinned, name)

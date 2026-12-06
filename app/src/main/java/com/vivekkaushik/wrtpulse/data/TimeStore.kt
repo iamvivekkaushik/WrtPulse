@@ -546,6 +546,7 @@ class TimeStore(
                 diff, listOf(commitLine().removePrefix("$ ")),
             )
         }
+        // Not closeOnCancel: the Apply runs in the store's scope, past the caller's.
         return scope.async {
             try {
                 beforeApply?.invoke()
@@ -766,6 +767,7 @@ class TimeStore(
         val journal = session.journal?.begin(
             JournalArea.System, UiText.res(R.string.time_journal_screen), UiText.res(R.string.time_journal_sync), commands = listOf(command),
         )
+        // Not closeOnCancel: the sync runs in the store's scope, past the caller's.
         scope.launch {
             try {
                 val result = session.exec(command, timeoutMs = if (restart) 30_000 else Commands.NTP_ONCE_TIMEOUT_MS)

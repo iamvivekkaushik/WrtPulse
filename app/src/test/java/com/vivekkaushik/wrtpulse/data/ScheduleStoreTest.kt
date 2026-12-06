@@ -238,6 +238,7 @@ class ScheduleStoreTest {
         schedule: List<SchedWindow> = emptyList(),
         extra: List<FakeUci.Section> = emptyList(),
         defaults: Map<String, String> = emptyMap(),
+        journal: ListSink? = null,
     ): Pair<FirewallStore, FirewallRouter> {
         val router = FirewallRouter(target, firewallWith(schedule, extra, defaults))
         val session = RouterSession(
@@ -249,6 +250,7 @@ class ScheduleStoreTest {
             credentials = { SshAuth.Password("x".toCharArray()) },
             maxAttempts = 1,
         )
+        journal?.let { session.journal = testJournal(it) }
         val store = FirewallStore(session)
         store.ingest(Parsers.sections(router.state()))
         store.clientName = { mac -> if (mac == KIDS) "kids-tablet" else null }
@@ -544,7 +546,8 @@ class ScheduleStoreTest {
 
     @Test
     fun `a rule fw4 did not load puts the old firewall back at once, and keeps the draft`() = runTest {
-        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val sink = ListSink()
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS), journal = sink)
         val kept = mutableListOf<Boolean>()
         s.afterApply = { kept += it }
         val before = router.uci.show()
@@ -567,6 +570,7 @@ class ScheduleStoreTest {
             outcome.lines.en(),
         )
         assertEquals(outcome.lines.first(), s.error)
+        assertEquals(JournalResult.RolledBack, sink.entries.single().result)
     }
 
     @Test
@@ -740,7 +744,8 @@ class ScheduleStoreTest {
 
     @Test
     fun `an Apply whose script gets no answer waits for the watcher, then reads the old firewall`() = runTest {
-        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val sink = ListSink()
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS), journal = sink)
         router.now = { testScheduler.currentTime }
         // The link drops before the router has the batch: nothing is committed, nothing armed.
         router.intercept = { command -> if (command.startsWith("uci batch <<'WRTPULSE_EOF'")) throw SshException.Timeout("the apply") else null }
@@ -757,12 +762,14 @@ class ScheduleStoreTest {
             ),
             s.scheduleOutcome!!.lines.en(),
         )
+        assertEquals(JournalResult.RolledBack, sink.entries.single().result)
     }
 
     @Test
     fun `a batch the router keeps is not good news unless the read-back passed it`() = runTest {
         // The re-read fails, and nothing puts the old file back (no clock: this watcher never wakes).
-        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val sink = ListSink()
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS), journal = sink)
         var stutter = true
         router.intercept = { command ->
             if (command.startsWith(Commands.FIREWALL_STATE) && router.applies.isNotEmpty() && stutter) {
@@ -781,7 +788,8 @@ class ScheduleStoreTest {
         assertEquals(listOf(SCHOOL_NIGHTS, WEEKEND), s.savedSchedule(KIDS))
         assertEquals(0, s.pendingCount)
         // The read-back finds a rule missing, the rollback's answer is lost, and nothing puts the file back.
-        val (t, other) = setup(listOf(SCHOOL_NIGHTS))
+        val otherSink = ListSink()
+        val (t, other) = setup(listOf(SCHOOL_NIGHTS), journal = otherSink)
         other.skip = setOf("wrtpulse-sched-$KIDS-2b")
         other.intercept = { command -> if (command == Commands.FIREWALL_ROLLBACK_NOW) throw SshException.Timeout("the rollback") else null }
         t.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
@@ -796,6 +804,11 @@ class ScheduleStoreTest {
             ),
             t.scheduleOutcome!!.lines.en(),
         )
+        // The journal says what the router holds: the new rules, not the old firewall.
+        for (entry in listOf(sink.entries.single(), otherSink.entries.single())) {
+            assertEquals(JournalResult.Failed, entry.result)
+            assertEquals("armed ${FirewallStore.ROLLBACK_SECONDS} s · the router kept the new rules", entry.rollback)
+        }
     }
 
     @Test
@@ -877,7 +890,8 @@ class ScheduleStoreTest {
 
     @Test
     fun `a rollback that fails is not reported as done`() = runTest {
-        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val sink = ListSink()
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS), journal = sink)
         router.skip = setOf("wrtpulse-sched-$KIDS-2b")
         router.intercept = { command ->
             if (command == Commands.FIREWALL_ROLLBACK_NOW) ExecResult("", "cp: can't create '/etc/config/firewall': No space left on device\n", 1) else null
@@ -898,6 +912,7 @@ class ScheduleStoreTest {
             lines.takeLast(2),
         )
         assertFalse(s.scheduleOutcome!!.unsettled)
+        assertEquals(JournalResult.Failed, sink.entries.single().result)
     }
 
     @Test
@@ -945,7 +960,8 @@ class ScheduleStoreTest {
 
     @Test
     fun `a rollback found later is told in the outcome of the schedule Apply it undid, once, and not after another Apply`() = runTest {
-        val (s, router) = setup(listOf(SCHOOL_NIGHTS))
+        val sink = ListSink()
+        val (s, router) = setup(listOf(SCHOOL_NIGHTS), journal = sink)
         router.skip = setOf("wrtpulse-sched-$KIDS-2b")
         // The rollback fails, and the reads after it get no answer, the one once the watcher was due
         // too: the app cannot tell yet which way it went.
@@ -961,6 +977,9 @@ class ScheduleStoreTest {
         s.stageSchedule(KIDS, listOf(SCHOOL_NIGHTS, WEEKEND))
         assertFalse(s.apply())
         assertTrue(s.scheduleOutcome!!.unsettled)
+        // "could not put the old firewall back" is not the old firewall being back: unknown.
+        assertEquals(JournalResult.Failed, sink.entries.single().result)
+        assertEquals("armed ${FirewallStore.ROLLBACK_SECONDS} s · outcome unknown", sink.entries.single().rollback)
         // The watcher, still asleep when the rollback failed, gets the copy back when it wakes. The
         // reads after it tell that in this Apply's outcome, once, for the clients it carried.
         router.intercept = null

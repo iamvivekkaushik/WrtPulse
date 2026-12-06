@@ -52,7 +52,7 @@
         <item quantity="other">%1$d sensors</item>
     </plurals>
     <string name="dashboard_temp_body">The hottest one is on the dashboard tile. Bars run 0 to 100 °C.</string>
-    <string name="dashboard_temp_note">Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile.</string>
+    <string name="dashboard_temp_note">Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile. Disk sensors are read once when this sheet opens: polling them can keep a disk from spinning down.</string>
 
     <!-- Dashboard › the card about a blank root password. -->
     <string name="dashboard_root_title">root has no password</string>

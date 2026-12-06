@@ -160,7 +160,7 @@ class UsageStore(
                 JournalArea.Clients, UiText.res(R.string.usage_journal_screen),
                 JournalTitles.of(UiText.res(R.string.usage_journal_subject), diff), diff, listOf(command),
             )
-        }
+        }?.closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -172,12 +172,19 @@ class UsageStore(
             val copied = result.stdout.lines().count { it.startsWith(Commands.USAGE_COPIED) }
             val failed = result.stdout.lines().filter { it.startsWith(Commands.USAGE_COPY_FAILED) }
                 .map { it.removePrefix(Commands.USAGE_COPY_FAILED).trim() }
+            // A failed copy put the directory back: the router settles on the old one, and the
+            // directory switch stays staged.
+            val rolledBackTo = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLED_BACK) }
+                ?.removePrefix(Commands.USAGE_ROLLED_BACK)?.trim()
+            val target = if (rolledBackTo != null) want.copy(flash = Usage.switches(s).flash) else want
+            val copyNote = if (rolledBackTo != null) rolledBackLines(failed, rolledBackTo) else null
             var last: UsageState? = null
             repeat(settleTries) {
                 delay(settleStepMs)
                 val now = read() ?: return@repeat
                 last = now
-                if (Usage.holds(now, want) && Usage.runsWith(now) && (pidBefore == null || now.pid != pidBefore)) {
+                if (Usage.holds(now, target) && Usage.runsWith(now) && (pidBefore == null || now.pid != pidBefore)) {
+                    if (copyNote != null) return finish(false, copyNote + readBack(now))
                     staged = null
                     return finish(
                         failed.isEmpty(),
@@ -188,7 +195,9 @@ class UsageStore(
             val after = last
             if (after != null && Usage.holds(after, want)) staged = null
             return finish(
-                false, notApplied(after, want, pidBefore, result) + copyLines(copied, failed, after),
+                false,
+                copyNote.orEmpty() + notApplied(after, target, pidBefore, result) +
+                    if (copyNote == null) copyLines(copied, failed, after) else emptyList(),
                 exitCode = result.exitCode.takeIf { !result.ok },
             )
         } finally {
@@ -243,6 +252,11 @@ class UsageStore(
         }
         if (failed.isNotEmpty()) add(UiText.res(R.string.usage_copy_failed, LanStore.commaList(failed.map { UiText.verbatim(it) })))
     }
+
+    private fun rolledBackLines(failed: List<String>, dir: String): List<UiText> = listOf(
+        if (failed.isEmpty()) UiText.res(R.string.usage_copy_rolled_back_any, dir)
+        else UiText.res(R.string.usage_copy_rolled_back, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir),
+    )
 
     private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<UiText> {
         val waited = (settleTries * settleStepMs / 1000).toInt()

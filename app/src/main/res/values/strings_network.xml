@@ -1385,8 +1385,13 @@
     <string name="dns_doh_missing">DNS over HTTPS needs the %1$s package, which this router does not have.</string>
     <string name="dns_setup">Set up</string>
     <plurals name="dns_uncommitted">
-        <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply\'s commit, or https-dns-proxy\'s own, writes it too.</item>
-        <item quantity="other">uci holds %1$d uncommitted lines in network, https-dns-proxy or dhcp from outside the app. Apply\'s commit, or https-dns-proxy\'s own, writes them too.</item>
+        <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
+        <item quantity="other">uci holds %1$d uncommitted lines in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
+    </plurals>
+    <!-- %2$s: the uci packages that hold them, "dhcp, network". -->
+    <plurals name="dns_uncommitted_in">
+        <item quantity="one">uci holds %1$d uncommitted line in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
+        <item quantity="other">uci holds %1$d uncommitted lines in %2$s from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too; it doesn\'t commit dhcp.</item>
     </plurals>
     <string name="dns_other_note">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, set outside the app. ISP\'s servers and Custom would change nothing while it does; change its forwardings in LuCI › DHCP and DNS. DNS over HTTPS works on top: https-dns-proxy keeps that list and puts it back when it stops.</string>
     <!-- The mode switch: three chips across the screen. -->
@@ -1483,9 +1488,10 @@
     <string name="dns_review_no_dry_run">No dry run: neither netifd nor https-dns-proxy has one. These lines are the preview; the batch goes to uci on stdin. No rollback timer either: resolvers don\'t carry the connection to the router, so a wrong one can\'t lock the app out.</string>
     <!-- %1$s: the name looked up afterwards. -->
     <string name="dns_review_reread">After Apply the app re-reads uci, the service, dnsmasq\'s options and the resolv file until they show the change, then looks up %1$s through dnsmasq.</string>
+    <!-- %2$s: the uci packages Apply commits, "https-dns-proxy, network". -->
     <plurals name="dns_review_uncommitted">
-        <item quantity="one">uci already holds %1$d uncommitted line from outside the app. The commit writes it too.</item>
-        <item quantity="other">uci already holds %1$d uncommitted lines from outside the app. The commit writes them too.</item>
+        <item quantity="one">uci already holds %1$d uncommitted line from outside the app in what Apply commits (%2$s). The commit writes it too.</item>
+        <item quantity="other">uci already holds %1$d uncommitted lines from outside the app in what Apply commits (%2$s). The commit writes them too.</item>
     </plurals>
     <!-- Why a draft can\'t be applied. -->
     <string name="dns_problem_noresolv">dnsmasq ignores the uplinks\' resolvers (noresolv) and asks its own server list, so this would change nothing. Change dnsmasq\'s forwardings in LuCI › DHCP and DNS.</string>
@@ -1531,6 +1537,11 @@
     <plurals name="dns_missing_uncommitted">
         <item quantity="one">uci still lists %1$d uncommitted line</item>
         <item quantity="other">uci still lists %1$d uncommitted lines</item>
+    </plurals>
+    <!-- %2$s: the uci packages that hold them, "dhcp, network". -->
+    <plurals name="dns_missing_uncommitted_in">
+        <item quantity="one">uci still lists %1$d uncommitted line in %2$s</item>
+        <item quantity="other">uci still lists %1$d uncommitted lines in %2$s</item>
     </plurals>
     <!-- How an Apply ended. -->
     <string name="dns_outcome_refused">Nothing was applied: a line isn\'t one the app writes.</string>
@@ -2272,6 +2283,7 @@
     <string name="firewall_rollback_old_file">armed %1$d s · the router put the old file back</string>
     <string name="firewall_rollback_old_back">armed %1$d s · the old firewall is back</string>
     <string name="firewall_rollback_unknown">armed %1$d s · outcome unknown</string>
+    <string name="firewall_rollback_kept_new">armed %1$d s · the router kept the new rules</string>
     <string name="firewall_rollback_watcher_kept">armed %1$d s · the watcher found it kept</string>
     <string name="firewall_rollback_not_armed">not armed: nothing was committed</string>
     <!-- A schedule's Apply, line by line under the client's windows. %1$d: the rollback window in seconds. -->
@@ -2540,6 +2552,12 @@
     <!-- %1$s: the peer's name; %2$s: the interface. -->
     <string name="wgadd_review_apply">Add %1$s to %2$s</string>
     <string name="wgadd_qr_title">Scan into WireGuard</string>
+    <!-- Done or Back on the QR page before the key reached the phone: leaving deletes the router's only copy. -->
+    <string name="wgadd_leave_title">Leave without the key?</string>
+    <!-- %1$s: the peer's name. -->
+    <string name="wgadd_leave_body">The key hasn\'t reached this phone. Leaving deletes the router\'s copy, and then no device can use %1$s: it stays in uci until you delete it. Fetch the key again first if the router answers.</string>
+    <string name="wgadd_leave_confirm">Delete the key and leave</string>
+    <string name="wgadd_leave_stay">Stay</string>
     <string name="wgadd_tag_added">ADDED</string>
     <string name="wgadd_qr_cd">QR code with %1$s\'s WireGuard config</string>
     <string name="wgadd_qr_no_key">The key isn\'t here.</string>
@@ -2555,6 +2573,11 @@
     <!-- Network › VPN · WireGuard › Add peer: the store's messages. -->
     <string name="wgadd_demo_no_iface">The demo router has no %1$s.</string>
     <string name="wgadd_keys_exec_failed">Couldn\'t make the keys: %1$s</string>
+    <!-- The user switched to another router while the new peer's keys were made. -->
+    <string name="wgadd_keys_released">The app disconnected from the router while the keys were made, so the form wasn\'t opened.</string>
+    <!-- The user switched to another router after the peer was written, before it was read back. -->
+    <string name="wgadd_released_after_write">The peer was written, but the app disconnected from the router before the re-reads showed whether it took. Its key is still on the router.</string>
+    <string name="wgadd_fetch_released">The peer is added, but the app disconnected from the router before the key was fetched.</string>
     <string name="wgadd_keys_failed_said">wg couldn\'t make the keys: %1$s</string>
     <string name="wgadd_keys_failed_exit">wg couldn\'t make the keys (exit %1$d).</string>
     <string name="wgadd_keys_no_public">The router didn\'t return the new key\'s public half, so nothing was kept.</string>

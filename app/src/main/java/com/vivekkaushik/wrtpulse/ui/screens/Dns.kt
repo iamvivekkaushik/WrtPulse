@@ -136,7 +136,8 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
             SheetHost(visible = reviewOpen, onDismiss = { reviewOpen = false }) {
                 DnsReviewSheet(
                     store = store,
-                    onApply = { scope.launch { if (store.startApply().await()) reviewOpen = false } },
+                    // A failed Apply that left nothing staged has no review to show: its outcome is on the page.
+                    onApply = { scope.launch { if (store.startApply().await() || store.steps() == null) reviewOpen = false } },
                     onRevertAll = { store.revert(); reviewOpen = false },
                 )
             }
@@ -176,7 +177,12 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
         }
     }
     if (s.uncommitted > 0) {
-        NoteCard(pluralStringResource(R.plurals.dns_uncommitted, s.uncommitted, s.uncommitted))
+        val where = s.uncommittedIn.filter { it.value > 0 && it.key != DnsState.ANY_PACKAGE }.keys.sorted()
+            .joinToString(", ")
+        NoteCard(
+            if (where.isEmpty()) pluralStringResource(R.plurals.dns_uncommitted, s.uncommitted, s.uncommitted)
+            else pluralStringResource(R.plurals.dns_uncommitted_in, s.uncommitted, s.uncommitted, where)
+        )
     }
     when (d.mode) {
         DnsMode.ISP -> IspPart(s)
@@ -565,9 +571,15 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
             }
         }
         ReviewNote(stringResource(R.string.dns_review_no_dry_run))
-        ReviewNote(stringResource(R.string.dns_review_reread, store.lookupName.trim().ifEmpty { DnsStore.DEFAULT_NAME }))
-        if (s.uncommitted > 0) {
-            NoteCard(pluralStringResource(R.plurals.dns_review_uncommitted, s.uncommitted, s.uncommitted))
+        ReviewNote(stringResource(R.string.dns_review_reread, DnsStore.DEFAULT_NAME))
+        val swept = s.uncommitted - s.uncommittedOutside(steps.commits)
+        if (swept > 0 && steps.commits.isNotEmpty()) {
+            NoteCard(
+                pluralStringResource(
+                    R.plurals.dns_review_uncommitted, swept, swept,
+                    steps.commits.sorted().joinToString(", "),
+                )
+            )
         }
         problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         store.outcome?.takeIf { !it.ok }?.let {

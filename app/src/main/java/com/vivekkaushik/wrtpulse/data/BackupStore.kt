@@ -389,7 +389,7 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
         journal = session.journal?.begin(
             JournalArea.System, UiText.res(R.string.backup_journal_screen), UiText.res(R.string.backup_title_restore, c.source),
             commands = listOf(Commands.RESTORE_APPLY, Commands.REBOOT),
-        )
+        ).closeOnCancel()
         return try {
             val out = try {
                 session.exec(Commands.RESTORE_APPLY, timeoutMs = 120_000)

@@ -11,7 +11,7 @@ class DmesgTest {
 
     @Test
     fun `the command only reads the buffer`() {
-        assertEquals("dmesg", Commands.DMESG)
+        assertEquals("cat /proc/sys/kernel/random/boot_id; dmesg", Commands.DMESG)
         assertFalse(Commands.DMESG.contains("-c"))
         assertFalse(Commands.DMESG.contains("-C"))
     }
@@ -136,5 +136,30 @@ class DmesgTest {
         val fresh = listOf("c: 3", "d: 4")
         assertEquals(DmesgMerge.Replace(fresh), Dmesg.merge(held, fresh))
         assertEquals(DmesgMerge.Append(listOf("c: 3")), Dmesg.merge(held, held + "c: 3"))
+    }
+
+    @Test
+    fun `the boot id is split off the first line`() {
+        val id = "3f1c2a9e-5b7d-4e21-9a0c-8d6f4b2e1a73"
+        assertEquals(DmesgRead(id, listOf(line(0.0, "Booting Linux"))), Dmesg.read("$id\n${line(0.0, "Booting Linux")}\n"))
+        // No boot id printed (the file was unreadable): every line is a buffer line.
+        assertEquals(DmesgRead(null, listOf(line(0.0, "Booting Linux"))), Dmesg.read("${line(0.0, "Booting Linux")}\n"))
+        assertEquals(DmesgRead(null, emptyList()), Dmesg.read(""))
+    }
+
+    @Test
+    fun `a new boot id replaces the list even when the new boot's buffer has wrapped`() {
+        val held = (1..3).map { line(it * 100.0, "old $it") }
+        // The new boot ran for hours; its ring starts well after the last held stamp.
+        val fresh = listOf(line(5012.4, "wlan0: deauth"), line(5013.0, "wlan0: auth"))
+        assertEquals(DmesgMerge.Append(fresh), Dmesg.merge(held, fresh))
+        assertEquals(DmesgMerge.Replace(fresh), Dmesg.merge(held, fresh, "boot-a", "boot-b"))
+        // Without timestamps, a held last line that recurs in the new boot no longer lines up.
+        val plainHeld = listOf("a: 1", "eth0: link up")
+        val plainFresh = listOf("x: 0", "eth0: link up", "y: 2")
+        assertEquals(DmesgMerge.Append(listOf("y: 2")), Dmesg.merge(plainHeld, plainFresh))
+        assertEquals(DmesgMerge.Replace(plainFresh), Dmesg.merge(plainHeld, plainFresh, "boot-a", "boot-b"))
+        // The same boot id merges as before.
+        assertEquals(DmesgMerge.Append(listOf("y: 2")), Dmesg.merge(plainHeld, plainFresh, "boot-a", "boot-a"))
     }
 }

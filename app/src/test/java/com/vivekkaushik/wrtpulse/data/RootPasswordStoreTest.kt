@@ -115,6 +115,24 @@ class RootPasswordStoreTest {
         assertEquals("passwd ran once; the retry only logs in", 1, router.inputs.size)
     }
 
+    /** Root's entry moved, so the change landed: journaled kept, saying it is not proven yet, once. */
+    @Test
+    fun `a change that landed but is not proven yet is journaled kept, and Check again adds nothing`() = runBlocking {
+        val router = FakeRootRouter(dropbear = "", keys = 0)
+        val (live, store) = keyRouter(router)
+        val sink = ListSink()
+        live.journal = testJournal(sink)
+        router.passwordLoginsTimeOut = true
+        assertTrue(store.change(NEW.toCharArray()) is PasswordChange.Unproven)
+        val e = sink.entries.single()
+        assertEquals("Change root password", e.title)
+        assertEquals(JournalResult.Kept, e.result)
+        assertTrue(e.readBack!!, e.readBack!!.startsWith("root's entry changed; not proven by a fresh login yet: "))
+        router.passwordLoginsTimeOut = false
+        store.checkAgain()
+        assertEquals(1, sink.entries.size)
+    }
+
     @Test
     fun `a refusal from passwd is a failure, and nothing is logged into or saved`() = runBlocking {
         val router = FakeRootRouter().apply { passwdExit = 1; passwdStderr = "passwd: unknown user root" }

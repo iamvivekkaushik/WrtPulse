@@ -167,6 +167,11 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
                             style = mono(10.5f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
+                        Text(
+                            sensor.path,
+                            style = mono(9.5f, 500, Wrt.TextFaint),
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
                         Box(
                             Modifier
                                 .padding(top = 8.dp)
@@ -204,6 +209,12 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
         ) {
             Text("# millidegrees; names from type and name", style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp)) // i18n-keep: a shell comment over the command, like the command itself
             Text("$ ${Commands.TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
+            Text(
+                "# disks (drivetemp), only while this sheet is open", // i18n-keep: a shell comment over the command, like the command itself
+                style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text("$ ${Commands.DISK_TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
         }
         Text(
             stringResource(R.string.dashboard_temp_note),
@@ -240,6 +251,13 @@ fun DashboardScreen(
     var tempOpen by remember { mutableStateOf(false) }
     // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.
     val temps = if (live != null) live.temps.orEmpty() else Demo.temps
+    // A tick with no sensors hides the sheet; it must not come back by itself when they return.
+    LaunchedEffect(temps.isEmpty()) { if (temps.isEmpty()) tempOpen = false }
+    // Disk sensors are not in the 1 Hz tick (see Commands.TEMPS): read once each time the sheet opens.
+    var diskTemps by remember { mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>>(emptyList()) }
+    LaunchedEffect(tempOpen, live) {
+        diskTemps = if (tempOpen && live != null) live.readDiskTemps() else emptyList()
+    }
     if (rebootOpen && ops != null) {
         RebootDialog(ops, routerName, onDismiss = { rebootOpen = false })
     }
@@ -385,7 +403,7 @@ fun DashboardScreen(
     }
     // The list is read here, not captured on open, so the sheet updates with every tick.
     SheetHost(visible = tempOpen && temps.isNotEmpty(), onDismiss = { tempOpen = false }) {
-        TempSheet(temps, onClose = { tempOpen = false })
+        TempSheet((temps + diskTemps).sortedByDescending { it.celsius }, onClose = { tempOpen = false })
     }
   }
 }

@@ -136,6 +136,7 @@ class RootPasswordStore(
         val stdin = Commands.passwdStdin(secret)
         // The journal (#25) is told the command and the verdict, never the password: it goes on
         // stdin, and every message this store writes is scrubbed of it already.
+        // Not closeOnCancel: the change runs NonCancellable to its end and closes it there.
         journal = session.journal?.begin(
             JournalArea.System, UiText.res(R.string.rootpw_journal_screen), UiText.res(R.string.rootpw_journal_title),
             commands = listOf("${Commands.PASSWD_ROOT}   # the new password on stdin, never on a command line"),
@@ -162,7 +163,7 @@ class RootPasswordStore(
             }
             return finish(PasswordChange.Failed(RootPassword.scrub(why, secret)), secret)
         }
-        return finish(verify(secret, moved), secret)
+        return finish(verify(secret, moved), secret, moved)
     }
 
     /** The router did not answer the fresh login last time: try it again with the same password. */
@@ -258,22 +259,29 @@ class RootPasswordStore(
             ran.stdout.trim().lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
         }.ifEmpty { null }?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, ran.exitCode)
 
-    /** Records the outcome. The password is kept only while a retry could use it. */
     /** The journal entry of the change in flight, closed by [finish]. */
     private var journal: JournalHandle? = null
 
-    private fun finish(result: PasswordChange, secret: CharArray?): PasswordChange {
+    /**
+     * Records the outcome. The password is kept only while a retry could use it. [moved]: root's
+     * entry changed, so a change not proven by a fresh login still landed, and is journaled kept.
+     */
+    private fun finish(result: PasswordChange, secret: CharArray?, moved: Boolean? = null): PasswordChange {
         outcome = result
-        journal?.let { j ->
+        val j = journal
+        journal = null
+        if (j != null) {
             when (result) {
                 is PasswordChange.Verified -> j.kept(
                     readBack = UiText.res(if (result.byLogin) R.string.rootpw_journal_by_login else R.string.rootpw_journal_by_shadow),
                 )
-                is PasswordChange.Unproven -> j.failed(UiText.res(R.string.rootpw_journal_unproven, result.message), exitCode = null)
+                is PasswordChange.Unproven -> when {
+                    moved == true -> j.kept(readBack = UiText.res(R.string.rootpw_journal_unproven_moved, result.message))
+                    else -> j.failed(UiText.res(R.string.rootpw_journal_unproven, result.message), exitCode = null)
+                }
                 is PasswordChange.Failed -> j.failed(result.message, exitCode = null)
             }
         }
-        journal = null
         if (result is PasswordChange.Unproven && result.canRetry && secret != null) {
             forget()
             pending = secret.copyOf()

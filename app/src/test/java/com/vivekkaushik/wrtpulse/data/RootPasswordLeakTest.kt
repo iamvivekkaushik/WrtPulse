@@ -111,7 +111,7 @@ class RootPasswordLeakTest {
     fun `the change journal has the change and never the password`() {
         for (r in scenarios()) {
             val e = r.journal.entries.single()
-            assertEquals("Root password changed", e.title)
+            assertEquals("Change root password", e.title)
             assertTrue(e.commands.single().startsWith(Commands.PASSWD_ROOT))
             assertFalse("journal carried it: ${e.everything()}", e.everything().contains(CANARY))
         }

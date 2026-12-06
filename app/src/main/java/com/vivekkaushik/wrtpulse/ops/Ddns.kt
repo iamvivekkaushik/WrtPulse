@@ -637,6 +637,10 @@ object Ddns {
             when (option) {
                 "enabled" -> svc.on != (v == "1")
                 "password", "update_url" -> true
+                // A typed Cloudflare token only works with username 'Bearer'; a LuCI service set
+                // up with the Global API Key holds an e-mail there, which would send the token as a key.
+                "username" -> (d.provider == DdnsProvider.CLOUDFLARE && d.secret.isNotEmpty() && svc.username != v) ||
+                    (before[option] != v && value(svc, option) != v)
                 "ip_source" -> d.iface != base.iface && value(svc, option) != v
                 else -> before[option] != v && value(svc, option) != v
             }
@@ -679,6 +683,10 @@ object Ddns {
         if (!safeSection(d.section)) add(UiText.res(R.string.ddns_problem_section, d.section))
         val p = d.provider ?: return@buildList
         val svc = s.services.firstOrNull { it.section == d.section }
+        // A switch on an existing service writes `enabled` alone; the form's checks are about
+        // options it doesn't write (a LuCI apex zone, plain http without a CA bundle) and must
+        // not stop it being switched off, or back on as it was.
+        if (svc != null && changes(svc, d).all { it.first == "enabled" }) return@buildList
         val host = fullHost(d)
         when {
             host.isEmpty() -> add(UiText.res(R.string.ddns_problem_host_missing))

@@ -1367,7 +1367,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
                 JournalTitles.of(UiText.res(R.string.lan_journal_subject), diff), diff,
                 listOf(commitLine().removePrefix("$ ")),
             )
-        }
+        }?.closeOnCancel()
         return try {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             settleNodes(following)

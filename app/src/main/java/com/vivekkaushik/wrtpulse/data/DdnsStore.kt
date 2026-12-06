@@ -247,7 +247,7 @@ class DdnsStore(
                     Commands.ddnsApplyShown(ops, enable),
                     secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
                 )
-            }
+            }?.closeOnCancel()
             val result = try {
                 session.execWithInput(command, Commands.ddnsBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -415,7 +415,10 @@ class DdnsStore(
             updateJournal = session.journal?.begin(
                 JournalArea.Network, UiText.res(R.string.ddns_journal_screen), UiText.res(R.string.ddns_journal_update, section),
                 commands = listOf(Commands.ddnsUpdateNow(section)),
-            )
+            ).closeOnCancel()
+            // The updater that ran before the restart is stopped with SIGTERM and logs it; nothing
+            // it logs is this update's outcome.
+            val oldTag = before.runs[section]?.pid?.let { "ddns-scripts[$it]" }
             try {
                 session.exec(Commands.ddnsUpdateNow(section), timeoutMs = UPDATE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -433,8 +436,8 @@ class DdnsStore(
                         else UiText.res(R.string.ddns_update_sent_address, section),
                     )
                 }
-                val failed = now.log.filter { it !in seen && it.contains("$section:") }
-                    .lastOrNull { line -> FAILURES.any { line.contains(it, ignoreCase = true) } }
+                val failed = now.log.filter { it !in seen && it.contains("$section:") && (oldTag == null || oldTag !in it) }
+                    .lastOrNull { line -> failure(line) }
                 if (failed != null) {
                     return updated(section, false, UiText.res(R.string.ddns_update_failed, UiText.verbatim(failed.substringAfter("$section: ").trim())))
                 }
@@ -537,6 +540,15 @@ class DdnsStore(
         const val INSTALL_TIMEOUT_MS = 300_000L
 
         /** What the updater logs when an update didn't go through. */
-        private val FAILURES = listOf("not accepted", "No update send", "Error", "failed", "TERMINATE", "disabled")
+        private val FAILURES = listOf("not accepted", "No update send", "Error", "failed", "disabled")
+
+        /**
+         * write_log appends " - TERMINATE" to a fatal message, in capitals; matched as written so
+         * the trap handler's "terminated by 'SIGTERM'" (a notice) is not taken for one.
+         */
+        private const val FATAL = " - TERMINATE"
+
+        internal fun failure(line: String): Boolean =
+            FATAL in line || FAILURES.any { line.contains(it, ignoreCase = true) }
     }
 }

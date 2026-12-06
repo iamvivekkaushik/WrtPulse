@@ -479,7 +479,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
                 JournalTitles.of(UiText.res(R.string.routes_title), diff), diff,
                 listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
             )
-        }
+        }?.closeOnCancel()
         return try {
             beforeApply?.invoke()
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")

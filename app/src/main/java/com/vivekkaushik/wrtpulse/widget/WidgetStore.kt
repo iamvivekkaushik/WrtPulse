@@ -23,10 +23,17 @@ class WidgetStore(private val prefs: SharedPreferences) {
         prefs.edit { widgetIds.forEach { remove(WIDGET + it) } }
     }
 
-    /** A widget restored onto a new id (a backup brought to another launcher) keeps its router. */
-    fun move(from: Int, to: Int) {
-        val r = router(from) ?: return
-        prefs.edit { remove(WIDGET + from).putString(WIDGET + to, r) }
+    /**
+     * Widgets restored onto new ids (a backup brought to another launcher) keep their routers:
+     * remapped in one edit, so an old id that is also a new one is read before it is written.
+     */
+    fun restore(oldIds: IntArray, newIds: IntArray) {
+        val before = mapping()
+        val after = WidgetLinks.remap(before, oldIds, newIds)
+        prefs.edit {
+            (before.keys - after.keys).forEach { remove(WIDGET + it) }
+            after.forEach { (id, r) -> putString(WIDGET + id, r) }
+        }
     }
 
     fun mapping(): Map<Int, String> = prefs.all.mapNotNull { (k, v) ->

@@ -564,7 +564,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             JournalArea.System, UiText.res(R.string.mesh_journal_screen), UiText.res(R.string.mesh_title_swap, swap.remove, swap.install),
             commands = listOf(Commands.wpadSwap(swap.remove, swap.install, manager)),
-        )
+        ).closeOnCancel()
         try {
             session.exec(Commands.wpadSwap(swap.remove, swap.install, manager), timeoutMs = 20_000)
                 .requireOk("swap wpad")
@@ -763,7 +763,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             JournalArea.Wireless, UiText.res(R.string.mesh_journal_screen), title, diff,
             listOf("uci commit wireless && wifi reload   # rollback armed", Commands.WIFI_CONFIRM),
-        )
+        ).closeOnCancel()
         try {
             try {
                 session.exec(Commands.wifiApply(ops), timeoutMs = 60_000).requireOk("apply wireless")
@@ -840,7 +840,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             if ("wireless" in packages) JournalArea.Wireless else JournalArea.Network, UiText.res(R.string.mesh_journal_screen),
             title, diff, listOf(packages.joinToString(" && ") { "uci commit $it" } + " && $reload"),
-        )
+        ).closeOnCancel()
         return try {
             session.exec(Commands.uciBatch(ops, packages, reload), timeoutMs = 60_000)
                 .requireOk("uci batch")

@@ -36,6 +36,9 @@ class KernelLog(private val session: RouterSession) {
     var error by mutableStateOf<UiText?>(null)
         private set
 
+    /** The boot id of the read [logs] came from; a different one means the router rebooted. */
+    private var bootId: String? = null
+
     /** Polls while called from a started lifecycle; returns only when the host key changed. */
     suspend fun run() {
         while (true) {
@@ -58,15 +61,17 @@ class KernelLog(private val session: RouterSession) {
         val r = session.exec(Commands.DMESG, timeoutMs = 20_000)
         if (!r.ok) {
             val why = r.stderr.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-            error = if (why != null) UiText.res(R.string.logs_dmesg_failed_said, Commands.DMESG, r.exitCode, why)
-            else UiText.res(R.string.logs_dmesg_failed, Commands.DMESG, r.exitCode)
+            error = if (why != null) UiText.res(R.string.logs_dmesg_failed_said, "dmesg", r.exitCode, why)
+            else UiText.res(R.string.logs_dmesg_failed, "dmesg", r.exitCode)
             return
         }
         error = null
-        val fresh = Dmesg.lines(r.stdout)
+        val read = Dmesg.read(r.stdout)
         val first = !loaded
         loaded = true
-        when (val m = Dmesg.merge(logs.map { it.raw }, fresh)) {
+        val m = Dmesg.merge(logs.map { it.raw }, read.lines, bootId, read.bootId)
+        bootId = read.bootId
+        when (m) {
             is DmesgMerge.Replace -> {
                 logs.clear()
                 logs.addAll(m.lines.takeLast(MAX).map { Dmesg.parse(it).toLogLine() })
