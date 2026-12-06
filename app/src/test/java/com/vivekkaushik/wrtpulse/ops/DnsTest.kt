@@ -492,6 +492,20 @@ class DnsTest {
         assertTrue(Dns.missing(left, d, steps.commits).any { it == "uci still lists 1 uncommitted line in network" })
         // An older read's bare count belongs to no one package, and counts.
         assertEquals(3, Dns.state(ispRead(changes = "3")).uncommitted)
+        // A package whose count is 0 isn't named.
+        val proxy = Dns.state(ispRead(changes = "network 0\nhttps-dns-proxy 1\ndhcp 0"))
+        val both = setOf("network", "https-dns-proxy")
+        assertTrue(Dns.missing(proxy, d, both).any { it == "uci still lists 1 uncommitted line in https-dns-proxy" })
+    }
+
+    @Test
+    fun `starting or stopping the proxy also commits dhcp, through its init script`() {
+        val net = listOf("set network.wan.peerdns='0'")
+        val doh = listOf("set https-dns-proxy.cfg01.resolver_url='https://dns.quad9.net/dns-query'")
+        assertEquals(setOf("network"), DnsSteps(net, emptyList(), false, false, false).writes)
+        assertEquals(setOf("network", "dhcp"), DnsSteps(net, emptyList(), stopDoh = true, startDoh = false, disableDoh = true).writes)
+        assertEquals(setOf("https-dns-proxy", "dhcp"), DnsSteps(emptyList(), doh, stopDoh = false, startDoh = true, disableDoh = false).writes)
+        assertEquals(setOf("https-dns-proxy"), DnsSteps(emptyList(), doh, false, false, false).commits)
     }
 
     @Test

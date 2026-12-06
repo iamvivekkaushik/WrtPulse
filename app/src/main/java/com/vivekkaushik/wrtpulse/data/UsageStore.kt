@@ -167,8 +167,16 @@ class UsageStore(
             // directory switch stays staged.
             val rolledBackTo = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLED_BACK) }
                 ?.removePrefix(Commands.USAGE_ROLLED_BACK)?.trim()
+            // A failed copy whose rollback didn't go through either: what was copied is gone, and
+            // uci may still name the new directory. Never "Applied" or "Copied" after that.
+            val rollbackFailedAt = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLBACK_FAILED) }
+                ?.removePrefix(Commands.USAGE_ROLLBACK_FAILED)?.trim()
             val target = if (rolledBackTo != null) want.copy(flash = Usage.switches(s).flash) else want
-            val copyNote = if (rolledBackTo != null) rolledBackLines(failed, rolledBackTo) else null
+            val copyNote = when {
+                rolledBackTo != null -> rolledBackLines(failed, rolledBackTo)
+                rollbackFailedAt != null -> rollbackFailedLines(failed, rollbackFailedAt)
+                else -> null
+            }
             var last: UsageState? = null
             repeat(settleTries) {
                 delay(settleStepMs)
@@ -227,9 +235,25 @@ class UsageStore(
     }
 
     private fun rolledBackLines(failed: List<String>, dir: String): List<String> = listOf(
-        "Couldn't copy ${failed.joinToString(", ").ifEmpty { "a period file" }} to the new directory, so the directory " +
-            "was put back to $dir and nlbwmon restarted there with all its files. Free space under /etc and try again.",
+        "${copyFailure(failed)}, so the directory was put back to $dir and nlbwmon restarted there with all its files. " +
+            "Free space under /etc and try again.",
     )
+
+    private fun rollbackFailedLines(failed: List<String>, dir: String): List<String> = listOf(
+        "${copyFailure(failed)}. The files this Apply had copied were removed, but setting the directory back to $dir " +
+            "didn't go through (uci set or commit failed), so nlbwmon may count from 0 in the new directory; " +
+            "the period files are still in $dir. Free space under /etc and try again.",
+    )
+
+    /**
+     * What stopped the move: the script names the directory itself (a path) when it couldn't
+     * make it, and the period file (a bare name) when a copy failed.
+     */
+    private fun copyFailure(failed: List<String>): String {
+        val dir = failed.firstOrNull { it.startsWith("/") }
+        if (dir != null) return "Couldn't create $dir"
+        return "Couldn't copy ${failed.joinToString(", ").ifEmpty { "a period file" }} to the new directory"
+    }
 
     private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<String> {
         val waited = settleTries * settleStepMs / 1000
