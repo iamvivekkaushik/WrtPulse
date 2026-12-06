@@ -15,6 +15,9 @@ import com.vivekkaushik.wrtpulse.ops.WgAddKeys
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +48,15 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
     var batchFails = false
     var dropOnIfup = false
     var dropOnFetch = false
+
+    /** The fetch runs on the router, but its reply never arrives: the channel closes with no exit status. */
+    var loseFetchReply = false
+
+    /** The batch lands and commits, but the link drops before the reply does. */
+    var dropAfterWrite = false
+
+    /** Runs as ifup is sent: a router switch in the middle of Apply, say. */
+    var onIfup: (() -> Unit)? = null
     var ifupLoads = true
     private var n = 0
 
@@ -64,6 +76,7 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
                 ExecResult(raw, "", 0)
             }
             command == Commands.wgUp("wg0") -> {
+                onIfup?.invoke()
                 if (dropOnIfup) {
                     isConnected = false
                     throw SshException.Disconnected()
@@ -83,8 +96,11 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
                     dropOnFetch = false
                     throw SshException.Timeout(command)
                 }
-                val key = dirs.remove(dir)!!
-                ExecResult("${Commands.SECTION} key\n$key\n${Commands.SECTION} left\nno\n", "", 0)
+                if (loseFetchReply) {
+                    loseFetchReply = false
+                    return ExecResult("", "", -1)
+                }
+                ExecResult("${Commands.SECTION} key\n${dirs.getValue(dir)}\n", "", 0)
             }
             command.startsWith("rm -rf '/tmp/wrtpulse-wg.") -> ExecResult("gone\n", "", 0)
             command.startsWith("d='/tmp/wrtpulse-wg.") -> ExecResult("${Commands.SECTION} missing\n", "", 3)
@@ -103,6 +119,10 @@ private class WgAddRouter(override val target: SshTarget) : SshConnection {
             Regex("^set network\\.(\\w+)\\.(\\w+)='(.*)'$").find(line)?.let { m ->
                 peers.getOrPut(m.groupValues[1]) { linkedMapOf() }[m.groupValues[2]] = m.groupValues[3]
             }
+        }
+        if (dropAfterWrite) {
+            dropAfterWrite = false
+            throw SshException.Timeout(command)
         }
         return ExecResult("", "", 0)
     }
@@ -151,7 +171,8 @@ class WgAddStoreTest {
         maxAttempts = 1,
     )
 
-    private suspend fun store(router: WgAddRouter) = WireGuardStore(session(router), settleStepMs = 1, settleTries = 3).also { it.load() }
+    private suspend fun store(router: WgAddRouter, session: RouterSession = session(router)) =
+        WireGuardStore(session, settleStepMs = 1, settleTries = 3).also { it.load() }
 
     private suspend fun WireGuardStore.fill() {
         openAdd("wg0")
@@ -329,6 +350,67 @@ class WgAddStoreTest {
         s.editAdd { it.copy(name = "x';reboot;'") }
         assertFalse(s.applyAdd())
         assertTrue(router.stdins.isEmpty())
+    }
+
+    @Test
+    fun `a fetch whose reply is lost leaves the key on the router, and Fetch the key again gets it`() = runTest {
+        val router = WgAddRouter(target).apply { loseFetchReply = true }
+        val s = store(router)
+        s.fill()
+        assertTrue(s.applyAdd())
+        var a = (s.addStep as WgAddStep.Added).added
+        assertNull(a.key)
+        assertTrue(a.canRetry)
+        assertEquals(1, router.dirs.size)
+        s.retryFetch()
+        a = (s.addStep as WgAddStep.Added).added
+        assertEquals(WgAddKeys.PRIV, a.key?.reveal())
+        // Checked, then deleted by a second command.
+        assertTrue(a.routerCopyGone)
+        assertTrue(router.dirs.isEmpty())
+        val fetch = router.execs.indexOfLast { it.startsWith("d='/tmp/") }
+        assertTrue(router.execs.drop(fetch + 1).any { it.startsWith("rm -rf '/tmp/wrtpulse-wg.") })
+    }
+
+    @Test
+    fun `a session the app let go during Apply isn't dialled again for the re-reads or the fetch`() = runTest {
+        val router = WgAddRouter(target)
+        val session = session(router)
+        val s = store(router, session)
+        s.fill()
+        router.onIfup = { kotlinx.coroutines.runBlocking { session.disconnect() } }
+        assertFalse(s.applyAdd())
+        assertTrue(s.addOutcome!!, s.addOutcome!!.contains("disconnected from the router"))
+        val afterIfup = router.execs.drop(router.execs.indexOf(Commands.wgUp("wg0")) + 1)
+        assertEquals(emptyList<String>(), afterIfup)
+        assertFalse(router.isConnected)
+        assertEquals(1, router.dirs.size)
+    }
+
+    @Test
+    fun `a write whose reply was lost still gets its ifup once the re-read shows the batch landed`() = runTest {
+        val router = WgAddRouter(target).apply { dropAfterWrite = true }
+        val s = store(router)
+        s.fill()
+        assertTrue(s.applyAdd())
+        val a = (s.addStep as WgAddStep.Added).added
+        assertTrue(router.execs.contains(Commands.wgUp("wg0")))
+        assertTrue(a.live)
+        assertEquals("read back: wg0 has 3 peers · no handshake yet", a.readBack)
+        assertTrue(a.warnings.single().startsWith("The link dropped during the write"))
+        assertNotNull(a.key)
+    }
+
+    @Test
+    fun `the demo's Back while the keys are made isn't undone when they are`() = runTest {
+        val demo = DemoWgPeers()
+        val open = launch { demo.openAdd("wg0") }
+        runCurrent()
+        assertTrue(demo.addStep is WgAddStep.Making)
+        demo.cancelAdd()
+        advanceUntilIdle()
+        open.join()
+        assertNull(demo.addStep)
     }
 
     @Test

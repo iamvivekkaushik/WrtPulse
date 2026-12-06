@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.vivekkaushik.wrtpulse.data.MemoryShareProvider
 import com.vivekkaushik.wrtpulse.data.WgAddStep
 import com.vivekkaushik.wrtpulse.data.WgAdded
@@ -90,7 +91,7 @@ internal fun AddPeerPage(host: WgPeerHost, step: WgAddStep, latencyMs: Int, path
                 when (step) {
                     is WgAddStep.Making -> {
                         Text("Making the keys on the router…", style = mono(10.5f, 500, Wrt.TextDim))
-                        CodeLine(Commands.WG_PEER_KEYGEN_SHOWN)
+                        PrepareCommand(step.iface)
                     }
                     is WgAddStep.Failed -> {
                         Text(step.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp))
@@ -119,6 +120,17 @@ internal fun AddPeerPage(host: WgPeerHost, step: WgAddStep, latencyMs: Int, path
                 }
             }
         }
+    }
+}
+
+/** The keygen pipeline, and the whole prepare (the sweep of old folders, the reads) a tap away. */
+@Composable
+private fun PrepareCommand(iface: String) {
+    var full by remember { mutableStateOf(false) }
+    if (!full) {
+        CodeLine(Commands.WG_PEER_KEYGEN_SHOWN, onView = { full = true })
+    } else {
+        Box(Modifier.clickable { full = false }) { CodeLine(Commands.wgPeerPrepare(iface)) }
     }
 }
 
@@ -232,8 +244,10 @@ private fun PeerReviewSheet(host: WgPeerHost, prep: WgPeerPrep, d: WgPeerDraft, 
             Commands.wgPeerApplyShown(ops, prep.iface, prep.up).forEach { line ->
                 Text(line, style = mono(11f, 500, if (line.startsWith("set ")) Wrt.Green else Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
             }
-            Text("# then, once uci and wg show have the peer:", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
-            Text(Commands.wgPeerFetchShown(prep.dir), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+            Text("# then, once uci and wg show have the peer, the key, and once it checks out, its folder:", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+            Commands.wgPeerFetchShown(prep.dir).forEach { line ->
+                Text(line, style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), softWrap = false)
+            }
         }
         if (prep.up) {
             val (text, color) = when {
@@ -318,10 +332,21 @@ internal fun PeerQrPage(host: WgPeerHost, a: WgAdded, latencyMs: Int) {
             MemoryShareProvider.clear()
         }
     }
+    // Leaving while the key is still on the router, fetchable, deletes it: ask first.
+    var confirmLeave by remember { mutableStateOf(false) }
+    val leave: () -> Unit = {
+        if (a.key == null && a.canRetry) {
+            confirmLeave = true
+        } else {
+            scope.launch { host.finishAdd() }
+        }
+    }
+    // Over WireGuardScreen's own Back, which would finish without asking.
+    androidx.activity.compose.BackHandler(onBack = leave)
     val payload = a.payload()
     val qr = remember(payload) { payload?.let { p -> runCatching { WifiQr.encode(p).toBitmap().asImageBitmap() }.getOrNull() } }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Scan into WireGuard", { scope.launch { host.finishAdd() } }) { WgLatencyTag(latencyMs) }
+        FormTopBar("Scan into WireGuard", leave) { WgLatencyTag(latencyMs) }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -380,12 +405,49 @@ internal fun PeerQrPage(host: WgPeerHost, a: WgAdded, latencyMs: Int) {
                 }
             }
             if (a.key != null) KeyNote(a.routerCopyGone)
-            CodeLine(Commands.wgPeerFetchShown(a.prep.dir))
+            Commands.wgPeerFetchShown(a.prep.dir).forEach { CodeLine(it) }
             if (payload != null) {
                 PrimaryButton("Share .conf") { shareConf(context, a.draft.name, payload) }
             }
-            GhostButton("Done") { scope.launch { host.finishAdd() } }
+            GhostButton("Done", onClick = leave)
             Spacer(Modifier.height(4.dp))
+        }
+    }
+    if (confirmLeave) {
+        LeaveWithoutKeyDialog(
+            a,
+            onLeave = {
+                confirmLeave = false
+                scope.launch { host.finishAdd() }
+            },
+            onStay = { confirmLeave = false },
+        )
+    }
+}
+
+/** Done or Back before the key reached this phone: leaving deletes the router's only copy. */
+@Composable
+private fun LeaveWithoutKeyDialog(a: WgAdded, onLeave: () -> Unit, onStay: () -> Unit) {
+    Dialog(onDismissRequest = onStay) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(1.dp, Wrt.BorderCard, RoundedCornerShape(16.dp))
+                .background(Wrt.BgBar, RoundedCornerShape(16.dp))
+                .padding(18.dp)
+        ) {
+            Text("Leave without the key?", style = sans(15f, 650))
+            Text(
+                "The key hasn't reached this phone. Leaving deletes the router's copy, and then no device can use " +
+                    "${a.draft.name}: it stays in uci until you delete it. Fetch the key again first if the router answers.",
+                style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+                modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+            )
+            CodeLine(Commands.wgPeerFetchShown(a.prep.dir).last())
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton("Delete the key and leave", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onLeave)
+            Spacer(Modifier.height(6.dp))
+            GhostButton("Stay", onClick = onStay)
         }
     }
 }

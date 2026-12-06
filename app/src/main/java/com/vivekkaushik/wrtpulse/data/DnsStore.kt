@@ -150,8 +150,8 @@ class DnsStore(
 
     /**
      * Runs [Commands.dnsApply], then re-reads until [Dns.missing] is empty, then asks dnsmasq
-     * for [lookupName] (or openwrt.org). The exit code doesn't decide; the re-read and the
-     * lookup do.
+     * for [DEFAULT_NAME] (not the name typed for Run test, which may not exist). The exit code
+     * doesn't decide; the re-read and the lookup do.
      */
     suspend fun apply(): Boolean {
         val s = state ?: return false
@@ -188,9 +188,10 @@ class DnsStore(
                 if (i > 0) delay(settleStepMs)
                 val now = read() ?: continue
                 last = now
-                if (Dns.missing(now, d).isEmpty()) {
+                if (Dns.missing(now, d, steps.commits).isEmpty()) {
                     staged = null
-                    val test = runLookup(lookupTarget())
+                    // A fixed name: whether Apply took can't hang on a name typed for Run test.
+                    val test = runLookup(DEFAULT_NAME)
                     val tail = test?.let { " Then " + Dns.lookupLine(it) + " for ${it.name}." } ?: ""
                     return applied(test?.ok != false, "Applied. " + readBack(now) + "." + tail)
                 }
@@ -201,7 +202,7 @@ class DnsStore(
             // uci holding the lines decides whether the draft stays staged; the service is told apart.
             if (Dns.netOps(after, d).isEmpty() && Dns.dohOps(after, d).isEmpty()) staged = null
             val waited = (settleTries - 1) * settleStepMs / 1000
-            return applied(false, "After $waited s, " + Dns.missing(after, d).joinToString("; ") + ".$exit")
+            return applied(false, "After $waited s, " + Dns.missing(after, d, steps.commits).joinToString("; ") + ".$exit")
         } finally {
             applying = false
         }
