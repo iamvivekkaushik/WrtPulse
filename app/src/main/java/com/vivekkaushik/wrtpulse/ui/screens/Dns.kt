@@ -180,7 +180,8 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
                 s.uncommittedIn.filter { it.value > 0 && it.key != DnsState.ANY_PACKAGE }.keys.sorted()
                     .joinToString(", ").ifEmpty { "network, https-dns-proxy or dhcp" } +
                 " from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it " +
-                "changes the provider, which writes the lines there too; it doesn't commit dhcp."
+                "changes the provider, which writes the lines there too. It doesn't commit dhcp itself, but starting or " +
+                "stopping https-dns-proxy does: its init script commits dhcp, lines from outside included."
         )
     }
     when (d.mode) {
@@ -196,6 +197,21 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
     store?.problems()?.forEach { ProblemCard(it) }
     AnsweringCard(s, staged = store?.staged != null)
     Dns.health(s).forEach { ProblemCard(it) }
+    if (store != null && store.staged == null && Dns.startPending(s)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "DNS over HTTPS is chosen, but ${Dns.DOH_PACKAGE} isn't running or isn't enabled at boot.",
+                style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .border(1.dp, Wrt.BorderInput, RoundedCornerShape(9.dp))
+                    .clickable(enabled = editable, onClick = store::stageStart)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) { Text("Start", style = sans(12f, 600)) }
+        }
+    }
     LookupCard(store, staged = store?.staged != null)
     store?.steps()?.takeIf { !it.isEmpty }?.let { steps ->
         Column(
@@ -582,11 +598,12 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
             "After Apply the app re-reads uci, the service, dnsmasq's options and the resolv file until they show " +
                 "the change, then looks up ${DnsStore.DEFAULT_NAME} through dnsmasq."
         )
-        val swept = s.uncommitted - s.uncommittedOutside(steps.commits)
-        if (swept > 0 && steps.commits.isNotEmpty()) {
+        val swept = s.uncommitted - s.uncommittedOutside(steps.writes)
+        if (swept > 0 && steps.writes.isNotEmpty()) {
             NoteCard(
                 "uci already holds $swept uncommitted line${if (swept == 1) "" else "s"} from outside the app in " +
-                    "what Apply commits (${steps.commits.sorted().joinToString(", ").ifEmpty { "nothing" }}). " +
+                    "what Apply commits (${steps.writes.sorted().joinToString(", ")}" +
+                    (if ("dhcp" in steps.writes) "; dhcp through https-dns-proxy's init script" else "") + "). " +
                     "The commit writes ${if (swept == 1) "it" else "them"} too."
             )
         }

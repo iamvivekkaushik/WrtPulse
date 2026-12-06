@@ -218,6 +218,13 @@ data class DnsSteps(
         if (netOps.isNotEmpty()) add("network")
         if (dohOps.isNotEmpty()) add("https-dns-proxy")
     }
+
+    /**
+     * What Apply leaves committed: [commits], and dhcp when it starts or stops https-dns-proxy,
+     * whose init script commits dhcp after adding or removing its dnsmasq entries — and with them
+     * any dhcp line left uncommitted from outside the app.
+     */
+    val writes: Set<String> get() = if (stopDoh || startDoh) commits + "dhcp" else commits
     val isEmpty: Boolean get() = ops.isEmpty() && !stopDoh && !startDoh && !disableDoh
 
     /** The pending bar's count: each uci line, and each service step that isn't one. */
@@ -599,6 +606,15 @@ object Dns {
         }
     }
 
+    /**
+     * DNS over HTTPS is the saved choice, but https-dns-proxy is stopped or not enabled at boot:
+     * Apply with nothing changed would start it ([steps]).
+     */
+    fun startPending(s: DnsState): Boolean {
+        val saved = saved(s)
+        return saved.mode == DnsMode.DOH && !steps(s, saved).isEmpty
+    }
+
     /** The Internet & WAN row: `Quad9 · custom`, `over HTTPS · Cloudflare`. */
     fun hubSummary(s: DnsState): String {
         val d = saved(s)
@@ -651,7 +667,7 @@ object Dns {
             }
             DnsMode.OTHER -> Unit
         }
-        val left = s.uncommittedIn.filterKeys { it == DnsState.ANY_PACKAGE || it in commits }
+        val left = s.uncommittedIn.filter { it.value > 0 && (it.key == DnsState.ANY_PACKAGE || it.key in commits) }
         val n = left.values.sum()
         if (n > 0) {
             val where = left.keys.filter { it != DnsState.ANY_PACKAGE }.sorted().joinToString(", ").ifEmpty { null }

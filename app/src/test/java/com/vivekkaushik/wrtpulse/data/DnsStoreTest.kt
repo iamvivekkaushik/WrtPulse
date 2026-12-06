@@ -413,7 +413,7 @@ class DnsStoreTest {
     }
 
     @Test
-    fun `a configured proxy that was stopped can be started by picking DNS over HTTPS again`() = runTest {
+    fun `a configured proxy that was stopped is started from the health card's Start`() = runTest {
         val router = DnsRouter(target)
         val store = store(router)
         store.load()
@@ -425,13 +425,24 @@ class DnsStoreTest {
         store.load()
         assertEquals(DnsMode.DOH, Dns.savedMode(store.state!!))
         assertEquals(store.draft(), Dns.saved(store.state!!))
-        store.setMode(DnsMode.DOH)
+        assertTrue(Dns.startPending(store.state!!))
+        assertNull(store.staged)
+        store.stageStart()
         val steps = store.steps()!!
         assertTrue(steps.startDoh)
         assertTrue(steps.ops.isEmpty())
         assertTrue(store.apply())
         assertTrue(store.outcome!!.message, store.outcome!!.ok)
         assertTrue(router.running && router.boot)
+        // Running and enabled: nothing to start, and Start stages nothing.
+        assertFalse(Dns.startPending(store.state!!))
+        store.stageStart()
+        assertNull(store.staged)
+        // Picking the selected mode again still stages the start too.
+        router.running = false
+        store.load()
+        store.setMode(DnsMode.DOH)
+        assertTrue(store.steps()!!.startDoh)
     }
 
     @Test
