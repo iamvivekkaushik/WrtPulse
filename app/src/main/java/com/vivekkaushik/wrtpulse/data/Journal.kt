@@ -266,11 +266,14 @@ const val LEFT_BEFORE_ANSWER = "Left before the router answered; the change may 
  * and a [CancellationException] passes every `catch (e: SshException)`), the entry is closed as
  * [LEFT_BEFORE_ANSWER] instead of dropped. An entry already closed stays as it is; so does a
  * handle a store keeps in a field, which a later task then cannot close under its own text.
+ * [rollback] is read when the cancel lands: what a store that arms one has armed by then
+ * (null for none). A store whose pre-apply snapshot runs first calls this only once it is
+ * done, so leaving during the snapshot, before anything is sent, writes no entry.
  */
-suspend fun JournalHandle?.closeOnCancel(): JournalHandle? {
+suspend fun JournalHandle?.closeOnCancel(rollback: () -> String? = { null }): JournalHandle? {
     val handle = this ?: return null
     currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-        if (cause is CancellationException) handle.failed(LEFT_BEFORE_ANSWER, exitCode = null)
+        if (cause is CancellationException) handle.failed(LEFT_BEFORE_ANSWER, exitCode = null, rollback = rollback())
     }
     return handle
 }

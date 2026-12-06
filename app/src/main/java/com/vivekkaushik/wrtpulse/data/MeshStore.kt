@@ -729,7 +729,10 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             JournalArea.Wireless, "Network › Mesh", done.substringBefore('.'), diff,
             listOf("uci commit wireless && wifi reload   # rollback armed", Commands.WIFI_CONFIRM),
-        ).closeOnCancel()
+        )
+        // What a cancel finds armed: with no confirm, the router's watcher puts the old wireless back.
+        var armed = "armed · not confirmed; the router's watcher puts the old wireless config back"
+        journal.closeOnCancel { armed }
         try {
             try {
                 session.exec(Commands.wifiApply(ops), timeoutMs = 60_000).requireOk("apply wireless")
@@ -744,6 +747,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
             notice = "Applied. Waiting for the SSIDs to come back…"
             if (waitForAps(expected)) {
                 runCatching { session.exec(Commands.WIFI_CONFIRM, timeoutMs = 10_000) }
+                armed = "armed · disarmed"
                 load()
                 notice = done
                 journal?.kept(readBack = "every AP back on the air with a channel", rollback = "armed · disarmed")
@@ -753,6 +757,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
                 session.exec(Commands.HOSTAPD_REJECTIONS, timeoutMs = 10_000).stdout.trim().lines().filter { it.isNotBlank() }
             }.getOrDefault(emptyList())
             runCatching { session.exec(Commands.WIFI_ROLLBACK_NOW, timeoutMs = 30_000) }
+            armed = "armed · put back by the app"
             delay(3_000)
             load()
             error = "Rolled back: the SSIDs did not come back within ${AP_WAIT_ROUNDS * AP_WAIT_MS / 1000} s" +
