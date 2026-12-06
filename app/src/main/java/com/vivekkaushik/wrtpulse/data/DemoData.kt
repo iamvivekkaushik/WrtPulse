@@ -491,6 +491,64 @@ object Demo {
     fun wgPrep(pub: String): com.vivekkaushik.wrtpulse.ops.WgPeerPrep? =
         wg.interfaces.firstOrNull { it.name == "wg0" }?.let { com.vivekkaushik.wrtpulse.ops.WgAdd.prep(wgPrepRaw(pub), it) }
 
+    /**
+     * System › Change journal (#25) in demo mode: the design's entries, timed back from [nowMs].
+     * Masked, as stored entries are.
+     */
+    fun journal(nowMs: Long): List<JournalEntry> {
+        fun ago(minutes: Long): Long = nowMs - minutes * 60_000L
+        val r = "demo"
+        return listOf(
+            JournalEntry(
+                1, r, ago(12), JournalArea.Clients, "Pause kids-tablet until 21:40", "Clients",
+                JournalResult.Kept, exitCode = 0, readBack = "Paused — the live rule ends 21:40", rollback = "none armed",
+                commands = listOf("nft add rule inet fw4 wrtpulse_pause ether saddr 3a:91:c4:0e:22:71 drop comment \"until 21:40\""),
+            ),
+            JournalEntry(
+                2, r, ago(40), JournalArea.Firewall, "Block hp-envy-printer from wan", "Network › Firewall & security › Rules",
+                JournalResult.Kept, exitCode = 0, readBack = "rule present · REJECT", rollback = "armed 15 s · disarmed",
+                diff = listOf(
+                    "+ firewall.@rule[12]=rule",
+                    "+ firewall.@rule[12].name='block-printer-wan'",
+                    "+ firewall.@rule[12].src='lan'",
+                    "+ firewall.@rule[12].src_ip='192.168.1.60'",
+                    "+ firewall.@rule[12].dest='wan'",
+                    "+ firewall.@rule[12].target='REJECT'",
+                ),
+                commands = listOf("uci commit firewall && /etc/init.d/firewall reload"),
+            ),
+            JournalEntry(
+                3, r, ago(54), JournalArea.Firewall, "Zone lan input ACCEPT → REJECT", "Network › Firewall & security › Zones",
+                JournalResult.RolledBack, why = "no reply in 15 s · put back", exitCode = null,
+                readBack = "the app could not reach the router to confirm", rollback = "armed 15 s · the router put the old file back",
+                diff = listOf("- firewall.@zone[0].input='ACCEPT'", "+ firewall.@zone[0].input='REJECT'"),
+                commands = listOf("uci commit firewall && /etc/init.d/firewall reload"),
+            ),
+            JournalEntry(
+                4, r, ago(81), JournalArea.Wireless, "radio0.channel 6 → 11", "Network › Wireless",
+                JournalResult.Kept, exitCode = 0, readBack = "wireless re-read after wifi reload", rollback = "none: a wireless apply arms no rollback",
+                diff = listOf("- radio0.channel='6'", "+ radio0.channel='11'"),
+                commands = listOf("uci commit wireless && wifi reload"),
+            ),
+            JournalEntry(
+                5, r, ago(1_355), JournalArea.Wireless, "Guest Wi-Fi password changed", "Network › Wireless › Guest Wi-Fi",
+                JournalResult.Kept, exitCode = 0, readBack = "Guest Wi-Fi switched on.", rollback = "none armed",
+                diff = listOf("- wrtpulse_guest_ap0.key='${JournalMask.MASK}'", "+ wrtpulse_guest_ap0.key='${JournalMask.MASK}'"),
+                commands = listOf("uci commit wireless && wifi reload"),
+            ),
+            JournalEntry(
+                6, r, ago(1_390), JournalArea.System, "Install sqm-scripts", "Network › Smart queue (SQM)",
+                JournalResult.Failed, why = "Failed: download failed (exit 255)", exitCode = 255,
+                commands = listOf("opkg update && opkg install sqm-scripts"),
+            ),
+            JournalEntry(
+                7, r, ago(1_418), JournalArea.System, "Hostname OpenWrt → home-gw", "System",
+                JournalResult.Kept, exitCode = 0, readBack = "the router took it", rollback = "none armed",
+                commands = listOf("uci set system.@system[0].hostname='home-gw' && uci commit system && /etc/init.d/system reload"),
+            ),
+        )
+    }
+
     const val SAVED_HOST_KEY = "SHA256:Ml3f9K2vQ8xJ4nP7wRsT1uYbC6dE0aGhIjLmN5oZqXk"
     const val NEW_HOST_KEY = "SHA256:e177vBqU3cW9kD5mA8sF2gH6jK1lZ4xN7pR0tY3uQmR"
 }

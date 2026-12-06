@@ -808,8 +808,19 @@ class WifiStore(private val session: RouterSession) : Refreshable {
         problems().firstOrNull()?.let { error = it; return false }
         applying = true
         error = null
+        // The journal (#25) gets the sheet's diff, keys already masked there, and the typed keys
+        // themselves to mask anywhere else they might turn up.
+        val diff = JournalTitles.diff(diffLines()) + networkOps().map { "+ ${it.removePrefix("set ")}" } + firewallLines()
+        val journal = session.journal?.begin(
+            JournalArea.Wireless, "Network › Wireless", JournalTitles.of("Wireless", diff), diff,
+            listOf(commitLine().removePrefix("$ ")),
+            secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
+                drafts.map { it.key },
+        )
         return try {
             beforeApply?.invoke()
+            // Armed only now: leaving during the snapshot sent nothing, and writes no entry.
+            journal.closeOnCancel()
             val netOps = networkOps()
             val packages = listOf("wireless") + if (netOps.isEmpty()) emptyList() else listOf("network")
             val script = Commands.uciBatch(ops() + netOps, packages, reload = reload())
@@ -819,10 +830,12 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             drafts.clear()
             deletions.clear()
             load()
+            journal?.kept(readBack = "wireless re-read after wifi reload", rollback = "none: a wireless apply arms no rollback")
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
             error = e.message
+            journal?.failed(e.message, rollback = "none: a wireless apply arms no rollback")
             afterApply?.invoke(false)
             false
         } finally {

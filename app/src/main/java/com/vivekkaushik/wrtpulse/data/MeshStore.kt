@@ -90,7 +90,12 @@ class MeshStore(private val session: RouterSession) : Refreshable {
      * Restores the snapshot the node keeps and reboots it. "restored" when the reboot is
      * away; the link drops right after, which is the expected end of this.
      */
-    suspend fun restoreOnRouterSnapshot(): String {
+    suspend fun restoreOnRouterSnapshot(): String = session.journal.action(
+        JournalArea.Network, "Network › Mesh › Leave the mesh", "Restore the pre-mesh snapshot and reboot",
+        listOf(Commands.NODE_RESTORE_SNAPSHOT),
+    ) { restoreSnapshotRun() }
+
+    private suspend fun restoreSnapshotRun(): String {
         val out = try {
             session.exec(Commands.NODE_RESTORE_SNAPSHOT, timeoutMs = 120_000).stdout.trim()
         } catch (e: SshException) {
@@ -530,12 +535,17 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         error = null
         notice = null
         swapLog = null
+        val journal = session.journal?.begin(
+            JournalArea.System, "Network › Mesh", "Swap ${swap.remove} for ${swap.install}",
+            commands = listOf(Commands.wpadSwap(swap.remove, swap.install, manager)),
+        ).closeOnCancel()
         try {
             session.exec(Commands.wpadSwap(swap.remove, swap.install, manager), timeoutMs = 20_000)
                 .requireOk("swap wpad")
         } catch (e: SshException) {
             if (e !is SshException.Disconnected && e !is SshException.Timeout) {
                 error = e.message
+                journal?.failed(e.message)
                 swapping = false
                 return false
             }
@@ -555,9 +565,18 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         }
         swapping = false
         return when (verdict) {
-            "ok" -> { notice = "${swap.install} is in. The radios are back."; load(); true }
-            "failed" -> { error = "${swap.install} did not go in; the router kept ${swap.remove}. See the log below."; load(); false }
-            else -> { error = "The router has not answered since the swap. Give it a minute, then pull to refresh."; false }
+            "ok" -> { notice = "${swap.install} is in. The radios are back."; journal?.kept(readBack = notice); load(); true }
+            "failed" -> {
+                error = "${swap.install} did not go in; the router kept ${swap.remove}. See the log below."
+                journal?.rolledBack(error, rollback = "the router kept ${swap.remove}")
+                load()
+                false
+            }
+            else -> {
+                error = "The router has not answered since the swap. Give it a minute, then pull to refresh."
+                journal?.failed(error, exitCode = null)
+                false
+            }
         }
     }
 
@@ -706,6 +725,14 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         error = null
         notice = null
         val expected = expectedApCount()
+        val diff = JournalTitles.batch(ops)
+        val journal = session.journal?.begin(
+            JournalArea.Wireless, "Network › Mesh", done.substringBefore('.'), diff,
+            listOf("uci commit wireless && wifi reload   # rollback armed", Commands.WIFI_CONFIRM),
+        )
+        // What a cancel finds armed: with no confirm, the router's watcher puts the old wireless back.
+        var armed = "armed · not confirmed; the router's watcher puts the old wireless config back"
+        journal.closeOnCancel { armed }
         try {
             try {
                 session.exec(Commands.wifiApply(ops), timeoutMs = 60_000).requireOk("apply wireless")
@@ -713,25 +740,30 @@ class MeshStore(private val session: RouterSession) : Refreshable {
                 // The reload takes the app's own Wi-Fi with it; anything else is a real failure.
                 if (e !is SshException.Disconnected && e !is SshException.Timeout) {
                     error = "Failed: ${e.message}"
+                    journal?.failed(e.message)
                     return false
                 }
             }
             notice = "Applied. Waiting for the SSIDs to come back…"
             if (waitForAps(expected)) {
                 runCatching { session.exec(Commands.WIFI_CONFIRM, timeoutMs = 10_000) }
+                armed = "armed · disarmed"
                 load()
                 notice = done
+                journal?.kept(readBack = "every AP back on the air with a channel", rollback = "armed · disarmed")
                 return true
             }
             val rejected = runCatching {
                 session.exec(Commands.HOSTAPD_REJECTIONS, timeoutMs = 10_000).stdout.trim().lines().filter { it.isNotBlank() }
             }.getOrDefault(emptyList())
             runCatching { session.exec(Commands.WIFI_ROLLBACK_NOW, timeoutMs = 30_000) }
+            armed = "armed · put back by the app"
             delay(3_000)
             load()
             error = "Rolled back: the SSIDs did not come back within ${AP_WAIT_ROUNDS * AP_WAIT_MS / 1000} s" +
                 (if (rejected.isNotEmpty()) " — hostapd rejected ${rejected.joinToString(", ")}" else "") +
                 ". The previous wireless settings are restored."
+            journal?.rolledBack(error, rollback = "armed · put back by the app")
             return false
         } finally {
             applying = false
@@ -773,11 +805,17 @@ class MeshStore(private val session: RouterSession) : Refreshable {
         applying = true
         error = null
         notice = null
+        val diff = JournalTitles.batch(ops)
+        val journal = session.journal?.begin(
+            if ("wireless" in packages) JournalArea.Wireless else JournalArea.Network, "Network › Mesh",
+            done.substringBefore('.'), diff, listOf(packages.joinToString(" && ") { "uci commit $it" } + " && $reload"),
+        ).closeOnCancel()
         return try {
             session.exec(Commands.uciBatch(ops, packages, reload), timeoutMs = 60_000)
                 .requireOk("uci batch")
             load()
             notice = done
+            journal?.kept(readBack = done, rollback = "none armed")
             true
         } catch (e: SshException) {
             // A wifi reload drops the app's own Wi-Fi for a moment; a lost link right after
@@ -786,6 +824,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
             // is retried once the link is back rather than left to the next timer tick.
             if (e is SshException.Disconnected || e is SshException.Timeout) {
                 notice = "$done The link dropped during the reload, which is expected on Wi-Fi."
+                journal?.kept(readBack = notice, rollback = "none armed", exitCode = null)
                 repeat(4) {
                     delay(4_000)
                     load()
@@ -794,6 +833,7 @@ class MeshStore(private val session: RouterSession) : Refreshable {
                 true
             } else {
                 error = e.message
+                journal?.failed(e.message)
                 false
             }
         } finally {

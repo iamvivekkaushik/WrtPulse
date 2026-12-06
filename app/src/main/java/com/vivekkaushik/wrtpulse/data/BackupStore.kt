@@ -203,7 +203,13 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
     suspend fun removeIncludePath(path: String): String =
         writeIncludes(includeList - path, "Removed $path")
 
-    private suspend fun writeIncludes(paths: List<String>, done: String): String {
+    private suspend fun writeIncludes(paths: List<String>, done: String): String =
+        session.journal.action(
+            JournalArea.System, "System › Backup & restore", "Backup list: ${done.replaceFirstChar { it.lowercase() }}",
+            listOf(Commands.writeSysupgradeConf(paths)),
+        ) { writeIncludesRun(paths, done) }
+
+    private suspend fun writeIncludesRun(paths: List<String>, done: String): String {
         busy = true
         return try {
             val out = session.exec(Commands.writeSysupgradeConf(paths), timeoutMs = 30_000)
@@ -335,8 +341,16 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
         }
     }
 
+    /** The journal entry (#25) of the restore, opened just before the unpack. */
+    private var journal: JournalHandle? = null
+
     /** The only write: unpack over /, then reboot. Refused unless every gate is met. */
-    suspend fun restore(): String {
+    suspend fun restore(): String = restoreRun().also { msg ->
+        journal?.judge(msg)
+        journal = null
+    }
+
+    private suspend fun restoreRun(): String {
         val c = candidate ?: return "Failed: nothing staged."
         restoreBlock(c)?.let { return "Failed: $it" }
         busy = true
@@ -353,6 +367,10 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
             }
         }
         progress = "Unpacking the archive over /…"
+        journal = session.journal?.begin(
+            JournalArea.System, "System › Backup & restore", "Restore ${c.source}",
+            commands = listOf(Commands.RESTORE_APPLY, Commands.REBOOT),
+        ).closeOnCancel()
         return try {
             val out = try {
                 session.exec(Commands.RESTORE_APPLY, timeoutMs = 120_000)

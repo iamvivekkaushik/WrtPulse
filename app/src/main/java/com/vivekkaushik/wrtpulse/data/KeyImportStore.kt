@@ -305,6 +305,15 @@ class KeyImportStore(
         val proveAt = addStep("Prove it: a fresh login as ${target.username}@${target.label} with this key", Commands.KEY_PROOF)
         val saveAt = addStep("Keep it for this router, sealed with the Android Keystore", null)
         val removeAt = plan.removeOld?.let { addStep("Take the app's own key, ${nameOf(it)}, off the router", Commands.removeKey(it.blob)) }
+        // Journaled (#25) when it writes to the router: the add, the proof, the removal, with
+        // every key blob masked. A switch to a key already there writes nothing and isn't.
+        if (plan.add != null || plan.removeOld != null) {
+            journal = session.journal?.begin(
+                JournalArea.System, "System › SSH keys › Use my own key", "Switch to the imported key ${nameOf(key)}",
+                commands = listOfNotNull(plan.add, Commands.KEY_PROOF, plan.removeOld?.let { Commands.removeKey(it.blob) }),
+                secrets = listOfNotNull(key.blob, plan.removeOld?.blob),
+            ).closeOnCancel()
+        }
 
         if (plan.add != null && addAt != null) {
             mark(addAt, ImportStep.State.Running)
@@ -390,7 +399,10 @@ class KeyImportStore(
         running = true
         return withContext(NonCancellable) {
             try {
-                takeOff(done, old)
+                takeOff(done, old).also { msg ->
+                    journal?.judge(msg)
+                    journal = null
+                }
             } finally {
                 running = false
             }
@@ -405,6 +417,10 @@ class KeyImportStore(
             return "Failed: the key WrtPulse signs in with isn't in authorized_keys, so ${nameOf(old)} stays."
         }
         if (currentKeyOrNull()?.blob == old.blob) return "Failed: WrtPulse still signs in with ${nameOf(old)}."
+        journal = session.journal?.begin(
+            JournalArea.System, "System › SSH keys › Use my own key", "Remove the app's old key ${nameOf(old)}",
+            commands = listOf(Commands.removeKey(old.blob)), secrets = listOf(old.blob),
+        ).closeOnCancel()
         val ran = execOrNull(Commands.removeKey(old.blob))
         val after = readRouter() ?: return "Failed: couldn't re-read authorized_keys."
         router = after
@@ -504,8 +520,21 @@ class KeyImportStore(
         if (at in steps.indices) steps[at] = steps[at].copy(state = state, detail = detail)
     }
 
+    /** The journal entry of the switch or removal in flight. */
+    private var journal: JournalHandle? = null
+
     private fun finish(result: ImportOutcome): ImportOutcome {
         outcome = result
+        journal?.let { j ->
+            when (result) {
+                is ImportOutcome.Switched -> j.kept(
+                    readBack = steps.joinToString("; ") { "${it.label}: ${it.state.name.lowercase()}" + (it.detail?.let { d -> " ($d)" } ?: "") },
+                    exitCode = null,
+                )
+                is ImportOutcome.Failed -> j.failed(result.message, exitCode = null)
+            }
+        }
+        journal = null
         return result
     }
 

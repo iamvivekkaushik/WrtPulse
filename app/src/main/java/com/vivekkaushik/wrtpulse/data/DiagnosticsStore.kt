@@ -240,7 +240,11 @@ class DiagnosticsStore(
      * The router is read again when the install doesn't answer as well: on slow flash it can
      * outlast the wait and still go in, and the page goes by what the router has.
      */
-    suspend fun install(offer: DiagOffer): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(offer: DiagOffer): String =
+        session.journal.action(JournalArea.System, "System › Diagnostics", "Install ${offer.pkg}", listOf(Commands.installPackage(offer.pkg))) { installRun(offer) }
+
+    private suspend fun installRun(offer: DiagOffer): String {
         var lost: String? = null
         val result = try {
             session.exec(Commands.installPackage(offer.pkg), timeoutMs = INSTALL_TIMEOUT_MS)

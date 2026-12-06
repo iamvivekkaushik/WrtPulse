@@ -232,6 +232,14 @@ class DdnsStore(
             } catch (e: SshException) {
                 return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
             }
+            // The journal (#25) gets the batch as the page shows it, password and URL masked, and
+            // the typed secrets themselves to mask anywhere else.
+            val diff = JournalTitles.batch(shownOps())
+            journal = session.journal?.begin(
+                JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", JournalTitles.of("Dynamic DNS", diff), diff,
+                Commands.ddnsApplyShown(ops, enable),
+                secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
+            ).closeOnCancel()
             val result = try {
                 session.execWithInput(command, Commands.ddnsBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -263,8 +271,13 @@ class DdnsStore(
         return done
     }
 
+    /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
+    private var journal: JournalHandle? = null
+
     private fun applied(kept: Boolean, message: String): Boolean {
         outcome = DdnsOutcome(kept, message)
+        journal?.let { if (kept) it.kept(readBack = message, rollback = "none armed") else it.failed(message) }
+        journal = null
         afterApply?.invoke(kept)
         return kept
     }
@@ -377,6 +390,10 @@ class DdnsStore(
             val before = read() ?: return updated(section, false, "Couldn't read the router first: $error")
             val since = before.uptime ?: 0L
             val seen = before.log.toSet()
+            updateJournal = session.journal?.begin(
+                JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", "Dynamic DNS: update $section now",
+                commands = listOf(Commands.ddnsUpdateNow(section)),
+            ).closeOnCancel()
             // The updater that ran before the restart is stopped with SIGTERM and logs it; nothing
             // it logs is this update's outcome.
             val oldTag = before.runs[section]?.pid?.let { "ddns-scripts[$it]" }
@@ -415,8 +432,13 @@ class DdnsStore(
 
     fun startUpdate(section: String): Job = scope.launch { updateNow(section) }
 
+    /** The journal entry (#25) of the Update now in flight, closed by [updated]. */
+    private var updateJournal: JournalHandle? = null
+
     private fun updated(section: String, ok: Boolean, message: String): Boolean {
         updateOutcome = section to DdnsOutcome(ok, message)
+        updateJournal?.let { if (ok) it.kept(readBack = message, rollback = "none armed") else it.failed(message, exitCode = null) }
+        updateJournal = null
         return ok
     }
 
@@ -431,7 +453,11 @@ class DdnsStore(
     }
 
     /** Runs the install the user approved, then re-reads: what the package brings has to be there now. */
-    suspend fun install(pkg: String): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(pkg: String): String =
+        session.journal.action(JournalArea.System, "Network › Internet & WAN › Dynamic DNS", "Install $pkg", listOf(Commands.ddnsInstall(pkg))) { installRun(pkg) }
+
+    private suspend fun installRun(pkg: String): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {

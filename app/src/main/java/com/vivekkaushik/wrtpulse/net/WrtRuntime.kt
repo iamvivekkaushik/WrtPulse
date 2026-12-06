@@ -22,6 +22,12 @@ object WrtRuntime {
     /** Seals and opens credential blobs with the app's Keystore key. */
     val vault by lazy { KeystoreCrypto() }
 
+    /**
+     * Work that has to outlive the screen that started it: the change journal's inserts. Never
+     * cancelled; each job is short.
+     */
+    val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
     /** The connection the app is currently driving. Replaced on router switch. */
     var session: RouterSession? = null
 

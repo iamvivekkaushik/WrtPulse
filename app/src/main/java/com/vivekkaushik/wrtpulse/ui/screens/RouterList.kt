@@ -529,7 +529,7 @@ internal fun forgetRouterNotes(
                 "are deleted from this phone."
             else -> "Its saved password or key, its pinned host key and the $snippets terminal snippets " +
                 "kept for it are deleted from this phone."
-        } + " Nothing changes on the router."
+        } + " So is its change journal. Nothing changes on the router."
     )
 }
 

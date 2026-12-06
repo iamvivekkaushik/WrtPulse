@@ -114,6 +114,40 @@ class RootPasswordStoreTest {
         assertEquals("passwd ran once; the retry only logs in", 1, router.inputs.size)
     }
 
+    /** Root's entry moved, so the change landed: journaled kept, saying it is not proven yet, once. */
+    @Test
+    fun `a change that landed but is not proven yet is journaled kept, and Check again adds nothing`() = runBlocking {
+        val router = FakeRootRouter(dropbear = "", keys = 0)
+        val (live, store) = keyRouter(router)
+        val sink = ListSink()
+        live.journal = testJournal(sink)
+        router.passwordLoginsTimeOut = true
+        assertTrue(store.change(NEW.toCharArray()) is PasswordChange.Unproven)
+        val e = sink.entries.single()
+        assertEquals("Change root password", e.title)
+        assertEquals(JournalResult.Kept, e.result)
+        assertTrue(e.readBack!!, e.readBack!!.startsWith("root's entry changed; not proven by a fresh login yet: "))
+        router.passwordLoginsTimeOut = false
+        store.checkAgain()
+        assertEquals(1, sink.entries.size)
+    }
+
+    /** Root's entry moved, but the fresh login with the new password was refused: no retry, so not kept. */
+    @Test
+    fun `a change whose fresh login was refused is journaled failed, not kept`() = runBlocking {
+        val router = FakeRootRouter(dropbear = "", keys = 0)
+        val (live, store) = keyRouter(router)
+        val sink = ListSink()
+        live.journal = testJournal(sink)
+        router.refusePasswordLogins = true
+        val result = store.change(NEW.toCharArray())
+        assertTrue(result is PasswordChange.Unproven && !result.canRetry)
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertTrue(e.why!!, e.why!!.startsWith("A fresh login as root with the new password was refused, although root's entry changed."))
+        assertEquals(null, e.readBack)
+    }
+
     @Test
     fun `a refusal from passwd is a failure, and nothing is logged into or saved`() = runBlocking {
         val router = FakeRootRouter().apply { passwdExit = 1; passwdStderr = "passwd: unknown user root" }

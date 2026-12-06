@@ -162,6 +162,12 @@ class PackageStore(private val session: RouterSession) {
     /** Runs one write, then reloads so the screen shows the router's answer, not the app's hope. */
     private suspend fun run(command: String, okMessage: String, name: String): String {
         if (!Commands.safePackageName(name)) return "Failed: unsupported package name."
+        // "Installed foo" → the journal's title (#25).
+        val title = okMessage.replaceFirst("Installed", "Install").replaceFirst("Removed", "Remove").replaceFirst("Upgraded", "Upgrade")
+        return session.journal.action(JournalArea.System, "System › Packages", title, listOf(command)) { runWrite(command, okMessage) }
+    }
+
+    private suspend fun runWrite(command: String, okMessage: String): String {
         busy = true
         return try {
             val out = session.exec(command, timeoutMs = 300_000)

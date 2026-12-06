@@ -370,13 +370,21 @@ class FirmwareStore(private val session: RouterSession) {
     suspend fun flash(): String {
         val target = image ?: return "Failed: nothing downloaded yet."
         flashBlock(backupDone, backupWaived, image, check?.safe)?.let { return "Failed: $it" }
+        return session.journal.action(
+            JournalArea.System, "System › Firmware upgrade",
+            "Flash ${target.path.substringAfterLast('/')}" + if (keepSettings) " (settings kept)" else " (settings wiped)",
+            listOf(Commands.flash(target.path, keepSettings)),
+        ) { flashRun(target.path) }
+    }
+
+    private suspend fun flashRun(path: String): String {
         busy = true
         beforeBoard = board
         watchLog.clear()
         watchEnd = null
         afterBoard = null
         return try {
-            session.exec(Commands.flash(target.path, keepSettings), timeoutMs = 20_000)
+            session.exec(Commands.flash(path, keepSettings), timeoutMs = 20_000)
             flashing = true
             FLASHING_MESSAGE
         } catch (e: SshException) {
@@ -445,6 +453,13 @@ class FirmwareStore(private val session: RouterSession) {
     /** Puts the user's packages back on the new image. Only offered once the router is back. */
     suspend fun reinstallPackages(): String {
         if (userPackages.isEmpty()) return "Nothing to reinstall."
+        return session.journal.action(
+            JournalArea.System, "System › Firmware upgrade", "Reinstall ${userPackages.size} package(s) after the upgrade",
+            listOf(Commands.reinstall(userPackages)),
+        ) { reinstallRun() }
+    }
+
+    private suspend fun reinstallRun(): String {
         busy = true
         progress = "Reinstalling ${userPackages.size} package(s)…"
         return try {

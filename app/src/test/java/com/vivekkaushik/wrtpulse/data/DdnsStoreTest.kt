@@ -243,6 +243,34 @@ class DdnsStoreTest {
         assertEquals(listOf("home-gw.duckdns.org", "lab.duckdns.org"), store.endpointHosts())
     }
 
+    /** The change journal (#25): the batch as the page shows it and the verdict; the token never. */
+    @Test
+    fun `the change journal lists Apply and Update now and never the token`() = runTest {
+        val scenarios: List<(DdnsRouter) -> Unit> = listOf({}, { it.commitFails = true }, { it.dropOnApply = true })
+        scenarios.forEach { prepare ->
+            val router = DdnsRouter(target)
+            val sink = ListSink()
+            val session = session(router).also { it.journal = testJournal(sink) }
+            val store = DdnsStore(session, this, settleStepMs = 10, settleTries = 3, updateStepMs = 10, updateTries = 3)
+            store.load()
+            store.stageDuck()
+            store.edit("myddns") { it.copy(secret = "$CANARY-2") }
+            prepare(router)
+            store.apply()
+            val e = sink.entries.single()
+            assertEquals(JournalArea.Network, e.area)
+            assertEquals(if (store.outcome!!.ok) JournalResult.Kept else JournalResult.Failed, e.result)
+            assertTrue(e.everything(), e.diff.any { it.startsWith("+ ddns.duckdns.password=") })
+            assertFalse(e.everything(), e.everything().contains(CANARY))
+        }
+        val router = DdnsRouter(target)
+        val sink = ListSink()
+        val store = DdnsStore(session(router).also { it.journal = testJournal(sink) }, this, settleStepMs = 10, settleTries = 3, updateStepMs = 10, updateTries = 3)
+        store.load()
+        store.updateNow("myddns")
+        assertEquals("Dynamic DNS: update myddns now", sink.entries.single().title)
+    }
+
     @Test
     fun `the token never shows in a command, a message, the state or a shown line`() = runTest {
         val scenarios: List<(DdnsRouter) -> Unit> = listOf(
