@@ -780,25 +780,33 @@ class MeshStore(private val session: RouterSession) : Refreshable {
             }
             notice = UiText.res(R.string.mesh_wifi_waiting)
             if (waitForAps(expected)) {
-                runCatching { session.exec(Commands.WIFI_CONFIRM, timeoutMs = 10_000) }
-                armed = UiText.res(R.string.mesh_journal_rollback_disarmed)
+                // Disarmed only once the router said so; a leave mid-confirm is passed on, so
+                // the entry doesn't claim a confirm the router may never have had.
+                val confirmed = runCatchingUnlessCancelled {
+                    session.exec(Commands.WIFI_CONFIRM, timeoutMs = 10_000).stdout.contains("confirmed")
+                }.getOrDefault(false)
+                if (confirmed) armed = UiText.res(R.string.mesh_journal_rollback_disarmed)
                 load()
                 notice = done
-                journal?.kept(readBack = UiText.res(R.string.mesh_journal_aps_back), rollback = UiText.res(R.string.mesh_journal_rollback_disarmed))
+                journal?.kept(readBack = UiText.res(R.string.mesh_journal_aps_back), rollback = armed)
                 return true
             }
-            val rejected = runCatching {
+            val rejected = runCatchingUnlessCancelled {
                 session.exec(Commands.HOSTAPD_REJECTIONS, timeoutMs = 10_000).stdout.trim().lines().filter { it.isNotBlank() }
             }.getOrDefault(emptyList())
-            runCatching { session.exec(Commands.WIFI_ROLLBACK_NOW, timeoutMs = 30_000) }
-            armed = UiText.res(R.string.mesh_journal_rollback_app)
+            // Put back by the app when the router says so, or when its wifi reload took the link
+            // before the reply; a leave before it was sent is passed on, like the confirm's.
+            val putBack = runCatchingUnlessCancelled {
+                session.exec(Commands.WIFI_ROLLBACK_NOW, timeoutMs = 30_000).stdout.contains("rolled-back")
+            }.getOrElse { it is SshException.Disconnected || it is SshException.Timeout }
+            if (putBack) armed = UiText.res(R.string.mesh_journal_rollback_app)
             delay(3_000)
             load()
             val seconds = (AP_WAIT_ROUNDS * AP_WAIT_MS / 1000).toInt()
             val why = if (rejected.isEmpty()) UiText.res(R.string.mesh_error_rolled_back, seconds)
             else UiText.res(R.string.mesh_error_rolled_back_rejected, seconds, rejected.joinToString(", "))
             error = why
-            journal?.rolledBack(why, rollback = UiText.res(R.string.mesh_journal_rollback_app))
+            journal?.rolledBack(why, rollback = armed)
             return false
         } finally {
             applying = false

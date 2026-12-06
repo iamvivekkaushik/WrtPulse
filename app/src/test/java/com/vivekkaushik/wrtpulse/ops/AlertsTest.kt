@@ -4,6 +4,7 @@ import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -414,6 +415,28 @@ class AlertEvaluateTest {
         val e = eval(AlertState(), DialOutcome.Silent("timeout"), settings = all.with(AlertKind.Offline, false))
         assertTrue(e.notes.isEmpty())
         assertFalse(e.state.downAlerted)
+    }
+
+    @Test
+    fun `the off-home key alert neither replaces not answering nor goes when the router answers`() {
+        // Down at home: "not answering" is posted under the kind's key.
+        val down = eval(AlertState(), DialOutcome.Silent("timeout"))
+        val notAnswering = down.notes.single()
+        assertEquals("offline", Alerts.notificationKey(notAnswering))
+        // Then another network's host at the router's address: its own notification.
+        val stranger = eval(down.state, DialOutcome.KeyChanged("SHA256:stranger"), plan = away)
+        val key = stranger.notes.single()
+        assertTrue(stranger.state.downAlerted)
+        assertEquals("offline:key", Alerts.notificationKey(key))
+        assertNotEquals(Alerts.notificationKey(notAnswering), Alerts.notificationKey(key))
+        // The router answers at home: "not answering" is taken back, the key alert is not.
+        val back = eval(stranger.state, answered())
+        assertEquals(setOf(AlertKind.Offline), back.clears)
+        assertEquals(listOf("offline"), back.clears.map(Alerts::clearKey))
+        assertFalse(Alerts.notificationKey(key) in back.clears.map(Alerts::clearKey))
+        // At home the key change still shares "not answering"'s notification: an answer ends both.
+        assertEquals("offline", Alerts.notificationKey(AlertNote.KeyChanged("SHA256:new")))
+        assertEquals("offline", Alerts.notificationKey(AlertNote.SignInRefused))
     }
 
     @Test

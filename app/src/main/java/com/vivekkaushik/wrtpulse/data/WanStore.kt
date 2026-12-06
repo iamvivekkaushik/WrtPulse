@@ -1459,14 +1459,14 @@ class WanStore(private val session: RouterSession) : Refreshable {
      * link, so the screen says what the router did rather than guessing.
      */
     suspend fun checkRollback() {
-        rolledBack = runCatching {
+        rolledBack = runCatchingUnlessCancelled {
             session.exec(Commands.WAN_ROLLBACK_STATE, timeoutMs = 15_000)
                 .stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
             notice = UiText.res(R.string.wan_notice_rolled_back)
             revert()
-            runCatching { load() }
+            runCatchingUnlessCancelled { load() }
         }
     }
 

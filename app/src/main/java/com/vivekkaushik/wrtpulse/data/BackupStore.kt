@@ -405,8 +405,9 @@ class BackupStore(private val session: RouterSession, private val directory: Fil
                 Outcome.failed(UiText.res(R.string.backup_restore_exited, out.exitCode), out.exitCode)
             } else {
                 progress = UiText.res(R.string.backup_progress_rebooting)
-                // Like the dashboard's reboot: the link can die before the reply lands.
-                runCatching { session.exec(Commands.REBOOT, timeoutMs = 10_000) }
+                // Like the dashboard's reboot: the link can die before the reply lands. A leave
+                // before it was sent is passed on, so the entry doesn't say a reboot is under way.
+                runCatchingUnlessCancelled { session.exec(Commands.REBOOT, timeoutMs = 10_000) }
                 restoring = true
                 Outcome.done(UiText.res(R.string.backup_done_restoring))
             }
