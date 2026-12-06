@@ -652,9 +652,12 @@ object Ddns {
         val p = d.provider ?: return@buildList
         val svc = s.services.firstOrNull { it.section == d.section }
         // A switch on an existing service writes `enabled` alone; the form's checks are about
-        // options it doesn't write (a LuCI apex zone, plain http without a CA bundle) and must
-        // not stop it being switched off, or back on as it was.
-        if (svc != null && changes(svc, d).all { it.first == "enabled" }) return@buildList
+        // options it doesn't write (a LuCI apex zone, a hand-set interface) and must not stop it
+        // being switched off, or back on as it was. Switched on, it still has to be able to run.
+        if (svc != null && changes(svc, d).all { it.first == "enabled" }) {
+            if (d.on) addAll(runChecks(s, p, https = svc.useHttps?.trim() == "1" && svc.cacert?.trim() == CA_FILE))
+            return@buildList
+        }
         val host = fullHost(d)
         when {
             host.isEmpty() -> add("Type the host name.")
@@ -699,11 +702,19 @@ object Ddns {
             d.iface.isEmpty() -> add("Pick the interface whose address is registered.")
             !safeIface(d.iface) -> add("“${d.iface}” isn't an interface name.")
         }
+        addAll(runChecks(s, p, https = p != DdnsProvider.CUSTOM))
+    }
+
+    /**
+     * What a service with provider [p] needs on this router to run at all: ddns-scripts, the
+     * provider file, and the CA bundle when it checks the provider's certificate ([https]).
+     */
+    private fun runChecks(s: DdnsState, p: DdnsProvider, https: Boolean): List<String> = buildList {
         if (!s.installed) add("ddns-scripts isn't installed.")
         val needs = p.serviceName
         if (s.installed && needs != null && needs !in s.providers) {
             add("This router has no $needs provider file. Install ${p.pkg ?: "ddns-scripts-services"} first.")
         }
-        if (p != DdnsProvider.CUSTOM && !s.caBundle) add("HTTPS needs $CA_PACKAGE to check ${p.site}'s certificate. Install it first.")
+        if (https && !s.caBundle) add("HTTPS needs $CA_PACKAGE to check ${p.site}'s certificate. Install it first.")
     }
 }
