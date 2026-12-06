@@ -63,6 +63,7 @@ import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.keepInViewWhileTyping
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
@@ -369,10 +370,13 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
     val check = if (field.isBlank()) null else Adblock.checkDomain(field, Adblock.lettersOnlyTld(s))
     val ok = check as? DomainCheck.Ok
     val ready = blocking && s.bootEnabled && ok != null && !store.applying
-    Card {
+    // The whole card comes into view above the keyboard, since what the field has to say (the
+    // reason a name is refused, the command for a good one) appears under it while typing. In
+    // a window too short for the card, the row with the field and its button does instead.
+    Card(modifier = Modifier.keepInViewWhileTyping()) {
         Text(stringResource(R.string.adblock_allow_title), style = sans(13f, 600))
         Dim(stringResource(R.string.adblock_allow_about), Modifier.padding(top = 2.dp))
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 8.dp).keepInViewWhileTyping(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier
                     .weight(1f)

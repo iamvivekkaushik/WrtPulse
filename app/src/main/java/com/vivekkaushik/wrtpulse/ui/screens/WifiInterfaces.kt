@@ -76,6 +76,7 @@ import com.vivekkaushik.wrtpulse.ui.SwipeToReveal
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.keepInViewWhileTyping
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
@@ -629,6 +630,7 @@ fun FormTextField(
 ) {
     Row(
         Modifier
+            .keepInViewWhileTyping()
             .fillMaxWidth()
             .padding(top = 6.dp)
             .height(44.dp)
