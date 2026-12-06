@@ -4,6 +4,7 @@ import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,9 +94,11 @@ class RootPasswordLeakTest {
         for (r in scenarios()) {
             val shown = listOfNotNull(
                 r.store.outcome?.toString(),
-                (r.store.outcome as? PasswordChange.Unproven)?.message,
-                (r.store.outcome as? PasswordChange.Failed)?.message,
-                r.store.error,
+                // As the screen shows them, resolved, and as a report would print them.
+                (r.store.outcome as? PasswordChange.Unproven)?.message?.en(),
+                (r.store.outcome as? PasswordChange.Failed)?.message?.en(),
+                r.store.error?.en(),
+                r.store.error?.toString(),
                 r.store.info?.toString(),
             )
             assertTrue(shown.isNotEmpty())

@@ -1,9 +1,14 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /** Outcome of a WAN speed test. Upload can fail on its own without losing the download. */
 data class SpeedResult(
@@ -13,8 +18,8 @@ data class SpeedResult(
     val upMbps: Float = 0f,
     val upBytes: Long = 0,
     val upSeconds: Double = 0.0,
-    val error: String? = null,
-    val uploadError: String? = null,
+    val error: UiText? = null,
+    val uploadError: UiText? = null,
     /** How busy the router's CPU was during each leg, 0–100; null when it could not be sampled. */
     val downCpuPct: Int? = null,
     val upCpuPct: Int? = null,
@@ -44,14 +49,19 @@ enum class SpeedPhase { Download, Upload }
 /** One-shot router actions from the dashboard's quick-action row. */
 class RouterOps(private val session: RouterSession, private val telemetry: Telemetry? = null) {
 
-    suspend fun reboot(): String = session.journal.action(JournalArea.System, "Dashboard", "Reboot", listOf(Commands.REBOOT)) {
+    suspend fun reboot(): Outcome = session.journal.action(
+        JournalArea.System,
+        UiText.res(R.string.tab_dashboard),
+        UiText.res(R.string.dashboard_reboot),
+        listOf(Commands.REBOOT),
+    ) {
         try {
             session.exec(Commands.REBOOT, timeoutMs = 10_000)
-            "Reboot sent — the router goes down in a moment"
+            Outcome.done(UiText.res(R.string.dashboard_reboot_sent_down))
         } catch (e: SshException) {
             // The link can die before the reply lands; the command still reached the router.
-            if (e is SshException.Disconnected || e is SshException.Timeout) "Reboot sent"
-            else "Failed: ${e.message}"
+            if (e is SshException.Disconnected || e is SshException.Timeout) Outcome.done(UiText.res(R.string.dashboard_reboot_sent))
+            else Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), exitCode = e.exitCode())
         }
     }
 
@@ -68,7 +78,7 @@ class RouterOps(private val session: RouterSession, private val telemetry: Telem
         try {
             onPhase(SpeedPhase.Download)
             val down = timedTransfer(Commands.speedtestDownload())
-                ?: return SpeedResult(error = "Download failed — is the router online?")
+                ?: return SpeedResult(error = UiText.res(R.string.dashboard_speed_down_failed))
 
             onPhase(SpeedPhase.Upload)
             val up = try {
@@ -90,7 +100,7 @@ class RouterOps(private val session: RouterSession, private val telemetry: Telem
                 upBytes = up?.bytes ?: 0,
                 upSeconds = up?.seconds ?: 0.0,
                 upCpuPct = up?.cpuPct,
-                uploadError = if (up == null) "Upload failed — is the router online?" else null,
+                uploadError = if (up == null) UiText.res(R.string.dashboard_speed_up_failed) else null,
             )
         } finally {
             telemetry?.paused = false

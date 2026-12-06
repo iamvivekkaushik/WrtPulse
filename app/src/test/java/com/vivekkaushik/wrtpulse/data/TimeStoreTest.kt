@@ -14,6 +14,9 @@ import com.vivekkaushik.wrtpulse.ops.NtpDaemon
 import com.vivekkaushik.wrtpulse.ops.NtpState
 import com.vivekkaushik.wrtpulse.ops.PosixTz
 import com.vivekkaushik.wrtpulse.ops.TimeZones
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -494,7 +497,7 @@ class TimeStoreTest {
         s.usePhoneZone()
         assertEquals("Asia/Kolkata", s.stagedZone)
         assertEquals(2, s.pendingCount)
-        assertEquals("Unsaved timezone", s.pendingLabel)
+        assertEquals("Unsaved timezone", s.pendingLabel.en())
         assertEquals(
             listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"),
             s.ops(),
@@ -546,7 +549,7 @@ class TimeStoreTest {
             router.execs,
         )
         assertTrue(s.outcome!!.ok)
-        assertEquals(listOf("Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30."), s.outcome!!.lines)
+        assertEquals(listOf("Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30."), s.outcome!!.lines.en())
         assertEquals(0, s.pendingCount)
         assertEquals(ZoneMismatch.NONE, s.mismatch())
         assertEquals(1, snapshots)
@@ -560,7 +563,7 @@ class TimeStoreTest {
         val s = loaded()
         s.usePhoneZone()
         assertFalse(s.apply())
-        val lines = s.outcome!!.lines
+        val lines = s.outcome!!.lines.en()
         assertFalse(s.outcome!!.ok)
         assertTrue(lines.toString(), lines.contains("/tmp/TZ reads 'GMT0', not 'IST-5:30': the reload did not take."))
         assertTrue(lines.toString(), lines.contains("date +%z prints +0000; Asia/Kolkata reads +0530 now."))
@@ -604,7 +607,7 @@ class TimeStoreTest {
         router.release.complete(Unit)
         advanceUntilIdle()
         assertFalse(s.applying)
-        assertEquals(TimeOutcome(true, listOf("Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30.")), s.outcome)
+        assertEquals(outcome(true, listOf("Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30.")), s.outcome?.en())
         assertNull(s.stagedZone)
         assertEquals(listOf(true), kept)
     }
@@ -623,8 +626,8 @@ class TimeStoreTest {
         advanceUntilIdle()
         assertFalse(s.syncing)
         assertEquals(
-            TimeOutcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
-            s.syncOutcome,
+            outcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
+            s.syncOutcome?.en(),
         )
     }
 
@@ -636,7 +639,7 @@ class TimeStoreTest {
         val s = loaded()
         s.usePhoneZone()
         assertFalse(s.apply())
-        assertEquals("The router said: validation failed", s.outcome!!.lines.last())
+        assertEquals("The router said: validation failed", s.outcome!!.lines.en().last())
     }
 
     /** With zoneinfo installed the init script links /tmp/localtime and removes /tmp/TZ. */
@@ -648,7 +651,7 @@ class TimeStoreTest {
         assertTrue(s.apply())
         assertNull(s.time!!.zone.tmpTz)
         assertEquals("/usr/share/zoneinfo/Asia/Kolkata", s.time!!.zone.localtime)
-        assertEquals(listOf("Applied — the router reads 20:41 IST (+0530); /tmp/localtime → /usr/share/zoneinfo/Asia/Kolkata."), s.outcome!!.lines)
+        assertEquals(listOf("Applied — the router reads 20:41 IST (+0530); /tmp/localtime → /usr/share/zoneinfo/Asia/Kolkata."), s.outcome!!.lines.en())
     }
 
     /** The phone reports an old name for the zone the router already has. */
@@ -757,7 +760,7 @@ class TimeStoreTest {
                 "bb:bb:bb:bb:bb:bb pause: ends 06:30 Thu 3 Dec IST, rewritten 01:00 → 06:30",
                 "cc:cc:cc:cc:cc:cc pause: ends 19:30 IST, rewritten 14:00 → 19:30",
             ),
-            s.pauseLines(),
+            s.pauseLines().en(),
         )
         assertEquals(
             listOf(
@@ -796,7 +799,7 @@ class TimeStoreTest {
                 "Applied — the router reads 20:41 IST (+0530); /tmp/TZ holds IST-5:30.",
                 "Firewall reloaded (fw4.state rewritten): 3 pauses end at the same moment as before.",
             ),
-            s.outcome!!.lines,
+            s.outcome!!.lines.en(),
         )
     }
 
@@ -813,7 +816,7 @@ class TimeStoreTest {
         val wrong = Commands.uciBatch(s.ops(), listOf("system", "firewall"), "{ /etc/init.d/firewall reload; /etc/init.d/system reload; }")
         router.exec(wrong, 30_000)
         val read = RouterTimes.read(session, clocks).getOrThrow()
-        val problems = TimeCheck.pauses(s.pauseRewrites(), read, mapOf(phone to "OnePlus"))
+        val problems = TimeCheck.pauses(s.pauseRewrites(), read, mapOf(phone to "OnePlus")).en()
         assertTrue(problems.toString(), problems.contains("OnePlus's pause: the live firewall ends it 2026-12-03 03:30:00, not 2026-12-02 22:00:00."))
     }
 
@@ -827,7 +830,7 @@ class TimeStoreTest {
         router.fw.run(listOf("delete firewall.${Commands.pauseSection(tablet)}"))
         router.fwDropsPauses = true
         assertFalse(s.apply())
-        val lines = s.outcome!!.lines
+        val lines = s.outcome!!.lines.en()
         assertTrue(lines.toString(), lines.contains("OnePlus's pause is not in the live firewall: fw4 loaded no rule for it."))
         assertFalse(lines.toString(), lines.any { "bb:bb" in it })
         // The batch did not bring the deleted pause back.
@@ -845,7 +848,7 @@ class TimeStoreTest {
         val read = RouterTimes.read(session, clocks).getOrThrow()
         assertEquals(
             listOf("The firewall did not reload: its rules that match on time still run in the old zone."),
-            TimeCheck.firewallReload(1_000L, read.firewallLoadedAt),
+            TimeCheck.firewallReload(1_000L, read.firewallLoadedAt).en(),
         )
         // Without fw4's state file nothing can be said, and nothing is claimed.
         assertTrue(TimeCheck.firewallReload(null, null).isEmpty())
@@ -873,7 +876,7 @@ class TimeStoreTest {
         assertEquals("2026-12-02T22:00:00", router.fw.options(Commands.pauseSection(phone))!!["stop_date"])
         // Reverted, not left in uci's delta for the next commit of firewall to pick up.
         assertTrue(router.stagedFirewall.isEmpty())
-        val lines = s.outcome!!.lines
+        val lines = s.outcome!!.lines.en()
         assertTrue(lines.toString(), lines.contains("/tmp/TZ reads 'IST-5:30', not 'GMT0': the reload did not take."))
         assertTrue(lines.toString(), lines.contains("The firewall was left alone: its pauses and schedules keep the zone the clock still follows."))
     }
@@ -923,7 +926,7 @@ class TimeStoreTest {
         assertEquals("$ uci commit system && { /etc/init.d/system reload; if $kolkataLive; then /etc/init.d/firewall reload; fi; }", s.commitLine())
         assertTrue(s.apply())
         assertEquals(1, router.firewallReloads)
-        assertEquals("Firewall reloaded (fw4.state rewritten): 1 schedule now follows the new zone.", s.outcome!!.lines.last())
+        assertEquals("Firewall reloaded (fw4.state rewritten): 1 schedule now follows the new zone.", s.outcome!!.lines.en().last())
     }
 
     @Test
@@ -949,10 +952,10 @@ class TimeStoreTest {
         assertTrue(s.time!!.zone.notLive)
         s.stageZone("Asia/Kolkata")
         assertTrue(s.reloadOnly)
-        assertEquals(ZoneShift.ByOffset(0, 19_800, "this phone's tz database"), s.zoneShift())
+        assertEquals(ZoneShift.ByOffset(0, 19_800, OffsetSource.PHONE), s.zoneShift())
         s.dryRunZone()
-        assertEquals(ZoneShift.ByOffset(0, 19_800, "the router's dry run"), s.zoneShift())
-        assertEquals("offsets now, +0000 → +0530 (the router's dry run)", s.zoneShift()!!.label)
+        assertEquals(ZoneShift.ByOffset(0, 19_800, OffsetSource.DRY_RUN), s.zoneShift())
+        assertEquals("offsets now, +0000 → +0530 (the router's dry run)", s.zoneShift()!!.label.en())
         assertEquals(
             listOf(
                 "set firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date='2026-12-02T22:00:00'",
@@ -979,7 +982,7 @@ class TimeStoreTest {
         router.dryRunLine = "1796224266 2026-12-02T21:41:06 +0630 IST"
         s.dryRunZone()
         assertTrue(s.dryRunDisagrees())
-        assertEquals(ZoneShift.ByOffset(0, 23_400, "the router's dry run"), s.zoneShift())
+        assertEquals(ZoneShift.ByOffset(0, 23_400, OffsetSource.DRY_RUN), s.zoneShift())
         assertEquals(PauseRewrite(phone, "2026-12-02T16:30:00", "2026-12-02T23:00:00"), s.pauseRewrites().first { it.mac == phone })
     }
 
@@ -1013,7 +1016,7 @@ class TimeStoreTest {
         assertNull(read.firewallLoadedAt)
         assertEquals(
             listOf("Firewall reload ran (not confirmed: no fw4.state time): 1 schedule now follows the new zone."),
-            TimeCheck.applied(read, zone = false, ntp = false, firewall = true),
+            TimeCheck.applied(read, zone = false, ntp = false, firewall = true).en(),
         )
     }
 
@@ -1046,14 +1049,14 @@ class TimeStoreTest {
         val s = loaded()
         s.setNtpOn(false)
         assertEquals(listOf("set system.ntp.enabled='0'"), s.ops())
-        assertEquals("Unsaved NTP settings", s.pendingLabel)
+        assertEquals("Unsaved NTP settings", s.pendingLabel.en())
         assertEquals("$ uci commit system && /etc/init.d/sysntpd reload", s.commitLine())
         s.setNtpOn(true)
         assertEquals(0, s.pendingCount)
         s.setNtpOn(false)
         assertTrue(s.apply())
         assertFalse(router.running)
-        assertEquals(listOf("NTP is off — ntpd stopped."), s.outcome!!.lines)
+        assertEquals(listOf("NTP is off — ntpd stopped."), s.outcome!!.lines.en())
     }
 
     @Test
@@ -1062,7 +1065,7 @@ class TimeStoreTest {
         assertNotNull(s.serverProblem("-x"))
         assertNotNull(s.serverProblem("a b"))
         assertNotNull(s.serverProblem("pool.ntp.org;reboot"))
-        assertEquals("0.OpenWrt.pool.ntp.org is on the list already.", s.addServer("0.OpenWrt.pool.ntp.org"))
+        assertEquals("0.OpenWrt.pool.ntp.org is on the list already.", s.addServer("0.OpenWrt.pool.ntp.org")?.en())
         assertNull(s.addServer(" time.cloudflare.com "))
         s.removeServer("3.openwrt.pool.ntp.org")
         assertEquals(2, s.pendingCount)
@@ -1085,7 +1088,7 @@ class TimeStoreTest {
         assertNull(s.addServer("time.cloudflare.com"))
         assertTrue(s.apply())
         assertTrue(router.peers.contains("time.cloudflare.com"))
-        assertEquals(listOf("NTP is on — ntpd running with 5 servers."), s.outcome!!.lines)
+        assertEquals(listOf("NTP is on — ntpd running with 5 servers."), s.outcome!!.lines.en())
     }
 
     /** LuCI's way: a new section with the default pool, and sysntpd back in boot. */
@@ -1215,15 +1218,15 @@ class TimeStoreTest {
         s.usePhoneZone()
         s.beforeApply = { throw SshException.CommandFailed("sysupgrade -b", 1, "no space left") }
         assertFalse(s.apply())
-        val why = s.applyError
+        val why = s.applyError?.en()
         assertEquals("`sysupgrade -b` exited 1: no space left", why)
         s.load()
-        assertEquals(why, s.applyError)
+        assertEquals(why, s.applyError?.en())
         assertNull(s.error)
         router.readsFail = true
         s.load()
-        assertEquals("Timed out: date", s.error)
-        assertEquals(why, s.applyError)
+        assertEquals("Timed out: date", s.error?.en())
+        assertEquals(why, s.applyError?.en())
         // The last read that worked stays up.
         assertNotNull(s.time)
         s.revert()
@@ -1311,8 +1314,8 @@ class TimeStoreTest {
         assertNull(s.outcome)
         assertEquals(2, s.pendingCount)
         assertEquals(
-            TimeOutcome(false, listOf("The last apply broke off before the router was read back: `sysupgrade -b` exited 1: no space left")),
-            s.brokeOff,
+            outcome(false, listOf("The last apply broke off before the router was read back: `sysupgrade -b` exited 1: no space left")),
+            s.brokeOff?.en(),
         )
         router.uci.run(listOf("set system.@system[0].zonename='Asia/Kolkata'", "set system.@system[0].timezone='IST-5:30'"))
         router.tmpTz = "IST-5:30"
@@ -1332,7 +1335,7 @@ class TimeStoreTest {
         s.usePhoneZone()
         router.batchDrops = true
         assertFalse(s.apply())
-        assertEquals("Connection lost", s.applyError)
+        assertEquals("Connection lost", s.applyError?.en())
         assertNotNull(s.brokeOff)
         s.load()
         assertEquals("Asia/Kolkata", s.time!!.zone.zonename)
@@ -1376,8 +1379,8 @@ class TimeStoreTest {
         s.syncNow()
         assertEquals(READ + Commands.ntpRestart(NtpDaemon.BUSYBOX) + READ, router.execs)
         assertEquals(
-            TimeOutcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
-            s.syncOutcome,
+            outcome(true, listOf("The router's clock is within 1 s of this phone's. It was 41 s behind this phone's.")),
+            s.syncOutcome?.en(),
         )
     }
 
@@ -1389,8 +1392,8 @@ class TimeStoreTest {
         s.syncNow()
         assertEquals(2 + TimeStore.SYNC_RETRIES, router.execs.count { it == Commands.TIME_STATE })
         assertEquals(
-            TimeOutcome(false, listOf("sysntpd restarted, but the router's clock is still 41 s behind this phone's. Its time servers may not be answering.")),
-            s.syncOutcome,
+            outcome(false, listOf("sysntpd restarted, but the router's clock is still 41 s behind this phone's. Its time servers may not be answering.")),
+            s.syncOutcome?.en(),
         )
     }
 
@@ -1404,7 +1407,7 @@ class TimeStoreTest {
         assertEquals(Commands.ntpOnce((0..3).map { "$it.openwrt.pool.ntp.org" }), s.syncCommand)
         s.syncNow()
         assertTrue(s.syncOutcome!!.ok)
-        assertEquals("The router's clock is within 1 s of this phone's. It was 5 min ahead of this phone's.", s.syncOutcome!!.lines.single())
+        assertEquals("The router's clock is within 1 s of this phone's. It was 5 min ahead of this phone's.", s.syncOutcome!!.lines.en().single())
     }
 
     @Test
@@ -1417,7 +1420,7 @@ class TimeStoreTest {
         assertEquals(
             "ntpd gave up without setting the clock, and the router's clock is still 5 min ahead of this phone's. " +
                 "It said: ntpd: timed out waiting for 0.openwrt.pool.ntp.org",
-            s.syncOutcome!!.lines.single(),
+            s.syncOutcome!!.lines.en().single(),
         )
     }
 
@@ -1428,7 +1431,7 @@ class TimeStoreTest {
         router.extraNtpds = 1
         val s = loaded()
         assertNull(s.syncCommand)
-        assertEquals("Another ntpd is already running; a second would fight it over the clock.", s.syncBlocked)
+        assertEquals("Another ntpd is already running; a second would fight it over the clock.", s.syncBlocked?.en())
         s.syncNow()
         assertEquals(READ, router.execs)
     }
@@ -1437,10 +1440,10 @@ class TimeStoreTest {
     fun `sync now is blocked without ntpd or servers`() = runTest {
         router.running = false
         router.initPresent = false
-        assertEquals("This router's busybox has no ntpd.", loaded().syncBlocked)
+        assertEquals("This router's busybox has no ntpd.", loaded().syncBlocked?.en())
         router.initPresent = true
         router.uci.run(listOf("delete system.ntp.server"))
-        assertEquals("No time servers are set.", loaded().syncBlocked)
+        assertEquals("No time servers are set.", loaded().syncBlocked?.en())
     }
 
     // ---- which NTP daemon: busybox's, ISC's, or none ----
@@ -1458,11 +1461,11 @@ class TimeStoreTest {
         val s = loaded()
         assertTrue(s.offersNtpd)
         assertNull(s.syncCommand)
-        assertEquals("This router's busybox has no ntpd.", s.syncBlocked)
+        assertEquals("This router's busybox has no ntpd.", s.syncBlocked?.en())
         val plan = s.planNtpdInstall()
         assertNull(plan.problem)
         assertEquals(listOf("ntp-utils", "ntpd", "libopenssl3"), plan.packages.map { it.first })
-        assertEquals("Installed — ntpd is running.", s.installNtpd())
+        assertEquals("Installed — ntpd is running.", s.installNtpd().text.en())
         assertEquals(READ + Commands.NTPD_PLAN + Commands.NTPD_INSTALL + READ, router.execs)
         // The re-read: ISC ntpd keeps time now, from the system.ntp the card edits.
         assertFalse(s.offersNtpd)
@@ -1497,7 +1500,7 @@ class TimeStoreTest {
         assertFalse(router.bootEnabled)
         // NTP off: nothing runs, and Sync now starts nothing behind the switch.
         assertNull(s.syncCommand)
-        assertEquals("NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts.", s.syncBlocked)
+        assertEquals("NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts.", s.syncBlocked?.en())
         s.syncNow()
         assertFalse(router.iscGotBusyboxFlags)
         assertTrue(router.execs.none { "-n -q" in it })
@@ -1535,7 +1538,7 @@ class TimeStoreTest {
         assertEquals("$ uci commit system && /etc/init.d/ntpd restart", s.commitLine())
         assertTrue(s.apply())
         assertEquals(pool + "time.cloudflare.com", router.iscPeers)
-        assertEquals(listOf("NTP is on — ntpd running with 5 servers."), s.outcome!!.lines)
+        assertEquals(listOf("NTP is on — ntpd running with 5 servers."), s.outcome!!.lines.en())
     }
 
     /** chrony keeps its own settings: nothing is offered beside it, and no ntpd is started beside it. */
@@ -1547,7 +1550,7 @@ class TimeStoreTest {
         val s = loaded()
         assertFalse(s.offersNtpd)
         assertNull(s.syncCommand)
-        assertEquals("chronyd keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only.", s.syncBlocked)
+        assertEquals("chronyd keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only.", s.syncBlocked?.en())
         // A stock router with chrony added: sysntpd is off, chronyd runs.
         router.initPresent = true
         router.busyboxLink = true
@@ -1555,7 +1558,7 @@ class TimeStoreTest {
         val stock = loaded()
         assertFalse(stock.offersNtpd)
         assertNull(stock.syncCommand)
-        assertEquals("chronyd is already running; a second would fight it over the clock.", stock.syncBlocked)
+        assertEquals("chronyd is already running; a second would fight it over the clock.", stock.syncBlocked?.en())
     }
 
     /**
@@ -1573,11 +1576,11 @@ class TimeStoreTest {
         assertEquals(
             "chronyd is installed but not running, so nothing keeps this router's clock. Start it from Services, " +
                 "where it keeps settings of its own; or remove it from Packages, and this card offers ntpd.",
-            s.syncBlocked,
+            s.syncBlocked?.en(),
         )
         // An ntpd running beside it is what sets the clock now, so that is the reason given.
         router.extraNtpds = 1
-        assertEquals("Another ntpd is already running; a second would fight it over the clock.", loaded().syncBlocked)
+        assertEquals("Another ntpd is already running; a second would fight it over the clock.", loaded().syncBlocked?.en())
         router.extraNtpds = 0
         router.chronyd = false
         assertTrue(loaded().offersNtpd)
@@ -1603,7 +1606,7 @@ class TimeStoreTest {
         router.iscRunning = false
         val down = loaded()
         assertNull(down.syncCommand)
-        assertEquals("sysntpd is already running; a second would fight it over the clock.", down.syncBlocked)
+        assertEquals("sysntpd is already running; a second would fight it over the clock.", down.syncBlocked?.en())
         // An NTP change stops busybox's ntpd and takes sysntpd out of boot, then restarts ISC's.
         assertNull(down.addServer("time.cloudflare.com"))
         assertEquals("$ uci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd restart; }", down.commitLine())
@@ -1621,7 +1624,7 @@ class TimeStoreTest {
         assertEquals(
             "busybox's ntpd still runs under sysntpd: two daemons set this clock. " +
                 "Applying an NTP change here stops sysntpd and takes it out of boot.",
-            s.ntpWarning,
+            s.ntpWarning?.en(),
         )
         s.setNtpOn(false)
         assertEquals("$ uci commit system && { /etc/init.d/sysntpd stop; /etc/init.d/sysntpd disable; /etc/init.d/ntpd restart; }", s.commitLine())
@@ -1629,7 +1632,7 @@ class TimeStoreTest {
         assertFalse(router.running)
         assertFalse(router.bootEnabled)
         assertFalse(router.iscRunning)
-        assertEquals(listOf("NTP is off — ntpd stopped.", "sysntpd stopped and taken out of boot."), s.outcome!!.lines)
+        assertEquals(listOf("NTP is off — ntpd stopped.", "sysntpd stopped and taken out of boot."), s.outcome!!.lines.en())
         assertTrue(s.time!!.ntp.othersRunning.isEmpty())
         assertFalse(s.time!!.ntp.foreign)
         // Back on, ISC's ntpd starts alone, and there is nothing left to stop.
@@ -1638,8 +1641,8 @@ class TimeStoreTest {
         assertTrue(s.apply())
         assertTrue(router.iscRunning)
         assertFalse(router.running)
-        assertEquals(listOf("NTP is on — ntpd running with 4 servers."), s.outcome!!.lines)
-        assertNull(s.ntpWarning)
+        assertEquals(listOf("NTP is on — ntpd running with 4 servers."), s.outcome!!.lines.en())
+        assertNull(s.ntpWarning?.en())
     }
 
     /** The re-read is the verdict: a sysntpd still running, or still in boot, fails the apply, which says which. */
@@ -1650,7 +1653,7 @@ class TimeStoreTest {
         val s = loaded()
         s.setNtpOn(false)
         assertFalse(s.apply())
-        assertEquals(listOf("busybox's ntpd still runs under sysntpd.", "sysntpd is still enabled at boot."), s.outcome!!.lines)
+        assertEquals(listOf("busybox's ntpd still runs under sysntpd.", "sysntpd is still enabled at boot."), s.outcome!!.lines.en())
     }
 
     /** The warning is about two clock-setters at once: with the card's own ntpd stopped, the other keeps the clock alone. */
@@ -1661,19 +1664,19 @@ class TimeStoreTest {
         router.chronydRunning = true
         router.uci.run(listOf("set system.ntp.enabled='0'"))
         router.running = false
-        assertNull(loaded().ntpWarning)
+        assertNull(loaded().ntpWarning?.en())
         // sysntpd's ntpd running too: now two do.
         router.uci.run(listOf("set system.ntp.enabled='1'"))
         router.running = true
-        assertEquals("chronyd also runs: two daemons set this clock.", loaded().ntpWarning)
+        assertEquals("chronyd also runs: two daemons set this clock.", loaded().ntpWarning?.en())
         // ISC ntpd stopped while busybox's runs on under sysntpd: one clock-setter, which Sync now names.
         router.chronyd = false
         router.chronydRunning = false
         router.installIsc()
         router.iscRunning = false
         val iscDown = loaded()
-        assertNull(iscDown.ntpWarning)
-        assertEquals("sysntpd is already running; a second would fight it over the clock.", iscDown.syncBlocked)
+        assertNull(iscDown.ntpWarning?.en())
+        assertEquals("sysntpd is already running; a second would fight it over the clock.", iscDown.syncBlocked?.en())
     }
 
     /** NTP on and ISC ntpd down (it died, or was stopped by hand): Sync now starts it, which is what its settings ask for. */
@@ -1688,7 +1691,7 @@ class TimeStoreTest {
         assertEquals("/etc/init.d/ntpd restart", s.syncCommand)
         s.syncNow()
         assertTrue(router.iscRunning)
-        assertEquals("The router's clock is within 1 s of this phone's. It was 5 min ahead of this phone's.", s.syncOutcome!!.lines.single())
+        assertEquals("The router's clock is within 1 s of this phone's. It was 5 min ahead of this phone's.", s.syncOutcome!!.lines.en().single())
     }
 
     /** ISC ntpd sets the clock in about ten seconds once its names resolve: the re-read waits longer for it. */
@@ -1702,8 +1705,8 @@ class TimeStoreTest {
         s.syncNow()
         assertEquals(2 + TimeStore.SYNC_RETRIES_ISC, router.execs.count { it == Commands.TIME_STATE })
         assertEquals(
-            TimeOutcome(false, listOf("ntpd restarted, but the router's clock is still 41 s behind this phone's. Its time servers may not be answering.")),
-            s.syncOutcome,
+            outcome(false, listOf("ntpd restarted, but the router's clock is still 41 s behind this phone's. Its time servers may not be answering.")),
+            s.syncOutcome?.en(),
         )
     }
 
@@ -1715,7 +1718,7 @@ class TimeStoreTest {
         val s = loaded()
         assertEquals(
             "Failed: ERROR: unable to select packages: · ntpd (no such package): · required by: world[ntpd]",
-            s.installNtpd(),
+            s.installNtpd().text.en(),
         )
         assertTrue(s.offersNtpd)
         assertFalse(s.installing)
@@ -1736,23 +1739,23 @@ class TimeStoreTest {
         val clock = "The router's clock is 92 d behind this phone's, and the feeds are fetched over HTTPS: by that clock " +
             "their certificates may not be valid yet, which is likely why this failed. Set the router's clock, then try " +
             "again; with no ntpd yet, date -s 'YYYY-MM-DD hh:mm' in the Terminal tab sets it."
-        assertEquals("Couldn't get ntpd from the apk feed. $clock", s.planNtpdInstall().problem)
+        assertEquals("Couldn't get ntpd from the apk feed. $clock", s.planNtpdInstall().problem?.en())
         assertEquals(
             "Failed: $clock The package manager said: ERROR: unable to select packages: · ntpd (no such package): · required by: world[ntpd]",
-            s.installNtpd(),
+            s.installNtpd().text.en(),
         )
         // The line is a week: an hour past it names the clock, an hour short of it does not.
         router.skewSec = -(TimeStore.CLOCK_CAUSE_SEC + 3600)
-        assertTrue(loaded().planNtpdInstall().problem!!.startsWith("Couldn't get ntpd from the apk feed. The router's clock is 7 d 1 h behind"))
+        assertTrue(loaded().planNtpdInstall().problem!!.en().startsWith("Couldn't get ntpd from the apk feed. The router's clock is 7 d 1 h behind"))
         router.skewSec = -(TimeStore.CLOCK_CAUSE_SEC - 3600)
-        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem)
+        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem?.en())
         // 41 s behind is no reason a feed fails: the package manager's own reading stands.
         router.skewSec = -41
-        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem)
+        assertEquals("The apk feed doesn't offer ntpd — is the router online, and is the package list fresh?", loaded().planNtpdInstall().problem?.en())
         // A plan that resolved has no problem to explain.
         router.feedLacksNtpd = false
         router.skewSec = -92 * 86_400L
-        assertNull(loaded().planNtpdInstall().problem)
+        assertNull(loaded().planNtpdInstall().problem?.en())
     }
 
     /** opkg's "is up to date" is ntpd already there: no clock explains that, however far behind it is. */
@@ -1766,7 +1769,7 @@ class TimeStoreTest {
             "sizes" to "",
             "df" to "/dev/ubi0_3 111016 3948 102228 4% /overlay",
         ).joinToString("") { (name, body) -> "${Commands.SECTION} $name\n$body\n" }
-        assertEquals("ntpd is already installed — it only needs to be started.", loaded().planNtpdInstall().problem)
+        assertEquals("ntpd is already installed — it only needs to be started.", loaded().planNtpdInstall().problem?.en())
     }
 
     /** The install, an apply and Sync now never overlap: ntpd's package starts it as it lands. */
@@ -1782,10 +1785,12 @@ class TimeStoreTest {
         s.setNtpOn(false)
         assertFalse(s.apply())
         assertTrue(router.batches.isEmpty())
-        assertEquals("Failed: wait for the change under way to finish.", s.installNtpd())
+        assertEquals("Failed: wait for the change under way to finish.", s.installNtpd().text.en())
+        // Refused before anything was sent: the journal keeps no entry for it.
+        assertEquals(Outcome.Kind.NotSent, s.installNtpd().kind)
         router.release.complete(Unit)
         advanceUntilIdle()
-        assertEquals("Installed — ntpd is running.", install.await())
+        assertEquals("Installed — ntpd is running.", install.await().text.en())
         assertFalse(s.installing || s.refreshPaused)
     }
 
@@ -1795,7 +1800,7 @@ class TimeStoreTest {
         router.noNtpd()
         router.uci.run(listOf("set system.ntp.enabled='0'"))
         val s = loaded()
-        assertEquals("Installed — NTP is off, so ntpd starts once it is switched on.", s.installNtpd())
+        assertEquals("Installed — NTP is off, so ntpd starts once it is switched on.", s.installNtpd().text.en())
         assertFalse(router.iscRunning)
         // Switched on: ntpd is already in boot, so the restart alone starts it.
         s.setNtpOn(true)
@@ -1841,23 +1846,23 @@ class TimeStoreTest {
 
     @Test
     fun `spans read the way the screen says them`() {
-        assertEquals("41 s", TimeText.span(41))
-        assertEquals("41 s", TimeText.span(-41))
-        assertEquals("3 min 12 s", TimeText.span(192))
-        assertEquals("5 min", TimeText.span(300))
-        assertEquals("5 h 30 min", TimeText.span(19_800))
-        assertEquals("1 h", TimeText.span(3600))
-        assertEquals("2 d 5 h", TimeText.span(190_800))
+        assertEquals("41 s", TimeText.span(41).en())
+        assertEquals("41 s", TimeText.span(-41).en())
+        assertEquals("3 min 12 s", TimeText.span(192).en())
+        assertEquals("5 min", TimeText.span(300).en())
+        assertEquals("5 h 30 min", TimeText.span(19_800).en())
+        assertEquals("1 h", TimeText.span(3600).en())
+        assertEquals("2 d 5 h", TimeText.span(190_800).en())
     }
 
     @Test
     fun `a server list reads as one line`() {
-        assertEquals("0–3.openwrt.pool.ntp.org", TimeText.servers((0..3).map { "$it.openwrt.pool.ntp.org" }))
-        assertEquals("time.cloudflare.com", TimeText.servers(listOf("time.cloudflare.com")))
-        assertEquals("0.openwrt.pool.ntp.org +2 more", TimeText.servers(listOf("0.openwrt.pool.ntp.org", "2.openwrt.pool.ntp.org", "time.cloudflare.com")))
-        assertEquals("no servers", TimeText.servers(emptyList()))
+        assertEquals("0–3.openwrt.pool.ntp.org", TimeText.servers((0..3).map { "$it.openwrt.pool.ntp.org" }).en())
+        assertEquals("time.cloudflare.com", TimeText.servers(listOf("time.cloudflare.com")).en())
+        assertEquals("0.openwrt.pool.ntp.org +2 more", TimeText.servers(listOf("0.openwrt.pool.ntp.org", "2.openwrt.pool.ntp.org", "time.cloudflare.com")).en())
+        assertEquals("no servers", TimeText.servers(emptyList()).en())
         // More digits than an Int holds, from a list set outside the app: a name, not a run, and no crash.
-        assertEquals("12345678901.example +1 more", TimeText.servers(listOf("12345678901.example", "12345678902.example")))
+        assertEquals("12345678901.example +1 more", TimeText.servers(listOf("12345678901.example", "12345678902.example")).en())
     }
 }
 
@@ -1873,7 +1878,7 @@ class ZoneShiftTest {
     fun `UTC to IST moves every end by five and a half hours, either way it is worked out`() {
         assertEquals(at("2026-12-02T22:00:00"), ZoneShift.ByZone(utc, kolkata).carry(at("2026-12-02T16:30:00")))
         assertEquals(at("2026-12-03T05:00:00"), ZoneShift.ByZone(utc, kolkata).carry(at("2026-12-02T23:30:00")))
-        assertEquals(at("2026-12-02T22:00:00"), ZoneShift.ByOffset(0, 19_800, "dry run").carry(at("2026-12-02T16:30:00")))
+        assertEquals(at("2026-12-02T22:00:00"), ZoneShift.ByOffset(0, 19_800, OffsetSource.DRY_RUN).carry(at("2026-12-02T16:30:00")))
         assertEquals(at("2026-12-02T16:30:00"), ZoneShift.ByZone(kolkata, utc).carry(at("2026-12-02T22:00:00")))
     }
 
@@ -1888,7 +1893,7 @@ class ZoneShiftTest {
         assertEquals(at("2027-03-29T17:30:00"), ZoneShift.ByZone(london, kolkata).carry(at("2027-03-29T13:00:00")))
         assertEquals(at("2027-03-29T12:00:00"), ZoneShift.ByZone(london, utc).carry(at("2027-03-29T13:00:00")))
         // London's offset on the 25th is +0000: worked out with that, the end lands an hour early.
-        assertEquals(at("2027-03-29T12:00:00"), ZoneShift.ByOffset(0, 0, "dry run").carry(end))
+        assertEquals(at("2027-03-29T12:00:00"), ZoneShift.ByOffset(0, 0, OffsetSource.DRY_RUN).carry(end))
     }
 
     /** A wall time that is no instant, or two: java.time's reading, pinned. */
@@ -1902,8 +1907,8 @@ class ZoneShiftTest {
 
     @Test
     fun `the screen says which way the ends were worked out`() {
-        assertEquals("tz database, UTC → Asia/Kolkata", ZoneShift.ByZone(utc, kolkata).label)
-        assertEquals("offsets now, +0000 → +0530 (the router's dry run)", ZoneShift.ByOffset(0, 19_800, "the router's dry run").label)
+        assertEquals("tz database, UTC → Asia/Kolkata", ZoneShift.ByZone(utc, kolkata).label.en())
+        assertEquals("offsets now, +0000 → +0530 (the router's dry run)", ZoneShift.ByOffset(0, 19_800, OffsetSource.DRY_RUN).label.en())
     }
 }
 
@@ -1958,3 +1963,10 @@ class PauseCleanupHoldTest {
         assertTrue(router.clears.single().contains("firewall.wrtpulse_pause_aaaaaaaaaaaa.stop_date"))
     }
 }
+
+private fun List<UiText>.en(): List<String> = map { it.en() }
+
+/** A [TimeOutcome] in English, to compare with what a test expects. */
+private fun TimeOutcome.en(): Pair<Boolean, List<String>> = ok to lines.en()
+
+private fun outcome(ok: Boolean, lines: List<String>): Pair<Boolean, List<String>> = ok to lines

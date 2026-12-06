@@ -10,6 +10,7 @@ import com.vivekkaushik.wrtpulse.ops.IP_ROUTE_V4
 import com.vivekkaushik.wrtpulse.ops.IP_ROUTE_V6
 import com.vivekkaushik.wrtpulse.ops.ROUTES_DUMP
 import com.vivekkaushik.wrtpulse.ops.ROUTES_NETWORK_UCI
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -190,10 +191,10 @@ class RouteStoreTest {
     fun `deleting a route the kernel carries says what happens to its traffic`() {
         val s = store()
         s.removeRoute("@route[0]")
-        assertTrue(s.warnings().any { it.contains("kernel carries 10.20.0.0/16") })
+        assertTrue(s.warningsEn().any { it.contains("kernel carries 10.20.0.0/16") })
         s.undoDelete("@route[0]")
         s.removeRoute("@route[1]")
-        assertTrue(s.warnings().isEmpty())
+        assertTrue(s.warningsEn().isEmpty())
     }
 
     @Test
@@ -234,24 +235,24 @@ class RouteStoreTest {
         val base = s.newDraft().copy(iface = "lan")
         assertEquals(
             "A route needs a destination — 10.20.0.0/16, or 0.0.0.0/0 for everything.",
-            s.routeProblem(base),
+            s.problemEn(base),
         )
         assertEquals(
             "'10.99.0.0/33' is not an IPv4 network — 10.20.0.0/16, or 0.0.0.0/0 for everything.",
-            s.routeProblem(base.copy(target = "10.99.0.0/33")),
+            s.problemEn(base.copy(target = "10.99.0.0/33")),
         )
         assertEquals(
             "'2001:db8::/32' is an IPv6 destination — switch the route to IPv6.",
-            s.routeProblem(base.copy(target = "2001:db8::/32")),
+            s.problemEn(base.copy(target = "2001:db8::/32")),
         )
         assertEquals(
             "'10.1.1.1' is an IPv4 destination — switch the route to IPv4.",
-            s.routeProblem(base.copy(ipv6 = true, target = "10.1.1.1")),
+            s.problemEn(base.copy(ipv6 = true, target = "10.1.1.1")),
         )
         // A bare address is a host route, and 0.0.0.0/0 is the default.
-        assertNull(s.routeProblem(base.copy(target = "10.1.1.1")))
-        assertNull(s.routeProblem(base.copy(target = "0.0.0.0/0")))
-        assertNull(s.routeProblem(base.copy(ipv6 = true, target = "::/0", iface = "wan")))
+        assertNull(s.problemEn(base.copy(target = "10.1.1.1")))
+        assertNull(s.problemEn(base.copy(target = "0.0.0.0/0")))
+        assertNull(s.problemEn(base.copy(ipv6 = true, target = "::/0", iface = "wan")))
     }
 
     @Test
@@ -260,11 +261,11 @@ class RouteStoreTest {
         val d = s.newDraft().copy(target = "10.99.0.0/24")
         assertEquals(
             "There is no interface called 'guest' — netifd would ignore the route without a word.",
-            s.routeProblem(d.copy(iface = "guest")),
+            s.problemEn(d.copy(iface = "guest")),
         )
-        assertEquals("Pick the interface the route leaves through.", s.routeProblem(d.copy(iface = "")))
-        assertEquals("'192.168.0.999' is not an IPv4 address.", s.routeProblem(d.copy(iface = "lan", gateway = "192.168.0.999")))
-        assertEquals("'fe80::1' is not an IPv4 address.", s.routeProblem(d.copy(iface = "lan", gateway = "fe80::1")))
+        assertEquals("Pick the interface the route leaves through.", s.problemEn(d.copy(iface = "")))
+        assertEquals("'192.168.0.999' is not an IPv4 address.", s.problemEn(d.copy(iface = "lan", gateway = "192.168.0.999")))
+        assertEquals("'fe80::1' is not an IPv4 address.", s.problemEn(d.copy(iface = "lan", gateway = "fe80::1")))
     }
 
     @Test
@@ -273,13 +274,13 @@ class RouteStoreTest {
         val d = s.newDraft().copy(target = "10.99.0.0/24", iface = "lan")
         assertEquals(
             "A blackhole route has no gateway — the kernel answers for the destination itself.",
-            s.routeProblem(d.copy(type = "blackhole", gateway = "192.168.0.2")),
+            s.problemEn(d.copy(type = "blackhole", gateway = "192.168.0.2")),
         )
-        assertEquals("An MTU below 576 breaks IPv4 — 1500 is standard.", s.routeProblem(d.copy(mtu = "100")))
-        assertEquals("'fast' is not a metric. Lower wins; 0 to a few hundred is usual.", s.routeProblem(d.copy(metric = "fast")))
-        assertEquals("'vpn' is not a routing table — a number, or main, local, default.", s.routeProblem(d.copy(table = "vpn")))
-        assertNull(s.routeProblem(d.copy(table = "main")))
-        assertNull(s.routeProblem(d.copy(table = "100")))
+        assertEquals("An MTU below 576 breaks IPv4 — 1500 is standard.", s.problemEn(d.copy(mtu = "100")))
+        assertEquals("'fast' is not a metric. Lower wins; 0 to a few hundred is usual.", s.problemEn(d.copy(metric = "fast")))
+        assertEquals("'vpn' is not a routing table — a number, or main, local, default.", s.problemEn(d.copy(table = "vpn")))
+        assertNull(s.problemEn(d.copy(table = "main")))
+        assertNull(s.problemEn(d.copy(table = "100")))
     }
 
     @Test
@@ -296,18 +297,18 @@ class RouteStoreTest {
         val s = store()
         val d = s.newDraft().copy(target = "10.99.0.0/24", gateway = "192.168.5.1", iface = "lan")
         assertNull(s.stageRoute(d))
-        assertTrue(s.warnings().any { it.contains("192.168.5.1 is not inside lan's subnet (192.168.0.1/24)") })
+        assertTrue(s.warningsEn().any { it.contains("192.168.5.1 is not inside lan's subnet (192.168.0.1/24)") })
         assertNull(s.stageRoute(d.copy(onlink = true)))
-        assertTrue(s.warnings().none { it.contains("not inside") })
+        assertTrue(s.warningsEn().none { it.contains("not inside") })
         assertNull(s.stageRoute(d.copy(gateway = "192.168.0.2", onlink = false)))
-        assertTrue(s.warnings().none { it.contains("not inside") })
+        assertTrue(s.warningsEn().none { it.contains("not inside") })
     }
 
     @Test
     fun `a second default route names the one that exists`() {
         val s = store()
         assertNull(s.stageRoute(s.newDraft().copy(target = "0.0.0.0/0", gateway = "192.168.0.2", iface = "lan", metric = "50")))
-        val warning = s.warnings().single { it.contains("second default route") }
+        val warning = s.warningsEn().single { it.contains("second default route") }
         assertTrue(warning.contains("via 192.168.68.1 (metric 10)"))
         assertTrue(warning.contains("this one has metric 50"))
     }
@@ -316,7 +317,7 @@ class RouteStoreTest {
     fun `a route over the lan's own subnet is called out`() {
         val s = store()
         assertNull(s.stageRoute(s.newDraft().copy(target = "192.168.0.0/16", gateway = "192.168.0.2", iface = "lan")))
-        assertTrue(s.warnings().any { it.contains("covers the LAN's own subnet") })
+        assertTrue(s.warningsEn().any { it.contains("covers the LAN's own subnet") })
     }
 
     // ---- across reads ----
@@ -403,3 +404,8 @@ class RouteStoreTest {
         return store(uci.show()) to uci
     }
 }
+
+/** The English of a refusal or warning, the way the screen shows it (#18). */
+private fun RouteStore.problemEn(d: RouteDraft): String? = routeProblem(d)?.en()
+
+private fun RouteStore.warningsEn(): List<String> = warnings().map { it.en() }

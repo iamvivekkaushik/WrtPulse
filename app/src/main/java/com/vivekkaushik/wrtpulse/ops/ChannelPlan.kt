@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+
 /** What a scan says about one candidate channel. */
 data class ChannelAdvice(
     val channel: Int,
@@ -14,17 +17,17 @@ data class ChannelAdvice(
     val clear: Boolean get() = onChannel == 0 && overlapping == 0
 
     /** "2 neighbors, no overlap" — the phrase under the channel chart. */
-    val summary: String = buildString {
-        append("$onChannel neighbor").append(if (onChannel == 1) "" else "s")
-        append(if (overlapping == 0) ", no overlap" else ", $overlapping overlapping")
-    }
+    val summary: UiText get() =
+        if (overlapping == 0) UiText.plural(R.plurals.wifi_advice_summary_clean, onChannel)
+        else UiText.plural(R.plurals.wifi_advice_summary_overlap, onChannel, onChannel, overlapping)
 
     /**
      * On a crowded band the winner is still busy, and calling it "clearest" reads as a
      * contradiction next to the count. Say which claim is actually being made.
      */
-    val headline: String get() =
-        if (clear) "ch $channel is clear" else "ch $channel least busy — $summary"
+    val headline: UiText get() =
+        if (clear) UiText.res(R.string.wifi_advice_clear, "$channel")
+        else UiText.res(R.string.wifi_advice_least_busy, "$channel", summary)
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -250,16 +252,17 @@ object Sqm {
      * The line under the interface picker: the device's uci interface, and whether it holds the
      * default route. With more than one, the kernel takes the lowest metric, and the line says so.
      */
-    fun deviceHint(s: SqmState, device: String): String {
-        if (device.isEmpty()) return "no interface holds a default route"
+    fun deviceHint(s: SqmState, device: String): List<UiText> {
+        if (device.isEmpty()) return listOf(UiText.res(R.string.sqm_hint_no_route))
         val i = s.uplinks.indexOfFirst { it.device == device }
         val role = when {
-            i == 0 && s.uplinks.size == 1 -> "holds the default route"
-            i == 0 -> "holds the default route, lowest metric of ${s.uplinks.size}"
-            i > 0 -> "has a default route, but ${s.uplinks[0].device}'s metric is lower"
-            else -> "no default route"
+            i == 0 && s.uplinks.size == 1 -> UiText.res(R.string.sqm_hint_route)
+            i == 0 -> UiText.res(R.string.sqm_hint_route_lowest, s.uplinks.size)
+            i > 0 -> UiText.res(R.string.sqm_hint_route_other, s.uplinks[0].device)
+            else -> UiText.res(R.string.sqm_hint_route_none)
         }
-        return listOfNotNull(ifaceOf(s, device), role).joinToString(" · ")
+        // The parts the page joins with " · ": the uci interface's name, then its role.
+        return listOfNotNull(ifaceOf(s, device)?.let { UiText.verbatim(it) }, role)
     }
 
     /**
@@ -332,32 +335,32 @@ object Sqm {
     }
 
     /** Why [want] can't be applied as it stands; empty when it can. */
-    fun problems(want: SqmDraft): List<String> = problems(want, needsDevice = want.on)
+    fun problems(want: SqmDraft): List<UiText> = problems(want, needsDevice = want.on)
 
     /**
      * [problems], and what [s] adds: a batch that writes `interface` needs a device even with the
      * queue off. With no default route and no section naming a device the page has none to offer,
      * and `interface ''` is no device at all.
      */
-    fun problems(s: SqmState, want: SqmDraft): List<String> =
+    fun problems(s: SqmState, want: SqmDraft): List<UiText> =
         problems(want, needsDevice = want.on || changes(s, want).any { it.first == "interface" })
 
-    private fun problems(want: SqmDraft, needsDevice: Boolean): List<String> = buildList {
+    private fun problems(want: SqmDraft, needsDevice: Boolean): List<UiText> = buildList {
         when {
-            want.device.isEmpty() -> if (needsDevice) add("Pick the interface to shape.")
-            !safeDevice(want.device) -> add("“${want.device}” isn't a device name sqm can be given.")
+            want.device.isEmpty() -> if (needsDevice) add(UiText.res(R.string.sqm_problem_pick_device))
+            !safeDevice(want.device) -> add(UiText.res(R.string.sqm_problem_bad_device, want.device))
         }
-        rateProblem("download", want.download)?.let { add(it) }
-        rateProblem("upload", want.upload)?.let { add(it) }
+        rateProblem(R.string.sqm_problem_download_empty, R.string.sqm_problem_download_format, want.download)?.let { add(it) }
+        rateProblem(R.string.sqm_problem_upload_empty, R.string.sqm_problem_upload_format, want.upload)?.let { add(it) }
         if (want.on && want.download == "0" && want.upload == "0") {
-            add("At 0 both ways the queue shapes nothing. Set a rate, or switch the queue off.")
+            add(UiText.res(R.string.sqm_problem_both_zero))
         }
-        if (want.qdisc !in KNOWN_QDISCS) add("“${want.qdisc}” isn't a qdisc sqm-scripts runs.")
+        if (want.qdisc !in KNOWN_QDISCS) add(UiText.res(R.string.sqm_problem_bad_qdisc, want.qdisc))
     }
 
-    private fun rateProblem(direction: String, value: String): String? = when {
-        value.isEmpty() -> "Type the $direction rate in kbit/s, or 0 to leave ${direction}s unshaped."
-        !RATE.matches(value) -> "The $direction rate is whole kbit/s, like 84800, and at most 8 digits."
+    private fun rateProblem(empty: Int, format: Int, value: String): UiText? = when {
+        value.isEmpty() -> UiText.res(empty)
+        !RATE.matches(value) -> UiText.res(format)
         else -> null
     }
 
@@ -404,14 +407,14 @@ object Sqm {
 
     // ---- reading back ----
 
-    /** A rate field as Mbit/s for the eye: "84.8 Mbps", "not shaped" at 0, empty when it isn't a rate. */
-    fun mbpsLabel(kbit: String): String {
-        if (!RATE.matches(kbit)) return ""
+    /** A rate field as Mbit/s for the eye: "84.8 Mbps", "not shaped" at 0, null when it isn't a rate. */
+    fun mbpsLabel(kbit: String): UiText? {
+        if (!RATE.matches(kbit)) return null
         val k = kbit.toLong()
         return when {
-            k == 0L -> "not shaped"
-            k >= 1_000_000L -> String.format(Locale.ROOT, "%.2f Gbps", k / 1e6)
-            else -> String.format(Locale.ROOT, "%.1f Mbps", k / 1e3)
+            k == 0L -> UiText.res(R.string.sqm_rate_unshaped)
+            k >= 1_000_000L -> UiText.res(R.string.sqm_rate_gbps, String.format(Locale.ROOT, "%.2f", k / 1e6))
+            else -> UiText.res(R.string.sqm_rate_mbps, String.format(Locale.ROOT, "%.1f", k / 1e3))
         }
     }
 
@@ -432,10 +435,10 @@ object Sqm {
     }
 
     /** A rate tc read back, in kbit/s as uci writes it: "16800 kbit/s", or that there is no shaper. */
-    fun shaperText(bits: Long?): String = when {
-        bits == null -> "no shaper"
-        bits % 1000L == 0L -> "${bits / 1000L} kbit/s"
-        else -> "$bits bit/s"
+    fun shaperText(bits: Long?): UiText = when {
+        bits == null -> UiText.res(R.string.sqm_shaper_none)
+        bits % 1000L == 0L -> UiText.res(R.string.sqm_rate_kbit, bits / 1000L)
+        else -> UiText.res(R.string.sqm_rate_bit, bits)
     }
 
     /**
@@ -443,19 +446,20 @@ object Sqm {
      * line `uci changes sqm` still lists, since `uci show` reads that delta too and matching
      * values alone don't prove the commit.
      */
-    fun uciMissing(s: SqmState, section: String, want: SqmDraft): List<String> = buildList {
+    fun uciMissing(s: SqmState, section: String, want: SqmDraft): List<UiText> = buildList {
         val q = s.queues.firstOrNull { it.section == section }
         if (q == null) {
-            add("uci has no sqm.$section")
+            add(UiText.res(R.string.sqm_missing_section, "sqm.$section"))
             return@buildList
         }
-        if (q.on != want.on) add("enabled reads ${readBack(q, "enabled")}")
-        if (q.device != want.device) add("interface reads ${readBack(q, "interface")}")
-        if (q.download != want.download) add("download reads ${readBack(q, "download")}")
-        if (q.upload != want.upload) add("upload reads ${readBack(q, "upload")}")
-        if (effectiveQdisc(q) != want.qdisc) add("it runs ${effectiveQdisc(q)}, not ${want.qdisc}")
+        fun reads(option: String) = add(UiText.res(R.string.sqm_missing_reads, option, readBack(q, option)))
+        if (q.on != want.on) reads("enabled")
+        if (q.device != want.device) reads("interface")
+        if (q.download != want.download) reads("download")
+        if (q.upload != want.upload) reads("upload")
+        if (effectiveQdisc(q) != want.qdisc) add(UiText.res(R.string.sqm_missing_qdisc, effectiveQdisc(q), want.qdisc))
         if (s.uncommitted > 0) {
-            add("uci changes sqm still lists ${s.uncommitted} line${if (s.uncommitted == 1) "" else "s"}, so the commit didn't take")
+            add(UiText.plural(R.plurals.sqm_missing_uncommitted, s.uncommitted))
         }
     }
 
@@ -465,47 +469,50 @@ object Sqm {
      * isn't 0 (uploads on the device, downloads on its ifb, with the device's ingress hook). Off: no
      * state file and no shaper left on the ifb. Empty once it all holds.
      */
-    fun missing(s: SqmState, section: String, want: SqmDraft): List<String> = buildList {
+    fun missing(s: SqmState, section: String, want: SqmDraft): List<UiText> = buildList {
         addAll(uciMissing(s, section, want))
         val dev = want.device
         val tc = s.tc[dev]
         if (want.on) {
-            if (!s.bootEnabled) add("/etc/init.d/sqm isn't enabled, so nothing would start the queue after a reboot")
+            if (!s.bootEnabled) add(UiText.res(R.string.sqm_missing_boot))
             if (dev !in s.running) {
                 add(
-                    if (tc != null && !tc.present) "$dev doesn't exist on the router right now, so run.sh started no queue on it"
-                    else "run.sh keeps no state file for $dev, so no queue runs there"
+                    if (tc != null && !tc.present) UiText.res(R.string.sqm_missing_device, dev)
+                    else UiText.res(R.string.sqm_missing_state, dev)
                 )
             }
             val up = want.upload.toLongOrNull() ?: 0L
             val down = want.download.toLongOrNull() ?: 0L
             if (up > 0 && tc?.shaperBits != tcShown(up * 1000L)) {
-                add("tc shows ${shaperText(tc?.shaperBits)} on $dev, not $up kbit/s")
+                add(UiText.res(R.string.sqm_missing_shaper, shaperText(tc?.shaperBits), dev, up))
             }
             if (down > 0) {
                 val ifb = tc?.ifb ?: ifbName(dev)
-                if (tc?.ifbShaperBits != tcShown(down * 1000L)) add("tc shows ${shaperText(tc?.ifbShaperBits)} on $ifb, not $down kbit/s")
-                if (tc?.ingress != true) add("$dev has no ingress hook sending its downloads to $ifb")
+                if (tc?.ifbShaperBits != tcShown(down * 1000L)) {
+                    add(UiText.res(R.string.sqm_missing_shaper, shaperText(tc?.ifbShaperBits), ifb, down))
+                }
+                if (tc?.ingress != true) add(UiText.res(R.string.sqm_missing_ingress, dev, ifb))
             }
         } else {
-            if (dev in s.running) add("run.sh still keeps a state file for $dev")
-            if (tc?.ifbShaperBits != null) add("tc still shows ${shaperText(tc.ifbShaperBits)} on ${tc.ifb}")
+            if (dev in s.running) add(UiText.res(R.string.sqm_missing_still_state, dev))
+            if (tc?.ifbShaperBits != null) add(UiText.res(R.string.sqm_missing_still_shaper, shaperText(tc.ifbShaperBits), tc.ifb ?: ifbName(dev)))
         }
     }
 
     /** One option as a read-back line prints it: `'84800'`, or `unset`. */
-    fun readBack(q: SqmQueue, option: String): String = value(q, option)?.let { "'$it'" } ?: "unset"
+    fun readBack(q: SqmQueue, option: String): UiText =
+        value(q, option)?.let { UiText.verbatim("'$it'") } ?: UiText.res(R.string.sqm_value_unset)
 
     /** The hub row's line: "cake · ↓ 84.8 ↑ 16.8 Mbps", "off", "on in uci · not running", or not installed. */
-    fun hubSummary(s: SqmState): String {
-        if (!s.installed) return "sqm-scripts not installed"
+    fun hubSummary(s: SqmState): UiText {
+        if (!s.installed) return UiText.res(R.string.sqm_hub_not_installed)
         val h = home(s)
-        if (h == null || !h.on) return "off"
-        if (h.device.orEmpty() !in s.running) return "on in uci · not running"
+        if (h == null || !h.on) return UiText.res(R.string.sqm_hub_off)
+        if (h.device.orEmpty() !in s.running) return UiText.res(R.string.sqm_hub_not_running)
         fun rate(kbit: String?): String {
             val k = kbit?.trim()?.toLongOrNull() ?: return "?"
             return if (k == 0L) "—" else String.format(Locale.ROOT, "%.1f", k / 1e3)
         }
-        return "${effectiveQdisc(h)} · ↓ ${rate(h.download)} ↑ ${rate(h.upload)} Mbps"
+        return UiText.res(R.string.sqm_hub_running, effectiveQdisc(h), rate(h.download), rate(h.upload))
     }
 }

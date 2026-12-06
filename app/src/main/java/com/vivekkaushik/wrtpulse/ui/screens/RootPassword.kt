@@ -31,15 +31,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.PasswordChange
 import com.vivekkaushik.wrtpulse.data.RootPasswordStore
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.RootPassword
 import com.vivekkaushik.wrtpulse.ops.RootPasswordInfo
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
+import com.vivekkaushik.wrtpulse.text.TextDates
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
@@ -47,8 +51,6 @@ import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * System › Root password: set or change it, typed twice.
@@ -77,9 +79,9 @@ fun RootPasswordScreen(
     DisposableEffect(store) { onDispose { store?.forget(); store?.dismissOutcome() } }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Root password", onBack) {
+        FormTopBar(stringResource(R.string.rootpw_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -88,7 +90,7 @@ fun RootPasswordScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to set its root password.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.rootpw_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -105,15 +107,14 @@ fun RootPasswordScreen(
             if (info != null && !info.hasPasswd) {
                 Note(
                     WrtIcons.Warning,
-                    "There is no passwd on this router, so there is nothing to set the password with. " +
-                        "Stock OpenWrt has it as part of busybox; this build was made without it.",
+                    stringResource(R.string.rootpw_no_passwd),
                     Wrt.Amber,
                 )
                 return@Column
             }
 
             Column {
-                FieldLabel("NEW PASSWORD")
+                FieldLabel(stringResource(R.string.rootpw_label_new))
                 FormTextField(
                     value = password,
                     onChange = { password = it },
@@ -122,7 +123,7 @@ fun RootPasswordScreen(
                 ) {
                     Icon(
                         WrtIcons.Eye,
-                        if (reveal) "Hide password" else "Show password",
+                        stringResource(if (reveal) R.string.rootpw_cd_hide else R.string.rootpw_cd_show),
                         Modifier.size(17.dp).clickable { reveal = !reveal },
                         tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                     )
@@ -135,13 +136,13 @@ fun RootPasswordScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StrengthBar(strength.level)
-                        Text(strength.words, style = mono(10f, 500, Wrt.TextDim))
+                        Text(strength.words?.resolve().orEmpty(), style = mono(10f, 500, Wrt.TextDim))
                     }
                 }
             }
 
             Column {
-                FieldLabel("REPEAT IT")
+                FieldLabel(stringResource(R.string.rootpw_label_repeat))
                 val matches = repeat.isNotEmpty() && RootPassword.sameChars(password, repeat)
                 FormTextField(
                     value = repeat,
@@ -149,18 +150,18 @@ fun RootPasswordScreen(
                     password = true,
                     masked = !reveal,
                 ) {
-                    if (matches) Icon(WrtIcons.Check, "Matches", Modifier.size(15.dp), tint = Wrt.Green)
+                    if (matches) Icon(WrtIcons.Check, stringResource(R.string.rootpw_cd_matches), Modifier.size(15.dp), tint = Wrt.Green)
                 }
                 if (repeat.isNotEmpty()) {
                     Text(
-                        if (matches) "Both entries match." else "The two entries don't match.",
+                        stringResource(if (matches) R.string.rootpw_match else R.string.rootpw_mismatch),
                         style = mono(10f, 500, if (matches) Wrt.TextDim else Wrt.Amber),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
             }
 
-            FieldLabel("WHAT RUNS")
+            FieldLabel(stringResource(R.string.rootpw_label_runs))
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -175,7 +176,8 @@ fun RootPasswordScreen(
             // Which passwd that is, as the router answered: busybox's applet on stock OpenWrt.
             info?.passwdPath?.let { path ->
                 Text(
-                    "passwd here is $path" + (info.passwdTarget?.let { " → $it" } ?: ""),
+                    info.passwdTarget?.let { stringResource(R.string.rootpw_passwd_at_link, path, it) }
+                        ?: stringResource(R.string.rootpw_passwd_at, path),
                     style = mono(9.5f, 500, Wrt.TextDim),
                 )
             }
@@ -187,14 +189,17 @@ fun RootPasswordScreen(
                     .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
                     .padding(horizontal = 13.dp, vertical = 9.dp)
             ) {
-                PlanRow("This app signs in with", if (store.signsInWithKey) "its own key" else "a password")
                 PlanRow(
-                    "Saved login for ${routerName.take(14)}",
-                    if (store.signsInWithKey) "unchanged" else "updated once checked",
+                    stringResource(R.string.rootpw_plan_signs_in),
+                    stringResource(if (store.signsInWithKey) R.string.rootpw_plan_own_key else R.string.rootpw_plan_password),
                 )
                 PlanRow(
-                    "Checked by",
-                    if (info?.rootPasswordLogin == false) "a re-read of /etc/shadow" else "a fresh login as root",
+                    stringResource(R.string.rootpw_plan_saved_login, routerName.take(14)),
+                    stringResource(if (store.signsInWithKey) R.string.rootpw_plan_unchanged else R.string.rootpw_plan_updated),
+                )
+                PlanRow(
+                    stringResource(R.string.rootpw_plan_checked_by),
+                    stringResource(if (info?.rootPasswordLogin == false) R.string.rootpw_plan_by_shadow else R.string.rootpw_plan_by_login),
                     highlight = true,
                 )
             }
@@ -206,12 +211,11 @@ fun RootPasswordScreen(
                     Icon(WrtIcons.Info, null, Modifier.padding(top = 2.dp).size(13.dp), tint = Wrt.TextDim)
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "A key can log in to this router, so password logins could be turned off in " +
-                                "Dropbear once you're sure the key works.",
+                            stringResource(R.string.rootpw_key_note),
                             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                         )
                         Text(
-                            "SSH keys shows the commands",
+                            stringResource(R.string.rootpw_key_link),
                             style = sans(10.5f, 600, Wrt.TextTertiary),
                             modifier = Modifier.padding(top = 3.dp).clickable(onClick = onOpenSshKeys),
                         )
@@ -220,12 +224,12 @@ fun RootPasswordScreen(
             }
 
             when (outcome) {
-                is PasswordChange.Failed -> Text(outcome.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp))
+                is PasswordChange.Failed -> Text(outcome.message.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp))
                 is PasswordChange.Unproven -> {
-                    Note(WrtIcons.Warning, outcome.message, Wrt.Amber)
+                    Note(WrtIcons.Warning, outcome.message.resolve(), Wrt.Amber)
                     if (outcome.canRetry) {
                         Text(
-                            if (store.busy) "Checking…" else "Check again",
+                            stringResource(if (store.busy) R.string.rootpw_checking else R.string.rootpw_check_again),
                             style = sans(11.5f, 600, Wrt.AccentInk),
                             modifier = Modifier.clickable(enabled = !store.busy) { scope.launch { store.checkAgain() } },
                         )
@@ -237,11 +241,11 @@ fun RootPasswordScreen(
             val problem = RootPassword.problem(password, repeat)
             // Empty fields and a mismatch explain themselves above; a pasted line break does not.
             if (problem != null && password.any { it.isISOControl() }) {
-                Text(problem, style = mono(10f, 500, Wrt.Amber))
+                Text(problem.resolve(), style = mono(10f, 500, Wrt.Amber))
             }
             val ready = problem == null && !store.busy && info != null
             PrimaryButton(
-                if (store.busy) "Setting…" else "Set root password",
+                stringResource(if (store.busy) R.string.rootpw_setting else R.string.rootpw_set),
                 modifier = Modifier.padding(top = 4.dp),
                 enabled = ready,
             ) {
@@ -260,7 +264,7 @@ fun RootPasswordScreen(
                 }
             }
             Text(
-                "Takes effect at once; no reboot. Anything else that logs in as root with a password needs the new one.",
+                stringResource(R.string.rootpw_takes_effect),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -279,50 +283,50 @@ private fun StateNote(store: RootPasswordStore, info: RootPasswordInfo?, outcome
     if (outcome is PasswordChange.Verified) {
         Note(
             WrtIcons.Check,
-            if (outcome.byLogin) "Password set — verified by a fresh login as root"
-            else "Password set — root's entry in /etc/shadow re-read. Dropbear refuses root password logins, so no fresh login could test it.",
+            stringResource(if (outcome.byLogin) R.string.rootpw_set_by_login else R.string.rootpw_set_by_shadow),
             Wrt.AccentInk,
             detail = when {
-                store.signsInWithKey -> "The app keeps signing in with its own key."
-                outcome.savedLoginUpdated -> "The saved login now uses the new password."
-                outcome.byLogin -> "The saved login could not be updated; the next connection will ask for the password."
+                store.signsInWithKey -> stringResource(R.string.rootpw_detail_key)
+                outcome.savedLoginUpdated -> stringResource(R.string.rootpw_detail_saved)
+                outcome.byLogin -> stringResource(R.string.rootpw_detail_not_saved)
                 else -> null
             },
         )
         return
     }
     when {
-        info == null && store.error != null -> Text(store.error!!, style = sans(11.5f, 500, Wrt.Red))
-        info == null -> Text("Reading root's entry…", style = mono(10.5f, 500, Wrt.TextDim))
+        info == null && store.error != null -> Text(store.error!!.resolve(), style = sans(11.5f, 500, Wrt.Red))
+        info == null -> Text(stringResource(R.string.rootpw_reading), style = mono(10.5f, 500, Wrt.TextDim))
         info.status == RootPasswordStatus.BLANK -> Note(
             WrtIcons.Warning,
-            if (info.rootPasswordLogin) "root has no password. SSH on this router lets in anyone who can reach it on the LAN."
-            else "root has no password. LuCI lets in anyone who can reach this router on the LAN.",
+            stringResource(if (info.rootPasswordLogin) R.string.rootpw_state_blank_ssh else R.string.rootpw_state_blank_luci),
             Wrt.Amber,
         )
         info.status == RootPasswordStatus.SET -> Note(
             WrtIcons.Lock,
-            "root has a password" + (info.account.lastChangedDay?.let { " · last changed ${dayLabel(it)}" } ?: "") + ".",
+            info.account.lastChangedDay?.let { stringResource(R.string.rootpw_state_set_changed, dayLabel(it)) }
+                ?: stringResource(R.string.rootpw_state_set),
             Wrt.TextTertiary,
         )
         info.status == RootPasswordStatus.LOCKED -> Note(
             WrtIcons.Lock,
-            "root's password is locked: logins with a password are refused. Setting one unlocks it.",
+            stringResource(R.string.rootpw_state_locked),
             Wrt.TextTertiary,
         )
         else -> Note(
             WrtIcons.Info,
-            "Couldn't read root's entry in /etc/shadow, so the app can't say whether root has a password.",
+            stringResource(R.string.rootpw_state_unknown),
             Wrt.TextTertiary,
         )
     }
 }
 
 /** shadow counts days since 1970; shown as a date, or not at all when the router's clock was not set. */
+@Composable
 private fun dayLabel(day: Long): String {
     val date = LocalDate.ofEpochDay(day)
-    return if (date.year < 2015) "on a day the router's clock did not know"
-    else date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+    return if (date.year < 2015) stringResource(R.string.rootpw_day_unknown)
+    else date.format(TextDates.pattern("d MMM yyyy")) // i18n-keep: a date pattern
 }
 
 /** One of the design's notes: a tinted, bordered line with an icon. Amber warns, accent confirms. */

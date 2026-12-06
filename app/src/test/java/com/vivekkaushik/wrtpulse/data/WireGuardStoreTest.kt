@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -307,7 +308,7 @@ class WireGuardStoreTest {
         s.load()
         val o = s.act("wg0", WgAction.RESTART)
         assertEquals(WgOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.startsWith("wg0 restarted: up again"))
+        assertTrue(o.message.en(), o.message.en().startsWith("wg0 restarted: up again"))
         assertEquals(Commands.wgUp("wg0"), writes().first())
         assertTrue(writes().drop(1).all { it == Commands.wgSettle("wg0") })
         assertEquals(o, s.outcome)
@@ -334,7 +335,7 @@ class WireGuardStoreTest {
         s.load()
         val o = s.act("wg0", WgAction.STOP)
         assertEquals(WgOutcome.Tone.OK, o.tone)
-        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", o.message)
+        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", o.message.en())
         assertEquals(Commands.wgDown("wg0"), writes().first())
         assertEquals(3, writes().count { it == Commands.wgSettle("wg0") })
         assertFalse(s.state!!.interfaces.single().up)
@@ -350,7 +351,7 @@ class WireGuardStoreTest {
         s.load()
         val o = s.act("wg0", WgAction.START)
         assertEquals(WgOutcome.Tone.OK, o.tone)
-        assertEquals("wg0 is up: ifstatus says so, and wg show lists it with 2 peers.", o.message)
+        assertEquals("wg0 is up: ifstatus says so, and wg show lists it with 2 peers.", o.message.en())
     }
 
     @Test
@@ -361,7 +362,7 @@ class WireGuardStoreTest {
         s.load()
         val o = s.act("wg0", WgAction.START)
         assertEquals(WgOutcome.Tone.FAILED, o.tone)
-        assertEquals("ifup exited 0, but after 10 s wg0 isn't up: ifstatus says down. netifd reports SETUP_FAILED.", o.message)
+        assertEquals("ifup exited 0, but after 10 s wg0 isn't up: ifstatus says down. netifd reports SETUP_FAILED.", o.message.en())
         // Bounded: ten re-reads, then it stops asking.
         assertEquals(10, writes().count { it == Commands.wgSettle("wg0") })
         assertFalse(s.applying)
@@ -380,7 +381,7 @@ class WireGuardStoreTest {
         advanceUntilIdle()
         assertEquals(3, writes().count { it == Commands.wgSettle("wg0") })
         assertEquals(WgOutcome.Tone.OK, s.outcome?.tone)
-        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", s.outcome?.message)
+        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", s.outcome?.message?.en())
         assertFalse(s.applying)
         assertNull(s.acting)
     }
@@ -405,7 +406,7 @@ class WireGuardStoreTest {
         assertEquals(WgOutcome.Tone.FAILED, s.outcome?.tone)
         assertEquals(
             "ifdown ran, but the app disconnected from the router before the re-reads showed whether it took.",
-            s.outcome?.message,
+            s.outcome?.message?.en(),
         )
         assertFalse(s.applying)
         assertNull(s.acting)
@@ -418,12 +419,12 @@ class WireGuardStoreTest {
         router.upFails = true
         val s = store()
         s.load()
-        assertEquals("Installed — wg is at /usr/bin/wg", s.install())
+        assertEquals("Installed — wg is at /usr/bin/wg", s.install().text.en())
         val o = s.act("wg0", WgAction.START)
         assertEquals(WgOutcome.Tone.FAILED, o.tone)
         assertTrue(
-            o.message,
-            o.message.endsWith(
+            o.message.en(),
+            o.message.en().endsWith(
                 "netifd reports SETUP_FAILED. wireguard-tools was installed while netifd was running, and netifd " +
                     "loads protocol support when it starts: it may need /etc/init.d/network restart (every interface " +
                     "drops for a moment) or a reboot first."
@@ -439,7 +440,7 @@ class WireGuardStoreTest {
         s.load()
         val o = s.act("wg0", WgAction.RESTART)
         assertEquals(WgOutcome.Tone.FAILED, o.tone)
-        assertEquals("ifup exited 1: Interface wg0 not found", o.message)
+        assertEquals("ifup exited 1: Interface wg0 not found", o.message.en())
         assertEquals(listOf(Commands.wgUp("wg0")), writes())
     }
 
@@ -455,7 +456,7 @@ class WireGuardStoreTest {
         reachable = false
         val o = s.act("wg0", WgAction.STOP)
         assertEquals(WgOutcome.Tone.CUT_OFF, o.tone)
-        assertTrue(o.message, o.message.startsWith("The connection went with wg0, as warned"))
+        assertTrue(o.message.en(), o.message.en().startsWith("The connection went with wg0, as warned"))
         assertFalse(s.applying)
     }
 
@@ -469,7 +470,7 @@ class WireGuardStoreTest {
         reachable = false
         val o = s.act("wg0", WgAction.RESTART)
         assertEquals(WgOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("this app comes in over wg0, so the restart may have taken the connection with it"))
+        assertTrue(o.message.en(), o.message.en().contains("this app comes in over wg0, so the restart may have taken the connection with it"))
     }
 
     @Test
@@ -486,7 +487,7 @@ class WireGuardStoreTest {
         runCurrent()
         assertTrue(s.applying)
         assertEquals("wg0" to WgAction.STOP, s.acting)
-        assertEquals("Another change is still running.", s.act("wg0", WgAction.RESTART).message)
+        assertEquals("Another change is still running.", s.act("wg0", WgAction.RESTART).message.en())
         first.join()
         assertEquals(1, router.execs.count { it.startsWith("ifdown") })
         assertEquals(0, router.execs.count { it.startsWith("ifup") })
@@ -501,7 +502,7 @@ class WireGuardStoreTest {
         assertFalse(wg0.up)
         assertEquals("10.8.0.1/24", wg0.addresses.single())
         val o = s.act("wg0", WgAction.START)
-        assertEquals("wg0 can't come up until wireguard-tools is installed.", o.message)
+        assertEquals("wg0 can't come up until wireguard-tools is installed.", o.message.en())
         assertEquals(listOf(Commands.WG_STATE), router.execs)
     }
 
@@ -515,7 +516,7 @@ class WireGuardStoreTest {
         assertTrue(wg9.up)
         assertFalse(wg9.inUci)
         val o = s.act("wg9", WgAction.STOP)
-        assertEquals("wg9 isn't in uci network, so netifd can't ifdown it.", o.message)
+        assertEquals("wg9 isn't in uci network, so netifd can't ifdown it.", o.message.en())
         assertEquals(listOf(Commands.WG_STATE), router.execs)
     }
 
@@ -528,7 +529,7 @@ class WireGuardStoreTest {
         val wg0 = s.state!!.interfaces.single()
         assertTrue(wg0.disabled)
         assertTrue(wg0.inUci)
-        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message)
+        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message.en())
         assertEquals(listOf(Commands.WG_STATE), router.execs)
         assertFalse(WireGuard.hubWarns(s.state!!))
     }
@@ -546,17 +547,17 @@ class WireGuardStoreTest {
         assertEquals(
             "wg0 is disabled in uci network: ifup first reloads netifd's config, which leaves wg0 out, so wg0 " +
                 "would go down and stay down.",
-            s.act("wg0", WgAction.RESTART).message,
+            s.act("wg0", WgAction.RESTART).message.en(),
         )
         assertEquals(listOf(Commands.WG_STATE), router.execs)
         // ifdown reloads nothing, and still reaches the interface netifd runs.
         val o = s.act("wg0", WgAction.STOP)
         assertEquals(WgOutcome.Tone.OK, o.tone)
-        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", o.message)
+        assertEquals("wg0 is down: ifstatus says so, and wg show no longer lists it.", o.message.en())
         assertEquals(Commands.wgDown("wg0"), writes().first())
         // Down now, it is as any disabled interface: nothing starts it, and the hub stays calm.
         assertFalse(s.state!!.interfaces.single().up)
-        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message)
+        assertEquals("wg0 is disabled in uci network, so netifd can't ifup it.", s.act("wg0", WgAction.START).message.en())
         assertEquals(1, writes().count { it.startsWith("ifdown") })
         assertEquals(0, writes().count { it.startsWith("ifup") })
         assertFalse(WireGuard.hubWarns(s.state!!))
@@ -572,7 +573,7 @@ class WireGuardStoreTest {
         assertNull(plan.problem)
         assertEquals(listOf("kmod-wireguard", "wireguard-tools"), plan.packages.map { it.first })
         assertEquals(81_920L, plan.availKb)
-        assertEquals("Installed — wg is at /usr/bin/wg", s.install())
+        assertEquals("Installed — wg is at /usr/bin/wg", s.install().text.en())
         assertEquals(listOf(Commands.WG_STATE, Commands.WG_PLAN, Commands.WG_INSTALL, Commands.WG_STATE), router.execs)
         assertTrue(s.state!!.wgInstalled)
     }
@@ -583,7 +584,7 @@ class WireGuardStoreTest {
         router.installLands = false
         val s = store()
         s.load()
-        assertEquals("Failed: ERROR: unable to select packages: wireguard-tools (no such package)", s.install())
+        assertEquals("Failed: ERROR: unable to select packages: wireguard-tools (no such package)", s.install().text.en())
         assertFalse(s.state!!.wgInstalled)
         assertFalse(s.applying)
     }

@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -20,6 +23,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -356,7 +360,7 @@ class SqmStoreTest {
             "Applied. uci reads sqm.eth1 enabled '1', interface 'pppoe-wan', download '84800', upload '16800'; " +
                 "tc shows cake at 16800 kbit/s on pppoe-wan and 84800 kbit/s on ifb4pppoe-wan; sqm starts at boot, " +
                 "and its hotplug script restarts the queue whenever wan comes up.",
-            o.message,
+            o.message.en(),
         )
         assertEquals(listOf(true), kept)
         assertEquals(SqmDraft(true, "pppoe-wan", "84800", "16800", "cake"), store.saved())
@@ -370,8 +374,8 @@ class SqmStoreTest {
         store.setOn(true)
         assertTrue(store.apply())
         assertTrue(
-            store.outcome!!.message,
-            store.outcome!!.message.endsWith(
+            store.outcome!!.message.en(),
+            store.outcome!!.message.en().endsWith(
                 "whenever wan comes up. Hardware flow offloading is on, though, so the flows it takes over skip the queue."
             ),
         )
@@ -389,7 +393,7 @@ class SqmStoreTest {
             "After 4 s, run.sh keeps no state file for pppoe-wan, so no queue runs there; " +
                 "tc shows no shaper on pppoe-wan, not 10000 kbit/s; tc shows no shaper on ifb4pppoe-wan, not 85000 kbit/s; " +
                 "pppoe-wan has no ingress hook sending its downloads to ifb4pppoe-wan. logread -e SQM says what run.sh did.",
-            o.message,
+            o.message.en(),
         )
         // Five reads after the batch, then it gave up.
         assertEquals(6, router.execs.count { it == Commands.SQM_STATE })
@@ -404,9 +408,22 @@ class SqmStoreTest {
         store.setOn(true)
         assertFalse(store.apply())
         val o = store.outcome!!
-        assertTrue(o.message, o.message.startsWith("After 4 s, uci changes sqm still lists 2 lines, so the commit didn't take; "))
-        assertTrue(o.message, o.message.contains("The command exited 1: uci: I/O error"))
+        assertTrue(o.message.en(), o.message.en().startsWith("After 4 s, uci changes sqm still lists 2 lines, so the commit didn't take; "))
+        assertTrue(o.message.en(), o.message.en().contains("The command exited 1: uci: I/O error"))
         assertTrue(store.staged!!.on)
+    }
+
+    @Test
+    fun `a batch that exits non-zero is journaled with its exit code`() = runTest {
+        val sink = ListSink()
+        session.journal = testJournal(sink)
+        router.commitFails = true
+        store.load()
+        store.setOn(true)
+        assertFalse(store.apply())
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(1, e.exitCode)
     }
 
     @Test
@@ -418,13 +435,13 @@ class SqmStoreTest {
         store.load()
         val note = "uci has this queue on, but /etc/init.d/sqm isn't enabled, so it won't come back after a reboot."
         // Nothing staged: there is no Apply to point at.
-        assertEquals(note, store.bootNote())
+        assertEquals(note, store.bootNote()?.en())
         // Switched off, Apply restarts sqm without enabling it.
         store.setOn(false)
-        assertEquals(note, store.bootNote())
+        assertEquals(note, store.bootNote()?.en())
         store.setOn(true)
         store.setDownload("84800")
-        assertEquals("$note Apply enables it.", store.bootNote())
+        assertEquals("$note Apply enables it.", store.bootNote()?.en())
         // And it does.
         assertTrue(store.apply())
         assertTrue(router.boot)
@@ -437,7 +454,7 @@ class SqmStoreTest {
         store.load()
         store.setOn(true)
         assertFalse(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.message.contains("pppoe-wan doesn't exist on the router right now"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().contains("pppoe-wan doesn't exist on the router right now"))
     }
 
     @Test
@@ -453,7 +470,7 @@ class SqmStoreTest {
         assertEquals(
             "Applied. uci reads sqm.eth1 enabled '0', interface 'pppoe-wan', download '85000', upload '10000'; " +
                 "no queue runs on pppoe-wan.",
-            store.outcome!!.message,
+            store.outcome!!.message.en(),
         )
         // Off leaves the init script enabled: it starts only the queues that are on.
         assertTrue(router.boot)
@@ -510,12 +527,12 @@ class SqmStoreTest {
         store.beforeApply = { throw SshException.CommandFailed("sysupgrade -b", 1, "no space") }
         assertFalse(store.apply())
         assertTrue(applies().isEmpty())
-        assertTrue(store.outcome!!.message.startsWith("The snapshot before Apply failed"))
+        assertTrue(store.outcome!!.message.en().startsWith("The snapshot before Apply failed"))
 
         store.beforeApply = null
         router.isConnected = false
         assertFalse(store.apply())
-        assertTrue(store.outcome!!.message.startsWith("Couldn't apply"))
+        assertTrue(store.outcome!!.message.en().startsWith("Couldn't apply"))
         assertTrue(store.staged!!.on)
     }
 
@@ -529,7 +546,7 @@ class SqmStoreTest {
         store.setDownload("84800")
         store.setUpload("16800")
         assertFalse(store.apply())
-        assertEquals(listOf("Pick the interface to shape."), store.problems())
+        assertEquals(listOf("Pick the interface to shape."), store.problems().map { it.en() })
         assertTrue(applies().isEmpty())
 
         // A section that names no device is the same: interface is written, and would be ''.
@@ -539,7 +556,7 @@ class SqmStoreTest {
         assertEquals("", store.saved()!!.device)
         store.setDownload("2000")
         assertFalse(store.apply())
-        assertEquals(listOf("Pick the interface to shape."), store.problems())
+        assertEquals(listOf("Pick the interface to shape."), store.problems().map { it.en() })
         assertTrue(applies().isEmpty())
     }
 
@@ -558,7 +575,7 @@ class SqmStoreTest {
         store.setOn(true)
         assertTrue(store.problems().isEmpty())
         assertFalse(store.apply())
-        assertTrue(store.outcome!!.message, store.outcome!!.message.startsWith("Nothing was applied: not an sqm queue line"))
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.message.en().startsWith("Nothing was applied: not an sqm queue line"))
         assertTrue(applies().isEmpty())
         assertEquals(0, snapshots)
         assertEquals(listOf(false), kept)
@@ -621,7 +638,7 @@ class SqmStoreTest {
         assertNull(note(60, 50, 1))
         assertNull(note(23, 10, null))
         assertNull(note(null, null, 4))
-        assertNull(SqmTest(SpeedResult(error = "Download failed"), queueOn = false).cpuNote(4))
+        assertNull(SqmTest(SpeedResult(error = UiText.res(R.string.dashboard_speed_down_failed)), queueOn = false).cpuNote(4))
     }
 
     @Test
@@ -748,7 +765,7 @@ class SqmStoreTest {
     @Test
     fun `a failed upload offers the download alone, and a failed test nothing`() = runTest {
         store.load()
-        speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = "Upload failed — is the router online?")
+        speed = speed.copy(upMbps = 0f, upBytes = 0, uploadError = UiText.res(R.string.dashboard_speed_up_failed))
         store.runTest()
         assertEquals(84_800L, store.test!!.downKbit)
         assertNull(store.test!!.upKbit)
@@ -757,7 +774,7 @@ class SqmStoreTest {
         assertEquals("10000", store.draft()!!.upload)
 
         store.revert()
-        speed = SpeedResult(error = "Download failed — is the router online?")
+        speed = SpeedResult(error = UiText.res(R.string.dashboard_speed_down_failed))
         store.runTest()
         assertNull(store.test!!.downKbit)
         store.useTest()
@@ -808,7 +825,7 @@ class SqmStoreTest {
         router.gate!!.complete(Unit)
         advanceUntilIdle()
         assertFalse(store.applying)
-        assertTrue(store.outcome!!.message, store.outcome!!.ok)
+        assertTrue(store.outcome!!.message.en(), store.outcome!!.ok)
         assertEquals(listOf(true), kept)
         assertNull(store.staged)
     }
@@ -827,10 +844,32 @@ class SqmStoreTest {
         assertNull(plan.problem)
         assertEquals(
             "Installed — /usr/lib/sqm/run.sh is there. Nothing is shaped until a queue here is applied.",
-            store.install(),
+            store.install().text.en(),
         )
         assertTrue(store.state!!.installed)
         assertEquals(Commands.SQM_INSTALL, router.execs.single { it.startsWith("if command -v apk") })
+    }
+
+    @Test
+    fun `an install refused while Apply runs sends nothing and leaves no journal entry`() = runTest {
+        val sink = ListSink()
+        session.journal = testJournal(sink)
+        router.commitFails = true
+        store.load()
+        store.setOn(true)
+        router.gate = CompletableDeferred()
+        val applying = launch { store.apply() }
+        runCurrent()
+        assertTrue(store.applying)
+        val refused = store.install()
+        assertEquals(Outcome.Kind.NotSent, refused.kind)
+        assertFalse(refused.ok)
+        assertTrue(router.execs.none { it == Commands.SQM_INSTALL })
+        router.gate!!.complete(Unit)
+        applying.join()
+        // Only the Apply's own entry: the refused install left none.
+        assertEquals(1, sink.entries.size)
+        assertTrue(sink.entries.single().title, "install" !in sink.entries.single().title.lowercase())
     }
 
     @Test
@@ -840,7 +879,7 @@ class SqmStoreTest {
         store.load()
         assertEquals(
             "Failed: ERROR: unable to select packages: sqm-scripts (no such package)",
-            store.install(),
+            store.install().text.en(),
         )
     }
 }

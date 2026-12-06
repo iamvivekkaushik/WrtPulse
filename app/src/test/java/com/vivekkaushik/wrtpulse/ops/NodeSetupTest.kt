@@ -7,6 +7,7 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.net.JumpSession
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -268,8 +269,8 @@ class JumpSessionTest {
     @Test
     fun `anything else is reported with dropbear's last line`() {
         val v = NodeSetup.hopVerdict(ExecResult("", "dbclient: Connection to root@x:22 exited: Connect failed: Host is unreachable", 1))
-        assertEquals(NodeSetup.HopVerdict.NoAnswer("dbclient: Connection to root@x:22 exited: Connect failed: Host is unreachable"), v)
-        assertEquals(NodeSetup.HopVerdict.NoAnswer("nothing came back"), NodeSetup.hopVerdict(ExecResult("", "", 255)))
+        assertEquals("dbclient: Connection to root@x:22 exited: Connect failed: Host is unreachable", (v as NodeSetup.HopVerdict.NoAnswer).detail.en())
+        assertEquals("nothing came back", (NodeSetup.hopVerdict(ExecResult("", "", 255)) as NodeSetup.HopVerdict.NoAnswer).detail.en())
     }
 
     @Test

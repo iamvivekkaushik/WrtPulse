@@ -29,13 +29,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.KeyImportStore
 import com.vivekkaushik.wrtpulse.data.SshKeyStore
 import com.vivekkaushik.wrtpulse.ops.AuthorizedKey
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
@@ -69,7 +74,7 @@ fun SshKeysScreen(
     var importing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<AuthorizedKey?>(null) }
     var renaming by remember { mutableStateOf<AuthorizedKey?>(null) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
     // Leaving the screen drops any key still held, pasted or unlocked; a switch already
@@ -77,9 +82,9 @@ fun SshKeysScreen(
     DisposableEffect(importStore) { onDispose { importStore?.forget() } }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("SSH keys", onBack) {
+        FormTopBar(stringResource(R.string.sshkeys_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -88,7 +93,7 @@ fun SshKeysScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage keys.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.sshkeys_no_router), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -104,13 +109,13 @@ fun SshKeysScreen(
                         AccessCard(store)
                         Spacer(Modifier.height(10.dp))
                         if (store.hasAppKey && !store.appKeyInstalled) {
-                            PrimaryButton("Install the app's key") {
+                            PrimaryButton(stringResource(R.string.sshkeys_install_app_key)) {
                                 scope.launch { toast = store.installAppKey() }
                             }
                             Spacer(Modifier.height(6.dp))
                         }
                         GhostButton(
-                            if (adding) "Cancel" else "Add a key",
+                            stringResource(if (adding) R.string.common_cancel else R.string.sshkeys_add),
                             border = Wrt.TextTertiary,
                         ) { adding = !adding; paste = "" }
                         if (adding) {
@@ -118,7 +123,7 @@ fun SshKeysScreen(
                             PasteBox(paste, { paste = it }) {
                                 scope.launch {
                                     toast = store.add(paste)
-                                    if (toast?.startsWith("Failed") != true) { adding = false; paste = "" }
+                                    if (toast?.kind != Outcome.Kind.Failed) { adding = false; paste = "" }
                                 }
                             }
                         }
@@ -132,22 +137,22 @@ fun SshKeysScreen(
                                     onRouterChanged = { scope.launch { if (!store.busy && !store.loading) store.load() } },
                                 )
                             } else {
-                                GhostButton("Use a key you already have", border = Wrt.TextTertiary) { importing = true }
+                                GhostButton(stringResource(R.string.keyimport_title), border = Wrt.TextTertiary) { importing = true }
                             }
                         }
                         toast?.let {
                             Text(
-                                it,
-                                style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                                it.text.resolve(),
+                                style = mono(10.5f, 500, if (it.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.AccentInk),
                                 modifier = Modifier.padding(top = 10.dp).clickable { toast = null },
                             )
                         }
                         store.error?.let {
-                            Text(it, style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
+                            Text(it.resolve(), style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
                         }
                         Spacer(Modifier.height(10.dp))
                         SectionLabel(
-                            if (store.keys.isEmpty()) "NO KEYS INSTALLED" else "AUTHORIZED KEYS",
+                            stringResource(if (store.keys.isEmpty()) R.string.sshkeys_section_none else R.string.sshkeys_section_keys),
                             tracking = 0.14,
                         )
                         Spacer(Modifier.height(4.dp))
@@ -159,8 +164,7 @@ fun SshKeysScreen(
                 item {
                     if (store.keys.isEmpty() && store.loaded) {
                         Text(
-                            "Nothing can log in with a key. Only the password stands between " +
-                                "this router and anyone on the network.",
+                            stringResource(R.string.sshkeys_none_note),
                             style = sans(11.5f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(vertical = 12.dp),
                         )
@@ -203,20 +207,22 @@ private fun AccessCard(store: SshKeyStore) {
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("WHO CAN LOG IN", size = 9.5f, tracking = 0.14)
+            SectionLabel(stringResource(R.string.sshkeys_who), size = 9.5f, tracking = 0.14)
             FlexSpacer()
             MonoTag(
-                "${store.keys.size} KEY${if (store.keys.size == 1) "" else "S"}",
+                pluralStringResource(R.plurals.sshkeys_count, store.keys.size, store.keys.size),
                 color = if (store.keys.isEmpty()) Wrt.Amber else Wrt.AccentInk,
                 border = (if (store.keys.isEmpty()) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.5f),
             )
         }
         Text(
-            when {
-                store.appKeyInstalled -> "WrtPulse signs in with its own key"
-                store.hasAppKey -> "WrtPulse has a key, but it is not on this router"
-                else -> "WrtPulse signs in with a password"
-            },
+            stringResource(
+                when {
+                    store.appKeyInstalled -> R.string.sshkeys_signs_in_own
+                    store.hasAppKey -> R.string.sshkeys_has_key_absent
+                    else -> R.string.sshkeys_signs_in_password
+                },
+            ),
             style = sans(12.5f, 600),
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -234,24 +240,24 @@ private fun AccessCard(store: SshKeyStore) {
 @Composable
 private fun PasteBox(value: String, onChange: (String) -> Unit, onAdd: () -> Unit) {
     Column {
-        FieldLabel("PUBLIC KEY LINE")
+        FieldLabel(stringResource(R.string.sshkeys_paste_label))
         Box {
             FormTextField(value, onChange)
             if (value.isEmpty()) {
                 Text(
-                    "ssh-ed25519 AAAA… you@laptop",
+                    "ssh-ed25519 AAAA… you@laptop", // i18n-keep: the shape of a public key line
                     style = mono(11f, 500, Wrt.TextFaint),
                     modifier = Modifier.padding(start = 12.dp, top = 20.dp),
                 )
             }
         }
         Text(
-            "The contents of a .pub file — never the private half.",
+            stringResource(R.string.sshkeys_paste_hint),
             style = sans(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(10.dp))
-        PrimaryButton("Install this key", onClick = onAdd)
+        PrimaryButton(stringResource(R.string.sshkeys_install_this), onClick = onAdd)
     }
 }
 
@@ -275,16 +281,16 @@ private fun KeyRow(key: AuthorizedKey, store: SshKeyStore, onRemove: () -> Unit,
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    key.comment.ifBlank { "(no label)" },
+                    SshKeyStore.labelText(key.comment).resolve(),
                     style = sans(12.5f, 600),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable(onClick = onRename),
                 )
                 // The label is the one editable thing on the line, and this is where it is edited.
-                Icon(WrtIcons.Pencil, "rename", Modifier.size(12.dp).clickable(onClick = onRename), tint = Wrt.TextDim)
+                Icon(WrtIcons.Pencil, stringResource(R.string.sshkeys_cd_rename), Modifier.size(12.dp).clickable(onClick = onRename), tint = Wrt.TextDim)
                 MonoTag(key.shortType.uppercase(), Wrt.TextTertiary)
-                if (key.isAppKey) MonoTag("THIS APP", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f))
+                if (key.isAppKey) MonoTag(stringResource(R.string.sshkeys_tag_this_app), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f))
             }
             Text(
                 key.fingerprint,
@@ -296,12 +302,12 @@ private fun KeyRow(key: AuthorizedKey, store: SshKeyStore, onRemove: () -> Unit,
         }
         if (!blocked) {
             Text(
-                "Remove",
+                stringResource(R.string.common_remove),
                 style = sans(11.5f, 650, Wrt.Red),
                 modifier = Modifier.clickable(onClick = onRemove),
             )
         } else {
-            Icon(WrtIcons.Shield, "protected", Modifier.size(14.dp), tint = Wrt.TextDim)
+            Icon(WrtIcons.Shield, stringResource(R.string.sshkeys_cd_protected), Modifier.size(14.dp), tint = Wrt.TextDim)
         }
     }
 }
@@ -325,27 +331,26 @@ private fun PasswordCard(store: SshKeyStore) {
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("PASSWORD LOGIN", size = 9.5f, tracking = 0.14)
+            SectionLabel(stringResource(R.string.sshkeys_password_label), size = 9.5f, tracking = 0.14)
             FlexSpacer()
             MonoTag(
-                if (open) "ACCEPTED" else "OFF",
+                stringResource(if (open) R.string.sshkeys_password_accepted else R.string.sshkeys_password_off),
                 color = if (open) Wrt.Amber else Wrt.AccentInk,
                 border = (if (open) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.5f),
             )
         }
         Text(
-            if (open) {
-                "A password still gets you in, so the keys above are a convenience rather " +
-                    "than a lock."
-            } else {
-                "dropbear is refusing root's password. Only the keys above can log in as root."
-            },
+            stringResource(if (open) R.string.sshkeys_password_open else R.string.sshkeys_password_refused),
             style = sans(11.5f, 500, if (open) Wrt.AmberText else Wrt.TextSecondary),
             modifier = Modifier.padding(top = 8.dp),
         )
         if (open && store.appKeyInstalled) {
+            // Why the app shows the password-auth setting but does not flip it: changing it needs
+            // `/etc/init.d/dropbear restart`, which ends the session running the command — the
+            // same reason ServiceStore refuses to restart dropbear from a list row — and getting
+            // it wrong locks you out for good. The commands are shown for the Terminal instead.
             Text(
-                SshKeyStore.PASSWORD_AUTH_NOTE,
+                stringResource(R.string.sshkeys_password_note),
                 style = sans(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 9.dp),
             )
@@ -376,7 +381,7 @@ private fun RenameKeyDialog(
     store: SshKeyStore,
     key: AuthorizedKey,
     onDismiss: () -> Unit,
-    onResult: (String) -> Unit,
+    onResult: (Outcome) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var text by remember(key.blob) { mutableStateOf(key.comment) }
@@ -392,29 +397,29 @@ private fun RenameKeyDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Rename this key", style = sans(15f, 650))
+            Text(stringResource(R.string.sshkeys_rename_title), style = sans(15f, 650))
             Text(key.fingerprint, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
             Text(
-                "The label is the comment on its line in authorized_keys. It changes nothing about who can log in.",
+                stringResource(R.string.sshkeys_rename_body),
                 style = sans(11.5f, 500, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 12.dp),
             )
             Spacer(Modifier.height(14.dp))
-            SectionLabel("LABEL")
+            SectionLabel(stringResource(R.string.sshkeys_label))
             DialogField(text) { text = it }
             Text(
                 when {
-                    cleaned != text.trim() -> "Will be saved as ${cleaned.ifBlank { "(no label)" }}."
-                    !changed -> "That is its label now."
-                    cleaned.isEmpty() -> "Blank leaves it with no label."
-                    else -> "Letters, digits, spaces and . _ @ -"
+                    cleaned != text.trim() -> stringResource(R.string.sshkeys_rename_saved_as, SshKeyStore.labelText(cleaned).resolve())
+                    !changed -> stringResource(R.string.sshkeys_rename_now)
+                    cleaned.isEmpty() -> stringResource(R.string.sshkeys_rename_blank)
+                    else -> stringResource(R.string.sshkeys_rename_alphabet)
                 },
                 style = mono(10f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                if (running) "Saving…" else "Save",
+                stringResource(if (running) R.string.common_saving else R.string.common_save),
                 color = if (ready) Wrt.Accent else Wrt.BorderCard,
                 textColor = if (ready) Wrt.OnAccent else Wrt.TextDim,
             ) {
@@ -424,7 +429,7 @@ private fun RenameKeyDialog(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", border = Wrt.TextTertiary) { if (!running) onDismiss() }
+            GhostButton(stringResource(R.string.common_cancel), border = Wrt.TextTertiary) { if (!running) onDismiss() }
         }
     }
 }
@@ -434,7 +439,7 @@ private fun RemoveKeyDialog(
     store: SshKeyStore,
     key: AuthorizedKey,
     onDismiss: () -> Unit,
-    onResult: (String) -> Unit,
+    onResult: (Outcome) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
@@ -447,9 +452,9 @@ private fun RemoveKeyDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Remove this key?", style = sans(15f, 650))
+            Text(stringResource(R.string.sshkeys_remove_title), style = sans(15f, 650))
             Text(
-                key.comment.ifBlank { "(no label)" },
+                SshKeyStore.labelText(key.comment).resolve(),
                 style = sans(12.5f, 600, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -459,16 +464,16 @@ private fun RemoveKeyDialog(
                 modifier = Modifier.padding(top = 4.dp),
             )
             Text(
-                "Whoever holds this key loses access to the router.",
+                stringResource(R.string.sshkeys_remove_body),
                 style = sans(11.5f, 500, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 12.dp),
             )
             warning?.let {
-                Text(it, style = sans(10.5f, 500, Wrt.Amber), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = sans(10.5f, 500, Wrt.Amber), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                if (running) "Removing…" else "Remove",
+                stringResource(if (running) R.string.common_removing else R.string.common_remove),
                 color = if (running) Wrt.BorderCard else Wrt.RedFill,
                 textColor = if (running) Wrt.TextDim else Wrt.OnRed,
             ) {
@@ -478,7 +483,7 @@ private fun RemoveKeyDialog(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", border = Wrt.TextTertiary) { if (!running) onDismiss() }
+            GhostButton(stringResource(R.string.common_cancel), border = Wrt.TextTertiary) { if (!running) onDismiss() }
         }
     }
 }

@@ -78,9 +78,9 @@ class WidgetStore(private val prefs: SharedPreferences) {
     fun unlisten(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.unregisterOnSharedPreferenceChangeListener(l)
 
     companion object {
-        private const val PREFS = "wrtpulse.widgets"
-        private const val WIDGET = "widget:"
-        private const val TAPPED = "tapped:"
+        private const val PREFS = "wrtpulse.widgets" // i18n-keep: a preferences file name
+        private const val WIDGET = "widget:" // i18n-keep: a preferences key prefix
+        private const val TAPPED = "tapped:" // i18n-keep: a preferences key prefix
 
         fun of(context: Context) = WidgetStore(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 

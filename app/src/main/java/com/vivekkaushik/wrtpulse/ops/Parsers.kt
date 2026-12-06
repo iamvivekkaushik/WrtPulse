@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -149,13 +152,13 @@ data class NetDevice(
     val ports: List<String> = emptyList(),
 )
 
-/** One target of the connection test. */
+/** One target of the connection test. [error] is the app's words, or ping's last line (verbatim). */
 data class PingResult(
-    val label: String,
+    val label: UiText,
     val target: String,
     val lossPct: Int,
     val rttMs: Double?,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     val ok: Boolean get() = error == null && lossPct < 100 && rttMs != null
 }
@@ -281,7 +284,11 @@ data class BoardPort(
 ) {
     val cpu: Boolean get() = role == null && device != null
 
-    /** What LuCI prints over the column: `CPU (eth0)`, `LAN 1`, `WAN`. */
+    /**
+     * What LuCI prints over the column: `CPU (eth0)`, `LAN 1`, `WAN` — the board's own names, kept
+     * as the case prints them. A port the board names neither way reads `Port 3` here, the chip's
+     * label as LuCI writes it; prose names it through `LanStore.socketName` (lan_port_n) instead.
+     */
     val label: String
         get() = when {
             cpu -> "CPU ($device)"
@@ -436,7 +443,7 @@ data class InstallPlan(
     val packageManager: String,          // "opkg" or "apk"
     val packages: List<Pair<String, Long?>>, // name to installed size in bytes (null = unknown)
     val availKb: Long?,                  // overlay space before install
-    val problem: String?,                // set when the plan itself failed (no net, no package)
+    val problem: UiText?,                // set when the plan itself failed (no net, no package)
 ) {
     val totalBytes: Long? get() =
         if (packages.isNotEmpty() && packages.all { it.second != null }) packages.sumOf { it.second!! } else null
@@ -448,7 +455,7 @@ data class RemovePlan(
     /** Name to the space it occupies now, as far as the installed list knows. */
     val packages: List<Pair<String, Long?>>,
     val availKb: Long?,                  // overlay space before removal
-    val problem: String?,                // the manager refused, or has nothing to remove
+    val problem: UiText?,                // the manager refused, or has nothing to remove
 ) {
     val totalBytes: Long? get() =
         if (packages.isNotEmpty() && packages.all { it.second != null }) packages.sumOf { it.second!! } else null
@@ -467,14 +474,17 @@ data class RouterPackage(
     val upgradeTo: String? = null,
 )
 
-/** The verbs an OpenWrt init script understands, and what a button calls them. */
-enum class ServiceAction(val verb: String, val label: String) {
-    Start("start", "Start"),
-    Stop("stop", "Stop"),
-    Restart("restart", "Restart"),
-    Reload("reload", "Reload"),
-    Enable("enable", "Enable at boot"),
-    Disable("disable", "Disable at boot"),
+/**
+ * The verbs an OpenWrt init script understands ([verb], sent as is), what a button calls them
+ * ([label]), and the same with the service's name ([named], `%1$s`).
+ */
+enum class ServiceAction(val verb: String, @param:StringRes val label: Int, @param:StringRes val named: Int) {
+    Start("start", R.string.services_action_start, R.string.services_action_start_named),
+    Stop("stop", R.string.services_action_stop, R.string.services_action_stop_named),
+    Restart("restart", R.string.services_action_restart, R.string.services_action_restart_named),
+    Reload("reload", R.string.services_action_reload, R.string.services_action_reload_named),
+    Enable("enable", R.string.services_action_enable, R.string.services_action_enable_named),
+    Disable("disable", R.string.services_action_disable, R.string.services_action_disable_named),
 }
 
 /**
@@ -498,10 +508,11 @@ data class RouterService(
     /** A boot script has nothing to stop, so the screen offers it nothing to stop with. */
     val oneShot: Boolean get() = !procd
 
-    val statusLabel: String get() = when {
-        running -> "running"
-        procd -> "stopped"
-        else -> "boot script"
+    @get:StringRes
+    val statusLabel: Int get() = when {
+        running -> R.string.services_status_running
+        procd -> R.string.services_status_stopped
+        else -> R.string.services_status_boot_script
     }
 }
 
@@ -700,6 +711,8 @@ data class RouterLed(
 ) {
     val colour: String? get() = LedOps.colourOf(sysfs)
     val label: String get() = LedOps.label(sysfs)
+    /** [label] in the language shown. */
+    val labelText: UiText get() = LedOps.labelText(sysfs)
     val multicolor: Boolean get() = channels.isNotEmpty()
     val lit: Boolean get() = brightness > 0
 }
@@ -1445,12 +1458,12 @@ object Parsers {
             plan.contains("Unknown package", ignoreCase = true) ||
                 plan.contains("unable to select packages", ignoreCase = true) ||
                 (pm == "apk" && plan.contains("ERROR")) ->
-                "The $pm feed doesn't offer $pkg — is the router online, and is the package list fresh?"
+                UiText.res(R.string.install_plan_not_in_feed, pm, pkg)
             // Package present but the binary wasn't found: the service exists, just isn't running.
             plan.contains("is up to date", ignoreCase = true) ->
-                "$pkg is already installed — it only needs to be started."
+                UiText.res(R.string.install_plan_installed, pkg)
             !plan.contains("Installing", ignoreCase = true) ->
-                "Couldn't resolve the install — is the router online?"
+                UiText.res(R.string.install_plan_unresolved)
             else -> null
         }
         // "<package>|<size>" lines, one per package the resolve pulled in.
@@ -1484,7 +1497,7 @@ object Parsers {
      *
      * A module only counts if it isn't [pkg] itself: that one missing is the feed's problem.
      */
-    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): String? {
+    private fun kernelModuleProblem(plan: String, pkg: String, pm: String): UiText? {
         val failed = plan.substringAfter("unable to select packages:", "")
             .ifEmpty { plan.substringAfter("Cannot satisfy the following dependencies", "") }
         val missing = PLAN_MISSING_KMOD.findAll(failed).map { it.groupValues[1] }.firstOrNull { it != pkg }
@@ -1492,9 +1505,9 @@ object Parsers {
         val module = missing
             ?: PLAN_KMOD.findAll(failed).map { it.value.replace(PLAN_KMOD_VERSION, "") }.firstOrNull { it != pkg }
         return if (module != null) {
-            "$pkg needs the kernel module $module, which the $pm feed has no build of for this router's kernel."
+            UiText.res(R.string.install_plan_kmod_named, pkg, module, pm)
         } else {
-            "$pkg needs a kernel module the $pm feed has no build of for this router's kernel."
+            UiText.res(R.string.install_plan_kmod, pkg, pm)
         }
     }
 
@@ -1524,12 +1537,12 @@ object Parsers {
             plan.contains("depended upon by", ignoreCase = true) ||
                 plan.contains("cannot remove", ignoreCase = true) ||
                 plan.contains("would break dependency", ignoreCase = true) ->
-                "Another installed package depends on it. Remove that one first."
+                UiText.res(R.string.packages_remove_depended)
             names.isNotEmpty() -> null
             plan.contains("ERROR", ignoreCase = true) ->
-                plan.lineSequence().firstOrNull { it.contains("ERROR", ignoreCase = true) }?.trim()
-                    ?: "$pm refused the removal."
-            else -> "$pm has nothing to remove under that name."
+                plan.lineSequence().firstOrNull { it.contains("ERROR", ignoreCase = true) }?.trim()?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.packages_remove_refused, pm)
+            else -> UiText.res(R.string.packages_remove_nothing, pm)
         }
         return RemovePlan(
             packageManager = pm,
@@ -2422,19 +2435,20 @@ object Parsers {
      *   3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
      *   rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
      */
-    fun pingResult(text: String, label: String, target: String): PingResult {
-        if (text.isBlank()) return PingResult(label, target, 100, null, "no output")
+    fun pingResult(text: String, label: UiText, target: String): PingResult {
+        if (text.isBlank()) return PingResult(label, target, 100, null, UiText.res(R.string.wan_ping_no_output))
         // iputils prints loss with %g (33.3333%); cut to a whole number, as busybox's own is.
         val loss = Regex("(\\d+)(?:\\.\\d+)?% packet loss").find(text)?.groupValues?.get(1)?.toIntOrNull()
         // busybox: `round-trip min/avg/max = …`; iputils: `rtt min/avg/max/mdev = …`.
         val avg = Regex("min/avg/max(?:/mdev)? = [0-9.]+/([0-9.]+)/").find(text)?.groupValues?.get(1)?.toDoubleOrNull()
         val error = when {
             text.contains("bad address", true) || text.contains("unknown host", true) ->
-                "cannot resolve"
-            PING_LOOKUP_FAILED.containsMatchIn(text) -> "cannot resolve"
+                UiText.res(R.string.wan_ping_cannot_resolve)
+            PING_LOOKUP_FAILED.containsMatchIn(text) -> UiText.res(R.string.wan_ping_cannot_resolve)
             text.contains("Network unreachable", true) || text.contains("Network is unreachable", true) ->
-                "no route"
-            loss == null -> text.trim().lines().lastOrNull()?.take(60) ?: "no reply"
+                UiText.res(R.string.wan_ping_no_route)
+            loss == null -> text.trim().lines().lastOrNull()?.take(60)?.let { UiText.verbatim(it) }
+                ?: UiText.res(R.string.common_no_reply)
             else -> null
         }
         return PingResult(label, target, loss ?: 100, avg, error)

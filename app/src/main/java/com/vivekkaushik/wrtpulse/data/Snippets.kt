@@ -1,6 +1,9 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.db.SnippetEntity
+import com.vivekkaushik.wrtpulse.text.UiText
 
 /**
  * What a snippet may contain. A snippet is typed into a live shell, so a line break in it is
@@ -46,12 +49,10 @@ object SnippetText {
     }
 
     /** Why the dialog can't save this yet, or null when it can. Expects [oneLine] text. */
-    fun problem(title: String, command: String): String? = when {
-        command.isBlank() -> "Type the command to insert."
-        tooLong(command) ->
-            "$MAX_COMMAND bytes at most: the router's shell cuts a longer line short. A letter " +
-                "outside ASCII counts 2 to 4."
-        title.isBlank() -> "Give it a title to find it by."
+    fun problem(title: String, command: String): UiText? = when {
+        command.isBlank() -> UiText.res(R.string.snippets_problem_no_command)
+        tooLong(command) -> UiText.plural(R.plurals.snippets_problem_too_long, MAX_COMMAND)
+        title.isBlank() -> UiText.res(R.string.snippets_problem_no_title)
         else -> null
     }
 }
@@ -212,7 +213,8 @@ object SnippetSafety {
      * into a file, a substitution) asks anyway; its commands are then found by the rougher
      * [looseSplit]. Null for the rest, where the question says the general thing.
      */
-    fun cost(command: String): String? {
+    @StringRes
+    fun cost(command: String): Int? {
         val line = SnippetText.oneLine(command).trim()
         val costs = split(line)?.mapNotNull { costOf(it) }
             // What wg prints may go to a file on such a line, so no key is said to show.
@@ -221,25 +223,13 @@ object SnippetSafety {
     }
 
     /** What a command costs, worst first. */
-    private enum class Cost(val text: String) {
-        Reboot("The router restarts. Everything on it drops for a minute or two, and this session ends."),
-        WifiDown(
-            "Wi-Fi on the router stays off until it's brought back up. Devices on Wi-Fi lose " +
-                "the network, this phone too if it's on Wi-Fi."
-        ),
-        Network(
-            "The router's network restarts. Every device on it drops for a few seconds, this " +
-                "phone too, and this terminal may lose its connection."
-        ),
-        Wifi(
-            "Every Wi-Fi network on the router restarts. Devices on Wi-Fi drop for a few " +
-                "seconds, this phone too if it's on Wi-Fi, and this terminal may lose its connection."
-        ),
-        Dnsmasq("DNS and DHCP pause while dnsmasq restarts: lookups on the network fail for a moment."),
-        WireguardKey(
-            "It prints a WireGuard private key on screen, where anyone who can see this phone " +
-                "can read it."
-        ),
+    private enum class Cost(@param:StringRes val text: Int) {
+        Reboot(R.string.snippets_cost_reboot),
+        WifiDown(R.string.snippets_cost_wifi_down),
+        Network(R.string.snippets_cost_network),
+        Wifi(R.string.snippets_cost_wifi),
+        Dnsmasq(R.string.snippets_cost_dnsmasq),
+        WireguardKey(R.string.snippets_cost_wireguard_key),
     }
 
     private val RESTARTS = setOf("restart", "reload")

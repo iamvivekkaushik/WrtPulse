@@ -41,11 +41,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.LanV6
 import com.vivekkaushik.wrtpulse.data.Socket
 import com.vivekkaushik.wrtpulse.data.DdnsStore
@@ -59,6 +62,7 @@ import com.vivekkaushik.wrtpulse.ops.PingResult
 import com.vivekkaushik.wrtpulse.ops.Ddns
 import com.vivekkaushik.wrtpulse.ops.Dns
 import com.vivekkaushik.wrtpulse.ops.Sqm
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -129,19 +133,18 @@ fun WanSection(
     com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WAN_REFRESH_MS)
 
     val title = when (page) {
-        WanPage.Hub -> "Internet & WAN"
-        WanPage.Port -> "${store?.selected.orEmpty()} · port & VLAN"
-        WanPage.Ipv4 -> "${store?.selected.orEmpty()} · IPv4 protocol"
-        WanPage.Ipv6 -> "${store?.selected.orEmpty()} · IPv6"
-        WanPage.Sqm -> "Smart queue (SQM)"
-        WanPage.Ddns -> "Dynamic DNS"
-        WanPage.Dns -> "DNS"
+        WanPage.Hub -> stringResource(R.string.wan_page_hub)
+        WanPage.Port -> stringResource(R.string.wan_page_port, store?.selected.orEmpty())
+        WanPage.Ipv4 -> stringResource(R.string.wan_page_ipv4, store?.selected.orEmpty())
+        WanPage.Ipv6 -> stringResource(R.string.wan_page_ipv6, store?.selected.orEmpty())
+        // These three return above; their own screens draw their titles.
+        WanPage.Sqm, WanPage.Ddns, WanPage.Dns -> ""
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar(title, { if (page == WanPage.Hub) onBack() else page = WanPage.Hub }) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -154,10 +157,10 @@ fun WanSection(
                 Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                DnsCard(Dns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.dns)) { page = WanPage.Dns }
-                DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns)) { page = WanPage.Ddns }
+                DnsCard(Dns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.dns).resolve()) { page = WanPage.Dns }
+                DdnsCard(Ddns.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.ddns).resolve()) { page = WanPage.Ddns }
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    Text("Connect to a router to manage its uplinks.", style = sans(12f, 500, Wrt.TextDim))
+                    Text(stringResource(R.string.wan_demo), style = sans(12f, 500, Wrt.TextDim))
                 }
             }
             return@Column
@@ -191,8 +194,8 @@ fun WanSection(
         if (store.pendingCount > 0) {
             FormActionBar(
                 pendingCount = store.pendingCount,
-                countLabel = "Unsaved gateway changes",
-                saveLabel = "Review & Apply",
+                countLabel = stringResource(R.string.wan_unsaved),
+                saveLabel = stringResource(R.string.common_review_apply),
                 saveEnabled = true,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -246,18 +249,14 @@ private fun WanHub(
     ) {
         if (!store.loaded) {
             Text(
-                store.error ?: "reading interfaces over ssh…",
+                store.error?.resolve() ?: stringResource(R.string.wan_reading),
                 style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
             )
         }
-        store.notice?.let { NoteCard(it) }
-        store.subnetClashes().forEach { ProblemCard(it) }
+        store.notice?.let { NoteCard(it.resolve()) }
+        store.subnetClashes().forEach { ProblemCard(it.resolve()) }
         if (rows.isEmpty() && store.loaded) {
-            NoteCard(
-                "No interface here is in the firewall's wan zone or carrying a default route, " +
-                    "so this router has no uplink of its own to manage. Add one below to put " +
-                    "the ISP on an ethernet socket."
-            )
+            NoteCard(stringResource(R.string.wan_no_uplinks))
         }
         // One or two uplinks fill the width, the way the hub is drawn. Past that, weight
         // squeezes each chip until its metric and device name ellipsize into nothing, so the
@@ -291,19 +290,19 @@ private fun WanHub(
                     .background(Wrt.BgCard, RoundedCornerShape(13.dp))
                     .padding(horizontal = 14.dp),
             ) {
-                NavRow("Physical port & VLAN", store.portLabel, divider = true) {
+                NavRow(stringResource(R.string.wan_row_port), store.portLabel.map { it.resolve() }.joinToString(" · "), divider = true) {
                     onOpen(WanPage.Port)
                 }
                 NavRow(
-                    "IPv4 protocol",
-                    WanStore.protoLabel(store.proto),
+                    stringResource(R.string.wan_row_ipv4),
+                    WanStore.protoLabel(store.proto).resolve(),
                     divider = true,
                 ) { onOpen(WanPage.Ipv4) }
                 NavRow(
-                    "IPv6",
+                    stringResource(R.string.wan_row_ipv6),
                     listOfNotNull(
-                        store.v6Mode.label,
-                        store.pdSize.takeIf { it != "auto" }?.let { "/$it" },
+                        stringResource(store.v6Mode.label),
+                        store.pdSize.takeIf { it != "auto" }?.let { "/$it" }, // i18n-keep: uci value
                     ).joinToString(" · "),
                     divider = false,
                 ) { onOpen(WanPage.Ipv6) }
@@ -356,14 +355,9 @@ private fun FailoverCard(store: WanStore, rows: List<WanRow>) {
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text("Failover order", style = sans(13f, 600))
+        Text(stringResource(R.string.wan_failover_title), style = sans(13f, 600))
         Text(
-            if (ordered.size > 1) {
-                "Hold a row and drag it. The top uplink carries the traffic; the rest wait for " +
-                    "its route to disappear."
-            } else {
-                "One uplink, so nothing to fail over to. A second one would be ordered here."
-            },
+            stringResource(if (ordered.size > 1) R.string.wan_failover_hint else R.string.wan_failover_single),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 3.dp),
         )
@@ -425,11 +419,11 @@ private fun FailoverCard(store: WanStore, rows: List<WanRow>) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(row.section, style = sans(12.5f, 650))
-                        if (row.primary) MonoTag("PRIMARY", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
-                        if (row.metricChanged) MonoTag("EDITED", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
+                        if (row.primary) MonoTag(stringResource(R.string.wan_tag_primary), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
+                        if (row.metricChanged) MonoTag(stringResource(R.string.common_tag_edited), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
                     }
                     Text(
-                        listOfNotNull(WanStore.protoLabel(row.proto).lowercase(), row.device.ifEmpty { null })
+                        listOfNotNull(WanStore.protoLabel(row.proto).resolve().lowercase(), row.device.ifEmpty { null })
                             .joinToString(" · "),
                         style = mono(9.5f, 500, Wrt.TextDim),
                         maxLines = 1,
@@ -441,7 +435,7 @@ private fun FailoverCard(store: WanStore, rows: List<WanRow>) {
             }
         }
         Text(
-            "$ uci set network.<wan>.metric='${WanStore.FAILOVER_STEP}'",
+            "$ uci set network.<wan>.metric='${WanStore.FAILOVER_STEP}'", // i18n-keep: the command shown
             style = mono(9.5f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 10.dp),
         )
@@ -506,11 +500,12 @@ private fun WanChip(row: WanRow, selected: Boolean, modifier: Modifier, onClick:
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (row.primary) MonoTag("PRIMARY", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
+            if (row.primary) MonoTag(stringResource(R.string.wan_tag_primary), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8f)
         }
         Text(
             listOfNotNull(
-                if (row.primary) WanStore.protoLabel(row.proto).lowercase() else "metric ${row.metric}",
+                if (row.primary) WanStore.protoLabel(row.proto).resolve().lowercase()
+                else stringResource(R.string.wan_chip_metric, row.metric),
                 row.device.ifEmpty { null },
             ).joinToString(" · "),
             style = mono(10f, 500, Wrt.TextDim),
@@ -532,18 +527,18 @@ private fun LiveCard(row: WanRow, live: Telemetry?) {
             .padding(horizontal = 13.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("${row.section.uppercase()} · ${WanStore.protoLabel(row.proto).uppercase()}", size = 9.5f)
+            SectionLabel("${row.section.uppercase()} · ${WanStore.protoLabel(row.proto).resolve().uppercase()}", size = 9.5f)
             FlexSpacer()
             StatusDot(if (row.up) Wrt.AccentInk else Wrt.Amber, 5.dp, pulse = row.up)
             Spacer(Modifier.width(6.dp))
             Text(
-                if (row.up) "LIVE" else "DOWN",
+                stringResource(if (row.up) R.string.wan_live_up else R.string.wan_live_down),
                 style = mono(9f, 600, if (row.up) Wrt.AccentInk else Wrt.Amber),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f)) {
-                SectionLabel("PUBLIC IPV4", size = 9f)
+                SectionLabel(stringResource(R.string.wan_live_public_v4), size = 9f)
                 Text(
                     row.address.ifEmpty { "—" },
                     style = mono(13f, 600),
@@ -553,7 +548,7 @@ private fun LiveCard(row: WanRow, live: Telemetry?) {
                 )
             }
             Column(Modifier.weight(1f)) {
-                SectionLabel("IPV6 PREFIX (PD)", size = 9f)
+                SectionLabel(stringResource(R.string.wan_live_v6_prefix), size = 9f)
                 Text(
                     row.v6Prefix.ifEmpty { "—" },
                     style = mono(12f, 600),
@@ -571,13 +566,13 @@ private fun LiveCard(row: WanRow, live: Telemetry?) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("↓ ${"%.1f".format(rate?.first ?: 0f)}", style = mono(11f, 600, Wrt.AccentInk))
+            Text("↓ ${"%.1f".format(rate?.first ?: 0f)}", style = mono(11f, 600, Wrt.AccentInk)) // i18n-keep: number format
             Spacer(Modifier.width(10.dp))
-            Text("↑ ${"%.1f".format(rate?.second ?: 0f)}", style = mono(11f, 600, Wrt.Blue))
+            Text("↑ ${"%.1f".format(rate?.second ?: 0f)}", style = mono(11f, 600, Wrt.Blue)) // i18n-keep: number format
             Spacer(Modifier.width(6.dp))
-            Text("Mbps · 60 s", style = mono(9.5f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.wan_live_rate_unit), style = mono(9.5f, 500, Wrt.TextDim))
             FlexSpacer()
-            Text(WanStore.uptimeLabel(row.uptimeS), style = mono(9.5f, 500, Wrt.TextDim))
+            Text(WanStore.uptimeLabel(row.uptimeS).resolve(), style = mono(9.5f, 500, Wrt.TextDim))
         }
     }
 }
@@ -593,12 +588,12 @@ private fun TestCard(store: WanStore, row: WanRow, onTest: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Test connection", style = sans(13f, 600))
+                Text(stringResource(R.string.wan_test_title), style = sans(13f, 600))
                 // Naming the bound device is the point: the result belongs to this uplink,
                 // not to whichever one happens to hold the default route.
                 Text(
-                    "gateway, two resolvers and a name — icmp ping" +
-                        row.device.takeIf { it.isNotEmpty() }?.let { " via $it" }.orEmpty(),
+                    if (row.device.isNotEmpty()) stringResource(R.string.wan_test_what_via, row.device)
+                    else stringResource(R.string.wan_test_what),
                     style = mono(10f, 500, Wrt.TextDim),
                     modifier = Modifier.padding(top = 3.dp),
                 )
@@ -610,7 +605,7 @@ private fun TestCard(store: WanStore, row: WanRow, onTest: () -> Unit) {
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Text(
-                    if (store.testing) "Testing…" else "Run test",
+                    stringResource(if (store.testing) R.string.wan_test_testing else R.string.common_run_test),
                     style = sans(11.5f, 650, if (store.testing) Wrt.TextDim else Wrt.OnAccent),
                 )
             }
@@ -646,12 +641,12 @@ private fun CycleCard(store: WanStore, row: WanRow) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(if (row.up) "Restart or stop" else "Start", style = sans(13f, 600))
+                Text(stringResource(if (row.up) R.string.wan_cycle_title_up else R.string.wan_cycle_start), style = sans(13f, 600))
                 Text(
                     when {
-                        mine -> "waiting for netifd…"
-                        row.up -> "ifup ${row.section} · ifdown ${row.section}"
-                        else -> "ifup ${row.section} — the interface is down"
+                        mine -> stringResource(R.string.wan_cycle_waiting)
+                        row.up -> "ifup ${row.section} · ifdown ${row.section}" // i18n-keep: the commands
+                        else -> stringResource(R.string.wan_cycle_down_cmd, row.section)
                     },
                     style = mono(10f, 500, Wrt.TextDim),
                     modifier = Modifier.padding(top = 3.dp),
@@ -659,26 +654,24 @@ private fun CycleCard(store: WanStore, row: WanRow) {
             }
             CyclePill(
                 when {
-                    mine -> "Working…"
-                    row.up -> "Restart"
-                    else -> "Start"
+                    mine -> stringResource(R.string.common_working)
+                    row.up -> stringResource(R.string.wan_cycle_restart)
+                    else -> stringResource(R.string.wan_cycle_start)
                 },
                 enabled = !busy,
             ) { scope.launch { store.restart(row.section) } }
             if (row.up) {
-                CyclePill("Stop", enabled = !busy, danger = true) { scope.launch { store.stop(row.section) } }
+                CyclePill(stringResource(R.string.wan_cycle_stop), enabled = !busy, danger = true) { scope.launch { store.stop(row.section) } }
             }
         }
         Text(
-            when {
-                row.up && row.primary -> "Restart is ifup: the address is renewed, a PPPoE session redialled, a " +
-                    "Wi-Fi client re-associated. Stop is ifdown on the uplink carrying the default route: no " +
-                    "device has internet until Start. The app keeps working over the LAN."
-                row.up -> "Restart is ifup: the address is renewed, a PPPoE session redialled, a Wi-Fi " +
-                    "client re-associated. Stop keeps it down until Start; netifd does not retry."
-                else -> "The interface is down. Start runs ifup; a wired line answers in seconds, " +
-                    "PPPoE and Wi-Fi clients can take longer."
-            },
+            stringResource(
+                when {
+                    row.up && row.primary -> R.string.wan_cycle_note_primary
+                    row.up -> R.string.wan_cycle_note_up
+                    else -> R.string.wan_cycle_note_down
+                },
+            ),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 9.dp),
         )
@@ -727,12 +720,12 @@ private fun PingTile(result: PingResult, modifier: Modifier) {
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(result.label, style = mono(9f, 500, Wrt.TextDim), maxLines = 1)
+        Text(result.label.resolve(), style = mono(9f, 500, Wrt.TextDim), maxLines = 1)
         Text(
             when {
-                result.error != null -> result.error
-                result.rttMs == null -> "no reply"
-                else -> "${result.rttMs.toInt()} ms · ${result.lossPct}%"
+                result.error != null -> result.error.resolve()
+                result.rttMs == null -> stringResource(R.string.common_no_reply)
+                else -> stringResource(R.string.wan_ping_result, result.rttMs.toInt(), result.lossPct)
             },
             style = mono(11.5f, 600, if (result.ok) Wrt.Green else Wrt.Red),
             maxLines = 1,
@@ -750,9 +743,9 @@ private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
     LaunchedEffect(sqm) { sqm.load() }
     val state = sqm.state
     val detail = when {
-        !sqm.loaded || state == null -> sqm.error ?: "reading…"
-        sqm.pendingCount > 0 -> "${Sqm.hubSummary(state)} · ±${sqm.pendingCount} unsaved"
-        else -> Sqm.hubSummary(state)
+        !sqm.loaded || state == null -> sqm.error?.resolve() ?: stringResource(R.string.wan_row_reading)
+        sqm.pendingCount > 0 -> pluralStringResource(R.plurals.wan_row_unsaved, sqm.pendingCount, Sqm.hubSummary(state).resolve(), sqm.pendingCount)
+        else -> Sqm.hubSummary(state).resolve()
     }
     Column(
         Modifier
@@ -761,7 +754,7 @@ private fun SqmRow(sqm: SqmStore, onOpen: () -> Unit) {
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp),
     ) {
-        NavRow("Smart queue", detail, divider = false, onClick = onOpen)
+        NavRow(stringResource(R.string.wan_row_sqm), detail, divider = false, onClick = onOpen)
     }
 }
 
@@ -771,9 +764,9 @@ private fun DnsRow(dns: DnsStore, onOpen: () -> Unit) {
     LaunchedEffect(dns) { dns.load() }
     val state = dns.state
     val detail = when {
-        !dns.loaded || state == null -> dns.error ?: "reading…"
-        dns.pendingCount > 0 -> "${Dns.hubSummary(state)} · ±${dns.pendingCount} unsaved"
-        else -> Dns.hubSummary(state)
+        !dns.loaded || state == null -> dns.error?.resolve() ?: stringResource(R.string.wan_row_reading)
+        dns.pendingCount > 0 -> pluralStringResource(R.plurals.wan_row_unsaved, dns.pendingCount, Dns.hubSummary(state).resolve(), dns.pendingCount)
+        else -> Dns.hubSummary(state).resolve()
     }
     DnsCard(detail, onOpen)
 }
@@ -787,7 +780,7 @@ private fun DnsCard(detail: String, onOpen: () -> Unit) {
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp),
     ) {
-        NavRow("DNS", detail, divider = false, onClick = onOpen)
+        NavRow(stringResource(R.string.dns_title), detail, divider = false, onClick = onOpen)
     }
 }
 
@@ -797,9 +790,9 @@ private fun DdnsRow(ddns: DdnsStore, onOpen: () -> Unit) {
     LaunchedEffect(ddns) { ddns.load() }
     val state = ddns.state
     val detail = when {
-        !ddns.loaded || state == null -> ddns.error ?: "reading…"
-        ddns.pendingCount > 0 -> "${Ddns.hubSummary(state)} · ±${ddns.pendingCount} unsaved"
-        else -> Ddns.hubSummary(state)
+        !ddns.loaded || state == null -> ddns.error?.resolve() ?: stringResource(R.string.wan_row_reading)
+        ddns.pendingCount > 0 -> pluralStringResource(R.plurals.wan_row_unsaved, ddns.pendingCount, Ddns.hubSummary(state).resolve(), ddns.pendingCount)
+        else -> Ddns.hubSummary(state).resolve()
     }
     DdnsCard(detail, onOpen)
 }
@@ -813,7 +806,7 @@ private fun DdnsCard(detail: String, onOpen: () -> Unit) {
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 14.dp),
     ) {
-        NavRow("Dynamic DNS", detail, divider = false, onClick = onOpen)
+        NavRow(stringResource(R.string.wan_row_ddns), detail, divider = false, onClick = onOpen)
     }
 }
 
@@ -863,28 +856,24 @@ private fun PortPage(store: WanStore) {
             // Nothing on this page applies to a radio: the device is assigned by netifd from
             // the wireless config, the tag would have nowhere to go, and the MAC belongs to
             // the radio. MTU is the one setting that still means something.
-            NoteCard(
-                "This uplink is a Wi-Fi client, not a socket. Its device " +
-                    "(${store.portLabel.substringAfter("· ")}) comes from the wireless config, " +
-                    "so the port, VLAN tag and MAC are set in Network · Wireless — or not at all."
-            )
+            NoteCard(stringResource(R.string.wan_port_wifi_note, store.radioName.resolve()))
             Column {
-                FieldLabel("MTU")
+                FieldLabel(stringResource(R.string.wan_label_mtu))
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    MaskChip("1500 default", store.mtu.isEmpty() || store.mtu == "1500") {
+                    MaskChip(stringResource(R.string.wan_mtu_default), store.mtu.isEmpty() || store.mtu == "1500") {
                         store.stageMtu("")
                     }
                     MaskChip("1492", store.mtu == "1492") { store.stageMtu("1492") }
                 }
             }
-            store.problems().forEach { ProblemCard(it) }
+            store.problems().forEach { ProblemCard(it.resolve()) }
             return@Column
         }
         Column {
-            FieldLabel("PHYSICAL PORT")
+            FieldLabel(stringResource(R.string.wan_label_port))
             Row(
                 Modifier.padding(top = 6.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -897,12 +886,10 @@ private fun PortPage(store: WanStore) {
             Text(
                 when {
                     chosen?.inLan == true && store.swconfig ->
-                        "${chosen.label} is in the LAN today. Applying moves it out of the LAN's " +
-                            "switch VLAN into one of its own, and the WAN rides that VLAN's netdev."
+                        stringResource(R.string.wan_port_in_lan_vlan, chosen.label.resolve())
                     chosen?.inLan == true ->
-                        "${chosen.label} is in the LAN bridge today. Applying takes it out of the " +
-                            "bridge so it can carry the WAN."
-                    else -> "The socket the ISP is plugged into."
+                        stringResource(R.string.wan_port_in_lan_bridge, chosen.label.resolve())
+                    else -> stringResource(R.string.wan_port_hint)
                 },
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 6.dp),
@@ -910,8 +897,8 @@ private fun PortPage(store: WanStore) {
         }
         ToggleCard {
             ToggleRow(
-                title = "ISP requires VLAN tagging",
-                body = "802.1q — common on FTTH, where the ISP hands you a tagged line",
+                title = stringResource(R.string.wan_vlan_title),
+                body = stringResource(R.string.wan_vlan_body),
                 checked = tagged,
                 divider = tagged,
             ) {
@@ -919,10 +906,10 @@ private fun PortPage(store: WanStore) {
             }
             if (tagged) {
                 Column(Modifier.padding(bottom = 12.dp)) {
-                    FieldLabel("VLAN ID")
+                    FieldLabel(stringResource(R.string.wan_label_vlan_id))
                     FormTextField(store.vlanId, { store.stageVlan(it.filter { c -> c.isDigit() }.take(4)) })
                     Spacer(Modifier.height(10.dp))
-                    FieldLabel("802.1P PRIORITY (PCP)")
+                    FieldLabel(stringResource(R.string.wan_label_pcp))
                     Row(
                         Modifier.padding(top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -932,8 +919,7 @@ private fun PortPage(store: WanStore) {
                         }
                     }
                     Text(
-                        "maps to ${store.deviceName} · written as " +
-                            "egress_qos_mapping '0:${store.pcp}'",
+                        stringResource(R.string.wan_pcp_note, store.deviceName, "egress_qos_mapping '0:${store.pcp}'"), // i18n-keep: the uci option written
                         style = mono(10f, 500, Wrt.TextDim),
                         modifier = Modifier.padding(top = 7.dp),
                     )
@@ -942,12 +928,11 @@ private fun PortPage(store: WanStore) {
         }
         ToggleCard {
             ToggleRow(
-                title = "Custom / clone MAC",
+                title = stringResource(R.string.wan_mac_title),
                 // The design offers "clone this phone's MAC". Android has not handed out its
                 // own MAC since 6.0 — it answers 02:00:00:00:00:00 — so offering it would be
                 // offering a value that cannot work.
-                body = "Some ISPs bind the line to the first MAC they see. Android will not " +
-                    "reveal this phone's own MAC, so type the one the ISP expects.",
+                body = stringResource(R.string.wan_mac_body),
                 checked = customMac,
                 divider = customMac,
             ) {
@@ -958,7 +943,7 @@ private fun PortPage(store: WanStore) {
                 Column(Modifier.padding(bottom = 12.dp)) {
                     FormTextField(store.macaddr, { store.stageMac(it.lowercase()) })
                     Text(
-                        "aa:bb:cc:dd:ee:ff — the first octet has to be even.",
+                        stringResource(R.string.wan_mac_hint),
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -966,27 +951,27 @@ private fun PortPage(store: WanStore) {
             }
         }
         Column {
-            FieldLabel("MTU")
+            FieldLabel(stringResource(R.string.wan_label_mtu))
             Row(
                 Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                MaskChip("1500 default", store.mtu.isEmpty() || store.mtu == "1500") {
+                MaskChip(stringResource(R.string.wan_mtu_default), store.mtu.isEmpty() || store.mtu == "1500") {
                     customMtu = false; store.stageMtu("")
                 }
-                MaskChip("1492 pppoe", store.mtu == "1492") { customMtu = false; store.stageMtu("1492") }
-                MaskChip("Custom", customMtu) { customMtu = true }
+                MaskChip(stringResource(R.string.wan_mtu_pppoe), store.mtu == "1492") { customMtu = false; store.stageMtu("1492") }
+                MaskChip(stringResource(R.string.wan_mtu_custom), customMtu) { customMtu = true }
             }
             if (customMtu) FormTextField(store.mtu, { store.stageMtu(it.filter { c -> c.isDigit() }.take(5)) })
             Text(
-                "Standard ethernet is 1500 — PPPoE frames need 1492 for the 8 bytes of header.",
+                stringResource(R.string.wan_mtu_hint),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Text(
-            "$ uci set network.${store.selected}.device='${store.deviceName}'",
+            "$ uci set network.${store.selected}.device='${store.deviceName}'", // i18n-keep: the command shown
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(bottom = 10.dp),
         )
@@ -1018,96 +1003,85 @@ private fun Ipv4Page(store: WanStore) {
             }
         }
         Text(
-            "Switching protocol keeps the port, VLAN and MAC settings — those belong to the " +
-                "device, not the protocol.",
+            stringResource(R.string.wan_proto_keeps),
             style = sans(11f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
         )
         store.protoChoices().firstOrNull { !it.second && it.first == proto }?.let { (name, _) ->
-            NoteCard(
-                "${WanStore.protoLabel(name)} needs a package this router does not have. " +
-                    "Install ${WanStore.protoPackage(name)} from System · Packages first — " +
-                    "netifd can only run a protocol whose handler is installed."
-            )
+            NoteCard(stringResource(R.string.wan_proto_needs_package, WanStore.protoLabel(name).resolve(), WanStore.protoPackage(name)))
         }
         when (proto) {
-            "pppoe" -> {
+            "pppoe" -> { // i18n-keep: uci value
                 Column {
-                    FieldLabel("USERNAME")
+                    FieldLabel(stringResource(R.string.wan_label_username))
                     FormTextField(
-                        store.option("username", config?.username.orEmpty()),
-                        { store.stageOption("username", config?.username.orEmpty(), it) },
+                        store.option("username", config?.username.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("username", config?.username.orEmpty(), it) }, // i18n-keep: uci option
                     )
                 }
                 Column {
-                    FieldLabel("PASSWORD")
+                    FieldLabel(stringResource(R.string.common_label_password))
                     FormTextField(
-                        store.option("password", config?.password.orEmpty()),
-                        { store.stageOption("password", config?.password.orEmpty(), it) },
+                        store.option("password", config?.password.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("password", config?.password.orEmpty(), it) }, // i18n-keep: uci option
                         password = true,
                     )
                     Text(
-                        "Written to /etc/config/network on the router, and masked in the review " +
-                            "sheet. It is stored there in the clear, as OpenWrt keeps it.",
+                        stringResource(R.string.wan_pppoe_password_note),
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
                 Column {
-                    FieldLabel("SERVICE NAME · OPTIONAL")
+                    FieldLabel(stringResource(R.string.wan_label_service))
                     FormTextField(
-                        store.option("service", config?.serviceName.orEmpty()),
-                        { store.stageOption("service", config?.serviceName.orEmpty(), it) },
+                        store.option("service", config?.serviceName.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("service", config?.serviceName.orEmpty(), it) }, // i18n-keep: uci option
                     )
                 }
                 Column {
-                    FieldLabel("KEEPALIVE")
+                    FieldLabel(stringResource(R.string.wan_label_keepalive))
                     FormTextField(
-                        store.option("keepalive", config?.keepalive.orEmpty()),
-                        { store.stageOption("keepalive", config?.keepalive.orEmpty(), it) },
+                        store.option("keepalive", config?.keepalive.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("keepalive", config?.keepalive.orEmpty(), it) }, // i18n-keep: uci option
                     )
                     Text(
-                        "Failures,interval — OpenWrt's default is 5,1. Empty leaves it out.",
+                        stringResource(R.string.wan_keepalive_hint),
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
             }
-            "static" -> {
+            "static" -> { // i18n-keep: uci value
                 Column {
-                    FieldLabel("IPV4 ADDRESS")
+                    FieldLabel(stringResource(R.string.wan_label_ipv4))
                     FormTextField(
-                        store.option("ipaddr", config?.ipaddr.orEmpty()),
-                        { store.stageOption("ipaddr", config?.ipaddr.orEmpty(), it) },
+                        store.option("ipaddr", config?.ipaddr.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("ipaddr", config?.ipaddr.orEmpty(), it) }, // i18n-keep: uci option
                     )
                 }
                 Column {
-                    FieldLabel("NETMASK")
+                    FieldLabel(stringResource(R.string.wan_label_netmask))
                     FormTextField(
-                        store.option("netmask", config?.netmask.orEmpty()),
-                        { store.stageOption("netmask", config?.netmask.orEmpty(), it) },
+                        store.option("netmask", config?.netmask.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("netmask", config?.netmask.orEmpty(), it) }, // i18n-keep: uci option
                     )
                 }
                 Column {
-                    FieldLabel("GATEWAY")
+                    FieldLabel(stringResource(R.string.wan_label_gateway))
                     FormTextField(
-                        store.option("gateway", config?.gateway.orEmpty()),
-                        { store.stageOption("gateway", config?.gateway.orEmpty(), it) },
+                        store.option("gateway", config?.gateway.orEmpty()), // i18n-keep: uci option
+                        { store.stageOption("gateway", config?.gateway.orEmpty(), it) }, // i18n-keep: uci option
                     )
                 }
             }
-            "dhcp" -> NoteCard(
-                "DHCP takes the address, gateway and resolvers from the ISP. Nothing else to set."
-            )
+            "dhcp" -> NoteCard(stringResource(R.string.wan_dhcp_note)) // i18n-keep: uci value
             else -> if (proto.isNotEmpty() && !store.protoEditable(proto)) {
-                NoteCard(
-                    "${WanStore.protoLabel(proto)} has settings this screen cannot write yet, " +
-                        "so it is shown rather than edited. The Terminal tab can set them."
-                )
+                NoteCard(stringResource(R.string.wan_proto_not_editable, WanStore.protoLabel(proto).resolve()))
             }
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Text(
-            "$ uci set network.${store.selected}.proto='$proto'",
+            "$ uci set network.${store.selected}.proto='$proto'", // i18n-keep: the command shown
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(bottom = 10.dp),
         )
@@ -1130,7 +1104,7 @@ private fun ProtoChip(name: String, selected: Boolean, available: Boolean, onCli
             .padding(horizontal = 11.dp, vertical = 8.dp)
     ) {
         Text(
-            WanStore.protoLabel(name),
+            WanStore.protoLabel(name).resolve(),
             style = mono(
                 10.5f,
                 if (selected) 600 else 500,
@@ -1160,9 +1134,9 @@ private fun Ipv6Page(store: WanStore) {
     ) {
         ToggleCard {
             ToggleRow(
-                title = "Enable IPv6 uplink",
-                body = link?.v6Prefix?.takeIf { it.isNotEmpty() }?.let { "delegated $it" }
-                    ?: "no prefix delegated yet",
+                title = stringResource(R.string.wan_v6_enable),
+                body = link?.v6Prefix?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.wan_v6_delegated, it) }
+                    ?: stringResource(R.string.wan_v6_no_prefix),
                 checked = mode != V6Mode.Off,
                 divider = false,
             ) {
@@ -1173,18 +1147,18 @@ private fun Ipv6Page(store: WanStore) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 V6Mode.entries.filterNot { it == V6Mode.Off }.forEach { option ->
                     val available = when (option) {
-                        V6Mode.PppoeDual -> store.proto == "pppoe"
-                        V6Mode.SixToFour -> store.protoAvailable("6to4")
+                        V6Mode.PppoeDual -> store.proto == "pppoe" // i18n-keep: uci value
+                        V6Mode.SixToFour -> store.protoAvailable("6to4") // i18n-keep: protocol handler
                         else -> true
                     }
                     ModeRow(
-                        title = option.label,
+                        title = stringResource(option.label),
                         body = when {
                             option == V6Mode.PppoeDual && !available ->
-                                "Only for a PPPoE line — this WAN is ${WanStore.protoLabel(store.proto)}"
+                                stringResource(R.string.wan_v6_pppoe_only, WanStore.protoLabel(store.proto).resolve())
                             option == V6Mode.SixToFour && !available ->
-                                "Needs the 6to4 package, which this router does not have"
-                            else -> option.body
+                                stringResource(R.string.wan_v6_6to4_missing)
+                            else -> stringResource(option.body)
                         },
                         selected = option == mode,
                         enabled = available,
@@ -1192,45 +1166,44 @@ private fun Ipv6Page(store: WanStore) {
                 }
             }
             Column {
-                FieldLabel("PREFIX DELEGATION SIZE")
+                FieldLabel(stringResource(R.string.wan_label_pd))
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     WanStore.PD_CHOICES.forEach { size ->
-                        MaskChip(if (size == "auto") "Auto" else "/$size", store.pdSize == size) {
+                        MaskChip(if (size == "auto") stringResource(R.string.wan_pd_auto) else "/$size", store.pdSize == size) { // i18n-keep: uci value
                             store.stagePdSize(size)
                         }
                     }
                 }
                 Text(
-                    "The block of addresses asked of the ISP, to split across local subnets. " +
-                        "Auto takes whatever the ISP offers.",
+                    stringResource(R.string.wan_pd_hint),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
             Column {
-                FieldLabel("LAN ADDRESSING")
+                FieldLabel(stringResource(R.string.wan_label_lan_v6))
                 Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LanV6.entries.forEach { option ->
                         ModeRow(
-                            title = option.label,
-                            body = option.body,
+                            title = stringResource(option.label),
+                            body = stringResource(option.body),
                             selected = option == store.lanV6,
                             enabled = true,
-                            trailing = if (option == LanV6.Auto) "RECOMMENDED" else null,
+                            trailing = if (option == LanV6.Auto) stringResource(R.string.wan_tag_recommended) else null,
                         ) { store.stageLanV6(option) }
                     }
                 }
                 Text(
-                    "This half is odhcpd's, in /etc/config/dhcp — the review sheet commits both.",
+                    stringResource(R.string.wan_lan_v6_note),
                     style = sans(10.5f, 400, Wrt.TextDim),
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -1299,10 +1272,13 @@ private fun ModeRow(
 // ---------------------------------------------------------------------------
 
 /** "Port 5 · 1G · in LAN" — what a socket chip says. */
+@Composable
 private fun socketChipLabel(socket: Socket): String = listOfNotNull(
-    socket.label,
-    socket.speedMbps?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: if (socket.up) "up" else "down",
-    if (socket.inLan) "in LAN" else null,
+    socket.label.resolve(),
+    socket.speedMbps?.let {
+        if (it >= 1000) stringResource(R.string.wan_socket_speed_g, it / 1000) else stringResource(R.string.wan_socket_speed_m, it)
+    } ?: stringResource(if (socket.up) R.string.wan_socket_up else R.string.wan_socket_down),
+    if (socket.inLan) stringResource(R.string.wan_socket_in_lan) else null,
 ).joinToString(" · ")
 
 /**
@@ -1322,19 +1298,16 @@ private fun AddUplinkCard(store: WanStore, onAdd: () -> Unit) {
             .padding(horizontal = 14.dp),
     ) {
         NavRow(
-            "Add wired uplink",
+            stringResource(R.string.wan_add_title),
             when {
                 !store.loaded -> ""
-                free.isEmpty() -> "no free socket"
-                else -> free.joinToString(", ") { it.label }
+                free.isEmpty() -> stringResource(R.string.wan_add_no_socket)
+                else -> free.map { it.label.resolve() }.reduce { a, b -> stringResource(R.string.common_list_comma, a, b) }
             },
             divider = true,
         ) { if (free.isNotEmpty()) onAdd() }
         Text(
-            "Puts the ISP on an ethernet socket: the socket leaves the LAN, a new interface is " +
-                "created on it, and the firewall's wan zone takes it. Failover between the uplinks " +
-                "that exist is the metric above; health-checked failover is mwan3, which the app " +
-                "does not configure.",
+            stringResource(R.string.wan_add_note),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(vertical = 10.dp),
         )
@@ -1357,23 +1330,22 @@ private fun AddWiredUplinkSheet(
                 ?: sockets.firstOrNull { it.id !in used && store.uplinkBlock(it) == null }?.id,
         )
     }
-    var proto by remember { mutableStateOf("dhcp") }
+    var proto by remember { mutableStateOf("dhcp") } // i18n-keep: uci value
     val chosen = sockets.firstOrNull { it.id == chosenId }
     val name = store.nextUplinkName()
 
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
-        Text("Add wired uplink", style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
+        Text(stringResource(R.string.wan_add_title), style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
         Text(
-            "Plug the ISP into a socket and pick it here. The link is the surest tell: the " +
-                "socket that comes up with the cable in is the one.",
+            stringResource(R.string.wan_add_body),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
         Column(Modifier.padding(top = 14.dp)) {
-            FieldLabel("SOCKET")
+            FieldLabel(stringResource(R.string.wan_label_socket))
             if (sockets.isEmpty()) {
                 Text(
-                    "The case reports no ethernet sockets.",
+                    stringResource(R.string.wan_add_no_sockets),
                     style = sans(11f, 400, Wrt.TextDim),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -1384,37 +1356,40 @@ private fun AddWiredUplinkSheet(
             ) {
                 sockets.forEach { socket ->
                     val taken = socket.id in used
+                    val label = socketChipLabel(socket)
                     MaskChip(
-                        socketChipLabel(socket) + if (taken) " · WAN" else "",
+                        if (taken) stringResource(R.string.wan_socket_taken, label) else label,
                         socket.id == chosenId,
                     ) { if (!taken) chosenId = socket.id }
                 }
             }
         }
         Column(Modifier.padding(top = 14.dp)) {
-            FieldLabel("IPV4 PROTOCOL")
+            FieldLabel(stringResource(R.string.wan_label_proto))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                store.protoChoices().filter { it.first in setOf("dhcp", "pppoe", "static") }
+                store.protoChoices().filter { it.first in setOf("dhcp", "pppoe", "static") } // i18n-keep-all: uci values
                     .forEach { (p, available) ->
                         ProtoChip(p, p == proto, available) { if (available) proto = p }
                     }
             }
             Text(
-                when (proto) {
-                    "pppoe" -> "Username and password go in on the IPv4 page once the uplink exists."
-                    "static" -> "Address, gateway and DNS go in on the IPv4 page once the uplink exists."
-                    else -> "Most ISP routers hand out an address by DHCP."
-                },
+                stringResource(
+                    when (proto) {
+                        "pppoe" -> R.string.wan_add_pppoe_hint // i18n-keep: uci value
+                        "static" -> R.string.wan_add_static_hint // i18n-keep: uci value
+                        else -> R.string.wan_add_dhcp_hint
+                    },
+                ),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
         chosen?.let { socket ->
             Column(Modifier.padding(top = 14.dp)) {
-                FieldLabel("WHAT CHANGES")
+                FieldLabel(stringResource(R.string.wan_label_changes))
                 store.wiredUplinkPreview(socket, proto).forEach { line ->
                     Text(
-                        "· $line",
+                        stringResource(R.string.wan_add_preview_line, line.resolve()),
                         style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -1423,7 +1398,7 @@ private fun AddWiredUplinkSheet(
         }
         Spacer(Modifier.height(14.dp))
         if (chosen != null && store.uplinkBlock(chosen) == null) {
-            PrimaryButton("Stage $name on ${chosen.label}") { onCreate(chosen, proto) }
+            PrimaryButton(stringResource(R.string.wan_add_stage, name, chosen.label.resolve())) { onCreate(chosen, proto) }
         } else {
             Box(
                 Modifier
@@ -1434,7 +1409,7 @@ private fun AddWiredUplinkSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (chosen != null) "Not from here — see above" else "Pick a socket",
+                    stringResource(if (chosen != null) R.string.wan_add_blocked else R.string.wan_add_pick),
                     style = sans(13.5f, 650, Wrt.TextDim),
                 )
             }
@@ -1443,7 +1418,7 @@ private fun AddWiredUplinkSheet(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancel", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }
@@ -1454,9 +1429,9 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
     val problems = store.problems()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review gateway changes", style = sans(16f, 650))
+            Text(stringResource(R.string.wan_review_title), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.common_review_ops, store.ops().size, store.ops().size), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Column(
             Modifier
@@ -1491,7 +1466,7 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Amber)
-                Text(note, style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
+                Text(note.resolve(), style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
             }
         }
         // The rollback is the whole reason this screen can offer the change at all.
@@ -1506,23 +1481,23 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
         ) {
             Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.AccentInk)
             Text(
-                "Rollback armed — the router keeps a copy of /etc/config/network and puts it " +
-                    "back unless WrtPulse reaches it again within " +
-                    "${if (store.touchesSwitch()) WanStore.SWITCH_ROLLBACK_SECONDS else WanStore.ROLLBACK_SECONDS} s. " +
-                    "Re-reading the config is what confirms it, not the command returning 0.",
+                stringResource(
+                    R.string.wan_review_rollback,
+                    if (store.touchesSwitch()) WanStore.SWITCH_ROLLBACK_SECONDS else WanStore.ROLLBACK_SECONDS,
+                ),
                 style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
             )
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         store.error?.let {
             Text(
-                it,
+                it.resolve(),
                 style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
-        val label = if (store.applying) "Applying…" else "Apply & Connect"
+        val label = stringResource(if (store.applying) R.string.common_applying else R.string.wan_review_apply)
         if (problems.isEmpty()) {
             PrimaryButton(label, onClick = onApply)
         } else {
@@ -1541,10 +1516,10 @@ private fun WanReviewSheet(store: WanStore?, onApply: () -> Unit, onRevertAll: (
             Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp).clickable(onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Discard all", style = sans(13f, 600, Wrt.Red))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.Red))
         }
         Text(
-            "Nothing runs until you apply.",
+            stringResource(R.string.common_nothing_runs),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,

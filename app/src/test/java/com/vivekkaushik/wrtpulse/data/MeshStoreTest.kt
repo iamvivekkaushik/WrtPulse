@@ -7,6 +7,7 @@ import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.MeshOps
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -269,7 +270,7 @@ class MeshStoreTest {
         val basic = store(hostapd = "bss_transition\nwrtpulse_probe_end")
         assertFalse(basic.roamingOps().any { it.contains("bss_transition") })
         assertTrue(basic.roamingOps().contains("set wireless.default_radio0.ieee80211k='1'"))
-        assertTrue(basic.roamingNotes().any { it.contains("802.11v") })
+        assertTrue(basic.roamingNotes().any { it.en().contains("802.11v") })
         // The full build takes it; a probe that never answered is treated like the basic one.
         assertTrue(store().roamingOps().any { it.contains("bss_transition") })
         assertFalse(store(hostapd = "").roamingOps().any { it.contains("bss_transition") })

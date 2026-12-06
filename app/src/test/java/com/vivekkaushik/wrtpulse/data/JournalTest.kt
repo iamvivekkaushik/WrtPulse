@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -10,6 +11,12 @@ import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Ddns
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.TestStrings
+import com.vivekkaushik.wrtpulse.text.exitCode
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ops.WgAdd
 import com.vivekkaushik.wrtpulse.ops.WgAddKeys
 import com.vivekkaushik.wrtpulse.ops.WgPrivateKey
@@ -42,11 +49,11 @@ internal class ListSink : JournalSink {
 
 /** A journal whose inserts run at once, on the caller's thread, into [sink]. */
 internal fun testJournal(sink: ListSink, router: String = "home"): Journal =
-    Journal(router, sink, CoroutineScope(Dispatchers.Unconfined), clock = { 1_764_950_000_000L })
+    Journal(router, sink, CoroutineScope(Dispatchers.Unconfined), clock = { 1_764_950_000_000L }, text = TestStrings::resolve)
 
 /** Every text field of an entry, as stored, Copy and Share included. */
 internal fun JournalEntry.everything(): String =
-    listOf(title, screen, why, readBack, rollback, diff.joinToString("\n"), commands.joinToString("\n"), asText("Today 20:12:04"), toString())
+    listOf(title, screen, why, readBack, rollback, diff.joinToString("\n"), commands.joinToString("\n"), asText("Today 20:12:04", TestStrings::resolve), toString())
         .joinToString("\n") { it ?: "" }
 
 /** A direct-begin apply cancelled before its verdict (a tab tap cancels the screen's scope). */
@@ -58,17 +65,17 @@ class JournalCancelTest {
         val journal = testJournal(sink)
         var handle: JournalHandle? = null
         val job = launch {
-            handle = journal.begin(JournalArea.Network, "Network", "Switch", commands = listOf("x")).closeOnCancel()
+            handle = journal.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Switch"), commands = listOf("x")).closeOnCancel()
             awaitCancellation()
         }
         yield()
         job.cancelAndJoin()
         val e = sink.entries.single()
         assertEquals(JournalResult.Failed, e.result)
-        assertEquals(LEFT_BEFORE_ANSWER, e.why)
+        assertEquals(R.string.journal_left_early.en(), e.why)
         assertNull(e.exitCode)
         // Another task's finish on the stale handle (a store field) writes nothing.
-        handle!!.failed("adblock isn't installed.")
+        handle!!.failed(UiText.verbatim("adblock isn't installed."))
         assertEquals(1, sink.entries.size)
     }
 
@@ -76,22 +83,24 @@ class JournalCancelTest {
     fun `a cancelled apply that armed a rollback records what was armed when it was left`() = runBlocking {
         val sink = ListSink()
         val journal = testJournal(sink)
-        var armed = "armed 90 s · not confirmed; the router's watcher puts the old config back"
+        var armed = UiText.res(R.string.common_rollback_unconfirmed, 90)
         val job = launch {
-            journal.begin(JournalArea.Network, "Network", "Routes", commands = listOf("x")).closeOnCancel { armed }
+            journal.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Routes"), commands = listOf("x"))
+                .closeOnCancel { armed }
             awaitCancellation()
         }
         yield()
         job.cancelAndJoin()
         val e = sink.entries.single()
-        assertEquals(LEFT_BEFORE_ANSWER, e.why)
+        assertEquals(R.string.journal_left_early.en(), e.why)
         assertEquals("armed 90 s · not confirmed; the router's watcher puts the old config back", e.rollback)
         // Read when the cancel lands, not when the handler is armed.
-        armed = "armed 90 s · disarmed"
+        armed = UiText.res(R.string.common_rollback_disarmed, 90)
         val sink2 = ListSink()
         val j2 = testJournal(sink2)
         launch {
-            j2.begin(JournalArea.Network, "Network", "Routes", commands = listOf("x")).closeOnCancel { armed }
+            j2.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Routes"), commands = listOf("x"))
+                .closeOnCancel { armed }
             awaitCancellation()
         }.also { yield() }.cancelAndJoin()
         assertEquals("armed 90 s · disarmed", sink2.entries.single().rollback)
@@ -102,12 +111,12 @@ class JournalCancelTest {
         val sink = ListSink()
         val journal = testJournal(sink)
         val job = launch {
-            journal.begin(JournalArea.Network, "Network", "Kept", commands = listOf("x")).closeOnCancel()!!.kept(readBack = "ok")
+            journal.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Kept"), commands = listOf("x")).closeOnCancel()!!.kept(readBack = UiText.verbatim("ok"))
             awaitCancellation()
         }
         yield()
         job.cancelAndJoin()
-        launch { journal.begin(JournalArea.Network, "Network", "Open", commands = listOf("x")).closeOnCancel() }.join()
+        launch { journal.begin(JournalArea.Network, UiText.verbatim("Network"), UiText.verbatim("Open"), commands = listOf("x")).closeOnCancel() }.join()
         assertEquals(listOf(JournalResult.Kept), sink.entries.map { it.result })
     }
 }
@@ -122,7 +131,8 @@ class JournalMaskTest {
         secrets: List<String> = emptyList(),
     ): JournalEntry {
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", title, diff, commands, secrets).failed(why)
+        testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim(title), diff, commands, secrets)
+            .failed(UiText.verbatim(why))
         return sink.entries.single()
     }
 
@@ -264,10 +274,10 @@ class JournalHandleTest {
     @Test
     fun `the first outcome wins`() {
         val sink = ListSink()
-        val h = testJournal(sink).begin(JournalArea.Firewall, "Network › Firewall & security", "t")
-        h.kept(readBack = "re-read")
-        h.failed("late")
-        h.rolledBack("later")
+        val h = testJournal(sink).begin(JournalArea.Firewall, UiText.verbatim("Network › Firewall & security"), UiText.verbatim("t"))
+        h.kept(readBack = UiText.verbatim("re-read"))
+        h.failed(UiText.verbatim("late"))
+        h.rolledBack(UiText.verbatim("later"), UiText.verbatim("put back"))
         assertEquals(1, sink.entries.size)
         assertEquals(JournalResult.Kept, sink.entries.single().result)
         assertEquals(0, sink.entries.single().exitCode)
@@ -276,48 +286,65 @@ class JournalHandleTest {
     }
 
     @Test
-    fun `a handle never closed makes no entry, and nothing-sent messages are discarded`() {
+    fun `a handle never closed makes no entry, and nothing-sent outcomes are discarded`() {
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", "never sent")
-        testJournal(sink).begin(JournalArea.System, "s", "busy").judge("Failed: another change is still running.")
-        testJournal(sink).begin(JournalArea.System, "s", "snap").judge("The snapshot before Apply failed, so nothing was applied: x")
+        fun begin(title: String) = testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim(title))
+        begin("never sent")
+        begin("busy").judge(Outcome.notSent(UiText.verbatim("another change is still running.")))
+        begin("snap").judge(Outcome.notSent(UiText.verbatim("The snapshot before Apply failed, so nothing was applied: x")))
         assertTrue(sink.entries.isEmpty())
     }
 
+    /** The exit code is the router's, carried by the outcome or the exception — never read out of the words (#18). */
     @Test
-    fun `the exit code is read from the store's message`() {
-        assertEquals(1, JournalHandle.exitIn("`uci batch` exited 1: uci: Invalid argument"))
-        assertEquals(255, JournalHandle.exitIn("Failed: download failed (exit 255)"))
-        assertEquals(3, JournalHandle.exitIn("fw4 check failed (exit 3)."))
-        assertNull(JournalHandle.exitIn("Connection lost"))
+    fun `the exit code comes with the failure, not from its words`() = runBlocking {
+        assertEquals(1, SshException.CommandFailed("uci batch", 1, "uci: Invalid argument").exitCode())
+        assertNull(SshException.Disconnected().exitCode())
+        assertNull(SshException.Timeout("exit 3").exitCode())
         val sink = ListSink()
-        testJournal(sink).begin(JournalArea.System, "s", "t").failed("`uci batch` exited 4: no")
-        assertEquals(4, sink.entries.single().exitCode)
+        fun begin() = testJournal(sink).begin(JournalArea.System, UiText.verbatim("s"), UiText.verbatim("t"))
+        begin().failed(UiText.verbatim("`uci batch` exited 4: no"), exitCode = 4)
+        begin().judge(Outcome.failed(UiText.verbatim("exit 9 in the words only")))
+        runCatching {
+            testJournal(sink).action(JournalArea.System, UiText.verbatim("s"), UiText.verbatim("t"), listOf("c")) {
+                throw SshException.CommandFailed("uci batch", 2, "no")
+            }
+        }
+        assertEquals(listOf(4, null, 2), sink.entries.map { it.exitCode })
+        assertEquals("`uci batch` exited 2: no", sink.entries[2].why)
     }
 
     @Test
-    fun `an action is judged by its message, and a throw is a failure passed on`() = runBlocking {
+    fun `an action is judged by its outcome's kind, and a throw is a failure passed on`() = runBlocking {
         val sink = ListSink()
         val j = testJournal(sink)
-        assertEquals("Installed foo", j.action(JournalArea.System, "System › Packages", "Install foo", listOf("opkg install foo")) { "Installed foo" })
-        assertEquals("Failed: x", j.action(JournalArea.System, "s", "t", listOf("c")) { "Failed: x" })
-        val thrown = runCatching { j.action(JournalArea.System, "s", "boom", listOf("c")) { error("boom") } }
+        fun v(s: String) = UiText.verbatim(s)
+        val installed = Outcome.done(v("Installed foo"))
+        assertEquals(installed, j.action(JournalArea.System, v("System › Packages"), v("Install foo"), listOf("opkg install foo")) { installed })
+        // A failure whose words don't say so is still a failure, and one that says "Failed" but is done is kept.
+        j.action(JournalArea.System, v("s"), v("t"), listOf("c")) { Outcome.failed(v("x")) }
+        j.action(JournalArea.System, v("s"), v("t"), listOf("c")) { Outcome.done(v("Failed nothing; all kept")) }
+        val thrown = runCatching { j.action(JournalArea.System, v("s"), v("boom"), listOf("c")) { error("boom") } }
         assertTrue(thrown.isFailure)
-        assertEquals(listOf(JournalResult.Kept, JournalResult.Failed, JournalResult.Failed), sink.entries.map { it.result })
+        assertEquals(
+            listOf(JournalResult.Kept, JournalResult.Failed, JournalResult.Kept, JournalResult.Failed),
+            sink.entries.map { it.result },
+        )
         assertEquals("Installed foo", sink.entries[0].readBack)
         // No journal (demo, tests): the action runs alone.
-        assertEquals("ok", (null as Journal?).action(JournalArea.System, "s", "t", listOf("c")) { "ok" })
+        val ok = Outcome.done(v("ok"))
+        assertEquals(ok, (null as Journal?).action(JournalArea.System, v("s"), v("t"), listOf("c")) { ok })
     }
 
     @Test
     fun `the row's line says size and exit for a kept change, why for the others`() {
         val kept = JournalEntry(router = "r", epochMs = 0, area = JournalArea.Firewall, title = "t", screen = "s", result = JournalResult.Kept,
             exitCode = 0, diff = listOf("+ a", "+ b", "- c"))
-        assertEquals("3 ops · exit 0", kept.meta)
+        assertEquals("3 ops · exit 0", kept.meta.en())
         val failed = kept.copy(result = JournalResult.Failed, exitCode = 255, why = "download failed")
-        assertEquals("exit 255 · download failed", failed.meta)
+        assertEquals("exit 255 · download failed", failed.meta.en())
         val back = kept.copy(result = JournalResult.RolledBack, why = "no reply in 15 s · put back")
-        assertEquals("no reply in 15 s · put back", back.meta)
+        assertEquals("no reply in 15 s · put back", back.meta.en())
     }
 
     @Test
@@ -335,16 +362,16 @@ class JournalTitlesTest {
 
     @Test
     fun `one option reads as old to new`() {
-        assertEquals("radio0.channel 6 → 11", JournalTitles.of("Wireless", listOf("- wireless.radio0.channel='6'", "+ wireless.radio0.channel='11'")))
+        assertEquals("radio0.channel 6 → 11", JournalTitles.of(UiText.verbatim("Wireless"), listOf("- wireless.radio0.channel='6'", "+ wireless.radio0.channel='11'")).en())
         // The Wi-Fi sheet's paths come without their config name, and keep all they have.
-        assertEquals("radio0.channel 6 → 11", JournalTitles.of("Wireless", listOf("- radio0.channel='6'", "+ radio0.channel='11'")))
-        assertEquals("wan.proto set to pppoe", JournalTitles.of("WAN", listOf("+ network.wan.proto='pppoe'")))
-        assertEquals("wan6 removed", JournalTitles.of("WAN", listOf("- network.wan6")))
+        assertEquals("radio0.channel 6 → 11", JournalTitles.of(UiText.verbatim("Wireless"), listOf("- radio0.channel='6'", "+ radio0.channel='11'")).en())
+        assertEquals("wan.proto set to pppoe", JournalTitles.of(UiText.verbatim("WAN"), listOf("+ network.wan.proto='pppoe'")).en())
+        assertEquals("wan6 removed", JournalTitles.of(UiText.verbatim("WAN"), listOf("- network.wan6")).en())
     }
 
     @Test
     fun `a secret option is named, never quoted`() {
-        val t = JournalTitles.of("Wireless", listOf("- wireless.guest.key='••'", "+ wireless.guest.key='hunter22'"))
+        val t = JournalTitles.of(UiText.verbatim("Wireless"), listOf("- wireless.guest.key='••'", "+ wireless.guest.key='hunter22'")).en()
         assertEquals("guest.key changed", t)
     }
 
@@ -352,9 +379,9 @@ class JournalTitlesTest {
     fun `a new section, and several changes`() {
         assertEquals(
             "Added firewall.block_printer (3 lines)",
-            JournalTitles.of("Firewall", listOf("+ firewall.block_printer=rule", "+ firewall.block_printer.src='lan'", "+ firewall.block_printer.target='REJECT'")),
+            JournalTitles.of(UiText.verbatim("Firewall"), listOf("+ firewall.block_printer=rule", "+ firewall.block_printer.src='lan'", "+ firewall.block_printer.target='REJECT'")).en(),
         )
-        assertEquals("Firewall · 3 changes", JournalTitles.of("Firewall", listOf("- firewall.a.x='1'", "+ firewall.a.x='2'", "- firewall.b")))
+        assertEquals("Firewall · 3 changes", JournalTitles.of(UiText.verbatim("Firewall"), listOf("- firewall.a.x='1'", "+ firewall.a.x='2'", "- firewall.b")).en())
     }
 
     @Test
@@ -371,9 +398,9 @@ class JournalDaysTest {
     @Test
     fun `days read as today, yesterday, then the weekday`() {
         val today = LocalDate.of(2026, 12, 2)
-        assertEquals("TODAY · 2 DEC", JournalDays.label(today, today))
-        assertEquals("YESTERDAY · 1 DEC", JournalDays.label(today.minusDays(1), today))
-        assertEquals("MON · 30 NOV", JournalDays.label(LocalDate.of(2026, 11, 30), today))
+        assertEquals("TODAY · 2 DEC", JournalDays.label(today, today).en())
+        assertEquals("YESTERDAY · 1 DEC", JournalDays.label(today.minusDays(1), today).en())
+        assertEquals("MON · 30 NOV", JournalDays.label(LocalDate.of(2026, 11, 30), today).en())
     }
 
     @Test
@@ -382,16 +409,16 @@ class JournalDaysTest {
         fun at(d: Int, h: Int) = LocalDateTime.of(2026, 12, d, h, 0).toInstant(zone).toEpochMilli()
         fun e(id: Long, ms: Long) = JournalEntry(id, "r", ms, JournalArea.System, "t$id", "s", JournalResult.Kept)
         val groups = JournalDays.group(listOf(e(1, at(1, 21)), e(2, at(2, 19)), e(3, at(2, 20))), zone, LocalDate.of(2026, 12, 2))
-        assertEquals(listOf("TODAY · 2 DEC", "YESTERDAY · 1 DEC"), groups.map { it.first })
+        assertEquals(listOf("TODAY · 2 DEC", "YESTERDAY · 1 DEC"), groups.map { it.first.en() })
         assertEquals(listOf(3L, 2L), groups[0].second.map { it.id })
-        assertEquals("Today 20:00:00", JournalDays.stamp(at(2, 20), zone, LocalDate.of(2026, 12, 2)))
+        assertEquals("Today 20:00:00", JournalDays.stamp(at(2, 20), zone, LocalDate.of(2026, 12, 2)).en())
     }
 
     @Test
     fun `the demo journal has every result and masks its key`() {
-        val demo = Demo.journal(1_764_950_000_000L)
+        val demo = Demo.journal(1_764_950_000_000L) { it.en() }
         assertEquals(JournalResult.entries.toSet(), demo.map { it.result }.toSet())
-        demo.forEach { assertEquals(it, JournalMask.entry(it)) }
+        demo.forEach { assertEquals(it, JournalMask.entry(it) { t -> t.en() }) }
     }
 }
 
@@ -473,7 +500,7 @@ class JournalStoreTest {
         job.cancelAndJoin()
         val e = sink.entries.single()
         assertEquals(JournalResult.Failed, e.result)
-        assertEquals(LEFT_BEFORE_ANSWER, e.why)
+        assertEquals(R.string.journal_left_early.en(), e.why)
         assertNull(e.exitCode)
     }
 

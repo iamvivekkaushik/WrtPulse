@@ -22,9 +22,16 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WanLink
 import kotlinx.coroutines.delay
 import java.io.File
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /** One line of the apply checklist. */
-data class JoinStep(val label: String, val state: State, val detail: String? = null) {
+data class JoinStep(
+    val label: UiText,
+    val state: State,
+    val detail: UiText? = null,
+) {
     enum class State { Pending, Running, Done, Failed }
 }
 
@@ -58,8 +65,10 @@ class MeshJoin(
     private val backups: File,
     /** The row's own key, opened by the app, when it signs in with one already. */
     private val existingKeyPem: ByteArray?,
-    /** How many nodes the primary has, for the default name. */
-    existingNodes: Int,
+    /** The name the field starts with: "Node 3" for a primary with one node, in the user's language. */
+    defaultName: String,
+    /** The name a blank field stands for: "Node". */
+    private val blankName: String,
 ) {
     /**
      * What the primary looks like. Starts as the copy sealed into its saved row and is replaced
@@ -72,9 +81,9 @@ class MeshJoin(
     var board by mutableStateOf<BoardInfo?>(null); private set
     var wan by mutableStateOf<WanLink?>(null); private set
     var loaded by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
-    var name by mutableStateOf(MeshOps.defaultNodeName(existingNodes))
+    var name by mutableStateOf(defaultName)
     var backhaul by mutableStateOf(Backhaul.Wired)
 
     /**
@@ -109,7 +118,7 @@ class MeshJoin(
             loaded = true
             error = null
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         }
     }
 
@@ -165,11 +174,11 @@ class MeshJoin(
         val swap = if (backhaul == Backhaul.Wireless) MeshOps.wpadSwap(node.wpad, node.meshCapable) else null
         val problems = MeshOps.nodeProblems(profile, node, backhaul, address, entity.meshPrimary) +
             (if (!viaPrimary && cableRequired && !cabledToPrimary && loaded) listOf(
-                if (backhaul == Backhaul.Wired) "Plug a cable from this router's WAN socket into a LAN socket of ${profile.primaryName} first."
-                else "The wpad swap downloads a package, so this router needs internet: plug its WAN socket into ${profile.primaryName} for now."
+                if (backhaul == Backhaul.Wired) UiText.res(R.string.mesh_problem_cable_wired, profile.primaryName)
+                else UiText.res(R.string.mesh_problem_cable_swap, profile.primaryName)
             ) else emptyList())
         return NodePlan(
-            name = name.trim().ifEmpty { "Node" },
+            name = name.trim().ifEmpty { blankName },
             hostname = MeshOps.hostnameOf(name),
             backhaul = backhaul,
             address = address ?: "",
@@ -187,7 +196,7 @@ class MeshJoin(
     // The apply
     // -----------------------------------------------------------------------
 
-    private fun step(index: Int, state: JoinStep.State, detail: String? = null) {
+    private fun step(index: Int, state: JoinStep.State, detail: UiText? = null) {
         steps[index] = steps[index].copy(state = state, detail = detail)
     }
 
@@ -204,14 +213,15 @@ class MeshJoin(
         rolledBack = false
         error = null
         steps.clear()
-        steps += JoinStep("Install the app's SSH key", JoinStep.State.Pending)
-        steps += JoinStep("Save a backup to this phone and the router", JoinStep.State.Pending)
-        if (plan.swap != null && !viaPrimary) steps += JoinStep("Install ${plan.swap.install}", JoinStep.State.Pending)
-        steps += JoinStep("Write the node config", JoinStep.State.Pending)
-        if (viaPrimary) steps += JoinStep("Return the socket to ${profile.primaryName}'s LAN", JoinStep.State.Pending)
-        steps += JoinStep("Find the node at ${plan.address}", JoinStep.State.Pending)
-        steps += JoinStep("Switch off DHCP, DNS and the firewall on the node", JoinStep.State.Pending)
-        if (plan.swap != null && viaPrimary) steps += JoinStep("Install ${plan.swap.install}", JoinStep.State.Pending)
+        fun pending(label: UiText) = JoinStep(label, JoinStep.State.Pending)
+        steps += pending(UiText.res(R.string.addnode_step_key))
+        steps += pending(UiText.res(R.string.addnode_step_backup))
+        if (plan.swap != null && !viaPrimary) steps += pending(UiText.res(R.string.addnode_step_install, plan.swap.install))
+        steps += pending(UiText.res(R.string.addnode_step_write))
+        if (viaPrimary) steps += pending(UiText.res(R.string.addnode_step_return_socket, profile.primaryName))
+        steps += pending(UiText.res(R.string.addnode_step_find, plan.address))
+        steps += pending(UiText.res(R.string.addnode_step_services))
+        if (plan.swap != null && viaPrimary) steps += pending(UiText.res(R.string.addnode_step_install, plan.swap.install))
         var i = 0
         var installedKey: ByteArray? = null
         var snapshot: String? = null
@@ -224,21 +234,24 @@ class MeshJoin(
                 installedKey = generated.privatePem
                 generated.privatePem
             }
-            step(i, JoinStep.State.Done, if (installedKey != null) "installed" else "already there")
+            step(i, JoinStep.State.Done, UiText.res(if (installedKey != null) R.string.addnode_detail_key_installed else R.string.addnode_detail_key_there))
             i++
 
             // 2. The snapshot.
             step(i, JoinStep.State.Running)
-            when (val pulled = ConfigArchive.pull(session, backups, board?.release) { step(i, JoinStep.State.Running, it) }) {
+            when (val pulled = ConfigArchive.pull(session, backups, board?.release) { step(i, JoinStep.State.Running, UiText.res(it.label)) }) {
                 is ConfigArchive.Pull.Done -> {
                     snapshot = pulled.file.name
                     // A second copy on the node's own flash, so any phone can undo the join.
                     val kept = runCatching { session.exec(Commands.NODE_KEEP_SNAPSHOT, timeoutMs = 60_000).ok }.getOrDefault(false)
-                    step(i, JoinStep.State.Done, pulled.file.name + if (kept) " · copy kept on the router" else " · no copy on the router")
+                    step(
+                        i, JoinStep.State.Done,
+                        UiText.res(if (kept) R.string.addnode_detail_backup_kept else R.string.addnode_detail_backup_phone, pulled.file.name),
+                    )
                 }
                 is ConfigArchive.Pull.Failed -> {
                     step(i, JoinStep.State.Failed, pulled.why)
-                    error = "No backup, no join: ${pulled.why}"
+                    error = UiText.res(R.string.addnode_error_backup, pulled.why)
                     return false
                 }
             }
@@ -247,11 +260,11 @@ class MeshJoin(
             // 3. The swap, while the node still has internet through its WAN. Through the
             // primary the node has no internet yet, so this waits until it is on the LAN.
             if (plan.swap != null && !viaPrimary) {
-                step(i, JoinStep.State.Running, "downloading; Wi-Fi here drops for about a minute")
+                step(i, JoinStep.State.Running, UiText.res(R.string.addnode_detail_downloading_wifi))
                 val ok = swapWpad(session, plan.swap.remove, plan.swap.install, wired = false) { step(i, JoinStep.State.Running, it) }
                 if (!ok) {
-                    step(i, JoinStep.State.Failed, "the router kept ${plan.swap.remove}")
-                    error = "${plan.swap.install} did not install. Nothing else was changed."
+                    step(i, JoinStep.State.Failed, UiText.res(R.string.addnode_detail_router_kept, plan.swap.remove))
+                    error = UiText.res(R.string.addnode_error_swap, plan.swap.install)
                     return false
                 }
                 step(i, JoinStep.State.Done)
@@ -267,7 +280,7 @@ class MeshJoin(
                 if (e !is SshException.Disconnected && e !is SshException.Timeout) throw e
             }
             runCatching { session.disconnect() }
-            step(i, JoinStep.State.Done, "committed; the node keeps it only if the app finds it within ${MeshOps.ROLLBACK_SECONDS} s")
+            step(i, JoinStep.State.Done, UiText.res(R.string.addnode_detail_committed, MeshOps.ROLLBACK_SECONDS))
             i++
             newAddress = plan.address
             persist(JoinOutcome(plan.address, joined = true, plan.backhaul, snapshot, null, installedKey))
@@ -276,46 +289,51 @@ class MeshJoin(
             // it is confirmed over the same hop it was written through. Only a confirmed node
             // gets its socket handed to the LAN; one that rolls back stays where it is.
             if (viaPrimary) {
-                step(i, JoinStep.State.Running, "confirming over the cable")
+                step(i, JoinStep.State.Running, UiText.res(R.string.addnode_detail_confirming))
                 val confirmDeadline = System.nanoTime() + MeshOps.ROLLBACK_SECONDS * 1_000_000_000L
                 var confirmed = false
                 while (System.nanoTime() < confirmDeadline && !confirmed) {
                     delay(5_000)
                     confirmed = runCatching { session.exec(Commands.NODE_CONFIRM, timeoutMs = 10_000).stdout.contains("confirmed") }.getOrDefault(false)
-                    if (!confirmed) step(i, JoinStep.State.Running, "waiting for the node to reload…")
+                    if (!confirmed) step(i, JoinStep.State.Running, UiText.res(R.string.addnode_detail_reloading))
                 }
                 if (!confirmed) {
-                    step(i, JoinStep.State.Failed, "not reached in ${MeshOps.ROLLBACK_SECONDS} s")
+                    step(i, JoinStep.State.Failed, UiText.res(R.string.addnode_detail_not_reached, MeshOps.ROLLBACK_SECONDS))
                     rolledBack = true
                     persist(JoinOutcome(entity.host, joined = false, plan.backhaul, snapshot, null, installedKey))
-                    error = "The node did not answer over the cable in time, so it put its old config back on its own. " +
-                        "The socket stays held; unplug the cable, plug it in again, and retry."
+                    error = UiText.res(R.string.addnode_error_cable_timeout)
                     return false
                 }
                 beforeFollow?.invoke()
-                step(i, JoinStep.State.Done, "socket back in the LAN")
+                step(i, JoinStep.State.Done, UiText.res(R.string.addnode_detail_socket_back))
                 i++
             }
 
             // 5. Find it. Fresh sessions, one dial each, short timeout, until the window closes.
-            step(i, JoinStep.State.Running, if (viaPrimary) "over the cable, on ${profile.primaryName}'s LAN" else "your phone joins ${profile.ssids.firstOrNull()?.ssid ?: "the home Wi-Fi"} on its own — stay near ${profile.primaryName}")
+            val ssid = profile.ssids.firstOrNull()?.ssid
+            step(
+                i, JoinStep.State.Running,
+                when {
+                    viaPrimary -> UiText.res(R.string.addnode_detail_over_cable, profile.primaryName)
+                    ssid != null -> UiText.res(R.string.addnode_detail_phone_joins, ssid, profile.primaryName)
+                    else -> UiText.res(R.string.addnode_detail_phone_joins_home, profile.primaryName)
+                },
+            )
             val target = SshTarget(plan.address, entity.port, entity.username, entity.identity)
             val found = findNode(target, keyPem) { step(i, JoinStep.State.Running, it) }
             if (found == null) {
-                step(i, JoinStep.State.Failed, "not reached in ${MeshOps.ROLLBACK_SECONDS} s")
+                step(i, JoinStep.State.Failed, UiText.res(R.string.addnode_detail_not_reached, MeshOps.ROLLBACK_SECONDS))
                 rolledBack = true
                 persist(JoinOutcome(entity.host, joined = false, plan.backhaul, snapshot, null, installedKey))
                 error = if (viaPrimary) {
-                    "The node was not reachable at ${plan.address} in time, so it put its old config back on its own. " +
-                        "It is as it was, on the cable; unplug it, plug it in again, and retry."
+                    UiText.res(R.string.addnode_error_find_cable, plan.address)
                 } else {
-                    "The node was not reachable at ${plan.address} in time, so it put its old config back on its own. " +
-                        "It is still at ${entity.host}."
+                    UiText.res(R.string.addnode_error_find, plan.address, entity.host)
                 }
                 return false
             }
             follow = found
-            step(i, JoinStep.State.Done, "confirmed")
+            step(i, JoinStep.State.Done, UiText.res(R.string.addnode_detail_confirmed))
             i++
 
             // 6. Only now the services. A rollback has nothing to switch back on.
@@ -328,11 +346,11 @@ class MeshJoin(
             // 7. Through the primary, the swap runs now: the node reaches the internet through
             // the primary at last. The mesh point the batch wrote comes up on the reload.
             if (plan.swap != null && viaPrimary) {
-                step(i, JoinStep.State.Running, "downloading through ${profile.primaryName}")
+                step(i, JoinStep.State.Running, UiText.res(R.string.addnode_detail_downloading_via, profile.primaryName))
                 val ok = swapWpad(found, plan.swap.remove, plan.swap.install, wired = true) { step(i, JoinStep.State.Running, it) }
                 if (!ok) {
-                    step(i, JoinStep.State.Failed, "the node kept ${plan.swap.remove}")
-                    error = "${plan.swap.install} did not install, so the node has no mesh point yet. It works wired; retry the swap from its Mesh page."
+                    step(i, JoinStep.State.Failed, UiText.res(R.string.addnode_detail_node_kept, plan.swap.remove))
+                    error = UiText.res(R.string.addnode_error_swap_later, plan.swap.install)
                 } else {
                     step(i, JoinStep.State.Done)
                 }
@@ -346,8 +364,8 @@ class MeshJoin(
             done = true
             return true
         } catch (e: SshException) {
-            if (i < steps.size) step(i, JoinStep.State.Failed, e.message)
-            error = e.message
+            if (i < steps.size) step(i, JoinStep.State.Failed, e.uiText())
+            error = e.uiText()
             return false
         } finally {
             applying = false
@@ -362,10 +380,10 @@ class MeshJoin(
      * download finishes, which is what left a node on the old build with the mesh point down.
      * Over Wi-Fi it detaches and the marker is polled while the radios are gone.
      */
-    private suspend fun swapWpad(on: RouterSession, remove: String, install: String, wired: Boolean, onProgress: (String) -> Unit): Boolean {
+    private suspend fun swapWpad(on: RouterSession, remove: String, install: String, wired: Boolean, onProgress: (UiText) -> Unit): Boolean {
         val manager = state?.manager ?: "opkg"
         if (wired) {
-            onProgress("installing…")
+            onProgress(UiText.res(R.string.addnode_detail_installing))
             return try {
                 on.exec(Commands.wpadSwap(remove, install, manager, detached = false), timeoutMs = SWAP_SYNC_MS)
                     .stdout.trim().lines().lastOrNull()?.trim() == "ok"
@@ -384,14 +402,14 @@ class MeshJoin(
             val text = try {
                 on.exec(Commands.SWAP_STATE, timeoutMs = 8_000).stdout
             } catch (e: SshException) {
-                onProgress("waiting for the radios to come back…")
+                onProgress(UiText.res(R.string.addnode_detail_radios))
                 continue
             }
             val first = text.trim().lines().firstOrNull()?.trim().orEmpty()
             when (first) {
                 "ok" -> return true
                 "failed" -> return false
-                else -> onProgress("installing…")
+                else -> onProgress(UiText.res(R.string.addnode_detail_installing))
             }
         }
         return false
@@ -403,7 +421,7 @@ class MeshJoin(
      * costs five seconds, not the whole window. The pin follows the identity, so this is
      * not a first contact; a changed key here means a different router answers there.
      */
-    private suspend fun findNode(target: SshTarget, keyPem: ByteArray, onProgress: (String) -> Unit): RouterSession? {
+    private suspend fun findNode(target: SshTarget, keyPem: ByteArray, onProgress: (UiText) -> Unit): RouterSession? {
         val deadline = System.nanoTime() + MeshOps.ROLLBACK_SECONDS * 1_000_000_000L
         val started = System.nanoTime()
         while (System.nanoTime() < deadline) {
@@ -417,13 +435,13 @@ class MeshJoin(
                 val out = candidate.exec(Commands.NODE_CONFIRM, timeoutMs = 8_000)
                 if (out.stdout.contains("confirmed")) return candidate
             } catch (e: SshException.HostKeyChanged) {
-                error = "Something else answers at ${target.host} with a different host key."
+                error = UiText.res(R.string.addnode_error_host_key, target.host)
                 return null
             } catch (e: SshException) {
                 runCatching { candidate.disconnect() }
             }
             val elapsed = (System.nanoTime() - started) / 1_000_000_000L
-            onProgress("${elapsed}s — waiting for ${target.host} to answer")
+            onProgress(UiText.res(R.string.addnode_detail_waiting, elapsed.toInt(), target.host))
             delay(5_000)
         }
         return null

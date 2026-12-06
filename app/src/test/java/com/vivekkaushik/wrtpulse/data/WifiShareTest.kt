@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -177,8 +178,8 @@ class WifiShareTest {
     @Test
     fun `an OWE or enterprise AP gets the reason instead of Share`() {
         val s = wifi(listOf(radio0), ap("owe", "radio0", encryption = "owe", key = ""), ap("eap", "radio0", ssid = "Work", encryption = "wpa2"))
-        assertTrue((s.share("owe")!!.plan as WifiQrPlan.NoCode).reason.contains("OWE"))
-        assertTrue((s.share("eap")!!.plan as WifiQrPlan.NoCode).reason.contains("Enterprise"))
+        assertTrue((s.share("owe")!!.plan as WifiQrPlan.NoCode).reason.en().contains("OWE"))
+        assertTrue((s.share("eap")!!.plan as WifiQrPlan.NoCode).reason.en().contains("Enterprise"))
         assertFalse(s.canShare("owe"))
         assertFalse(s.canShare("eap"))
     }
@@ -438,6 +439,6 @@ class WifiShareTest {
         assertEquals("owe", store.existing!!.ap!!.encryption)
         val share = store.share()!!
         assertNull(share.code)
-        assertTrue((share.plan as WifiQrPlan.NoCode).reason.contains("Enhanced Open (OWE)"))
+        assertTrue((share.plan as WifiQrPlan.NoCode).reason.en().contains("Enhanced Open (OWE)"))
     }
 }

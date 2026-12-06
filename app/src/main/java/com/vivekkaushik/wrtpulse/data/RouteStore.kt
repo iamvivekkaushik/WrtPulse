@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -13,6 +14,9 @@ import com.vivekkaushik.wrtpulse.ops.KernelRoute
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.StaticRoute
 import com.vivekkaushik.wrtpulse.ops.WanLink
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.net.Inet6Address
 import java.net.InetAddress
 
@@ -77,8 +81,8 @@ class RouteStore(private val session: RouterSession) : Refreshable {
 
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null)
-    var notice by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
+    var notice by mutableStateOf<UiText?>(null)
     var rolledBack by mutableStateOf(false); private set
 
     /** The auto-snapshot hook; a failure here aborts the apply. */
@@ -118,7 +122,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
             loaded = true
             error = null
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
         }
     }
 
@@ -248,7 +252,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
     )
 
     /** Stages a route once it passes [routeProblem]. Returns the problem otherwise. */
-    fun stageRoute(draft: RouteDraft): String? {
+    fun stageRoute(draft: RouteDraft): UiText? {
         routeProblem(draft)?.let { return it }
         drafts.removeAll { it.id == draft.id }
         drafts.add(draft)
@@ -266,42 +270,48 @@ class RouteStore(private val session: RouterSession) : Refreshable {
 
     // ---- refusals and warnings ----
 
-    fun routeProblem(d: RouteDraft): String? {
-        val family = if (d.ipv6) "IPv6" else "IPv4"
+    fun routeProblem(d: RouteDraft): UiText? {
+        val family = if (d.ipv6) "IPv6" else "IPv4" // i18n-keep: protocol name
         val target = d.target.trim()
-        val example = if (d.ipv6) "2001:db8::/32, or ::/0 for everything" else "10.20.0.0/16, or 0.0.0.0/0 for everything"
-        if (target.isEmpty()) return "A route needs a destination — $example."
-        if (!validPrefix(target, d.ipv6)) {
-            return if (looksIpv6(target) != d.ipv6) "'$target' is an ${if (d.ipv6) "IPv4" else "IPv6"} destination — switch the route to ${if (d.ipv6) "IPv4" else "IPv6"}."
-            else "'$target' is not an $family ${if (d.ipv6) "prefix" else "network"} — $example."
+        if (target.isEmpty()) {
+            return UiText.res(if (d.ipv6) R.string.routes_problem_no_target_v6 else R.string.routes_problem_no_target_v4)
         }
-        if (d.iface.isBlank()) return "Pick the interface the route leaves through."
-        if (d.iface !in interfaces) return "There is no interface called '${d.iface}' — netifd would ignore the route without a word."
+        if (!validPrefix(target, d.ipv6)) {
+            val id = when {
+                looksIpv6(target) != d.ipv6 ->
+                    if (d.ipv6) R.string.routes_problem_family_v4 else R.string.routes_problem_family_v6
+                d.ipv6 -> R.string.routes_problem_not_prefix_v6
+                else -> R.string.routes_problem_not_network_v4
+            }
+            return UiText.res(id, target)
+        }
+        if (d.iface.isBlank()) return UiText.res(R.string.routes_problem_no_iface)
+        if (d.iface !in interfaces) return UiText.res(R.string.routes_problem_unknown_iface, d.iface)
         val gw = d.gateway.trim()
-        if (gw.isNotEmpty() && !validAddress(gw, d.ipv6)) return "'$gw' is not an $family address."
-        if (d.type != "unicast" && gw.isNotEmpty()) return "A ${d.type} route has no gateway — the kernel answers for the destination itself."
-        if (d.type !in ROUTE_TYPES) return "'${d.type}' is not a route type."
+        if (gw.isNotEmpty() && !validAddress(gw, d.ipv6)) return UiText.res(R.string.routes_problem_gateway, gw, family)
+        if (d.type != "unicast" && gw.isNotEmpty()) return UiText.res(R.string.routes_problem_type_gateway, d.type)
+        if (d.type !in ROUTE_TYPES) return UiText.res(R.string.routes_problem_type, d.type)
         d.metric.trim().takeIf { it.isNotEmpty() }?.let { m ->
-            if (m.toLongOrNull()?.let { it in 0..4_294_967_295L } != true) return "'$m' is not a metric. Lower wins; 0 to a few hundred is usual."
+            if (m.toLongOrNull()?.let { it in 0..4_294_967_295L } != true) return UiText.res(R.string.routes_problem_metric, m)
         }
         d.mtu.trim().takeIf { it.isNotEmpty() }?.let { m ->
-            val n = m.toIntOrNull() ?: return "'$m' is not an MTU."
-            if (n < 576) return "An MTU below 576 breaks IPv4 — 1500 is standard."
-            if (n > 9200) return "$n is past what the drivers here will take."
+            val n = m.toIntOrNull() ?: return UiText.res(R.string.routes_problem_mtu, m)
+            if (n < 576) return UiText.res(R.string.routes_problem_mtu_low)
+            if (n > 9200) return UiText.res(R.string.routes_problem_mtu_high, n)
         }
         d.table.trim().takeIf { it.isNotEmpty() }?.let { t ->
             if (t.toLongOrNull()?.let { it in 1..4_294_967_295L } != true && t !in TABLE_NAMES) {
-                return "'$t' is not a routing table — a number, or main, local, default."
+                return UiText.res(R.string.routes_problem_table, t)
             }
         }
         return null
     }
 
     /** What stops the batch from being sent at all — a draft that went bad after staging. */
-    fun problems(): List<String> = drafts.mapNotNull { routeProblem(it) }.distinct()
+    fun problems(): List<UiText> = drafts.mapNotNull { routeProblem(it) }.distinct()
 
     /** What the reviewer should know that the diff does not say. */
-    fun warnings(): List<String> = buildList {
+    fun warnings(): List<UiText> = buildList {
         drafts.forEach { d ->
             val gw = d.gateway.trim()
             val target = normalTarget(d.target, d.ipv6)
@@ -311,10 +321,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
                 if (link != null && link.address.isNotEmpty() && gwIp != null) {
                     val net = IpMath.parse(link.address)?.let { IpMath.networkOf(it, link.prefix) }
                     if (net != null && IpMath.networkOf(gwIp, link.prefix) != net) {
-                        add(
-                            "$gw is not inside ${d.iface}'s subnet (${link.cidr}), so the kernel will reject " +
-                                "the route as unreachable. Turn on onlink, or pick the interface that owns it."
-                        )
+                        add(UiText.res(R.string.routes_warn_gateway_outside, gw, d.iface, link.cidr))
                     }
                 }
             }
@@ -322,9 +329,12 @@ class RouteStore(private val session: RouterSession) : Refreshable {
                 val existing = kernel.filter { it.ipv6 == d.ipv6 && it.dst == target }
                 if (existing.isNotEmpty()) {
                     add(
-                        "This is a second default route. The kernel already has one via " +
-                            "${existing.first().via.ifEmpty { existing.first().dev }} (metric ${existing.first().metric ?: 0}); " +
-                            "the lower metric wins, and this one has metric ${d.metric.trim().ifEmpty { "0" }}."
+                        UiText.res(
+                            R.string.routes_warn_second_default,
+                            existing.first().via.ifEmpty { existing.first().dev },
+                            (existing.first().metric ?: 0).toString(),
+                            d.metric.trim().ifEmpty { "0" },
+                        )
                     )
                 }
             }
@@ -333,7 +343,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
                     val (addr, len) = splitPrefix(target)
                     val ip = IpMath.parse(addr)
                     if (ip != null && len != null && len <= prefix && IpMath.networkOf(lanNet, len) == IpMath.networkOf(ip, len)) {
-                        add("$target covers the LAN's own subnet. Clients on the LAN would be routed away from it.")
+                        add(UiText.res(R.string.routes_warn_covers_lan, target))
                     }
                 }
             }
@@ -341,7 +351,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         deletions.forEach { path ->
             val r = routes.firstOrNull { "network.${it.section}" == path } ?: return@forEach
             if (liveFor(r.target, r.iface, r.gateway, r.ipv6) != null) {
-                add("The kernel carries ${r.target} right now; without it, that traffic follows the default route instead.")
+                add(UiText.res(R.string.routes_warn_delete_live, r.target))
             }
         }
     }
@@ -462,13 +472,17 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         rolledBack = false
         val script = Commands.wanApply(ops(), listOf("network"), Commands.NETWORK_RELOAD, seconds)
         val diff = JournalTitles.diff(diffLines())
-        val journal = session.journal?.begin(
-            JournalArea.Network, "Network › Static routes", JournalTitles.of("Static routes", diff), diff,
-            listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
-        )
+        // The title is the journal's own wording (JournalTitles); the screen and subject are ours.
+        val journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Network, UiText.res(R.string.routes_journal_screen),
+                JournalTitles.of(UiText.res(R.string.routes_title), diff), diff,
+                listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
+            )
+        }
         // What a cancel finds armed: until the confirm has answered, the router's watcher puts
         // the old routes back by itself.
-        var armed = "armed $seconds s · not confirmed; the router's watcher puts the old config back"
+        var armed = UiText.res(R.string.common_rollback_unconfirmed, seconds)
         return try {
             beforeApply?.invoke()
             // Armed only now: leaving during the snapshot sent nothing, and writes no entry.
@@ -476,17 +490,20 @@ class RouteStore(private val session: RouterSession) : Refreshable {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             load()
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
-            armed = "armed $seconds s · disarmed"
+            armed = UiText.res(R.string.common_rollback_disarmed, seconds)
             revert()
-            notice = "Applied — rollback disarmed"
-            journal?.kept(readBack = "re-read after the reload, as staged", rollback = "armed $seconds s · disarmed")
+            notice = UiText.res(R.string.common_applied_disarmed)
+            journal?.kept(
+                readBack = UiText.res(R.string.common_journal_reread),
+                rollback = UiText.res(R.string.common_rollback_disarmed, seconds),
+            )
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
-            error = e.message
+            error = e.uiText()
             checkRollback()
-            if (rolledBack) journal?.rolledBack(e.message, rollback = "armed $seconds s · the router put the old config back")
-            else journal?.failed(e.message, rollback = "armed $seconds s")
+            if (rolledBack) journal?.rolledBack(e.uiText(), UiText.res(R.string.common_rollback_put_back, seconds), e.exitCode())
+            else journal?.failed(e.uiText(), exitCode = e.exitCode(), rollback = UiText.res(R.string.common_rollback_armed, seconds))
             afterApply?.invoke(false)
             false
         } finally {
@@ -499,7 +516,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
             session.exec(Commands.WAN_ROLLBACK_STATE, timeoutMs = 15_000).stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
-            notice = "The router put the old routes back — the app could not reach it in time."
+            notice = UiText.res(R.string.routes_notice_rolled_back)
             revert()
             runCatching { load() }
         }

@@ -63,6 +63,7 @@ import com.vivekkaushik.wrtpulse.ops.LinkTarget
 import com.vivekkaushik.wrtpulse.ops.Widget
 import com.vivekkaushik.wrtpulse.ops.WidgetDot
 import com.vivekkaushik.wrtpulse.ops.WidgetModel
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPalette
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -106,7 +107,7 @@ class WrtWidget : GlanceAppWidget() {
 
     /** Android 15+ widget picker: the tile with the demo router's numbers. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
-        provideContent { Content(WidgetView.Shown("demo", demoModel())) }
+        provideContent { Content(WidgetView.Shown("demo", demoModel())) } // i18n-keep: the preview's placeholder identity
     }
 
     companion object {
@@ -122,20 +123,28 @@ class WrtWidget : GlanceAppWidget() {
          */
         suspend fun publishPreviewOnce(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
-            val prefs = context.getSharedPreferences("wrtpulse.widgets.preview", Context.MODE_PRIVATE)
-            if (prefs.getInt("version", 0) == BuildConfig.VERSION_CODE) return
+            val prefs = context.getSharedPreferences(PREVIEW_PREFS, Context.MODE_PRIVATE)
+            // The preview is drawn in the language shown: published again for a new build or a new language.
+            val mark = Widget.previewMark(BuildConfig.VERSION_CODE, context.resources.configuration.locales.toLanguageTags())
+            if (prefs.getString(PREVIEW_MARK, null) == mark) return
             val result = runCatching {
                 GlanceAppWidgetManager(context).setWidgetPreviews(WrtWidgetReceiver::class)
             }.getOrNull()
             if (result == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) {
-                prefs.edit { putInt("version", BuildConfig.VERSION_CODE) }
+                prefs.edit { putString(PREVIEW_MARK, mark) }
             }
         }
 
+        private const val PREVIEW_PREFS = "wrtpulse.widgets.preview" // i18n-keep: a preferences file name
+        // A new key: the build before this one kept an Int under "version".
+        private const val PREVIEW_MARK = "published" // i18n-keep: a preferences key
+
         /** The demo router's tile, as the app's demo dashboard shows it. */
         fun demoModel(): WidgetModel = WidgetModel(
-            name = "home-gw", dot = WidgetDot.Green, dim = false, down = "42.6", up = "3.1",
-            clients = "14", uptime = "18d 4h", readAtMs = null, stale = false, note = null,
+            name = "home-gw", // i18n-keep: the demo router's hostname
+            dot = WidgetDot.Green, dim = false, down = "42.6", up = "3.1",
+            clients = "14", uptime = "18d 4h", // i18n-keep: unit symbols, as Widget.uptime writes them
+            readAtMs = null, stale = false, note = null,
         )
 
         suspend fun load(context: Context, widgetId: Int): WidgetView {
@@ -210,13 +219,16 @@ private fun mono(size: Float, color: Color, bold: Boolean = false) = TextStyle(
     fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal, fontFamily = FontFamily.Monospace,
 )
 
-/** "updated 21:07" while fresh; the time it is from, in amber, once old. */
-private fun whenLabel(context: Context, m: WidgetModel): String? {
+/** When the numbers were read: the time today, else the date and time, in the phone's own format. */
+private fun readTime(context: Context, m: WidgetModel): String? {
     val at = m.readAtMs ?: return null
-    val time = if (DateUtils.isToday(at)) DateFormat.getTimeFormat(context).format(at)
+    return if (DateUtils.isToday(at)) DateFormat.getTimeFormat(context).format(at)
     else DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME)
-    return if (m.stale) "from $time" else "updated $time"
 }
+
+/** "updated 21:07" while fresh; the time it is from, in amber, once old. */
+private fun whenLabel(context: Context, m: WidgetModel): String? =
+    readTime(context, m)?.let { context.getString(if (m.stale) R.string.widget_from else R.string.widget_updated, it) }
 
 @Composable
 private fun Dot(m: WidgetModel, size: Int = 10) {
@@ -229,8 +241,9 @@ private fun Dot(m: WidgetModel, size: Int = 10) {
 
 @Composable
 private fun RefreshButton(m: WidgetModel, refresh: androidx.glance.action.Action) {
+    val label = androidx.glance.LocalContext.current.getString(R.string.widget_cd_refresh, m.name)
     Box(
-        GlanceModifier.size(32.dp).clickable(refresh).semantics { contentDescription = "Refresh ${m.name}" },
+        GlanceModifier.size(32.dp).clickable(refresh).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -252,7 +265,7 @@ private fun Wide(m: WidgetModel, open: androidx.glance.action.Action, refresh: a
             Dot(m)
             Spacer(GlanceModifier.width(8.dp))
             Text(m.name, style = sans(15f, P.TextPrimary, bold = true), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-            val label = if (m.refreshing) "refreshing…" else whenLabel(context, m)
+            val label = if (m.refreshing) context.getString(R.string.widget_refreshing) else whenLabel(context, m)
             if (label != null) {
                 Text(label, style = mono(11f, if (m.stale && !m.refreshing) P.Amber else P.TextDim), maxLines = 1)
             }
@@ -266,18 +279,18 @@ private fun Wide(m: WidgetModel, open: androidx.glance.action.Action, refresh: a
             Spacer(GlanceModifier.width(12.dp))
             Text("↑ ${m.up}", style = mono(26f, P.Blue.dimIf(m.dim), bold = true), maxLines = 1)
             Spacer(GlanceModifier.width(8.dp))
-            Text("Mbps", style = mono(12f, P.TextDim), maxLines = 1)
+            Text("Mbps", style = mono(12f, P.TextDim), maxLines = 1) // i18n-keep: unit symbol
         }
         m.note?.let {
             Text(
-                it, style = mono(10.5f, if (m.noteAlarm) dotColor(m.dot) else P.TextDim), maxLines = 1,
+                it.resolve(context), style = mono(10.5f, if (m.noteAlarm) dotColor(m.dot) else P.TextDim), maxLines = 1,
                 modifier = GlanceModifier.padding(bottom = 6.dp),
             )
         }
         Row(GlanceModifier.fillMaxWidth().padding(end = 6.dp)) {
-            Cell("CLIENTS", m.clients, m.dim, GlanceModifier.defaultWeight())
+            Cell(context.getString(R.string.widget_cell_clients), m.clients, m.dim, GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(10.dp))
-            Cell("UPTIME", m.uptime, m.dim, GlanceModifier.defaultWeight())
+            Cell(context.getString(R.string.widget_cell_uptime), m.uptime, m.dim, GlanceModifier.defaultWeight())
         }
     }
 }
@@ -304,18 +317,18 @@ private fun Small(m: WidgetModel, open: androidx.glance.action.Action, refresh: 
         }
         Column(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             Text("↓ ${m.down}", style = mono(22f, P.Accent.dimIf(m.dim), bold = true), maxLines = 1)
-            Text("↑ ${m.up} Mbps", style = mono(12.5f, P.Blue.dimIf(m.dim)), maxLines = 1)
+            Text("↑ ${m.up} Mbps", style = mono(12.5f, P.Blue.dimIf(m.dim)), maxLines = 1) // i18n-keep: unit symbol
             Spacer(GlanceModifier.height(4.dp))
-            Text(
-                "${m.clients} clients", style = mono(12f, P.TextSecondary.dimIf(m.dim)), maxLines = 1,
-            )
+            val clients = m.clients.toIntOrNull()?.let { context.resources.getQuantityString(R.plurals.widget_clients, it, it) }
+                ?: context.getString(R.string.widget_clients_none, m.clients)
+            Text(clients, style = mono(12f, P.TextSecondary.dimIf(m.dim)), maxLines = 1)
         }
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val label = when {
-                m.refreshing -> "refreshing…"
-                m.noteAlarm -> m.note
+                m.refreshing -> context.getString(R.string.widget_refreshing)
+                m.noteAlarm -> m.note?.resolve(context)
                 // Just the time: the amber clock beside it already says it is old, and "from" would not fit.
-                else -> whenLabel(context, m)?.removePrefix("updated ")?.removePrefix("from ") ?: m.note
+                else -> readTime(context, m) ?: m.note?.resolve(context)
             }
             if (m.stale && !m.refreshing) {
                 Image(
@@ -340,10 +353,10 @@ private fun Unset(context: Context) {
     var modifier = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(14.dp)
     if (launch != null) modifier = modifier.clickable(actionStartActivity(launch))
     Column(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text("No router", style = sans(14f, P.TextPrimary, bold = true))
+        Text(context.getString(R.string.widget_unset_title), style = sans(14f, P.TextPrimary, bold = true))
         Spacer(GlanceModifier.height(4.dp))
         Text(
-            "Its router was removed from WrtPulse. Hold the widget to pick another, or remove it.",
+            context.getString(R.string.widget_unset_body),
             style = sans(12f, P.TextSecondary), maxLines = 4,
         )
     }
@@ -359,7 +372,7 @@ class RefreshAction : ActionCallback {
     }
 
     companion object {
-        val Router = ActionParameters.Key<String>("router")
+        val Router = ActionParameters.Key<String>("router") // i18n-keep: an action parameter key
     }
 }
 

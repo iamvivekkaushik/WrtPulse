@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+
 /**
  * The tools on System › Diagnostics, one chip each. [binary] is the busybox applet behind it;
  * what actually runs on a given router is its [DiagProgram].
@@ -7,12 +11,12 @@ package com.vivekkaushik.wrtpulse.ops
  * All five are busybox applets on a stock OpenWrt image. ping, traceroute and nslookup are
  * always built in; the two IPv6 ones are configurable, so the screen asks `command -v` first.
  */
-enum class DiagTool(val binary: String, val label: String, val v6: Boolean) {
-    PING("ping", "Ping", false),
-    TRACEROUTE("traceroute", "Traceroute", false),
-    NSLOOKUP("nslookup", "DNS lookup", false),
-    PING6("ping6", "Ping6", true),
-    TRACEROUTE6("traceroute6", "Traceroute6", true),
+enum class DiagTool(val binary: String, @param:StringRes val label: Int, val v6: Boolean) {
+    PING("ping", R.string.diag_tool_ping, false),
+    TRACEROUTE("traceroute", R.string.diag_tool_traceroute, false),
+    NSLOOKUP("nslookup", R.string.diag_tool_nslookup, false),
+    PING6("ping6", R.string.diag_tool_ping6, true),
+    TRACEROUTE6("traceroute6", R.string.diag_tool_traceroute6, true),
     ;
 
     val isPing: Boolean get() = this == PING || this == PING6
@@ -78,7 +82,7 @@ enum class DiagProgram(
      */
     val interfaceFlag: String?,
     /** Said under the chips while it is the one picked: why the command isn't the applet's. */
-    val note: String? = null,
+    @param:StringRes val note: Int? = null,
 ) {
     PING(DiagTool.PING, "ping", "-4", PING_OPTIONS, "-I"),
     TRACEROUTE(DiagTool.TRACEROUTE, "traceroute", "-4", TRACE_OPTIONS, "-i"),
@@ -87,20 +91,15 @@ enum class DiagProgram(
     TRACEROUTE6(DiagTool.TRACEROUTE6, "traceroute6", null, TRACE_OPTIONS, "-i"),
     IPUTILS_PING(
         DiagTool.PING, "ping", "-4", IPUTILS_PING_OPTIONS, "-I",
-        note = "ping here is iputils', from iputils-ping, not busybox's. -n stops it looking up names " +
-            "for the addresses that reply.",
+        note = R.string.diag_note_iputils_ping,
     ),
     IPUTILS_PING6(
         DiagTool.PING6, "ping", "-6", IPUTILS_PING_OPTIONS, "-I",
-        note = "This router's busybox has no ping6, so Ping6 runs iputils' ping -6. -n stops it looking " +
-            "up names for the addresses that reply.",
+        note = R.string.diag_note_iputils_ping6,
     ),
     TRACEPATH(
         DiagTool.TRACEROUTE6, "tracepath", "-6", TRACEPATH_OPTIONS, null,
-        note = "This router's busybox has no traceroute6, so Traceroute6 runs iputils' tracepath -6. " +
-            "It has no option for the interface to leave by. With no terminal to write to, it holds " +
-            "its hops back and prints them in batches, often all at the end; a Stop loses the ones " +
-            "it hasn't printed.",
+        note = R.string.diag_note_tracepath,
     ),
     ;
 
@@ -166,30 +165,19 @@ private const val TRACEPATH_OPTIONS = "-n -m ${Commands.DIAG_TRACE_HOPS}"
  * install-consent plan on its own, so one can be had without the other. [consent] is what the
  * dialog says the install changes on the router.
  */
-enum class DiagOffer(val tool: DiagTool, val pkg: String, val program: DiagProgram, val consent: String) {
-    PING6(
-        DiagTool.PING6, "iputils-ping", DiagProgram.IPUTILS_PING6,
-        "Adds iputils' ping at /usr/bin/ping, with kmod-crypto-md5, a kernel module it needs. " +
-            "/usr/bin comes before busybox's /bin on the router's PATH, so from then on ping on this " +
-            "router is iputils', in the terminal and in scripts too. On this page Ping runs ping -4 " +
-            "and Ping6 ping -6. Busybox's own ping stays at /bin/ping.",
-    ),
-    TRACEROUTE6(
-        DiagTool.TRACEROUTE6, "iputils-tracepath", DiagProgram.TRACEPATH,
-        "Adds iputils' tracepath at /usr/bin/tracepath, and nothing else: ping, traceroute and the " +
-            "rest of busybox stay as they are. Traceroute6 then runs tracepath -6. It has no option " +
-            "for the interface to leave by, so those runs go where the routing table sends them. With " +
-            "no terminal to write to, it prints its hops in batches, often all at the end, and a Stop " +
-            "loses the ones it held back.",
-    ),
+enum class DiagOffer(val tool: DiagTool, val pkg: String, val program: DiagProgram, @param:StringRes val consent: Int) {
+    PING6(DiagTool.PING6, "iputils-ping", DiagProgram.IPUTILS_PING6, R.string.diag_offer_ping6),
+    TRACEROUTE6(DiagTool.TRACEROUTE6, "iputils-tracepath", DiagProgram.TRACEPATH, R.string.diag_offer_tracepath),
 }
 
 enum class TargetKind { HOSTNAME, IPV4, IPV6 }
 
-/** What the target field holds: something to run against, or why not. */
+/** What the target field holds: something to run against, or why not (in the app's words, #18). */
 sealed interface TargetCheck {
     data class Ok(val target: String, val kind: TargetKind) : TargetCheck
-    data class Bad(val reason: String) : TargetCheck
+    data class Bad(val reason: UiText) : TargetCheck {
+        constructor(@StringRes reason: Int, vararg args: Any) : this(UiText.res(reason, *args))
+    }
 }
 
 /**
@@ -209,19 +197,19 @@ object DiagTarget {
     fun check(raw: String): TargetCheck {
         // A pasted address often brings a space or a newline with it; one inside is refused.
         val text = raw.trim()
-        if (text.isEmpty()) return TargetCheck.Bad("Enter a hostname or an IP address.")
-        if (text.startsWith("-")) return TargetCheck.Bad("A target can't start with a dash.")
-        if (text.any { it.isWhitespace() }) return TargetCheck.Bad("A target can't contain spaces.")
-        if (text.length > MAX_LENGTH + 1) return TargetCheck.Bad("Too long: a hostname is at most $MAX_LENGTH characters.")
+        if (text.isEmpty()) return TargetCheck.Bad(R.string.diag_target_empty)
+        if (text.startsWith("-")) return TargetCheck.Bad(R.string.diag_target_dash)
+        if (text.any { it.isWhitespace() }) return TargetCheck.Bad(R.string.diag_target_spaces)
+        if (text.length > MAX_LENGTH + 1) return TargetCheck.Bad(UiText.plural(R.plurals.diag_target_too_long, MAX_LENGTH))
         if (text.contains(':')) {
             return if (ipv6(text)) TargetCheck.Ok(text, TargetKind.IPV6)
-            else TargetCheck.Bad("Not a valid IPv6 address.")
+            else TargetCheck.Bad(R.string.diag_target_bad_ipv6)
         }
         if (text.any { !(it.isAsciiLetterOrDigit() || it == '.' || it == '-' || it == '_') }) {
-            return TargetCheck.Bad("Only letters, digits, dots and dashes.")
+            return TargetCheck.Bad(R.string.diag_target_chars)
         }
         val name = text.removeSuffix(".")
-        if (name.length > MAX_LENGTH) return TargetCheck.Bad("Too long: a hostname is at most $MAX_LENGTH characters.")
+        if (name.length > MAX_LENGTH) return TargetCheck.Bad(UiText.plural(R.plurals.diag_target_too_long, MAX_LENGTH))
         val labels = name.split('.')
         // No top-level domain is all digits, so a name ending in one is an address — and must be
         // a whole one. inet_aton would read "10.1" as 10.0.0.1 and "010.1.1.1" as 8.1.1.1. It
@@ -230,13 +218,13 @@ object DiagTarget {
         val last = labels.last()
         if (last.isNotEmpty() && (last.all { it in '0'..'9' } || HEX.matches(last))) {
             return if (IpMath.valid(name)) TargetCheck.Ok(name, TargetKind.IPV4)
-            else TargetCheck.Bad("Not a valid IPv4 address.")
+            else TargetCheck.Bad(R.string.diag_target_bad_ipv4)
         }
         for (label in labels) {
-            if (label.isEmpty()) return TargetCheck.Bad("Empty part between dots.")
-            if (label.length > MAX_LABEL) return TargetCheck.Bad("Each part of a hostname is at most $MAX_LABEL characters.")
+            if (label.isEmpty()) return TargetCheck.Bad(R.string.diag_target_empty_label)
+            if (label.length > MAX_LABEL) return TargetCheck.Bad(UiText.plural(R.plurals.diag_target_label_long, MAX_LABEL))
             if (label.startsWith("-") || label.endsWith("-")) {
-                return TargetCheck.Bad("A part of a hostname can't start or end with a dash.")
+                return TargetCheck.Bad(R.string.diag_target_label_dash)
             }
         }
         return TargetCheck.Ok(text, TargetKind.HOSTNAME)

@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -55,8 +56,9 @@ class AlertSettingsTest {
     @Test
     fun `state and snapshot survive a round trip`() {
         val st = AlertState(
-            lastAnswerMs = 5, downAlerted = true, keyAlerted = "SHA256:x", seeded = true, firmwareAlerted = "26.03.1", lastLine = "a · b",
+            lastAnswerMs = 5, downAlerted = true, keyAlerted = "SHA256:x", seeded = true, firmwareAlerted = "26.03.1", lastReadBytes = 3174,
             homeKeys = setOf("net=1;gw=192.168.1.1;dhcp=;dns=lan", "net=2;gw=;dhcp=;dns="),
+            lastOutcome = CheckOutcome.Away, lastAway = AwayWhy.OtherNetwork,
             strangerKeys = listOf("SHA256:b", "SHA256:a"),
         )
         assertEquals(st, AlertState.fromJson(st.toJson()))
@@ -181,21 +183,21 @@ class HomeCheckTest {
         val p = Alerts.plan(on, atHotel, setOf(homeKey)) as CheckPlan.Dial
         assertFalse(p.silenceIsDown)
         // Which may be the home Wi-Fi rejoined: the line doesn't claim the phone is away.
-        assertTrue(p.away!!.startsWith("not the network it last answered on"))
+        assertEquals(AwayWhy.OtherNetwork, p.away)
     }
 
     @Test
     fun `before the router has ever answered, nowhere is home`() {
         val p = Alerts.plan(on, atHome, emptySet()) as CheckPlan.Dial
         assertFalse(p.silenceIsDown)
-        assertTrue(p.away!!.startsWith("not yet seen answering"))
+        assertEquals(AwayWhy.NotSeen, p.away)
     }
 
     @Test
     fun `with a VPN up silence says nothing, even on the home Wi-Fi`() {
         val p = Alerts.plan(on, atHome.copy(vpn = true), setOf(homeKey)) as CheckPlan.Dial
         assertFalse(p.silenceIsDown)
-        assertTrue(p.away!!.startsWith("a VPN is up"))
+        assertEquals(AwayWhy.Vpn, p.away)
     }
 
     @Test
@@ -236,7 +238,8 @@ class AlertSnapshotTest {
             read.clients.map { it.mac }.toSet(),
         )
         assertEquals(2, s.clientCount)
-        assertEquals("offline", read.clients.first { it.mac == "de:ad:be:ef:00:01" }.network)
+        // No network: the notification words it "offline" (alerts_notify_device_offline).
+        assertEquals("", read.clients.first { it.mac == "de:ad:be:ef:00:01" }.network)
         val esp = read.clients.first { it.mac == "ec:da:3b:41:9f:20" }
         assertEquals("espressif", esp.name)
         assertEquals("192.168.2.77", esp.ip)
@@ -327,7 +330,7 @@ class AlertEvaluateTest {
         firmware: UpgradeCheck? = null,
         asked: Boolean = false,
         net: NetView? = null,
-    ) = Alerts.evaluate("home-gw", settings, state, plan, outcome, known, now, firmware, asked, net)
+    ) = Alerts.evaluate(settings, state, plan, outcome, known, now, firmware, asked, net)
 
     @Test
     fun `the first answer records every device without alerting`() {
@@ -335,7 +338,7 @@ class AlertEvaluateTest {
         assertTrue(e.notes.isEmpty())
         assertEquals(listOf("aa:aa:aa:aa:aa:01", "aa:aa:aa:aa:aa:02"), e.newMacs)
         assertTrue(e.state.seeded)
-        assertEquals("home-gw answered · 3.1 kB", e.state.lastLine)
+        assertEquals("home-gw answered · 3.1 kB", Alerts.lastLine(e.state, "home-gw")?.en())
     }
 
     @Test
@@ -375,14 +378,34 @@ class AlertEvaluateTest {
         val e = eval(AlertState(), DialOutcome.Silent("no route"), plan = away)
         assertTrue(e.notes.isEmpty())
         assertFalse(e.state.downAlerted)
-        assertTrue(e.state.lastLine!!.startsWith("away from home"))
+        assertTrue(Alerts.lastLine(e.state, "home-gw")!!.en().startsWith("away from home"))
+    }
+
+    /** The settings screen's line is worded when shown (#18), from what the check stored; these are the old words. */
+    @Test
+    fun `the last-check line is worded from how the check ended`() {
+        fun line(o: CheckOutcome?, bytes: Int? = null) = Alerts.lastLine(AlertState(lastOutcome = o, lastReadBytes = bytes), "home-gw")?.en()
+        assertNull(line(null))
+        assertEquals("home-gw answered · 812 B", line(CheckOutcome.Answered, 812))
+        // A state saved before the size was kept: no "0 B".
+        assertEquals("home-gw answered", line(CheckOutcome.Answered))
+        assertEquals("home-gw did not answer", line(CheckOutcome.Silent))
+        assertEquals("away from home · home-gw not on this network", line(CheckOutcome.Away))
+        fun away(why: AwayWhy) = Alerts.lastLine(AlertState(lastOutcome = CheckOutcome.Away, lastAway = why), "home-gw")?.en()
+        assertEquals("a VPN is up · silence here can't say it is down", away(AwayWhy.Vpn))
+        assertEquals("not yet seen answering on this network · silence can't say it is down", away(AwayWhy.NotSeen))
+        assertEquals("not the network it last answered on · silence can't say it is down", away(AwayWhy.OtherNetwork))
+        assertEquals("home-gw refused the saved sign-in", line(CheckOutcome.AuthRejected))
+        assertEquals("no saved sign-in for home-gw", line(CheckOutcome.NoCredential))
+        assertEquals("home-gw presented a different host key · not signed in", line(CheckOutcome.KeyChanged))
+        assertEquals("home-gw offered a key type with no pin · open the app to confirm it", line(CheckOutcome.NotPinned))
     }
 
     @Test
     fun `a skipped check posts nothing and says why`() {
-        val e = eval(AlertState(), null, plan = CheckPlan.Skip("not on Wi-Fi"))
+        val e = eval(AlertState(), null, plan = CheckPlan.Skip)
         assertTrue(e.notes.isEmpty())
-        assertEquals("skipped · not on Wi-Fi", e.state.lastLine)
+        assertEquals("skipped · not on Wi-Fi", Alerts.lastLine(e.state, "home-gw")?.en())
         assertEquals(now, e.state.lastCheckMs)
     }
 
@@ -398,7 +421,11 @@ class AlertEvaluateTest {
         val e = eval(AlertState(), DialOutcome.KeyChanged("SHA256:stranger"), plan = away)
         assertEquals(AlertNote.KeyChanged("SHA256:stranger", atHome = false), e.notes.single())
         assertNull("the home alert's memory is untouched, so the router changing its key still alerts", e.state.keyAlerted)
-        assertTrue(e.state.lastLine!!.contains("not the network it last answered on"))
+        assertEquals(CheckOutcome.KeyElsewhere, e.state.lastOutcome)
+        assertEquals(
+            "a host with another key answers at home-gw's address · not the network it last answered on",
+            Alerts.lastLine(e.state, "home-gw")?.en(),
+        )
         // The same device on the next visit, after the router answered at home in between: quiet.
         val home = eval(e.state, answered()).state
         assertTrue(eval(home, DialOutcome.KeyChanged("SHA256:stranger"), plan = away).notes.isEmpty())
@@ -554,12 +581,12 @@ class WidgetOnlyCheckTest {
             CheckPlan.Dial(true) to DialOutcome.NotPinned to CheckOutcome.NotPinned,
             CheckPlan.Dial(true) to DialOutcome.AuthRejected to CheckOutcome.AuthRejected,
             CheckPlan.Dial(true) to DialOutcome.NoCredential to CheckOutcome.NoCredential,
-            CheckPlan.Skip("not on Wi-Fi") to null to CheckOutcome.Skipped,
+            CheckPlan.Skip to null to CheckOutcome.Skipped,
         )
         for ((po, expected) in cases) {
             val (plan, outcome) = po
             // Seeded, flash over any threshold, firmware asked: still nothing, since nothing is on.
-            val e = Alerts.evaluate("home", none, AlertState(seeded = true), plan, outcome, emptySet(), now,
+            val e = Alerts.evaluate(none, AlertState(seeded = true), plan, outcome, emptySet(), now,
                 firmware = UpgradeCheck(mapOf("Version-from" to "25.12.5 r1", "Version-to" to "26.03.1 r2"), safe = true),
                 firmwareAsked = outcome is DialOutcome.Answered)
             assertTrue("$expected posted ${e.notes}", e.notes.isEmpty())

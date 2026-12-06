@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.FirmwareStore
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.NoticeKind
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -306,7 +307,7 @@ class FlashWarningTest {
 
     @Test
     fun `discarding settings warns about the address and the host key`() {
-        val warnings = FirmwareStore.flashWarnings(false, sameVersion, "192.168.2.1").map { it.text }
+        val warnings = FirmwareStore.flashWarnings(false, sameVersion, "192.168.2.1").map { it.text.en() }
         assertTrue(warnings.any { it.contains("192.168.1.1") })
         assertTrue(warnings.any { it.contains("192.168.2.1") })
         assertTrue(warnings.any { it.contains("host key") })
@@ -314,7 +315,7 @@ class FlashWarningTest {
 
     @Test
     fun `keeping settings warns about carrying config across a release instead`() {
-        val warnings = FirmwareStore.flashWarnings(true, sameVersion, "192.168.2.1").map { it.text }
+        val warnings = FirmwareStore.flashWarnings(true, sameVersion, "192.168.2.1").map { it.text.en() }
         assertTrue(warnings.any { it.contains("carried across") })
         assertFalse(warnings.any { it.contains("192.168.1.1") })
     }
@@ -323,14 +324,14 @@ class FlashWarningTest {
     fun `a same-version rebuild says so, so it is not mistaken for a release upgrade`() {
         assertTrue(
             FirmwareStore.flashWarnings(true, sameVersion, null)
-                .any { it.text.contains("same version") }
+                .any { it.text.en().contains("same version") }
         )
     }
 
     @Test
     fun `losing Wi-Fi mid-flash is always worth saying`() {
         assertTrue(
-            FirmwareStore.flashWarnings(true, null, null).any { it.text.contains("Wi-Fi") }
+            FirmwareStore.flashWarnings(true, null, null).any { it.text.en().contains("Wi-Fi") }
         )
     }
 
@@ -338,24 +339,24 @@ class FlashWarningTest {
     fun `the two unavoidable risks lead, each with its own icon`() {
         val warnings = FirmwareStore.flashWarnings(true, null, null)
         assertEquals(NoticeKind.Downtime, warnings[0].kind)
-        assertTrue(warnings[0].text.contains("offline"))
+        assertTrue(warnings[0].text.en().contains("offline"))
         assertEquals(NoticeKind.Power, warnings[1].kind)
-        assertTrue(warnings[1].text.contains("brick"))
+        assertTrue(warnings[1].text.en().contains("brick"))
     }
 
     @Test
     fun `a saved backup is the one green line, and it comes last`() {
         val warnings = FirmwareStore.flashWarnings(true, null, null, "wrtpulse-1.tar.gz")
         assertEquals(NoticeKind.Reassurance, warnings.last().kind)
-        assertTrue(warnings.last().text.contains("wrtpulse-1.tar.gz"))
+        assertTrue(warnings.last().text.en().contains("wrtpulse-1.tar.gz"))
         assertEquals(1, warnings.count { it.kind == NoticeKind.Reassurance })
-        assertFalse(warnings.any { it.text.contains("No backup was taken") })
+        assertFalse(warnings.any { it.text.en().contains("No backup was taken") })
     }
 
     @Test
     fun `no backup is an amber caution, not a green reassurance`() {
         val warnings = FirmwareStore.flashWarnings(true, null, null, null)
-        val missing = warnings.single { it.text.contains("No backup was taken") }
+        val missing = warnings.single { it.text.en().contains("No backup was taken") }
         assertEquals(NoticeKind.Caution, missing.kind)
         assertFalse(warnings.any { it.kind == NoticeKind.Reassurance })
     }
@@ -545,9 +546,9 @@ class Turn7Test {
     @Test
     fun `watch lines read as attempts with the elapsed time`() {
         val line = FirmwareStore.watchLine(0, "192.168.0.1", 23, answered = false)
-        assertTrue(line.endsWith("connecting to 192.168.0.1 — no answer · 23 s"))
+        assertTrue(line.en().endsWith("connecting to 192.168.0.1 — no answer · 23 s"))
         val back = FirmwareStore.watchLine(0, "192.168.0.1", 143, answered = true)
-        assertTrue(back.endsWith("192.168.0.1 answered · 143 s"))
+        assertTrue(back.en().endsWith("192.168.0.1 answered · 143 s"))
         assertEquals("0:43", FirmwareStore.elapsedLabel(43))
         assertEquals("2:05", FirmwareStore.elapsedLabel(125))
     }

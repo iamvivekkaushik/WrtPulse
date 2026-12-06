@@ -56,7 +56,11 @@ data class ExecResult(
         if (ok) this else throw SshException.CommandFailed(command, exitCode, stderr.trim())
 }
 
-/** Every failure the transport can produce, so the UI never has to read a stack trace. */
+/**
+ * Every failure the transport can produce, so the UI never has to read a stack trace. The
+ * message is the English one for logs and tests; what a screen shows comes from
+ * [com.vivekkaushik.wrtpulse.text.uiText], which words each kind from string resources (#18).
+ */
 sealed class SshException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class Unreachable(val target: SshTarget, cause: Throwable?) :
         SshException("Can't reach ${target.label}", cause)
@@ -77,5 +81,10 @@ sealed class SshException(message: String, cause: Throwable? = null) : Exception
 
     class Disconnected(cause: Throwable? = null) : SshException("Connection lost", cause)
 
-    class Timeout(val what: String) : SshException("Timed out: $what")
+    /** [what] is the command that ran out of time; [connectingTo] is set instead when the connect itself did. */
+    class Timeout(val what: String, val connectingTo: SshTarget? = null) : SshException("Timed out: $what") {
+        companion object {
+            fun connecting(target: SshTarget) = Timeout("connecting to ${target.label}", target)
+        }
+    }
 }

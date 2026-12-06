@@ -30,14 +30,17 @@ import java.time.format.DateTimeFormatter
  */
 object AlertNotifier {
 
-    const val CHANNEL = "alerts"
+    const val CHANNEL = "alerts" // i18n-keep: the channel's id, not its name
 
+    /**
+     * Creates the channel, or renames it: on an existing id, createNotificationChannel updates
+     * the name and description (in the language shown now) and keeps the user's importance.
+     */
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Router alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "A router not answering, a new device, flash nearly full, a firmware update"
+            NotificationChannel(CHANNEL, context.getString(R.string.alerts_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.alerts_channel_description)
             }
         )
     }
@@ -59,71 +62,73 @@ object AlertNotifier {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
         var tag = note.kind.key
+        val dot = { a: String, b: String -> context.getString(R.string.common_list_dot, a, b) }
         when (note) {
             is AlertNote.NotAnswering -> b
-                .setContentTitle("$name is not answering")
-                .setContentText(note.sinceMs?.let { "No SSH answer since ${clock(it)}" } ?: "No SSH answer")
+                .setContentTitle(context.getString(R.string.alerts_notify_down_title, name))
+                .setContentText(
+                    note.sinceMs?.let { context.getString(R.string.alerts_notify_down_since, clock(it)) }
+                        ?: context.getString(R.string.alerts_notify_down)
+                )
                 .setContentIntent(link(context, id, LinkTarget.Router))
             is AlertNote.SignInRefused -> b
-                .setContentTitle("$name refused the saved sign-in")
-                .setContentText("Open WrtPulse to sign in again")
+                .setContentTitle(context.getString(R.string.alerts_notify_refused_title, name))
+                .setContentText(context.getString(R.string.alerts_notify_refused))
                 .setContentIntent(link(context, id, LinkTarget.Router))
             is AlertNote.KeyChanged -> if (!note.atHome) b
-                .setContentTitle("A different host key answered at ${router.host}")
-                .setContentText("WrtPulse did not sign in. Open it to compare the keys.")
+                .setContentTitle(context.getString(R.string.alerts_notify_key_elsewhere_title, router.host))
+                .setContentText(context.getString(R.string.alerts_notify_key))
                 .setStyle(
                     NotificationCompat.BigTextStyle().bigText(
-                        "WrtPulse did not sign in. It offered ${note.presented}. On $name's own network this means " +
-                            "$name's key changed (reset, reflashed or replaced): open the app to compare it with the " +
-                            "pinned key. On another network that uses the same address, it is that network's device, " +
-                            "not yours: don't accept it."
+                        context.getString(R.string.alerts_notify_key_elsewhere_long, note.presented, name),
                     )
                 )
                 .setContentIntent(link(context, id, LinkTarget.Router))
             else b
-                .setContentTitle("$name presented a different host key")
-                .setContentText("WrtPulse did not sign in. Open it to compare the keys.")
-                .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(
-                        "WrtPulse did not sign in. It offered ${note.presented}. Open the app to compare it with the " +
-                            "pinned key. On another network that uses the same address? Then this is not your router."
-                    )
-                )
+                .setContentTitle(context.getString(R.string.alerts_notify_key_title, name))
+                .setContentText(context.getString(R.string.alerts_notify_key))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.alerts_notify_key_long, note.presented)))
                 .setContentIntent(link(context, id, LinkTarget.Router))
             is AlertNote.NewDevices -> {
                 val one = note.clients.singleOrNull()
                 if (one != null) {
                     tag = "${note.kind.key}:${one.mac}"
-                    b.setContentTitle("New device on $name")
-                        .setContentText("${one.name} · ${one.ip}")
-                        .setStyle(NotificationCompat.BigTextStyle().bigText("${one.name} · ${one.ip}\n${one.mac} · ${one.network}"))
+                    val network = one.network.ifBlank { context.getString(R.string.alerts_notify_device_offline) }
+                    b.setContentTitle(context.getString(R.string.alerts_notify_device_title, name))
+                        .setContentText(dot(one.name, one.ip))
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(dot(one.name, one.ip) + "\n" + dot(one.mac, network)))
                         .setContentIntent(link(context, id, LinkTarget.Clients, one.mac))
-                        .addAction(0, "Open clients", link(context, id, LinkTarget.Clients, one.mac))
-                        .addAction(0, "Block", link(context, id, LinkTarget.Block, one.mac))
+                        .addAction(0, context.getString(R.string.alerts_notify_open_clients), link(context, id, LinkTarget.Clients, one.mac))
+                        .addAction(0, context.getString(R.string.alerts_notify_block), link(context, id, LinkTarget.Block, one.mac))
                 } else {
                     tag = "${note.kind.key}:${note.clients.joinToString(",") { it.mac }.hashCode()}"
-                    val lines = note.clients.take(Alerts.MAX_NAMED).map { "${it.name} · ${it.ip} · ${it.mac}" } +
-                        listOfNotNull((note.clients.size - Alerts.MAX_NAMED).takeIf { it > 0 }?.let { "and $it more" })
-                    b.setContentTitle("${note.clients.size} new devices on $name")
-                        .setContentText(note.clients.joinToString(", ") { it.name })
+                    val more = note.clients.size - Alerts.MAX_NAMED
+                    val lines = note.clients.take(Alerts.MAX_NAMED).map { dot(dot(it.name, it.ip), it.mac) } +
+                        listOfNotNull(more.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.alerts_notify_devices_more, it, it) })
+                    b.setContentTitle(
+                        context.resources.getQuantityString(R.plurals.alerts_notify_devices_title, note.clients.size, note.clients.size, name)
+                    )
+                        .setContentText(note.clients.map { it.name }.reduce { a, c -> context.getString(R.string.common_list_comma, a, c) })
                         .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
                         .setContentIntent(link(context, id, LinkTarget.Clients))
-                        .addAction(0, "Open clients", link(context, id, LinkTarget.Clients))
+                        .addAction(0, context.getString(R.string.alerts_notify_open_clients), link(context, id, LinkTarget.Clients))
                 }
             }
             is AlertNote.FlashFull -> b
-                .setContentTitle("Flash ${note.pct}% full on $name")
-                .setContentText(note.freeKb?.let { "${Alerts.sizeKb(it)} left on /overlay" } ?: "/overlay is nearly full")
-                .setContentIntent(link(context, id, LinkTarget.Packages))
-            is AlertNote.FirmwareUpdate -> b
-                .setContentTitle("Firmware ${note.to} available for $name")
+                .setContentTitle(context.getString(R.string.alerts_notify_flash_title, note.pct, name))
                 .setContentText(
-                    listOfNotNull(
-                        note.from?.let { "Running $it" },
-                        if (note.safe) "owut calls it safe to proceed" else "owut has reservations; open Firmware",
-                    ).joinToString(" · ")
+                    note.freeKb?.let { context.getString(R.string.alerts_notify_flash_left, Alerts.sizeKb(it)) }
+                        ?: context.getString(R.string.alerts_notify_flash)
                 )
-                .setContentIntent(link(context, id, LinkTarget.Firmware))
+                .setContentIntent(link(context, id, LinkTarget.Packages))
+            is AlertNote.FirmwareUpdate -> {
+                val verdict = context.getString(
+                    if (note.safe) R.string.alerts_notify_firmware_safe else R.string.alerts_notify_firmware_unsafe
+                )
+                b.setContentTitle(context.getString(R.string.alerts_notify_firmware_title, note.to, name))
+                    .setContentText(note.from?.let { dot(context.getString(R.string.alerts_notify_firmware_running, it), verdict) } ?: verdict)
+                    .setContentIntent(link(context, id, LinkTarget.Firmware))
+            }
         }
         notify(context, id, tag, b)
     }
@@ -163,5 +168,6 @@ object AlertNotifier {
     }
 
     private fun clock(epochMs: Long): String =
-        DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ofPattern("HH:mm") // i18n-keep: a 24-hour clock pattern, not words
+            .format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 }

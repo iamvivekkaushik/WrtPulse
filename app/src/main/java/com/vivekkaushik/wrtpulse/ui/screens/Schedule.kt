@@ -39,11 +39,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Client
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.Pause
@@ -52,6 +55,8 @@ import com.vivekkaushik.wrtpulse.data.TimeText
 import com.vivekkaushik.wrtpulse.data.ZoneMismatch
 import com.vivekkaushik.wrtpulse.ops.SchedWindow
 import com.vivekkaushik.wrtpulse.ops.Schedules
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
@@ -104,9 +109,9 @@ fun ScheduleScreen(
     val m = mac.lowercase()
     val name = client?.name ?: m
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Schedule", onBack) {
+        FormTopBar(stringResource(R.string.schedule_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -115,7 +120,7 @@ fun ScheduleScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to schedule a client.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.schedule_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -139,19 +144,18 @@ fun ScheduleScreen(
             val engine = store.engine?.engine
             when {
                 !store.loaded -> Text(
-                    store.error ?: "reading the firewall over ssh…",
+                    store.error?.resolve() ?: stringResource(R.string.schedule_reading),
                     style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                 )
-                engine == "fw3" -> Text(
-                    "This router runs fw3. Schedules need firewall4 (OpenWrt 22.03 or newer), whose rules match on " +
-                        "the router's clock and can be read back from the live ruleset.",
+                engine == "fw3" -> Text( // i18n-keep: the engine's name
+                    stringResource(R.string.schedule_fw3),
                     style = sans(12f, 400, Wrt.Red, lineHeight = 17.sp),
                 )
                 else -> {
-                    SectionLabel("NO INTERNET DURING", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
+                    SectionLabel(stringResource(R.string.schedule_no_internet), tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
                     if (windows.isEmpty()) {
                         Text(
-                            "No windows yet: $name has internet at every hour.",
+                            stringResource(R.string.schedule_none, name),
                             style = sans(12f, 400, Wrt.TextDim, lineHeight = 17.sp),
                         )
                     }
@@ -170,7 +174,7 @@ fun ScheduleScreen(
                         }
                     }
                     if (windows.size < Schedules.MAX_WINDOWS) {
-                        DashedButton(if (windows.isEmpty()) "Add a window" else "Add another window") {
+                        DashedButton(stringResource(if (windows.isEmpty()) R.string.schedule_add_window else R.string.schedule_add_another)) {
                             val w = Schedules.newWindow(store.nextWindowNumber(m), windows)
                             stage(windows + w)
                             tapped = w.n
@@ -178,12 +182,11 @@ fun ScheduleScreen(
                     }
                     // What the last Apply found, when it carried this client's schedule; a rollback
                     // by the router's watcher is told there too, so another Apply's never shows here.
-                    store.scheduleOutcome?.takeIf { m in it.macs }?.let { OutcomeLines(it.ok, it.lines) }
+                    store.scheduleOutcome?.takeIf { m in it.macs }?.let { o -> OutcomeLines(o.ok, o.lines.map { it.resolve() }) }
                     RouterClockRow(time, routerNow, onOpenTime)
                     if (time != null) ClockWarnings(time, windows, elapsed, onOpenTime)
                     Text(
-                        "A window stops new connections. One already open when it starts, a stream or a game, " +
-                            "carries on: fw4 lets established connections through ahead of every rule.",
+                        stringResource(R.string.schedule_established),
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -196,8 +199,8 @@ fun ScheduleScreen(
             val problems = windows.mapNotNull { Schedules.problem(it) }
             FormActionBar(
                 pendingCount = pending,
-                countLabel = "Unsaved schedule",
-                saveLabel = "Review & Apply",
+                countLabel = stringResource(R.string.schedule_unsaved),
+                saveLabel = stringResource(R.string.common_review_apply),
                 saveEnabled = problems.isEmpty() && !store.applying,
                 onCancel = { store.revertSchedule(m) },
                 onSave = { reviewOpen = true },
@@ -209,9 +212,7 @@ fun ScheduleScreen(
             val others = store.pendingCount - store.schedulePending(m)
             FirewallReviewSheet(
                 store = store,
-                note = if (others > 0) {
-                    "This batch also carries $others other staged firewall change${if (others == 1) "" else "s"}, listed with it."
-                } else null,
+                note = if (others > 0) pluralStringResource(R.plurals.schedule_batch_others, others, others) else null,
                 onApply = {
                     scope.launch {
                         if (store.apply()) {
@@ -228,7 +229,7 @@ fun ScheduleScreen(
 
 /** The client this schedule is for: its link, name and address, and where its windows stand now. */
 @Composable
-private fun ClientHeader(client: Client?, mac: String, tag: String?, active: Boolean) {
+private fun ClientHeader(client: Client?, mac: String, tag: UiText?, active: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -241,8 +242,8 @@ private fun ClientHeader(client: Client?, mac: String, tag: String?, active: Boo
         when {
             client == null -> Icon(WrtIcons.Clients, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
             client.bars > 0 -> SignalBars(client.bars, client.barColor)
-            client.wired -> Icon(WrtIcons.Ethernet, "wired", Modifier.size(16.dp), tint = Wrt.Green)
-            else -> Icon(WrtIcons.Clients, "offline", Modifier.size(15.dp), tint = Wrt.TextTertiary)
+            client.wired -> Icon(WrtIcons.Ethernet, stringResource(R.string.schedule_cd_wired), Modifier.size(16.dp), tint = Wrt.Green)
+            else -> Icon(WrtIcons.Clients, stringResource(R.string.schedule_cd_offline), Modifier.size(15.dp), tint = Wrt.TextTertiary)
         }
         Column(Modifier.weight(1f)) {
             Text(client?.name ?: mac, style = sans(13.5f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -257,7 +258,7 @@ private fun ClientHeader(client: Client?, mac: String, tag: String?, active: Boo
         }
         if (tag != null) {
             val color = if (active) Wrt.Amber else Wrt.AccentInk
-            MonoTag(tag, color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
+            MonoTag(tag.resolve().uppercase(), color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
         }
     }
 }
@@ -272,13 +273,14 @@ private fun WindowEditor(
     onRemove: () -> Unit,
 ) {
     var renaming by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf<String?>(null) }
+    // Which time the dialog sets: true for "from", false for "to".
+    var picking by remember { mutableStateOf<Boolean?>(null) }
     if (renaming) {
         WrtInputDialog(
-            title = "Name this window",
-            label = "NAME",
+            title = stringResource(R.string.schedule_rename_title),
+            label = stringResource(R.string.schedule_rename_label),
             initial = w.label,
-            confirmLabel = "Save name",
+            confirmLabel = stringResource(R.string.schedule_rename_save),
             onDismiss = { renaming = false },
             onConfirm = { value ->
                 renaming = false
@@ -286,14 +288,15 @@ private fun WindowEditor(
             },
         )
     }
-    picking?.let { which ->
+    picking?.let { from ->
         TimeDialog(
-            title = if (which == "from") "From" else "To",
-            initial = if (which == "from") w.from else w.to,
+            title = stringResource(if (from) R.string.schedule_time_from else R.string.schedule_time_to),
+            confirmLabel = stringResource(if (from) R.string.schedule_set_from else R.string.schedule_set_to),
+            initial = if (from) w.from else w.to,
             onDismiss = { picking = null },
             onConfirm = { t ->
                 picking = null
-                onChange(if (which == "from") w.copy(from = t) else w.copy(to = t))
+                onChange(if (from) w.copy(from = t) else w.copy(to = t))
             },
         )
     }
@@ -313,12 +316,12 @@ private fun WindowEditor(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
-                    w.label.ifEmpty { "Window ${w.n}" },
+                    w.label.ifEmpty { stringResource(R.string.schedule_window_title, w.n) },
                     style = sans(13.5f, 600, if (w.enabled) Wrt.TextPrimary else Wrt.TextSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Icon(WrtIcons.Pencil, "rename", Modifier.size(11.dp), tint = Wrt.TextDim)
+                Icon(WrtIcons.Pencil, stringResource(R.string.schedule_cd_rename), Modifier.size(11.dp), tint = Wrt.TextDim)
             }
             WToggle(w.enabled) { onChange(w.copy(enabled = !w.enabled)) }
         }
@@ -334,22 +337,24 @@ private fun WindowEditor(
                         .clickable { onChange(w.copy(days = if (on) w.days - d else w.days + d)) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(Schedules.twoLetter(d), style = mono(10f, 600, if (on) Wrt.OnAccent else Wrt.TextDim))
+                    Text(Schedules.twoLetter(d).resolve(), style = mono(10f, 600, if (on) Wrt.OnAccent else Wrt.TextDim))
                 }
             }
         }
         Row(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeField("FROM", w.from, Modifier.weight(1f)) { picking = "from" }
-            TimeField("TO", w.to, Modifier.weight(1f)) { picking = "to" }
+            TimeField(stringResource(R.string.schedule_field_from), w.from, Modifier.weight(1f)) { picking = true }
+            TimeField(stringResource(R.string.schedule_field_to), w.to, Modifier.weight(1f)) { picking = false }
         }
         if (problem != null) {
-            Text(problem, style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 9.dp))
+            Text(problem.resolve(), style = mono(10f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 9.dp))
         } else {
-            val lead = when {
-                Schedules.pastMidnight(w) -> "→ runs past midnight, so it is written as two rules"
-                w.to == Schedules.MIDNIGHT -> "→ ends at midnight: one rule, to the day's last second"
-                else -> "→ written as one rule"
-            }
+            val lead = stringResource(
+                when {
+                    Schedules.pastMidnight(w) -> R.string.schedule_lead_two
+                    w.to == Schedules.MIDNIGHT -> R.string.schedule_lead_midnight
+                    else -> R.string.schedule_lead_one
+                }
+            )
             Text(
                 (listOf(lead) + Schedules.explain(mac, w).map { "  $it" }).joinToString("\n"),
                 style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
@@ -358,8 +363,7 @@ private fun WindowEditor(
         }
         if (overlapsWith.isNotEmpty()) {
             Text(
-                "Overlaps " + overlapsWith.joinToString(", ") { it.label.ifEmpty { "window ${it.n}" } } +
-                    ". Both apply, so the device is out from the earlier start to the later end.",
+                stringResource(R.string.schedule_overlaps, Schedules.commaList(overlapsWith.map(Schedules::title)).resolve()),
                 style = sans(11f, 400, Wrt.AmberText, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -367,7 +371,7 @@ private fun WindowEditor(
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             FlexSpacer()
             Text(
-                "Remove window",
+                stringResource(R.string.schedule_remove),
                 style = sans(11.5f, 600, Wrt.Red),
                 modifier = Modifier.clickable(onClick = onRemove).padding(vertical = 6.dp, horizontal = 2.dp),
             )
@@ -389,7 +393,7 @@ private fun WindowRow(w: SchedWindow, onOpen: () -> Unit, onToggle: () -> Unit) 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(WrtIcons.Clock, null, Modifier.size(14.dp), tint = Wrt.TextTertiary)
             Text(
-                w.label.ifEmpty { "Window ${w.n}" },
+                w.label.ifEmpty { stringResource(R.string.schedule_window_title, w.n) },
                 style = sans(13.5f, 600, if (w.enabled) Wrt.TextPrimary else Wrt.TextSecondary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -398,7 +402,9 @@ private fun WindowRow(w: SchedWindow, onOpen: () -> Unit, onToggle: () -> Unit) 
             WToggle(w.enabled, onToggle)
         }
         Text(
-            "${Schedules.daysLabel(w.days)} · ${w.from}–${w.to}" + if (w.enabled) "" else " · off",
+            UiText.res(R.string.common_list_dot, Schedules.daysLabel(w.days), "${w.from}–${w.to}").let {
+                if (w.enabled) it else UiText.res(R.string.common_list_dot, it, UiText.res(R.string.common_off))
+            }.resolve(),
             style = mono(10f, 500, Wrt.TextTertiary),
             modifier = Modifier.padding(top = 6.dp),
         )
@@ -453,9 +459,9 @@ internal fun RouterClockRow(time: TimeStore?, routerNow: java.time.LocalDateTime
     val t = time?.time
     RouterClockRow(
         when {
-            t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel}"
-            time?.error != null -> "couldn't read it: ${time.error}"
-            else -> "reading…"
+            t != null && routerNow != null -> "${Pause.clock(routerNow)} · ${t.clock.zoneLabel.resolve()}"
+            time?.error != null -> stringResource(R.string.schedule_clock_error, time.error?.resolve().orEmpty())
+            else -> stringResource(R.string.common_reading)
         },
         ntp = t?.ntp?.enabled,
         onOpenTime = onOpenTime,
@@ -477,7 +483,7 @@ internal fun RouterClockRow(text: String, ntp: Boolean?, onOpenTime: (() -> Unit
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("THE ROUTER'S CLOCK DECIDES", style = mono(10f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.schedule_clock_decides), style = mono(10f, 500, Wrt.TextDim))
             Text(
                 text,
                 style = mono(11.5f, 600),
@@ -488,9 +494,9 @@ internal fun RouterClockRow(text: String, ntp: Boolean?, onOpenTime: (() -> Unit
         }
         if (ntp != null) {
             val color = if (ntp) Wrt.Green else Wrt.Amber
-            MonoTag(if (ntp) "NTP ON" else "NTP OFF", color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
+            MonoTag(stringResource(if (ntp) R.string.schedule_ntp_on else R.string.schedule_ntp_off), color = color, border = color.copy(alpha = 0.45f), size = 9.5f)
         }
-        if (onOpenTime != null) Icon(WrtIcons.ChevronRight, "Time", Modifier.size(13.dp), tint = Wrt.TextDim)
+        if (onOpenTime != null) Icon(WrtIcons.ChevronRight, stringResource(R.string.schedule_cd_time), Modifier.size(13.dp), tint = Wrt.TextDim)
     }
 }
 
@@ -503,27 +509,28 @@ internal fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed:
     val t = time.time ?: return
     val notes = buildList {
         if (!t.ntp.enabled) {
-            add("NTP is off on the router, so nothing keeps its clock right, and the windows drift with it.")
+            add(UiText.res(R.string.schedule_warn_ntp))
         }
         when (time.mismatch()) {
             ZoneMismatch.OFFSET -> {
                 val apart = time.apartSec() ?: 0
                 val zone = t.zone.zonename ?: t.zone.effective
-                val way = if (apart > 0) "behind" else "ahead of"
+                val span = TimeText.span(apart.toLong())
                 val first = windows.firstOrNull { it.enabled && Schedules.problem(it) == null }
                 val example = first?.let { w ->
-                    val from = Pause.parse("2000-01-01T${w.from}:00")?.plusSeconds(apart.toLong())
-                    from?.let { " ${w.from} there is ${Pause.clock(it)} here." }
-                }.orEmpty()
+                    Pause.parse("2000-01-01T${w.from}:00")?.plusSeconds(apart.toLong())?.let { w.from to Pause.clock(it) } // i18n-keep: an ISO date-time to parse
+                }
                 add(
-                    "The router keeps time in $zone, ${TimeText.span(apart.toLong())} $way this phone. " +
-                        "The windows run on the router's clock:$example"
+                    when {
+                        example == null -> UiText.res(if (apart > 0) R.string.schedule_warn_behind else R.string.schedule_warn_ahead, zone, span)
+                        else -> UiText.res(
+                            if (apart > 0) R.string.schedule_warn_behind_example else R.string.schedule_warn_ahead_example,
+                            zone, span, example.first, example.second,
+                        )
+                    }
                 )
             }
-            ZoneMismatch.RULES -> add(
-                "The router's zone reads the same as this phone's today, but changes for daylight saving on " +
-                    "other dates, so the windows will run off for part of the year."
-            )
+            ZoneMismatch.RULES -> add(UiText.res(R.string.schedule_warn_rules))
             ZoneMismatch.NONE -> Unit
         }
     }
@@ -539,9 +546,9 @@ internal fun ClockWarnings(time: TimeStore, windows: List<SchedWindow>, elapsed:
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(WrtIcons.Warning, null, Modifier.padding(top = 2.dp).size(16.dp), tint = Wrt.Amber)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                notes.forEach { Text(it, style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp)) }
+                notes.forEach { Text(it.resolve(), style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp)) }
                 Text(
-                    "Set the router's zone and NTP in Time ›",
+                    stringResource(R.string.schedule_open_time),
                     style = sans(12f, 650, Wrt.AccentInk),
                     modifier = Modifier.clickable(onClick = onOpenTime).padding(vertical = 4.dp),
                 )
@@ -566,9 +573,9 @@ internal fun OutcomeLines(ok: Boolean, lines: List<String>) {
     }
 }
 
-/** A time typed in, `21:00` — or `2100`, since a number pad may have no colon. */
+/** A time typed in, `21:00` — or `2100`, since a number pad may have no colon. [confirmLabel]: "Set from". */
 @Composable
-internal fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun TimeDialog(title: String, confirmLabel: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var value by remember { mutableStateOf(initial) }
     val parsed = Schedules.typedTime(value)
     Dialog(onDismissRequest = onDismiss) {
@@ -581,7 +588,7 @@ internal fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, o
         ) {
             Text(title, style = sans(15f, 650))
             Text(
-                "24-hour time on the router's clock, like 21:00 or 0700.",
+                stringResource(R.string.schedule_time_hint),
                 style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -608,18 +615,18 @@ internal fun TimeDialog(title: String, initial: String, onDismiss: () -> Unit, o
             Text(
                 when {
                     value.isBlank() -> " "
-                    parsed == null -> "Not a time of day."
+                    parsed == null -> stringResource(R.string.schedule_time_invalid)
                     else -> "→ $parsed"
                 },
                 style = mono(10.5f, 500, if (parsed == null) Wrt.Red else Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
             Spacer(Modifier.height(12.dp))
-            PrimaryButton("Set $title".lowercase().replaceFirstChar { it.uppercase() }, enabled = parsed != null) {
+            PrimaryButton(confirmLabel, enabled = parsed != null) {
                 parsed?.let(onConfirm)
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }

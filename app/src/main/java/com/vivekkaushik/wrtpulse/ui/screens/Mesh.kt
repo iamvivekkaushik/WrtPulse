@@ -45,10 +45,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.JoinOutcome
 import com.vivekkaushik.wrtpulse.data.JoinStep
@@ -59,6 +62,9 @@ import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.ops.Backhaul
 import com.vivekkaushik.wrtpulse.ops.MeshOps
 import com.vivekkaushik.wrtpulse.ops.WpadSwap
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
@@ -75,6 +81,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Everything the mesh screens need from the app: the stores for the router in hand, the saved
@@ -171,8 +178,8 @@ fun MeshScreen(
     val asNode = current?.isMeshNode == true || (store != null && store.loaded && store.configuredAsNode && current != null)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-            FormTopBar("Mesh", onBack) {
-                latencyMs?.let { MonoTag("$it ms", size = 10f) }
+            FormTopBar(stringResource(R.string.mesh_title), onBack) {
+                latencyMs?.let { MonoTag(stringResource(R.string.common_latency_ms, it), size = 10f) }
                 MonoTag(routerName, size = 10.5f)
             }
             PullToRefresh(Modifier.weight(1f), enabled = store != null, onRefresh = { store?.takeIf { !it.applying && !it.refreshPaused }?.load() }) {
@@ -181,7 +188,7 @@ fun MeshScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when {
-                        store == null -> Text("Not connected.", style = sans(12f, 400, Wrt.TextDim))
+                        store == null -> Text(stringResource(R.string.common_not_connected), style = sans(12f, 400, Wrt.TextDim))
                         current?.isMeshNode == true -> NodeView(hooks, store, current, onLeave)
                         // The router says it is a node and the phone has no record of it: offer
                         // to write the record, not to join again.
@@ -193,7 +200,7 @@ fun MeshScreen(
             if (store != null && !asNode) {
                 Column(Modifier.fillMaxWidth().background(Wrt.BgScreen)) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderRow))
-                    PrimaryButton("Add a node", Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp), onClick = onAddNode)
+                    PrimaryButton(stringResource(R.string.mesh_add_node), Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp), onClick = onAddNode)
                 }
             }
         }
@@ -234,99 +241,144 @@ private fun PrimaryView(
     }
     val topo = meshNodes.map { n ->
         TopoNode(n.entity.name, n.entity.meshBackhaul != Backhaul.Wireless.uci, n.online, n.signalDbm, syncOf(n))
-    } + strays.map { p -> TopoNode("peer", wired = false, online = p.established, signalDbm = p.signalDbm, sync = TopoSync.Unknown) }
+    } + strays.map { p -> TopoNode(stringResource(R.string.mesh_topo_peer), wired = false, online = p.established, signalDbm = p.signalDbm, sync = TopoSync.Unknown) }
 
     val aps = store.lanAps
     val handoff = when {
         !store.loaded -> "…" to Wrt.TextDim
-        aps.isEmpty() -> "no SSID yet" to Wrt.Amber
-        store.roamingOn && store.staleDomains.isNotEmpty() -> "needs repair" to Wrt.Amber
-        store.roamingOn -> "on · ${aps.size} SSID${if (aps.size == 1) "" else "s"}" to Wrt.Green
-        store.roamingImpossible -> "needs a password" to Wrt.Amber
-        else -> "off" to Wrt.TextDim
+        aps.isEmpty() -> stringResource(R.string.mesh_handoff_no_ssid) to Wrt.Amber
+        store.roamingOn && store.staleDomains.isNotEmpty() -> stringResource(R.string.mesh_handoff_needs_repair) to Wrt.Amber
+        store.roamingOn -> pluralStringResource(R.plurals.mesh_handoff_on, aps.size, aps.size) to Wrt.Green
+        store.roamingImpossible -> stringResource(R.string.mesh_handoff_needs_password) to Wrt.Amber
+        else -> stringResource(R.string.mesh_state_off) to Wrt.TextDim
     }
     val radio = store.meshRadio
     val link = when {
         !store.loaded -> "…" to Wrt.TextDim
-        store.swapping -> "installing…" to Wrt.AccentInk
-        !store.meshCapable -> "needs a package" to Wrt.Amber
-        store.meshIface == null -> "off" to Wrt.TextDim
-        store.meshUp -> ("up" + (radio?.let { " · ${it.band} ch ${it.channel}" } ?: "")) to Wrt.Green
-        else -> "configured, not up" to Wrt.Amber
+        store.swapping -> stringResource(R.string.mesh_link_installing) to Wrt.AccentInk
+        !store.meshCapable -> stringResource(R.string.mesh_link_needs_package) to Wrt.Amber
+        store.meshIface == null -> stringResource(R.string.mesh_state_off) to Wrt.TextDim
+        store.meshUp -> (
+            radio?.let { stringResource(R.string.mesh_link_up_on, it.band, it.channel) } ?: stringResource(R.string.mesh_link_up)
+            ) to Wrt.Green
+        else -> stringResource(R.string.mesh_link_configured) to Wrt.Amber
     }
     val extras = store.profile?.extras.orEmpty()
     val trunk = when {
         !store.loaded -> "…" to Wrt.TextDim
-        extras.isEmpty() -> "none on this router" to Wrt.TextDim
-        store.trunksReady -> "${extras.size} · trunked" to Wrt.Green
-        else -> "${extras.size} · not trunked" to Wrt.Amber
+        extras.isEmpty() -> stringResource(R.string.mesh_trunk_none) to Wrt.TextDim
+        store.trunksReady -> stringResource(R.string.mesh_trunk_ready, extras.size) to Wrt.Green
+        else -> stringResource(R.string.mesh_trunk_missing, extras.size) to Wrt.Amber
     }
-    val plural = if (total == 1) "" else "s"
     val names = { list: List<com.vivekkaushik.wrtpulse.data.MeshNode> -> list.joinToString(", ") { it.entity.name } }
-    val summaryBits = listOf("hand-off ${if (store.roamingOn) "on" else "off"}", "mesh link ${if (store.meshUp) "up" else if (store.meshIface != null) "down" else "off"}")
+    val summaryBits = listOf(
+        stringResource(if (store.roamingOn) R.string.mesh_summary_handoff_on else R.string.mesh_summary_handoff_off),
+        stringResource(
+            when {
+                store.meshUp -> R.string.mesh_summary_link_up
+                store.meshIface != null -> R.string.mesh_summary_link_down
+                else -> R.string.mesh_summary_link_off
+            },
+        ),
+    )
     val (headline, line, tone, pulse) = when {
-        !store.loaded && store.error == null -> HeroState("Mesh", "reading the router…", Wrt.TextDim, true)
-        store.error != null -> HeroState("Could not read the router", store.error!!, Wrt.Red, false)
-        total == 0 -> HeroState("Just this router so far", summaryBits.joinToString(" · "), Wrt.TextDim, false)
+        !store.loaded && store.error == null ->
+            HeroState(stringResource(R.string.mesh_title), stringResource(R.string.mesh_hero_reading), Wrt.TextDim, true)
+        store.error != null -> HeroState(stringResource(R.string.mesh_hero_error), store.error!!.resolve(), Wrt.Red, false)
+        total == 0 -> HeroState(stringResource(R.string.mesh_hero_alone), summaryBits.joinToString(" · "), Wrt.TextDim, false)
         store.pushing -> HeroState(
-            "Pushing Wi-Fi to ${meshNodes.size} node${if (meshNodes.size == 1) "" else "s"}…",
-            "copying SSIDs, channels and hand-off", Wrt.AccentInk, true,
+            pluralStringResource(R.plurals.mesh_hero_pushing, meshNodes.size, meshNodes.size),
+            stringResource(R.string.mesh_hero_pushing_line), Wrt.AccentInk, true,
         )
         offline.isNotEmpty() -> HeroState(
-            "${offline.size} of $total node$plural not answering",
-            offline.joinToString(" · ") { "${it.entity.name} · ${Backhaul.of(it.entity.meshBackhaul)?.label?.lowercase() ?: "node"} · no reply" },
+            pluralStringResource(R.plurals.mesh_hero_offline, total, offline.size, total),
+            offline.map { n ->
+                stringResource(
+                    R.string.mesh_hero_offline_node,
+                    n.entity.name,
+                    Backhaul.of(n.entity.meshBackhaul)?.let { stringResource(it.inline) } ?: stringResource(R.string.mesh_hero_node_fallback),
+                )
+            }.joinToString(" · "),
             Wrt.Red, false,
         )
         stale.isNotEmpty() -> HeroState(
-            "$total node$plural up · Wi-Fi out of date on ${stale.size}",
-            (summaryBits + (store.nodeSync[stale.first().entity.identity] as NodeSync.OutOfDate).summary).joinToString(" · "),
+            pluralStringResource(R.plurals.mesh_hero_stale, total, total, stale.size),
+            (summaryBits + (store.nodeSync[stale.first().entity.identity] as NodeSync.OutOfDate).summary.resolve()).joinToString(" · "),
             Wrt.Amber, false,
         )
-        store.syncing -> HeroState("$total node$plural up", (summaryBits + "checking Wi-Fi…").joinToString(" · "), Wrt.Green, true)
+        store.syncing -> HeroState(
+            pluralStringResource(R.plurals.mesh_hero_up, total, total),
+            (summaryBits + stringResource(R.string.mesh_hero_checking)).joinToString(" · "), Wrt.Green, true,
+        )
         unread.isNotEmpty() || meshNodes.any { store.nodeSync[it.entity.identity] !is NodeSync.InSync } ->
-            HeroState("$total node$plural up", summaryBits.joinToString(" · "), Wrt.Green, true)
-        else -> HeroState("$total node$plural · everything in sync", (summaryBits + "Wi-Fi in sync").joinToString(" · "), Wrt.Green, true)
+            HeroState(pluralStringResource(R.plurals.mesh_hero_up, total, total), summaryBits.joinToString(" · "), Wrt.Green, true)
+        else -> HeroState(
+            pluralStringResource(R.plurals.mesh_hero_in_sync, total, total),
+            (summaryBits + stringResource(R.string.mesh_hero_wifi_in_sync)).joinToString(" · "), Wrt.Green, true,
+        )
     }
     Hero(
         height = if (total > 1) 160.dp else 140.dp,
         headline = headline, line = line, tone = tone, pulse = pulse,
-    ) { MeshTopology(hooks.current?.name ?: "this router", topo, store.pushing, height = if (total > 1) 160.dp else 140.dp) }
+    ) {
+        MeshTopology(
+            hooks.current?.name ?: stringResource(R.string.mesh_this_router), topo, store.pushing,
+            height = if (total > 1) 160.dp else 140.dp,
+        )
+    }
 
     // One thing that needs a tap, the most urgent first; nothing while a push is running.
     val held = store.heldSetupPort
     val ready = store.roamingOn || store.meshIface != null
     if (store.loaded && !store.pushing) when {
         held != null -> Attention(
-            "A socket is held for a node setup",
-            "${if (held.startsWith("sw:")) "Port ${held.removePrefix("sw:")}" else held} is kept apart from the LAN by an add-a-node that did not finish. It goes back on its own once nothing is plugged into it, or now — unplug the cable first, because whatever is on it is not a node.",
-            "Release it", note = store.setupNotice,
+            stringResource(R.string.mesh_held_title),
+            stringResource(
+                R.string.mesh_held_body,
+                if (held.startsWith("sw:")) stringResource(R.string.mesh_held_port, held.removePrefix("sw:")) else held, // i18n-keep-all: the app's id for a switch port
+            ),
+            stringResource(R.string.mesh_held_release), note = store.setupNotice?.resolve(),
         ) { scope.launch { store.releaseSetupPort() } }
         offline.isNotEmpty() -> {
             val wireless = offline.any { it.entity.meshBackhaul == Backhaul.Wireless.uci }
+            val one = offline.size == 1
             Attention(
-                if (offline.size == 1) "${offline.single().entity.name} has not answered" else "${names(offline)} have not answered",
-                (if (offline.size == 1) "Its" else "Their") + (if (wireless) " mesh link is down. Check it has power and is within reach of the 5 GHz signal." else " cable link is down. Check it has power and the cable is in at both ends."),
-                "Check again",
+                if (one) stringResource(R.string.mesh_offline_title_one, offline.single().entity.name)
+                else stringResource(R.string.mesh_offline_title_many, names(offline)),
+                stringResource(
+                    when {
+                        wireless && one -> R.string.mesh_offline_body_wireless_one
+                        wireless -> R.string.mesh_offline_body_wireless_many
+                        one -> R.string.mesh_offline_body_wired_one
+                        else -> R.string.mesh_offline_body_wired_many
+                    },
+                ),
+                stringResource(R.string.mesh_check_again),
             ) { scope.launch { store.load(); store.checkNodes(hooks.openNode) } }
         }
         stale.isNotEmpty() -> Attention(
-            "${names(stale)} still ${if (stale.size == 1) "has" else "have"} the old Wi-Fi",
-            stale.joinToString(" ") { "${it.entity.name}: ${(store.nodeSync[it.entity.identity] as NodeSync.OutOfDate).summary}." } +
-                " Pushing rewrites SSIDs, channels and hand-off from what is here now; each node reloads its Wi-Fi for about 15 s.",
-            "Push Wi-Fi to ${stale.size} node${if (stale.size == 1) "" else "s"}",
+            pluralStringResource(R.plurals.mesh_stale_title, stale.size, names(stale)),
+            stringResource(
+                R.string.common_sentences_2,
+                stale.map {
+                    stringResource(R.string.mesh_stale_node, it.entity.name, (store.nodeSync[it.entity.identity] as NodeSync.OutOfDate).summary.resolve())
+                }.joinToString(" "),
+                stringResource(R.string.mesh_stale_push_note),
+            ),
+            pluralStringResource(R.plurals.mesh_push_to, stale.size, stale.size),
         ) { if (!store.syncing) scope.launch { store.pushNodes(hooks.openNode, all = true) } }
         store.roamingOn && store.staleDomains.isNotEmpty() -> Attention(
-            "Hand-off drifted",
-            "${store.staleDomains.joinToString(", ") { it.ssid }} ${if (store.staleDomains.size == 1) "was" else "were"} renamed after hand-off went on, so the hand-off domain still belongs to the old name. Phones do a full reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.",
-            if (store.applying) "Repairing…" else "Repair hand-off",
+            stringResource(R.string.mesh_drift_title),
+            pluralStringResource(R.plurals.mesh_drift_body, store.staleDomains.size, store.staleDomains.joinToString(", ") { it.ssid }),
+            stringResource(if (store.applying) R.string.mesh_repairing else R.string.mesh_repair),
         ) { if (!store.applying) scope.launch { store.repairRoaming() } }
         meshNodes.isNotEmpty() && !ready -> Attention(
-            "Hand-off is off",
-            "The nodes carry this router's SSIDs, but phones only move between them without dropping once hand-off is on here.",
-            "Turn on hand-off", color = Wrt.AccentInk,
+            stringResource(R.string.mesh_handoff_off_title),
+            stringResource(R.string.mesh_handoff_off_body),
+            stringResource(R.string.mesh_handoff_turn_on), color = Wrt.AccentInk,
         ) { openSheet(MeshSheet.Handoff) }
     }
-    store.syncNotice?.let { NoteLine(it, Wrt.AccentInk) }
+    store.syncNotice?.let { NoteLine(it.resolve(), Wrt.AccentInk) }
 
     val candidates = hooks.saved.filter { it.identity != store.identity && it.meshProfile != null && !it.isMeshNode }
     // A plain router that could become a node gets the join offer; a router already acting
@@ -335,25 +387,25 @@ private fun PrimaryView(
 
     if (total > 0) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("nodes")
+            SectionLabel(stringResource(R.string.mesh_section_nodes))
             FlexSpacer()
             if (meshNodes.isNotEmpty()) {
-                TextButton(if (store.pushing) "Pushing…" else "Push Wi-Fi") { if (!store.syncing) scope.launch { store.pushNodes(hooks.openNode, all = true) } }
+                TextButton(stringResource(if (store.pushing) R.string.mesh_pushing else R.string.mesh_push)) { if (!store.syncing) scope.launch { store.pushNodes(hooks.openNode, all = true) } }
                 Spacer(Modifier.size(14.dp))
             }
-            TextButton(if (store.syncing && !store.pushing) "Checking…" else "Check again") { if (!store.syncing) scope.launch { store.checkNodes(hooks.openNode) } }
+            TextButton(stringResource(if (store.syncing && !store.pushing) R.string.mesh_checking else R.string.mesh_check_again)) { if (!store.syncing) scope.launch { store.checkNodes(hooks.openNode) } }
         }
         RowsCard {
             meshNodes.forEachIndexed { i, node ->
                 val sync = store.nodeSync[node.entity.identity]
                 val (chip, chipTone) = when {
-                    store.pushing && sync is NodeSync.OutOfDate -> "pushing…" to Wrt.AccentInk
-                    !node.online -> "no reply" to Wrt.TextDim
-                    sync is NodeSync.InSync -> "in sync" to Wrt.Green
-                    sync is NodeSync.OutOfDate -> sync.summary to Wrt.Amber
-                    sync is NodeSync.Unreachable -> "unread" to Wrt.TextDim
-                    store.syncing -> "checking" to Wrt.TextDim
-                    else -> "unknown" to Wrt.TextDim
+                    store.pushing && sync is NodeSync.OutOfDate -> stringResource(R.string.mesh_chip_pushing) to Wrt.AccentInk
+                    !node.online -> stringResource(R.string.common_no_reply) to Wrt.TextDim
+                    sync is NodeSync.InSync -> stringResource(R.string.mesh_chip_in_sync) to Wrt.Green
+                    sync is NodeSync.OutOfDate -> sync.summary.resolve() to Wrt.Amber
+                    sync is NodeSync.Unreachable -> stringResource(R.string.mesh_chip_unread) to Wrt.TextDim
+                    store.syncing -> stringResource(R.string.mesh_chip_checking) to Wrt.TextDim
+                    else -> stringResource(R.string.mesh_chip_unknown) to Wrt.TextDim
                 }
                 Row(
                     Modifier.fillMaxWidth().then(if (i > 0) Modifier.rowDivider() else Modifier).clickable { hooks.onOpenRouter(node.entity) }.padding(vertical = 10.dp),
@@ -366,9 +418,10 @@ private fun PrimaryView(
                         Text(
                             listOfNotNull(
                                 node.entity.host,
-                                Backhaul.of(node.entity.meshBackhaul)?.label?.lowercase(),
-                                node.rttMs?.let { "%.0f ms".format(it) } ?: if (node.online) null else "no reply",
-                                node.signalDbm?.let { "$it dBm" },
+                                Backhaul.of(node.entity.meshBackhaul)?.let { stringResource(it.inline) },
+                                node.rttMs?.let { stringResource(R.string.common_latency_ms, it.roundToInt()) }
+                                    ?: if (node.online) null else stringResource(R.string.common_no_reply),
+                                node.signalDbm?.let { "$it dBm" }, // i18n-keep: the unit
                             ).joinToString(" · "),
                             style = mono(11f, 400, Wrt.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -390,12 +443,16 @@ private fun PrimaryView(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(peer.mac, style = mono(11f, 400, Wrt.TextSecondary))
                         Text(
-                            listOfNotNull("mesh peer", peer.signalDbm?.let { "$it dBm" }, if (peer.established) "not added by this app" else "linking").joinToString(" · "),
+                            listOfNotNull(
+                                stringResource(R.string.mesh_peer_label),
+                                peer.signalDbm?.let { "$it dBm" }, // i18n-keep: the unit
+                                stringResource(if (peer.established) R.string.mesh_peer_not_added else R.string.mesh_peer_linking),
+                            ).joinToString(" · "),
                             style = mono(10f, 400, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (unnamed.size == 1) {
-                        GhostButton("Adopt", Modifier.width(72.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
+                        GhostButton(stringResource(R.string.mesh_adopt), Modifier.width(72.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
                             scope.launch { hooks.adoptPeer(unnamed.single(), peer.mac) }
                         }
                     }
@@ -403,19 +460,19 @@ private fun PrimaryView(
             }
         }
         if (strays.isNotEmpty() && nodes.none { it.meshMac == null && it.meshBackhaul == Backhaul.Wireless.uci }) {
-            Text("A peer not saved in this app joins the list once it is added from the router list.", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp), modifier = Modifier.padding(horizontal = 2.dp))
+            Text(stringResource(R.string.mesh_peer_note), style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp), modifier = Modifier.padding(horizontal = 2.dp))
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("for every node", Modifier.padding(horizontal = 2.dp))
+        SectionLabel(stringResource(R.string.mesh_section_every_node), Modifier.padding(horizontal = 2.dp))
         RowsCard {
-            SettingRow("Hand-off between nodes", handoff.first, handoff.second) { openSheet(MeshSheet.Handoff) }
-            SettingRow("Wireless mesh link", link.first, link.second, pulse = store.swapping, divider = true) { openSheet(MeshSheet.Link) }
-            SettingRow("Guest and IoT on nodes", trunk.first, trunk.second, divider = true) { openSheet(MeshSheet.Extras) }
+            SettingRow(stringResource(R.string.mesh_row_handoff), handoff.first, handoff.second) { openSheet(MeshSheet.Handoff) }
+            SettingRow(stringResource(R.string.mesh_row_link), link.first, link.second, pulse = store.swapping, divider = true) { openSheet(MeshSheet.Link) }
+            SettingRow(stringResource(R.string.mesh_row_extras), trunk.first, trunk.second, divider = true) { openSheet(MeshSheet.Extras) }
         }
         Text(
-            "Nodes mirror every SSID this router carries — LAN, guest and IoT — on the bands they have; guest and IoT traffic rides the backhaul in a VLAN of its own back to this router.",
+            stringResource(R.string.mesh_every_node_note),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(horizontal = 2.dp),
         )
@@ -516,8 +573,8 @@ private fun SettingRow(title: String, value: String, tone: Color, pulse: Boolean
 @Composable
 private fun Modifier.pulsing(enabled: Boolean): Modifier {
     if (!enabled) return this
-    val a by rememberInfiniteTransition(label = "textPulse").animateFloat(
-        1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "textPulseA",
+    val a by rememberInfiniteTransition(label = "textPulse").animateFloat( // i18n-keep: animation label
+        1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "textPulseA", // i18n-keep: animation label
     )
     return this.alpha(a)
 }
@@ -567,7 +624,7 @@ private fun OpsFold(ops: List<String>) {
     if (ops.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Text(
-        if (open) "Hide the ${ops.size} uci lines" else "Show the ${ops.size} uci lines",
+        pluralStringResource(if (open) R.plurals.mesh_ops_hide else R.plurals.mesh_ops_show, ops.size, ops.size),
         style = mono(10.5f, 600, Wrt.AccentInk),
         modifier = Modifier.padding(top = 10.dp).clickable { open = !open },
     )
@@ -590,105 +647,105 @@ private fun HoldButtonRow(label: String, holdLabel: String, danger: Boolean = fa
 private fun RoamingCard(store: MeshStore) {
     val scope = rememberCoroutineScope()
     MeshCard(
-        "Hand-off between nodes",
-        "802.11r fast transition plus 802.11k/v steering on every SSID the LAN carries, so a phone " +
-            "walking from one node to the next keeps its connection instead of dropping and rejoining.",
+        stringResource(R.string.mesh_row_handoff),
+        stringResource(R.string.mesh_handoff_body),
     ) {
         val aps = store.lanAps
         when {
             !store.loaded -> {}
-            aps.isEmpty() -> StateLine("no SSID on the LAN yet", Wrt.Amber)
-            store.roamingOn -> StateLine("on across ${aps.size} SSID${if (aps.size == 1) "" else "s"}", Wrt.Green)
-            store.roamingImpossible -> StateLine("needs a WPA2 or WPA3 password on at least one SSID", Wrt.Amber)
-            else -> StateLine("off", Wrt.TextDim)
+            aps.isEmpty() -> StateLine(stringResource(R.string.mesh_handoff_state_no_ssid), Wrt.Amber)
+            store.roamingOn -> StateLine(pluralStringResource(R.plurals.mesh_handoff_state_on, aps.size, aps.size), Wrt.Green)
+            store.roamingImpossible -> StateLine(stringResource(R.string.mesh_handoff_state_needs_password), Wrt.Amber)
+            else -> StateLine(stringResource(R.string.mesh_state_off), Wrt.TextDim)
         }
-        store.roamingNotes().forEach { NoteLine(it) }
+        store.roamingNotes().forEach { NoteLine(it.resolve()) }
         if (store.loaded && aps.isNotEmpty()) {
             if (!store.roamingOn && !store.roamingImpossible) {
                 OpsFold(store.roamingOps())
-                NoteLine("Wi-Fi drops for about 15 seconds while hostapd restarts. A few very old smart-home devices refuse an SSID with 802.11r; turn it off again here if one goes missing.", Wrt.TextDim)
-                NoteLine("If the SSIDs are not back within 36 seconds, the previous wireless settings are put back automatically — by the router itself if this phone has lost it.", Wrt.TextDim)
-                PrimaryButton(if (store.applying) "Turning on…" else "Turn on hand-off", Modifier.padding(top = 12.dp)) {
+                NoteLine(stringResource(R.string.mesh_handoff_note_drop), Wrt.TextDim)
+                NoteLine(stringResource(R.string.mesh_handoff_note_rollback), Wrt.TextDim)
+                PrimaryButton(stringResource(if (store.applying) R.string.mesh_turning_on else R.string.mesh_handoff_turn_on), Modifier.padding(top = 12.dp)) {
                     if (!store.applying) scope.launch { store.enableRoaming() }
                 }
             } else if (store.roamingOn) {
                 val stale = store.staleDomains
                 if (stale.isNotEmpty()) {
-                    NoteLine(
-                        "${stale.joinToString(", ") { it.ssid }} ${if (stale.size == 1) "was" else "were"} renamed after hand-off went on, so " +
-                            "${if (stale.size == 1) "its" else "their"} hand-off domain still belongs to the old name. Phones will do a full " +
-                            "reconnect instead of a hand-off until it is rewritten. Wi-Fi drops for about 15 seconds.",
-                        Wrt.Amber,
-                    )
-                    PrimaryButton(if (store.applying) "Repairing…" else "Repair hand-off", Modifier.padding(top = 10.dp), color = Wrt.AmberFill) {
+                    NoteLine(pluralStringResource(R.plurals.mesh_handoff_stale, stale.size, stale.joinToString(", ") { it.ssid }), Wrt.Amber)
+                    PrimaryButton(stringResource(if (store.applying) R.string.mesh_repairing else R.string.mesh_repair), Modifier.padding(top = 10.dp), color = Wrt.AmberFill) {
                         if (!store.applying) scope.launch { store.repairRoaming() }
                     }
                 }
-                HoldButtonRow("Turn off hand-off", "Hold to turn it off") { scope.launch { store.disableRoaming() } }
+                HoldButtonRow(stringResource(R.string.mesh_handoff_turn_off), stringResource(R.string.mesh_hold_turn_off)) {
+                    scope.launch { store.disableRoaming() }
+                }
             }
         }
-        store.notice?.let { NoteLine(it, Wrt.AccentInk) }
-        store.error?.let { NoteLine(it, Wrt.Red) }
+        store.notice?.let { NoteLine(it.resolve(), Wrt.AccentInk) }
+        store.error?.let { NoteLine(it.resolve(), Wrt.Red) }
     }
 }
 
 @Composable
 private fun MeshLinkCard(store: MeshStore) {
     val scope = rememberCoroutineScope()
-    MeshCard(
-        "Wireless mesh link",
-        "An 802.11s network on 5 GHz that wireless nodes join and relay for each other. Wired nodes do " +
-            "not need it, so leave this off if every node has a cable.",
-    ) {
+    MeshCard(stringResource(R.string.mesh_row_link), stringResource(R.string.mesh_link_body)) {
         if (!store.loaded) return@MeshCard
         val radio = store.meshRadio
         val problems = store.meshProblems()
         when {
             store.swapping -> {
-                StateLine("installing — the radios restart, the app reconnects", Wrt.Amber)
+                StateLine(stringResource(R.string.mesh_link_state_installing), Wrt.Amber)
                 store.swapLog?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 6.dp)) }
             }
             !store.meshCapable -> {
-                StateLine("this wpad build has no 802.11s", Wrt.Amber)
+                StateLine(stringResource(R.string.mesh_link_state_no_80211s), Wrt.Amber)
                 val swap = store.wpadSwap
                 if (swap != null) {
-                    NoteLine("${swap.install} replaces ${swap.remove} (about 450 kB more). Wi-Fi on this router drops for about a minute while it swaps; the app reconnects on its own.", Wrt.TextSecondary)
-                    store.overlayFreeKb?.let { NoteLine("$it kB free on the overlay", Wrt.TextDim) }
+                    NoteLine(stringResource(R.string.mesh_link_swap_note, swap.install, swap.remove), Wrt.TextSecondary)
+                    store.overlayFreeKb?.let { NoteLine(stringResource(R.string.mesh_overlay_free, it), Wrt.TextDim) }
                 }
-                problems.forEach { NoteLine(it, Wrt.Red) }
-                if (swap != null && problems.none { it.startsWith("Only") }) {
-                    HoldButtonRow("Install ${swap.install}", "Hold — Wi-Fi drops for a minute") {
+                problems.forEach { NoteLine(it.resolve(), Wrt.Red) }
+                if (swap != null && !store.overlayTooSmall) {
+                    HoldButtonRow(stringResource(R.string.mesh_install, swap.install), stringResource(R.string.mesh_hold_install)) {
                         scope.launch { store.swapWpad() }
                     }
                 }
             }
             store.meshIface == null -> {
-                StateLine("off · wpad can do 802.11s", Wrt.TextDim)
-                problems.forEach { NoteLine(it, Wrt.Red) }
+                StateLine(stringResource(R.string.mesh_link_state_off), Wrt.TextDim)
+                problems.forEach { NoteLine(it.resolve(), Wrt.Red) }
                 if (radio != null && problems.isEmpty()) {
                     val pinned = MeshOps.pinnedChannel(radio, store.operatingChannels[radio.section])
                     NoteLine(
-                        "Goes on ${radio.section} (${radio.band}) at channel ${pinned ?: radio.channel}, ${radio.htmode}. " +
-                            (if (pinned != null) "The channel is pinned there, off DFS, because every peer has to share it. " else "") +
-                            "Wireless nodes then sit on that channel too.",
+                        stringResource(
+                            if (pinned != null) R.string.mesh_link_goes_on_pinned else R.string.mesh_link_goes_on,
+                            radio.section, radio.band, pinned?.toString() ?: radio.channel, radio.htmode,
+                        ),
                         Wrt.TextSecondary,
                     )
                     OpsFold(store.meshOps())
-                    PrimaryButton(if (store.applying) "Turning on…" else "Turn on mesh link", Modifier.padding(top = 12.dp)) {
+                    PrimaryButton(stringResource(if (store.applying) R.string.mesh_turning_on else R.string.mesh_link_turn_on), Modifier.padding(top = 12.dp)) {
                         if (!store.applying) scope.launch { store.enableMesh() }
                     }
                 }
             }
             else -> {
                 val m = store.meshIface!!
-                StateLine(if (store.meshUp) "up · ${m.meshId} on ${m.device}" else "configured, not up · ${m.meshId}", if (store.meshUp) Wrt.Green else Wrt.Amber)
+                StateLine(
+                    if (store.meshUp) stringResource(R.string.mesh_link_state_up, m.meshId, m.device)
+                    else stringResource(R.string.mesh_link_state_configured, m.meshId),
+                    if (store.meshUp) Wrt.Green else Wrt.Amber,
+                )
                 val peers = store.peers
                 NoteLine(
-                    if (peers.isEmpty()) "No peers linked yet." else "${peers.size} peer${if (peers.size == 1) "" else "s"} linked · " +
-                        peers.joinToString(" · ") { p -> (p.signalDbm?.let { "$it dBm" } ?: "—") },
+                    if (peers.isEmpty()) stringResource(R.string.mesh_link_no_peers)
+                    else pluralStringResource(
+                        R.plurals.mesh_link_peers, peers.size, peers.size,
+                        peers.joinToString(" · ") { p -> (p.signalDbm?.let { "$it dBm" } ?: "—") }, // i18n-keep: the unit
+                    ),
                     Wrt.TextSecondary,
                 )
-                HoldButtonRow("Turn off mesh link", "Hold — wireless nodes lose their uplink", danger = true) {
+                HoldButtonRow(stringResource(R.string.mesh_link_turn_off), stringResource(R.string.mesh_hold_link_off), danger = true) {
                     scope.launch { store.disableMesh() }
                 }
             }
@@ -703,29 +760,23 @@ private fun ExtrasCard(store: MeshStore) {
     val extras = store.profile?.extras.orEmpty()
     if (!store.loaded) return
     if (extras.isEmpty()) {
-        MeshCard(
-            "Guest and IoT on nodes",
-            "This router has no guest or IoT network yet. Put one up from the Dashboard and every node " +
-                "mirrors it on the next push, on the bands it has; its traffic rides the backhaul in a VLAN of " +
-                "its own back here, so the isolation holds on a node exactly as it does on this router.",
-        ) {}
+        MeshCard(stringResource(R.string.mesh_row_extras), stringResource(R.string.mesh_extras_body_none)) {}
         return
     }
-    MeshCard(
-        "Guest and IoT on nodes",
-        "Nodes broadcast these too, on the bands they have. Their traffic rides the backhaul in a VLAN " +
-            "of its own back to this router's guest or IoT network, so the isolation holds on a node exactly as it does here.",
-    ) {
+    MeshCard(stringResource(R.string.mesh_row_extras), stringResource(R.string.mesh_extras_body)) {
         extras.forEach { x ->
             val names = x.ssids.map { it.ssid }.distinct().joinToString(", ")
-            Text("${x.name}  ·  $names  ·  vlan ${x.vid}", style = mono(10.5f, 500, Wrt.TextSecondary), modifier = Modifier.padding(top = 8.dp))
+            Text(
+                "${x.name}  ·  $names  ·  vlan ${x.vid}", // i18n-keep: the network's name, its SSIDs and its VLAN id
+                style = mono(10.5f, 500, Wrt.TextSecondary), modifier = Modifier.padding(top = 8.dp),
+            )
         }
         if (store.trunksReady) {
-            StateLine("trunk in place on the mesh point and the LAN sockets", Wrt.Green)
+            StateLine(stringResource(R.string.mesh_extras_trunk_ready), Wrt.Green)
         } else {
-            StateLine("trunk not set up on this router yet", Wrt.Amber)
-            NoteLine("A push sets it up first. It can also be done now; guest and IoT Wi-Fi here blink for a moment.", Wrt.TextDim)
-            GhostButton(if (store.applying) "Setting up…" else "Set up the trunk", Modifier.padding(top = 10.dp)) {
+            StateLine(stringResource(R.string.mesh_extras_trunk_missing), Wrt.Amber)
+            NoteLine(stringResource(R.string.mesh_extras_note), Wrt.TextDim)
+            GhostButton(stringResource(if (store.applying) R.string.mesh_setting_up else R.string.mesh_extras_set_up), Modifier.padding(top = 10.dp)) {
                 if (!store.applying) scope.launch { store.ensureTrunks() }
             }
         }
@@ -734,11 +785,7 @@ private fun ExtrasCard(store: MeshStore) {
 
 @Composable
 private fun JoinCard(candidates: List<RouterEntity>, onJoin: (RouterEntity) -> Unit) {
-    MeshCard(
-        "Join a mesh",
-        "Make this router a node of one of your other routers: it stops routing, keeps its Wi-Fi, " +
-            "and carries the primary's SSIDs with seamless hand-off. A backup is saved first and Leave mesh puts it back.",
-    ) {
+    MeshCard(stringResource(R.string.mesh_join_card_title), stringResource(R.string.mesh_join_card_body)) {
         candidates.forEach { primary ->
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -750,7 +797,7 @@ private fun JoinCard(candidates: List<RouterEntity>, onJoin: (RouterEntity) -> U
                     Text(primary.host, style = mono(10.5f, 500, Wrt.TextDim))
                 }
             }
-            PrimaryButton("Join ${primary.name}", Modifier.padding(top = 8.dp)) { onJoin(primary) }
+            PrimaryButton(stringResource(R.string.mesh_join_named, primary.name), Modifier.padding(top = 8.dp)) { onJoin(primary) }
         }
     }
 }
@@ -762,18 +809,24 @@ private fun NodeRecoveryCard(hooks: MeshHooks, store: MeshStore, entity: RouterE
     val primary = hooks.saved.firstOrNull { it.identity != entity.identity && it.host == gateway }
         ?: hooks.saved.firstOrNull { it.identity != entity.identity && it.meshProfile != null && !it.isMeshNode }
     var busy by remember { mutableStateOf(false) }
+    val body = stringResource(
+        if (store.meshIface != null) R.string.mesh_recovery_body_mesh else R.string.mesh_recovery_body,
+        gateway.orEmpty(),
+    )
     MeshCard(
-        "Set up as a node",
-        "This router's config is a node's: its LAN points at $gateway as gateway, its DHCP server " +
-            "serves nobody, and it carries copied SSIDs" + (if (store.meshIface != null) " and a mesh point" else "") +
-            ". This phone has no record of that — the join ran from elsewhere, or the record was lost." +
-            (if (store.onRouterSnapshot) " Its pre-mesh config is kept on the router, so Leave mesh works from here regardless." else ""),
+        stringResource(R.string.mesh_recovery_title),
+        if (store.onRouterSnapshot) stringResource(R.string.common_sentences_2, body, stringResource(R.string.mesh_recovery_snapshot)) else body,
     ) {
         if (primary == null) {
-            NoteLine("No saved router answers at $gateway. Add the primary to this app first, then come back here.", Wrt.Amber)
+            NoteLine(stringResource(R.string.mesh_recovery_no_primary, gateway.orEmpty()), Wrt.Amber)
         } else {
-            NoteLine("Recording it as a node of ${primary.name} (${primary.host}), ${store.nodeBackhaul.label.lowercase()} backhaul, changes nothing on the router.", Wrt.TextSecondary)
-            PrimaryButton(if (busy) "Recording…" else "Mark as node of ${primary.name}", Modifier.padding(top = 12.dp)) {
+            NoteLine(
+                stringResource(R.string.mesh_recovery_note, primary.name, primary.host, stringResource(store.nodeBackhaul.inline)),
+                Wrt.TextSecondary,
+            )
+            PrimaryButton(
+                if (busy) stringResource(R.string.mesh_recording) else stringResource(R.string.mesh_recovery_mark, primary.name),
+                Modifier.padding(top = 12.dp)) {
                 if (!busy) scope.launch {
                     busy = true
                     hooks.markNode(entity, primary, store.nodeBackhaul, store.ownMeshMac)
@@ -787,18 +840,21 @@ private fun NodeRecoveryCard(hooks: MeshHooks, store: MeshStore, entity: RouterE
 @Composable
 private fun NodeView(hooks: MeshHooks, store: MeshStore, entity: RouterEntity, onLeave: () -> Unit) {
     val primary = hooks.saved.firstOrNull { it.identity == entity.meshPrimary }
-    val primaryName = primary?.name ?: "its primary"
+    val primaryName = primary?.name ?: stringResource(R.string.mesh_its_primary)
     val wired = entity.meshBackhaul != Backhaul.Wireless.uci
     val peer = store.peers.firstOrNull()
     val linkUp = wired || store.meshUp && peer?.established == true
-    val ssids = store.networks.filter { it.mode == "ap" && !it.disabled }.map { it.ssid }.distinct()
+    val ssids = store.networks.filter { it.mode == "ap" && !it.disabled }.map { it.ssid }.distinct() // i18n-keep: uci mode
     Hero(
         height = 120.dp,
-        headline = "Node of $primaryName",
+        headline = stringResource(R.string.mesh_node_of, primaryName),
         line = listOfNotNull(
             entity.host,
-            "${Backhaul.of(entity.meshBackhaul)?.label?.lowercase() ?: "wired"} backhaul",
-            if (!wired) (if (linkUp) peer?.signalDbm?.let { "$it dBm" } else "link down") else null,
+            stringResource(R.string.mesh_backhaul_line, stringResource((Backhaul.of(entity.meshBackhaul) ?: Backhaul.Wired).inline)),
+            if (!wired) {
+                if (linkUp) peer?.signalDbm?.let { "$it dBm" } // i18n-keep: the unit
+                else stringResource(R.string.mesh_link_down)
+            } else null,
         ).joinToString(" · "),
         tone = if (linkUp) Wrt.Green else Wrt.Amber,
         pulse = linkUp,
@@ -811,9 +867,9 @@ private fun NodeView(hooks: MeshHooks, store: MeshStore, entity: RouterEntity, o
     }
     RowsCard {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Wi-Fi copied from $primaryName", style = sans(13f, 400), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.mesh_node_copied_from, primaryName), style = sans(13f, 400), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (!store.loaded) "…" else "${ssids.size} SSID${if (ssids.size == 1) "" else "s"}",
+                if (!store.loaded) "…" else pluralStringResource(R.plurals.mesh_ssid_count, ssids.size, ssids.size),
                 style = mono(11f, 500, if (ssids.isEmpty() && store.loaded) Wrt.Amber else Wrt.Green),
             )
         }
@@ -823,15 +879,14 @@ private fun NodeView(hooks: MeshHooks, store: MeshStore, entity: RouterEntity, o
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Open $primaryName", style = sans(13f, 400), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.mesh_open_named, primaryName), style = sans(13f, 400), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(primary.host, style = mono(11f, 500, Wrt.TextSecondary))
                 Icon(WrtIcons.ChevronRight, null, Modifier.size(16.dp), tint = Wrt.TextDim)
             }
         }
     }
     Text(
-        "This router carries $primaryName's SSIDs and leaves DHCP, DNS and the firewall to it; its WAN socket is a LAN socket now. " +
-            "Guest and IoT here are copies too: change them on $primaryName.",
+        stringResource(R.string.mesh_node_body, primaryName),
         style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
         modifier = Modifier.padding(horizontal = 2.dp),
     )
@@ -842,17 +897,13 @@ private fun NodeView(hooks: MeshHooks, store: MeshStore, entity: RouterEntity, o
     val restorable = entity.meshSnapshot != null || store.onRouterSnapshot
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            if (restorable) {
-                "Leaving restores the backup from when it joined, then reboots: its own address, DHCP and firewall come back and it sits behind its own WAN socket again."
-            } else {
-                "The backup from before it joined is on neither this phone nor the router, so leaving only forgets the mesh here; the router stays a node until it is reset by hand."
-            },
+            stringResource(if (restorable) R.string.mesh_node_leave_restore else R.string.mesh_node_leave_forget),
             style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(horizontal = 2.dp),
         )
         HoldButtonRow(
-            if (restorable) "Restore and leave" else "Forget the mesh",
-            "Hold to leave",
+            stringResource(if (restorable) R.string.mesh_restore_and_leave else R.string.mesh_forget),
+            stringResource(R.string.mesh_hold_leave),
             danger = true,
             onConfirm = onLeave,
         )
@@ -876,28 +927,26 @@ private fun FinishBackhaulCard(store: MeshStore, swap: WpadSwap, primaryName: St
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Finish the wireless backhaul", style = sans(13.5f, 650))
+        Text(stringResource(R.string.mesh_finish_title), style = sans(13.5f, 650))
         Text(
-            "This node joined over the mesh, but its wpad build has no 802.11s, so the mesh point cannot come " +
-                "up and it reaches $primaryName over the cable only. Installing ${swap.install} completes the swap " +
-                "that could not run during the join; it downloads through $primaryName, so keep the cable in.",
+            stringResource(R.string.mesh_finish_body, primaryName, swap.install),
             style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
         )
         if (store.swapping) {
-            StateLine("installing — the radios restart, the app reconnects", Wrt.Amber)
+            StateLine(stringResource(R.string.mesh_link_state_installing), Wrt.Amber)
             store.swapLog?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 6.dp)) }
         } else {
-            NoteLine("${swap.install} replaces ${swap.remove} (about 450 kB more). Wi-Fi on this node drops for about a minute while it swaps; the app reconnects on its own.", Wrt.TextSecondary)
-            store.overlayFreeKb?.let { NoteLine("$it kB free on the overlay", Wrt.TextDim) }
-            problems.forEach { NoteLine(it, Wrt.Red) }
-            if (problems.none { it.startsWith("Only") }) {
-                HoldButtonRow("Install ${swap.install}", "Hold — Wi-Fi drops for a minute") {
+            NoteLine(stringResource(R.string.mesh_finish_swap_note, swap.install, swap.remove), Wrt.TextSecondary)
+            store.overlayFreeKb?.let { NoteLine(stringResource(R.string.mesh_overlay_free, it), Wrt.TextDim) }
+            problems.forEach { NoteLine(it.resolve(), Wrt.Red) }
+            if (!store.overlayTooSmall) {
+                HoldButtonRow(stringResource(R.string.mesh_install, swap.install), stringResource(R.string.mesh_hold_install)) {
                     scope.launch { store.swapWpad() }
                 }
             }
         }
-        store.notice?.let { NoteLine(it, Wrt.AccentInk) }
-        store.error?.let { NoteLine(it, Wrt.Red) }
+        store.notice?.let { NoteLine(it.resolve(), Wrt.AccentInk) }
+        store.error?.let { NoteLine(it.resolve(), Wrt.Red) }
     }
 }
 
@@ -917,7 +966,8 @@ fun JoinMeshScreen(
     var step by remember { mutableIntStateOf(0) }
     val primaryRow = hooks.saved.firstOrNull { it.identity == join.profile.primaryIdentity }
     var refreshing by remember { mutableStateOf(false) }
-    var refreshNote by remember { mutableStateOf<String?>(null) }
+    // Done: the primary was read live; anything else: it did not answer and the saved copy stands.
+    var refreshNote by remember { mutableStateOf<Outcome?>(null) }
     // The stored copy of the primary may predate its mesh link; a live read wins when it works.
     suspend fun refresh(loud: Boolean) {
         val row = primaryRow ?: return
@@ -926,9 +976,9 @@ fun JoinMeshScreen(
         refreshing = false
         if (fresh != null) {
             join.profile = fresh
-            refreshNote = if (loud) "Read ${row.name} just now." else null
+            refreshNote = if (loud) Outcome.done(UiText.res(R.string.mesh_join_read_now, row.name)) else null
         } else if (loud) {
-            refreshNote = "${row.name} did not answer from here. Its saved copy is what the wizard has."
+            refreshNote = Outcome.failed(UiText.res(R.string.mesh_join_no_answer, row.name))
         }
     }
     LaunchedEffect(join) {
@@ -950,8 +1000,15 @@ fun JoinMeshScreen(
     val shown = if (join.viaPrimary && step >= 2) step else step + 1
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar(if (join.viaPrimary) "Add ${join.name.ifBlank { "a node" }}" else "Join ${join.profile.primaryName}", onBack = { if (canGoBack) back() }) {
-            MonoTag("step ${minOf(shown, stepCount)} of $stepCount", size = 10f)
+        FormTopBar(
+            when {
+                !join.viaPrimary -> stringResource(R.string.mesh_join_named, join.profile.primaryName)
+                join.name.isBlank() -> stringResource(R.string.mesh_add_node)
+                else -> stringResource(R.string.mesh_join_add_named, join.name)
+            },
+            onBack = { if (canGoBack) back() },
+        ) {
+            MonoTag(stringResource(R.string.mesh_join_step, minOf(shown, stepCount), stepCount), size = 10f)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -974,56 +1031,57 @@ fun JoinMeshScreen(
 private fun NameStep(
     join: MeshJoin,
     refreshing: Boolean,
-    refreshNote: String?,
+    refreshNote: Outcome?,
     onRefresh: () -> Unit,
     onNext: () -> Unit,
 ) {
     MeshCard(
-        "What this node is",
-        "The name is for the list and the router's own hostname. The backhaul is how it reaches " +
-            "${join.profile.primaryName}: a cable, or the 802.11s mesh link over 5 GHz.",
+        stringResource(R.string.mesh_join_name_title),
+        stringResource(R.string.mesh_join_name_body, join.profile.primaryName),
     ) {
-        FieldLabel("NAME")
+        FieldLabel(stringResource(R.string.mesh_join_field_name))
         FormTextField(join.name, { join.name = it })
-        Text("hostname ${MeshOps.hostnameOf(join.name)}", style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
+        Text(
+            stringResource(R.string.mesh_join_hostname, MeshOps.hostnameOf(join.name)),
+            style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp),
+        )
         Spacer(Modifier.height(12.dp))
-        FieldLabel("BACKHAUL")
+        FieldLabel(stringResource(R.string.mesh_join_field_backhaul))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Backhaul.entries.forEach { b ->
-                FilterChip(b.label, selected = join.backhaul == b) { join.backhaul = b }
+                FilterChip(stringResource(b.label), selected = join.backhaul == b) { join.backhaul = b }
             }
         }
         NoteLine(
             when (join.backhaul) {
-                Backhaul.Wired -> "A cable from this router's WAN socket to a LAN socket of ${join.profile.primaryName}. Fastest, and the node gets its own 5 GHz channel."
+                Backhaul.Wired -> stringResource(R.string.mesh_join_wired_note, join.profile.primaryName)
                 Backhaul.Wireless -> if (join.profile.wirelessReady) {
-                    "Joins ${join.profile.meshId} on ${join.profile.meshBand}. Nodes relay for each other, so a far node can reach the primary through a nearer one. All wireless nodes share the primary's channel."
+                    stringResource(R.string.mesh_join_wireless_note, join.profile.meshId.orEmpty(), join.profile.meshBand.orEmpty())
                 } else {
-                    "${join.profile.primaryName} has no mesh link yet. Open Network · Mesh there and turn it on first."
+                    stringResource(R.string.mesh_join_no_link, join.profile.primaryName)
                 }
             },
             Wrt.TextSecondary,
         )
-        join.error?.let { NoteLine(it, Wrt.Red) }
-        if (!join.loaded && join.error == null) NoteLine("Reading this router…", Wrt.TextDim)
+        join.error?.let { NoteLine(it.resolve(), Wrt.Red) }
+        if (!join.loaded && join.error == null) NoteLine(stringResource(R.string.mesh_join_reading_router), Wrt.TextDim)
         val wirelessBlocked = join.backhaul == Backhaul.Wireless && !join.profile.wirelessReady
         if (wirelessBlocked) {
-            NoteLine(
-                "The copy of ${join.profile.primaryName} on this phone was taken before any mesh link. If you have " +
-                    "turned it on there since, read it again — through the cable this router usually reaches it.",
-                Wrt.Amber,
-            )
-            GhostButton(if (refreshing) "Reading…" else "Read ${join.profile.primaryName} again", Modifier.padding(top = 10.dp)) {
+            NoteLine(stringResource(R.string.mesh_join_stale_copy, join.profile.primaryName), Wrt.Amber)
+            GhostButton(
+                if (refreshing) stringResource(R.string.mesh_reading) else stringResource(R.string.mesh_join_read_again, join.profile.primaryName),
+                Modifier.padding(top = 10.dp),
+            ) {
                 if (!refreshing) onRefresh()
             }
         }
-        refreshNote?.let { NoteLine(it, if (it.startsWith("Read ")) Wrt.AccentInk else Wrt.TextDim) }
+        refreshNote?.let { NoteLine(it.text.resolve(), if (it.ok) Wrt.AccentInk else Wrt.TextDim) }
         val ready = join.loaded && !wirelessBlocked
         PrimaryButton(
             when {
-                !join.loaded -> "Reading…"
-                wirelessBlocked -> "Needs the mesh link on ${join.profile.primaryName}"
-                else -> "Next"
+                !join.loaded -> stringResource(R.string.mesh_reading)
+                wirelessBlocked -> stringResource(R.string.mesh_join_needs_link, join.profile.primaryName)
+                else -> stringResource(R.string.mesh_next)
             },
             Modifier.padding(top = 14.dp),
             color = if (ready) Wrt.Accent else Wrt.BgDeep,
@@ -1036,29 +1094,29 @@ private fun NameStep(
 private fun CableStep(join: MeshJoin, scope: CoroutineScope, onNext: () -> Unit) {
     var checking by remember { mutableStateOf(false) }
     MeshCard(
-        "The cable",
-        if (join.backhaul == Backhaul.Wired) {
-            "Plug a cable from this router's WAN socket into any LAN socket of ${join.profile.primaryName}. " +
-                "That socket becomes a LAN socket when it joins, so the cable stays where it is."
-        } else if (join.needsSwap) {
-            "This router needs the 802.11s wpad build downloaded first, so it needs internet for a minute: " +
-                "plug its WAN socket into ${join.profile.primaryName} for now. The cable comes out once it has joined."
-        } else {
-            "No cable needed: this wpad build already has 802.11s. Keeping one in during the join is still " +
-                "the safe way — if the mesh link never comes up, the node stays reachable over it."
-        },
+        stringResource(R.string.mesh_cable_title),
+        stringResource(
+            when {
+                join.backhaul == Backhaul.Wired -> R.string.mesh_cable_body_wired
+                join.needsSwap -> R.string.mesh_cable_body_swap
+                else -> R.string.mesh_cable_body_none
+            },
+            join.profile.primaryName,
+        ),
     ) {
         val link = join.wan
         when {
-            join.cabledToPrimary -> StateLine("WAN holds ${link?.address} from ${join.profile.primaryName}", Wrt.Green)
-            link?.up == true -> StateLine("WAN is up at ${link.address}, which is not ${join.profile.primaryName}'s subnet", Wrt.Amber)
-            else -> StateLine("nothing on the WAN socket yet", if (join.cableRequired) Wrt.Amber else Wrt.TextDim)
+            join.cabledToPrimary ->
+                StateLine(stringResource(R.string.mesh_cable_holds, link?.address.toString(), join.profile.primaryName), Wrt.Green)
+            link?.up == true ->
+                StateLine(stringResource(R.string.mesh_cable_other_subnet, link.address.toString(), join.profile.primaryName), Wrt.Amber)
+            else -> StateLine(stringResource(R.string.mesh_cable_nothing), if (join.cableRequired) Wrt.Amber else Wrt.TextDim)
         }
-        GhostButton(if (checking) "Checking…" else "Check again", Modifier.padding(top = 12.dp)) {
+        GhostButton(stringResource(if (checking) R.string.mesh_checking else R.string.mesh_check_again), Modifier.padding(top = 12.dp)) {
             if (!checking) scope.launch { checking = true; join.load(); checking = false }
         }
         val ready = !join.cableRequired || join.cabledToPrimary
-        PrimaryButton(if (ready) "Next" else "Waiting for the cable", Modifier.padding(top = 10.dp), color = if (ready) Wrt.Accent else Wrt.BgDeep, textColor = if (ready) Wrt.OnAccent else Wrt.TextDim) {
+        PrimaryButton(stringResource(if (ready) R.string.mesh_next else R.string.mesh_cable_waiting), Modifier.padding(top = 10.dp), color = if (ready) Wrt.Accent else Wrt.BgDeep, textColor = if (ready) Wrt.OnAccent else Wrt.TextDim) {
             if (ready) onNext()
         }
     }
@@ -1067,32 +1125,53 @@ private fun CableStep(join: MeshJoin, scope: CoroutineScope, onNext: () -> Unit)
 @Composable
 private fun ReviewStep(join: MeshJoin, onApply: () -> Unit) {
     val plan = join.plan()
-    if (plan == null) { NoteLine("Reading this router…", Wrt.TextDim); return }
+    if (plan == null) { NoteLine(stringResource(R.string.mesh_join_reading_router), Wrt.TextDim); return }
     val p = join.profile
-    MeshCard("On this router", "What the join writes here, all in one batch under a ${MeshOps.ROLLBACK_SECONDS}-second rollback.") {
+    MeshCard(
+        stringResource(R.string.mesh_review_title),
+        pluralStringResource(R.plurals.mesh_review_body, MeshOps.ROLLBACK_SECONDS, MeshOps.ROLLBACK_SECONDS),
+    ) {
         Column(Modifier.padding(top = 8.dp)) {
-            ReviewLine("address", "${plan.address}/${plan.prefix} · gateway and DNS ${p.primaryIp}")
-            ReviewLine("hostname", plan.hostname)
+            ReviewLine(stringResource(R.string.mesh_review_address), stringResource(R.string.mesh_review_address_value, plan.address, plan.prefix, p.primaryIp))
+            ReviewLine(stringResource(R.string.mesh_review_hostname), plan.hostname)
             join.state?.radios?.forEach { r ->
                 val ssid = p.ssidFor(r.band)
-                if (ssid != null) ReviewLine(r.band, "${ssid.ssid} · ${if (ssid.encryption == "none") "open" else ssid.encryption}" +
-                    (if (MeshOps.roamingCapable(ssid.encryption)) " · 802.11r/k/v" else " · 802.11k/v") +
-                    (if (r.section == plan.meshRadio) " · mesh point on ${p.radioFor(r.band)?.channel?.let { "ch $it" } ?: "the primary's channel"}" else ""))
+                if (ssid != null) ReviewLine(
+                    r.band,
+                    listOfNotNull(
+                        ssid.ssid,
+                        if (ssid.encryption == "none") stringResource(R.string.mesh_review_open) else ssid.encryption, // i18n-keep: uci value
+                        if (MeshOps.roamingCapable(ssid.encryption)) "802.11r/k/v" else "802.11k/v", // i18n-keep-all: standard names
+                        if (r.section == plan.meshRadio) {
+                            stringResource(
+                                R.string.mesh_review_mesh_point,
+                                p.radioFor(r.band)?.channel?.let { stringResource(R.string.mesh_review_channel, it) }
+                                    ?: stringResource(R.string.mesh_review_primary_channel),
+                            )
+                        } else null,
+                    ).joinToString(" · "),
+                )
             }
-            ReviewLine("backhaul", plan.backhaul.label.lowercase())
-            plan.swap?.let { ReviewLine("package", "${it.install} replaces ${it.remove}") }
+            ReviewLine(stringResource(R.string.mesh_review_backhaul), stringResource(plan.backhaul.inline))
+            plan.swap?.let { ReviewLine(stringResource(R.string.mesh_review_package), stringResource(R.string.mesh_review_replaces, it.install, it.remove)) }
         }
-        plan.notes.forEach { NoteLine(it, Wrt.TextSecondary) }
+        plan.notes.forEach { NoteLine(it.resolve(), Wrt.TextSecondary) }
         OpsFold(plan.ops)
     }
     if (plan.problems.isNotEmpty()) {
-        MeshCard("Not yet", "The join will not run until these are sorted.") {
-            plan.problems.forEach { NoteLine(it, Wrt.Red) }
+        MeshCard(stringResource(R.string.mesh_review_not_yet), stringResource(R.string.mesh_review_not_yet_body)) {
+            plan.problems.forEach { NoteLine(it.resolve(), Wrt.Red) }
         }
     }
-    MeshCard("Then", "Once the config is written, this router changes address and your phone hops to ${p.ssids.firstOrNull()?.ssid ?: "the home Wi-Fi"} on its own. The app finds the node at ${plan.address} and confirms; if it cannot within ${MeshOps.ROLLBACK_SECONDS} seconds, the node puts everything back by itself.") {
+    MeshCard(
+        stringResource(R.string.mesh_review_then),
+        pluralStringResource(
+            R.plurals.mesh_review_then_body, MeshOps.ROLLBACK_SECONDS,
+            p.ssids.firstOrNull()?.ssid ?: stringResource(R.string.mesh_review_home_wifi), plan.address, MeshOps.ROLLBACK_SECONDS,
+        ),
+    ) {
         PrimaryButton(
-            "Join ${p.primaryName}",
+            stringResource(R.string.mesh_join_named, p.primaryName),
             Modifier.padding(top = 12.dp),
             color = if (plan.problems.isEmpty()) Wrt.Accent else Wrt.BgDeep,
             textColor = if (plan.problems.isEmpty()) Wrt.OnAccent else Wrt.TextDim,
@@ -1111,10 +1190,21 @@ private fun ReviewLine(label: String, value: String) {
 @Composable
 private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit) {
     MeshCard(
-        if (join.done) "Joined" else if (join.rolledBack) "Rolled back" else if (join.error != null) "Stopped" else "Joining…",
-        if (join.done) "${if (join.viaPrimary) join.name else "This router"} is a node of ${join.profile.primaryName} at ${join.newAddress}."
-        else if (join.viaPrimary) "Everything runs through ${join.profile.primaryName} over the cable; this phone stays where it is."
-        else "Stay near ${join.profile.primaryName}; the phone changes Wi-Fi on its own partway through.",
+        stringResource(
+            when {
+                join.done -> R.string.mesh_apply_joined
+                join.rolledBack -> R.string.mesh_apply_rolled_back
+                join.error != null -> R.string.mesh_apply_stopped
+                else -> R.string.mesh_apply_joining
+            },
+        ),
+        when {
+            join.done && join.viaPrimary ->
+                stringResource(R.string.mesh_apply_done_named, join.name, join.profile.primaryName, join.newAddress.toString())
+            join.done -> stringResource(R.string.mesh_apply_done_this, join.profile.primaryName, join.newAddress.toString())
+            join.viaPrimary -> stringResource(R.string.mesh_apply_via_primary, join.profile.primaryName)
+            else -> stringResource(R.string.mesh_apply_stay_near, join.profile.primaryName)
+        },
     ) {
         Column(Modifier.padding(top = 8.dp)) {
             join.steps.forEach { s ->
@@ -1131,36 +1221,41 @@ private fun ApplyStep(join: MeshJoin, onFinished: () -> Unit, onBack: () -> Unit
                         if (s.state == JoinStep.State.Running) StatusDot(tone, 6.dp, pulse = true, periodMs = 1200)
                     }
                     Column {
-                        Text(s.label, style = sans(12f, 600, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
-                        s.detail?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        Text(s.label.resolve(), style = sans(12f, 600, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary))
+                        s.detail?.resolve()?.let { Text(it, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
         }
-        join.error?.let { NoteLine(it, Wrt.Red) }
+        join.error?.let { NoteLine(it.resolve(), Wrt.Red) }
         if (!join.applying && !join.done) {
-            GhostButton("Back", Modifier.padding(top = 12.dp), onClick = onBack)
+            GhostButton(stringResource(R.string.common_back), Modifier.padding(top = 12.dp), onClick = onBack)
         }
     }
     if (join.done && join.backhaul == Backhaul.Wireless) {
         LaunchedEffect(join) { while (true) { join.checkLink(); delay(5_000) } }
-        MeshCard(
-            "Unplug the cable and place the node",
-            "Put it where it should live. Its mesh point looks for ${join.profile.primaryName} on its own; " +
-                "the line below updates every few seconds while this screen is open.",
-        ) {
+        MeshCard(stringResource(R.string.mesh_unplug_title), stringResource(R.string.mesh_unplug_body, join.profile.primaryName)) {
             val s = join.linkSignalDbm
             when {
-                !join.linkChecked -> StateLine("checking…", Wrt.TextDim)
-                s == null -> StateLine("no mesh peer yet", Wrt.Amber)
-                s < -75 -> StateLine("linked at $s dBm — weak, move it closer", Wrt.Amber)
-                else -> StateLine("linked at $s dBm", Wrt.Green)
+                !join.linkChecked -> StateLine(stringResource(R.string.mesh_unplug_checking), Wrt.TextDim)
+                s == null -> StateLine(stringResource(R.string.mesh_unplug_no_peer), Wrt.Amber)
+                s < -75 -> StateLine(stringResource(R.string.mesh_unplug_weak, s), Wrt.Amber)
+                else -> StateLine(stringResource(R.string.mesh_unplug_linked, s), Wrt.Green)
             }
-            NoteLine("If the link never comes up, plug the cable back in: the node works wired on any of its sockets now, and its 2.4 GHz SSID is on the air regardless.", Wrt.TextDim)
+            NoteLine(stringResource(R.string.mesh_unplug_note), Wrt.TextDim)
         }
     }
     if (join.done || join.rolledBack) {
-        PrimaryButton(if (join.done && !join.viaPrimary) "Open the node" else if (join.done) "Done" else if (join.viaPrimary) "Back" else "Back to the router") {
+        PrimaryButton(
+            stringResource(
+                when {
+                    join.done && !join.viaPrimary -> R.string.mesh_open_node
+                    join.done -> R.string.common_done
+                    join.viaPrimary -> R.string.common_back
+                    else -> R.string.mesh_back_to_router
+                },
+            ),
+        ) {
             onFinished()
         }
     }
@@ -1179,7 +1274,11 @@ fun LeaveMeshScreen(
     onLeft: (lanAddress: String?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var result by remember { mutableStateOf<String?>(null) }
+    // The router's own restore, and the phone's backup path, kept apart, with the app's one
+    // refusal of its own.
+    var result by remember { mutableStateOf<Outcome?>(null) }
+    var backupResult by remember { mutableStateOf<Outcome?>(null) }
+    var missing by remember { mutableStateOf<UiText?>(null) }
     var busy by remember { mutableStateOf(false) }
     var routerRestored by remember { mutableStateOf(false) }
     val snapshotName = entity.meshSnapshot
@@ -1192,12 +1291,13 @@ fun LeaveMeshScreen(
         if (!backup.loaded) backup.load()
         backup.refreshLocal()
         val local = backup.local.firstOrNull { it.file.name == snapshotName }
-        result = if (local != null) backup.stageLocal(local) else "Failed: $snapshotName is not on this phone."
+        if (local != null) backupResult = backup.stageLocal(local)
+        else missing = UiText.res(R.string.common_failed, UiText.res(R.string.mesh_leave_not_on_phone, snapshotName))
     }
     val rebooting = routerRestored || backup?.restoring == true
     BackHandler(enabled = !busy && !rebooting) { onBack() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Leave the mesh", onBack = { if (!busy && !rebooting) onBack() })
+        FormTopBar(stringResource(R.string.mesh_leave_title), onBack = { if (!busy && !rebooting) onBack() })
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1205,68 +1305,64 @@ fun LeaveMeshScreen(
             val candidate = backup?.candidate
             if (rebooting) {
                 val lan = if (routerRestored) store?.onRouterSnapshotLan else candidate?.lanAddress
-                MeshCard("Restored — rebooting", "The pre-mesh config is unpacked and the router is restarting with it. The connection has already dropped; that is expected.") {
-                    lan?.let { NoteLine("It comes back at $it, on its own subnet, behind its own WAN socket. The saved entry follows it there.", Wrt.Amber) }
-                    PrimaryButton("Done", Modifier.padding(top = 12.dp)) { onLeft(lan) }
+                MeshCard(stringResource(R.string.mesh_leave_rebooting_title), stringResource(R.string.mesh_leave_rebooting_body)) {
+                    lan?.let { NoteLine(stringResource(R.string.mesh_leave_comes_back_note, it), Wrt.Amber) }
+                    PrimaryButton(stringResource(R.string.common_done), Modifier.padding(top = 12.dp)) { onLeft(lan) }
                 }
                 return@Column
             }
             if (onRouter && store != null) {
-                MeshCard(
-                    "What happens",
-                    "The config this router had before it joined is kept on the router itself. It goes back on with " +
-                        "sysupgrade -r and the router reboots as exactly the router it was: its own address, its own " +
-                        "DHCP and firewall, its own SSIDs. No phone needs to hold anything for this.",
-                ) {
-                    ReviewLine("archive", "on the router")
-                    store.onRouterSnapshotLan?.let { ReviewLine("comes back at", it) }
-                    store.onRouterSnapshotHostname?.let { ReviewLine("hostname", it) }
-                    result?.let { NoteLine(it, if (it.startsWith("Failed")) Wrt.Red else Wrt.TextDim) }
-                    HoldButtonRow(if (busy) "Restoring…" else "Restore and leave", "Hold — the router reboots", danger = true, enabled = !busy) {
+                MeshCard(stringResource(R.string.mesh_leave_what_happens), stringResource(R.string.mesh_leave_body_router)) {
+                    ReviewLine(stringResource(R.string.mesh_leave_archive), stringResource(R.string.mesh_leave_on_router))
+                    store.onRouterSnapshotLan?.let { ReviewLine(stringResource(R.string.mesh_leave_comes_back_at), it) }
+                    store.onRouterSnapshotHostname?.let { ReviewLine(stringResource(R.string.mesh_review_hostname), it) }
+                    result?.let { NoteLine(it.text.resolve(), if (it.ok) Wrt.TextDim else Wrt.Red) }
+                    HoldButtonRow(
+                        stringResource(if (busy) R.string.mesh_restoring else R.string.mesh_restore_and_leave),
+                        stringResource(R.string.mesh_hold_reboot), danger = true, enabled = !busy,
+                    ) {
                         scope.launch {
                             busy = true
                             val out = store.restoreOnRouterSnapshot()
-                            if (out == "restored") routerRestored = true else result = out
+                            if (out.ok) routerRestored = true else result = out
                             busy = false
                         }
                     }
-                    if (result?.startsWith("Failed") == true) {
-                        HoldButtonRow("Forget the mesh anyway", "Hold to forget", danger = true) { onLeft(null) }
+                    if (result?.ok == false) {
+                        HoldButtonRow(stringResource(R.string.mesh_forget_anyway), stringResource(R.string.mesh_hold_forget), danger = true) { onLeft(null) }
                     }
                 }
                 return@Column
             }
             MeshCard(
-                "What happens",
-                if (snapshotName != null) {
-                    "The backup taken just before this router joined goes back on with sysupgrade -r, and the router reboots. " +
-                        "It is then exactly the router it was: its own address, its own DHCP and firewall, its own SSIDs."
-                } else {
-                    "There is no pre-mesh backup on this phone for this router, so the app can only forget the mesh. " +
-                        "The router keeps the node config until you restore it or reset it by hand."
-                },
+                stringResource(R.string.mesh_leave_what_happens),
+                stringResource(if (snapshotName != null) R.string.mesh_leave_body_phone else R.string.mesh_leave_body_none),
             ) {
                 if (snapshotName != null) {
-                    ReviewLine("archive", snapshotName)
-                    candidate?.lanAddress?.let { ReviewLine("comes back at", it) }
-                    candidate?.hostname?.let { ReviewLine("hostname", it) }
-                    result?.let { NoteLine(it, if (it.startsWith("Failed")) Wrt.Red else Wrt.TextDim) }
-                    backup?.progress?.let { NoteLine(it, Wrt.AccentInk) }
+                    ReviewLine(stringResource(R.string.mesh_leave_archive), snapshotName)
+                    candidate?.lanAddress?.let { ReviewLine(stringResource(R.string.mesh_leave_comes_back_at), it) }
+                    candidate?.hostname?.let { ReviewLine(stringResource(R.string.mesh_review_hostname), it) }
+                    missing?.let { NoteLine(it.resolve(), Wrt.Red) }
+                    backupResult?.let { NoteLine(it.text.resolve(), if (it.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.TextDim) }
+                    backup?.progress?.let { NoteLine(it.resolve(), Wrt.AccentInk) }
                     val ready = candidate != null && !busy && backup != null
-                    HoldButtonRow(if (busy) "Restoring…" else "Restore and leave", "Hold — the router reboots", danger = true, enabled = ready) {
+                    HoldButtonRow(
+                        stringResource(if (busy) R.string.mesh_restoring else R.string.mesh_restore_and_leave),
+                        stringResource(R.string.mesh_hold_reboot), danger = true, enabled = ready,
+                    ) {
                         scope.launch {
                             busy = true
                             val up = backup!!.upload()
-                            result = up
-                            if (!up.startsWith("Failed")) result = backup.restore()
+                            backupResult = up
+                            if (up.kind != Outcome.Kind.Failed) backupResult = backup.restore()
                             busy = false
                         }
                     }
-                    if (result?.startsWith("Failed") == true) {
-                        HoldButtonRow("Forget the mesh anyway", "Hold to forget", danger = true) { onLeft(null) }
+                    if (missing != null || backupResult?.kind == Outcome.Kind.Failed) {
+                        HoldButtonRow(stringResource(R.string.mesh_forget_anyway), stringResource(R.string.mesh_hold_forget), danger = true) { onLeft(null) }
                     }
                 } else {
-                    HoldButtonRow("Forget the mesh", "Hold to forget", danger = true) { onLeft(null) }
+                    HoldButtonRow(stringResource(R.string.mesh_forget), stringResource(R.string.mesh_hold_forget), danger = true) { onLeft(null) }
                 }
             }
         }

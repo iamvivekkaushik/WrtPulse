@@ -1,8 +1,10 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.util.Locale
 
-/** One entry in the country picker. */
+/** One entry in the country picker. [name] is already in the user's language (#18). */
 data class RegDomain(val code: String, val name: String) {
     val label: String get() = "$name · $code"
 }
@@ -25,16 +27,20 @@ object Regulatory {
     /** mac80211's world domain: the intersection of everyone's rules, so the safest. */
     const val WORLD = "00"
 
-    fun countries(): List<RegDomain> {
-        val world = RegDomain(WORLD, "World (most restrictive)")
+    /** [worldName] is the world domain's label, resolved by the caller: ops has no Context. */
+    fun countries(worldName: String): List<RegDomain> {
+        val world = RegDomain(WORLD, worldName)
         val rest = Locale.getISOCountries()
-            .map { code -> RegDomain(code, nameOf(code)) }
+            .map { code -> RegDomain(code, displayName(code)) }
             .sortedBy { it.name.lowercase() }
         return listOf(world) + rest
     }
 
-    fun nameOf(code: String): String {
-        if (code == WORLD) return "World (most restrictive)"
+    /** The world domain is ours to name; a country is the JVM's localised name, or its code. */
+    fun nameOf(code: String): UiText =
+        if (code == WORLD) UiText.res(R.string.country_world) else UiText.verbatim(displayName(code))
+
+    private fun displayName(code: String): String {
         val name = runCatching {
             Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.getDefault())
         }.getOrNull().orEmpty()
@@ -45,10 +51,10 @@ object Regulatory {
     fun isValidCode(code: String): Boolean =
         code == WORLD || (code.length == 2 && code.all { it in 'A'..'Z' })
 
-    fun search(term: String): List<RegDomain> {
+    fun search(term: String, worldName: String): List<RegDomain> {
         val query = term.trim()
-        if (query.isBlank()) return countries()
-        return countries().filter {
+        if (query.isBlank()) return countries(worldName)
+        return countries(worldName).filter {
             it.name.contains(query, ignoreCase = true) || it.code.equals(query, ignoreCase = true)
         }
     }
@@ -84,29 +90,22 @@ object Regulatory {
      * 2.4 GHz channels 12 and 13 are unusable in the US and Canada, and channel 14 exists
      * only in Japan. Everything else is left to the router, and said so.
      */
-    fun warnings(country: String, radios: List<WifiRadio>): List<String> = buildList {
+    fun warnings(country: String, radios: List<WifiRadio>): List<UiText> = buildList {
         val where = nameOf(country)
         radios.forEach { radio ->
             val channel = pinned(radio) ?: return@forEach
             when {
                 channel in 12..13 && country in NO_CHANNEL_12_13 ->
-                    add("${radio.section} is pinned to channel $channel, which $where does not " +
-                        "allow. Set it to auto, or the radio will not come back up.")
+                    add(UiText.res(R.string.country_warn_channel_illegal, radio.section, channel, where))
                 channel == 14 && country != "JP" ->
-                    add("${radio.section} is pinned to channel 14, which only Japan allows.")
+                    add(UiText.res(R.string.country_warn_channel_14, radio.section))
                 else ->
-                    add("${radio.section} is pinned to channel $channel. If $where does not " +
-                        "allow it the radio stays down — auto is the safe choice when changing " +
-                        "domain.")
+                    add(UiText.res(R.string.country_warn_channel_pinned, radio.section, channel, where))
             }
         }
-        if (country == WORLD) {
-            add("The world domain is the intersection of every country's rules, so it is the " +
-                "most restrictive setting and may drop channels you use today.")
-        }
-        add("The domain also caps transmit power, so range can change either way.")
-        add("This app does not carry a channel-by-channel legal database — the router's " +
-            "driver decides. If a radio does not come back, put its channel on auto.")
+        if (country == WORLD) add(UiText.res(R.string.country_warn_world))
+        add(UiText.res(R.string.country_warn_power))
+        add(UiText.res(R.string.country_warn_no_database))
     }
 
     /** US and Canada; the rest of the world permits 12 and 13. */

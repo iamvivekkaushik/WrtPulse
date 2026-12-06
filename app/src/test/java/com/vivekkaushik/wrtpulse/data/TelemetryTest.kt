@@ -6,6 +6,7 @@ import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -235,7 +236,7 @@ class TelemetryTest {
         // The chart follows the lowest-metric link, not the busiest or the last seen.
         assertEquals("eth1", t.wanDevice)
         assertEquals(10f, t.down.last(), 0.1f)
-        assertTrue(t.deviceTotals["phy0-sta0"]!!.startsWith("since boot"))
+        assertTrue(t.deviceTotals["phy0-sta0"]!!.en().startsWith("since boot"))
 
         // Each uplink also keeps its OWN window. The WAN screen draws one interface at a
         // time, and drawing the shared `down` under every chip put the primary's spikes on
@@ -281,7 +282,7 @@ class TelemetryTest {
             /sys/class/net/phy1-ap0/phy80211/name:phy1
         """.trimIndent()
         t.ingest(mapOf("essid" to essid, "temp" to temp), 0L)
-        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label })
+        assertEquals(listOf("Wi-Fi 5G radio", "CPU"), t.temps!!.map { it.label.en() })
         // The first reading fills the line instead of climbing from zero.
         assertTrue(t.tempSpark.all { it == 61f })
 
@@ -309,7 +310,7 @@ class TelemetryTest {
         assertTrue(t.tempSpark.all { it == 61f })
         // The CPU gets hotter than the radio: the line is the CPU's, 54 then 70, ending at the tile's number.
         t.ingest(mapOf("temp" to both.replace("54000", "70000").replace("61000", "62000")), 1L)
-        assertEquals("CPU", t.temps!!.first().label)
+        assertEquals("CPU", t.temps!!.first().label.en())
         assertEquals(70f, t.tempSpark.last(), 0.001f)
         assertEquals(54f, t.tempSpark[t.tempSpark.size - 2], 0.001f)
         assertTrue(t.tempSpark.dropLast(1).all { it == 54f })
@@ -373,7 +374,7 @@ class TelemetryTest {
         val t = Telemetry(session)
         val disk = t.readDiskTemps().single()
         assertEquals(listOf(com.vivekkaushik.wrtpulse.ops.Commands.DISK_TEMPS), sent)
-        assertEquals("Disk", disk.label)
+        assertEquals("Disk", disk.label.en())
         assertEquals(38f, disk.celsius, 0.001f)
         fail = java.io.IOException("channel is not opened")
         assertTrue(t.readDiskTemps().isEmpty())

@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ui
 
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.ops.CaseSocket
 import com.vivekkaushik.wrtpulse.ops.SocketRole
 import com.vivekkaushik.wrtpulse.ui.screens.heldSocketIndex
@@ -31,10 +32,10 @@ class AddNodeTest {
         assertEquals(3, targetIndex(stock, "port 3", isPrimary = true))
         assertEquals(1, targetIndex(stock, "?", isPrimary = false))          // first LAN
         // The Deco: two sockets, WAN on the first, the second held — index 1, not "port 5" → 4.
-        val deco = listOf(CaseSocket("sw:3", "WAN", SocketRole.Wan), CaseSocket("sw:5", "lan2", SocketRole.Held))
+        val deco = listOf(CaseSocket("sw:3", UiText.verbatim("WAN"), SocketRole.Wan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Held))
         assertEquals(1, targetIndex(deco, "port 5", isPrimary = true))
         // A real list with no held socket still never points off the end.
-        val two = listOf(CaseSocket("sw:3", "lan1", SocketRole.Lan), CaseSocket("sw:5", "lan2", SocketRole.Lan))
+        val two = listOf(CaseSocket("sw:3", UiText.verbatim("lan1"), SocketRole.Lan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Lan))
         assertEquals(1, targetIndex(two, "port 5", isPrimary = true))
     }
 }

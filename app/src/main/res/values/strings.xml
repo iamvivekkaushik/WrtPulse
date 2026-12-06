@@ -1,3 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Words shared by every screen (#18). Keys: common_<purpose>. Before adding a key to an area
+    file, look here: "Working…", "Close", "Back" and "Failed: …" exist once.
+    Area files: strings_<area>.xml, keys <screen>_<element>_<purpose>. Rules for the sweep:
+    ~/.cache/wrtpulse/p2-stack/i18n-plan.md (and the KDoc on text/UiText.kt).
+-->
 <resources>
-    <string name="app_name">WrtPulse</string>
+    <string name="app_name" translatable="false">WrtPulse</string>
+
+    <string name="common_working">Working…</string>
+    <string name="common_close">Close</string>
+    <string name="common_back">Back</string>
+    <string name="common_reread">Re-read</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_done">Done</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_add">Add</string>
+    <string name="common_save">Save</string>
+    <string name="common_saving">Saving…</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_removing">Removing…</string>
+    <string name="common_run">Run</string>
+    <string name="common_scan">Scan</string>
+    <string name="common_rescan">Rescan</string>
+    <string name="common_label_password">PASSWORD</string>
+    <string name="common_cd_show">show</string>
+    <string name="common_cd_hide">hide</string>
+    <string name="common_cd_paste">paste</string>
+    <string name="common_share">Share</string>
+    <string name="common_copied">Copied to the clipboard.</string>
+    <string name="common_applying">Applying…</string>
+    <string name="common_review_apply">Review &amp; Apply</string>
+    <string name="common_review_changes">Review changes</string>
+    <string name="common_discard_all">Discard all</string>
+    <!-- Tag beside a field or card the user has changed but not applied yet. -->
+    <string name="common_tag_edited">EDITED</string>
+    <!-- Swipe actions on a list row. -->
+    <string name="common_action_edit">Edit</string>
+    <string name="common_action_delete">Delete</string>
+    <string name="common_action_undo">Undo</string>
+    <string name="common_tag_new">NEW</string>
+    <!-- Tag on a row staged for deletion. -->
+    <string name="common_tag_deleting">DELETING</string>
+    <!-- The review sheet's count of uci operations. -->
+    <plurals name="common_review_ops">
+        <item quantity="one">uci batch · %1$d op</item>
+        <item quantity="other">uci batch · %1$d ops</item>
+    </plurals>
+    <!-- %1$s: a uci path (wireless.wifinet0) whose section has no options. -->
+    <string name="common_uci_empty">%1$s has no options set.</string>
+    <string name="common_uci_unreadable">could not read %1$s</string>
+    <plurals name="common_apply_changes">
+        <item quantity="one">Apply %1$d change</item>
+        <item quantity="other">Apply %1$d changes</item>
+    </plurals>
+    <!-- The journal's rollback line when an apply arms no rollback. -->
+    <string name="common_rollback_none">none armed</string>
+    <!-- The SSH round trip shown in a screen's top bar. -->
+    <string name="common_latency_ms">%1$d ms</string>
+    <!-- Wraps a reason: an error message, or a line the router printed (left in English). -->
+    <string name="common_failed">Failed: %1$s</string>
+    <!-- When the router printed nothing: the command's exit status. -->
+    <string name="common_exit_code">exit %1$d</string>
+    <!-- Two sentences shown as one paragraph. Languages written without spaces drop the space. -->
+    <string name="common_sentences_2">%1$s %2$s</string>
+    <!-- Lists inside a sentence (names, sockets, addresses), folded two at a time. -->
+    <string name="common_list_comma">%1$s, %2$s</string>
+    <string name="common_list_and">%1$s and %2$s</string>
+    <string name="common_list_semicolon">%1$s; %2$s</string>
+    <!-- Parts of a status line, each its own phrase: "wg0 up · 2 peers". -->
+    <string name="common_list_dot">%1$s · %2$s</string>
+    <string name="common_run_test">Run test</string>
+    <!-- A search with no results. %1$s: what was typed. -->
+    <string name="common_no_match">Nothing matches “%1$s”</string>
+    <!-- Under a shortened command: tap to see the whole of it. -->
+    <string name="common_view_command">· view command</string>
+    <!-- An apply with the router's rollback armed (WAN, static routes): the notice, and the journal's words. -->
+    <string name="common_applied_disarmed">Applied — rollback disarmed</string>
+    <string name="common_journal_reread">re-read after the reload, as staged</string>
+    <!-- %1$d: the rollback window in seconds. -->
+    <string name="common_rollback_disarmed">armed %1$d s · disarmed</string>
+    <string name="common_rollback_armed">armed %1$d s</string>
+    <!-- Journal: an apply left (screen closed) before the confirm answered; the router's own watcher puts the old config back. -->
+    <string name="common_rollback_unconfirmed">armed %1$d s · not confirmed; the router\'s watcher puts the old config back</string>
+    <string name="common_rollback_put_back">armed %1$d s · the router put the old config back</string>
+    <!-- A switch or feature that is off (a hub row, a status tile). -->
+    <string name="common_off">off</string>
+    <!-- Where a reason would go and the router gave none. -->
+    <string name="common_no_answer">no answer</string>
+    <!-- The button on an offer to install a package. -->
+    <string name="common_set_up">Set up</string>
+    <!-- How long ago something happened: a peer's handshake, a backup. "s", "min", "h", "d" are units. -->
+    <plurals name="common_age_s">
+        <item quantity="one">%1$d s ago</item>
+        <item quantity="other">%1$d s ago</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="one">%1$d d ago</item>
+        <item quantity="other">%1$d d ago</item>
+    </plurals>
+    <!-- Bytes sent over the SSH channel and counted by the router. %1$d: what arrived; %2$d: what was sent. -->
+    <plurals name="common_received_bytes">
+        <item quantity="one">the router received %1$d of %2$d byte.</item>
+        <item quantity="other">the router received %1$d of %2$d bytes.</item>
+    </plurals>
+    <!-- After a file was sent to the router: its sha256 there is not the phone's. -->
+    <string name="common_hash_mismatch">the router\'s hash of the file does not match the phone\'s.</string>
+    <string name="common_reading">reading…</string>
+    <!-- Under a hold-to-confirm button. -->
+    <string name="common_hold_hint">Hold 3 s to confirm · release to cancel</string>
+    <!-- Heading over the command a hold-to-confirm button runs. -->
+    <string name="common_runs_on_hold"># runs on hold</string>
+    <!-- A router that did not answer: a status chip, a ping, the journal's missing exit code. -->
+    <string name="common_no_reply">no reply</string>
+    <string name="common_not_connected">Not connected.</string>
+    <!-- Under a review sheet: drop every staged change. -->
+    <string name="common_revert_all">Revert all</string>
+    <string name="common_nothing_runs">Nothing runs until you apply.</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_copied_short">Copied</string>
+    <string name="common_run_again">Run again</string>
+    <!-- Under a hold-to-confirm button. %1$d: seconds to hold. -->
+    <plurals name="common_hold_for">
+        <item quantity="one">Hold for %1$d s</item>
+        <item quantity="other">Hold for %1$d s</item>
+    </plurals>
+
+    <!-- App shell: the bottom navigation's tabs. -->
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_network">Network</string>
+    <string name="tab_clients">Clients</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="tab_system">System</string>
+    <!-- App shell › top bar: how long the router took to run the last poll, shown when slow. -->
+    <string name="shell_poll_ms">poll %1$d ms</string>
+    <!-- The strip under the top bar while the router is not answering. %1$s: the router's name. -->
+    <string name="shell_reconnecting_attempt">Reconnecting to %1$s — attempt %2$d of %3$d</string>
+    <string name="shell_reconnecting">Reconnecting to %1$s…</string>
+    <!-- %2$d: seconds since the last reply. -->
+    <plurals name="shell_no_reply_for">
+        <item quantity="one">No reply from %1$s for %2$d s — retrying</item>
+        <item quantity="other">No reply from %1$s for %2$d s — retrying</item>
+    </plurals>
+    <string name="shell_no_reply">No reply from %1$s — retrying</string>
+    <!-- Opens the router switcher. -->
+    <string name="shell_switch">Switch</string>
+    <!-- App shell › the router switcher sheet. -->
+    <string name="switcher_title">Switch router</string>
+    <string name="switcher_manage">Manage</string>
+    <!-- A router being reconnected to. %1$d: the attempt; %2$d: how many there will be. -->
+    <string name="switcher_retry">retry %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">tap to connect</string>
+    <string name="switcher_cd_selected">selected</string>
+    <string name="switcher_add">Add router</string>
+    <!-- The screen-lock prompt before saved routers open. -->
+    <string name="biometric_title">Unlock WrtPulse</string>
+    <string name="biometric_subtitle">Your screen lock protects saved router credentials</string>
+
+    <!-- The SSH transport's failures (net/SshModels.kt), shown after "Failed: " and the like. %1$s: the router's address, 192.168.1.1 or host:port. -->
+    <string name="net_unreachable">Can\'t reach %1$s</string>
+    <string name="net_auth_failed">Authentication rejected by %1$s</string>
+    <string name="net_unknown_host_key">Unrecognised host key for %1$s</string>
+    <string name="net_host_key_changed">Host key for %1$s changed</string>
+    <!-- A command that failed. %1$s: the command (or a short name for it), shown in backticks; %2$d: its exit code, not a count. -->
+    <string name="net_command_failed">`%1$s` exited %2$d</string>
+    <!-- The same with what the command printed on stderr, %3$s, as the router wrote it. -->
+    <string name="net_command_failed_said">`%1$s` exited %2$d: %3$s</string>
+    <string name="net_disconnected">Connection lost</string>
+    <!-- %1$s: the command that ran out of time, as the app ran it. -->
+    <string name="net_timeout">Timed out: %1$s</string>
+    <string name="net_timeout_connecting">Timed out: connecting to %1$s</string>
 </resources>

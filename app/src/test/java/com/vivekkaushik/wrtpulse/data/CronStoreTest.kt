@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -126,9 +127,9 @@ class CronStoreTest {
         assertTrue(store.add(d))
         val o = store.outcome!!
         assertTrue(o.lines.toString(), o.ok)
-        assertTrue(o.lines.toString(), o.lines.any { it.startsWith("Added: 2 lines tagged wrtpulse:s1") })
-        assertTrue(o.lines.toString(), o.lines.any { it == "The other 3 lines read back unchanged, in order." })
-        assertTrue(o.lines.toString(), o.lines.any { it.startsWith("cron restarted") })
+        assertTrue(o.lines.toString(), o.lines.any { it.en().startsWith("Added: 2 lines tagged wrtpulse:s1") })
+        assertTrue(o.lines.toString(), o.lines.any { it.en() == "The other 3 lines read back unchanged, in order." })
+        assertTrue(o.lines.toString(), o.lines.any { it.en().startsWith("cron restarted") })
         assertEquals(others + plan.lines.joinToString("\n") + "\n", router.crontab.readText())
         assertEquals(1, store.state!!.jobs.size)
         // The next one gets the next id.
@@ -144,7 +145,7 @@ class CronStoreTest {
         router.crontab.appendText("0 4 * * * ${Cron.REBOOT_COMMAND} # wrtpulse:s1\n")
         val before = router.crontab.readText()
         assertFalse(store.add(CronDraft(CronAction.REBOOT)))
-        assertTrue(store.outcome!!.lines.single().contains("is in the crontab already"))
+        assertTrue(store.outcome!!.lines.single().en().contains("is in the crontab already"))
         assertEquals(before, router.crontab.readText())
         // The re-read after the refusal picked up their job.
         assertEquals(1, store.state!!.jobs.size)
@@ -158,14 +159,14 @@ class CronStoreTest {
         store.load()
         val job = store.state!!.jobs.single()
         assertTrue(store.setEnabled(job, on = false))
-        assertTrue(store.outcome!!.lines.first().startsWith("Switched off"))
+        assertTrue(store.outcome!!.lines.first().en().startsWith("Switched off"))
         assertEquals("#$reboot\n$others", router.crontab.readText())
         assertFalse(store.state!!.jobs.single().enabled)
         assertTrue(store.setEnabled(store.state!!.jobs.single(), on = true))
         assertEquals("$reboot\n$others", router.crontab.readText())
         assertTrue(store.delete(store.state!!.jobs.single()))
         assertEquals(others, router.crontab.readText())
-        assertTrue(store.outcome!!.lines.first().startsWith("Deleted"))
+        assertTrue(store.outcome!!.lines.first().en().startsWith("Deleted"))
         assertTrue(store.state!!.jobs.isEmpty())
     }
 
@@ -177,7 +178,7 @@ class CronStoreTest {
         assertTrue(store.delete(store.state!!.jobs.single()))
         assertEquals("", router.crontab.readText())
         assertTrue(store.outcome!!.lines.toString(), store.outcome!!.ok)
-        assertTrue(store.outcome!!.lines.toString(), store.outcome!!.lines.last().startsWith("cron restarted"))
+        assertTrue(store.outcome!!.lines.toString(), store.outcome!!.lines.last().en().startsWith("cron restarted"))
     }
 
     @Test
@@ -186,6 +187,7 @@ class CronStoreTest {
         val store = store(router)
         store.load()
         assertFalse(store.add(CronDraft(CronAction.WIFI_OFF, "guest;reboot", from = "23:00", to = "06:00")))
+        assertEquals(listOf("guest;reboot is not a named network or radio on this router."), store.outcome!!.lines.map { it.en() })
         assertEquals(listOf(Commands.CRON_STATE), router.execs)
         assertEquals(others, router.crontab.readText())
     }

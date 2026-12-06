@@ -29,11 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.data.AddressPlacement
 import com.vivekkaushik.wrtpulse.data.LanClient
 import com.vivekkaushik.wrtpulse.data.LanStore
 import com.vivekkaushik.wrtpulse.data.PortState
@@ -44,6 +49,8 @@ import com.vivekkaushik.wrtpulse.ops.IpMath
 import com.vivekkaushik.wrtpulse.ops.NetDev
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.SwitchDev
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -60,8 +67,8 @@ import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
 
-private enum class LanTab(val label: String) {
-    Subnet("Subnet"), Dhcp("DHCP"), Leases("Leases"), Vlans("VLANs")
+private enum class LanTab(@param:StringRes val label: Int) {
+    Subnet(R.string.lan_tab_subnet), Dhcp(R.string.lan_tab_dhcp), Leases(R.string.lan_tab_leases), Vlans(R.string.lan_tab_vlans)
 }
 
 /**
@@ -87,7 +94,7 @@ fun LanScreen(
     var prefill by remember { mutableStateOf<LanClient?>(null) }
     var creatingVlan by remember { mutableStateOf(false) }
     var uciPath by remember { mutableStateOf<String?>(null) }
-    var uciText by remember { mutableStateOf<String?>(null) }
+    var uciText by remember { mutableStateOf<UiText?>(null) }
 
     com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, LAN_REFRESH_MS)
     LaunchedEffect(uciPath) {
@@ -97,9 +104,9 @@ fun LanScreen(
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("LAN & local network", onBack) {
+        FormTopBar(stringResource(R.string.lan_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -108,7 +115,7 @@ fun LanScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage its LAN.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.lan_no_router), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -123,7 +130,7 @@ fun LanScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             LanTab.entries.forEach { entry ->
-                FilterChip(entry.label, tab == entry, size = 11.5f, padH = 12.dp, padV = 5.dp) {
+                FilterChip(stringResource(entry.label), tab == entry, size = 11.5f, padH = 12.dp, padV = 5.dp) {
                     tab = entry
                 }
             }
@@ -146,8 +153,8 @@ fun LanScreen(
         if (store.pendingCount > 0) {
             FormActionBar(
                 pendingCount = store.pendingCount,
-                countLabel = if (store.pendingCount == 1) "1 unsaved change" else "${store.pendingCount} unsaved changes",
-                saveLabel = "Review & Apply",
+                countLabel = pluralStringResource(R.plurals.lan_unsaved, store.pendingCount, store.pendingCount),
+                saveLabel = stringResource(R.string.common_review_apply),
                 saveEnabled = true,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -201,7 +208,7 @@ fun LanScreen(
         }
     }
     SheetHost(visible = uciPath != null, onDismiss = { uciPath = null }) {
-        UciSheetContent(uciPath.orEmpty(), uciText) { uciPath = null }
+        UciSheetContent(uciPath.orEmpty(), uciText?.resolve()) { uciPath = null }
     }
 }
 
@@ -228,16 +235,16 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
     ) {
         if (!store.loaded) {
             Text(
-                store.error ?: "reading network config over ssh…",
+                store.error?.resolve() ?: stringResource(R.string.lan_reading_config),
                 style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
             )
         }
         FactsCard(
             listOf(
-                "IPV4" to live?.address.orEmpty().ifBlank { net?.ipaddr.orEmpty() },
-                "NETMASK" to net?.netmask.orEmpty().ifBlank { IpMath.netmaskOf(prefix) },
-                "BROADCAST" to broadcast.orEmpty(),
-                "GATEWAY MAC" to mac,
+                stringResource(R.string.lan_fact_ipv4) to live?.address.orEmpty().ifBlank { net?.ipaddr.orEmpty() },
+                stringResource(R.string.lan_fact_netmask) to net?.netmask.orEmpty().ifBlank { IpMath.netmaskOf(prefix) },
+                stringResource(R.string.lan_fact_broadcast) to broadcast.orEmpty(),
+                stringResource(R.string.lan_fact_gateway_mac) to mac,
             )
         )
         // The design labels this field GATEWAY IP. It is the router's own LAN address —
@@ -245,7 +252,7 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
         // so the label says which one is being written.
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel("ROUTER IP")
+                FieldLabel(stringResource(R.string.lan_label_router_ip))
                 if (store.movesAddress) StatusDot(Wrt.AccentInk, 5.dp)
             }
             FormTextField(store.routerIp, { store.stageRouterIp(it) }) {
@@ -253,14 +260,13 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
                 else Icon(WrtIcons.Warning, null, Modifier.size(15.dp), tint = Wrt.Red)
             }
             Text(
-                if (parsed != null) "Valid — each octet 0–255"
-                else "Four numbers 0–255, separated by dots.",
+                stringResource(if (parsed != null) R.string.lan_ip_valid else R.string.lan_ip_invalid),
                 style = sans(10.5f, 400, if (parsed != null) Wrt.TextDim else Wrt.Red),
                 modifier = Modifier.padding(top = 5.dp),
             )
         }
         Column {
-            FieldLabel("SUBNET MASK")
+            FieldLabel(stringResource(R.string.lan_label_mask))
             Row(
                 Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -271,20 +277,22 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
                 MaskChip("/16", prefix == 16 && !customMask) {
                     customMask = false; store.stageNetmask(IpMath.netmaskOf(16))
                 }
-                MaskChip("Custom", customMask || (prefix != 24 && prefix != 16)) { customMask = true }
+                MaskChip(stringResource(R.string.lan_mask_custom), customMask || (prefix != 24 && prefix != 16)) { customMask = true }
             }
             if (customMask || (prefix != 24 && prefix != 16)) {
                 FormTextField(store.netmask, { store.stageNetmask(it) })
                 Text(
-                    IpMath.prefixOf(store.netmask)?.let { "/$it · ${IpMath.usableHosts(it)} usable addresses" }
-                        ?: "A netmask is a run of ones then zeros — 255.255.255.0, not 255.0.255.0.",
+                    IpMath.prefixOf(store.netmask)?.let {
+                        val hosts = IpMath.usableHosts(it)
+                        pluralStringResource(R.plurals.lan_mask_hosts, hosts.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), it, hosts.toString())
+                    } ?: stringResource(R.string.lan_mask_invalid),
                     style = sans(10.5f, 400, if (IpMath.prefixOf(store.netmask) != null) Wrt.TextDim else Wrt.Red),
                     modifier = Modifier.padding(top = 5.dp),
                 )
             }
         }
         Column {
-            FieldLabel("DNS OVERRIDE")
+            FieldLabel(stringResource(R.string.lan_label_dns))
             Row(
                 Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -292,47 +300,43 @@ private fun SubnetTab(store: LanStore, onShowUci: (String) -> Unit) {
                 store.dns.forEach { entry ->
                     RemovableChip(entry) { store.stageDns(store.dns - entry) }
                 }
-                DashedChip("Add DNS") { addingDns = true }
+                DashedChip(stringResource(R.string.lan_add_dns)) { addingDns = true }
             }
             Text(
-                "The resolvers the router itself uses. Clients still ask the router.",
+                stringResource(R.string.lan_dns_hint),
                 style = sans(10.5f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
         if (store.movesAddress) {
-            NoteCard(
-                "Changing the router IP ends this connection. The phone keeps an address on " +
-                    "the old subnet until its lease renews, so reconnect at ${store.routerIp} " +
-                    "after that — the app cannot follow the router across subnets on its own."
-            )
+            NoteCard(stringResource(R.string.lan_moves_note, store.routerIp))
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Row(
             Modifier.padding(top = 2.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                "$ uci set network.${store.section}.ipaddr='${store.routerIp}'",
+                "$ uci set network.${store.section}.ipaddr='${store.routerIp}'", // i18n-keep: the command shown
                 style = mono(10f, 500, Wrt.TextDim),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             Text(
-                "· view command",
+                stringResource(R.string.common_view_command),
                 style = mono(10f, 600, Wrt.AccentInk),
-                modifier = Modifier.clickable { onShowUci("network.${store.section}") },
+                modifier = Modifier.clickable { onShowUci("network.${store.section}") }, // i18n-keep: uci path
             )
         }
     }
 
     if (addingDns) {
         TextEntryDialog(
-            title = "Add DNS server",
+            title = stringResource(R.string.lan_add_dns_title),
             hint = "9.9.9.9",
             validate = { IpMath.valid(it) },
-            error = "Not an IPv4 address.",
+            error = stringResource(R.string.lan_add_dns_error),
             onDismiss = { addingDns = false },
             onDone = { store.stageDns(store.dns + it.trim()); addingDns = false },
         )
@@ -364,13 +368,13 @@ private fun DhcpTab(store: LanStore) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("DHCP server", style = sans(14f, 650))
+                Text(stringResource(R.string.lan_dhcp_server), style = sans(14f, 650))
+                val device = (store.net?.device ?: store.live?.device).orEmpty()
                 Text(
-                    if (store.pool == null) "no dhcp section for ${store.section}"
+                    if (store.pool == null) stringResource(R.string.lan_dhcp_no_section, store.section)
                     else listOf(
-                        (if (store.dnsmasqRunning) "dnsmasq on " else "dnsmasq stopped · ") +
-                            (store.net?.device ?: store.live?.device).orEmpty(),
-                        "$leaseCount active lease${if (leaseCount == 1) "" else "s"}",
+                        stringResource(if (store.dnsmasqRunning) R.string.lan_dhcp_dnsmasq_on else R.string.lan_dhcp_dnsmasq_stopped, device),
+                        pluralStringResource(R.plurals.lan_dhcp_active_leases, leaseCount, leaseCount),
                     ).joinToString(" · "),
                     style = sans(11f, 400, if (store.dnsmasqRunning) Wrt.TextDim else Wrt.Amber),
                     modifier = Modifier.padding(top = 2.dp),
@@ -382,23 +386,23 @@ private fun DhcpTab(store: LanStore) {
             PoolCard(store)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("START OFFSET")
+                    FieldLabel(stringResource(R.string.lan_label_pool_start))
                     FormTextField(store.poolStart.toString(), { store.stagePoolStart(it.filter { c -> c.isDigit() }) })
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("MAX LEASES")
+                    FieldLabel(stringResource(R.string.lan_label_pool_limit))
                     FormTextField(store.poolLimit.toString(), { store.stagePoolLimit(it.filter { c -> c.isDigit() }) })
                 }
             }
             Column {
-                FieldLabel("LEASE TIME")
+                FieldLabel(stringResource(R.string.lan_label_lease_time))
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     LanStore.LEASE_CHOICES.forEach { choice ->
                         MaskChip(
-                            if (choice == "infinite") "∞" else choice.replace("h", " h").replace("d", " d"),
+                            if (choice == "infinite") "∞" else choice.replace("h", " h").replace("d", " d"), // i18n-keep-all: dnsmasq's lease units
                             store.leaseTime == choice,
                         ) { store.stageLeaseTime(choice) }
                     }
@@ -417,9 +421,9 @@ private fun DhcpTab(store: LanStore) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Advanced — DHCP options", style = sans(13f, 600))
+                        Text(stringResource(R.string.lan_dhcp_advanced), style = sans(13f, 600))
                         Text(
-                            "${store.dhcpOptions.size} custom option${if (store.dhcpOptions.size == 1) "" else "s"}",
+                            pluralStringResource(R.plurals.lan_dhcp_custom_options, store.dhcpOptions.size, store.dhcpOptions.size),
                             style = sans(10.5f, 400, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -442,7 +446,7 @@ private fun DhcpTab(store: LanStore) {
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                "opt ${option.substringBefore(',')}",
+                                stringResource(R.string.lan_dhcp_opt, option.substringBefore(',')),
                                 style = mono(10f, 600, Wrt.AccentInk),
                                 modifier = Modifier.width(56.dp),
                             )
@@ -455,7 +459,7 @@ private fun DhcpTab(store: LanStore) {
                             )
                             Icon(
                                 WrtIcons.Close,
-                                "remove",
+                                stringResource(R.string.lan_cd_remove),
                                 Modifier.size(13.dp).clickable {
                                     store.stageDhcpOptions(store.dhcpOptions - option)
                                 },
@@ -469,14 +473,14 @@ private fun DhcpTab(store: LanStore) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(WrtIcons.Plus, null, Modifier.size(11.dp), tint = Wrt.TextTertiary)
-                        Text("Add option", style = sans(11.5f, 600, Wrt.TextTertiary))
+                        Text(stringResource(R.string.lan_add_option), style = sans(11.5f, 600, Wrt.TextTertiary))
                     }
                 }
             }
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Text(
-            "$ uci show dhcp.${store.pool?.section ?: store.section}",
+            "$ uci show dhcp.${store.pool?.section ?: store.section}", // i18n-keep: the command shown
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -484,10 +488,10 @@ private fun DhcpTab(store: LanStore) {
 
     if (addingOption) {
         TextEntryDialog(
-            title = "Add DHCP option",
+            title = stringResource(R.string.lan_add_option_title),
             hint = "42,192.168.1.10",
             validate = { it.contains(',') && it.substringBefore(',').toIntOrNull() != null },
-            error = "dnsmasq wants code,value — e.g. 42,192.168.1.10.",
+            error = stringResource(R.string.lan_add_option_error),
             onDismiss = { addingOption = false },
             onDone = { store.stageDhcpOptions(store.dhcpOptions + it.trim()); addingOption = false },
         )
@@ -507,13 +511,13 @@ private fun PoolCard(store: LanStore) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         SectionLabel(
-            "ADDRESS POOL — " + (network?.let { "${IpMath.format(it)}/${store.prefix}" } ?: "—"),
+            stringResource(R.string.lan_pool_label, network?.let { "${IpMath.format(it)}/${store.prefix}" } ?: "—"),
             size = 9.5f,
             tracking = 0.12,
         )
         if (network == null || range == null) {
             Text(
-                "The pool does not fit inside this subnet.",
+                stringResource(R.string.lan_pool_no_fit),
                 style = sans(11f, 500, Wrt.Red),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -538,12 +542,13 @@ private fun PoolCard(store: LanStore) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                ".${range.first - network}–.${range.last - network} pool",
+                stringResource(R.string.lan_pool_range, range.first - network, range.last - network),
                 style = mono(9.5f, 600, Wrt.AccentInk),
             )
             FlexSpacer()
+            val size = range.last - range.first + 1
             Text(
-                "${range.last - range.first + 1} addresses · ${store.leases.size} used",
+                pluralStringResource(R.plurals.lan_pool_size, size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), size, store.leases.size),
                 style = mono(9.5f, 500, Wrt.TextTertiary),
             )
         }
@@ -553,24 +558,25 @@ private fun PoolCard(store: LanStore) {
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(Modifier.size(8.dp).background(Wrt.Amber.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
-            Text("${store.routerIp} gateway (reserved)", style = mono(9.5f, 500, Wrt.TextTertiary))
+            Text(stringResource(R.string.lan_pool_gateway, store.routerIp), style = mono(9.5f, 500, Wrt.TextTertiary))
         }
     }
 }
 
-/** dnsmasq's numeric options, named where the number is one people meet. */
+/** dnsmasq's numeric options, named where the number is one people meet — by dnsmasq's own names. */
+@Composable
 private fun dhcpOptionLabel(option: String): String {
     val code = option.substringBefore(',')
     val value = option.substringAfter(',', "")
     val name = when (code) {
-        "3" -> "router"
-        "6" -> "dns"
-        "42" -> "ntp"
-        "44" -> "netbios-ns"
-        "119" -> "search"
-        "121" -> "static-route"
-        "252" -> "wpad"
-        else -> "option $code"
+        "3" -> "router" // i18n-keep: dnsmasq option name
+        "6" -> "dns" // i18n-keep: dnsmasq option name
+        "42" -> "ntp" // i18n-keep: dnsmasq option name
+        "44" -> "netbios-ns" // i18n-keep: dnsmasq option name
+        "119" -> "search" // i18n-keep: dnsmasq option name
+        "121" -> "static-route" // i18n-keep: dnsmasq option name
+        "252" -> "wpad" // i18n-keep: dnsmasq option name
+        else -> stringResource(R.string.lan_dhcp_option_n, code)
     }
     return "$name · $value"
 }
@@ -602,10 +608,10 @@ private fun LeasesTab(
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                SegmentTab("Active clients · ${clients.size}", !showReservations, Modifier.weight(1f)) {
+                SegmentTab(stringResource(R.string.lan_seg_active, clients.size), !showReservations, Modifier.weight(1f)) {
                     showReservations = false
                 }
-                SegmentTab("Reservations · ${rows.count { !it.deleting }}", showReservations, Modifier.weight(1f)) {
+                SegmentTab(stringResource(R.string.lan_seg_reservations, rows.count { !it.deleting }), showReservations, Modifier.weight(1f)) {
                     showReservations = true
                 }
             }
@@ -614,7 +620,7 @@ private fun LeasesTab(
             ) {
                 if (!store.loaded) {
                     Text(
-                        store.error ?: "reading leases over ssh…",
+                        store.error?.resolve() ?: stringResource(R.string.lan_reading_leases),
                         style = mono(9.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
                     )
@@ -622,7 +628,7 @@ private fun LeasesTab(
                 if (!showReservations) {
                     clients.forEach { client -> ClientLeaseRow(client, now) { onReserve(client) } }
                     if (store.loaded && clients.isEmpty()) {
-                        EmptyLine("Nothing has taken a lease and nothing is in the neighbour table.")
+                        EmptyLine(stringResource(R.string.lan_leases_empty))
                     }
                 } else {
                     rows.forEach { row ->
@@ -632,7 +638,7 @@ private fun LeasesTab(
                             onEdit = { onEdit(row) },
                         )
                     }
-                    if (rows.isEmpty()) EmptyLine("No static leases. The + button adds one.")
+                    if (rows.isEmpty()) EmptyLine(stringResource(R.string.lan_resv_empty))
                 }
                 Spacer(Modifier.height(78.dp))
             }
@@ -646,7 +652,7 @@ private fun LeasesTab(
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(WrtIcons.Plus, "add reservation", Modifier.size(22.dp), tint = Wrt.OnAccent)
+            Icon(WrtIcons.Plus, stringResource(R.string.lan_cd_add_reservation), Modifier.size(22.dp), tint = Wrt.OnAccent)
         }
     }
 }
@@ -661,13 +667,13 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
-                    client.name.ifBlank { "Unknown" },
+                    client.name.ifBlank { stringResource(R.string.lan_client_unknown) },
                     style = sans(13.5f, 600, if (client.name.isBlank()) Wrt.TextSecondary else Wrt.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (client.reserved) ReservedBadge()
-                else MonoTag(LanStore.leaseLeft(client.expiry, nowS), size = 8.5f, border = Wrt.BorderFaint)
+                else MonoTag(LanStore.leaseLeft(client.expiry, nowS).resolve(), size = 8.5f, border = Wrt.BorderFaint)
             }
             Text(
                 "${client.ip} · ${client.mac}",
@@ -685,7 +691,7 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(WrtIcons.Pin, null, Modifier.size(11.dp), tint = Wrt.AccentInk)
-                Text("Reserve IP", style = sans(11f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.lan_reserve_ip), style = sans(11f, 600, Wrt.AccentInk))
             }
         }
     }
@@ -696,16 +702,16 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
 private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
     val actions = if (row.deleting) {
         listOf(
-            RevealAction("Undo", WrtIcons.Reboot, Wrt.AccentInk) {
-                row.section?.let { store.undoDelete("dhcp.$it") }
+            RevealAction(stringResource(R.string.common_action_undo), WrtIcons.Reboot, Wrt.AccentInk) {
+                row.section?.let { store.undoDelete("dhcp.$it") } // i18n-keep: uci path
             }
         )
     } else {
         listOf(
-            RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk, onEdit),
-            RevealAction("Delete", WrtIcons.Trash, Wrt.Red) {
+            RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.AccentInk, onEdit),
+            RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) {
                 if (row.draftId != null) store.removeDraft(row.draftId)
-                else row.section?.let { store.stageDelete("dhcp.$it") }
+                else row.section?.let { store.stageDelete("dhcp.$it") } // i18n-keep: uci path
             },
         )
     }
@@ -732,15 +738,15 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        row.name.ifBlank { row.mac.ifBlank { "unnamed" } },
+                        row.name.ifBlank { row.mac.ifBlank { stringResource(R.string.lan_resv_name_unnamed) } },
                         style = sans(13.5f, 600, if (row.deleting) Wrt.TextDim else Wrt.TextPrimary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     when {
-                        row.deleting -> MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
-                        row.isNew -> MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
-                        row.changed -> MonoTag("EDITED", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+                        row.deleting -> MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
+                        row.isNew -> MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+                        row.changed -> MonoTag(stringResource(R.string.common_tag_edited), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
                         else -> ReservedBadge()
                     }
                 }
@@ -766,7 +772,7 @@ private fun ReservedBadge() {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(WrtIcons.Lock, null, Modifier.size(8.dp), tint = Wrt.AccentInk)
-        Text("RESERVED", style = mono(8.5f, 600, Wrt.AccentInk))
+        Text(stringResource(R.string.lan_badge_reserved), style = mono(8.5f, 600, Wrt.AccentInk))
     }
 }
 
@@ -788,21 +794,21 @@ private fun ReservationSheet(
     val macOk = LanStore.validMac(mac)
     val placement = store.addressPlacement(ip)
     val ipOk = IpMath.valid(ip) && placement != null &&
-        placement != "outside the LAN subnet" && placement != "the router's own address"
+        placement != AddressPlacement.Outside && placement != AddressPlacement.Router
     val clash = store.takenAddresses(row?.section, row?.draftId, mac).contains(IpMath.parse(ip))
 
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Text(
-            if (row == null) "Add IP reservation" else "Edit IP reservation",
+            stringResource(if (row == null) R.string.lan_resv_add_title else R.string.lan_resv_edit_title),
             style = sans(16f, 650),
             modifier = Modifier.padding(top = 14.dp),
         )
         Column(Modifier.padding(top = 14.dp)) {
-            FieldLabel("DEVICE NAME")
+            FieldLabel(stringResource(R.string.lan_label_device_name))
             FormTextField(name, { name = it })
         }
         Column(Modifier.padding(top = 12.dp)) {
-            FieldLabel("MAC ADDRESS")
+            FieldLabel(stringResource(R.string.lan_label_mac))
             FormTextField(mac, { mac = it.lowercase() }) {
                 if (macOk) Icon(WrtIcons.Check, null, Modifier.size(15.dp), tint = Wrt.Green)
             }
@@ -812,7 +818,7 @@ private fun ReservationSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
-                Text("Pick from active devices", style = sans(11.5f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.lan_pick_device), style = sans(11.5f, 600, Wrt.AccentInk))
             }
             if (picking) {
                 Column(
@@ -836,7 +842,7 @@ private fun ReservationSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                client.name.ifBlank { "Unknown" },
+                                client.name.ifBlank { stringResource(R.string.lan_client_unknown) },
                                 style = sans(12f, 600),
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
@@ -849,7 +855,7 @@ private fun ReservationSheet(
             }
         }
         Column(Modifier.padding(top = 12.dp)) {
-            FieldLabel("IP ADDRESS")
+            FieldLabel(stringResource(R.string.lan_label_ip))
             FormTextField(ip, { ip = it }) {
                 if (ipOk && !clash) Icon(WrtIcons.Check, null, Modifier.size(15.dp), tint = Wrt.Green)
             }
@@ -861,23 +867,24 @@ private fun ReservationSheet(
                 StatusDot(if (ipOk && !clash) Wrt.Green else Wrt.Amber, 5.dp)
                 Text(
                     when {
-                        !IpMath.valid(ip) -> "Not an IPv4 address"
-                        clash -> "Already held by another device or reservation"
-                        placement == null -> "No LAN subnet to check against"
-                        else -> (if (ipOk) "Free · " else "") + placement
+                        !IpMath.valid(ip) -> stringResource(R.string.lan_resv_ip_invalid)
+                        clash -> stringResource(R.string.lan_resv_ip_clash)
+                        placement == null -> stringResource(R.string.lan_resv_no_subnet)
+                        ipOk -> stringResource(R.string.lan_resv_free, stringResource(placement.label))
+                        else -> stringResource(placement.label)
                     },
                     style = sans(11f, 600, if (ipOk && !clash) Wrt.Green else Wrt.Amber),
                 )
             }
         }
         Text(
-            "$ uci ${if (row?.section != null) "set dhcp.${row.section}.ip" else "add dhcp host"}",
+            "$ uci ${if (row?.section != null) "set dhcp.${row.section}.ip" else "add dhcp host"}", // i18n-keep-all: the command shown
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 12.dp),
         )
         Spacer(Modifier.height(12.dp))
         if (macOk && ipOk && !clash) {
-            PrimaryButton(if (row == null) "Save reservation" else "Update reservation") {
+            PrimaryButton(stringResource(if (row == null) R.string.lan_resv_save else R.string.lan_resv_update)) {
                 onSave(name, mac, ip)
             }
         } else {
@@ -890,7 +897,7 @@ private fun ReservationSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (!macOk) "Enter a MAC address" else "Pick a free address in the subnet",
+                    stringResource(if (!macOk) R.string.lan_resv_need_mac else R.string.lan_resv_need_ip),
                     style = sans(13.5f, 650, Wrt.TextDim),
                 )
             }
@@ -899,10 +906,10 @@ private fun ReservationSheet(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancel", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.TextSecondary))
         }
         Text(
-            "Staged only — nothing runs until you apply.",
+            stringResource(R.string.lan_staged_only),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
@@ -940,39 +947,36 @@ private fun VlansTab(store: LanStore, onCreate: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Text("tap a port chip to cycle:", style = mono(9.5f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.lan_vlan_legend), style = mono(9.5f, 500, Wrt.TextDim))
                 Box(Modifier.background(Wrt.Accent, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    Text("U untagged", style = mono(9f, 600, Wrt.OnAccent))
+                    Text(stringResource(R.string.lan_vlan_legend_untagged), style = mono(9f, 600, Wrt.OnAccent))
                 }
                 Box(
                     Modifier
                         .border(1.dp, Wrt.AccentInk.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
-                    Text("T tagged", style = mono(9f, 600, Wrt.AccentInk))
+                    Text(stringResource(R.string.lan_vlan_legend_tagged), style = mono(9f, 600, Wrt.AccentInk))
                 }
             }
         }
         rows.forEach { row -> VlanCard(store, row, ports) }
         if (swconfig) {
-            NoteCard(
-                "These are port numbers on a switch chip, not sockets on the case. The CPU " +
-                    "port is the router's own wire into the chip — a VLAN without it tagged is " +
-                    "one the router cannot see at all."
-            )
+            NoteCard(stringResource(R.string.lan_vlan_swconfig_note))
             store.swVlanRows().forEach { row -> SwVlanCard(store, row) }
         }
         if (rows.isEmpty() && !swconfig && store.loaded) {
             NoteCard(
-                "This router has no VLAN configuration — every port is in one flat bridge. " +
-                    "Creating a VLAN here adds a `bridge-vlan` section on ${store.lanBridge.ifEmpty { "the LAN bridge" }}; " +
-                    "it carries no addresses until an interface names it as its device."
+                stringResource(
+                    R.string.lan_vlan_flat_note,
+                    store.lanBridge.ifEmpty { stringResource(R.string.lan_the_lan_bridge) },
+                )
             )
         }
         if (swconfig || store.lanBridge.isNotEmpty()) {
-            GhostButton("Create VLAN", onClick = onCreate)
+            GhostButton(stringResource(R.string.lan_create_vlan), onClick = onCreate)
         }
-        store.problems().forEach { ProblemCard(it) }
+        store.problems().forEach { ProblemCard(it.resolve()) }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -987,16 +991,16 @@ private fun PortsCard(ports: List<NetDev>, swconfig: Boolean) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("SWITCH PORTS", size = 9.5f, tracking = 0.12)
+            SectionLabel(stringResource(R.string.lan_switch_ports), size = 9.5f, tracking = 0.12)
             FlexSpacer()
             Text(
-                "${ports.count { it.carrier }} up · ${ports.count { !it.carrier }} down",
+                stringResource(R.string.lan_ports_up_down, ports.count { it.carrier }, ports.count { !it.carrier }),
                 style = mono(10f, 500, Wrt.TextTertiary),
             )
         }
         if (ports.isEmpty()) {
             Text(
-                "No switch ports — this board's netdevs are all virtual.",
+                stringResource(R.string.lan_no_switch_ports),
                 style = sans(11f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -1034,7 +1038,7 @@ private fun PortsCard(ports: List<NetDev>, swconfig: Boolean) {
                         maxLines = 1,
                     )
                     Text(
-                        port.speedMbps?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—",
+                        port.speedMbps?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep-all: link speed units
                         style = mono(8.5f, 500, if (port.carrier) Wrt.TextDim else Wrt.DotOff),
                     )
                 }
@@ -1045,9 +1049,7 @@ private fun PortsCard(ports: List<NetDev>, swconfig: Boolean) {
             // netdevs — the kernel only shows the CPU port. Saying so beats drawing one port
             // and calling it the panel.
             Text(
-                "The sockets sit behind the switch chip and are not netdevs — the kernel " +
-                    "exposes only the CPU port. `swconfig dev switch0 show` has the per-socket " +
-                    "link state.",
+                stringResource(R.string.lan_ports_swconfig_note),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 9.dp),
             )
@@ -1074,16 +1076,20 @@ private fun SwitchPortsCard(store: LanStore, dev: SwitchDev?) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("SWITCH PORTS — ${dev?.name?.uppercase() ?: "SWCONFIG"}", size = 9.5f, tracking = 0.12)
+            SectionLabel(
+                stringResource(R.string.lan_switch_ports_chip, dev?.name?.uppercase() ?: "SWCONFIG"), // i18n-keep: the tool's name
+                size = 9.5f,
+                tracking = 0.12,
+            )
             FlexSpacer()
             Text(
-                "${sockets.count { store.socketUp(it, chip) }} up · ${sockets.count { !store.socketUp(it, chip) }} down",
+                stringResource(R.string.lan_ports_up_down, sockets.count { store.socketUp(it, chip) }, sockets.count { !store.socketUp(it, chip) }),
                 style = mono(10f, 500, Wrt.TextTertiary),
             )
         }
         if (sockets.isEmpty()) {
             Text(
-                "The switch reported no ports.",
+                stringResource(R.string.lan_switch_no_ports),
                 style = sans(11f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -1120,23 +1126,25 @@ private fun SwitchPortsCard(store: LanStore, dev: SwitchDev?) {
                         maxLines = 1,
                     )
                     Text(
-                        store.socketSpeed(port, chip)?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—",
+                        store.socketSpeed(port, chip)?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep-all: link speed units
                         style = mono(8.5f, 500, if (up) Wrt.TextDim else Wrt.DotOff),
                     )
                 }
             }
         }
         dev?.cpuPort?.let { cpu ->
+            val model = dev.model.takeIf { it.isNotEmpty() }
             Text(
                 if (store.socketsNamed(chip)) {
                     // The board file named the sockets, so there is no guessing left to do.
-                    "Port $cpu is ${store.cpuLabel(chip)} — the wire to the router itself, not a socket. " +
-                        (dev.model.takeIf { it.isNotEmpty() }?.let { "$it, " } ?: "") +
-                        "${dev.ports} ports on the chip, ${sockets.size} wired to the case."
+                    if (model != null) {
+                        pluralStringResource(R.plurals.lan_cpu_named_model, dev.ports, cpu, store.cpuLabel(chip), model, dev.ports, sockets.size)
+                    } else {
+                        pluralStringResource(R.plurals.lan_cpu_named, dev.ports, cpu, store.cpuLabel(chip), dev.ports, sockets.size)
+                    }
                 } else {
-                    "Port $cpu is the CPU port — the wire to the router itself, not a socket. " +
-                        (dev.model.takeIf { it.isNotEmpty() }?.let { "$it. " } ?: "") +
-                        "Plug a cable in and re-read to learn which number is which hole."
+                    if (model != null) stringResource(R.string.lan_cpu_unnamed_model, cpu, model)
+                    else stringResource(R.string.lan_cpu_unnamed, cpu)
                 },
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 9.dp),
@@ -1165,10 +1173,10 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("VLAN ${row.vlan}", style = sans(13.5f, 650))
-            if (row.vlan == store.lanSwVlan) Text("LAN", style = sans(11f, 500, Wrt.TextSecondary))
-            if (row.isNew) MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
-            if (row.deleting) MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
+            Text(stringResource(R.string.lan_vlan_n, row.vlan), style = sans(13.5f, 650))
+            if (row.vlan == store.lanSwVlan) Text(stringResource(R.string.lan_vlan_lan), style = sans(11f, 500, Wrt.TextSecondary))
+            if (row.isNew) MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+            if (row.deleting) MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
             FlexSpacer()
             Text(row.device, style = mono(9.5f, 500, Wrt.TextDim))
         }
@@ -1179,11 +1187,7 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
             store.switchSockets(chip).forEach { port ->
                 val state = store.swStateOf(row, port)
                 PortChip(
-                    label = store.socketLabel(port, chip) + " " + when (state) {
-                        PortState.Off -> "—"
-                        PortState.Untagged -> "U"
-                        PortState.Tagged -> "T"
-                    },
+                    label = store.socketLabel(port, chip) + " " + portMark(state),
                     state = state,
                     enabled = !row.deleting,
                     modifier = Modifier.weight(1f),
@@ -1199,13 +1203,9 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("CPU", style = mono(9f, 600, Wrt.TextDim))
+                Text(stringResource(R.string.lan_cpu), style = mono(9f, 600, Wrt.TextDim))
                 PortChip(
-                    label = (if (store.socketsNamed(chip)) store.cpuLabel(chip) else "P$cpu") + " " + when (cpuState) {
-                        PortState.Off -> "—"
-                        PortState.Untagged -> "U"
-                        PortState.Tagged -> "T"
-                    },
+                    label = (if (store.socketsNamed(chip)) store.cpuLabel(chip) else "P$cpu") + " " + portMark(cpuState), // i18n-keep: the chip's port number
                     state = cpuState,
                     enabled = !row.deleting,
                     modifier = Modifier.width(96.dp),
@@ -1218,26 +1218,28 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (block != null) {
-                Text(block, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.weight(1f))
+                Text(block.resolve(), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.weight(1f))
             } else {
                 Text(
-                    "ports '${com.vivekkaushik.wrtpulse.ops.Parsers.swPortsValue(row.ports)}'",
+                    "ports '${com.vivekkaushik.wrtpulse.ops.Parsers.swPortsValue(row.ports)}'", // i18n-keep: the uci option shown
                     style = mono(9.5f, 500, Wrt.TextDim),
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    when {
-                        row.deleting -> "Undo delete"
-                        row.draftId != null -> "Discard"
-                        else -> "Delete VLAN"
-                    },
+                    stringResource(
+                        when {
+                            row.deleting -> R.string.lan_vlan_undo_delete
+                            row.draftId != null -> R.string.lan_vlan_discard
+                            else -> R.string.lan_vlan_delete
+                        }
+                    ),
                     style = sans(11.5f, 600, if (row.deleting) Wrt.AccentInk else Wrt.Red),
                     modifier = Modifier
                         .clickable {
                             when {
-                                row.deleting -> row.section?.let { store.undoDelete("network.$it") }
+                                row.deleting -> row.section?.let { store.undoDelete("network.$it") } // i18n-keep: uci path
                                 row.draftId != null -> store.removeSwVlanDraft(row.draftId)
-                                row.section != null -> store.stageDelete("network.${row.section}")
+                                row.section != null -> store.stageDelete("network.${row.section}") // i18n-keep: uci path
                             }
                         }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -1245,6 +1247,14 @@ private fun SwVlanCard(store: LanStore, row: SwVlanRow) {
             }
         }
     }
+}
+
+/** A port chip's state after its name: `—`, `U` untagged, `T` tagged. */
+@Composable
+private fun portMark(state: PortState): String = when (state) {
+    PortState.Off -> "—"
+    PortState.Untagged -> stringResource(R.string.lan_port_mark_untagged)
+    PortState.Tagged -> stringResource(R.string.lan_port_mark_tagged)
 }
 
 /** The matrix cell: untagged filled, tagged outlined, off hairlined. */
@@ -1314,15 +1324,16 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("VLAN ${row.vlan}", style = sans(13.5f, 650))
+            Text(stringResource(R.string.lan_vlan_n, row.vlan), style = sans(13.5f, 650))
             if (row.vlan == store.lanVlan && row.device == store.lanBridge) {
-                Text("LAN", style = sans(11f, 500, Wrt.TextSecondary))
+                Text(stringResource(R.string.lan_vlan_lan), style = sans(11f, 500, Wrt.TextSecondary))
             }
-            if (row.isNew) MonoTag("NEW", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
-            if (row.deleting) MonoTag("DELETING", Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
+            if (row.isNew) MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+            if (row.deleting) MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
             FlexSpacer()
+            val clients = store.clientsOn(row.netdev)
             Text(
-                "${row.netdev} · ${store.clientsOn(row.netdev)} clients",
+                pluralStringResource(R.plurals.lan_vlan_clients, clients, row.netdev, clients),
                 style = mono(9.5f, 500, Wrt.TextDim),
             )
         }
@@ -1332,11 +1343,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
         ) {
             ports.forEach { port ->
                 val state = store.stateOf(row, port.name)
-                val label = port.name.uppercase().replace("LAN", "L") + " " + when (state) {
-                    PortState.Off -> "—"
-                    PortState.Untagged -> "U"
-                    PortState.Tagged -> "T"
-                }
+                val label = port.name.uppercase().replace("LAN", "L") + " " + portMark(state) // i18n-keep-all: netdev names, shortened
                 Box(
                     Modifier
                         .weight(1f)
@@ -1372,22 +1379,24 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (block != null) {
-                Text(block, style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.weight(1f))
+                Text(block.resolve(), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.weight(1f))
             } else {
                 FlexSpacer()
                 Text(
-                    when {
-                        row.deleting -> "Undo delete"
-                        row.draftId != null -> "Discard"
-                        else -> "Delete VLAN"
-                    },
+                    stringResource(
+                        when {
+                            row.deleting -> R.string.lan_vlan_undo_delete
+                            row.draftId != null -> R.string.lan_vlan_discard
+                            else -> R.string.lan_vlan_delete
+                        }
+                    ),
                     style = sans(11.5f, 600, if (row.deleting) Wrt.AccentInk else Wrt.Red),
                     modifier = Modifier
                         .clickable {
                             when {
-                                row.deleting -> row.section?.let { store.undoDelete("network.$it") }
+                                row.deleting -> row.section?.let { store.undoDelete("network.$it") } // i18n-keep: uci path
                                 row.draftId != null -> store.removeVlanDraft(row.draftId)
-                                row.section != null -> store.stageDelete("network.${row.section}")
+                                row.section != null -> store.stageDelete("network.${row.section}") // i18n-keep: uci path
                             }
                         }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -1412,17 +1421,18 @@ private fun CreateVlanSheet(store: LanStore, onCancel: () -> Unit, onCreate: (In
         store.vlanRows().any { it.vlan == id && it.device == store.lanBridge }
     }
     val ok = id != null && id in 1..4094 && !taken
-    val on = if (swconfig) device ?: "the switch" else store.lanBridge.ifEmpty { "the LAN bridge" }
+    val on = if (swconfig) device ?: stringResource(R.string.lan_the_switch)
+    else store.lanBridge.ifEmpty { stringResource(R.string.lan_the_lan_bridge) }
 
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
-        Text("Create VLAN", style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
+        Text(stringResource(R.string.lan_create_vlan), style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
         if (swconfig && store.swDevs.size > 1) {
             Row(
                 Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Switch chip", style = mono(9.5f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.lan_switch_chip), style = mono(9.5f, 500, Wrt.TextDim))
                 store.swDevs.forEach { dev ->
                     val picked = dev.name == device
                     Box(
@@ -1440,25 +1450,20 @@ private fun CreateVlanSheet(store: LanStore, onCancel: () -> Unit, onCreate: (In
             }
         }
         Text(
-            if (swconfig) {
-                "On $on. It carries nothing until ports are added and an interface names " +
-                    "the VLAN's netdev as its device."
-            } else {
-                "On $on. It appears as ${store.lanBridge}.$text and carries nothing until " +
-                    "ports are added and an interface names it."
-            },
+            if (swconfig) stringResource(R.string.lan_create_on_switch, on)
+            else stringResource(R.string.lan_create_on_bridge, on, "${store.lanBridge}.$text"),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
         Column(Modifier.padding(top = 14.dp)) {
-            FieldLabel("VLAN ID")
+            FieldLabel(stringResource(R.string.lan_label_vlan_id))
             FormTextField(text, { text = it.filter { c -> c.isDigit() }.take(4) })
             Text(
                 when {
-                    id == null -> "A VLAN id is a number."
-                    id !in 1..4094 -> "The standard allows 1 to 4094."
-                    taken -> "$on already has VLAN $id."
-                    else -> "Free on $on."
+                    id == null -> stringResource(R.string.lan_vlan_id_nan)
+                    id !in 1..4094 -> stringResource(R.string.lan_vlan_id_range)
+                    taken -> stringResource(R.string.lan_vlan_id_taken, on, id)
+                    else -> stringResource(R.string.lan_vlan_id_free, on)
                 },
                 style = sans(10.5f, 400, if (ok) Wrt.TextDim else Wrt.Red),
                 modifier = Modifier.padding(top = 5.dp),
@@ -1466,7 +1471,7 @@ private fun CreateVlanSheet(store: LanStore, onCancel: () -> Unit, onCreate: (In
         }
         Spacer(Modifier.height(14.dp))
         if (ok) {
-            PrimaryButton("Stage VLAN $id") { onCreate(id!!, device) }
+            PrimaryButton(stringResource(R.string.lan_stage_vlan, id!!)) { onCreate(id, device) }
         } else {
             Box(
                 Modifier
@@ -1476,14 +1481,14 @@ private fun CreateVlanSheet(store: LanStore, onCancel: () -> Unit, onCreate: (In
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Pick a free VLAN id", style = sans(13.5f, 650, Wrt.TextDim))
+                Text(stringResource(R.string.lan_vlan_id_pick), style = sans(13.5f, 650, Wrt.TextDim))
             }
         }
         Box(
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Cancel", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }
@@ -1498,12 +1503,13 @@ private fun LanReviewSheet(store: LanStore?, onApply: (leaveBehind: Boolean) -> 
     val problems = store.problems()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+            val ops = store.ops().size
+            Text(pluralStringResource(R.plurals.common_review_ops, ops, ops), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These commands run on the router when you apply.",
+            stringResource(R.string.lan_review_intro),
             style = sans(12f, 400, Wrt.TextSecondary),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -1540,23 +1546,20 @@ private fun LanReviewSheet(store: LanStore?, onApply: (leaveBehind: Boolean) -> 
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Amber)
-                Text(note, style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
+                Text(note.resolve(), style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
             }
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         store.error?.let {
             Text(
-                it,
+                it.resolve(),
                 style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
-        val label = when {
-            store.applying -> "Applying…"
-            store.pendingCount == 1 -> "Apply 1 change"
-            else -> "Apply ${store.pendingCount} changes"
-        }
+        val label = if (store.applying) stringResource(R.string.common_applying)
+        else pluralStringResource(R.plurals.common_apply_changes, store.pendingCount, store.pendingCount)
         if (problems.isEmpty()) {
             PrimaryButton(label, onClick = { onApply(false) })
             // A node that could not be told stops the move; this is the deliberate way past it.
@@ -1566,7 +1569,7 @@ private fun LanReviewSheet(store: LanStore?, onApply: (leaveBehind: Boolean) -> 
                     Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp).clickable { onApply(true) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Move anyway, leaving ${if (n == 1) "that node" else "$n nodes"} behind", style = sans(13f, 600, Wrt.Red))
+                    Text(pluralStringResource(R.plurals.lan_move_anyway, n, n), style = sans(13f, 600, Wrt.Red))
                 }
             }
         } else {
@@ -1585,10 +1588,10 @@ private fun LanReviewSheet(store: LanStore?, onApply: (leaveBehind: Boolean) -> 
             Modifier.fillMaxWidth().padding(top = 6.dp).height(42.dp).clickable(onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Revert all", style = sans(13f, 600, Wrt.Red))
+            Text(stringResource(R.string.common_revert_all), style = sans(13f, 600, Wrt.Red))
         }
         Text(
-            "Nothing runs until you apply.",
+            stringResource(R.string.common_nothing_runs),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
@@ -1608,31 +1611,28 @@ private fun MovedPanel(address: String, nodes: List<Pair<String, String>>, onDon
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(WrtIcons.Lan, null, Modifier.size(28.dp), tint = Wrt.AccentInk)
-        Text("The router moved to $address", style = sans(17f, 650), modifier = Modifier.padding(top = 14.dp))
+        Text(stringResource(R.string.lan_moved_title, address), style = sans(17f, 650), modifier = Modifier.padding(top = 14.dp))
         Text(
-            "The uci batch committed and netifd reloaded, which took this connection with it. " +
-                "This phone still holds a lease on the old subnet — turn Wi-Fi off and on to get " +
-                "one on the new one, then connect to $address.",
+            stringResource(R.string.lan_moved_body, address),
             style = sans(12.5f, 400, Wrt.TextSecondary, lineHeight = 19.sp),
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "The saved host key moves with this router's entry, so reconnecting at $address " +
-                "is not a first contact. A changed-key warning there would mean a different " +
-                "router is answering, not a stale pin.",
+            stringResource(R.string.lan_moved_host_key, address),
             style = sans(12.5f, 400, Wrt.TextDim, lineHeight = 19.sp),
             modifier = Modifier.padding(top = 8.dp),
         )
         if (nodes.isNotEmpty()) {
+            val followed = nodes.map { (name, ip) -> stringResource(R.string.lan_moved_node, name, ip) }
+                .reduce { a, b -> stringResource(R.string.common_list_comma, a, b) }
             Text(
-                "Its mesh nodes follow it: " + nodes.joinToString(", ") { (name, ip) -> "$name to $ip" } +
-                    ". Their saved entries already point there.",
+                stringResource(R.string.lan_moved_nodes, followed),
                 style = sans(12.5f, 400, Wrt.TextSecondary, lineHeight = 19.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
         Spacer(Modifier.height(18.dp))
-        PrimaryButton("Back to routers", onClick = onDone)
+        PrimaryButton(stringResource(R.string.lan_back_to_routers), onClick = onDone)
     }
 }
 
@@ -1696,7 +1696,7 @@ internal fun RemovableChip(text: String, onRemove: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(text, style = mono(11f, 500))
-        Icon(WrtIcons.Close, "remove", Modifier.size(10.dp).clickable(onClick = onRemove), tint = Wrt.TextDim)
+        Icon(WrtIcons.Close, stringResource(R.string.lan_cd_remove), Modifier.size(10.dp).clickable(onClick = onRemove), tint = Wrt.TextDim)
     }
 }
 
@@ -1813,10 +1813,10 @@ internal fun TextEntryDialog(
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { GhostButton("Cancel", onClick = onDismiss) }
+                Box(Modifier.weight(1f)) { GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss) }
                 Box(Modifier.weight(1f)) {
-                    if (ok) PrimaryButton("Add") { onDone(text.trim()) }
-                    else GhostButton("Add", onClick = {})
+                    if (ok) PrimaryButton(stringResource(R.string.common_add)) { onDone(text.trim()) }
+                    else GhostButton(stringResource(R.string.common_add), onClick = {})
                 }
             }
         }

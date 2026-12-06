@@ -134,7 +134,7 @@ internal class FakeRootClient(private val router: FakeRootRouter) : SshClient {
         router.logins += target to auth
         if (auth is SshAuth.Password) {
             if (router.passwordLoginDelayMs > 0) delay(router.passwordLoginDelayMs)
-            if (router.passwordLoginsTimeOut) throw SshException.Timeout("connecting to ${target.label}")
+            if (router.passwordLoginsTimeOut) throw SshException.Timeout.connecting(target)
             if (router.refusePasswordLogins || String(auth.password) != router.password) {
                 throw SshException.AuthFailed(target)
             }

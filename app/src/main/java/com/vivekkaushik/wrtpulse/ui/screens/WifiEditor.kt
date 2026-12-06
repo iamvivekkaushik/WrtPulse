@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.WifiStore
 import com.vivekkaushik.wrtpulse.ops.ChannelPlan
 import com.vivekkaushik.wrtpulse.ops.ScanCell
@@ -46,6 +49,7 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.text.resolve
 import kotlinx.coroutines.launch
 
 
@@ -57,9 +61,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val channel = store.value(radio.section, "channel", radio.channel)
-    val htmode = store.value(radio.section, "htmode", radio.htmode)
-    val txpower = store.value(radio.section, "txpower", radio.txpower)
+    val channel = store.value(radio.section, "channel", radio.channel) // i18n-keep: uci option
+    val htmode = store.value(radio.section, "htmode", radio.htmode) // i18n-keep: uci option
+    val txpower = store.value(radio.section, "txpower", radio.txpower) // i18n-keep: uci option
     val on = store.radioEnabled(radio.section)
     val savedDisabled = if (radio.disabled) "1" else "0"
 
@@ -76,13 +80,12 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
         ) {
             ToggleCard {
                 ToggleRow(
-                    "Radio enabled",
-                    if (on) "Networks on this radio can broadcast"
-                    else "Every network on this radio is saved but silent",
+                    stringResource(R.string.wifi_radio_enabled),
+                    stringResource(if (on) R.string.wifi_radio_enabled_on else R.string.wifi_radio_enabled_off),
                     on,
                     divider = false,
                 ) {
-                    store.stage(radio.section, "disabled", savedDisabled, if (on) "1" else "0")
+                    store.stage(radio.section, "disabled", savedDisabled, if (on) "1" else "0") // i18n-keep: uci option
                 }
             }
             if (!on) {
@@ -96,8 +99,7 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
                 ) {
                     Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Amber)
                     Text(
-                        "This is what LuCI reports as \"Wireless is disabled\". Nothing on " +
-                            "${radio.section} reaches the air until it is switched on.",
+                        stringResource(R.string.wifi_radio_off_warning, radio.section),
                         style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     )
                 }
@@ -105,30 +107,30 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SectionLabel("CHANNEL", size = 9.5f)
-                        if (store.staged.containsKey("${radio.section}.channel")) StatusDot(Wrt.AccentInk, 5.dp)
+                        SectionLabel(stringResource(R.string.wifi_label_channel), size = 9.5f)
+                        if (store.staged.containsKey("${radio.section}.channel")) StatusDot(Wrt.AccentInk, 5.dp) // i18n-keep: uci option
                     }
                     ChannelSelect(
                         value = channel,
                         options = channelsFor(radio.band),
-                        highlight = store.staged.containsKey("${radio.section}.channel"),
-                        onPick = { store.stage(radio.section, "channel", radio.channel, it) },
+                        highlight = store.staged.containsKey("${radio.section}.channel"), // i18n-keep: uci option
+                        onPick = { store.stage(radio.section, "channel", radio.channel, it) }, // i18n-keep: uci option
                     )
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SectionLabel("WIDTH", size = 9.5f)
-                        if (store.staged.containsKey("${radio.section}.htmode")) StatusDot(Wrt.AccentInk, 5.dp)
+                        SectionLabel(stringResource(R.string.wifi_label_width), size = 9.5f)
+                        if (store.staged.containsKey("${radio.section}.htmode")) StatusDot(Wrt.AccentInk, 5.dp) // i18n-keep: uci option
                     }
                     ChannelSelect(
                         value = ChannelPlan.widthLabel(htmode),
                         options = ChannelPlan.widths(radio.htmode, radio.band, store.supportedWidths[radio.section])
                             .map { ChannelPlan.widthLabel(it) },
-                        highlight = store.staged.containsKey("${radio.section}.htmode"),
+                        highlight = store.staged.containsKey("${radio.section}.htmode"), // i18n-keep: uci option
                         onPick = { picked ->
                             ChannelPlan.widths(radio.htmode, radio.band, store.supportedWidths[radio.section])
                                 .firstOrNull { ChannelPlan.widthLabel(it) == picked }
-                                ?.let { store.stage(radio.section, "htmode", radio.htmode, it) }
+                                ?.let { store.stage(radio.section, "htmode", radio.htmode, it) } // i18n-keep: uci option
                         },
                     )
                 }
@@ -140,16 +142,15 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
                 val bf = store.beamforming(radio)
                 ToggleCard {
                     ToggleRow(
-                        "Beamforming",
-                        if (bf) "Transmissions are steered toward each client · su/mu_beamformer, beamformee"
-                        else "Off — every frame is sent omnidirectionally",
+                        stringResource(R.string.wifi_beamforming),
+                        stringResource(if (bf) R.string.wifi_beamforming_on else R.string.wifi_beamforming_off),
                         bf,
                         divider = false,
                     ) { store.setBeamforming(radio, !bf) }
                 }
                 if (store.beamformOptions(radio).any { store.staged.containsKey("${radio.section}.$it") }) {
                     Text(
-                        "Takes effect when the radio restarts on apply.",
+                        stringResource(R.string.wifi_beamforming_restart),
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(start = 2.dp),
                     )
@@ -158,7 +159,7 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
             LiveChannelChartCard(store, radio, channel)
             val nets = store.networks.count { it.device == radio.section }
             Text(
-                "$nets network${if (nets == 1) "" else "s"} on this radio.",
+                pluralStringResource(R.plurals.wifi_radio_networks, nets, nets),
                 style = sans(11f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(start = 2.dp),
             )
@@ -169,15 +170,10 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
 
 
 private fun bandHeader(band: String) = when (band) {
-    "2.4G" -> "2.4 GHZ"
-    "5G" -> "5 GHZ"
-    "6G" -> "6 GHZ"
+    "2.4G" -> "2.4 GHZ" // i18n-keep-all: band name
+    "5G" -> "5 GHZ" // i18n-keep-all: band name
+    "6G" -> "6 GHZ" // i18n-keep-all: band name
     else -> band
-}
-
-private fun widthLabel(htmode: String): String {
-    val digits = htmode.dropWhile { !it.isDigit() }
-    return if (digits.isEmpty()) "—" else "$digits MHz"
 }
 
 /**
@@ -190,29 +186,34 @@ private fun widthLabel(htmode: String): String {
 private fun TxPowerRow(store: WifiStore, radio: WifiRadio, txpower: String) {
     val applied = store.ifnames[radio.section]?.let { store.live[it]?.txPowerDbm }
     val options = ChannelPlan.txpowerOptions(store.txpowerAccepted[radio.section].orEmpty())
-    val key = "${radio.section}.txpower"
+    val key = "${radio.section}.txpower" // i18n-keep: uci option
     Column(Modifier.padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("TX POWER", size = 9.5f)
+            SectionLabel(stringResource(R.string.wifi_label_txpower), size = 9.5f)
             if (store.staged.containsKey(key)) StatusDot(Wrt.AccentInk, 5.dp)
         }
-        val labels = listOf("Auto (max)") + options.map { "$it dBm" }
+        // The choices by value, so a pick is never read back out of its translated label.
+        val autoMax = stringResource(R.string.wifi_txpower_auto_max)
+        val choices = listOf(autoMax to "") + options.map { "$it dBm" to "$it" } // i18n-keep: the unit
+        val auto = stringResource(R.string.wifi_txpower_auto)
         ChannelSelect(
-            value = if (txpower.isEmpty()) "Auto" + (applied?.let { " · $it dBm" } ?: "") else "$txpower dBm",
-            options = labels,
+            value = if (txpower.isEmpty()) {
+                applied?.let { stringResource(R.string.wifi_txpower_auto_at, it) } ?: auto
+            } else "$txpower dBm", // i18n-keep: the unit
+            options = choices.map { it.first },
             highlight = store.staged.containsKey(key),
             onPick = { picked ->
-                val value = picked.removeSuffix(" dBm").takeIf { picked != "Auto (max)" }.orEmpty()
-                store.stage(radio.section, "txpower", radio.txpower, value)
+                val value = choices.firstOrNull { it.first == picked }?.second.orEmpty()
+                store.stage(radio.section, "txpower", radio.txpower, value) // i18n-keep: uci option
             },
         )
         val asked = txpower.toIntOrNull()
         when {
             options.isEmpty() && txpower.isEmpty() ->
-                Text("Fixed values appear once the radio is up.", style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.wifi_txpower_fixed_later), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
             asked != null && applied != null && applied < asked && !store.staged.containsKey(key) ->
                 Text(
-                    "Set to $asked dBm, transmitting at $applied — the driver's calibration caps it there.",
+                    stringResource(R.string.wifi_txpower_capped, asked, applied),
                     style = sans(10.5f, 400, Wrt.Amber),
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -221,9 +222,9 @@ private fun TxPowerRow(store: WifiStore, radio: WifiRadio, txpower: String) {
 }
 
 private fun channelsFor(band: String) = when (band) {
-    "5G" -> listOf("auto", "36", "40", "44", "48", "149", "153", "157", "161")
-    "6G" -> listOf("auto", "1", "33", "65", "97", "129", "161", "193")
-    else -> listOf("auto", "1", "6", "11", "13")
+    "5G" -> listOf("auto", "36", "40", "44", "48", "149", "153", "157", "161") // i18n-keep-all: uci values
+    "6G" -> listOf("auto", "1", "33", "65", "97", "129", "161", "193") // i18n-keep-all: uci values
+    else -> listOf("auto", "1", "6", "11", "13") // i18n-keep: uci values
 }
 
 
@@ -285,19 +286,20 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
             .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionLabel("CHANNEL — ${bandHeader(radio.band)}", size = 9.5f)
+            SectionLabel(stringResource(R.string.wifi_chart_title, bandHeader(radio.band)), size = 9.5f)
             FlexSpacer()
             Text(
                 when {
-                    store.scanning -> "scanning…"
-                    cells != null && store.partial[radio.section] == true -> "${cells.size} heard · partial"
-                    cells != null -> "${cells.size} neighbors heard"
-                    else -> "not scanned yet"
+                    store.scanning -> stringResource(R.string.wifi_chart_scanning)
+                    cells != null && store.partial[radio.section] == true ->
+                        pluralStringResource(R.plurals.wifi_chart_heard_partial, cells.size, cells.size)
+                    cells != null -> pluralStringResource(R.plurals.wifi_chart_heard, cells.size, cells.size)
+                    else -> stringResource(R.string.wifi_chart_not_scanned)
                 },
                 style = mono(10f, 500, if (store.scanning) Wrt.Amber else Wrt.TextTertiary),
             )
             Text(
-                if (cells == null) "Scan" else "Rescan",
+                stringResource(if (cells == null) R.string.common_scan else R.string.common_rescan),
                 style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.scanning) {
                     scope.launch { store.scan(radio.section) }
@@ -325,7 +327,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
                 }
             }
             // The chart shows the crowding; this says what to do about it.
-            ChannelPlan.advise(radio.band, cells, ChannelPlan.widthOf(store.value(radio.section, "htmode", radio.htmode)))?.let { advice ->
+            ChannelPlan.advise(radio.band, cells, ChannelPlan.widthOf(store.value(radio.section, "htmode", radio.htmode)))?.let { advice -> // i18n-keep: uci option
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -333,7 +335,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
                 ) {
                     StatusDot(Wrt.AccentInk, 6.dp)
                     Text(
-                        advice.headline,
+                        advice.headline.resolve(),
                         style = sans(11.5f, 400, Wrt.TextPrimary.copy(alpha = 0.85f)),
                         modifier = Modifier.weight(1f),
                     )
@@ -341,17 +343,17 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
                         Modifier
                             .background(Wrt.Accent, RoundedCornerShape(7.dp))
                             .clickable {
-                                store.stage(radio.section, "channel", radio.channel, "${advice.channel}")
+                                store.stage(radio.section, "channel", radio.channel, "${advice.channel}") // i18n-keep: uci option
                             }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Text("Use best", style = sans(11f, 650, Wrt.OnAccent))
+                        Text(stringResource(R.string.wifi_use_best), style = sans(11f, 650, Wrt.OnAccent))
                     }
                 }
             }
         } else if (!store.scanning) {
             Text(
-                "Survey nearby access points to judge how crowded this channel is.",
+                stringResource(R.string.wifi_chart_hint),
                 style = sans(11f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -359,7 +361,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
         // A scan that fails has to say so here; the card is the only place the user is looking.
         store.error?.let { message ->
             Text(
-                message,
+                message.resolve(),
                 style = sans(11f, 500, Wrt.Red, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -372,7 +374,7 @@ private fun LiveChannelChartCard(store: WifiStore, radio: WifiRadio, channel: St
 
 /** Sorted label channels: fixed comb for 2.4 GHz, observed channels elsewhere. */
 private fun chartAxis(band: String, cells: List<ScanCell>, ourChannel: Int?): List<Int> =
-    if (band == "2.4G") listOf(1, 3, 6, 9, 11, 13)
+    if (band == "2.4G") listOf(1, 3, 6, 9, 11, 13) // i18n-keep: band name
     else (cells.map { it.channel } + listOfNotNull(ourChannel)).distinct().sorted().ifEmpty { listOf(36, 149) }
 
 /**

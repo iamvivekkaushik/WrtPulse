@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
@@ -14,6 +15,9 @@ import com.vivekkaushik.wrtpulse.ops.FirmwareStatus
 import com.vivekkaushik.wrtpulse.ops.ImageCheck
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.UpgradeCheck
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.io.File
 
 /**
@@ -45,10 +49,30 @@ class FirmwareStore(private val session: RouterSession) {
     var loaded by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+
+    /** The running step's line, and the gates it lights. */
+    private var line by mutableStateOf<Pair<UiText, Set<Int>>?>(null)
 
     /** A line describing whatever long operation is running, for the screen to show. */
-    var progress by mutableStateOf<String?>(null); private set
+    val progress: UiText? get() = line?.first
+
+    /**
+     * Which gates (1–3) the running step shows as RUNNING. Before #18 the screen read this off
+     * the line's English words ("archive", "server", "ownload", "Sending"); each step now says
+     * it, with the same answers — including two the words gave by accident and #18 kept:
+     * gate 1 runs only while the archive is written, not while it is read back, and the
+     * build-and-download step lights gate 2 as well as gate 3.
+     */
+    val progressGates: Set<Int> get() = line?.second.orEmpty()
+
+    private fun say(text: UiText, vararg gates: Int) {
+        line = text to gates.toSet()
+    }
+
+    private fun sayArchive(step: ConfigArchive.Step) {
+        if (step == ConfigArchive.Step.Writing) say(UiText.res(step.label), 1) else say(UiText.res(step.label))
+    }
 
     // ---- gate 3's progress bar (design screen 40) ----
 
@@ -79,7 +103,7 @@ class FirmwareStore(private val session: RouterSession) {
     var afterBoard by mutableStateOf<BoardInfo?>(null); private set
 
     /** One line per connection attempt, oldest first, the way screen 42 draws the log. */
-    val watchLog = mutableStateListOf<String>()
+    val watchLog = mutableStateListOf<UiText>()
     var watchElapsedS by mutableIntStateOf(0); private set
 
     /** How the watch ended: null while running, else one of the [WatchEnd] states. */
@@ -109,7 +133,7 @@ class FirmwareStore(private val session: RouterSession) {
             error = null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read firmware state: ${e.message}"
+            error = UiText.res(R.string.firmware_error_load, e.uiText())
         } finally {
             loading = false
         }
@@ -119,42 +143,45 @@ class FirmwareStore(private val session: RouterSession) {
      * Asks the upgrade server what it would build. When its verdict is not the safe one the
      * verbose run follows, because "not safe" without the reason is not actionable.
      */
-    suspend fun runCheck(): String {
-        if (status.tool != "owut") return "Failed: this router has no owut."
+    suspend fun runCheck(): Outcome {
+        if (status.tool != "owut") return failed(UiText.res(R.string.firmware_no_owut))
         busy = true
-        progress = "Asking the upgrade server…"
+        say(UiText.res(R.string.firmware_progress_asking), 2)
         return try {
             val out = session.exec(Commands.UPGRADE_CHECK, timeoutMs = 180_000)
             val parsed = Parsers.upgradeCheck(out.stdout + "\n" + out.stderr)
             check = parsed
             // The names behind "N modified default packages": what a plain flash would lose.
-            progress = "Listing your packages…"
+            say(UiText.res(R.string.firmware_progress_packages))
             userPackages = runCatching {
                 Parsers.userPackages(session.exec(Commands.USER_PACKAGES, timeoutMs = 120_000).stdout)
             }.getOrDefault(emptyList())
             checkDetail = if (!parsed.safe) {
-                progress = "Asking why…"
+                say(UiText.res(R.string.firmware_progress_why))
                 runCatching {
                     session.exec(Commands.UPGRADE_CHECK_VERBOSE, timeoutMs = 180_000).stdout.trim()
                 }.getOrNull()
             } else null
             error = null
             when {
-                parsed.fields.isEmpty() -> "Failed: owut said nothing this app could read."
-                !parsed.safe -> "owut will not call this upgrade safe"
+                parsed.fields.isEmpty() -> failed(UiText.res(R.string.firmware_check_unreadable))
+                // Not a failure: owut answered, and its answer is "no" — shown in its own words above.
+                !parsed.safe -> Outcome.done(UiText.res(R.string.firmware_check_unsafe))
                 // No newer release, but packages have moved — the server would rebuild THIS
                 // version with current ones. Calling that "upgrade available" misreads it.
                 parsed.sameVersion && parsed.hasWork ->
-                    parsed.outdatedPackages?.let { "Same version · $it packages out of date · rebuild available" }
-                        ?: "Same version · rebuild available"
-                parsed.hasWork -> "Upgrade available"
-                else -> "Already current"
+                    Outcome.done(
+                        parsed.outdatedPackages?.let { UiText.plural(R.plurals.firmware_check_rebuild_outdated, it) }
+                            ?: UiText.res(R.string.firmware_check_rebuild)
+                    )
+                parsed.hasWork -> Outcome.done(UiText.res(R.string.firmware_check_upgrade))
+                else -> Outcome.done(UiText.res(R.string.firmware_check_current))
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
@@ -163,20 +190,20 @@ class FirmwareStore(private val session: RouterSession) {
      * how. Here it is a gate: the flash is not offered until this has happened or been
      * waived out loud.
      */
-    suspend fun backUp(directory: File): String {
+    suspend fun backUp(directory: File): Outcome {
         busy = true
         return try {
-            when (val pulled = ConfigArchive.pull(session, directory, board?.release) { progress = it }) {
+            when (val pulled = ConfigArchive.pull(session, directory, board?.release, ::sayArchive)) {
                 is ConfigArchive.Pull.Done -> {
                     backupFile = pulled.file
                     backupWaived = false
-                    "Backed up ${pulled.file.length() / 1024} kB to ${pulled.file.name}"
+                    Outcome.done(ConfigArchive.backedUp(pulled.file))
                 }
-                is ConfigArchive.Pull.Failed -> "Failed: ${pulled.why}"
+                is ConfigArchive.Pull.Failed -> failed(pulled.why)
             }
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
@@ -189,14 +216,14 @@ class FirmwareStore(private val session: RouterSession) {
      * under `download`. What lands in /tmp is then re-read from the router rather than
      * guessed at from owut's output.
      */
-    suspend fun downloadWithTool(): String {
-        if (status.tool != "owut") return "Failed: this router has no owut."
+    suspend fun downloadWithTool(): Outcome {
+        if (status.tool != "owut") return failed(UiText.res(R.string.firmware_no_owut))
         // No point building an image owut has already said it would not stand behind.
         if (check?.safe == false) {
-            return "Failed: owut does not consider this upgrade safe."
+            return failed(UiText.res(R.string.firmware_download_unsafe))
         }
         busy = true
-        progress = "Building on the server, then downloading…"
+        say(UiText.res(R.string.firmware_progress_building), 2, 3)
         downloadLine = null
         downloadFraction = null
         downloadBytes = null
@@ -225,60 +252,66 @@ class FirmwareStore(private val session: RouterSession) {
                 path to (status.images.firstOrNull { it.first == path }?.second ?: 0L)
             } ?: status.images.lastOrNull()
             if (staged == null) {
-                val why = text.lines().lastOrNull { it.isNotBlank() } ?: "no image appeared in /tmp"
-                "Failed: $why"
+                // owut's own last line, as it wrote it.
+                val why = text.lines().lastOrNull { it.isNotBlank() }?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.firmware_download_no_image)
+                failed(why)
             } else {
                 image = ImageCheck(path = staged.first, sizeBytes = staged.second.takeIf { it > 0 })
-                val size = staged.second.takeIf { it > 0 }?.let { " · ${it / 1024 / 1024} MB" } ?: ""
-                "Downloaded ${staged.first.substringAfterLast('/')}$size"
+                val name = staged.first.substringAfterLast('/')
+                Outcome.done(
+                    staged.second.takeIf { it > 0 }
+                        ?.let { UiText.res(R.string.firmware_done_downloaded_size, name, it / 1024 / 1024) }
+                        ?: UiText.res(R.string.firmware_done_downloaded, name)
+                )
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
             downloadFraction = null
         }
     }
 
     /** The path for a router with no upgrade tool: an image the user points at by URL. */
-    suspend fun downloadFromUrl(url: String, expectedSha: String?): String {
-        if (!Commands.safeImageUrl(url)) return "Failed: that does not look like a URL."
+    suspend fun downloadFromUrl(url: String, expectedSha: String?): Outcome {
+        if (!Commands.safeImageUrl(url)) return failed(UiText.res(R.string.firmware_url_bad))
         if (expectedSha != null && !Commands.safeSha256(expectedSha)) {
-            return "Failed: a sha256 is 64 hex characters."
+            return failed(UiText.res(R.string.firmware_sha_bad))
         }
         // Ask what it weighs before filling /tmp with a partial copy. A router without curl
         // cannot answer, and an unknown size is not treated as a reason to refuse.
         val advertised = runCatching {
             Parsers.byteCount(session.exec(Commands.urlContentLength(url), timeoutMs = 60_000).stdout)
         }.getOrNull()
-        tooSmallToHold(advertised)?.let { return "Failed: $it" }
+        tooSmallToHold(advertised)?.let { return failed(it) }
         busy = true
-        progress = "Downloading to the router's RAM…"
+        say(UiText.res(R.string.firmware_progress_downloading), 3)
         return try {
             val out = session.exec(Commands.downloadImage(url), timeoutMs = 900_000)
             val size = Parsers.byteCount(out.stdout)
             if (!out.ok || size == null || size <= 0) {
-                "Failed: nothing was downloaded."
+                failed(UiText.res(R.string.firmware_download_nothing))
             } else {
-                progress = "Hashing…"
+                say(UiText.res(R.string.firmware_progress_hashing))
                 val sha = Parsers.sha256(
                     session.exec(Commands.imageSha256(Commands.MANUAL_IMAGE), timeoutMs = 120_000).stdout
                 )
                 if (expectedSha != null && !expectedSha.equals(sha, ignoreCase = true)) {
                     image = null
-                    "Failed: sha256 does not match. Downloaded $sha"
+                    failed(UiText.res(R.string.firmware_sha_mismatch, sha.orEmpty()))
                 } else {
                     image = ImageCheck(Commands.MANUAL_IMAGE, size, sha)
                     load()
-                    "Downloaded ${size / 1024 / 1024} MB"
+                    Outcome.done(UiText.res(R.string.firmware_done_downloaded_mb, size / 1024 / 1024))
                 }
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
@@ -287,52 +320,52 @@ class FirmwareStore(private val session: RouterSession) {
      * archive is. Judged by size before it goes — /tmp is RAM — and by `sysupgrade -T`
      * after, which is the check that knows whether it belongs on this board.
      */
-    suspend fun uploadLocalImage(name: String, bytes: ByteArray): String {
+    suspend fun uploadLocalImage(name: String, bytes: ByteArray): Outcome {
         if (!looksLikeImage(name)) {
-            return "Failed: $name is not a sysupgrade image (.bin, .itb, .img or .img.gz)."
+            return failed(UiText.res(R.string.firmware_not_image, name))
         }
-        if (bytes.isEmpty()) return "Failed: the file is empty."
-        tooSmallToHold(bytes.size.toLong())?.let { return "Failed: $it" }
+        if (bytes.isEmpty()) return failed(UiText.res(R.string.backup_judge_empty))
+        tooSmallToHold(bytes.size.toLong())?.let { return failed(it) }
         busy = true
-        progress = "Sending ${bytes.size / 1024 / 1024} MB to the router's RAM…"
+        say(UiText.res(R.string.firmware_progress_sending, bytes.size / 1024 / 1024), 3)
         return try {
             val got = session.execWithInput(Commands.LOCAL_IMAGE_RECEIVE, bytes, timeoutMs = 600_000)
             val size = Parsers.byteCount(got.stdout)
             if (!got.ok || size != bytes.size.toLong()) {
                 runCatching { session.exec(Commands.discardImage(Commands.MANUAL_IMAGE), timeoutMs = 15_000) }
-                return "Failed: the router received ${size ?: 0} of ${bytes.size} bytes."
+                return failed(UiText.plural(R.plurals.common_received_bytes, bytes.size, size ?: 0, bytes.size))
             }
-            progress = "Hashing…"
+            say(UiText.res(R.string.firmware_progress_hashing))
             val sha = Parsers.sha256(
                 session.exec(Commands.imageSha256(Commands.MANUAL_IMAGE), timeoutMs = 120_000).stdout
             )
             if (sha != BackupStore.sha256(bytes)) {
                 runCatching { session.exec(Commands.discardImage(Commands.MANUAL_IMAGE), timeoutMs = 15_000) }
-                return "Failed: the router's hash of the file does not match the phone's."
+                return failed(UiText.res(R.string.common_hash_mismatch))
             }
             image = ImageCheck(Commands.MANUAL_IMAGE, bytes.size.toLong(), sha)
             load()
-            "Uploaded $name · ${bytes.size / 1024 / 1024} MB · hash verified"
+            Outcome.done(UiText.res(R.string.firmware_done_uploaded, name, bytes.size / 1024 / 1024))
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
     /** Removes the downloaded image from the router's RAM. */
-    suspend fun discardImage(): String {
-        val target = image ?: return "Nothing to discard."
-        if (!Commands.safeImagePath(target.path)) return "Failed: unsupported image path."
+    suspend fun discardImage(): Outcome {
+        val target = image ?: return Outcome.notSent(UiText.res(R.string.firmware_nothing_to_discard))
+        if (!Commands.safeImagePath(target.path)) return failed(UiText.res(R.string.firmware_path_unsupported))
         busy = true
         return try {
             session.exec(Commands.discardImage(target.path), timeoutMs = 30_000)
             image = null
             load()
-            "Discarded ${target.path.substringAfterLast('/')}"
+            Outcome.done(UiText.res(R.string.backup_done_discarded, target.path.substringAfterLast('/')))
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
         }
@@ -343,22 +376,22 @@ class FirmwareStore(private val session: RouterSession) {
      * download, because this is the check that reads the image's metadata and refuses one
      * built for a different device.
      */
-    suspend fun dryRun(): String {
-        val target = image ?: return "Failed: nothing downloaded yet."
-        if (!Commands.safeImagePath(target.path)) return "Failed: unsupported image path."
+    suspend fun dryRun(): Outcome {
+        val target = image ?: return failed(UiText.res(R.string.firmware_nothing_downloaded))
+        if (!Commands.safeImagePath(target.path)) return failed(UiText.res(R.string.firmware_path_unsupported))
         busy = true
-        progress = "Asking sysupgrade to check the image…"
+        say(UiText.res(R.string.firmware_progress_testing))
         return try {
             val out = session.exec(Commands.imageTest(target.path), timeoutMs = 120_000)
             val text = (out.stdout.trim() + "\n" + out.stderr.trim()).trim()
             image = target.copy(testPassed = out.ok, testOutput = text)
-            if (out.ok) "Image accepted for this device"
-            else "Failed: sysupgrade refused the image"
+            if (out.ok) Outcome.done(UiText.res(R.string.firmware_done_accepted))
+            else Outcome.failed(UiText.res(R.string.common_failed, UiText.res(R.string.firmware_test_refused)), out.exitCode)
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
@@ -367,17 +400,18 @@ class FirmwareStore(private val session: RouterSession) {
      * sysupgrade takes the connection down with it — losing the link is the expected
      * outcome, not a failure to report.
      */
-    suspend fun flash(): String {
-        val target = image ?: return "Failed: nothing downloaded yet."
-        flashBlock(backupDone, backupWaived, image, check?.safe)?.let { return "Failed: $it" }
+    suspend fun flash(): Outcome {
+        val target = image ?: return failed(UiText.res(R.string.firmware_nothing_downloaded))
+        flashBlock(backupDone, backupWaived, image, check?.safe)?.let { return failed(it) }
+        val name = target.path.substringAfterLast('/')
         return session.journal.action(
-            JournalArea.System, "System › Firmware upgrade",
-            "Flash ${target.path.substringAfterLast('/')}" + if (keepSettings) " (settings kept)" else " (settings wiped)",
+            JournalArea.System, UiText.res(R.string.firmware_journal_screen),
+            UiText.res(if (keepSettings) R.string.firmware_title_flash_kept else R.string.firmware_title_flash_wiped, name),
             listOf(Commands.flash(target.path, keepSettings)),
         ) { flashRun(target.path) }
     }
 
-    private suspend fun flashRun(path: String): String {
+    private suspend fun flashRun(path: String): Outcome {
         busy = true
         beforeBoard = board
         watchLog.clear()
@@ -386,13 +420,13 @@ class FirmwareStore(private val session: RouterSession) {
         return try {
             session.exec(Commands.flash(path, keepSettings), timeoutMs = 20_000)
             flashing = true
-            FLASHING_MESSAGE
+            Outcome.done(UiText.res(R.string.firmware_done_flashing))
         } catch (e: SshException) {
             if (e is SshException.Disconnected || e is SshException.Timeout) {
                 flashing = true
-                FLASHING_MESSAGE
+                Outcome.done(UiText.res(R.string.firmware_done_flashing))
             } else {
-                "Failed: ${e.message}"
+                failed(e)
             }
         } finally {
             busy = false
@@ -451,39 +485,38 @@ class FirmwareStore(private val session: RouterSession) {
     }
 
     /** Puts the user's packages back on the new image. Only offered once the router is back. */
-    suspend fun reinstallPackages(): String {
-        if (userPackages.isEmpty()) return "Nothing to reinstall."
+    suspend fun reinstallPackages(): Outcome {
+        if (userPackages.isEmpty()) return Outcome.notSent(UiText.res(R.string.firmware_nothing_to_reinstall))
         return session.journal.action(
-            JournalArea.System, "System › Firmware upgrade", "Reinstall ${userPackages.size} package(s) after the upgrade",
+            JournalArea.System, UiText.res(R.string.firmware_journal_screen),
+            UiText.plural(R.plurals.firmware_title_reinstall, userPackages.size),
             listOf(Commands.reinstall(userPackages)),
         ) { reinstallRun() }
     }
 
-    private suspend fun reinstallRun(): String {
+    private suspend fun reinstallRun(): Outcome {
         busy = true
-        progress = "Reinstalling ${userPackages.size} package(s)…"
+        say(UiText.plural(R.plurals.firmware_progress_reinstalling, userPackages.size))
         return try {
             val out = session.exec(Commands.reinstall(userPackages), timeoutMs = 600_000)
             val text = (out.stdout.trim() + "\n" + out.stderr.trim()).trim()
             reinstallOutput = text.ifBlank { null }
-            if (out.ok) "Reinstalled ${userPackages.joinToString(", ")}"
-            else "Failed: the package manager exited ${out.exitCode}"
+            // Package names, joined the way the router lists them.
+            if (out.ok) Outcome.done(UiText.res(R.string.firmware_done_reinstalled, userPackages.joinToString(", ")))
+            else Outcome.failed(UiText.res(R.string.firmware_reinstall_exited, out.exitCode), out.exitCode)
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            failed(e)
         } finally {
             busy = false
-            progress = null
+            line = null
         }
     }
 
     /** Non-null when the image cannot fit in the router's RAM, which is where it must go. */
-    private fun tooSmallToHold(sizeBytes: Long? = null): String? {
+    private fun tooSmallToHold(sizeBytes: Long? = null): UiText? {
         val free = status.tmpFreeKb ?: return null
         val needKb = (sizeBytes ?: return null) / 1024
-        return if (needKb > free) {
-            "the image needs ${needKb / 1024} MB but /tmp has ${free / 1024} MB free. " +
-                "/tmp is RAM, and a truncated image is how routers get bricked."
-        } else null
+        return if (needKb > free) UiText.res(R.string.firmware_no_room, needKb / 1024, free / 1024) else null
     }
 
     companion object {
@@ -493,8 +526,12 @@ class FirmwareStore(private val session: RouterSession) {
 
         const val MAX_BACKUP_BYTES = ConfigArchive.MAX_BACKUP_BYTES
 
-        const val FLASHING_MESSAGE =
-            "Flashing. Do not power the router off — it will reboot on its own."
+        /** "Failed: <why>", the one way this store says it did not get there. */
+        private fun failed(why: UiText) = Outcome.failed(UiText.res(R.string.common_failed, why))
+
+        /** A transport failure, with the router's exit code when it gave one. */
+        private fun failed(e: SshException) =
+            Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), (e as? SshException.CommandFailed)?.exitCode)
 
         /** How long to keep trying before saying "still no answer" — not "failed". */
         const val WATCH_LIMIT_S = 600
@@ -503,11 +540,10 @@ class FirmwareStore(private val session: RouterSession) {
         const val WATCH_LOG_LINES = 40
 
         /** "14:22:31 connecting to 192.168.0.1 — no answer · 23 s", the log line screen 42 draws. */
-        fun watchLine(nowEpochS: Long, host: String, elapsedS: Int, answered: Boolean): String {
+        fun watchLine(nowEpochS: Long, host: String, elapsedS: Int, answered: Boolean): UiText {
             val t = java.time.Instant.ofEpochSecond(nowEpochS).atZone(java.time.ZoneId.systemDefault())
             val clock = "%02d:%02d:%02d".format(t.hour, t.minute, t.second)
-            return if (answered) "$clock $host answered · $elapsedS s"
-            else "$clock connecting to $host — no answer · $elapsedS s"
+            return UiText.res(if (answered) R.string.firmware_watch_answered else R.string.firmware_watch_no_answer, clock, host, elapsedS)
         }
 
         /** "0:43", the elapsed counter. */
@@ -531,18 +567,12 @@ class FirmwareStore(private val session: RouterSession) {
             backupWaived: Boolean,
             image: ImageCheck?,
             checkSafe: Boolean?,
-        ): String? = when {
-            !backupDone && !backupWaived ->
-                "Back up the configuration first, or say explicitly that you don't want one."
-            image == null ->
-                "No image has been downloaded yet."
-            checkSafe == false ->
-                "owut does not consider this upgrade safe, and this app takes it at its word."
-            image.testPassed == null ->
-                "Run the sysupgrade check on the image first."
-            image.testPassed == false ->
-                "sysupgrade refused this image for this device. Flashing it anyway is how " +
-                    "a router stops turning on."
+        ): UiText? = when {
+            !backupDone && !backupWaived -> UiText.res(R.string.firmware_block_backup)
+            image == null -> UiText.res(R.string.firmware_block_no_image)
+            checkSafe == false -> UiText.res(R.string.firmware_block_unsafe)
+            image.testPassed == null -> UiText.res(R.string.firmware_block_untested)
+            image.testPassed == false -> UiText.res(R.string.firmware_block_refused)
             else -> null
         }
 
@@ -557,51 +587,32 @@ class FirmwareStore(private val session: RouterSession) {
             backupName: String? = null,
         ): List<FlashNotice> =
             buildList {
-                fun caution(text: String) = add(FlashNotice(text, NoticeKind.Caution))
+                fun caution(text: UiText) = add(FlashNotice(text, NoticeKind.Caution))
                 // The design leads with the two unavoidable risks, then the caveats, and ends
                 // on the one reassuring line — so the eye lands on red before it lands on green.
-                add(FlashNotice("Router offline about 4 minutes — every client drops.", NoticeKind.Downtime))
-                add(
-                    FlashNotice(
-                        "Power loss while flashing can brick the device. Don't unplug it.",
-                        NoticeKind.Power,
-                    )
-                )
+                add(FlashNotice(UiText.res(R.string.firmware_warn_offline), NoticeKind.Downtime))
+                add(FlashNotice(UiText.res(R.string.firmware_warn_power), NoticeKind.Power))
                 if (backupName == null) {
-                    caution("No backup was taken — there is nothing to restore from.")
+                    caution(UiText.res(R.string.firmware_warn_no_backup))
                 }
                 if (!keepSettings) {
                     caution(
-                        "Discarding settings resets the LAN address to 192.168.1.1" +
-                            (lanAddress?.let { ", so the saved entry for $it stops working" } ?: "") +
-                            " — you will have to add this router again at its new address."
+                        lanAddress?.let { UiText.res(R.string.firmware_warn_wipe_lan_saved, it) }
+                            ?: UiText.res(R.string.firmware_warn_wipe_lan)
                     )
-                    caution(
-                        "It also regenerates the router's SSH host key. The app will report a " +
-                            "changed key on the next connection; after a wipe that is expected, " +
-                            "not a sign of interception."
-                    )
+                    caution(UiText.res(R.string.firmware_warn_wipe_host_key))
                 } else {
-                    caution(
-                        "Settings are carried across. Across a major version that can bring " +
-                            "forward configuration the new release no longer understands."
-                    )
+                    caution(UiText.res(R.string.firmware_warn_keep))
                 }
                 if (check?.sameVersion == true) {
-                    caution(
-                        "This rebuilds the same version with current packages rather than " +
-                            "moving to a new release."
-                    )
+                    caution(UiText.res(R.string.firmware_warn_same_version))
                 }
                 (check?.missingPackages ?: 0).takeIf { it > 0 }?.let {
-                    caution("$it package(s) the server expects are missing from this router.")
+                    caution(UiText.plural(R.plurals.firmware_warn_missing, it))
                 }
-                caution(
-                    "If you reach this router over its own Wi-Fi, the link drops while it " +
-                        "flashes and you will not see it finish."
-                )
+                caution(UiText.res(R.string.firmware_warn_wifi))
                 backupName?.let {
-                    add(FlashNotice("Backup saved to this phone as $it.", NoticeKind.Reassurance))
+                    add(FlashNotice(UiText.res(R.string.firmware_warn_backup_saved, it), NoticeKind.Reassurance))
                 }
             }
     }
@@ -615,7 +626,7 @@ class FirmwareStore(private val session: RouterSession) {
 enum class NoticeKind { Downtime, Power, Caution, Reassurance }
 
 /** One line of the flash confirmation, with the kind that picks its icon. */
-data class FlashNotice(val text: String, val kind: NoticeKind)
+data class FlashNotice(val text: UiText, val kind: NoticeKind)
 
 /** How the reboot watch finished. */
 enum class WatchEnd {

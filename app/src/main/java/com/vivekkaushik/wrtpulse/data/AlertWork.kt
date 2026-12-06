@@ -203,7 +203,7 @@ class AlertRunner(private val context: Context, private val now: () -> Long = Sy
         val known = if (outcome is DialOutcome.Answered) WrtRuntime.db.knownMacs().macs(id).toSet() else emptySet()
         val at = now()
         val ev = Alerts.evaluate(
-            row.name, settings, state, plan, outcome, known, at,
+            settings, state, plan, outcome, known, at,
             firmware = polled?.firmware, firmwareAsked = polled?.firmwareAsked == true, net = net,
         )
         if (ev.newMacs.isNotEmpty()) WrtRuntime.db.knownMacs().addAll(ev.newMacs.map { KnownMacEntity(id, it, at) })

@@ -31,14 +31,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.ServiceStore
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.RouterService
 import com.vivekkaushik.wrtpulse.ops.ServiceAction
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -69,14 +75,14 @@ fun ServicesScreen(
     var tab by remember { mutableStateOf(SvcTab.Running) }
     var filter by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<RouterService?>(null) }
-    var toast by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<Outcome?>(null) }
 
     LaunchedEffect(store) { if (store != null && !store.loaded) store.load() }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Services", onBack) {
+        FormTopBar(stringResource(R.string.services_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -85,25 +91,25 @@ fun ServicesScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage services.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.services_no_router), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
 
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            SummaryCard(store, onReload = { scope.launch { store.load(); toast = "Service list re-read" } })
+            SummaryCard(store, onReload = { scope.launch { store.load(); toast = Outcome.done(UiText.res(R.string.services_reread_done)) } })
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FilterChip("Running ${store.runningCount}", tab == SvcTab.Running, size = 11.5f) {
+                FilterChip(stringResource(R.string.services_tab_running, store.runningCount), tab == SvcTab.Running, size = 11.5f) {
                     tab = SvcTab.Running
                 }
                 FilterChip(
-                    "Stopped ${store.stoppedCount}",
+                    stringResource(R.string.services_tab_stopped, store.stoppedCount),
                     tab == SvcTab.Stopped,
                     size = 11.5f,
                     selectedColor = if (store.stoppedCount == 0) Wrt.Accent else Wrt.AmberFill,
                 ) { tab = SvcTab.Stopped }
-                FilterChip("All ${store.services.size}", tab == SvcTab.All, size = 11.5f) {
+                FilterChip(stringResource(R.string.services_tab_all, store.services.size), tab == SvcTab.All, size = 11.5f) {
                     tab = SvcTab.All
                 }
             }
@@ -112,19 +118,19 @@ fun ServicesScreen(
                 FormTextField(filter, { filter = it })
                 if (filter.isEmpty()) {
                     Text(
-                        "filter by name",
+                        stringResource(R.string.services_filter_hint),
                         style = mono(12.5f, 500, Wrt.TextFaint),
                         modifier = Modifier.padding(start = 12.dp, top = 20.dp),
                     )
                 }
             }
             store.error?.let {
-                Text(it, style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
+                Text(it.resolve(), style = sans(11f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
             }
             toast?.let {
                 Text(
-                    it,
-                    style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                    it.text.resolve(),
+                    style = mono(10.5f, 500, if (it.ok) Wrt.AccentInk else Wrt.Red),
                     modifier = Modifier.padding(top = 8.dp).clickable { toast = null },
                 )
             }
@@ -144,7 +150,7 @@ fun ServicesScreen(
         PullToRefresh(Modifier.fillMaxSize(), onRefresh = { if (!store.busy && !store.loading) store.load() }) {
             if (rows.isEmpty()) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), contentAlignment = Alignment.TopCenter) {
-                    Text(emptyLine(tab, store, filter), style = sans(11.5f, 500, Wrt.TextDim))
+                    Text(emptyLine(tab, store, filter).resolve(), style = sans(11.5f, 500, Wrt.TextDim))
                 }
             } else {
                 LazyColumn(
@@ -172,12 +178,12 @@ fun ServicesScreen(
     }
 }
 
-private fun emptyLine(tab: SvcTab, store: ServiceStore, filter: String): String = when {
-    store.loading -> "Reading /etc/init.d…"
-    filter.isNotBlank() -> "No service matches “$filter”."
-    tab == SvcTab.Running -> "Nothing is running — or procd didn't answer."
-    tab == SvcTab.Stopped -> "Every service that should be running is running."
-    else -> "No init scripts found."
+private fun emptyLine(tab: SvcTab, store: ServiceStore, filter: String): UiText = when {
+    store.loading -> UiText.res(R.string.services_empty_loading)
+    filter.isNotBlank() -> UiText.res(R.string.services_empty_no_match, filter)
+    tab == SvcTab.Running -> UiText.res(R.string.services_empty_running)
+    tab == SvcTab.Stopped -> UiText.res(R.string.services_empty_stopped)
+    else -> UiText.res(R.string.services_empty_all)
 }
 
 /**
@@ -195,30 +201,29 @@ private fun SummaryCard(store: ServiceStore, onReload: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("INIT SCRIPTS", size = 9.5f, tracking = 0.14)
+            SectionLabel(stringResource(R.string.services_summary_label), size = 9.5f, tracking = 0.14)
             FlexSpacer()
-            MonoTag("PROCD", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+            MonoTag("PROCD", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f)) // i18n-keep: OpenWrt's process manager
         }
         Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                listOfNotNull(
-                    "${store.runningCount} running",
-                    "${store.stoppedCount} stopped",
-                    "${store.enabledCount} at boot",
+                listOf(
+                    pluralStringResource(R.plurals.services_count_running, store.runningCount, store.runningCount),
+                    pluralStringResource(R.plurals.services_count_stopped, store.stoppedCount, store.stoppedCount),
+                    pluralStringResource(R.plurals.services_count_at_boot, store.enabledCount, store.enabledCount),
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (store.busy || store.loading) "working…" else "Re-read",
+                stringResource(if (store.busy || store.loading) R.string.common_working else R.string.common_reread),
                 style = sans(11.5f, 650, if (store.busy || store.loading) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier.clickable(enabled = !store.busy && !store.loading, onClick = onReload),
             )
         }
         if (failed > 0) {
             Text(
-                "$failed service${if (failed == 1) " is" else "s are"} set to start at boot " +
-                    "but not running now — the log usually says why.",
+                pluralStringResource(R.plurals.services_summary_failed, failed, failed),
                 style = sans(10.5f, 500, Wrt.Amber),
                 modifier = Modifier.padding(top = 7.dp),
             )
@@ -256,15 +261,15 @@ private fun ServiceRow(service: RouterService, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (service.enabled) MonoTag("BOOT", Wrt.TextTertiary)
-                if (service.oneShot) MonoTag("ONE-SHOT", Wrt.TextDim)
+                if (service.enabled) MonoTag(stringResource(R.string.services_tag_boot), Wrt.TextTertiary)
+                if (service.oneShot) MonoTag(stringResource(R.string.services_tag_one_shot), Wrt.TextDim)
             }
             Text(
                 listOfNotNull(
-                    service.statusLabel,
-                    service.pid?.let { "pid $it" },
-                    service.instances.takeIf { it > 1 }?.let { "$it instances" },
-                    service.start?.let { "START $it" },
+                    stringResource(service.statusLabel),
+                    service.pid?.let { "pid $it" }, // i18n-keep: procd's term
+                    service.instances.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.services_instances, it, it) },
+                    service.start?.let { "START $it" }, // i18n-keep: the init script's START= value
                 ).joinToString(" · "),
                 style = mono(10f, 500, if (service.running) Wrt.TextDim else dotColor(service)),
                 maxLines = 1,
@@ -285,13 +290,13 @@ private fun ServiceDialog(
     store: ServiceStore,
     service: RouterService,
     onDismiss: () -> Unit,
-    onResult: (String) -> Unit,
+    onResult: (Outcome) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var action by remember { mutableStateOf<ServiceAction?>(null) }
-    var info by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<List<UiText>?>(null) }
     var running by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(service.name) { info = store.info(service.name) }
 
@@ -309,10 +314,10 @@ private fun ServiceDialog(
             }
             Text(
                 listOfNotNull(
-                    service.statusLabel,
-                    if (service.enabled) "starts at boot" else "not started at boot",
-                    service.pid?.let { "pid $it" },
-                    service.start?.let { "START $it" },
+                    stringResource(service.statusLabel),
+                    stringResource(if (service.enabled) R.string.services_starts_at_boot else R.string.services_not_at_boot),
+                    service.pid?.let { "pid $it" }, // i18n-keep: procd's term
+                    service.start?.let { "START $it" }, // i18n-keep: the init script's START= value
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 4.dp),
@@ -320,18 +325,21 @@ private fun ServiceDialog(
 
             val picked = action
             if (picked == null) {
-                CodeBox(info ?: "Reading the init script…", max = 180.dp)
+                CodeBox(
+                    info?.map { it.resolve() }?.joinToString("\n") ?: stringResource(R.string.services_reading_script),
+                    max = 180.dp,
+                )
             } else {
                 val block = ServiceStore.actionBlock(service.name, picked)
                 Column(Modifier.padding(top = 12.dp)) {
                     if (block != null) {
-                        Text(block, style = sans(12f, 500, Wrt.Red))
+                        Text(block.resolve(), style = sans(12f, 500, Wrt.Red))
                     } else {
-                        SectionLabel("RUNS ON THE ROUTER", size = 9f, tracking = 0.14)
+                        SectionLabel(stringResource(R.string.services_runs_on_router), size = 9f, tracking = 0.14)
                         CodeBox(Commands.serviceAction(service.name, picked), max = 120.dp, top = 6.dp)
                         ServiceStore.actionWarning(service.name, picked)?.let {
                             Text(
-                                it,
+                                it.resolve(),
                                 style = sans(10.5f, 500, Wrt.Amber),
                                 modifier = Modifier.padding(top = 10.dp),
                             )
@@ -341,7 +349,7 @@ private fun ServiceDialog(
             }
 
             failure?.let {
-                Text(it, style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red), modifier = Modifier.padding(top = 10.dp))
             }
 
             Spacer(Modifier.height(16.dp))
@@ -350,23 +358,24 @@ private fun ServiceDialog(
                 // it won't run becomes readable.
                 ServiceStore.actionsFor(service).forEach { candidate ->
                     val pick = { failure = null; action = candidate }
+                    val label = stringResource(candidate.label)
                     when {
                         ServiceStore.actionBlock(service.name, candidate) != null ->
-                            GhostButton(candidate.label, textColor = Wrt.TextDim, onClick = pick)
+                            GhostButton(label, textColor = Wrt.TextDim, onClick = pick)
                         candidate == ServiceAction.Stop || candidate == ServiceAction.Disable ->
-                            PrimaryButton(candidate.label, color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = pick)
+                            PrimaryButton(label, color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = pick)
                         candidate == ServiceAction.Start ->
-                            PrimaryButton(candidate.label, onClick = pick)
-                        else -> GhostButton(candidate.label, onClick = pick)
+                            PrimaryButton(label, onClick = pick)
+                        else -> GhostButton(label, onClick = pick)
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                GhostButton("Close", onClick = onDismiss)
+                GhostButton(stringResource(R.string.common_close), onClick = onDismiss)
             } else {
                 if (ServiceStore.actionBlock(service.name, picked) == null) {
                     val destructive = picked == ServiceAction.Stop || picked == ServiceAction.Disable
                     PrimaryButton(
-                        if (running) "Working…" else "${picked.label} ${service.name}",
+                        if (running) stringResource(R.string.common_working) else stringResource(picked.named, service.name),
                         color = when {
                             running -> Wrt.BorderCard
                             destructive -> Wrt.RedFill
@@ -382,15 +391,15 @@ private fun ServiceDialog(
                             running = true
                             failure = null
                             scope.launch {
-                                val message = store.act(service.name, picked)
+                                val outcome = store.act(service.name, picked)
                                 running = false
-                                if (message.startsWith("Failed")) failure = message else onResult(message)
+                                if (outcome.ok) onResult(outcome) else failure = outcome.text
                             }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                GhostButton("Back") { if (!running) { action = null; failure = null } }
+                GhostButton(stringResource(R.string.common_back)) { if (!running) { action = null; failure = null } }
             }
         }
     }

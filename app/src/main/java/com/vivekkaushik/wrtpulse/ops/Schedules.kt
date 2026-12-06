@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -119,7 +121,17 @@ object Schedules {
     val DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
     private val FULL = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-    private val TWO = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
+    /** The day buttons' and summaries' names for [DAYS]. */
+    private val TWO = listOf(
+        R.string.schedule_day_mo, R.string.schedule_day_tu, R.string.schedule_day_we, R.string.schedule_day_th,
+        R.string.schedule_day_fr, R.string.schedule_day_sa, R.string.schedule_day_su,
+    )
+
+    /** A day before a time a day or more ahead, "Fri 21:00", for [DAYS]. */
+    private val THREE = listOf(
+        R.string.schedule_day_mon, R.string.schedule_day_tue, R.string.schedule_day_wed, R.string.schedule_day_thu,
+        R.string.schedule_day_fri, R.string.schedule_day_sat, R.string.schedule_day_sun,
+    )
 
     /** The evening half ends on the last second of the day. */
     const val EVENING_END = "23:59:59"
@@ -242,20 +254,21 @@ object Schedules {
     }
 
     /** `Mo–Fr`, `Su–Th`, `Fr Sa`, `Mo We Fr`, `every day`. */
-    fun daysLabel(days: Set<String>): String {
+    fun daysLabel(days: Set<String>): UiText {
         val ordered = order(days)
-        if (ordered.isEmpty()) return "no day"
-        if (ordered.size == 7) return "every day"
+        if (ordered.isEmpty()) return UiText.res(R.string.schedule_days_none)
+        if (ordered.size == 7) return UiText.res(R.string.schedule_days_every)
         val idx = ordered.map { DAYS.indexOf(it) }
         val run = idx.zipWithNext().all { (a, b) -> (a + 1) % 7 == b }
-        val two = ordered.map { TWO[DAYS.indexOf(it)] }
-        return if (run && two.size >= 3) "${two.first()}–${two.last()}" else two.joinToString(" ")
+        val two = ordered.map { twoLetter(it) }
+        return if (run && two.size >= 3) UiText.res(R.string.schedule_days_range, two.first(), two.last())
+        else two.reduce { a, b -> UiText.res(R.string.schedule_days_list, a, b) }
     }
 
-    fun twoLetter(day: String): String = TWO[DAYS.indexOf(day)]
+    fun twoLetter(day: String): UiText = UiText.res(TWO[DAYS.indexOf(day)])
 
     /** `Su–Th 21:00–07:00`. */
-    fun summary(w: SchedWindow): String = "${daysLabel(w.days)} ${w.from}–${w.to}"
+    fun summary(w: SchedWindow): UiText = UiText.res(R.string.schedule_summary, daysLabel(w.days), w.from, w.to)
 
     // ---- windows into rules ----
 
@@ -317,15 +330,23 @@ object Schedules {
     // ---- validation ----
 
     /** Why [w] cannot be staged, or null. */
-    fun problem(w: SchedWindow): String? {
-        if (w.days.isEmpty()) return "Pick at least one day."
-        val from = minutes(w.from) ?: return "From has to be a time like 21:00."
-        val to = minutes(w.to) ?: return "To has to be a time like 07:00."
-        if (from == to) return "From and to are the same time."
-        if (w.days.any { it !in DAYS }) return "Days have to be Mon–Sun."
-        if (cleanLabel(w.label) != w.label) return "The name can hold letters, digits, spaces and - _ . , : + & ( ) /, up to $LABEL_MAX."
+    fun problem(w: SchedWindow): UiText? {
+        if (w.days.isEmpty()) return UiText.res(R.string.schedule_problem_no_day)
+        val from = minutes(w.from) ?: return UiText.res(R.string.schedule_problem_from)
+        val to = minutes(w.to) ?: return UiText.res(R.string.schedule_problem_to)
+        if (from == to) return UiText.res(R.string.schedule_problem_same)
+        if (w.days.any { it !in DAYS }) return UiText.res(R.string.schedule_problem_days)
+        if (cleanLabel(w.label) != w.label) return UiText.res(R.string.schedule_problem_label, LABEL_MAX)
         return null
     }
+
+    /** A window as a sentence names it: its own label, or "window 3" when it has none. */
+    fun title(w: SchedWindow): UiText =
+        if (w.label.isEmpty()) UiText.res(R.string.schedule_window_n, w.n) else UiText.verbatim(w.label)
+
+    /** A list inside a sentence, folded through [R.string.common_list_comma]. */
+    fun commaList(items: List<UiText>): UiText =
+        items.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) } ?: UiText.verbatim("")
 
     /** The minutes of the week each window covers, Monday 00:00 = 0; a window over Sunday night wraps. */
     private fun weekSpans(w: SchedWindow): List<IntRange> {
@@ -418,37 +439,44 @@ object Schedules {
     }
 
     private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val DAY_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
+
+    /** `Mon 07:00`: the day by name, then the time. */
+    private fun dayHm(at: LocalDateTime): UiText =
+        UiText.res(R.string.schedule_day_time, UiText.res(THREE[at.dayOfWeek.value - 1]), at.format(HM))
 
     /** `until 07:00`, or `until Mon 07:00` when the run ends more than a day away. */
-    fun untilLabel(until: LocalDateTime, now: LocalDateTime): String =
-        "until " + if (ChronoUnit.HOURS.between(now, until) < 24) until.format(HM) else until.format(DAY_HM)
+    fun untilLabel(until: LocalDateTime, now: LocalDateTime): UiText =
+        UiText.res(R.string.schedule_until, if (ChronoUnit.HOURS.between(now, until) < 24) UiText.verbatim(until.format(HM)) else dayHm(until))
 
     /** `in 19 min`, `in 2 h 5 min`, or `Fri 21:00` a day or more ahead. */
-    fun startsIn(next: LocalDateTime, now: LocalDateTime): String {
+    fun startsIn(next: LocalDateTime, now: LocalDateTime): UiText {
         val min = ChronoUnit.MINUTES.between(now, next).coerceAtLeast(0)
         return when {
-            min < 1 -> "in <1 min"
-            min < 60 -> "in $min min"
-            min < 24 * 60 -> if (min % 60 == 0L) "in ${min / 60} h" else "in ${min / 60} h ${min % 60} min"
-            else -> next.format(DAY_HM)
+            min < 1 -> UiText.res(R.string.schedule_starts_now)
+            min < 60 -> UiText.plural(R.plurals.schedule_starts_min, min.toInt())
+            min < 24 * 60 -> if (min % 60 == 0L) UiText.plural(R.plurals.schedule_starts_h, (min / 60).toInt())
+            else UiText.res(R.string.schedule_starts_h_min, (min / 60).toInt(), (min % 60).toInt())
+            else -> dayHm(next)
         }
     }
 
     /** The Clients row's `sleeps 23:00`: the next window starts later today on the router's clock. */
-    fun sleepsLabel(s: ScheduleState): String? {
+    fun sleepsLabel(s: ScheduleState): UiText? {
         val now = s.now ?: return null
         val next = s.next ?: return null
         if (s.active || next.toLocalDate() != now.toLocalDate()) return null
-        return "sleeps " + next.format(HM)
+        return UiText.res(R.string.schedule_sleeps, next.format(HM))
     }
 
-    /** The editor's tag: `UNTIL 07:00`, `NEXT 21:00`, `NEXT FRI 21:00`; null with nothing on. */
-    fun tag(s: ScheduleState): String? {
+    /**
+     * The editor's tag, `until 07:00`, `next 21:00`, `next Fri 21:00`; null with nothing on.
+     * The tag shows it in capitals (`UNTIL 07:00`), uppercased once resolved.
+     */
+    fun tag(s: ScheduleState): UiText? {
         val now = s.now ?: return null
-        s.until?.let { return untilLabel(it, now).uppercase() }
+        s.until?.let { return untilLabel(it, now) }
         val next = s.next ?: return null
-        return "NEXT " + (if (next.toLocalDate() == now.toLocalDate()) next.format(HM) else next.format(DAY_HM)).uppercase()
+        return UiText.res(R.string.schedule_next, if (next.toLocalDate() == now.toLocalDate()) UiText.verbatim(next.format(HM)) else dayHm(next))
     }
 
     // ---- the live ruleset ----
@@ -471,7 +499,7 @@ object Schedules {
         live: Map<String, LiveSchedRule>,
         name: (String) -> String = { it },
         before: Map<String, List<SchedWindow>> = emptyMap(),
-    ): List<String> = buildList {
+    ): List<UiText> = buildList {
         expected.forEach { (mac, all) ->
             val who = name(mac)
             val was = before[mac].orEmpty().associateBy { it.n }
@@ -482,38 +510,50 @@ object Schedules {
             windows.forEach { w ->
                 val s = saved[w.n]
                 when {
-                    s == null -> add("$who · ${w.label.ifEmpty { "window ${w.n}" }}: uci has no rule for it.")
-                    s != w -> add("$who · ${w.label.ifEmpty { "window ${w.n}" }}: uci holds ${summary(s)}${if (s.enabled) "" else " (off)"}, not ${summary(w)}${if (w.enabled) "" else " (off)"}.")
+                    s == null -> add(UiText.res(R.string.schedule_verify_no_rule, who, title(w)))
+                    s != w -> add(
+                        UiText.res(
+                            when {
+                                s.enabled && w.enabled -> R.string.schedule_verify_holds
+                                s.enabled -> R.string.schedule_verify_holds_want_off
+                                w.enabled -> R.string.schedule_verify_holds_off
+                                else -> R.string.schedule_verify_holds_both_off
+                            },
+                            who, title(w), summary(s), summary(w),
+                        )
+                    )
                 }
             }
             saved.values.filter { s -> s.n in changed && s.n !in wanted }.forEach { s ->
-                add("$who · ${s.label.ifEmpty { "window ${s.n}" }}: uci still holds it.")
+                add(UiText.res(R.string.schedule_verify_still_held, who, title(s)))
             }
             // Every token checked below: a rule of this client's in the live ruleset that is none
             // of them, from a window the batch changed, belongs to a window Apply took away.
             val checked = mutableSetOf<String>()
             windows.forEach { w ->
-                val title = "$who · ${w.label.ifEmpty { "window ${w.n}" }}"
                 rules(mac, w).forEach { r ->
                     val token = token(mac, w.n, r.part)
                     checked += token
                     val l = live[token]
-                    val half = if (r.part == 'b') " (the morning after)" else ""
+                    // The rule as the sentence names it: the window, or its morning half.
+                    val named = if (r.part == 'b') UiText.res(R.string.schedule_verify_title_morning, who, title(w))
+                    else UiText.res(R.string.schedule_verify_title, who, title(w))
                     when {
-                        !w.enabled -> if (l != null) add("$title$half is off, but fw4 still has its rule loaded.")
-                        l == null -> add("$title$half: fw4 loaded no rule for it ($token).")
+                        !w.enabled -> if (l != null) add(UiText.res(R.string.schedule_verify_off_loaded, named))
+                        l == null -> add(UiText.res(R.string.schedule_verify_not_loaded, named, token))
                         l.fromSec == null || l.toSec == null || l.days == null ->
-                            add("$title$half: fw4 loaded it without its hours or days, so it would block at all hours.")
+                            add(UiText.res(R.string.schedule_verify_no_time, named))
                         l.fromSec != seconds(r.start) || l.toSec != seconds(r.stop) ->
-                            add("$title$half: fw4 loaded it for ${hms(l.fromSec)}–${hms(l.toSec)}, not ${r.start}–${r.stop}.")
+                            add(UiText.res(R.string.schedule_verify_hours, named, "${hms(l.fromSec)}–${hms(l.toSec)}", "${r.start}–${r.stop}"))
+                        // fw4's own day names (Mon, Tue), as uci and nft spell them.
                         l.days != r.days.toSet() ->
-                            add("$title$half: fw4 loaded it on ${order(l.days).joinToString(" ")}, not ${r.days.joinToString(" ")}.")
-                        l.saddr != mac -> add("$title$half: fw4 loaded it without the device's MAC.")
+                            add(UiText.res(R.string.schedule_verify_days, named, order(l.days).joinToString(" "), r.days.joinToString(" ")))
+                        l.saddr != mac -> add(UiText.res(R.string.schedule_verify_no_mac, named))
                     }
                 }
             }
             live.values.filter { it.mac == mac && it.token !in checked && windowOf(it.token) in changed }.forEach { l ->
-                add("$who: fw4 still has ${l.token} loaded.")
+                add(UiText.res(R.string.schedule_verify_leftover, who, l.token))
             }
         }
     }
@@ -530,7 +570,7 @@ object Schedules {
         held: Map<String, ClientSchedule?>,
         dropped: List<String>,
         name: (String) -> String = { it },
-    ): List<String> = buildList {
+    ): List<UiText> = buildList {
         held.entries.sortedBy { it.key }.forEach { (mac, schedule) ->
             val who = name(mac)
             val windows = schedule?.windows.orEmpty()
@@ -539,16 +579,15 @@ object Schedules {
             val off = windows - on.toSet()
             add(
                 when {
-                    windows.isEmpty() -> "Applied. $who has no windows now, and fw4 holds none of its rules."
-                    on.isEmpty() -> "Applied. Every window of $who's is off; uci keeps them, and fw4 has none loaded."
-                    else -> "Applied, and read back: fw4 has loaded $loaded rule${if (loaded == 1) "" else "s"} for $who (" +
-                        on.joinToString(", ") { it.label.ifEmpty { "window ${it.n}" } } + ")."
+                    windows.isEmpty() -> UiText.res(R.string.schedule_applied_none, who)
+                    on.isEmpty() -> UiText.res(R.string.schedule_applied_all_off, who)
+                    else -> UiText.plural(R.plurals.schedule_applied_loaded, loaded, loaded, who, commaList(on.map(::title)))
                 }
             )
             if (on.isNotEmpty() && off.isNotEmpty()) {
-                add("Off, kept in uci, not loaded: " + off.joinToString(", ") { it.label.ifEmpty { "window ${it.n}" } } + ".")
+                add(UiText.res(R.string.schedule_applied_off_kept, commaList(off.map(::title))))
             }
-            if (mac in dropped) add("$who is in a window now, so its open connections were dropped.")
+            if (mac in dropped) add(UiText.res(R.string.schedule_applied_dropped, who))
         }
     }
 

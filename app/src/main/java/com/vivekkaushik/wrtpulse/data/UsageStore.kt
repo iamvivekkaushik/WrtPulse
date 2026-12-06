@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -12,6 +13,9 @@ import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.Usage
 import com.vivekkaushik.wrtpulse.ops.UsageState
 import com.vivekkaushik.wrtpulse.ops.UsageSwitches
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -20,7 +24,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 
 /** How an Apply or an install ended, as the re-read after it found the router. */
-data class UsageOutcome(val ok: Boolean, val lines: List<String>)
+data class UsageOutcome(val ok: Boolean, val lines: List<UiText>)
 
 /**
  * Clients › Usage: every nlbwmon period the router keeps, read once when the page opens (or
@@ -42,7 +46,7 @@ class UsageStore(
     var state by mutableStateOf<UsageState?>(null); private set
     override var loaded by mutableStateOf(false); private set
     override var applying by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** The switches as staged; null while they are as the router has them. */
     var staged by mutableStateOf<UsageSwitches?>(null); private set
@@ -82,7 +86,7 @@ class UsageStore(
             onRead?.invoke(it)
         }
     } catch (e: SshException) {
-        error = e.message
+        error = e.uiText()
         null
     }
 
@@ -151,14 +155,19 @@ class UsageStore(
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
         val diff = JournalTitles.diff(diffLines())
-        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command)).closeOnCancel()
+        journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.Clients, UiText.res(R.string.usage_journal_screen),
+                JournalTitles.of(UiText.res(R.string.usage_journal_subject), diff), diff, listOf(command),
+            )
+        }?.closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 val now = read()
                 if (now != null && Usage.holds(now, want)) staged = null
-                return finish(false, listOf("Couldn't apply: ${e.message}.") + now?.let { readBack(it) }.orEmpty())
+                return finish(false, listOf(UiText.res(R.string.usage_apply_lost, e.uiText())) + now?.let { readBack(it) }.orEmpty())
             }
             val copied = result.stdout.lines().count { it.startsWith(Commands.USAGE_COPIED) }
             val failed = result.stdout.lines().filter { it.startsWith(Commands.USAGE_COPY_FAILED) }
@@ -187,7 +196,7 @@ class UsageStore(
                     staged = null
                     return finish(
                         failed.isEmpty(),
-                        listOf("Applied.") + readBack(now) + copyLines(copied, failed, now),
+                        listOf(UiText.res(R.string.usage_applied)) + readBack(now) + copyLines(copied, failed, now),
                     )
                 }
             }
@@ -197,6 +206,7 @@ class UsageStore(
                 false,
                 copyNote.orEmpty() + notApplied(after, target, pidBefore, result) +
                     if (copyNote == null) copyLines(copied, failed, after) else emptyList(),
+                exitCode = result.exitCode.takeIf { !result.ok },
             )
         } finally {
             applying = false
@@ -206,69 +216,85 @@ class UsageStore(
     /** The journal entry (#25) of the Apply in flight, closed by [finish]. */
     private var journal: JournalHandle? = null
 
-    private fun finish(kept: Boolean, lines: List<String>): Boolean {
+    /** [exitCode] is the command's, when it failed: the journal keeps it beside the words. */
+    private fun finish(kept: Boolean, lines: List<UiText>, exitCode: Int? = null): Boolean {
         outcome = UsageOutcome(kept, lines)
-        journal?.let { if (kept) it.kept(readBack = lines.joinToString(" "), rollback = "none armed") else it.failed(lines.joinToString(" ")) }
+        val words = sentences(lines)
+        journal?.let {
+            if (kept) it.kept(readBack = words, rollback = UiText.res(R.string.common_rollback_none))
+            else it.failed(words, exitCode = exitCode)
+        }
         journal = null
         afterApply?.invoke(kept)
         return kept
     }
 
     /** uci's three options, and procd's nlbwmon with its command line. */
-    private fun readBack(now: UsageState): List<String> {
+    private fun readBack(now: UsageState): List<UiText> {
         val c = now.config
-        val uci = "uci reads database_interval='${c.effectiveInterval}', database_generations='${c.effectiveGenerations}', " +
-            "database_directory='${c.effectiveDirectory}'."
+        val uci = UiText.res(R.string.usage_readback_uci, c.effectiveInterval, c.effectiveGenerations, c.effectiveDirectory)
         val proc = if (now.running) {
-            "nlbwmon runs" + (now.pid?.let { " as pid $it" } ?: "") + " with -I ${now.arg("-I") ?: "?"} -G ${now.arg("-G") ?: "?"} " +
-                "-o ${now.arg("-o") ?: "?"}."
+            val i = now.arg("-I") ?: "?"
+            val g = now.arg("-G") ?: "?"
+            val o = now.arg("-o") ?: "?"
+            now.pid?.let { UiText.res(R.string.usage_readback_runs_pid, it, i, g, o) }
+                ?: UiText.res(R.string.usage_readback_runs, i, g, o)
         } else {
-            "nlbwmon isn't running: logread -e nlbwmon says why."
+            UiText.res(R.string.usage_readback_not_running)
         }
-        val where = now.directory + if (now.inRam == true) " is RAM (tmpfs)" else if (now.inRam == false) " is on ${now.filesystem}" else ""
-        return listOf(uci, proc, "$where and holds ${now.fileCount} period file${if (now.fileCount == 1) "" else "s"}.")
+        val n = now.fileCount
+        val where = when (now.inRam) {
+            true -> UiText.plural(R.plurals.usage_readback_files_ram, n, now.directory, n)
+            false -> UiText.plural(R.plurals.usage_readback_files_fs, n, now.directory, now.filesystem.orEmpty(), n)
+            null -> UiText.plural(R.plurals.usage_readback_files, n, now.directory, n)
+        }
+        return listOf(uci, proc, where)
     }
 
-    private fun copyLines(copied: Int, failed: List<String>, now: UsageState?): List<String> = buildList {
-        if (copied > 0) add("Copied $copied period file${if (copied == 1) "" else "s"} to ${now?.directory ?: "the new directory"}.")
-        if (failed.isNotEmpty()) add("Couldn't copy ${failed.joinToString(", ")}: still only in the old directory.")
+    private fun copyLines(copied: Int, failed: List<String>, now: UsageState?): List<UiText> = buildList {
+        if (copied > 0) {
+            add(
+                now?.directory?.let { UiText.plural(R.plurals.usage_copied, copied, copied, it) }
+                    ?: UiText.plural(R.plurals.usage_copied_new_dir, copied, copied),
+            )
+        }
+        if (failed.isNotEmpty()) add(UiText.res(R.string.usage_copy_failed, LanStore.commaList(failed.map { UiText.verbatim(it) })))
     }
 
-    private fun rolledBackLines(failed: List<String>, dir: String): List<String> = listOf(
-        "${copyFailure(failed)}, so the directory was put back to $dir and nlbwmon restarted there with all its files. " +
-            "Free space under /etc and try again.",
-    )
-
-    private fun rollbackFailedLines(failed: List<String>, dir: String): List<String> = listOf(
-        "${copyFailure(failed)}. The files this Apply had copied were removed, but setting the directory back to $dir " +
-            "didn't go through (uci set or commit failed), so nlbwmon may count from 0 in the new directory; " +
-            "the period files are still in $dir. Free space under /etc and try again.",
+    private fun rolledBackLines(failed: List<String>, dir: String): List<UiText> = listOf(
+        when {
+            failed.any { it.startsWith("/") } -> UiText.res(R.string.usage_mkdir_rolled_back, failed.first { it.startsWith("/") }, dir)
+            failed.isEmpty() -> UiText.res(R.string.usage_copy_rolled_back_any, dir)
+            else -> UiText.res(R.string.usage_copy_rolled_back, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir)
+        },
     )
 
     /**
-     * What stopped the move: the script names the directory itself (a path) when it couldn't
-     * make it, and the period file (a bare name) when a copy failed.
+     * A failed copy (or a directory that couldn't be made: the script names the directory, a
+     * path, instead of a file) whose rollback couldn't set or commit the old directory either.
      */
-    private fun copyFailure(failed: List<String>): String {
-        val dir = failed.firstOrNull { it.startsWith("/") }
-        if (dir != null) return "Couldn't create $dir"
-        return "Couldn't copy ${failed.joinToString(", ").ifEmpty { "a period file" }} to the new directory"
-    }
+    private fun rollbackFailedLines(failed: List<String>, dir: String): List<UiText> = listOf(
+        when {
+            failed.any { it.startsWith("/") } -> UiText.res(R.string.usage_mkdir_rollback_failed, failed.first { it.startsWith("/") }, dir)
+            failed.isEmpty() -> UiText.res(R.string.usage_copy_rollback_failed_any, dir)
+            else -> UiText.res(R.string.usage_copy_rollback_failed, LanStore.commaList(failed.map { UiText.verbatim(it) }), dir)
+        },
+    )
 
-    private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<String> {
-        val waited = settleTries * settleStepMs / 1000
-        val exit = if (result.ok) null else "The command exited ${result.exitCode}" + (said(result)?.let { ": $it" } ?: ".")
-        if (after == null) return listOfNotNull("It ran, but the router couldn't be re-read: $error.", exit)
+    private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<UiText> {
+        val waited = (settleTries * settleStepMs / 1000).toInt()
+        val exit = if (result.ok) null else said(result)?.let { UiText.res(R.string.usage_exit_said, result.exitCode, UiText.verbatim(it)) }
+            ?: UiText.res(R.string.usage_exit, result.exitCode)
+        if (after == null) return listOfNotNull(UiText.res(R.string.usage_reread_failed, error ?: UiText.res(R.string.common_no_answer)), exit)
         val why = when {
-            after.uncommitted.isNotEmpty() ->
-                "uci holds the lines but didn't commit them (uci changes nlbwmon lists ${after.uncommitted.size}), so nothing is on flash and nlbwmon wasn't restarted."
-            Usage.switches(after) != want -> "After $waited s uci doesn't hold the change."
-            !after.running -> "nlbwmon isn't running after $waited s."
-            pidBefore != null && after.pid == pidBefore -> "nlbwmon still runs as pid $pidBefore, so it didn't restart."
-            !Usage.runsWith(after) -> "nlbwmon runs, but not with what uci holds."
-            else -> "procd doesn't agree yet."
+            after.uncommitted.isNotEmpty() -> UiText.res(R.string.usage_why_uncommitted, after.uncommitted.size)
+            Usage.switches(after) != want -> UiText.res(R.string.usage_why_uci, waited)
+            !after.running -> UiText.res(R.string.usage_why_not_running, waited)
+            pidBefore != null && after.pid == pidBefore -> UiText.res(R.string.usage_why_same_pid, pidBefore)
+            !Usage.runsWith(after) -> UiText.res(R.string.usage_why_args)
+            else -> UiText.res(R.string.usage_why_procd)
         }
-        return listOfNotNull(why) + readBack(after) + listOfNotNull(exit)
+        return listOf(why) + readBack(after) + listOfNotNull(exit)
     }
 
     // ---- nlbwmon itself ----
@@ -277,31 +303,47 @@ class UsageStore(
         val out = session.exec(Commands.NLBW_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
         Parsers.installPlan(Parsers.sections(out.stdout))
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
-    /** Runs the install the user approved, then re-reads: nlbw has to be on the router now. */
-    /** Journaled (#25) as an install; the body is [installRun]. */
-    suspend fun install(): String =
-        session.journal.action(JournalArea.System, "Clients › Usage", "Install nlbwmon", listOf(Commands.NLBW_INSTALL)) { installRun() }
+    /**
+     * Runs the install the user approved, then re-reads: nlbw has to be on the router now.
+     * Journaled (#25) as an install; the body is [installRun].
+     */
+    suspend fun install(): Outcome =
+        session.journal.action(
+            JournalArea.System, UiText.res(R.string.usage_journal_screen), UiText.res(R.string.usage_journal_install),
+            listOf(Commands.NLBW_INSTALL),
+        ) { installRun() }
 
-    private suspend fun installRun(): String {
-        if (applying) return "Failed: another change is still running."
+    private suspend fun installRun(): Outcome {
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.usage_install_busy)))
         applying = true
         try {
             val result = try {
                 session.exec(Commands.NLBW_INSTALL, timeoutMs = INSTALL_TIMEOUT_MS)
             } catch (e: SshException) {
-                return "Failed: ${e.message}"
+                return Outcome.failed(failed(e.uiText()))
             }
-            val after = read() ?: return "Failed: the install ran, but re-reading the router failed: $error"
-            if (!after.installed) return "Failed: " + (said(result) ?: "nlbw still isn't on the router (exit ${result.exitCode}).")
-            return "Installed — nlbw is at ${after.binPath}. " +
-                if (after.running) "nlbwmon runs and counts from now on." else "nlbwmon isn't running yet."
+            val after = read() ?: return Outcome.failed(
+                failed(UiText.res(R.string.usage_install_reread_failed, error ?: UiText.res(R.string.common_no_answer))),
+            )
+            if (!after.installed) {
+                return Outcome.failed(
+                    failed(said(result)?.let { UiText.verbatim(it) } ?: UiText.res(R.string.usage_install_missing, result.exitCode)),
+                    exitCode = result.exitCode,
+                )
+            }
+            val at = after.binPath.orEmpty()
+            return Outcome.done(
+                UiText.res(if (after.running) R.string.usage_installed_running else R.string.usage_installed_idle, at),
+            )
         } finally {
             applying = false
         }
     }
+
+    private fun failed(why: UiText) = UiText.res(R.string.common_failed, why)
 
     private fun said(result: ExecResult): String? =
         result.stderr.ifBlank { result.stdout }.lines().map { it.trim() }
@@ -309,6 +351,10 @@ class UsageStore(
             .joinToString(" ").takeLast(240).ifEmpty { null }
 
     companion object {
+        /** Lines as one paragraph, for the journal. */
+        fun sentences(lines: List<UiText>): UiText =
+            lines.reduceOrNull { a, b -> UiText.res(R.string.common_sentences_2, a, b) } ?: UiText.verbatim("")
+
         /** Up to 70 nlbw reads of gzipped files. */
         const val READ_TIMEOUT_MS = 60_000L
 

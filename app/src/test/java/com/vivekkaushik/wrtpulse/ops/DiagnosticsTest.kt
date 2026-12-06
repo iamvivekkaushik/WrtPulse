@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -211,7 +212,7 @@ class DiagnosticsTest {
         assertNull(DiagProgram.TRACEPATH.interfaceFlag)
         assertEquals("tracepath -6", DiagProgram.TRACEPATH.runsAs)
         // The page says why the interface picker is greyed out, and that hops come in batches.
-        val note = DiagProgram.TRACEPATH.note.orEmpty()
+        val note = DiagProgram.TRACEPATH.note?.en().orEmpty()
         listOf("traceroute6", "tracepath -6", "interface", "batches", "Stop").forEach {
             assertTrue("the note names $it", note.contains(it))
         }
@@ -235,7 +236,7 @@ class DiagnosticsTest {
         assertEquals("iputils-tracepath", DiagOffer.TRACEROUTE6.pkg)
         assertEquals(DiagTool.TRACEROUTE6, DiagOffer.TRACEROUTE6.tool)
         assertEquals(DiagProgram.TRACEPATH, DiagOffer.TRACEROUTE6.program)
-        val text = DiagOffer.TRACEROUTE6.consent
+        val text = DiagOffer.TRACEROUTE6.consent.en()
         listOf("/usr/bin/tracepath", "ping, traceroute", "stay as they are", "tracepath -6", "interface", "batches").forEach {
             assertTrue("the consent text names $it", text.contains(it))
         }
@@ -247,7 +248,7 @@ class DiagnosticsTest {
     fun `the iputils-ping offer says what changes on the router, ping itself included`() {
         assertEquals("iputils-ping", DiagOffer.PING6.pkg)
         assertEquals(DiagProgram.IPUTILS_PING6, DiagOffer.PING6.program)
-        val text = DiagOffer.PING6.consent
+        val text = DiagOffer.PING6.consent.en()
         listOf("/usr/bin/ping", "kmod-crypto-md5", "/bin/ping", "terminal", "scripts", "ping -4", "ping -6").forEach {
             assertTrue("the consent text names $it", text.contains(it))
         }
@@ -277,7 +278,7 @@ class DiagnosticsTest {
                 "apk",
                 "ERROR: unable to select packages:\n  kmod-crypto-md5 (no such package):\n" +
                     "    required by: iputils-ping-20250605-r1[kmod-crypto-md5]",
-            ).problem,
+            ).problem?.en(),
         )
         // A module that is there but built for another kernel. Not captured from a router: put
         // together from what apk-tools' commit.c prints, the kernel=… dependency as 25.12's
@@ -288,7 +289,7 @@ class DiagnosticsTest {
                 "apk",
                 "ERROR: unable to select packages:\n  kernel-6.12.112~0b4c9e1d2a3f5e6d7c8b9a0f1e2d3c4b-r1:\n" +
                     "    breaks: kmod-crypto-md5-6.12.112-r1[kernel=6.12.112~f0a7348f9cb959e1bf4d0447669b031e-r1]",
-            ).problem,
+            ).problem?.en(),
         )
         // opkg (24.10) says it is installing before it looks at dependencies, so this plan used
         // to read as fine and offer Install.
@@ -297,11 +298,11 @@ class DiagnosticsTest {
             "iputils-ping_20240905-r1_aarch64_cortex-a53.ipk\n" +
             "Collected errors:\n * satisfy_dependencies_for: Cannot satisfy the following dependencies for iputils-ping:\n"
         val opkgTail = "\n * opkg_install_cmd: Cannot install package iputils-ping."
-        assertEquals(missing.format("opkg"), plan("opkg", opkgHead + " * \tkmod-crypto-md5" + opkgTail).problem)
+        assertEquals(missing.format("opkg"), plan("opkg", opkgHead + " * \tkmod-crypto-md5" + opkgTail).problem?.en())
         // A module the feed has, for another kernel: opkg lists only the kernel it wants.
         assertEquals(
             "iputils-ping needs a kernel module the opkg feed has no build of for this router's kernel.",
-            plan("opkg", opkgHead + " * \tkernel (= 6.6.144~43cbcde0affaaf16309bb4ab09799e9a-r1)" + opkgTail).problem,
+            plan("opkg", opkgHead + " * \tkernel (= 6.6.144~43cbcde0affaaf16309bb4ab09799e9a-r1)" + opkgTail).problem?.en(),
         )
     }
 
@@ -313,13 +314,13 @@ class DiagnosticsTest {
             plan("apk", "ERROR: unable to select packages:\n  kmod-wireguard (no such package):\n    required by: world[kmod-wireguard]", "kmod-wireguard"),
             plan("apk", "ERROR: unable to select packages"),
             plan("opkg", "Unknown package 'iputils-ping'.\nCollected errors:\n * opkg_install_cmd: Cannot install package iputils-ping."),
-        ).forEach { assertFalse(it.problem!!, it.problem!!.contains("kernel")) }
+        ).forEach { assertFalse(it.problem!!.en(), it.problem!!.en().contains("kernel")) }
         // A module that resolves is just part of the install.
         assertNull(
             plan(
                 "apk",
                 "(1/2) Installing kmod-crypto-md5 (6.12.112-r1)\n(2/2) Installing iputils-ping (20250605-r1)\nOK: 33.4 MiB in 193 packages",
-            ).problem,
+            ).problem?.en(),
         )
     }
 

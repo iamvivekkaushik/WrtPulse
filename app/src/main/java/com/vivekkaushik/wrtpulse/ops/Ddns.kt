@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.util.Locale
 
 // Dynamic DNS on Internet & WAN: ddns-scripts' uci `ddns`, its `config service` sections, and
@@ -36,26 +40,51 @@ import java.util.Locale
 //   updater evals inside single quotes: a `'` in a token, a username or a URL breaks out of
 //   it. lookup_host and domain are cut to DNS characters before use.
 
+/**
+ * What a provider's secret is, and the form's words for it: the field's label and every
+ * sentence that names it, each whole.
+ */
+enum class DdnsSecret(
+    @param:StringRes val label: Int,
+    @param:StringRes val missing: Int,
+    @param:PluralsRes val tooLong: Int,
+    @param:StringRes val unsafe: Int,
+) {
+    TOKEN(R.string.ddns_secret_token, R.string.ddns_problem_token_missing, R.plurals.ddns_problem_token_long, R.string.ddns_problem_token_unsafe),
+    API_TOKEN(
+        R.string.ddns_secret_api_token, R.string.ddns_problem_api_token_missing, R.plurals.ddns_problem_api_token_long,
+        R.string.ddns_problem_api_token_unsafe,
+    ),
+    PASSWORD(
+        R.string.ddns_secret_password, R.string.ddns_problem_password_missing, R.plurals.ddns_problem_password_long,
+        R.string.ddns_problem_password_unsafe,
+    ),
+}
+
 /** A provider the add form offers. */
 enum class DdnsProvider(
-    val label: String,
+    /** The provider's own name, the same in every language; null for a custom URL. */
+    val brand: String?,
     /** `service_name`: the provider file's name. Null for a custom URL, which has none. */
     val serviceName: String?,
     /** What the picker shows beside the name. */
     val site: String,
     /** The package that ships the provider file, when ddns-scripts-services doesn't. */
     val pkg: String?,
-    /** What the secret field is called. */
-    val secretLabel: String,
+    /** What the secret is. */
+    val secret: DdnsSecret,
 ) {
-    DUCKDNS("DuckDNS", "duckdns.org", "duckdns.org", null, "TOKEN"),
-    CLOUDFLARE("Cloudflare", "cloudflare.com-v4", "cloudflare.com", "ddns-scripts-cloudflare", "API TOKEN"),
-    NOIP("No-IP", "no-ip.com", "noip.com", "ddns-scripts-noip", "PASSWORD"),
-    DYNV6("dynv6", "dynv6.com", "dynv6.com", null, "TOKEN"),
-    CUSTOM("Custom URL", null, "update_url", null, "PASSWORD");
+    DUCKDNS("DuckDNS", "duckdns.org", "duckdns.org", null, DdnsSecret.TOKEN),
+    CLOUDFLARE("Cloudflare", "cloudflare.com-v4", "cloudflare.com", "ddns-scripts-cloudflare", DdnsSecret.API_TOKEN),
+    NOIP("No-IP", "no-ip.com", "noip.com", "ddns-scripts-noip", DdnsSecret.PASSWORD),
+    DYNV6("dynv6", "dynv6.com", "dynv6.com", null, DdnsSecret.TOKEN),
+    CUSTOM(null, null, "update_url", null, DdnsSecret.PASSWORD);
 
     /** The account name is the user's to type: No-IP's login; optional for a custom URL. */
     val asksUsername: Boolean get() = this == NOIP || this == CUSTOM
+
+    /** What the picker and the cards call it: the provider's name, or "Custom URL". */
+    val label: UiText get() = brand?.let { UiText.verbatim(it) } ?: UiText.res(R.string.ddns_provider_custom)
 
     companion object {
         fun of(serviceName: String?): DdnsProvider? = entries.firstOrNull { it.serviceName != null && it.serviceName == serviceName }
@@ -96,8 +125,9 @@ data class DdnsService(
         get() = DdnsProvider.of(serviceName?.trim()) ?: if (serviceName.isNullOrBlank() && urlSet) DdnsProvider.CUSTOM else null
 
     /** What the card calls the provider: the form's name for one it knows, else uci's. */
-    val providerLabel: String
-        get() = provider?.label ?: serviceName?.ifBlank { null } ?: if (updateScript != null) "custom script" else "no provider"
+    val providerLabel: UiText
+        get() = provider?.label ?: serviceName?.ifBlank { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(if (updateScript != null) R.string.ddns_provider_script else R.string.ddns_provider_none)
 
     /** The network the address is read from: `ip_network`, else the updater's own default. */
     val network: String
@@ -417,50 +447,51 @@ object Ddns {
     }
 
     /** "45 s", "12 min", "2 h 14 min", "69 h" (hours up to four days, as the force interval reads), "6 d". */
-    fun duration(seconds: Long): String {
+    fun duration(seconds: Long): UiText {
         val s = seconds.coerceAtLeast(0)
+        val h = (s / 3600).toInt()
+        val d = (s / 86_400).toInt()
         return when {
-            s < 60 -> "$s s"
-            s < 3600 -> "${s / 60} min"
-            s < 10 * 3600 -> "${s / 3600} h" + (s % 3600 / 60).let { if (it > 0) " $it min" else "" }
-            s < 4 * 86_400 -> "${s / 3600} h"
-            else -> "${s / 86_400} d" + (s % 86_400 / 3600).let { if (it > 0) " $it h" else "" }
+            s < 60 -> UiText.res(R.string.ddns_duration_s, s.toInt())
+            s < 3600 -> UiText.res(R.string.ddns_duration_min, (s / 60).toInt())
+            s < 10 * 3600 && s % 3600 / 60 > 0 -> UiText.res(R.string.ddns_duration_h_min, h, (s % 3600 / 60).toInt())
+            s < 4 * 86_400 -> UiText.res(R.string.ddns_duration_h, h)
+            s % 86_400 / 3600 > 0 -> UiText.res(R.string.ddns_duration_d_h, d, (s % 86_400 / 3600).toInt())
+            else -> UiText.res(R.string.ddns_duration_d, d)
         }
     }
 
     /** The card's two dim lines. */
-    fun timing(s: DdnsState, svc: DdnsService): List<String> {
+    fun timing(s: DdnsState, svc: DdnsService): List<UiText> {
         val ago = updatedAgo(s, svc)
         val first = when {
-            !svc.on -> "disabled"
-            ago != null -> "updated ${duration(ago)} ago"
-            s.runs[svc.section]?.pid == null -> "not running"
-            else -> "no update accepted since the router booted"
+            !svc.on -> UiText.res(R.string.ddns_timing_disabled)
+            ago != null -> UiText.res(R.string.ddns_timing_updated, duration(ago))
+            s.runs[svc.section]?.pid == null -> UiText.res(R.string.ddns_timing_not_running)
+            else -> UiText.res(R.string.ddns_timing_no_update)
         }
-        val via = "via ${svc.network}"
         val again = registersIn(s, svc)
         val second = when {
-            !svc.on -> via
-            again != null -> "registers again in ${duration(again)} · $via"
-            else -> "checks every ${duration(checkSeconds(svc))} · $via"
+            !svc.on -> UiText.res(R.string.ddns_timing_via, svc.network)
+            again != null -> UiText.res(R.string.ddns_timing_registers, duration(again), svc.network)
+            else -> UiText.res(R.string.ddns_timing_checks, duration(checkSeconds(svc)), svc.network)
         }
         return listOf(first, second)
     }
 
     /** The hub row's line. */
-    fun hubSummary(s: DdnsState): String {
-        if (!s.installed) return "ddns-scripts not installed"
+    fun hubSummary(s: DdnsState): UiText {
+        if (!s.installed) return UiText.res(R.string.ddns_hub_not_installed)
         val on = s.services.filter { it.on }
-        if (on.isEmpty()) return if (s.services.isEmpty()) "no services" else "off"
+        if (on.isEmpty()) return UiText.res(if (s.services.isEmpty()) R.string.ddns_hub_no_services else R.string.common_off)
         val first = on.first()
         val name = first.lookupHost?.ifBlank { null } ?: first.section
-        val more = if (on.size > 1) " +${on.size - 1}" else ""
-        val state = when (sync(s, first)) {
-            DdnsSync.IN_SYNC -> " · in sync"
-            DdnsSync.DIFFERS -> " · differs"
-            DdnsSync.UNKNOWN -> ""
+        val named = if (on.size > 1) UiText.res(R.string.ddns_hub_more, name, on.size - 1) else UiText.verbatim(name)
+        return when (sync(s, first)) {
+            DdnsSync.IN_SYNC -> UiText.res(R.string.ddns_hub_in_sync, named)
+            DdnsSync.DIFFERS -> UiText.res(R.string.ddns_hub_differs, named)
+            DdnsSync.UNKNOWN -> named
         }
-        return "$name$more$state"
     }
 
     // ---- the form ----
@@ -477,10 +508,11 @@ object Ddns {
     }.distinct().filter { safeIface(it) }
 
     /** The picker's right side: `pppoe-wan · 82.44.19.7`, or what is missing. */
-    fun ifaceHint(s: DdnsState, iface: String): String {
-        val link = s.links.firstOrNull { it.name == iface } ?: return "not on the router"
-        val addr = link.address.ifEmpty { if (link.up) "no IPv4 address" else "down" }
-        return listOfNotNull(link.device.ifEmpty { null }, addr).joinToString(" · ")
+    fun ifaceHint(s: DdnsState, iface: String): UiText {
+        val link = s.links.firstOrNull { it.name == iface } ?: return UiText.res(R.string.ddns_iface_absent)
+        val addr = link.address.ifEmpty { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(if (link.up) R.string.ddns_iface_no_v4 else R.string.ddns_iface_down)
+        return WireGuard.dotList(listOfNotNull(link.device.ifEmpty { null }?.let { UiText.verbatim(it) }, addr))
     }
 
     /** The section a new service gets: the provider's short name, numbered when taken. */
@@ -647,8 +679,8 @@ object Ddns {
     }
 
     /** Why [d] can't be applied as it stands; empty when it can. */
-    fun problems(s: DdnsState, d: DdnsDraft): List<String> = buildList {
-        if (!safeSection(d.section)) add("“${d.section}” isn't a section name uci takes.")
+    fun problems(s: DdnsState, d: DdnsDraft): List<UiText> = buildList {
+        if (!safeSection(d.section)) add(UiText.res(R.string.ddns_problem_section, d.section))
         val p = d.provider ?: return@buildList
         val svc = s.services.firstOrNull { it.section == d.section }
         // A switch on an existing service writes `enabled` alone; the form's checks are about
@@ -660,47 +692,45 @@ object Ddns {
         }
         val host = fullHost(d)
         when {
-            host.isEmpty() -> add("Type the host name.")
-            !validHost(host) -> add("“$host” isn't a host name: letters, digits and dashes, in dot-separated labels.")
+            host.isEmpty() -> add(UiText.res(R.string.ddns_problem_host_missing))
+            !validHost(host) -> add(UiText.res(R.string.ddns_problem_host_bad, host))
             p == DdnsProvider.DUCKDNS && (!host.endsWith(".duckdns.org") || host.removeSuffix(".duckdns.org").contains('.')) ->
-                add("A DuckDNS name is one label under duckdns.org, like home-gw.duckdns.org.")
+                add(UiText.res(R.string.ddns_problem_duckdns))
         }
         if (p == DdnsProvider.CLOUDFLARE) {
             val zone = d.zone.trim().lowercase(Locale.ROOT).trimEnd('.')
             when {
-                zone.isEmpty() -> add("Type the Cloudflare zone the name is in, like example.com.")
-                !validHost(zone) -> add("“$zone” isn't a zone name.")
-                validHost(host) && host != zone && !host.endsWith(".$zone") -> add("$host isn't in the zone $zone.")
+                zone.isEmpty() -> add(UiText.res(R.string.ddns_problem_zone_missing))
+                !validHost(zone) -> add(UiText.res(R.string.ddns_problem_zone_bad, zone))
+                validHost(host) && host != zone && !host.endsWith(".$zone") -> add(UiText.res(R.string.ddns_problem_zone_outside, host, zone))
             }
         }
-        val label = p.secretLabel.lowercase(Locale.ROOT)
         val keeps = svc?.passwordSet == true
         when {
-            d.secret.isEmpty() && !keeps && p != DdnsProvider.CUSTOM -> add("Type the $label.")
-            d.secret.length > SECRET_MAX -> add("The $label is at most $SECRET_MAX characters.")
-            d.secret.isNotEmpty() && !safeText(d.secret) ->
-                add("The $label can't hold spaces or any of ' \" ` $ \\: ddns-scripts passes it through a shell.")
+            d.secret.isEmpty() && !keeps && p != DdnsProvider.CUSTOM -> add(UiText.res(p.secret.missing))
+            d.secret.length > SECRET_MAX -> add(UiText.plural(p.secret.tooLong, SECRET_MAX))
+            d.secret.isNotEmpty() && !safeText(d.secret) -> add(UiText.res(p.secret.unsafe))
         }
-        if (p == DdnsProvider.NOIP && d.username.isBlank()) add("Type the No-IP username.")
+        if (p == DdnsProvider.NOIP && d.username.isBlank()) add(UiText.res(R.string.ddns_problem_noip_user))
         if (d.username.isNotBlank() && (d.username.trim().length > USER_MAX || !safeText(d.username.trim()))) {
-            add("The username can't hold spaces or any of ' \" ` $ \\, and is at most $USER_MAX characters.")
+            add(UiText.plural(R.plurals.ddns_problem_user_bad, USER_MAX))
         }
         if (p == DdnsProvider.CUSTOM) {
             val url = d.url.trim()
             when {
-                url.isEmpty() && svc?.urlSet != true -> add("Type the update URL, with [IP] where the address goes.")
+                url.isEmpty() && svc?.urlSet != true -> add(UiText.res(R.string.ddns_problem_url_missing))
                 url.isEmpty() -> Unit
-                url.length > URL_MAX -> add("The URL is at most $URL_MAX characters.")
-                !(url.startsWith("https://") || url.startsWith("http://")) -> add("The URL starts with https:// or http://.")
-                !safeText(url) -> add("The URL can't hold spaces or any of ' \" ` $ \\; percent-encode them.")
-                "[IP]" !in url -> add("The URL needs [IP] where the address goes.")
-                "[PASSWORD]" in url && d.secret.isEmpty() && !keeps -> add("The URL uses [PASSWORD]: type it.")
-                "[USERNAME]" in url && d.username.isBlank() -> add("The URL uses [USERNAME]: type it.")
+                url.length > URL_MAX -> add(UiText.plural(R.plurals.ddns_problem_url_long, URL_MAX))
+                !(url.startsWith("https://") || url.startsWith("http://")) -> add(UiText.res(R.string.ddns_problem_url_scheme))
+                !safeText(url) -> add(UiText.res(R.string.ddns_problem_url_unsafe))
+                "[IP]" !in url -> add(UiText.res(R.string.ddns_problem_url_ip))
+                "[PASSWORD]" in url && d.secret.isEmpty() && !keeps -> add(UiText.res(R.string.ddns_problem_url_password))
+                "[USERNAME]" in url && d.username.isBlank() -> add(UiText.res(R.string.ddns_problem_url_username))
             }
         }
         when {
-            d.iface.isEmpty() -> add("Pick the interface whose address is registered.")
-            !safeIface(d.iface) -> add("“${d.iface}” isn't an interface name.")
+            d.iface.isEmpty() -> add(UiText.res(R.string.ddns_problem_iface_missing))
+            !safeIface(d.iface) -> add(UiText.res(R.string.ddns_problem_iface_bad, d.iface))
         }
         addAll(runChecks(s, p, https = p != DdnsProvider.CUSTOM))
     }
@@ -709,12 +739,12 @@ object Ddns {
      * What a service with provider [p] needs on this router to run at all: ddns-scripts, the
      * provider file, and the CA bundle when it checks the provider's certificate ([https]).
      */
-    private fun runChecks(s: DdnsState, p: DdnsProvider, https: Boolean): List<String> = buildList {
-        if (!s.installed) add("ddns-scripts isn't installed.")
+    private fun runChecks(s: DdnsState, p: DdnsProvider, https: Boolean): List<UiText> = buildList {
+        if (!s.installed) add(UiText.res(R.string.ddns_problem_not_installed))
         val needs = p.serviceName
         if (s.installed && needs != null && needs !in s.providers) {
-            add("This router has no $needs provider file. Install ${p.pkg ?: "ddns-scripts-services"} first.")
+            add(UiText.res(R.string.ddns_problem_no_provider, needs, p.pkg ?: "ddns-scripts-services"))
         }
-        if (https && !s.caBundle) add("HTTPS needs $CA_PACKAGE to check ${p.site}'s certificate. Install it first.")
+        if (https && !s.caBundle) add(UiText.res(R.string.ddns_problem_no_ca, CA_PACKAGE, p.site))
     }
 }

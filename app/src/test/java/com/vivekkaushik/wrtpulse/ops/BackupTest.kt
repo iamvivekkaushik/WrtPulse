@@ -2,6 +2,8 @@ package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.ConfigArchive
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.Judgement
 import com.vivekkaushik.wrtpulse.data.RestoreCandidate
 import org.junit.Assert.assertEquals
@@ -287,7 +289,7 @@ class RestoreGateTest {
         lanAddress = lan,
         onRouter = onRouter,
         routerListing = listing,
-        routerRefusal = refusal,
+        routerRefusal = refusal?.let(UiText::verbatim),
     )
 
     private val board = BoardInfo("Router", "x", "OpenWrt 25.12.5", "r1", "mediatek/filogic", hostname = "OpenWrt")
@@ -299,24 +301,24 @@ class RestoreGateTest {
 
     @Test
     fun `nothing staged asks for a backup first`() {
-        assertTrue(BackupStore.restoreBlock(null)!!.contains("Choose"))
+        assertTrue(BackupStore.restoreBlock(null)!!.en().contains("Choose"))
     }
 
     @Test
     fun `the archive has to be on the router before anything else is said`() {
-        assertTrue(BackupStore.restoreBlock(candidate(onRouter = false))!!.contains("Send"))
+        assertTrue(BackupStore.restoreBlock(candidate(onRouter = false))!!.en().contains("Send"))
     }
 
     @Test
     fun `the router's own tar has the last word`() {
-        assertTrue(BackupStore.restoreBlock(candidate(refusal = "tar: short read"))!!.contains("short read"))
-        assertTrue(BackupStore.restoreBlock(candidate(listing = emptyList()))!!.contains("nothing"))
-        assertTrue(BackupStore.restoreBlock(candidate(listing = null))!!.contains("nothing"))
+        assertTrue(BackupStore.restoreBlock(candidate(refusal = "tar: short read"))!!.en().contains("short read"))
+        assertTrue(BackupStore.restoreBlock(candidate(listing = emptyList()))!!.en().contains("nothing"))
+        assertTrue(BackupStore.restoreBlock(candidate(listing = null))!!.en().contains("nothing"))
     }
 
     @Test
     fun `a matching archive gets only the standing warnings`() {
-        val w = BackupStore.restoreWarnings(candidate(), board, "192.168.2.1")
+        val w = BackupStore.restoreWarnings(candidate(), board, "192.168.2.1").map { it.en() }
         assertEquals(2, w.size)
         assertTrue(w[0].contains("replaces"))
         assertTrue(w[1].contains("reboots"))
@@ -324,7 +326,7 @@ class RestoreGateTest {
 
     @Test
     fun `an archive from another router is named as such`() {
-        val w = BackupStore.restoreWarnings(candidate(hostname = "bpi-r3-lab", lan = "192.168.1.1"), board, "192.168.2.1")
+        val w = BackupStore.restoreWarnings(candidate(hostname = "bpi-r3-lab", lan = "192.168.1.1"), board, "192.168.2.1").map { it.en() }
         assertTrue(w.any { it.contains("'bpi-r3-lab'") && it.contains("'OpenWrt'") })
         assertTrue(w.any { it.contains("192.168.1.1") && it.contains("192.168.2.1") })
         assertTrue(w.any { it.contains("host key") })
@@ -332,20 +334,20 @@ class RestoreGateTest {
 
     @Test
     fun `the LAN warning only fires when the current host is an address`() {
-        val w = BackupStore.restoreWarnings(candidate(lan = "192.168.1.1"), board, "home.gw")
+        val w = BackupStore.restoreWarnings(candidate(lan = "192.168.1.1"), board, "home.gw").map { it.en() }
         assertFalse(w.any { it.contains("LAN address") })
     }
 
     @Test
     fun `an archive without a host key never warns about one`() {
-        val w = BackupStore.restoreWarnings(candidate(hostname = "other", hostKey = false), board, "192.168.2.1")
+        val w = BackupStore.restoreWarnings(candidate(hostname = "other", hostKey = false), board, "192.168.2.1").map { it.en() }
         assertFalse(w.any { it.contains("host key") })
     }
 }
 
 class RestoreJudgementTest {
 
-    private fun why(bytes: ByteArray) = (BackupStore.judge(bytes) as Judgement.Refused).why
+    private fun why(bytes: ByteArray) = (BackupStore.judge(bytes) as Judgement.Refused).why.en()
 
     @Test
     fun `a real backup is accepted`() {
@@ -376,11 +378,11 @@ class BackupAgeTest {
     @Test
     fun `ages read the way the System row shows them`() {
         val now = 1_000_000L
-        assertEquals("just now", BackupStore.ageLabel(now - 30, now))
-        assertEquals("12 min ago", BackupStore.ageLabel(now - 12 * 60, now))
-        assertEquals("3 h ago", BackupStore.ageLabel(now - 3 * 3600 - 10, now))
-        assertEquals("6 d ago", BackupStore.ageLabel(now - 6 * 86_400, now))
-        assertEquals("just now", BackupStore.ageLabel(now + 500, now))
+        assertEquals("just now", BackupStore.ageLabel(now - 30, now).en())
+        assertEquals("12 min ago", BackupStore.ageLabel(now - 12 * 60, now).en())
+        assertEquals("3 h ago", BackupStore.ageLabel(now - 3 * 3600 - 10, now).en())
+        assertEquals("6 d ago", BackupStore.ageLabel(now - 6 * 86_400, now).en())
+        assertEquals("just now", BackupStore.ageLabel(now + 500, now).en())
     }
 
     @Test

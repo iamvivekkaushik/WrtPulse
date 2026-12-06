@@ -24,8 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
 import com.vivekkaushik.wrtpulse.BuildConfig
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
@@ -41,7 +44,7 @@ data class AppLibrary(
     val license: String,
     val url: String,
     /** What the app uses it for, in one line. */
-    val role: String,
+    @param:StringRes val role: Int,
 )
 
 /**
@@ -49,78 +52,79 @@ data class AppLibrary(
  * dependencies (JUnit, Espresso, org.json) are not shipped and are not listed.
  */
 object AppLibraries {
-    const val APACHE = "Apache-2.0"
+    const val APACHE = "Apache-2.0" // i18n-keep: an SPDX licence id
 
     val all: List<AppLibrary> = listOf(
         AppLibrary(
-            "Kotlin", BuildConfig.LIB_KOTLIN, APACHE,
-            "https://kotlinlang.org", "Language and standard library",
+            "Kotlin", BuildConfig.LIB_KOTLIN, APACHE, // i18n-keep: the library's name and licence
+            "https://kotlinlang.org", R.string.about_lib_kotlin, // i18n-keep: its project page
         ),
         AppLibrary(
-            "kotlinx.coroutines", BuildConfig.LIB_COROUTINES, APACHE,
-            "https://github.com/Kotlin/kotlinx.coroutines", "SSH calls and live refresh off the main thread",
+            "kotlinx.coroutines", BuildConfig.LIB_COROUTINES, APACHE, // i18n-keep: the library's name and licence
+            "https://github.com/Kotlin/kotlinx.coroutines", R.string.about_lib_coroutines, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Jetpack Compose", "BOM ${BuildConfig.LIB_COMPOSE_BOM}", APACHE,
-            "https://developer.android.com/jetpack/compose", "Every screen, including Material 3",
+            "Jetpack Compose", "BOM ${BuildConfig.LIB_COMPOSE_BOM}", APACHE, // i18n-keep-all: the library's name and licence
+            "https://developer.android.com/jetpack/compose", R.string.about_lib_compose, // i18n-keep: its project page
         ),
         AppLibrary(
-            "AndroidX Activity Compose", BuildConfig.LIB_ACTIVITY_COMPOSE, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/activity", "Activity host and back handling",
+            "AndroidX Activity Compose", BuildConfig.LIB_ACTIVITY_COMPOSE, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/activity", R.string.about_lib_activity, // i18n-keep: its project page
         ),
         AppLibrary(
-            "AndroidX Core KTX", BuildConfig.LIB_CORE_KTX, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/core", "Kotlin extensions for the framework",
+            "AndroidX Core KTX", BuildConfig.LIB_CORE_KTX, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/core", R.string.about_lib_core, // i18n-keep: its project page
         ),
         AppLibrary(
-            "AndroidX Lifecycle", BuildConfig.LIB_LIFECYCLE, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/lifecycle", "Lifecycle-aware refresh and state",
+            "AndroidX Lifecycle", BuildConfig.LIB_LIFECYCLE, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/lifecycle", R.string.about_lib_lifecycle, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Room", BuildConfig.LIB_ROOM, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/room", "Saved routers and client names, on this phone",
+            "Room", BuildConfig.LIB_ROOM, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/room", R.string.about_lib_room, // i18n-keep: its project page
         ),
         AppLibrary(
-            "AndroidX Biometric", BuildConfig.LIB_BIOMETRIC, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/biometric", "Screen-lock gate on saved credentials",
+            "AndroidX Biometric", BuildConfig.LIB_BIOMETRIC, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/biometric", R.string.about_lib_biometric, // i18n-keep: its project page
         ),
         AppLibrary(
-            "JSch (mwiede fork)", BuildConfig.LIB_JSCH, "BSD-3-Clause",
-            "https://github.com/mwiede/jsch", "The SSH client every router command runs over",
+            "JSch (mwiede fork)", BuildConfig.LIB_JSCH, "BSD-3-Clause", // i18n-keep-all: the library's name and licence
+            "https://github.com/mwiede/jsch", R.string.about_lib_jsch, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Bouncy Castle", BuildConfig.LIB_BOUNCYCASTLE, "MIT",
-            "https://www.bouncycastle.org/java.html", "curve25519 and ed25519 for JSch on Android",
+            "Bouncy Castle", BuildConfig.LIB_BOUNCYCASTLE, "MIT", // i18n-keep-all: the library's name and licence
+            "https://www.bouncycastle.org/java.html", R.string.about_lib_bouncycastle, // i18n-keep: its project page
         ),
         AppLibrary(
-            "ZXing core", BuildConfig.LIB_ZXING, APACHE,
-            "https://github.com/zxing/zxing", "Draws the QR code that shares a Wi-Fi network",
+            "ZXing core", BuildConfig.LIB_ZXING, APACHE, // i18n-keep: the library's name and licence
+            "https://github.com/zxing/zxing", R.string.about_lib_zxing, // i18n-keep: its project page
         ),
         AppLibrary(
-            "AndroidX WorkManager", BuildConfig.LIB_WORK, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/work", "The 15-minute background check behind alerts and the widget",
+            "AndroidX WorkManager", BuildConfig.LIB_WORK, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/work", R.string.about_lib_work, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Jetpack Glance", BuildConfig.LIB_GLANCE, APACHE,
-            "https://developer.android.com/jetpack/androidx/releases/glance", "Draws the home-screen widget",
+            "Jetpack Glance", BuildConfig.LIB_GLANCE, APACHE, // i18n-keep: the library's name and licence
+            "https://developer.android.com/jetpack/androidx/releases/glance", R.string.about_lib_glance, // i18n-keep: its project page
         ),
     )
 }
 
 object AppLinks {
-    const val SOURCE = "https://github.com/iamvivekkaushik/WrtPulse"
-    const val WEBSITE = "https://wrtpulse.vivekkaushik.com/"
-    const val PRIVACY = "https://wrtpulse.vivekkaushik.com/privacy.html"
-    const val PLAY = "https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID}"
-    const val ISSUES = "https://github.com/iamvivekkaushik/WrtPulse/issues"
+    const val SOURCE = "https://github.com/iamvivekkaushik/WrtPulse" // i18n-keep: a URL
+    const val WEBSITE = "https://wrtpulse.vivekkaushik.com/" // i18n-keep: a URL
+    const val PRIVACY = "https://wrtpulse.vivekkaushik.com/privacy.html" // i18n-keep: a URL
+    const val PLAY = "https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID}" // i18n-keep: a URL
+    const val ISSUES = "https://github.com/iamvivekkaushik/WrtPulse/issues" // i18n-keep: a URL
 
     /**
      * A new issue with the build and the Android version already in its body. It is a URL,
      * so the reporter sees both, and can delete them, before anything is sent.
      */
     fun newIssue(): String {
-        val body = "\n\n---\nWrtPulse ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE}"
-        return "$ISSUES/new?body=" + Uri.encode(body)
+        // English on purpose: the issue is read by the developer, whatever the reporter's language.
+        val body = "\n\n---\nWrtPulse ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE}" // i18n-keep: issue text for the developer
+        return "$ISSUES/new?body=" + Uri.encode(body) // i18n-keep: a URL query
     }
 }
 
@@ -132,7 +136,7 @@ object AppLinks {
 fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("About", onBack)
+        FormTopBar(stringResource(R.string.system_row_about), onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -143,35 +147,33 @@ fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
             AboutCard {
                 Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("WrtPulse", style = sans(17f, 650))
-                        MonoTag("v${BuildConfig.VERSION_NAME}", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+                        Text(stringResource(R.string.app_name), style = sans(17f, 650))
+                        MonoTag(stringResource(R.string.system_about_version, BuildConfig.VERSION_NAME), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                         if (BuildConfig.DEBUG) MonoTag(BuildConfig.BUILD_TYPE, color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.5f))
                     }
                     Text(
-                        "OpenWrt from your phone, over SSH. Nothing runs on the router but the shell " +
-                            "commands it shows you first.",
+                        stringResource(R.string.about_tagline),
                         style = sans(11.5f, 400, Wrt.TextSecondary),
                     )
                 }
                 Divider()
-                KeyValue("Version", "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
-                KeyValue("Package", BuildConfig.APPLICATION_ID)
-                KeyValue("Android", "9.0+ (API 28)", last = true)
+                KeyValue(stringResource(R.string.about_version), stringResource(R.string.about_version_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+                KeyValue(stringResource(R.string.about_package), BuildConfig.APPLICATION_ID)
+                KeyValue(stringResource(R.string.about_android), "9.0+ (API 28)", last = true) // i18n-keep: a version and API level
             }
 
-            SectionLabel("LINKS", tracking = 0.14)
+            SectionLabel(stringResource(R.string.about_section_links), tracking = 0.14)
             AboutCard {
-                LinkRow("Source code", AppLinks.SOURCE) { uri.openUri(AppLinks.SOURCE) }
-                LinkRow("Website", AppLinks.WEBSITE) { uri.openUri(AppLinks.WEBSITE) }
-                if (onRate != null) LinkRow("Rate on Google Play", AppLinks.PLAY) { onRate() }
-                LinkRow("Report a problem", AppLinks.ISSUES) { uri.openUri(AppLinks.newIssue()) }
-                LinkRow("Privacy policy", AppLinks.PRIVACY, last = true) { uri.openUri(AppLinks.PRIVACY) }
+                LinkRow(stringResource(R.string.about_link_source), AppLinks.SOURCE) { uri.openUri(AppLinks.SOURCE) }
+                LinkRow(stringResource(R.string.about_link_website), AppLinks.WEBSITE) { uri.openUri(AppLinks.WEBSITE) }
+                if (onRate != null) LinkRow(stringResource(R.string.about_link_rate), AppLinks.PLAY) { onRate() }
+                LinkRow(stringResource(R.string.about_link_report), AppLinks.ISSUES) { uri.openUri(AppLinks.newIssue()) }
+                LinkRow(stringResource(R.string.about_link_privacy), AppLinks.PRIVACY, last = true) { uri.openUri(AppLinks.PRIVACY) }
             }
 
-            SectionLabel("OPEN-SOURCE LIBRARIES", tracking = 0.14)
+            SectionLabel(stringResource(R.string.about_section_libraries), tracking = 0.14)
             Text(
-                "Versions are the ones this build was compiled against. Tap a library to open its " +
-                    "project page.",
+                stringResource(R.string.about_libraries_note),
                 style = sans(10.5f, 400, Wrt.TextDim),
             )
             AboutCard {
@@ -224,7 +226,7 @@ private fun LinkRow(title: String, url: String, last: Boolean = false, onClick: 
         Column(Modifier.weight(1f)) {
             Text(title, style = sans(13f, 600))
             Text(
-                url.removePrefix("https://"),
+                url.removePrefix("https://"), // i18n-keep: a URL scheme
                 style = mono(10f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -251,7 +253,7 @@ private fun LibraryRow(lib: AppLibrary, last: Boolean, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 MonoTag(lib.license)
-                Text(lib.role, style = sans(10.5f, 400, Wrt.TextDim))
+                Text(stringResource(lib.role), style = sans(10.5f, 400, Wrt.TextDim))
             }
         }
         Text(lib.version, style = mono(10.5f, 500, Wrt.TextTertiary))

@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.DiagPhase
 import com.vivekkaushik.wrtpulse.data.DiagnosticsStore
 import com.vivekkaushik.wrtpulse.data.StopCheck
@@ -64,6 +67,8 @@ import com.vivekkaushik.wrtpulse.ops.DiagTarget
 import com.vivekkaushik.wrtpulse.ops.DiagTool
 import com.vivekkaushik.wrtpulse.ops.PingStats
 import com.vivekkaushik.wrtpulse.ops.TargetCheck
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
@@ -91,9 +96,9 @@ fun DiagnosticsScreen(
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Diagnostics", onBack) {
+        FormTopBar(stringResource(R.string.diag_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -102,7 +107,7 @@ fun DiagnosticsScreen(
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to run diagnostics.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.diag_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -136,13 +141,13 @@ fun DiagnosticsScreen(
             // "Use Ping6" once the read after the install shows the chip, whatever the result
             // says: an install that leaves it hidden (IPv6 no longer routes out) ends on Done.
             val usable = store.canPick(offer.tool)
-            PackageInstallDialog(
-                title = "Install ${offer.pkg}?",
-                blurb = offer.consent,
+            PackageInstallDialogOutcome(
+                title = stringResource(R.string.diag_install_title, offer.pkg),
+                blurb = stringResource(offer.consent),
                 plan = { store.planInstall(offer) },
                 install = { store.install(offer) },
                 onDismiss = { offering = null },
-                thenLabel = "Use ${offer.tool.label}".takeIf { usable },
+                thenLabel = stringResource(R.string.diag_use_tool, stringResource(offer.tool.label)).takeIf { usable },
                 then = { store.pick(offer.tool) }.takeIf { usable },
                 command = Commands.installPackage(offer.pkg),
             )
@@ -157,7 +162,7 @@ fun DiagnosticsScreen(
         ) {
             store.tools.forEach { t ->
                 Box(Modifier.alpha(if (locked && t != store.tool) 0.5f else 1f)) {
-                    FilterChip(t.label, t == store.tool, size = 12.5f, padH = 14.dp, padV = 7.dp) {
+                    FilterChip(stringResource(t.label), t == store.tool, size = 12.5f, padH = 14.dp, padV = 7.dp) {
                         store.pick(t)
                     }
                 }
@@ -169,20 +174,20 @@ fun DiagnosticsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             store.loadError?.let {
-                Text("Couldn't read the router's interfaces: $it", style = mono(9.5f, 500, Wrt.Red))
+                Text(stringResource(R.string.diag_load_error, it.resolve()), style = mono(9.5f, 500, Wrt.Red))
             }
             if (store.missingV6.isNotEmpty()) {
                 MissingV6(store, onSetUp = { offering = it })
             }
             store.program.note?.let {
-                Text(it, style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
+                Text(stringResource(it), style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
             }
             Column {
-                FieldLabel("TARGET")
+                FieldLabel(stringResource(R.string.diag_label_target))
                 TargetField(store.target, enabled = !locked, onChange = { store.target = it }, onGo = run)
                 val check = DiagTarget.check(store.target)
                 if (store.target.isNotBlank() && check is TargetCheck.Bad && !locked) {
-                    Text(check.reason, style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(top = 5.dp))
+                    Text(check.reason.resolve(), style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(top = 5.dp))
                 }
                 if (store.recents.isNotEmpty()) {
                     Row(
@@ -190,7 +195,7 @@ fun DiagnosticsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        SectionLabel("RECENT", size = 9f, modifier = Modifier.padding(end = 2.dp))
+                        SectionLabel(stringResource(R.string.diag_label_recent), size = 9f, modifier = Modifier.padding(end = 2.dp))
                         store.recents.forEach { r ->
                             FilterChip(r, false, size = 10.5f, padH = 10.dp, padV = 4.dp, mono = true) {
                                 if (!locked) store.target = r
@@ -200,7 +205,7 @@ fun DiagnosticsScreen(
                 }
             }
             Column {
-                FieldLabel("SOURCE INTERFACE")
+                FieldLabel(stringResource(R.string.diag_label_source))
                 SourceSelect(store, enabled = !locked && store.program.interfaceFlag != null)
             }
             CommandCard(store, nowMs, onRun = run)
@@ -224,9 +229,9 @@ fun DiagnosticsScreen(
 private fun MissingV6(store: DiagnosticsStore, onSetUp: (DiagOffer) -> Unit) {
     val missing = store.missingV6
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = missing.map { UiText.verbatim(it.binary) }.reduce { a, b -> UiText.res(R.string.common_list_and, a, b) }
         Text(
-            missing.joinToString(" and ") { it.binary } +
-                " ${if (missing.size == 1) "isn't" else "aren't"} on this router's busybox.",
+            pluralStringResource(R.plurals.diag_missing_v6, missing.size, names.resolve()),
             style = mono(9.5f, 500, Wrt.TextDim),
         )
         store.offers.forEach { offer -> OfferRow(offer, enabled = !store.running, onSetUp = { onSetUp(offer) }) }
@@ -247,9 +252,9 @@ private fun OfferRow(offer: DiagOffer, enabled: Boolean, onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("${offer.tool.label} needs ${offer.pkg}", style = sans(12.5f, 600))
+            Text(stringResource(R.string.diag_offer_needs, stringResource(offer.tool.label), offer.pkg), style = sans(12.5f, 600))
             Text(
-                "it then runs ${offer.program.runsAs}",
+                stringResource(R.string.diag_offer_then_runs, offer.program.runsAs),
                 style = mono(10f, 500, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -259,7 +264,7 @@ private fun OfferRow(offer: DiagOffer, enabled: Boolean, onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(enabled = enabled, onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp),
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.common_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -276,7 +281,7 @@ private fun TargetField(value: String, enabled: Boolean, onChange: (String) -> U
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
-            Text("hostname or IP address", style = mono(13.5f, 500, Wrt.TextFaint))
+            Text(stringResource(R.string.diag_target_hint), style = mono(13.5f, 500, Wrt.TextFaint))
         }
         BasicTextField(
             value = value,
@@ -318,17 +323,17 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                chosen?.device ?: "default route",
+                chosen?.device ?: stringResource(R.string.diag_default_route),
                 style = mono(13.5f, 500, if (chosen != null) Wrt.TextPrimary else Wrt.TextSecondary),
                 maxLines = 1,
             )
             FlexSpacer()
             Text(
                 when {
-                    unused -> "not used by ${store.program.binary}"
+                    unused -> stringResource(R.string.diag_source_unused, store.program.binary)
                     chosen != null -> sourceDetail(chosen.names, chosen.address)
-                    store.loading -> "reading…"
-                    else -> "routing table"
+                    store.loading -> stringResource(R.string.common_reading)
+                    else -> stringResource(R.string.diag_routing_table)
                 },
                 style = mono(10f, 500, Wrt.TextDim),
                 maxLines = 1,
@@ -340,10 +345,11 @@ private fun SourceSelect(store: DiagnosticsStore, enabled: Boolean) {
             DropdownMenuItem(
                 text = {
                     Column {
-                        Text("default route", style = mono(12.5f, 500, if (chosen == null) Wrt.AccentInk else Wrt.TextPrimary))
+                        Text(stringResource(R.string.diag_default_route), style = mono(12.5f, 500, if (chosen == null) Wrt.AccentInk else Wrt.TextPrimary))
                         // Each tool's own letter: busybox traceroute takes -i, and -I there means ICMP.
                         Text(
-                            store.program.interfaceFlag?.let { "no $it · the routing table picks" } ?: "the routing table picks",
+                            store.program.interfaceFlag?.let { stringResource(R.string.diag_no_flag, it) }
+                                ?: stringResource(R.string.diag_routing_table_picks),
                             style = mono(10f, 500, Wrt.TextDim),
                         )
                     }
@@ -384,7 +390,7 @@ private fun CommandCard(store: DiagnosticsStore, nowMs: Long, onRun: () -> Unit)
     ) {
         if (shown == null) {
             Text(
-                "Type a target to see the command.",
+                stringResource(R.string.diag_type_target),
                 style = mono(9.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(horizontal = 2.dp),
             )
@@ -405,7 +411,7 @@ private fun CommandCard(store: DiagnosticsStore, nowMs: Long, onRun: () -> Unit)
             val (dot, word) = phaseLook(phase, store.stopCheck)
             StatusDot(dot, size = 6.dp, pulse = phase == DiagPhase.RUNNING)
             Text(
-                word,
+                stringResource(word),
                 style = mono(10f, 600, if (phase == DiagPhase.IDLE) Wrt.TextDim else dot),
                 modifier = Modifier.padding(start = 2.dp),
             )
@@ -437,11 +443,11 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(Modifier.size(8.dp).background(Wrt.AccentInk, RoundedCornerShape(1.dp)))
-            Text("Stop", style = sans(12.5f, 650, Wrt.AccentInk))
+            Text(stringResource(R.string.diag_stop), style = sans(12.5f, 650, Wrt.AccentInk))
         }
         DiagPhase.STOPPING -> Box(
             Modifier.border(1.dp, Wrt.BorderCard, shape).padding(horizontal = 12.dp, vertical = 6.dp),
-        ) { Text("Stopping…", style = sans(12.5f, 600, Wrt.TextDim)) }
+        ) { Text(stringResource(R.string.diag_stopping), style = sans(12.5f, 600, Wrt.TextDim)) }
         else -> {
             val ready = store.preview != null
             Box(
@@ -451,58 +457,63 @@ private fun RunButton(store: DiagnosticsStore, onRun: () -> Unit) {
                     .clickable(enabled = ready, onClick = onRun)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
-                Text("Run", style = sans(12.5f, 650, Wrt.OnAccent))
+                Text(stringResource(R.string.common_run), style = sans(12.5f, 650, Wrt.OnAccent))
             }
         }
     }
 }
 
-private fun phaseLook(phase: DiagPhase, stopCheck: StopCheck?): Pair<Color, String> = when (phase) {
-    DiagPhase.IDLE -> Wrt.DotOff to "ready"
-    DiagPhase.RUNNING -> Wrt.AccentInk to "running"
-    DiagPhase.STOPPING -> Wrt.Amber to "stopping"
-    DiagPhase.DONE -> Wrt.Green to "done"
-    DiagPhase.STOPPED -> (if (stopCheck == StopCheck.GONE) Wrt.TextSecondary else Wrt.Amber) to "stopped"
-    DiagPhase.FAILED -> Wrt.Red to "failed"
+private fun phaseLook(phase: DiagPhase, stopCheck: StopCheck?): Pair<Color, Int> = when (phase) {
+    DiagPhase.IDLE -> Wrt.DotOff to R.string.diag_phase_ready
+    DiagPhase.RUNNING -> Wrt.AccentInk to R.string.diag_phase_running
+    DiagPhase.STOPPING -> Wrt.Amber to R.string.diag_phase_stopping
+    DiagPhase.DONE -> Wrt.Green to R.string.diag_phase_done
+    DiagPhase.STOPPED -> (if (stopCheck == StopCheck.GONE) Wrt.TextSecondary else Wrt.Amber) to R.string.diag_phase_stopped
+    DiagPhase.FAILED -> Wrt.Red to R.string.diag_phase_failed
 }
 
 /** The status line for [phase], which is [DiagnosticsStore.shownPhase]: the last run's, or IDLE. */
+@Composable
 private fun statusDetail(store: DiagnosticsStore, phase: DiagPhase, nowMs: Long): String {
     if (phase == DiagPhase.IDLE) return ""
-    if (phase == DiagPhase.FAILED) return "· " + (store.error ?: "the run did not start")
+    if (phase == DiagPhase.FAILED) return "· " + (store.error?.resolve() ?: stringResource(R.string.diag_did_not_start))
     val end = store.endedAt ?: nowMs
     val seconds = ((end - store.startedAt).coerceAtLeast(0)) / 1000.0
     val parts = mutableListOf<String>()
     if (store.runTool?.isPing == true) {
         val sent = store.stats.summary?.transmitted ?: Commands.DIAG_PING_COUNT
-        parts += "${store.stats.replies} of $sent answered"
+        val replies = store.stats.replies
+        parts += pluralStringResource(R.plurals.diag_answered, sent, replies, sent)
     }
     // traceroute's hop lines, or tracepath's; none while a tracepath run still holds its first back.
-    store.hops?.let { parts += "$it hop${if (it == 1) "" else "s"}" }
-    // A no-break space: the unit never wraps away from its number.
-    parts += String.format(Locale.US, "%.1f\u00A0s", seconds)
+    store.hops?.let { parts += pluralStringResource(R.plurals.diag_hops, it, it) }
+    parts += stringResource(R.string.diag_seconds, String.format(Locale.US, "%.1f", seconds)) // i18n-keep: a number format
     return "· " + parts.joinToString(" · ")
 }
 
 /** What the Stop found on the router afterwards. */
+@Composable
 private fun stopNote(store: DiagnosticsStore, phase: DiagPhase): Pair<String, Color>? {
     if (phase != DiagPhase.STOPPED) return null
-    val pid = store.pid
-    val why = if (store.timedOut) "Stopped by the app after ${(store.runTool?.watchdogMs ?: 0) / 1000} s. " else ""
-    val bound = ownEnd(store.runTool)
-    return when (store.stopCheck) {
-        StopCheck.GONE -> "${why}Ended on the router: pid $pid is gone." to Wrt.TextDim
-        StopCheck.STILL_RUNNING -> "${why}pid $pid is still running on the router; $bound." to Wrt.Amber
-        else -> "${why}Couldn't confirm the router ended it; $bound." to Wrt.Amber
+    val pid = store.pid ?: 0
+    val bound = stringResource(ownEnd(store.runTool))
+    val (found, color) = when (store.stopCheck) {
+        StopCheck.GONE -> stringResource(R.string.diag_stop_gone, pid) to Wrt.TextDim
+        StopCheck.STILL_RUNNING -> stringResource(R.string.diag_stop_running, pid, bound) to Wrt.Amber
+        else -> stringResource(R.string.diag_stop_unconfirmed, bound) to Wrt.Amber
     }
+    if (!store.timedOut) return found to color
+    val seconds = ((store.runTool?.watchdogMs ?: 0) / 1000).toInt()
+    val why = pluralStringResource(R.plurals.diag_stop_timed_out, seconds, seconds)
+    return stringResource(R.string.common_sentences_2, why, found) to color
 }
 
 /** How a run left going on the router ends without the app: each tool by its own bound. */
-private fun ownEnd(tool: DiagTool?): String = when (tool) {
-    DiagTool.PING, DiagTool.PING6 -> "it ends by itself at its count"
-    DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> "it ends by itself at its hop limit"
-    DiagTool.NSLOOKUP -> "it ends by itself when its query times out"
-    null -> "it ends by itself at its own limit"
+private fun ownEnd(tool: DiagTool?): Int = when (tool) {
+    DiagTool.PING, DiagTool.PING6 -> R.string.diag_ends_count
+    DiagTool.TRACEROUTE, DiagTool.TRACEROUTE6 -> R.string.diag_ends_hops
+    DiagTool.NSLOOKUP -> R.string.diag_ends_query
+    null -> R.string.diag_ends_limit
 }
 
 @Composable
@@ -528,7 +539,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SectionLabel("OUTPUT", size = 9.5f)
+            SectionLabel(stringResource(R.string.diag_label_output), size = 9.5f)
             // Once the card shows the next command, this names the one the output came from.
             // The middle gives way first: the tool and the target are what tell runs apart.
             val from = store.outputFrom
@@ -544,7 +555,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
                 FlexSpacer()
             }
             Text(
-                if (copied) "Copied" else "Copy",
+                stringResource(if (copied) R.string.common_copied_short else R.string.common_copy),
                 style = sans(12f, 650, if (hasOutput) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier.clickable(enabled = hasOutput) {
                     clipboard.setText(AnnotatedString(store.transcript()))
@@ -552,7 +563,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
                 },
             )
             Text(
-                "Share",
+                stringResource(R.string.common_share),
                 style = sans(12f, 650, if (hasOutput) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier.clickable(enabled = hasOutput) {
                     shareOutput(context, store.command.orEmpty(), store.transcript())
@@ -581,7 +592,7 @@ private fun OutputPanel(store: DiagnosticsStore, modifier: Modifier) {
         ) {
             if (!hasOutput && store.phase == DiagPhase.IDLE) {
                 Text(
-                    "The router's output streams here as it prints.",
+                    stringResource(R.string.diag_output_empty),
                     style = mono(9.5f, 500, Wrt.TextFaint, lineHeight = 15.sp),
                 )
             } else {
@@ -641,23 +652,23 @@ private fun PingStatsPanel(stats: PingStats, phase: DiagPhase) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderRow))
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 11.dp)) {
             val replies = stats.replies
-            val noun = "REPL${if (replies == 1) "Y" else "IES"}"
             val summary = stats.summary
             SectionLabel(
                 when {
-                    phase == DiagPhase.RUNNING || phase == DiagPhase.STOPPING -> "SO FAR · $replies $noun"
-                    summary != null -> "${summary.transmitted} SENT · $replies $noun"
-                    else -> "$replies $noun"
+                    phase == DiagPhase.RUNNING || phase == DiagPhase.STOPPING -> pluralStringResource(R.plurals.diag_stats_so_far, replies, replies)
+                    summary != null -> pluralStringResource(R.plurals.diag_stats_sent, replies, summary.transmitted, replies)
+                    else -> pluralStringResource(R.plurals.diag_stats_replies, replies, replies)
                 },
                 size = 9.5f,
             )
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                StatTile("MIN", stats.minMs?.let(::ms), "ms", Wrt.TextPrimary, Modifier.weight(1f))
-                StatTile("AVG", stats.avgMs?.let(::ms), "ms", Wrt.TextPrimary, Modifier.weight(1f))
-                StatTile("MAX", stats.maxMs?.let(::ms), "ms", Wrt.TextPrimary, Modifier.weight(1f))
+                val unit = stringResource(R.string.diag_unit_ms)
+                StatTile(stringResource(R.string.diag_stat_min), stats.minMs?.let(::ms), unit, Wrt.TextPrimary, Modifier.weight(1f))
+                StatTile(stringResource(R.string.diag_stat_avg), stats.avgMs?.let(::ms), unit, Wrt.TextPrimary, Modifier.weight(1f))
+                StatTile(stringResource(R.string.diag_stat_max), stats.maxMs?.let(::ms), unit, Wrt.TextPrimary, Modifier.weight(1f))
                 val loss = stats.lossPct
                 StatTile(
-                    "LOSS", loss?.toString(), "%",
+                    stringResource(R.string.diag_stat_loss), loss?.toString(), "%",
                     when {
                         loss == null -> Wrt.TextPrimary
                         loss == 0 -> Wrt.Green
@@ -673,7 +684,7 @@ private fun PingStatsPanel(stats: PingStats, phase: DiagPhase) {
 
 /** A tenth of a millisecond where it matters; past 100 ms the tile has no room for it, nor use. */
 private fun ms(value: Double): String =
-    if (value >= 100) String.format(Locale.US, "%.0f", value) else String.format(Locale.US, "%.1f", value)
+    if (value >= 100) String.format(Locale.US, "%.0f", value) else String.format(Locale.US, "%.1f", value) // i18n-keep-all: number formats
 
 @Composable
 private fun StatTile(label: String, value: String?, unit: String, color: Color, modifier: Modifier) {
@@ -708,9 +719,9 @@ private fun StatTile(label: String, value: String?, unit: String, color: Color, 
 /** The run as plain text through the Android share sheet. */
 private fun shareOutput(context: Context, command: String, text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
+        type = "text/plain" // i18n-keep: a MIME type
         putExtra(Intent.EXTRA_SUBJECT, command)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(send, "Share the output"))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.diag_share_title)))
 }

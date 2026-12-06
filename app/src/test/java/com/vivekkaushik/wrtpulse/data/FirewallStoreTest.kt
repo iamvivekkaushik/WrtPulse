@@ -6,6 +6,7 @@ import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.FIREWALL_UCI
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -100,7 +101,7 @@ class FirewallStoreTest {
     @Test
     fun `the router's own SSH port is refused with the design's wording`() {
         val s = store()
-        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "22", destIp = "192.168.1.87"))
+        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "22", destIp = "192.168.1.87"))?.en()
         assertNotNull(problem)
         assertTrue(problem!!.contains("router's own SSH"))
         assertTrue(problem.contains("lock this app out"))
@@ -109,14 +110,14 @@ class FirewallStoreTest {
     @Test
     fun `another router listener is refused too, in different words`() {
         val s = store()
-        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "80", destIp = "192.168.1.87"))
+        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "80", destIp = "192.168.1.87"))?.en()
         assertTrue(problem!!.contains("listens on"))
     }
 
     @Test
     fun `an external port already forwarded on the same protocol collides`() {
         val s = store()
-        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "8123", proto = "tcp", destIp = "192.168.1.5"))
+        val problem = s.forwardProblem(s.newForwardDraft().copy(srcPort = "8123", proto = "tcp", destIp = "192.168.1.5"))?.en()
         assertTrue(problem!!.contains("already forwarded by Home Assistant"))
         // UDP on the same port is a different door.
         assertNull(s.forwardProblem(s.newForwardDraft().copy(srcPort = "8123", proto = "udp", destIp = "192.168.1.5")))
@@ -178,8 +179,8 @@ class FirewallStoreTest {
     @Test
     fun `garbage ports and addresses are refused before anything else`() {
         val s = store()
-        assertTrue(s.forwardProblem(s.newForwardDraft().copy(srcPort = "99999", destIp = "192.168.1.5"))!!.contains("External port"))
-        assertTrue(s.forwardProblem(s.newForwardDraft().copy(srcPort = "8080", destIp = "nas"))!!.contains("IPv4"))
+        assertTrue(s.forwardProblem(s.newForwardDraft().copy(srcPort = "99999", destIp = "192.168.1.5"))!!.en().contains("External port"))
+        assertTrue(s.forwardProblem(s.newForwardDraft().copy(srcPort = "8080", destIp = "nas"))!!.en().contains("IPv4"))
     }
 
     // ---- rules ----
@@ -203,15 +204,15 @@ class FirewallStoreTest {
     @Test
     fun `a schedule needs both ends and real clock times`() {
         val s = store()
-        assertTrue(s.ruleProblem(s.newRuleDraft().copy(startTime = "21:00"))!!.contains("both"))
-        assertTrue(s.ruleProblem(s.newRuleDraft().copy(startTime = "25:00", stopTime = "07:00"))!!.contains("HH:MM"))
+        assertTrue(s.ruleProblem(s.newRuleDraft().copy(startTime = "21:00"))!!.en().contains("both"))
+        assertTrue(s.ruleProblem(s.newRuleDraft().copy(startTime = "25:00", stopTime = "07:00"))!!.en().contains("HH:MM"))
         assertNull(s.ruleProblem(s.newRuleDraft().copy(startTime = "21:00", stopTime = "07:00")))
     }
 
     @Test
     fun `a rule to and from nowhere is refused`() {
         val s = store()
-        assertTrue(s.ruleProblem(s.newRuleDraft().copy(src = "", dest = ""))!!.contains("zone"))
+        assertTrue(s.ruleProblem(s.newRuleDraft().copy(src = "", dest = ""))!!.en().contains("zone"))
     }
 
     // ---- WAN ping ----
@@ -268,7 +269,7 @@ class FirewallStoreTest {
     fun `cutting lan off the internet is said out loud`() {
         val s = store()
         s.toggleForwarding("lan", "wan")
-        assertTrue(s.warnings().any { it.contains("cuts every LAN client off") })
+        assertTrue(s.warnings().any { it.en().contains("cuts every LAN client off") })
     }
 
     // ---- defaults ----
@@ -282,7 +283,7 @@ class FirewallStoreTest {
             listOf("set firewall.@defaults[0].drop_invalid='1'", "set firewall.@defaults[0].input='ACCEPT'"),
             s.ops(),
         )
-        assertTrue(s.warnings().any { it.contains("Default input ACCEPT") })
+        assertTrue(s.warnings().any { it.en().contains("Default input ACCEPT") })
     }
 
     // ---- DMZ ----
@@ -299,7 +300,7 @@ class FirewallStoreTest {
         assertTrue(ops.contains("set firewall.wrtpulse_dmz_3.src_dport='8124-65535'"))
         assertTrue(ops.contains("set firewall.wrtpulse_dmz_3.dest_ip='192.168.1.50'"))
         assertEquals(3, ops.count { it.endsWith("=redirect") })
-        assertTrue(s.warnings().any { it.contains("DMZ host") })
+        assertTrue(s.warnings().any { it.en().contains("DMZ host") })
         assertEquals(1, s.pendingCount)
     }
 
@@ -314,7 +315,7 @@ class FirewallStoreTest {
     fun `a DMZ without a valid host cannot be applied`() {
         val s = store()
         s.setDmz(DmzDraft(enabled = true, targetIp = "", src = "wan", except = emptyList()))
-        assertTrue(s.problems().single().contains("IPv4"))
+        assertTrue(s.problems().single().en().contains("IPv4"))
     }
 
     @Test

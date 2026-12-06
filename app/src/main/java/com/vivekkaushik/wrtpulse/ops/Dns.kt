@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import kotlin.math.roundToInt
 
 /**
@@ -9,11 +12,11 @@ import kotlin.math.roundToInt
  * and ask a `server` list someone set in LuCI or the terminal, so the uplinks' `dns` and
  * `peerdns` change nothing. The page says so rather than staging a change that would do nothing.
  */
-enum class DnsMode(val label: String) {
-    ISP("ISP'S SERVERS"),
-    CUSTOM("CUSTOM"),
-    DOH("DNS OVER HTTPS"),
-    OTHER("DNSMASQ'S OWN"),
+enum class DnsMode(@param:StringRes val label: Int) {
+    ISP(R.string.dns_mode_isp),
+    CUSTOM(R.string.dns_mode_custom),
+    DOH(R.string.dns_mode_doh),
+    OTHER(R.string.dns_mode_other),
 }
 
 /**
@@ -28,32 +31,32 @@ enum class DnsPreset(
     val plain: List<String>,
     val doh: String,
     val bootstrap: String,
-    val blurb: String,
+    @param:StringRes val blurb: Int,
 ) {
     CLOUDFLARE(
         "Cloudflare", listOf("1.1.1.1", "1.0.0.1"),
         "https://cloudflare-dns.com/dns-query", "1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001",
-        "Cloudflare · no filtering · checks DNSSEC",
+        R.string.dns_preset_cloudflare,
     ),
     QUAD9(
         "Quad9", listOf("9.9.9.9", "149.112.112.112"),
         "https://dns.quad9.net/dns-query", "9.9.9.9,149.112.112.112,2620:fe::fe,2620:fe::9",
-        "Quad9 · refuses known malware names · checks DNSSEC",
+        R.string.dns_preset_quad9,
     ),
     GOOGLE(
         "Google", listOf("8.8.8.8", "8.8.4.4"),
         "https://dns.google/dns-query", "8.8.8.8,8.8.4.4,2001:4860:4860::8888,2001:4860:4860::8844",
-        "Google Public DNS · no filtering · checks DNSSEC",
+        R.string.dns_preset_google,
     ),
     ADGUARD(
         "AdGuard", listOf("94.140.14.14", "94.140.15.15"),
         "https://dns.adguard-dns.com/dns-query", "94.140.14.140,94.140.14.141,2a10:50c0::1:ff,2a10:50c0::2:ff",
-        "AdGuard DNS · blocks ads and trackers",
+        R.string.dns_preset_adguard,
     ),
     NEXTDNS(
         "NextDNS", emptyList(),
         "https://dns.nextdns.io/", "45.90.28.49,45.90.30.49,2a07:a8c0::,2a07:a8c1::",
-        "NextDNS · filters by your profile at my.nextdns.io",
+        R.string.dns_preset_nextdns,
     ),
     ;
 
@@ -231,8 +234,14 @@ data class DnsSteps(
     val count: Int get() = ops.size + (if (startDoh || disableDoh) 1 else 0)
 }
 
-/** One line of "answering now". */
-data class DnsAnswerer(val address: String, val via: String, val source: String)
+/**
+ * One line of "answering now". [source] is what the screen shows after [via]: a uci option
+ * (`peerdns`, `dns`, `server`) or an instance's host, as they are, or the app's words for an
+ * instance without either; [kind] is what the tag is worked out from.
+ */
+data class DnsAnswerer(val address: String, val via: String, val source: UiText, val kind: Kind) {
+    enum class Kind { SERVER, PEERDNS, DNS, DOH }
+}
 
 /** A lookup run on the router through its own dnsmasq. */
 data class DnsLookup(
@@ -240,7 +249,8 @@ data class DnsLookup(
     val addresses: List<String>,
     /** Measured on the router, to /proc/uptime's hundredth of a second. */
     val ms: Int?,
-    val error: String?,
+    /** Why it failed: the app's words, or the line nslookup printed (verbatim). */
+    val error: UiText?,
 ) {
     val ok: Boolean get() = error == null && addresses.isNotEmpty()
 }
@@ -515,36 +525,36 @@ object Dns {
     }
 
     /** Why [d] can't be applied; empty when it can. */
-    fun problems(s: DnsState, d: DnsDraft): List<String> = buildList {
+    fun problems(s: DnsState, d: DnsDraft): List<UiText> = buildList {
         when (d.mode) {
             DnsMode.CUSTOM, DnsMode.ISP -> {
                 if (s.main?.ignoresResolvFile == true && !s.main!!.managedByDoh) {
-                    add("dnsmasq ignores the uplinks' resolvers (noresolv) and asks its own server list, so this would change nothing. Change dnsmasq's forwardings in LuCI › DHCP and DNS.")
+                    add(UiText.res(R.string.dns_problem_noresolv))
                 }
-                if (targets(s).isEmpty()) add("No uplink in the wan zone to set resolvers on.")
+                if (targets(s).isEmpty()) add(UiText.res(R.string.dns_problem_no_uplink))
             }
             else -> Unit
         }
         when (d.mode) {
             DnsMode.CUSTOM -> {
-                if (d.primary.isBlank()) add("Enter a primary server.")
+                if (d.primary.isBlank()) add(UiText.res(R.string.dns_problem_no_primary))
                 listOf(d.primary, d.secondary).filter { it.isNotBlank() }.forEach {
                     when {
-                        !validServer(it.trim()) -> add("'${it.trim().take(48)}' isn't an IPv4 or IPv6 address.")
-                        loopback(it.trim()) -> add("${it.trim()} is the router itself; dnsmasq would ask itself.")
+                        !validServer(it.trim()) -> add(UiText.res(R.string.dns_problem_not_address, it.trim().take(48)))
+                        loopback(it.trim()) -> add(UiText.res(R.string.dns_problem_loopback, it.trim()))
                     }
                 }
-                if (d.primary.isNotBlank() && d.primary.trim() == d.secondary.trim()) add("Primary and secondary are the same server.")
+                if (d.primary.isNotBlank() && d.primary.trim() == d.secondary.trim()) add(UiText.res(R.string.dns_problem_same))
             }
             DnsMode.ISP -> if (targets(s).isNotEmpty() && targets(s).all { it.static }) {
-                add("A static uplink has no ISP servers to take; its own list is all it has.")
+                add(UiText.res(R.string.dns_problem_isp_static))
             }
             DnsMode.DOH -> {
-                if (!s.dohInstalled) add("DNS over HTTPS needs $DOH_PACKAGE, which this router does not have.")
+                if (!s.dohInstalled) add(UiText.res(R.string.dns_problem_no_package, DOH_PACKAGE))
                 when {
-                    d.doh == null && s.doh.isEmpty() -> add("Pick a provider.")
+                    d.doh == null && s.doh.isEmpty() -> add(UiText.res(R.string.dns_problem_pick_provider))
                     d.doh == DnsPreset.NEXTDNS && !validNextDnsId(d.nextDnsId.trim()) ->
-                        add("Enter your NextDNS profile ID (letters and digits, as my.nextdns.io shows it).")
+                        add(UiText.res(R.string.dns_problem_nextdns_id))
                 }
             }
             DnsMode.OTHER -> Unit
@@ -554,57 +564,74 @@ object Dns {
     // ---- what answers ----
 
     /** The resolvers dnsmasq asks right now, from dhcp and the resolv file, and the tag over them. */
-    fun answering(s: DnsState): Pair<String, List<DnsAnswerer>> {
-        val m = s.main ?: return "NO DNSMASQ" to emptyList()
+    fun answering(s: DnsState): Pair<UiText, List<DnsAnswerer>> {
+        val m = s.main ?: return UiText.res(R.string.dns_tag_no_dnsmasq) to emptyList()
         val entries = s.dohEntries
         val out = mutableListOf<DnsAnswerer>()
         m.upstreams.forEach { srv ->
             val i = entries.indexOf(srv)
             out += if (i >= 0) {
-                DnsAnswerer(srv, DOH_PACKAGE, s.doh[i].host ?: "instance ${i + 1}")
+                val host = s.doh[i].host
+                DnsAnswerer(
+                    srv, DOH_PACKAGE,
+                    if (host != null) UiText.verbatim(host) else UiText.res(R.string.dns_source_instance, i + 1),
+                    DnsAnswerer.Kind.DOH,
+                )
             } else if (srv in m.dohServers) {
-                DnsAnswerer(srv, DOH_PACKAGE, "no instance listens here")
+                DnsAnswerer(srv, DOH_PACKAGE, UiText.res(R.string.dns_source_no_listener), DnsAnswerer.Kind.DOH)
             } else {
-                DnsAnswerer(srv, "dnsmasq", "server")
+                DnsAnswerer(srv, "dnsmasq", UiText.verbatim("server"), DnsAnswerer.Kind.SERVER)
             }
         }
         if (!m.ignoresResolvFile) {
             s.resolv.forEach { r ->
                 val iface = s.ifaces.firstOrNull { it.name == r.iface }
                 val device = s.links.firstOrNull { it.name == r.iface }?.device?.ifEmpty { null } ?: r.iface ?: "?"
-                val source = if (iface != null && r.address in iface.dns) "dns" else "peerdns"
-                out += DnsAnswerer(r.address, device, source)
+                // The uci option the address came from, by its name.
+                out += if (iface != null && r.address in iface.dns) {
+                    DnsAnswerer(r.address, device, UiText.verbatim("dns"), DnsAnswerer.Kind.DNS)
+                } else {
+                    DnsAnswerer(r.address, device, UiText.verbatim("peerdns"), DnsAnswerer.Kind.PEERDNS)
+                }
             }
         }
         val tag = when {
-            out.isEmpty() -> "NONE"
-            out.any { it.via == DOH_PACKAGE } -> "OVER HTTPS"
-            m.ignoresResolvFile -> "DNSMASQ"
-            out.all { it.source == "peerdns" } -> "FROM ISP"
-            out.all { it.source == "dns" } -> "CUSTOM"
-            else -> "MIXED"
+            out.isEmpty() -> R.string.dns_tag_none
+            out.any { it.kind == DnsAnswerer.Kind.DOH } -> R.string.dns_tag_https
+            m.ignoresResolvFile -> R.string.dns_tag_dnsmasq
+            out.all { it.kind == DnsAnswerer.Kind.PEERDNS } -> R.string.dns_tag_isp
+            out.all { it.kind == DnsAnswerer.Kind.DNS } -> R.string.dns_tag_custom
+            else -> R.string.dns_tag_mixed
         }
-        return tag to out
+        return UiText.res(tag) to out
     }
 
     /** What's wrong with what answers now, if anything: the reasons a lookup would fail. */
-    fun health(s: DnsState): List<String> = buildList {
+    fun health(s: DnsState): List<UiText> = buildList {
         val m = s.main ?: return@buildList
         val running = s.dohRunning > 0
         if (m.dohServers.isNotEmpty() && !running) {
-            add("dnsmasq still asks ${m.dohServers.filter { !it.startsWith("/") }.joinToString(", ")} for https-dns-proxy, which isn't running, so lookups fail. Starting it, or switching to ISP's servers here, puts that right.")
+            add(UiText.res(R.string.dns_health_doh_stopped, commaList(m.dohServers.filter { !it.startsWith("/") })))
         }
         if (dohOn(s) && running && s.dohLeavesDnsmasq) {
-            add("https-dns-proxy runs, but its dnsmasq_config_update is '-', so dnsmasq doesn't ask it and nothing goes over HTTPS.")
+            add(UiText.res(R.string.dns_health_doh_ignored))
         }
         val (_, now) = answering(s)
         if (now.isEmpty()) {
             add(
-                if (m.ignoresResolvFile) "dnsmasq ignores the resolv file (noresolv) and has no server to ask, so it can answer only local names."
-                else "The resolv file ${s.resolvFile ?: ""} lists no server, so dnsmasq has no one to ask. Is the uplink up?".replace("  ", " ")
+                when {
+                    m.ignoresResolvFile -> UiText.res(R.string.dns_health_noresolv_empty)
+                    s.resolvFile != null -> UiText.res(R.string.dns_health_resolv_empty, s.resolvFile)
+                    else -> UiText.res(R.string.dns_health_resolv_empty_unnamed)
+                }
             )
         }
     }
+
+    /** Addresses or names inside a sentence, `a, b, c`, through the shared two-slot resource. */
+    fun commaList(items: List<String>): UiText =
+        items.map { UiText.verbatim(it) }.reduceOrNull { a, b -> UiText.res(R.string.common_list_comma, a, b) }
+            ?: UiText.verbatim("")
 
     /**
      * DNS over HTTPS is the saved choice, but https-dns-proxy is stopped or not enabled at boot:
@@ -616,16 +643,21 @@ object Dns {
     }
 
     /** The Internet & WAN row: `Quad9 · custom`, `over HTTPS · Cloudflare`. */
-    fun hubSummary(s: DnsState): String {
+    fun hubSummary(s: DnsState): UiText {
         val d = saved(s)
         return when (d.mode) {
-            DnsMode.DOH -> "over HTTPS · " + (
+            // Provider names, hosts and sections: shown as they are, joined with a plus.
+            DnsMode.DOH -> UiText.res(
+                R.string.dns_hub_doh,
                 d.doh?.label
-                    ?: s.doh.map { DnsPreset.ofUrl(it.url)?.first?.label ?: it.host ?: it.section }.joinToString(" + ").ifEmpty { "https-dns-proxy" }
-                )
-            DnsMode.CUSTOM -> (presetOf(d)?.label ?: d.primary.ifEmpty { "none" }) + " · custom"
-            DnsMode.ISP -> "from the ISP"
-            DnsMode.OTHER -> "dnsmasq's own servers"
+                    ?: s.doh.map { DnsPreset.ofUrl(it.url)?.first?.label ?: it.host ?: it.section }.joinToString(" + ").ifEmpty { DOH_PACKAGE },
+            )
+            DnsMode.CUSTOM -> UiText.res(
+                R.string.dns_hub_custom,
+                (presetOf(d)?.label ?: d.primary.ifEmpty { null })?.let { UiText.verbatim(it) } ?: UiText.res(R.string.dns_hub_none),
+            )
+            DnsMode.ISP -> UiText.res(R.string.dns_hub_isp)
+            DnsMode.OTHER -> UiText.res(R.string.dns_hub_other)
         }
     }
 
@@ -636,33 +668,38 @@ object Dns {
      * those in the packages Apply [commits] count: a dhcp line someone left from the shell isn't
      * one Apply was meant to write.
      */
-    fun missing(s: DnsState, d: DnsDraft, commits: Set<String> = DnsState.PACKAGES): List<String> = buildList {
+    fun missing(s: DnsState, d: DnsDraft, commits: Set<String> = DnsState.PACKAGES): List<UiText> = buildList {
         val m = s.main
         when (d.mode) {
             DnsMode.ISP, DnsMode.CUSTOM -> {
                 val ops = netOps(s, d)
-                ops.forEach { add("uci doesn't hold `$it` yet") }
-                if (s.dohRunning > 0) add("https-dns-proxy still runs")
-                if (s.dohBoot) add("https-dns-proxy is still enabled at boot")
+                ops.forEach { add(UiText.res(R.string.dns_missing_uci, it)) }
+                if (s.dohRunning > 0) add(UiText.res(R.string.dns_missing_doh_runs))
+                if (s.dohBoot) add(UiText.res(R.string.dns_missing_doh_boot))
                 s.dnsmasq.filter { it.managedByDoh }.forEach {
-                    add("dhcp.${it.section} still holds https-dns-proxy's entries (${(it.dohServers + listOfNotNull(it.backupServers?.let { "doh_backup_server" })).joinToString(", ")})")
+                    // doh_backup_server is the uci option's name.
+                    val entries = it.dohServers + listOfNotNull(it.backupServers?.let { "doh_backup_server" })
+                    add(UiText.res(R.string.dns_missing_dhcp_entries, "dhcp.${it.section}", commaList(entries)))
                 }
                 if (ops.isEmpty() && d.mode == DnsMode.CUSTOM && m?.ignoresResolvFile != true) {
                     val p = primary(s)
                     val link = s.links.firstOrNull { it.name == p?.name }
                     if (p != null && link?.up == true && d.servers.none { srv -> s.resolv.any { it.address == srv } }) {
-                        add("${s.resolvFile ?: "the resolv file"} doesn't list ${d.servers.joinToString(", ")} yet")
+                        add(
+                            if (s.resolvFile != null) UiText.res(R.string.dns_missing_resolv, s.resolvFile, commaList(d.servers))
+                            else UiText.res(R.string.dns_missing_resolv_unnamed, commaList(d.servers))
+                        )
                     }
                 }
             }
             DnsMode.DOH -> {
-                dohOps(s, d).forEach { add("uci doesn't hold `$it` yet") }
-                if (s.dohRunning == 0) add("https-dns-proxy isn't running")
-                if (!s.dohBoot) add("https-dns-proxy isn't enabled at boot")
+                dohOps(s, d).forEach { add(UiText.res(R.string.dns_missing_uci, it)) }
+                if (s.dohRunning == 0) add(UiText.res(R.string.dns_missing_doh_not_running))
+                if (!s.dohBoot) add(UiText.res(R.string.dns_missing_doh_not_boot))
                 if (!s.dohLeavesDnsmasq && m != null) {
                     val want = s.dohEntries
-                    if (want.none { it in m.upstreams }) add("dnsmasq doesn't ask ${want.joinToString(", ")} yet")
-                    if (!m.ignoresResolvFile) add("dnsmasq's noresolv isn't set, so the ISP's resolvers still answer")
+                    if (want.none { it in m.upstreams }) add(UiText.res(R.string.dns_missing_dnsmasq_ask, commaList(want)))
+                    if (!m.ignoresResolvFile) add(UiText.res(R.string.dns_missing_noresolv))
                 }
             }
             DnsMode.OTHER -> Unit
@@ -670,8 +707,12 @@ object Dns {
         val left = s.uncommittedIn.filter { it.value > 0 && (it.key == DnsState.ANY_PACKAGE || it.key in commits) }
         val n = left.values.sum()
         if (n > 0) {
+            // uci package names, as uci writes them.
             val where = left.keys.filter { it != DnsState.ANY_PACKAGE }.sorted().joinToString(", ").ifEmpty { null }
-            add("uci still lists $n uncommitted line${if (n == 1) "" else "s"}" + (where?.let { " in $it" } ?: ""))
+            add(
+                where?.let { UiText.plural(R.plurals.dns_missing_uncommitted_in, n, n, it) }
+                    ?: UiText.plural(R.plurals.dns_missing_uncommitted, n),
+            )
         }
     }
 
@@ -696,30 +737,31 @@ object Dns {
         val error = if (addresses.isNotEmpty()) null else {
             val said = lines.firstOrNull { l -> FAILURES.any { l.contains(it, ignoreCase = true) } }
             when {
-                said == null -> lines.lastOrNull { it.isNotEmpty() }?.take(160) ?: "nslookup printed nothing (exit ${s["rc"].orEmpty().trim()})"
-                said.contains("NXDOMAIN") -> "no such name: $name (NXDOMAIN)"
+                said == null -> lines.lastOrNull { it.isNotEmpty() }?.take(160)?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.dns_lookup_printed_nothing, s["rc"].orEmpty().trim())
+                said.contains("NXDOMAIN") -> UiText.res(R.string.dns_lookup_nxdomain, name)
                 said.contains("timed out", ignoreCase = true) || said.contains("no servers could be reached") ->
-                    "no answer: dnsmasq's servers didn't reply in time"
-                said.contains("SERVFAIL") -> "the servers failed to answer (SERVFAIL)"
-                said.contains("REFUSED") -> "the server refused (REFUSED)"
-                else -> said.take(160)
+                    UiText.res(R.string.dns_lookup_timeout)
+                said.contains("SERVFAIL") -> UiText.res(R.string.dns_lookup_servfail)
+                said.contains("REFUSED") -> UiText.res(R.string.dns_lookup_refused)
+                else -> UiText.verbatim(said.take(160))
             }
         }
         return DnsLookup(name, addresses, ms, error)
     }
 
     /** `the router answered 64.226.122.113 · 31 ms`. */
-    fun lookupLine(r: DnsLookup): String =
+    fun lookupLine(r: DnsLookup): UiText =
         if (r.ok) {
-            "the router answered ${r.addresses.first()}" +
-                (if (r.addresses.size > 1) " (+${r.addresses.size - 1})" else "") +
-                " · " + when {
-                    r.ms == null -> "time unknown"
-                    r.ms < 10 -> "under 10 ms, from dnsmasq's cache"
-                    else -> "${r.ms} ms"
-                }
+            val time = when {
+                r.ms == null -> UiText.res(R.string.dns_lookup_time_unknown)
+                r.ms < 10 -> UiText.res(R.string.dns_lookup_time_cache)
+                else -> UiText.res(R.string.common_latency_ms, r.ms)
+            }
+            if (r.addresses.size > 1) UiText.res(R.string.dns_lookup_answered_more, r.addresses.first(), r.addresses.size - 1, time)
+            else UiText.res(R.string.dns_lookup_answered, r.addresses.first(), time)
         } else {
-            "lookup failed: ${r.error}"
+            UiText.res(R.string.dns_lookup_failed, r.error ?: UiText.verbatim(""))
         }
 
     private val ADDRESS = Regex("""^Address(?: \d+)?:\s*(\S+)""")

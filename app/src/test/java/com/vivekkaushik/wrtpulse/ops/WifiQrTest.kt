@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,7 +31,7 @@ class WifiQrTest {
 
     private fun reason(ssid: String, encryption: String, key: String = "x".repeat(10), wepKeys: Map<Int, String> = emptyMap()): String {
         val plan = WifiQr.plan(ssid, encryption, key, wepKeys = wepKeys)
-        return (plan as? WifiQrPlan.NoCode)?.reason ?: error("expected no code for $encryption, got $plan")
+        return (plan as? WifiQrPlan.NoCode)?.reason?.en() ?: error("expected no code for $encryption, got $plan")
     }
 
     // ---- the payload ----

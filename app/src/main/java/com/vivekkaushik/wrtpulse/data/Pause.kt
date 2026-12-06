@@ -1,7 +1,10 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.TextDates
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -42,10 +45,12 @@ data class RouterClock(
     fun at(elapsedMs: Long): LocalDateTime = now.plusNanos((elapsedMs - readAtMs).coerceAtLeast(0) * 1_000_000)
 
     /** "Asia/Kolkata", or the UTC offset when the router names no zone. */
-    val zoneLabel: String
-        get() = zone?.takeIf { it.isNotBlank() }
-            ?: offset.takeIf { it.length == 5 }?.let { "UTC${it.substring(0, 3)}:${it.substring(3)}" }
-            ?: "router time"
+    val zoneLabel: UiText
+        get() = (
+            zone?.takeIf { it.isNotBlank() }
+                ?: offset.takeIf { it.length == 5 }?.let { "UTC${it.substring(0, 3)}:${it.substring(3)}" }
+            )?.let { UiText.verbatim(it) }
+            ?: UiText.res(R.string.pause_zone_router_time)
 
     companion object {
         /**
@@ -78,7 +83,6 @@ object Pause {
 
     private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
     private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 
     /**
      * The router-local time the pause ends at. A length ends on a whole minute, rounded up,
@@ -112,25 +116,28 @@ object Pause {
     }
 
     /** "52 min left", "9 h 20 min left". Whole minutes, rounded down, the way a countdown reads. */
-    fun leftLabel(sec: Long): String {
-        if (sec < 60) return "<1 min left"
-        val min = sec / 60
-        if (min < 60) return "$min min left"
+    fun leftLabel(sec: Long): UiText {
+        if (sec < 60) return UiText.res(R.string.pause_left_under_min)
+        val min = (sec / 60).toInt()
+        if (min < 60) return UiText.plural(R.plurals.pause_left_min, min)
         val h = min / 60
         val m = min % 60
-        return if (m == 0L) "$h h left" else "$h h $m min left"
+        return if (m == 0) UiText.plural(R.plurals.pause_left_h, h) else UiText.res(R.string.pause_left_h_min, h, m)
     }
 
     /** "21:40". */
     fun clock(t: LocalDateTime): String = t.format(HM)
 
-    /** "21:40 today", "07:00 tomorrow", or "07:00 Fri 4 Dec" further out. */
-    fun whenLabel(stop: LocalDateTime, now: LocalDateTime): String {
+    /**
+     * "21:40 today", "07:00 tomorrow", or "07:00 Fri 4 Dec" further out. With [bareToday], an
+     * end today is the time alone: "21:40".
+     */
+    fun whenLabel(stop: LocalDateTime, now: LocalDateTime, bareToday: Boolean = false): UiText {
         val days = ChronoUnit.DAYS.between(now.toLocalDate(), stop.toLocalDate())
         return when (days) {
-            0L -> "${clock(stop)} today"
-            1L -> "${clock(stop)} tomorrow"
-            else -> "${clock(stop)} ${stop.format(DAY)}"
+            0L -> if (bareToday) UiText.verbatim(clock(stop)) else UiText.res(R.string.pause_when_today, clock(stop))
+            1L -> UiText.res(R.string.pause_when_tomorrow, clock(stop))
+            else -> UiText.res(R.string.pause_when_day, clock(stop), stop.format(TextDates.pattern("EEE d MMM")))
         }
     }
 
@@ -151,12 +158,11 @@ object Pause {
     }
 
     /** What the sheet's button says. */
-    fun buttonLabel(choice: PauseChoice, stop: LocalDateTime): String = when (choice) {
+    fun buttonLabel(choice: PauseChoice, stop: LocalDateTime): UiText = when (choice) {
         is PauseChoice.For -> when {
-            choice.minutes == 60L -> "Pause for 1 hour"
-            choice.minutes % 60 == 0L -> "Pause for ${choice.minutes / 60} hours"
-            else -> "Pause for ${choice.minutes} min"
+            choice.minutes % 60 == 0L -> (choice.minutes / 60).toInt().let { UiText.plural(R.plurals.pause_button_hours, it) }
+            else -> choice.minutes.toInt().let { UiText.plural(R.plurals.pause_button_min, it) }
         }
-        is PauseChoice.Until -> "Pause until ${clock(stop)}"
+        is PauseChoice.Until -> UiText.res(R.string.pause_button_until, clock(stop))
     }
 }

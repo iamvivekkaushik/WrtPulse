@@ -32,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.DemoWgPeers
 import com.vivekkaushik.wrtpulse.data.Telemetry
@@ -57,6 +61,7 @@ import com.vivekkaushik.wrtpulse.ops.WgInterface
 import com.vivekkaushik.wrtpulse.ops.WgPeer
 import com.vivekkaushik.wrtpulse.ops.WgState
 import com.vivekkaushik.wrtpulse.ops.WireGuard
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.InfoChip
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
@@ -104,7 +109,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
         return
     }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("VPN · WireGuard", onBack) { WgLatencyTag(latencyMs) }
+        FormTopBar(stringResource(R.string.wireguard_title), onBack) { WgLatencyTag(latencyMs) }
         if (store == null) {
             // Demo mode: the demo router's wg0, read-only but for Add peer.
             Column(
@@ -113,7 +118,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
             ) {
                 Interfaces(null, Demo.wg, onAct = {}, onAddPeer = { scope.launch { demo.openAdd(it) } })
                 Text(
-                    "Demo router. Add peer runs here without a router; connect to one to start, stop or add peers for real.",
+                    stringResource(R.string.wireguard_demo_note),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -137,19 +142,17 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
                 val state = store.state
                 if (state == null) {
                     Text(
-                        store.error ?: "reading wg show over ssh…",
+                        store.error?.resolve() ?: stringResource(R.string.wireguard_reading),
                         style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                     )
                 } else {
                     store.error?.let {
-                        Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red))
+                        Text(stringResource(R.string.wireguard_error_reread, it.resolve()), style = mono(9.5f, 500, Wrt.Red))
                     }
                     if (!state.wgInstalled) InstallOffer(onSetUp = { installOpen = true })
                     if (state.interfaces.isEmpty()) {
                         EmptyNote(
-                            if (state.wgInstalled) "wg is installed, and uci network has no WireGuard interface yet: no " +
-                                "interface with proto 'wireguard'."
-                            else "uci network has no WireGuard interface either."
+                            stringResource(if (state.wgInstalled) R.string.wireguard_empty_installed else R.string.wireguard_empty_missing)
                         )
                     }
                     val path = WireGuard.sessionPath(state)
@@ -167,9 +170,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
                 }
                 ReadCommand()
                 Text(
-                    "Re-read every ${WG_REFRESH_MS / 1000} s while open; ages use the router's clock. Names and " +
-                        "addresses are from uci network; the private key and preshared keys are blanked on the " +
-                        "router and never reach this phone.",
+                    stringResource(R.string.wireguard_footer, (WG_REFRESH_MS / 1000).toInt()),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                     modifier = Modifier.padding(horizontal = 2.dp),
                 )
@@ -178,10 +179,9 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
         }
 
         if (installOpen) {
-            PackageInstallDialog(
-                title = "Install ${Commands.WG_PACKAGE}?",
-                blurb = "Adds wg, which this page reads, and the kernel module a WireGuard interface runs on. " +
-                    "Nothing is configured, and no interface is created or started.",
+            PackageInstallDialogOutcome(
+                title = stringResource(R.string.wireguard_install_title, Commands.WG_PACKAGE),
+                blurb = stringResource(R.string.wireguard_install_blurb),
                 plan = store::planInstall,
                 install = store::install,
                 onDismiss = { installOpen = false },
@@ -204,7 +204,7 @@ fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) 
 @Composable
 internal fun WgLatencyTag(latencyMs: Int) {
     Text(
-        "$latencyMs ms",
+        stringResource(R.string.common_latency_ms, latencyMs),
         style = mono(10.5f, 500, Wrt.TextTertiary),
         modifier = Modifier
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -224,11 +224,11 @@ private fun Interfaces(
     state.interfaces.forEach { iface ->
         InterfaceCard(store = store, iface = iface, path = path, onAct = { action -> onAct(iface to action) })
         SectionLabel(
-            "PEERS · ${iface.peers.size}",
+            stringResource(R.string.wireguard_peers_label, iface.peers.size),
             tracking = 0.16,
             modifier = Modifier.padding(start = 2.dp, top = 4.dp),
         )
-        if (iface.peers.isEmpty()) EmptyNote("${iface.name} has no peers in uci network.")
+        if (iface.peers.isEmpty()) EmptyNote(stringResource(R.string.wireguard_no_peers, iface.name))
         iface.peers.forEach { PeerCard(it, iface, state.routerNow) }
         if (WireGuard.showsAddPeer(state, iface)) {
             AddPeerRow(enabled = store?.applying != true) { onAddPeer(iface.name) }
@@ -249,26 +249,30 @@ private fun InterfaceCard(store: WireGuardStore?, iface: WgInterface, path: Sess
     }
     WgCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("${iface.name.uppercase()} · WIREGUARD", size = 10f, tracking = 0.14, modifier = Modifier.weight(1f))
+            SectionLabel("${iface.name.uppercase()} · WIREGUARD", size = 10f, tracking = 0.14, modifier = Modifier.weight(1f)) // i18n-keep: interface and protocol names
             val off = !iface.up && iface.disabled
             val tone = if (iface.up) Wrt.Green else if (off) Wrt.TextDim else Wrt.Amber
-            InfoChip(if (iface.up) "Up" else if (off) "Disabled" else "Down", color = tone, border = tone.copy(alpha = 0.4f), dot = tone)
+            InfoChip(
+                stringResource(if (iface.up) R.string.wireguard_chip_up else if (off) R.string.wireguard_chip_disabled else R.string.wireguard_chip_down),
+                color = tone, border = tone.copy(alpha = 0.4f), dot = tone,
+            )
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                FieldLabel9("ADDRESS")
+                FieldLabel9(stringResource(R.string.wireguard_label_address))
                 Text(
-                    iface.addresses.joinToString("\n").ifEmpty { "none in uci" },
+                    iface.addresses.joinToString("\n").ifEmpty { stringResource(R.string.wireguard_none_in_uci) },
                     style = mono(12.5f, 600, if (iface.addresses.isEmpty()) Wrt.TextDim else Wrt.TextPrimary),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Column(Modifier.weight(1f)) {
-                FieldLabel9("LISTEN PORT")
+                FieldLabel9(stringResource(R.string.wireguard_label_listen_port))
+                val notSet = stringResource(R.string.wireguard_port_not_set)
                 Text(
                     buildAnnotatedString {
-                        append(iface.listenPort?.toString() ?: "not set")
-                        withStyle(SpanStyle(color = Wrt.TextDim, fontWeight = FontWeight(500))) { append(" udp") }
+                        append(iface.listenPort?.toString() ?: notSet)
+                        withStyle(SpanStyle(color = Wrt.TextDim, fontWeight = FontWeight(500))) { append(" udp") } // i18n-keep: protocol name
                     },
                     style = mono(12.5f, 600, if (iface.listenPort == null) Wrt.TextDim else Wrt.TextPrimary),
                     modifier = Modifier.padding(top = 4.dp),
@@ -277,9 +281,10 @@ private fun InterfaceCard(store: WireGuardStore?, iface: WgInterface, path: Sess
         }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                FieldLabel9("PUBLIC KEY")
+                FieldLabel9(stringResource(R.string.wireguard_label_public_key))
                 Text(
-                    iface.publicKey?.let { WireGuard.shortKey(it, head = 12, tail = 8) } ?: "read from wg while ${iface.name} is up",
+                    iface.publicKey?.let { WireGuard.shortKey(it, head = 12, tail = 8) }
+                        ?: stringResource(R.string.wireguard_key_while_up, iface.name),
                     style = mono(12.5f, 600, if (iface.publicKey == null) Wrt.TextDim else Wrt.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -287,10 +292,10 @@ private fun InterfaceCard(store: WireGuardStore?, iface: WgInterface, path: Sess
                 )
             }
             iface.publicKey?.let { key ->
-                if (copied) Text("copied", style = mono(10f, 500, Wrt.AccentInk))
+                if (copied) Text(stringResource(R.string.wireguard_copied), style = mono(10f, 500, Wrt.AccentInk))
                 Icon(
                     WrtIcons.Copy,
-                    "Copy the public key",
+                    stringResource(R.string.wireguard_cd_copy_key),
                     Modifier
                         .size(28.dp)
                         .clickable { clipboard.setText(AnnotatedString(key)); copied = true }
@@ -308,7 +313,7 @@ private fun InterfaceCard(store: WireGuardStore?, iface: WgInterface, path: Sess
 private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPath, onAct: (WgAction) -> Unit) {
     if (store == null) {
         Text(
-            "Start, Restart and Stop act on a connected router: ${Commands.wgUp(iface.name)} · ${Commands.wgDown(iface.name)}.",
+            stringResource(R.string.wireguard_controls_demo, Commands.wgUp(iface.name), Commands.wgDown(iface.name)),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -316,8 +321,7 @@ private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPa
     val acting = store.acting?.takeIf { it.first == iface.name }?.second
     if (!iface.inUci) {
         Text(
-            "wg runs ${iface.name}, but uci network doesn't have it, so netifd can't restart or stop it: it " +
-                "was brought up some other way.",
+            stringResource(R.string.wireguard_controls_not_uci, iface.name),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -326,8 +330,7 @@ private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPa
     // One still up from before runs until then: ifdown stops it, so Stop is all it offers, below.
     if (iface.disabled && !iface.up) {
         Text(
-            "${iface.name} is disabled in uci network (option disabled), so netifd leaves it alone: ifup " +
-                "can't start it.",
+            stringResource(R.string.wireguard_controls_disabled, iface.name),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -335,8 +338,7 @@ private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPa
     // netifd's WireGuard support comes in the same package as wg: a Start would only fail.
     if (store.state?.wgInstalled == false) {
         Text(
-            "${iface.name} can't come up until ${Commands.WG_PACKAGE} is installed: netifd's WireGuard " +
-                "support comes with it.",
+            stringResource(R.string.wireguard_controls_needs_tools, iface.name, Commands.WG_PACKAGE),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         )
         return
@@ -348,7 +350,14 @@ private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPa
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(if (!iface.up) "Start" else if (iface.disabled) "Stop" else "Restart or stop", style = sans(13f, 600))
+            Text(
+                stringResource(
+                    if (!iface.up) R.string.wireguard_action_start
+                    else if (iface.disabled) R.string.wireguard_action_stop
+                    else R.string.wireguard_controls_restart_or_stop
+                ),
+                style = sans(13f, 600),
+            )
             // The exact commands the buttons run.
             Text(
                 actions.joinToString(" · ") { if (it == WgAction.STOP) Commands.wgDown(iface.name) else Commands.wgUp(iface.name) },
@@ -358,62 +367,63 @@ private fun Controls(store: WireGuardStore?, iface: WgInterface, path: SessionPa
         }
         actions.forEach { action ->
             SmallButton(
-                text = if (acting == action) busyLabel(action) else action.label,
+                text = stringResource(if (acting == action) busyLabel(action) else action.label),
                 danger = action == WgAction.STOP,
                 enabled = !store.applying,
             ) { onAct(action) }
         }
     }
     Text(
-        costNote(iface, path),
+        costNote(LocalResources.current, iface, path),
         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
         modifier = Modifier.padding(top = 8.dp),
     )
     store.outcome?.takeIf { it.iface == iface.name }?.let { OutcomeLine(it) }
 }
 
-private fun busyLabel(action: WgAction): String = when (action) {
-    WgAction.START -> "Starting…"
-    WgAction.RESTART -> "Restarting…"
-    WgAction.STOP -> "Stopping…"
+private fun busyLabel(action: WgAction): Int = when (action) {
+    WgAction.START -> R.string.wireguard_busy_start
+    WgAction.RESTART -> R.string.wireguard_busy_restart
+    WgAction.STOP -> R.string.wireguard_busy_stop
 }
 
 /**
  * What the design puts under the buttons: what Stop costs, whether this phone would lose the
  * app with it, and that neither verb has a dry run.
  */
-private fun costNote(iface: WgInterface, path: SessionPath): AnnotatedString = buildAnnotatedString {
+private fun costNote(r: android.content.res.Resources, iface: WgInterface, path: SessionPath): AnnotatedString = buildAnnotatedString {
     val n = iface.peers.count { !it.disabled }
+    val name = iface.name
     if (!iface.up) {
-        append("${iface.name} is down: no peer can connect until Start. ifup has no dry run; the app re-reads ")
-        append("ifstatus and wg show after it.")
+        append(r.getString(R.string.wireguard_cost_down, name))
         return@buildAnnotatedString
     }
     // Disabled in uci with no reload since: netifd still runs it, and once stopped nothing here starts it.
     if (iface.disabled) {
-        append("${iface.name} is disabled in uci network (option disabled): netifd runs it only until it next ")
-        append("loads its config, which ifup does first, so there's no Restart. ")
+        append(r.getString(R.string.wireguard_cost_disabled, name))
+        append(' ')
     }
-    val until = if (iface.disabled) ", and ${iface.name} stays down" else " until Start"
     append(
-        when (n) {
-            0 -> "Stop is ifdown: ${iface.name} has no peers to drop. "
-            1 -> "Stop is ifdown: its one peer drops$until. "
-            2 -> "Stop is ifdown: both peers drop$until. "
-            else -> "Stop is ifdown: all $n peers drop$until. "
+        when {
+            n == 0 -> r.getString(R.string.wireguard_cost_stop_none, name)
+            n == 1 && iface.disabled -> r.getString(R.string.wireguard_cost_stop_one_disabled, name)
+            n == 1 -> r.getString(R.string.wireguard_cost_stop_one)
+            n == 2 && iface.disabled -> r.getString(R.string.wireguard_cost_stop_both_disabled, name)
+            n == 2 -> r.getString(R.string.wireguard_cost_stop_both)
+            iface.disabled -> r.getQuantityString(R.plurals.wireguard_cost_stop_all_disabled, n, n, name)
+            else -> r.getQuantityString(R.plurals.wireguard_cost_stop_all, n, n)
         }
     )
+    append(' ')
     when {
-        path is SessionPath.Over && path.iface == iface.name ->
-            withStyle(SpanStyle(color = Wrt.Red)) { append("This app comes in over ${iface.name}, so Stop cuts it off. ") }
+        path is SessionPath.Over && path.iface == name ->
+            withStyle(SpanStyle(color = Wrt.Red)) { append(r.getString(R.string.wireguard_cost_ride_over, name)) }
         path is SessionPath.Unknown ->
-            withStyle(SpanStyle(color = Wrt.Amber)) {
-                append("The app can't tell whether this phone comes in over ${iface.name}; if it does, Stop cuts the app off. ")
-            }
-        else -> append("This phone isn't coming in over ${iface.name}, so the app keeps working. ")
+            withStyle(SpanStyle(color = Wrt.Amber)) { append(r.getString(R.string.wireguard_cost_ride_unknown, name)) }
+        else -> append(r.getString(R.string.wireguard_cost_ride_elsewhere, name))
     }
-    append(if (iface.disabled) "ifdown has no dry run" else "Neither has a dry run")
-    append(": the app re-reads ifstatus and wg show after.")
+    append(' ')
+    append(r.getString(if (iface.disabled) R.string.wireguard_cost_no_dry_run_ifdown else R.string.wireguard_cost_no_dry_run))
 }
 
 @Composable
@@ -430,7 +440,7 @@ private fun OutcomeLine(o: WgOutcome) {
             Modifier.padding(top = 1.dp).size(13.dp),
             tint = color,
         )
-        Text(o.message, style = mono(10f, 500, color, lineHeight = 14.sp))
+        Text(o.message.resolve(), style = mono(10f, 500, color, lineHeight = 14.sp))
     }
 }
 
@@ -449,24 +459,24 @@ private fun PeerCard(peer: WgPeer, iface: WgInterface, routerNow: Long) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (peer.disabled) MonoTag("DISABLED")
+            if (peer.disabled) MonoTag(stringResource(R.string.wireguard_tag_disabled))
             if (peer.name != null) Text(WireGuard.shortKey(peer.publicKey), style = mono(10f, 500, Wrt.TextDim), maxLines = 1)
         }
         Row(Modifier.padding(top = 10.dp)) {
-            Field("ENDPOINT", Modifier.weight(1f)) {
-                Text(peer.endpoint ?: "(none)", style = mono(11f, 500, if (old || peer.endpoint == null) Wrt.TextTertiary else Wrt.TextPrimary))
+            Field(stringResource(R.string.wireguard_label_endpoint), Modifier.weight(1f)) {
+                Text(peer.endpoint ?: stringResource(R.string.wireguard_none), style = mono(11f, 500, if (old || peer.endpoint == null) Wrt.TextTertiary else Wrt.TextPrimary))
             }
-            Field("ALLOWED IPS", Modifier.width(118.dp)) {
-                Text(peer.allowedIps.joinToString("\n").ifEmpty { "(none)" }, style = mono(11f, 500))
+            Field(stringResource(R.string.wireguard_label_allowed_ips), Modifier.width(118.dp)) {
+                Text(peer.allowedIps.joinToString("\n").ifEmpty { stringResource(R.string.wireguard_none) }, style = mono(11f, 500))
             }
         }
         Row(Modifier.padding(top = 8.dp)) {
-            Field("LATEST HANDSHAKE", Modifier.weight(1f)) {
+            Field(stringResource(R.string.wireguard_label_handshake), Modifier.weight(1f)) {
                 val (text, color) = when {
-                    peer.disabled -> "disabled in uci" to Wrt.TextDim
-                    !iface.up -> "${iface.name} is down" to Wrt.TextDim
-                    !peer.live -> "not loaded by wg" to Wrt.Amber
-                    else -> WireGuard.handshakeLabel(peer, routerNow) to when (look) {
+                    peer.disabled -> stringResource(R.string.wireguard_handshake_disabled) to Wrt.TextDim
+                    !iface.up -> stringResource(R.string.wireguard_handshake_iface_down, iface.name) to Wrt.TextDim
+                    !peer.live -> stringResource(R.string.wireguard_handshake_not_loaded) to Wrt.Amber
+                    else -> WireGuard.handshakeLabel(peer, routerNow).resolve() to when (look) {
                         HandshakeLook.FRESH -> Wrt.Green
                         HandshakeLook.RECENT -> Wrt.TextPrimary
                         else -> Wrt.TextTertiary
@@ -474,7 +484,7 @@ private fun PeerCard(peer: WgPeer, iface: WgInterface, routerNow: Long) {
                 }
                 Text(text, style = mono(11f, 600, color))
             }
-            Field("TRANSFER", Modifier.width(118.dp)) {
+            Field(stringResource(R.string.wireguard_label_transfer), Modifier.width(118.dp)) {
                 val down = peer.txBytes
                 val up = peer.rxBytes
                 if (down == null || up == null) {
@@ -511,7 +521,7 @@ private fun AddPeerRow(enabled: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
-        Text("Add peer", style = sans(12.5f, 600, Wrt.TextTertiary))
+        Text(stringResource(R.string.wireguard_add_peer), style = sans(12.5f, 600, Wrt.TextTertiary))
     }
 }
 
@@ -528,9 +538,9 @@ private fun InstallOffer(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("WireGuard isn't installed", style = sans(12.5f, 600))
+            Text(stringResource(R.string.wireguard_offer_title), style = sans(12.5f, 600))
             Text(
-                "This router has no wg. Install ${Commands.WG_PACKAGE} to see interfaces and peers.",
+                stringResource(R.string.wireguard_offer_body, Commands.WG_PACKAGE),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -540,7 +550,7 @@ private fun InstallOffer(onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.wireguard_offer_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -569,60 +579,59 @@ private fun ConfirmDialog(iface: WgInterface, action: WgAction, path: SessionPat
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("${action.label} ${iface.name}?", style = sans(15f, 650))
-            SectionLabel("RUNS ON THE ROUTER", size = 9f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            Text(stringResource(confirmTitle(action), iface.name), style = sans(15f, 650))
+            SectionLabel(stringResource(R.string.wireguard_confirm_runs), size = 9f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             CodeLine(command)
             // A disabled interface isn't offered Start once it is down.
-            val until = if (iface.disabled) ", and ${iface.name} stays down while uci has it disabled"
-            else " until ${iface.name} is started again"
+            val name = iface.name
+            val off = iface.disabled
             val cost = when {
-                action == WgAction.RESTART -> "${iface.name} goes down and comes back up; its peers reconnect on their next handshake."
-                n == 0 -> "${iface.name} has no peers, so only the interface goes."
-                n == 1 -> "Its one peer drops$until."
-                else -> "${if (n == 2) "Both" else "All $n"} peers drop$until."
+                action == WgAction.RESTART -> stringResource(R.string.wireguard_confirm_restart_cost, name)
+                n == 0 -> stringResource(R.string.wireguard_confirm_no_peers, name)
+                n == 1 -> stringResource(if (off) R.string.wireguard_confirm_one_disabled else R.string.wireguard_confirm_one, name)
+                n == 2 -> stringResource(if (off) R.string.wireguard_confirm_both_disabled else R.string.wireguard_confirm_both, name)
+                else -> pluralStringResource(if (off) R.plurals.wireguard_confirm_all_disabled else R.plurals.wireguard_confirm_all, n, n, name)
             }
             Text(cost, style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp), modifier = Modifier.padding(top = 10.dp))
             val (ride, color) = when {
-                rides && action == WgAction.STOP && iface.disabled ->
-                    "This app is connected over ${iface.name} (from ${(path as SessionPath.Over).client}). Stopping it " +
-                        "cuts the app off, and uci has ${iface.name} disabled, so neither the app nor a reboot brings " +
-                        "it back: that takes another way in, such as the LAN or Wi-Fi, and enabling it in uci." to Wrt.Red
+                rides && action == WgAction.STOP && off ->
+                    stringResource(R.string.wireguard_confirm_rides_stop_disabled, name, (path as SessionPath.Over).client) to Wrt.Red
                 rides && action == WgAction.STOP ->
-                    "This app is connected over ${iface.name} (from ${(path as SessionPath.Over).client}). Stopping it " +
-                        "cuts the app off, and the app can't start it again: that takes another way in, such as the " +
-                        "LAN or Wi-Fi, or a reboot if ${iface.name} starts at boot." to Wrt.Red
-                rides ->
-                    "This app is connected over ${iface.name} (from ${(path as SessionPath.Over).client}). The restart " +
-                        "drops that connection while it goes down and up, and if ${iface.name} doesn't come back, the " +
-                        "app stays cut off." to Wrt.Amber
-                path is SessionPath.Unknown ->
-                    "The app can't tell whether this phone comes in over ${iface.name}. If it does, this " +
-                        (if (action == WgAction.STOP) "cuts the app off." else "drops the app's connection for a moment.") to Wrt.Amber
-                path is SessionPath.Over -> "This phone comes in over ${path.iface}, not ${iface.name}, so the app keeps working." to Wrt.TextSecondary
-                path is SessionPath.Elsewhere -> "This phone comes in from ${path.client}, not over ${iface.name}, so the app keeps working." to Wrt.TextSecondary
+                    stringResource(R.string.wireguard_confirm_rides_stop, name, (path as SessionPath.Over).client) to Wrt.Red
+                rides -> stringResource(R.string.wireguard_confirm_rides_restart, name, (path as SessionPath.Over).client) to Wrt.Amber
+                path is SessionPath.Unknown -> stringResource(
+                    if (action == WgAction.STOP) R.string.wireguard_confirm_unknown_stop else R.string.wireguard_confirm_unknown_restart, name,
+                ) to Wrt.Amber
+                path is SessionPath.Over -> stringResource(R.string.wireguard_confirm_over_other, path.iface, name) to Wrt.TextSecondary
+                path is SessionPath.Elsewhere -> stringResource(R.string.wireguard_confirm_elsewhere, path.client, name) to Wrt.TextSecondary
                 else -> "" to Wrt.TextSecondary
             }
             if (ride.isNotEmpty()) {
                 Text(ride, style = sans(11.5f, 500, color, lineHeight = 17.sp), modifier = Modifier.padding(top = 8.dp))
             }
             Text(
-                "No dry run: ${action.verb} has none. Afterwards the app re-reads ifstatus ${iface.name} and wg show " +
-                    "until the change shows, for up to 10 s.",
+                stringResource(R.string.wireguard_confirm_no_dry_run, action.verb, name),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(Modifier.height(16.dp))
             val stop = action == WgAction.STOP
             PrimaryButton(
-                if (stop && rides) "Stop ${iface.name} and lose this connection" else "${action.label} ${iface.name}",
+                if (stop && rides) stringResource(R.string.wireguard_confirm_stop_lose, name) else stringResource(action.named, name),
                 color = if (stop) Wrt.RedFill else Wrt.Accent,
                 textColor = if (stop) Wrt.OnRed else Wrt.OnAccent,
                 onClick = onConfirm,
             )
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
+}
+
+private fun confirmTitle(action: WgAction): Int = when (action) {
+    WgAction.START -> R.string.wireguard_confirm_title_start
+    WgAction.RESTART -> R.string.wireguard_confirm_title_restart
+    WgAction.STOP -> R.string.wireguard_confirm_title_stop
 }
 
 // ---- small pieces ----

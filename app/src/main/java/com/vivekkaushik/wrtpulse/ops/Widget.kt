@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.util.Locale
 
 /**
@@ -24,7 +26,7 @@ data class WidgetModel(
     /** Older than a missed check: drawn amber, with the time it is from rather than "updated". */
     val stale: Boolean,
     /** One short line saying why, or what the rate is; null when there is nothing to add. */
-    val note: String?,
+    val note: UiText?,
     /** The note is a problem to see to (amber/red), not a footnote. */
     val noteAlarm: Boolean = false,
     /** A refresh tapped and not finished yet. */
@@ -68,12 +70,12 @@ object Widget {
                 readAtMs = null, stale = false,
                 note = problem(outcome)?.first ?: when (outcome) {
                     // Checks have run and found it silent: never answered is not "not checked yet".
-                    CheckOutcome.Silent -> "not answering"
-                    CheckOutcome.Skipped -> "waiting for its Wi-Fi"
+                    CheckOutcome.Silent -> UiText.res(R.string.widget_note_down)
+                    CheckOutcome.Skipped -> UiText.res(R.string.widget_note_waiting_wifi)
                     // No answer on a network it hasn't answered on: maybe away, maybe the home
                     // Wi-Fi rejoined. Neither is claimed.
-                    CheckOutcome.Away -> "waiting for it to answer"
-                    else -> "waiting for the first check"
+                    CheckOutcome.Away -> UiText.res(R.string.widget_note_waiting_answer)
+                    else -> UiText.res(R.string.widget_note_waiting_first)
                 },
                 noteAlarm = silent || problem(outcome) != null,
                 refreshing = refreshing,
@@ -96,13 +98,13 @@ object Widget {
         val rateOk = snapshot.reachable
         val note = when {
             trouble != null -> trouble.first
-            down -> "not answering"
+            down -> UiText.res(R.string.widget_note_down)
             // The last check didn't dial or got no answer away from home: say so, whatever the age.
-            outcome == CheckOutcome.Skipped -> "not on Wi-Fi"
+            outcome == CheckOutcome.Skipped -> UiText.res(R.string.widget_note_off_wifi)
             // No answer on a network it hasn't answered on (away, or the home Wi-Fi rejoined).
-            outcome == CheckOutcome.Away -> "no answer on this network"
-            rateOk && snapshot.rxBps != null -> snapshot.rateWindowS?.let { "avg over ${window(it)}" }
-            rateOk -> "rate after the next check"
+            outcome == CheckOutcome.Away -> UiText.res(R.string.widget_note_away)
+            rateOk && snapshot.rxBps != null -> snapshot.rateWindowS?.let { UiText.res(R.string.widget_note_average, window(it)) }
+            rateOk -> UiText.res(R.string.widget_note_rate_next)
             else -> null
         }
         return WidgetModel(
@@ -122,15 +124,18 @@ object Widget {
     }
 
     /** What the user has to do something about, and whether it is red. */
-    private fun problem(outcome: CheckOutcome?): Pair<String, Boolean>? = when (outcome) {
-        CheckOutcome.KeyChanged -> "host key changed · open the app" to true
+    private fun problem(outcome: CheckOutcome?): Pair<UiText, Boolean>? = when (outcome) {
+        CheckOutcome.KeyChanged -> UiText.res(R.string.widget_note_key_changed) to true
         // Off the home connection: maybe the router's key, maybe another network's device.
-        CheckOutcome.KeyElsewhere -> "a different key answers here · open the app" to false
-        CheckOutcome.AuthRejected -> "sign-in refused" to true
-        CheckOutcome.NotPinned -> "confirm its key in the app" to false
-        CheckOutcome.NoCredential -> "no saved sign-in" to false
+        CheckOutcome.KeyElsewhere -> UiText.res(R.string.widget_note_key_elsewhere) to false
+        CheckOutcome.AuthRejected -> UiText.res(R.string.widget_note_refused) to true
+        CheckOutcome.NotPinned -> UiText.res(R.string.widget_note_confirm_key) to false
+        CheckOutcome.NoCredential -> UiText.res(R.string.widget_note_no_sign_in) to false
         else -> null
     }
+
+    /** What the published widget-picker preview was drawn for: the build and the languages shown. */
+    fun previewMark(versionCode: Int, languageTags: String): String = "$versionCode|$languageTags"
 
     const val DASH = "—"
 
@@ -141,7 +146,7 @@ object Widget {
         return if (m >= 100) String.format(Locale.ROOT, "%.0f", m) else String.format(Locale.ROOT, "%.1f", m)
     }
 
-    /** "18d 4h", "4h 12m", "12m", "0m". */
+    /** "18d 4h", "4h 12m", "12m", "0m": unit symbols, as the Dashboard's uptime ("18d 04:12") keeps them. */
     fun uptime(seconds: Long): String {
         val d = seconds / 86_400
         val h = (seconds % 86_400) / 3_600
@@ -153,7 +158,7 @@ object Widget {
         }
     }
 
-    /** "15 min", "42 s", "2 h". */
+    /** "15 min", "42 s", "2 h": unit symbols, like Mbps and kB, stay in code (#18). */
     fun window(seconds: Long): String = when {
         seconds < 90 -> "$seconds s"
         seconds < 90 * 60 -> "${(seconds + 30) / 60} min"
