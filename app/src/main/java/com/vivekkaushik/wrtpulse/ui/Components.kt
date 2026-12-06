@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
 import androidx.compose.animation.core.LinearEasing
 import com.vivekkaushik.wrtpulse.net.ConnectionState
 import com.vivekkaushik.wrtpulse.data.Telemetry
@@ -166,10 +170,10 @@ fun StatusDot(color: Color, size: Dp = 8.dp, pulse: Boolean = false, periodMs: I
         Box(Modifier.size(size).background(color, CircleShape))
         return
     }
-    val t by rememberInfiniteTransition(label = "pulse").animateFloat(
+    val t by rememberInfiniteTransition(label = "pulse").animateFloat( // i18n-keep: an animation label
         0f, 1f,
         infiniteRepeatable(tween(periodMs, easing = LinearEasing), RepeatMode.Restart),
-        label = "pulseT",
+        label = "pulseT", // i18n-keep: an animation label
     )
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension / 2f
@@ -543,7 +547,7 @@ fun ConnectionTopBar(
         ) {
             // A figure from before the link died would be a lie; say what is actually known.
             Text(
-                if (lost) "no reply" else "$latencyMs ms",
+                if (lost) stringResource(R.string.common_no_reply) else stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, if (lost) Wrt.Amber else Wrt.TextTertiary),
             )
         }
@@ -553,7 +557,7 @@ fun ConnectionTopBar(
                     .border(1.dp, Wrt.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
-                Text("poll $it ms", style = mono(10.5f, 500, Wrt.Amber))
+                Text(stringResource(R.string.shell_poll_ms, it), style = mono(10.5f, 500, Wrt.Amber))
             }
         }
         trailing?.invoke()
@@ -576,15 +580,15 @@ fun ConnectionTopBar(
             Text(
                 when {
                     state is ConnectionState.Reconnecting ->
-                        "Reconnecting to $routerName — attempt ${state.attempt} of ${state.maxAttempts}"
-                    state is ConnectionState.Connecting -> "Reconnecting to $routerName…"
-                    silentFor != null -> "No reply from $routerName for $silentFor s — retrying"
-                    else -> "No reply from $routerName — retrying"
+                        stringResource(R.string.shell_reconnecting_attempt, routerName, state.attempt, state.maxAttempts)
+                    state is ConnectionState.Connecting -> stringResource(R.string.shell_reconnecting, routerName)
+                    silentFor != null -> pluralStringResource(R.plurals.shell_no_reply_for, silentFor.toInt(), routerName, silentFor.toInt())
+                    else -> stringResource(R.string.shell_no_reply, routerName)
                 },
                 style = sans(11.5f, 500, Wrt.AmberText),
                 modifier = Modifier.weight(1f),
             )
-            if (onRouterTap != null) Text("Switch", style = sans(11.5f, 650, Wrt.Amber))
+            if (onRouterTap != null) Text(stringResource(R.string.shell_switch), style = sans(11.5f, 650, Wrt.Amber))
         }
         HorizontalHairline(Wrt.Amber.copy(alpha = 0.3f))
     }
@@ -634,7 +638,7 @@ fun SwipeToReveal(
     }
     val revealPx = with(LocalDensity.current) { (revealWidth * actions.size).toPx() }
     var target by remember(resetKey) { mutableFloatStateOf(0f) }
-    val offset by animateFloatAsState(target, label = "reveal")
+    val offset by animateFloatAsState(target, label = "reveal") // i18n-keep: an animation label
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(corner))) {
         Row(
             Modifier.matchParentSize().background(behind),
@@ -676,8 +680,13 @@ fun HorizontalHairline(color: Color = Wrt.BorderHair) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-enum class MainTab(val label: String) {
-    Dashboard("Dashboard"), Network("Network"), Clients("Clients"), Terminal("Terminal"), System("System")
+/** The bottom navigation's tabs. */
+enum class MainTab(@param:StringRes val label: Int) {
+    Dashboard(R.string.tab_dashboard),
+    Network(R.string.tab_network),
+    Clients(R.string.tab_clients),
+    Terminal(R.string.tab_terminal),
+    System(R.string.tab_system),
 }
 
 fun tabIcon(tab: MainTab): ImageVector = when (tab) {
@@ -707,8 +716,9 @@ fun WrtBottomNav(current: MainTab, onSelect: (MainTab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Icon(tabIcon(tab), tab.label, Modifier.size(21.dp), tint = c)
-                    Text(tab.label, style = sans(9.5f, if (active) 600 else 500, c))
+                    val label = stringResource(tab.label)
+                    Icon(tabIcon(tab), label, Modifier.size(21.dp), tint = c)
+                    Text(label, style = sans(9.5f, if (active) 600 else 500, c))
                 }
             }
         }
@@ -889,7 +899,7 @@ fun HoldButton(
         )
     }
     Text(
-        "Hold for ${holdMs / 1000} s",
+        pluralStringResource(R.plurals.common_hold_for, holdMs / 1000, holdMs / 1000),
         style = mono(9.5f, 500, Wrt.TextFaint),
         modifier = if (captionHangs) {
             // Measured as nothing and drawn in full, a little closer under a button this small.

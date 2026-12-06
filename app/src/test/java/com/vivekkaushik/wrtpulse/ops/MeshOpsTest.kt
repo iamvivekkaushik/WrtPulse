@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -177,7 +180,7 @@ class MeshRoamingTest {
         // The backhaul is never touched.
         assertFalse(ops.any { it.contains(MeshOps.MESH_SECTION) })
         assertEquals(1, MeshOps.roamingNotes(aps).size)
-        assertTrue(MeshOps.roamingNotes(aps).single().contains("open"))
+        assertTrue(MeshOps.roamingNotes(aps).single().en().contains("open"))
     }
 
     @Test
@@ -233,9 +236,9 @@ class MeshLinkTest {
 
     @Test
     fun `a primary without a country is refused`() {
-        assertTrue(MeshOps.meshRadioProblems(radio("36", country = "")).single().contains("country"))
+        assertTrue(MeshOps.meshRadioProblems(radio("36", country = "")).single().en().contains("country"))
         assertTrue(MeshOps.meshRadioProblems(radio("36")).isEmpty())
-        assertTrue(MeshOps.meshRadioProblems(null).single().contains("no 5 GHz"))
+        assertTrue(MeshOps.meshRadioProblems(null).single().en().contains("no 5 GHz"))
     }
 
     @Test
@@ -311,8 +314,12 @@ class MeshAddressTest {
         assertEquals("Node-2", MeshOps.hostnameOf("Node 2"))
         assertEquals("Attic-Node", MeshOps.hostnameOf("  Attic / Node! "))
         assertEquals("node", MeshOps.hostnameOf("***"))
-        assertEquals("Node 2", MeshOps.defaultNodeName(0))
-        assertEquals("Node 4", MeshOps.defaultNodeName(2))
+        // A translated default name with no ASCII letter keeps a name, not the bare number.
+        assertEquals("node-2", MeshOps.hostnameOf("Узел 2"))
+        assertEquals("node-2", MeshOps.hostnameOf("节点 2"))
+        assertEquals("N-ud-2", MeshOps.hostnameOf("Nœud 2"))
+        assertEquals("Node 2", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(0)).en())
+        assertEquals("Node 4", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(2)).en())
     }
 
     @Test
@@ -476,15 +483,15 @@ class NodeOpsTest {
     fun `problems stop a join that cannot work`() {
         val p = profile(mesh = false)
         assertTrue(MeshOps.nodeProblems(p, node(), Backhaul.Wired, "192.168.0.2", null).isEmpty())
-        assertTrue(MeshOps.nodeProblems(p, node(), Backhaul.Wireless, "192.168.0.2", null).single().contains("no mesh link"))
+        assertTrue(MeshOps.nodeProblems(p, node(), Backhaul.Wireless, "192.168.0.2", null).single().en().contains("no mesh link"))
         val noAddress = MeshOps.nodeProblems(p, node(), Backhaul.Wired, null, null)
-        assertTrue(noAddress.single().contains("No free address"))
-        assertTrue(MeshOps.nodeProblems(p, node(), Backhaul.Wired, "192.168.0.2", "someone-else").single().contains("another primary"))
-        assertTrue(MeshOps.nodeProblems(profile(), node(free = 500), Backhaul.Wireless, "192.168.0.2", null).single().contains("free on the overlay"))
+        assertTrue(noAddress.single().en().contains("No free address"))
+        assertTrue(MeshOps.nodeProblems(p, node(), Backhaul.Wired, "192.168.0.2", "someone-else").single().en().contains("another primary"))
+        assertTrue(MeshOps.nodeProblems(profile(), node(free = 500), Backhaul.Wireless, "192.168.0.2", null).single().en().contains("free on the overlay"))
         assertTrue(MeshOps.nodeProblems(profile(), node(capable = true), Backhaul.Wireless, "192.168.0.2", null).isEmpty())
         val only24 = FRESH_WIRELESS.substringBefore("wireless.radio1=wifi-device")
-        assertTrue(MeshOps.nodeProblems(profile(), node(wireless = only24, capable = true), Backhaul.Wireless, "192.168.0.2", null).single().contains("no 5G radio"))
-        assertTrue(MeshOps.nodeProblems(p, node(wpad = "wpad-mini"), Backhaul.Wired, "192.168.0.2", null).single().contains("wpad-mini"))
+        assertTrue(MeshOps.nodeProblems(profile(), node(wireless = only24, capable = true), Backhaul.Wireless, "192.168.0.2", null).single().en().contains("no 5G radio"))
+        assertTrue(MeshOps.nodeProblems(p, node(wpad = "wpad-mini"), Backhaul.Wired, "192.168.0.2", null).single().en().contains("wpad-mini"))
     }
 
     @Test
@@ -528,13 +535,13 @@ class NodeSyncTest {
         val have = copied(p)
         val newKey = p.copy(ssids = p.ssids.map { it.copy(key = "different1") })
         assertFalse(MeshOps.apsInSync(newKey, radios, have))
-        assertEquals("password, security or hand-off differs", MeshOps.driftSummary(newKey, radios, have))
+        assertEquals("password, security or hand-off differs", MeshOps.driftSummary(newKey, radios, have).en())
         val renamed = p.copy(ssids = p.ssids.map { it.copy(ssid = "Casa2") })
         assertFalse(MeshOps.apsInSync(renamed, radios, have))
-        assertTrue(MeshOps.driftSummary(renamed, radios, have).contains("Casa → Casa2"))
+        assertTrue(MeshOps.driftSummary(renamed, radios, have).en().contains("Casa → Casa2"))
         val added = p.copy(ssids = p.ssids + MeshSsid("5G", "Casa-Work", "sae", "workpass1", hidden = false))
         assertFalse(MeshOps.apsInSync(added, radios, have))
-        assertEquals("1 SSID to add: Casa-Work", MeshOps.driftSummary(added, radios, have))
+        assertEquals("1 SSID to add: Casa-Work", MeshOps.driftSummary(added, radios, have).en())
     }
 
     @Test
@@ -542,7 +549,7 @@ class NodeSyncTest {
         val p = profile()
         val have = copied(p).map { it.copy(mobilityDomain = "e8df") }
         assertFalse(MeshOps.apsInSync(p, radios, have))
-        assertEquals("hand-off domain does not match the SSID", MeshOps.driftSummary(p, radios, have))
+        assertEquals("hand-off domain does not match the SSID", MeshOps.driftSummary(p, radios, have).en())
         val right = copied(p).map { it.copy(mobilityDomain = MeshOps.mobilityDomain(it.ssid)) }
         assertTrue(MeshOps.apsInSync(p, radios, right))
     }
@@ -582,7 +589,7 @@ class NodeSyncTest {
         assertFalse(wired.any { it.startsWith("set wireless.radio1.channel=") && !it.endsWith("'auto'") })
         // Drift is judged the same way: the mesh radio on the wrong channel is out of date, a wired one is not.
         val moved = radios.map { if (it.section == "radio1") it.copy(channel = "36") else it }
-        assertEquals("5G channel 36 → ${plan5.channel}", MeshOps.radioDrift(p, moved, meshRadio = "radio1"))
+        assertEquals("5G channel 36 → ${plan5.channel}", MeshOps.radioDrift(p, moved, meshRadio = "radio1")?.en())
         assertNull(MeshOps.radioDrift(p, moved, meshRadio = null))
         val synced = radios.map { if (it.section == "radio1") it.copy(channel = plan5.channel) else it }
         assertTrue(MeshOps.radiosInSync(p, synced, meshRadio = "radio1"))
@@ -730,7 +737,7 @@ class ExtraNetsTest {
             }
         }
         assertFalse(MeshOps.apsInSync(withExtras, radios, lanOnly))
-        assertTrue(MeshOps.driftSummary(withExtras, radios, lanOnly).contains("Casa-Guest"))
+        assertTrue(MeshOps.driftSummary(withExtras, radios, lanOnly).en().contains("Casa-Guest"))
     }
 }
 
@@ -773,7 +780,7 @@ class HostapdProbeTest {
         assertTrue(ops.contains("set wireless.home.ieee80211r='1'"))
         assertTrue(ops.contains("set wireless.home.ieee80211k='1'"))
         assertFalse(ops.any { it.contains("bss_transition") })
-        assertTrue(MeshOps.roamingNotes(aps, setOf("bss_transition")).any { it.contains("802.11v") })
+        assertTrue(MeshOps.roamingNotes(aps, setOf("bss_transition")).any { it.en().contains("802.11v") })
         // Losing 802.11r takes its companions with it.
         val noFt = MeshOps.roamingOps(aps, skip = setOf("ieee80211r"))
         assertFalse(noFt.any { it.contains("mobility_domain") || it.contains("ft_") })
@@ -868,7 +875,7 @@ class CaseSocketsTest {
     fun `a two-socket deco is drawn with two sockets, wan and held`() {
         val sockets = MeshOps.caseSockets(decoMidSetup, listOf(decoSwitch), decoBoard)
         assertEquals(
-            listOf(CaseSocket("sw:3", "WAN", SocketRole.Wan), CaseSocket("sw:5", "lan2", SocketRole.Held)),
+            listOf(CaseSocket("sw:3", UiText.verbatim("WAN"), SocketRole.Wan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Held)),
             sockets,
         )
         // The setup's own reading of the held port wins over the config's.
@@ -892,7 +899,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         assertEquals(
-            listOf(CaseSocket("sw:3", "lan1", SocketRole.Lan), CaseSocket("sw:5", "lan2", SocketRole.Lan)),
+            listOf(CaseSocket("sw:3", UiText.verbatim("lan1"), SocketRole.Lan), CaseSocket("sw:5", UiText.verbatim("lan2"), SocketRole.Lan)),
             MeshOps.caseSockets(idle, listOf(decoSwitch), decoBoard, held = null),
         )
     }
@@ -921,7 +928,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         val sockets = MeshOps.caseSockets(uci, listOf(SwitchDev("switch0", 6, 0, "rtl8367", emptyMap(), emptyMap())), emptyMap(), held = "sw:3")
-        assertEquals(listOf("port 1", "port 2", "port 3", "port 4", "WAN"), sockets.map { it.label })
+        assertEquals(listOf("port 1", "port 2", "port 3", "port 4", "WAN"), sockets.map { it.label.en() })
         assertEquals(listOf(SocketRole.Lan, SocketRole.Lan, SocketRole.Held, SocketRole.Lan, SocketRole.Wan), sockets.map { it.role })
     }
 
@@ -945,7 +952,7 @@ class CaseSocketsTest {
             """.trimIndent()
         )
         val sockets = MeshOps.caseSockets(uci, emptyList(), emptyMap())
-        assertEquals(listOf("WAN", "lan1", "lan2", "lan3", "lan4"), sockets.map { it.label })
+        assertEquals(listOf("WAN", "lan1", "lan2", "lan3", "lan4"), sockets.map { it.label.en() })
         assertEquals(SocketRole.Wan, sockets[0].role)
         assertEquals(SocketRole.Held, sockets[3].role)
         assertEquals("lan3", sockets[3].id)

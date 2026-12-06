@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.data.Demo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,14 +73,14 @@ class CronTest {
         assertEquals("wrtpulse_guest", wifi.target)
         assertEquals("23:00", wifi.at)
         assertEquals("06:00", wifi.until)
-        assertEquals("every day · 23:00–06:00", Cron.summary(wifi))
+        assertEquals("every day · 23:00–06:00", Cron.summary(wifi).en())
         assertEquals("0 23 * * * · 0 6 * * *", Cron.expression(wifi))
         assertEquals(2, s.others.size)
         assertFalse(s.others[0].mine)
         assertTrue(s.others[1].mine)
-        assertTrue(s.others[1].note.contains("Mesh"))
+        assertTrue(s.others[1].note.en().contains("Mesh"))
         // Four named sections and two radios; no mesh link offered.
-        assertEquals(listOf("Casa", "Casa", "Casa-Guest", "Casa-IoT", "radio 2g", "radio 5g"), s.targets.map { it.label })
+        assertEquals(listOf("Casa", "Casa", "Casa-Guest", "Casa-IoT", "radio 2g", "radio 5g"), s.targets.map { it.display.en() })
     }
 
     @Test
@@ -149,7 +151,7 @@ class CronTest {
             ),
             Cron.lines(d, "s7"),
         )
-        assertEquals("→ off at 23:30, back on at 06:05 the next morning", Cron.explain(d))
+        assertEquals("→ off at 23:30, back on at 06:05 the next morning", Cron.explain(d).en())
     }
 
     @Test
@@ -201,15 +203,15 @@ class CronTest {
     @Test
     fun `a draft with a network the router doesn't name is refused`() {
         val s = Demo.cron
-        assertEquals(emptyList<String>(), Cron.problems(CronDraft(CronAction.WIFI_OFF, "wrtpulse_guest", from = "23:00", to = "06:00"), s))
+        assertEquals(emptyList<UiText>(), Cron.problems(CronDraft(CronAction.WIFI_OFF, "wrtpulse_guest", from = "23:00", to = "06:00"), s))
         assertEquals(1, Cron.problems(CronDraft(CronAction.WIFI_OFF, "guest;reboot", from = "23:00", to = "06:00"), s).size)
         assertEquals(1, Cron.problems(CronDraft(CronAction.WIFI_OFF, null, from = "23:00", to = "06:00"), s).size)
         assertEquals(1, Cron.problems(CronDraft(CronAction.WIFI_OFF, "iot", from = "23:00", to = "23:00"), s).size)
         assertEquals(1, Cron.problems(CronDraft(CronAction.REBOOT, days = emptySet()), s).size)
-        assertTrue(Cron.warnings(CronDraft(CronAction.REBOOT), s).single().contains("reboot job already"))
+        assertTrue(Cron.warnings(CronDraft(CronAction.REBOOT), s).single().en().contains("reboot job already"))
         // Casa is on both radios as two sections: the window takes only the one picked.
         val twin = Cron.warnings(CronDraft(CronAction.WIFI_OFF, "default_radio0", from = "23:00", to = "06:00"), s)
-        assertTrue(twin.toString(), twin.single().startsWith("Casa is also on radio1 (default_radio1)."))
+        assertTrue(twin.toString(), twin.single().en().startsWith("Casa is also on radio1 (default_radio1)."))
     }
 
     // ---- when ----
@@ -221,7 +223,7 @@ class CronTest {
         val reboot = Cron.next(s.jobs[0], now)!!
         assertEquals(LocalDateTime.of(2026, 12, 6, 4, 0), reboot.at)
         val wifi = Cron.next(s.jobs[1], now)!!
-        assertEquals("off", wifi.what)
+        assertEquals(CronMove.OFF, wifi.what)
         assertEquals(LocalDateTime.of(2026, 12, 5, 23, 0), wifi.at)
         assertFalse(Cron.inWindow(s.jobs[1], now))
         assertTrue(Cron.inWindow(s.jobs[1], LocalDateTime.of(2026, 12, 6, 2, 0)))

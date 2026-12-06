@@ -94,6 +94,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 
 // ---------------------------------------------------------------------------
 // Add a node — one instruction per screen
@@ -116,7 +121,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
     var join by remember { mutableStateOf<MeshJoin?>(null) }
     var step by remember { mutableStateOf(AddStep.Cable1) }
     var signing by remember { mutableStateOf(false) }
-    var signInError by remember { mutableStateOf<String?>(null) }
+    var signInError by remember { mutableStateOf<UiText?>(null) }
     var wiping by remember { mutableStateOf(false) }
     var showSaved by remember { mutableStateOf(false) }
     val reduced = rememberReducedMotion()
@@ -189,19 +194,22 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                     join = nj
                     step = AddStep.Review
                 } else {
-                    signInError = "Could not start the join from here. Try again."
+                    signInError = UiText.res(R.string.addnode_error_start)
                 }
             } else {
-                signInError = setup.error
+                // A failsafe answer has a page of its own; its error isn't repeated under it.
+                signInError = if (setup.failsafe) null else setup.error
             }
             signing = false
         }
     }
 
-    val primaryName = primary?.name ?: "this router"
+    val primaryName = primary?.name ?: stringResource(R.string.addnode_this_router)
     val candidates = hooks.saved.filter { primary != null && it.identity != primary.identity && !it.isMeshNode }
     val model = setup?.board?.model?.ifBlank { null }
-    val socket = setup?.portLabel ?: "?"
+    val socket = setup?.portLabel?.resolve() ?: "?"
+    val newRouter = stringResource(R.string.addnode_new_router)
+    val setupError = setup?.error?.resolve()
     // The primary's real sockets, the held one marked from the setup's own reading. The Mesh
     // page's read is cancelled when this screen replaces it, so the wizard reads for itself.
     LaunchedEffect(store) { if (store != null && !store.loaded) runCatching { store.load() } }
@@ -215,8 +223,8 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(WrtIcons.Close, "close", Modifier.size(22.dp).clickable { onBack() }, tint = Wrt.TextPrimary)
-                Text("Add a node", style = sans(16f, 650), modifier = Modifier.weight(1f))
+                Icon(WrtIcons.Close, stringResource(R.string.common_close), Modifier.size(22.dp).clickable { onBack() }, tint = Wrt.TextPrimary)
+                Text(stringResource(R.string.addnode_title), style = sans(16f, 650), modifier = Modifier.weight(1f))
                 primary?.let { MonoTag(it.name, size = 10.5f) }
             }
             // Progress: five segments and the step label.
@@ -226,18 +234,22 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..5).forEach { i ->
-                        val c by animateColorAsState(if (i <= idx) Wrt.AccentInk else Wrt.ProgressTrack, tween(300), label = "seg$i")
+                        val c by animateColorAsState(if (i <= idx) Wrt.AccentInk else Wrt.ProgressTrack, tween(300), label = "seg$i") // i18n-keep: animation label
                         Box(Modifier.weight(1f).height(3.dp).background(c, RoundedCornerShape(2.dp)))
                     }
                 }
                 Text(
-                    when (step) { AddStep.Progress -> "JOINING"; AddStep.Done -> "DONE"; else -> "STEP $idx OF 5" },
+                    when (step) {
+                        AddStep.Progress -> stringResource(R.string.addnode_stage_joining)
+                        AddStep.Done -> stringResource(R.string.addnode_stage_done)
+                        else -> stringResource(R.string.addnode_stage_step, idx, 5)
+                    },
                     style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp),
                 )
             }
 
             if (primary == null || store == null || setup == null) {
-                Text("Not connected.", style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(14.dp))
+                Text(stringResource(R.string.common_not_connected), style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(14.dp))
                 return@Column
             }
 
@@ -248,7 +260,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                     if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                     else (slideInHorizontally(tween(250, easing = FastOutSlowInEasing)) { it / 8 } + fadeIn(tween(250))) togetherWith fadeOut(tween(120))
                 },
-                label = "addStep",
+                label = "addStep", // i18n-keep: animation label
             ) { s ->
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
@@ -258,15 +270,15 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                         AddStep.Cable1 -> {
                             HeroWell { BigRouter(primaryName, isPrimary = true, sockets = sockets, socketLabel = socket, reduced = reduced) }
                             Headline(
-                                "Plug a cable into socket $socket of $primaryName",
-                                "It is held apart for the new router. Any Ethernet cable will do.",
+                                stringResource(R.string.addnode_cable1_title, socket, primaryName),
+                                stringResource(R.string.addnode_cable1_body),
                             )
                         }
                         AddStep.Cable2 -> {
-                            HeroWell { BigRouter("new router", isPrimary = false, sockets = emptyList(), socketLabel = socket, reduced = reduced) }
+                            HeroWell { BigRouter(newRouter, isPrimary = false, sockets = emptyList(), socketLabel = socket, reduced = reduced) }
                             Headline(
-                                "Plug the other end into any LAN socket of the new router",
-                                "Not its WAN socket — usually the odd-coloured one.",
+                                stringResource(R.string.addnode_cable2_title),
+                                stringResource(R.string.addnode_cable2_body),
                             )
                         }
                         AddStep.Finding -> {
@@ -274,17 +286,26 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             HeroWell {
                                 RouterPair(
                                     if (found) PairPhase.Found else PairPhase.Finding,
-                                    primaryName, model ?: "new router", sockets, socket, reduced,
+                                    primaryName, model ?: newRouter, sockets, socket, reduced, newRouter,
                                 )
                             }
                             when {
-                                phase == NodeSetup.Phase.Failed -> Headline("Could not find it", setup.error ?: "Nothing answered on $socket.")
-                                found -> Headline("Found a ${model ?: "router"}", "It answers on $socket. Leave the cable in from here on.")
-                                phase == NodeSetup.Phase.Finding -> Headline("Looking for the router…", "$primaryName is listening on $socket. This takes a few seconds.")
-                                else -> Headline("Waiting for the cable…", "Nothing on $socket yet. Check both ends are seated; the light on the socket comes on when it is.")
+                                phase == NodeSetup.Phase.Failed -> Headline(
+                                    stringResource(R.string.addnode_find_failed),
+                                    setupError ?: stringResource(R.string.addnode_find_failed_body, socket),
+                                )
+                                found -> Headline(
+                                    if (model != null) stringResource(R.string.addnode_found_model, model) else stringResource(R.string.addnode_found),
+                                    stringResource(R.string.addnode_found_body, socket),
+                                )
+                                phase == NodeSetup.Phase.Finding -> Headline(
+                                    stringResource(R.string.addnode_finding),
+                                    stringResource(R.string.addnode_finding_body, primaryName, socket),
+                                )
+                                else -> Headline(stringResource(R.string.addnode_waiting), stringResource(R.string.addnode_waiting_body, socket))
                             }
                             if (setup.candidates.size > 1) {
-                                Note("${setup.candidates.size} devices answer on that socket; the first is tried. Unplug anything else on it.", Wrt.Amber)
+                                Note(pluralStringResource(R.plurals.addnode_candidates, setup.candidates.size, setup.candidates.size), Wrt.Amber)
                             }
                         }
                         AddStep.Password -> {
@@ -292,30 +313,25 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             HeroWell {
                                 RouterPair(
                                     if (signing || wiping) PairPhase.Signing else if (refused) PairPhase.Failed else PairPhase.Found,
-                                    primaryName, model ?: "new router", sockets, socket, reduced,
+                                    primaryName, model ?: newRouter, sockets, socket, reduced, newRouter,
                                 )
                             }
                             if (setup.failsafe) {
-                                Headline(
-                                    "It booted into failsafe mode",
-                                    "The reset button was held while it started, so it is running with no services and " +
-                                        "none of its saved settings: nothing can join from there. Power it off and on to boot " +
-                                        "normally — or, if it should start over as a fresh install, reset it from here.",
-                                )
-                                Note("Resetting wipes every setting on it. The cable stays in and $primaryName finds it again once it is back up.", Wrt.Amber)
-                                signInError?.takeIf { !it.contains("failsafe") }?.let { Text(it, style = mono(11f, 500, Wrt.Red)) }
+                                Headline(stringResource(R.string.addnode_failsafe_title), stringResource(R.string.addnode_failsafe_body))
+                                Note(stringResource(R.string.addnode_failsafe_note, primaryName), Wrt.Amber)
+                                signInError?.let { Text(it.resolve(), style = mono(11f, 500, Wrt.Red)) }
                             } else {
-                                Headline("Enter its root password", "$primaryName signs in over the cable. A fresh OpenWrt install has none: leave this empty. The password never leaves your network.")
+                                Headline(stringResource(R.string.addnode_password_title), stringResource(R.string.addnode_password_body, primaryName))
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("ROOT PASSWORD", style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
+                                    Text(stringResource(R.string.addnode_password_label), style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
                                     FormTextField(setup.password, { setup.password = it }, password = true, masked = true)
-                                    signInError?.let { Text(it, style = mono(11f, 500, Wrt.Red)) }
+                                    signInError?.let { Text(it.resolve(), style = mono(11f, 500, Wrt.Red)) }
                                 }
                             }
                         }
                         AddStep.Review -> {
                             val jj = join
-                            if (jj == null) Headline("Ready to join", "Reading the router…")
+                            if (jj == null) Headline(stringResource(R.string.addnode_ready), stringResource(R.string.addnode_reading))
                             else ReviewBody(jj, primaryName, socket)
                         }
                         AddStep.Progress -> {
@@ -323,12 +339,12 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             val failed = jj != null && !jj.applying && !jj.done && jj.error != null
                             if (failed) {
                                 Headline(
-                                    "Could not finish",
-                                    if (jj!!.rolledBack) "Nothing changed on $primaryName. ${jj.name} put its own config back and is exactly as it was."
-                                    else jj.error ?: "The join stopped.",
+                                    stringResource(R.string.addnode_failed),
+                                    if (jj!!.rolledBack) stringResource(R.string.addnode_failed_rolled_back, primaryName, jj.name)
+                                    else jj.error?.resolve() ?: stringResource(R.string.addnode_failed_stopped),
                                 )
                             } else {
-                                Headline("Joining…", "Everything runs through $primaryName over the cable; this phone stays where it is.")
+                                Headline(stringResource(R.string.addnode_joining), stringResource(R.string.addnode_joining_body, primaryName))
                             }
                             if (jj != null) ProgressList(jj.steps, reduced)
                         }
@@ -338,14 +354,15 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             HeroWell(height = 92.dp) {
                                 MeshTopology(
                                     primaryName,
-                                    listOf(TopoNode(jj?.name ?: "node", wired, true, jj?.linkSignalDbm, TopoSync.Ok)),
+                                    listOf(TopoNode(jj?.name ?: stringResource(R.string.addnode_node), wired, true, jj?.linkSignalDbm, TopoSync.Ok)),
                                     pushing = false, height = 92.dp,
                                 )
                             }
                             Headline(
-                                "${jj?.name ?: "It"} is now a node of $primaryName",
-                                if (wired) "Leave the cable in — that is its wired backhaul."
-                                else "Unplug the cable and place it where it should live. Its mesh point finds $primaryName on its own; if the link never comes up, plug the cable back in — it works wired on any socket now.",
+                                if (jj != null) stringResource(R.string.addnode_done_title, jj.name, primaryName)
+                                else stringResource(R.string.addnode_done_title_unnamed, primaryName),
+                                if (wired) stringResource(R.string.addnode_done_wired)
+                                else stringResource(R.string.addnode_done_wireless, primaryName),
                             )
                         }
                     }
@@ -355,32 +372,37 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             // Pinned footer: the one status line and the one button.
             val status: Triple<String, Color, Boolean>? = when (step) {
                 AddStep.Cable1, AddStep.Cable2 -> when (phase) {
-                    NodeSetup.Phase.Isolating -> Triple("setting a socket apart…", Wrt.AccentInk, true)
-                    NodeSetup.Phase.Failed -> Triple(setup.error ?: "failed", Wrt.Red, false)
-                    else -> Triple("socket $socket held · waiting for the cable…", Wrt.TextDim, true)
+                    NodeSetup.Phase.Isolating -> Triple(stringResource(R.string.addnode_status_isolating), Wrt.AccentInk, true)
+                    NodeSetup.Phase.Failed -> Triple(setupError ?: stringResource(R.string.addnode_status_failed), Wrt.Red, false)
+                    else -> Triple(stringResource(R.string.addnode_status_held, socket), Wrt.TextDim, true)
                 }
                 AddStep.Finding -> when (phase) {
-                    NodeSetup.Phase.Found, NodeSetup.Phase.Connecting, NodeSetup.Phase.Ready -> Triple("a router answers on $socket", Wrt.Green, false)
-                    NodeSetup.Phase.Finding -> Triple("cable in $socket; looking for the router…", Wrt.AccentInk, true)
-                    NodeSetup.Phase.Failed -> Triple(setup.error ?: "failed", Wrt.Red, false)
-                    else -> Triple("socket $socket held · waiting for the cable…", Wrt.TextDim, true)
+                    NodeSetup.Phase.Found, NodeSetup.Phase.Connecting, NodeSetup.Phase.Ready ->
+                        Triple(stringResource(R.string.addnode_status_answers, socket), Wrt.Green, false)
+                    NodeSetup.Phase.Finding -> Triple(stringResource(R.string.addnode_status_finding, socket), Wrt.AccentInk, true)
+                    NodeSetup.Phase.Failed -> Triple(setupError ?: stringResource(R.string.addnode_status_failed), Wrt.Red, false)
+                    else -> Triple(stringResource(R.string.addnode_status_held, socket), Wrt.TextDim, true)
                 }
                 AddStep.Password -> when {
-                    wiping -> Triple("resetting through $primaryName…", Wrt.AccentInk, true)
-                    signing -> Triple("signing in through $primaryName…", Wrt.AccentInk, true)
-                    setup.failsafe -> Triple("failsafe mode · no services running", Wrt.Amber, false)
-                    phase == NodeSetup.Phase.Failed -> Triple(setup.error?.removeSuffix(".") ?: "sign-in failed", Wrt.Red, false)
-                    else -> Triple("${model ?: "router"} · reached on $socket", Wrt.Green, false)
+                    wiping -> Triple(stringResource(R.string.addnode_status_resetting, primaryName), Wrt.AccentInk, true)
+                    signing -> Triple(stringResource(R.string.addnode_status_signing, primaryName), Wrt.AccentInk, true)
+                    setup.failsafe -> Triple(stringResource(R.string.addnode_status_failsafe), Wrt.Amber, false)
+                    phase == NodeSetup.Phase.Failed ->
+                        Triple(setupError?.removeSuffix(".") ?: stringResource(R.string.addnode_status_sign_in_failed), Wrt.Red, false)
+                    model != null -> Triple(stringResource(R.string.addnode_status_reached_model, model, socket), Wrt.Green, false)
+                    else -> Triple(stringResource(R.string.addnode_status_reached, socket), Wrt.Green, false)
                 }
                 AddStep.Done -> {
                     val jj = join
+                    val address = jj?.newAddress.toString()
                     when {
                         jj == null -> null
-                        jj.backhaul != Backhaul.Wireless -> Triple("${jj.newAddress} · wired · Wi-Fi up to date", Wrt.Green, false)
-                        !jj.linkChecked -> Triple("${jj.newAddress} · wireless · checking the mesh link…", Wrt.TextDim, true)
-                        jj.linkSignalDbm == null -> Triple("${jj.newAddress} · wireless · no mesh peer yet", Wrt.Amber, true)
-                        jj.linkSignalDbm!! < -75 -> Triple("${jj.newAddress} · wireless · ${jj.linkSignalDbm} dBm, move it closer", Wrt.Amber, false)
-                        else -> Triple("${jj.newAddress} · wireless · ${jj.linkSignalDbm} dBm", Wrt.Green, false)
+                        jj.backhaul != Backhaul.Wireless -> Triple(stringResource(R.string.addnode_status_wired, address), Wrt.Green, false)
+                        !jj.linkChecked -> Triple(stringResource(R.string.addnode_status_checking, address), Wrt.TextDim, true)
+                        jj.linkSignalDbm == null -> Triple(stringResource(R.string.addnode_status_no_peer, address), Wrt.Amber, true)
+                        jj.linkSignalDbm!! < -75 ->
+                            Triple(stringResource(R.string.addnode_status_weak, address, jj.linkSignalDbm!!), Wrt.Amber, false)
+                        else -> Triple(stringResource(R.string.addnode_status_signal, address, jj.linkSignalDbm!!), Wrt.Green, false)
                     }
                 }
                 else -> null
@@ -389,15 +411,15 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
             val plan = if (step == AddStep.Review) join?.plan() else null
             val joinFailed = step == AddStep.Progress && join?.let { !it.applying && !it.done && it.error != null } == true
             val (primaryLabel, primaryEnabled, primaryColor, primaryHold, primaryGo) = when (step) {
-                AddStep.Cable1 -> FooterAction("Next", phase != NodeSetup.Phase.Failed, Wrt.Accent) { step = AddStep.Cable2 }
-                AddStep.Cable2 -> FooterAction("I've plugged it in", true, Wrt.Accent) { step = AddStep.Finding }
+                AddStep.Cable1 -> FooterAction(stringResource(R.string.addnode_next), phase != NodeSetup.Phase.Failed, Wrt.Accent) { step = AddStep.Cable2 }
+                AddStep.Cable2 -> FooterAction(stringResource(R.string.addnode_plugged_in), true, Wrt.Accent) { step = AddStep.Finding }
                 AddStep.Finding ->
-                    if (phase == NodeSetup.Phase.Failed) FooterAction("Try again", true, Wrt.AmberFill) { retryDiscovery() }
-                    else FooterAction("Continue", found, Wrt.Accent) { step = AddStep.Password }
+                    if (phase == NodeSetup.Phase.Failed) FooterAction(stringResource(R.string.addnode_try_again), true, Wrt.AmberFill) { retryDiscovery() }
+                    else FooterAction(stringResource(R.string.common_continue), found, Wrt.Accent) { step = AddStep.Password }
                 AddStep.Password ->
                     if (setup.failsafe) FooterAction(
-                        if (wiping) "Resetting…" else "Reset it and reboot",
-                        !wiping, Wrt.Red, hold = "Keep holding — wipes its settings",
+                        stringResource(if (wiping) R.string.addnode_resetting else R.string.addnode_reset),
+                        !wiping, Wrt.Red, hold = stringResource(R.string.addnode_reset_hold),
                     ) {
                         scope.launch {
                             wiping = true
@@ -405,33 +427,38 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             wiping = false
                         }
                     }
-                    else FooterAction(if (signing) "Signing in…" else "Sign in", !signing, Wrt.Accent) { signIn() }
+                    else FooterAction(stringResource(if (signing) R.string.addnode_signing_in else R.string.addnode_sign_in), !signing, Wrt.Accent) { signIn() }
                 AddStep.Review -> FooterAction(
-                    "Join", plan != null && plan.problems.isEmpty(), Wrt.Accent,
+                    stringResource(R.string.addnode_join), plan != null && plan.problems.isEmpty(), Wrt.Accent,
                 ) {
                     val jj = join ?: return@FooterAction
                     step = AddStep.Progress
                     scope.launch { jj.apply { outcome -> hooks.persistVia(setup, jj, outcome) } }
                 }
                 AddStep.Progress ->
-                    if (joinFailed) FooterAction("Try again", true, Wrt.AmberFill) { step = AddStep.Review }
-                    else FooterAction("Joining…", false, Wrt.Accent) {}
-                AddStep.Done -> FooterAction("Open ${join?.name ?: "the node"}", true, Wrt.Accent) {
+                    if (joinFailed) FooterAction(stringResource(R.string.addnode_try_again), true, Wrt.AmberFill) { step = AddStep.Review }
+                    else FooterAction(stringResource(R.string.addnode_joining), false, Wrt.Accent) {}
+                AddStep.Done -> FooterAction(
+                    join?.name?.let { stringResource(R.string.addnode_open_named, it) } ?: stringResource(R.string.addnode_open_node),
+                    true, Wrt.Accent,
+                ) {
                     val row = hooks.saved.firstOrNull { it.identity == setup.identity }
                     if (row != null) hooks.onOpenRouter(row) else onDone()
                 }
             }
+            val back = stringResource(R.string.common_back)
+            val toMesh = stringResource(R.string.addnode_back_to_mesh)
             val ghost: Pair<String, () -> Unit>? = when (step) {
-                AddStep.Cable1 -> if (candidates.isNotEmpty()) "Join a router already in this app" to { showSaved = true } else null
-                AddStep.Cable2 -> "Back" to { step = AddStep.Cable1 }
+                AddStep.Cable1 -> if (candidates.isNotEmpty()) stringResource(R.string.addnode_join_saved) to { showSaved = true } else null
+                AddStep.Cable2 -> back to { step = AddStep.Cable1 }
                 AddStep.Finding ->
-                    if (phase == NodeSetup.Phase.Failed) "Back" to { step = AddStep.Cable2 }
-                    else if (found) "That's not the right router" to { retryDiscovery() }
-                    else "Back" to { step = AddStep.Cable2 }
-                AddStep.Password -> "Back" to { step = AddStep.Finding }
-                AddStep.Review -> "Back" to { step = AddStep.Password }
-                AddStep.Progress -> if (joinFailed) "Back to Mesh" to { onBack() } else null
-                AddStep.Done -> "Back to Mesh" to { onDone() }
+                    if (phase == NodeSetup.Phase.Failed) back to { step = AddStep.Cable2 }
+                    else if (found) stringResource(R.string.addnode_wrong_router) to { retryDiscovery() }
+                    else back to { step = AddStep.Cable2 }
+                AddStep.Password -> back to { step = AddStep.Finding }
+                AddStep.Review -> back to { step = AddStep.Password }
+                AddStep.Progress -> if (joinFailed) toMesh to { onBack() } else null
+                AddStep.Done -> toMesh to { onDone() }
             }
             Column(
                 Modifier.fillMaxWidth().background(Wrt.BgScreen).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
@@ -454,9 +481,9 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
         }
         SheetHost(visible = showSaved, onDismiss = { showSaved = false }) {
             Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 18.dp)) {
-                Text("Already in this app?", style = sans(16f, 650))
+                Text(stringResource(R.string.addnode_saved_title), style = sans(16f, 650))
                 Text(
-                    "A router this app can already reach joins from its own Mesh page: the app connects to it and opens the join for $primaryName there.",
+                    stringResource(R.string.addnode_saved_body, primaryName),
                     style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp), modifier = Modifier.padding(top = 8.dp),
                 )
                 candidates.forEach { r ->
@@ -469,7 +496,7 @@ fun AddNodeScreen(hooks: MeshHooks, onBack: () -> Unit, onDone: () -> Unit) {
                             Text(r.name, style = sans(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOf(r.host, r.model).filter { it.isNotBlank() }.joinToString(" · "), style = mono(10.5f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        GhostButton("Connect & join", Modifier.width(132.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
+                        GhostButton(stringResource(R.string.addnode_connect_join), Modifier.width(132.dp), border = Wrt.AccentInk.copy(alpha = 0.5f), textColor = Wrt.AccentInk) {
                             primary?.let { hooks.onConnectToJoin(r, it) }
                         }
                     }
@@ -516,22 +543,26 @@ private fun Note(text: String, tone: Color) {
 private fun ReviewBody(join: MeshJoin, primaryName: String, socket: String) {
     val plan = join.plan()
     val p = join.profile
-    Headline("Ready to join", "${join.name.ifBlank { "It" }} becomes a node of $primaryName with the same Wi-Fi everywhere.")
+    Headline(
+        stringResource(R.string.addnode_ready),
+        if (join.name.isBlank()) stringResource(R.string.addnode_ready_body_unnamed, primaryName)
+        else stringResource(R.string.addnode_ready_body, join.name, primaryName),
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("NAME", style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
+        Text(stringResource(R.string.mesh_join_field_name), style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
         FormTextField(join.name, { join.name = it })
-        Text("hostname ${MeshOps.hostnameOf(join.name)}", style = mono(10f, 500, Wrt.TextDim))
+        Text(stringResource(R.string.mesh_join_hostname, MeshOps.hostnameOf(join.name)), style = mono(10f, 500, Wrt.TextDim))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("BACKHAUL", style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
+        Text(stringResource(R.string.mesh_join_field_backhaul), style = mono(10f, 500, Wrt.TextDim, letterSpacing = 1.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Backhaul.entries.forEach { b -> FilterChip(b.label, selected = join.backhaul == b) { join.backhaul = b } }
+            Backhaul.entries.forEach { b -> FilterChip(stringResource(b.label), selected = join.backhaul == b) { join.backhaul = b } }
         }
         Note(
             when (join.backhaul) {
-                Backhaul.Wired -> "The cable stays in. The node gets its own 5 GHz channel."
-                Backhaul.Wireless -> if (p.wirelessReady) "Joins ${p.meshId} on ${p.meshBand} once the cable comes out at the end. Wireless nodes share $primaryName's channel."
-                else "$primaryName has no mesh link yet. Turn it on from its Mesh page first."
+                Backhaul.Wired -> stringResource(R.string.addnode_backhaul_wired)
+                Backhaul.Wireless -> if (p.wirelessReady) stringResource(R.string.addnode_backhaul_wireless, p.meshId.orEmpty(), p.meshBand.orEmpty(), primaryName)
+                else stringResource(R.string.addnode_backhaul_no_link, primaryName)
             },
             if (join.backhaul == Backhaul.Wireless && !p.wirelessReady) Wrt.Amber else Wrt.TextDim,
         )
@@ -541,19 +572,22 @@ private fun ReviewBody(join: MeshJoin, primaryName: String, socket: String) {
     Column(
         Modifier.fillMaxWidth().border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp)).background(Wrt.BgCard, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
-        ReviewRow("address", plan?.address ?: "…", first = true)
-        ReviewRow("Wi-Fi", if (join.loaded) "$copied SSID${if (copied == 1) "" else "s"} copied" else "…")
-        ReviewRow("backhaul", "${join.backhaul.label.lowercase()} · $socket")
-        plan?.swap?.let { ReviewRow("package", it.install) }
-        ReviewRow("backup", "saved first")
+        ReviewRow(stringResource(R.string.mesh_review_address), plan?.address ?: "…", first = true)
+        ReviewRow(
+            stringResource(R.string.addnode_review_wifi),
+            if (join.loaded) pluralStringResource(R.plurals.addnode_review_ssids, copied, copied) else "…",
+        )
+        ReviewRow(stringResource(R.string.mesh_review_backhaul), "${stringResource(join.backhaul.inline)} · $socket")
+        plan?.swap?.let { ReviewRow(stringResource(R.string.mesh_review_package), it.install) }
+        ReviewRow(stringResource(R.string.addnode_review_backup), stringResource(R.string.addnode_review_backup_value))
     }
     Note(
-        "DHCP, DNS and the firewall turn off on ${join.name.ifBlank { "the node" }}; $primaryName keeps doing that. " +
-            "If it can't be reached within ${MeshOps.ROLLBACK_SECONDS} s it restores itself.",
+        if (join.name.isBlank()) stringResource(R.string.addnode_review_note_unnamed, primaryName, MeshOps.ROLLBACK_SECONDS)
+        else stringResource(R.string.addnode_review_note, join.name, primaryName, MeshOps.ROLLBACK_SECONDS),
         Wrt.TextDim,
     )
-    plan?.problems?.forEach { Note(it, Wrt.Red) }
-    join.error?.let { Note(it, Wrt.Red) }
+    plan?.problems?.forEach { Note(it.resolve(), Wrt.Red) }
+    join.error?.let { Note(it.resolve(), Wrt.Red) }
 }
 
 @Composable
@@ -591,10 +625,11 @@ private fun ProgressList(steps: List<JoinStep>, reduced: Boolean) {
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(s.label, style = sans(12.5f, 400, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.label.resolve(), style = sans(12.5f, 400, if (s.state == JoinStep.State.Pending) Wrt.TextDim else Wrt.TextPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val said = s.detail?.resolve()
                         val detail = when (s.state) {
-                            JoinStep.State.Running -> s.detail ?: "running…"
-                            JoinStep.State.Done, JoinStep.State.Failed -> s.detail
+                            JoinStep.State.Running -> said ?: stringResource(R.string.addnode_step_running)
+                            JoinStep.State.Done, JoinStep.State.Failed -> said
                             JoinStep.State.Pending -> null
                         }
                         detail?.let { Text(it, style = mono(10.5f, 400, if (s.state == JoinStep.State.Failed) Wrt.Red else Wrt.TextDim), maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -603,7 +638,7 @@ private fun ProgressList(steps: List<JoinStep>, reduced: Boolean) {
             }
         }
         if (running >= 0) {
-            val top by animateDpAsState(rowH * running + 2.dp, tween(300, easing = FastOutSlowInEasing), label = "spinnerTop")
+            val top by animateDpAsState(rowH * running + 2.dp, tween(300, easing = FastOutSlowInEasing), label = "spinnerTop") // i18n-keep: animation label
             Box(Modifier.offset(y = top).size(20.dp), contentAlignment = Alignment.Center) { Spinner(reduced) }
         }
     }
@@ -611,8 +646,8 @@ private fun ProgressList(steps: List<JoinStep>, reduced: Boolean) {
 
 @Composable
 private fun Spinner(reduced: Boolean) {
-    val rot by rememberInfiniteTransition(label = "spin").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "spinRot",
+    val rot by rememberInfiniteTransition(label = "spin").animateFloat( // i18n-keep: animation label
+        0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "spinRot", // i18n-keep: animation label
     )
     Canvas(Modifier.size(14.dp)) {
         val w = 1.5.dp.toPx()
@@ -642,11 +677,12 @@ private fun Tick(reduced: Boolean) {
 
 /** Which of the four LAN sockets a label like `lan2` or `port 3` names, on the stock drawing. */
 internal fun heldSocketIndex(label: String): Int =
-    Regex("(\\d+)").find(label)?.value?.toIntOrNull()?.coerceIn(1, 4) ?: 2
+    Regex("(\\d+)").find(label)?.value?.toIntOrNull()?.coerceIn(1, 4) ?: 2 // i18n-keep: regex
 
 /** The router nobody has read yet: one WAN and four LANs, as the design drew it. */
 internal fun stockSockets(): List<CaseSocket> =
-    listOf(CaseSocket("wan", "WAN", SocketRole.Wan)) + (1..4).map { CaseSocket("lan$it", "lan$it", SocketRole.Lan) }
+    listOf(CaseSocket("wan", UiText.verbatim("WAN"), SocketRole.Wan)) + // i18n-keep-all: interface names on the case
+        (1..4).map { CaseSocket("lan$it", UiText.verbatim("lan$it"), SocketRole.Lan) } // i18n-keep-all: interface names on the case
 
 /**
  * The socket the plug goes into. On a real socket list it is the held one; on the stock
@@ -670,11 +706,14 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
     // The primary is drawn as it is. The new router is one nobody has read yet, so it is
     // always the stock one: how many sockets it has is not known until it has signed in.
     val socks = if (isPrimary) sockets.ifEmpty { stockSockets() } else stockSockets()
-    val loop = rememberInfiniteTransition(label = "bigRouter")
-    val t by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "plug")
-    val breathe by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "breathe")
+    val loop = rememberInfiniteTransition(label = "bigRouter") // i18n-keep: animation label
+    val t by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "plug") // i18n-keep: animation label
+    val breathe by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "breathe") // i18n-keep: animation label
     val target = targetIndex(socks, socketLabel, isPrimary)
     val labelStyle = mono(10f, 500, Wrt.TextDim)
+    // Resolved here: the drawing below runs outside composition.
+    val socketLabels = socks.map { it.label.resolve() }
+    val callout = if (isPrimary) stringResource(R.string.addnode_socket_held, socketLabel) else stringResource(R.string.addnode_socket_any)
     Canvas(Modifier.fillMaxWidth().aspectRatio(320f / 220f)) {
         val u = size.width / 320f
         val stroke = 1.5.dp.toPx()
@@ -714,7 +753,7 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
             drawRect(c, Offset(nx * u, sy * u), Size(nw * u, 5f * u), style = Stroke(1.3.dp.toPx()))
             drawLine(c.copy(alpha = op * 0.6f), Offset(lx0 * u, (sy + 20f) * u), Offset(lx1 * u, (sy + 20f) * u), 1.dp.toPx())
             if (!tgt) {
-                val label = if (wan) "WAN" else if (isPrimary) s.label else "LAN"
+                val label = if (wan) "WAN" else if (isPrimary) socketLabels[i] else "LAN" // i18n-keep-all: socket names printed on routers
                 text(measurer, label, (x + sw / 2f) * u, (sy + sh + 14f) * u, labelStyle.copy(color = if (wan) Wrt.Blue else Wrt.TextDim))
             }
             if (wan && !isPrimary) {
@@ -728,7 +767,7 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
             lineTo((sx(target) + sw + 2f) * u, (sy - 9f) * u); lineTo((sx(target) + sw + 2f) * u, (sy - 6f) * u)
         }
         drawPath(cb, Wrt.AccentInk, style = Stroke(1.dp.toPx()))
-        text(measurer, if (isPrimary) "$socketLabel · held for the new router" else "any LAN socket", tx * u, (sy - 14f) * u, labelStyle.copy(color = Wrt.AccentInk))
+        text(measurer, callout, tx * u, (sy - 14f) * u, labelStyle.copy(color = Wrt.AccentInk))
         // plug: free → seated over the first quarter, held, then fades out and starts again
         val seat = sy + 4f
         val free = sy + 92f
@@ -761,10 +800,19 @@ private enum class PairPhase { Finding, Found, Signing, Failed }
 
 /** Two routers joined by a cable: a pulse runs along it while the primary looks, a tick lands when it finds. */
 @Composable
-private fun RouterPair(phase: PairPhase, primaryName: String, nodeName: String, sockets: List<CaseSocket>, socketLabel: String, reduced: Boolean) {
+private fun RouterPair(
+    phase: PairPhase,
+    primaryName: String,
+    nodeName: String,
+    sockets: List<CaseSocket>,
+    socketLabel: String,
+    reduced: Boolean,
+    /** The new router's name before it is found. */
+    unknownName: String,
+) {
     val measurer = rememberTextMeasurer()
-    val loop = rememberInfiniteTransition(label = "pair")
-    val pulse by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "cablePulse")
+    val loop = rememberInfiniteTransition(label = "pair") // i18n-keep: animation label
+    val pulse by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "cablePulse") // i18n-keep: animation label
     val found = remember { Animatable(0f) }
     LaunchedEffect(phase) {
         if (phase == PairPhase.Finding) found.snapTo(0f)
@@ -814,7 +862,7 @@ private fun RouterPair(phase: PairPhase, primaryName: String, nodeName: String, 
         val nodeSocks = stockSockets()
         val nodeLit = targetIndex(nodeSocks, socketLabel, isPrimary = false)
         val primaryXs = router(14f, primaryName, primarySocks, held, Wrt.Green)
-        val nodeXs = router(198f, if (isFound) nodeName else "new router", nodeSocks, nodeLit, if (!isFound) Wrt.DotOff else if (phase == PairPhase.Failed) Wrt.Red else Wrt.Green)
+        val nodeXs = router(198f, if (isFound) nodeName else unknownName, nodeSocks, nodeLit, if (!isFound) Wrt.DotOff else if (phase == PairPhase.Failed) Wrt.Red else Wrt.Green)
         // cable: from the primary's held socket to the new router's first LAN socket
         val a = primaryXs.getOrElse(held) { primaryXs.last() }; val b = nodeXs.getOrElse(nodeLit) { nodeXs.last() }
         val cable = Path().apply { moveTo(a * u, 66f * u); cubicTo(a * u, 120f * u, b * u, 120f * u, b * u, 66f * u) }

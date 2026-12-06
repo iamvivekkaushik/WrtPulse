@@ -1,6 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.WanStore
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -229,7 +231,7 @@ class PingParseTest {
 
     @Test
     fun `loss and average rtt come off the summary`() {
-        val result = Parsers.pingResult(good, "1.1.1.1", "1.1.1.1")
+        val result = Parsers.pingResult(good, UiText.verbatim("1.1.1.1"), "1.1.1.1")
         assertEquals(0, result.lossPct)
         assertEquals(14.7, result.rttMs!!, 0.01)
         assertTrue(result.ok)
@@ -249,7 +251,7 @@ class PingParseTest {
             3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
             rtt min/avg/max/mdev = 11.802/12.090/12.345/0.224 ms
         """.trimIndent()
-        val result = Parsers.pingResult(text, "1.1.1.1", "1.1.1.1")
+        val result = Parsers.pingResult(text, UiText.verbatim("1.1.1.1"), "1.1.1.1")
         // Cut to a whole number, as busybox's own figure is.
         assertEquals(33, result.lossPct)
         assertEquals(12.09, result.rttMs!!, 0.001)
@@ -264,7 +266,7 @@ class PingParseTest {
             --- 8.8.8.8 ping statistics ---
             3 packets transmitted, 0 packets received, 100% packet loss
         """.trimIndent()
-        val result = Parsers.pingResult(text, "8.8.8.8", "8.8.8.8")
+        val result = Parsers.pingResult(text, UiText.verbatim("8.8.8.8"), "8.8.8.8")
         assertEquals(100, result.lossPct)
         assertNull(result.rttMs)
         assertFalse(result.ok)
@@ -278,11 +280,11 @@ class PingParseTest {
     fun `resolution and routing failures are named`() {
         assertEquals(
             "cannot resolve",
-            Parsers.pingResult("ping: bad address 'openwrt.org'", "dns name", "openwrt.org").error,
+            Parsers.pingResult("ping: bad address 'openwrt.org'", UiText.verbatim("dns name"), "openwrt.org").error?.en(),
         )
         assertEquals(
             "no route",
-            Parsers.pingResult("ping: sendto: Network unreachable", "gateway", "10.0.0.1").error,
+            Parsers.pingResult("ping: sendto: Network unreachable", UiText.verbatim("gateway"), "10.0.0.1").error?.en(),
         )
     }
 
@@ -293,15 +295,15 @@ class PingParseTest {
     @Test
     fun `iputils' lookup failures are named as such too`() {
         listOf("Name does not resolve", "Try again", "Non-recoverable error", "Name has no usable address").forEach {
-            assertEquals(it, "cannot resolve", Parsers.pingResult("ping: openwrt.org: $it", "dns name", "openwrt.org").error)
+            assertEquals(it, "cannot resolve", Parsers.pingResult("ping: openwrt.org: $it", UiText.verbatim("dns name"), "openwrt.org").error?.en())
         }
     }
 
     @Test
     fun `no output at all is not a pass`() {
-        val result = Parsers.pingResult("", "gateway", "—")
+        val result = Parsers.pingResult("", UiText.verbatim("gateway"), "—")
         assertFalse(result.ok)
-        assertEquals("no output", result.error)
+        assertEquals("no output", result.error?.en())
     }
 }
 
@@ -366,9 +368,9 @@ class WanCommandTest {
 
     @Test
     fun `uptime reads the way the hub shows it`() {
-        assertEquals("up 18 d 04:12", WanStore.uptimeLabel(18 * 86_400 + 4 * 3_600 + 12 * 60))
-        assertEquals("up 02:05", WanStore.uptimeLabel(2 * 3_600 + 5 * 60))
-        assertEquals("—", WanStore.uptimeLabel(0))
+        assertEquals("up 18 d 04:12", WanStore.uptimeLabel(18 * 86_400 + 4 * 3_600 + 12 * 60).en())
+        assertEquals("up 02:05", WanStore.uptimeLabel(2 * 3_600 + 5 * 60).en())
+        assertEquals("—", WanStore.uptimeLabel(0).en())
     }
 
     // ---- the dhcp half of an IPv6 apply ----

@@ -12,6 +12,8 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.UpnpSwitches
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -339,8 +341,8 @@ class UpnpStoreTest {
         assertTrue(s.apply())
         assertEquals(Commands.upnpApply(ops, on = true), writes().single())
         assertEquals(UpnpOutcome.Tone.OK, s.outcome!!.tone)
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("enabled='1'"))
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("running (pid 2445) and starts at boot"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("enabled='1'"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("running (pid 2445) and starts at boot"))
         assertNull(s.staged)
         assertEquals(listOf(true), kept)
         assertEquals(UpnpSwitches(igd = true, natpmp = false, secure = true), s.switches())
@@ -368,7 +370,7 @@ class UpnpStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("still runs as pid 2345"))
+        assertTrue(o.message.en(), o.message.en().contains("still runs as pid 2345"))
         // uci holds the change, so nothing stays staged; the service is the problem.
         assertNull(s.staged)
         assertEquals(1 + 10, router.execs.count { it == Commands.UPNP_STATE })
@@ -386,9 +388,9 @@ class UpnpStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("miniupnpd isn't running"))
-        assertTrue(o.message, o.message.contains("logread -e miniupnpd"))
-        assertTrue(o.message, o.message.contains("uci reads enabled='1'"))
+        assertTrue(o.message.en(), o.message.en().contains("miniupnpd isn't running"))
+        assertTrue(o.message.en(), o.message.en().contains("logread -e miniupnpd"))
+        assertTrue(o.message.en(), o.message.en().contains("uci reads enabled='1'"))
     }
 
     @Test
@@ -402,7 +404,7 @@ class UpnpStoreTest {
         assertTrue(writes().single().endsWith("uci commit upnpd && ${Commands.upnpService(false)}"))
         assertFalse(s.state!!.running)
         assertFalse(s.state!!.bootEnabled)
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("stopped and no longer starts at boot"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("stopped and no longer starts at boot"))
     }
 
     @Test
@@ -414,8 +416,8 @@ class UpnpStoreTest {
         s.setNatpmp(true)
         assertFalse(s.apply())
         val o = s.outcome!!
-        assertTrue(o.message, o.message.contains("uci still doesn't hold enable_natpmp='1'"))
-        assertTrue(o.message, o.message.contains("exited 1"))
+        assertTrue(o.message.en(), o.message.en().contains("uci still doesn't hold enable_natpmp='1'"))
+        assertTrue(o.message.en(), o.message.en().contains("exited 1"))
         assertEquals(1, s.pendingCount)
     }
 
@@ -428,8 +430,8 @@ class UpnpStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("didn't commit them: uci changes upnpd still lists upnpd.config.enable_natpmp='1'"))
-        assertTrue(o.message, o.message.contains("exited 1: uci: I/O error"))
+        assertTrue(o.message.en(), o.message.en().contains("didn't commit them: uci changes upnpd still lists upnpd.config.enable_natpmp='1'"))
+        assertTrue(o.message.en(), o.message.en().contains("exited 1: uci: I/O error"))
         // uci show reads the staged line as set, but it isn't on flash, so it isn't taken as held.
         assertEquals("1", s.state!!.config.enableNatpmp)
         assertEquals(listOf("upnpd.config.enable_natpmp='1'"), s.state!!.uncommitted)
@@ -455,7 +457,7 @@ class UpnpStoreTest {
         // The overlay is still full: the commit fails again, says so again, and stays on offer.
         assertFalse(s.apply())
         assertEquals(listOf(Commands.upnpCommit(on = true)), writes().drop(sent))
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("didn't commit them"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("didn't commit them"))
         assertTrue(s.commitOnly)
         assertEquals(2345, s.state!!.pid)
         // Room again: Apply runs what the failed commit skipped, and nothing more.
@@ -464,8 +466,8 @@ class UpnpStoreTest {
         assertEquals(listOf(Commands.upnpCommit(on = true), Commands.upnpCommit(on = true)), writes().drop(sent))
         val o = s.outcome!!
         assertEquals(UpnpOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.contains("enable_natpmp='1'"))
-        assertTrue(o.message, o.message.contains("running (pid 2445) and starts at boot"))
+        assertTrue(o.message.en(), o.message.en().contains("enable_natpmp='1'"))
+        assertTrue(o.message.en(), o.message.en().contains("running (pid 2445) and starts at boot"))
         assertEquals(emptyList<String>(), s.state!!.uncommitted)
         assertNull(s.staged)
         assertFalse(s.commitOnly)
@@ -499,7 +501,7 @@ class UpnpStoreTest {
         router.isConnected = false
         assertFalse(s.apply())
         assertEquals(UpnpOutcome.Tone.FAILED, s.outcome!!.tone)
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("couldn't be re-read either, so the change stays staged"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("couldn't be re-read either, so the change stays staged"))
         assertEquals(1, s.pendingCount)
         assertFalse(s.applying)
     }
@@ -513,10 +515,10 @@ class UpnpStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.startsWith("Couldn't apply: Timed out: uci batch."))
+        assertTrue(o.message.en(), o.message.en().startsWith("Couldn't apply: Timed out: uci batch."))
         assertTrue(
-            o.message,
-            o.message.contains("Re-read: uci reads enabled='1', enable_upnp='1', enable_natpmp='1', secure_mode='1', so uci has the change"),
+            o.message.en(),
+            o.message.en().contains("Re-read: uci reads enabled='1', enable_upnp='1', enable_natpmp='1', secure_mode='1', so uci has the change"),
         )
         assertNull(s.staged)
         assertEquals(0, s.pendingCount)
@@ -535,8 +537,8 @@ class UpnpStoreTest {
         val o = s.remove(xbox)
         assertEquals(Commands.upnpRemove(xbox), writes().single())
         assertEquals(UpnpOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.contains("Removed UDP 3074 → 192.168.1.52:3074"))
-        assertTrue(o.message, o.message.contains("no longer lists it"))
+        assertTrue(o.message.en(), o.message.en().contains("Removed UDP 3074 → 192.168.1.52:3074"))
+        assertTrue(o.message.en(), o.message.en().contains("no longer lists it"))
         assertEquals(listOf("TCP:21344:192.168.1.10:32400:"), s.state!!.leases.map { it.key })
         assertNull(s.removing)
         assertFalse(s.applying)
@@ -549,7 +551,7 @@ class UpnpStoreTest {
         s.load()
         val o = s.remove(s.state!!.leases.first())
         assertEquals(UpnpOutcome.Tone.NOTE, o.tone)
-        assertTrue(o.message, o.message.contains("192.168.1.52 has asked for UDP 3074 again"))
+        assertTrue(o.message.en(), o.message.en().contains("192.168.1.52 has asked for UDP 3074 again"))
     }
 
     @Test
@@ -560,7 +562,7 @@ class UpnpStoreTest {
         router.leases.removeAt(0)
         val o = s.remove(xbox)
         assertEquals(UpnpOutcome.Tone.NOTE, o.tone)
-        assertTrue(o.message, o.message.contains("already gone"))
+        assertTrue(o.message.en(), o.message.en().contains("already gone"))
         assertEquals(2345, s.state!!.pid)
     }
 
@@ -573,7 +575,7 @@ class UpnpStoreTest {
         s.load()
         val o = s.remove(xbox)
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("isn't running"))
+        assertTrue(o.message.en(), o.message.en().contains("isn't running"))
         assertEquals(emptyList<String>(), writes())
     }
 
@@ -588,7 +590,7 @@ class UpnpStoreTest {
         assertTrue(s.applying)
         val o = s.remove(xbox)
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("Another change is still running"))
+        assertTrue(o.message.en(), o.message.en().contains("Another change is still running"))
         // The refusal is the caller's to see; the page's outcome stays the Apply's.
         assertNull(s.outcome)
         apply.join()
@@ -606,11 +608,11 @@ class UpnpStoreTest {
         assertTrue(s.applying)
         val o = s.remove(plex)
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("Another change is still running"))
+        assertTrue(o.message.en(), o.message.en().contains("Another change is still running"))
         assertNull(s.outcome)
         first.join()
         assertEquals(UpnpOutcome.Tone.OK, s.outcome!!.tone)
-        assertTrue(s.outcome!!.message, s.outcome!!.message.contains("Removed UDP 3074"))
+        assertTrue(s.outcome!!.message.en(), s.outcome!!.message.en().contains("Removed UDP 3074"))
         assertEquals(1, router.execs.count { it.startsWith("trap '' HUP PIPE;") })
     }
 
@@ -623,10 +625,10 @@ class UpnpStoreTest {
         val (xbox, plex) = s.state!!.leases
         val o = s.remove(xbox)
         assertEquals(UpnpOutcome.Tone.OK, o.tone)
-        assertTrue(o.message, o.message.startsWith("Removed UDP 3074 → 192.168.1.52:3074."))
-        assertTrue(o.message, o.message.contains("didn't report back (exit -1)"))
-        assertTrue(o.message, o.message.contains("running again (pid 2445) and its lease file no longer lists it"))
-        assertFalse(o.message, o.message.contains("couldn't be edited"))
+        assertTrue(o.message.en(), o.message.en().startsWith("Removed UDP 3074 → 192.168.1.52:3074."))
+        assertTrue(o.message.en(), o.message.en().contains("didn't report back (exit -1)"))
+        assertTrue(o.message.en(), o.message.en().contains("running again (pid 2445) and its lease file no longer lists it"))
+        assertFalse(o.message.en(), o.message.en().contains("couldn't be edited"))
         // It waited for the new pid, as a reported remove does: two re-reads still showed it stopped.
         assertEquals(1 + 3, router.execs.count { it == Commands.UPNP_STATE })
 
@@ -634,8 +636,8 @@ class UpnpStoreTest {
         router.editFails = true
         val again = s.remove(plex)
         assertEquals(UpnpOutcome.Tone.FAILED, again.tone)
-        assertTrue(again.message, again.message.contains("its lease file still lists TCP 21344 → 192.168.1.10:32400"))
-        assertFalse(again.message, again.message.contains("asked for"))
+        assertTrue(again.message.en(), again.message.en().contains("its lease file still lists TCP 21344 → 192.168.1.10:32400"))
+        assertFalse(again.message.en(), again.message.en().contains("asked for"))
     }
 
     @Test
@@ -645,7 +647,7 @@ class UpnpStoreTest {
         s.load()
         val o = s.remove(s.state!!.leases.first())
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.startsWith("The lease file couldn't be edited: sed: can't create temp file"))
+        assertTrue(o.message.en(), o.message.en().startsWith("The lease file couldn't be edited: sed: can't create temp file"))
     }
 
     @Test
@@ -655,8 +657,8 @@ class UpnpStoreTest {
         s.load()
         val o = s.remove(s.state!!.leases.first())
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("still running 5 s after the stop"))
-        assertTrue(o.message, o.message.contains("UDP 3074 → 192.168.1.52:3074 was left in the lease file"))
+        assertTrue(o.message.en(), o.message.en().contains("still running 5 s after the stop"))
+        assertTrue(o.message.en(), o.message.en().contains("UDP 3074 → 192.168.1.52:3074 was left in the lease file"))
         assertEquals(2, router.leases.size)
         assertFalse(s.applying)
     }
@@ -668,7 +670,7 @@ class UpnpStoreTest {
         s.load()
         val o = s.remove(s.state!!.leases.first())
         assertEquals(UpnpOutcome.Tone.FAILED, o.tone)
-        assertTrue(o.message, o.message.contains("isn't running again"))
+        assertTrue(o.message.en(), o.message.en().contains("isn't running again"))
     }
 
     @Test
@@ -681,7 +683,9 @@ class UpnpStoreTest {
         val plan = s.planInstall()
         assertNull(plan.problem)
         assertEquals(listOf("libnftnl", "miniupnpd-nftables"), plan.packages.map { it.first })
-        val msg = s.install()
+        val outcome = s.install()
+        val msg = outcome.text.en()
+        assertEquals(Outcome.Kind.Done, outcome.kind)
         assertTrue(msg, msg.startsWith("Installed"))
         assertTrue(msg, msg.contains("stays off until a switch here is applied"))
         assertTrue(s.state!!.installed)
@@ -699,7 +703,9 @@ class UpnpStoreTest {
         router.installLands = false
         val s = store()
         s.load()
-        val msg = s.install()
+        val outcome = s.install()
+        val msg = outcome.text.en()
+        assertEquals(Outcome.Kind.Failed, outcome.kind)
         assertTrue(msg, msg.startsWith("Failed: ERROR: unable to select packages"))
         assertFalse(s.state!!.installed)
     }

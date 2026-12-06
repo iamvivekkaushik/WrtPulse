@@ -38,12 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -75,7 +79,7 @@ private fun OnboardingScaffold(
                 if (onBack != null) {
                     Icon(
                         WrtIcons.ChevronLeft,
-                        "back",
+                        stringResource(R.string.common_back),
                         Modifier.size(18.dp).clickable(onClick = onBack),
                         tint = Wrt.TextPrimary,
                     )
@@ -88,7 +92,7 @@ private fun OnboardingScaffold(
                         .background(Wrt.BgCard, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center,
                 ) { RouterGlyph(20.dp) }
-                Text("WrtPulse", style = sans(13.5f, 650, letterSpacing = 0.01.em))
+                Text(stringResource(R.string.app_name), style = sans(13.5f, 650, letterSpacing = 0.01.em))
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -121,10 +125,10 @@ fun OnboardingConnectScreen(
     OnboardingScaffold(step = 1, showLogo = true, onBack = onBack) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(28.dp))
-            Text("Connect to your router", style = sans(24f, 650, letterSpacing = (-0.01).em))
+            Text(stringResource(R.string.onboarding_connect_title), style = sans(24f, 650, letterSpacing = (-0.01).em))
             Spacer(Modifier.height(8.dp))
             Text(
-                "WrtPulse manages OpenWrt over SSH. Nothing is installed on the router — commands run remotely, results render here.",
+                stringResource(R.string.onboarding_connect_body),
                 style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 20.sp),
             )
             Spacer(Modifier.height(20.dp))
@@ -141,7 +145,7 @@ fun OnboardingConnectScreen(
                 ) {
                     Icon(WrtIcons.RadioWaves, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     Column(Modifier.weight(1f)) {
-                        Text("Found a gateway — is this your router?", style = sans(12.5f, 600))
+                        Text(stringResource(R.string.onboarding_gateway), style = sans(12.5f, 600))
                         Text(gw, style = mono(12f, 500, Wrt.AccentInk), modifier = Modifier.padding(top = 2.dp))
                     }
                     Box(
@@ -149,23 +153,23 @@ fun OnboardingConnectScreen(
                             .background(Wrt.Accent, RoundedCornerShape(7.dp))
                             .clickable { flow.host = gw }
                             .padding(horizontal = 11.dp, vertical = 6.dp)
-                    ) { Text("Use", style = sans(11.5f, 600, Wrt.OnAccent)) }
+                    ) { Text(stringResource(R.string.onboarding_gateway_use), style = sans(11.5f, 600, Wrt.OnAccent)) }
                 }
                 Spacer(Modifier.height(20.dp))
             }
-            InputBox(label = "HOST", value = flow.host, onValue = { flow.host = it }, placeholder = "192.168.1.1")
+            InputBox(label = stringResource(R.string.onboarding_label_host), value = flow.host, onValue = { flow.host = it }, placeholder = "192.168.1.1")
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) {
-                    InputBox(label = "PORT", value = flow.port, onValue = { flow.port = it }, keyboard = KeyboardType.Number)
+                    InputBox(label = stringResource(R.string.onboarding_label_port), value = flow.port, onValue = { flow.port = it }, keyboard = KeyboardType.Number)
                 }
                 Box(Modifier.weight(2f)) {
-                    InputBox(label = "USERNAME", value = flow.username, onValue = { flow.username = it })
+                    InputBox(label = stringResource(R.string.onboarding_label_username), value = flow.username, onValue = { flow.username = it })
                 }
             }
             Spacer(Modifier.height(14.dp))
             InputBox(
-                label = "PASSWORD",
+                label = stringResource(R.string.common_label_password),
                 value = flow.password,
                 onValue = { flow.password = it },
                 keyboard = KeyboardType.Password,
@@ -174,23 +178,23 @@ fun OnboardingConnectScreen(
             Text(
                 // A freshly flashed OpenWrt has no root password, which is precisely when
                 // someone is adding it to this app.
-                "Leave blank if root has no password yet — that is how OpenWrt ships.",
+                stringResource(R.string.onboarding_password_hint),
                 style = sans(10.5f, 400, Wrt.TextDim),
                 modifier = Modifier.padding(top = 7.dp, start = 2.dp),
             )
             if (flow.error != null) {
                 Spacer(Modifier.height(14.dp))
-                ErrorCard(flow.error!!)
+                ErrorCard(flow.error!!.resolve())
             }
             Spacer(Modifier.height(20.dp))
         }
         PrimaryButton(
-            if (flow.busy) "Connecting…" else "Connect",
+            stringResource(if (flow.busy) R.string.onboarding_connecting else R.string.onboarding_connect),
             onClick = { flow.connect(onFirstContact, onConnected, onKeyChanged) },
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            "Credentials stay on this device — sent only to the router.",
+            stringResource(R.string.onboarding_credentials_note),
             style = sans(11f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -271,7 +275,7 @@ private fun InputBox(
             if (isPassword) {
                 Icon(
                     WrtIcons.Eye,
-                    if (reveal) "hide password" else "show password",
+                    stringResource(if (reveal) R.string.onboarding_cd_hide_password else R.string.onboarding_cd_show_password),
                     Modifier.size(18.dp).clickable { reveal = !reveal },
                     tint = if (reveal) Wrt.AccentInk else Wrt.TextDim,
                 )
@@ -287,9 +291,9 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
     OnboardingScaffold(step = 2) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(28.dp))
-            Text("We found this router", style = sans(24f, 650, letterSpacing = (-0.01).em))
+            Text(stringResource(R.string.onboarding_found_title), style = sans(24f, 650, letterSpacing = (-0.01).em))
             Spacer(Modifier.height(8.dp))
-            Text("Confirm it's yours before WrtPulse trusts it.", style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 20.sp))
+            Text(stringResource(R.string.onboarding_found_body), style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 20.sp))
             Spacer(Modifier.height(20.dp))
             Column(
                 Modifier
@@ -302,7 +306,7 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
                 RouterGlyph(44.dp, leds = listOf(Wrt.AccentInk, Wrt.TextTertiary))
                 Text(target.host, style = sans(17f, 650), modifier = Modifier.padding(top = 12.dp))
                 Text(
-                    "Identity details load after you sign in",
+                    stringResource(R.string.onboarding_found_identity),
                     style = mono(11f, 500, Wrt.TextDim),
                     modifier = Modifier.padding(top = 5.dp),
                 )
@@ -315,10 +319,10 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
-                SpecRow("HOST", target.host)
-                SpecRow("PORT", target.port.toString())
-                SpecRow("USERNAME", target.username)
-                SpecRow("KEY TYPE", key?.type ?: "—", last = true)
+                SpecRow(stringResource(R.string.onboarding_label_host), target.host)
+                SpecRow(stringResource(R.string.onboarding_label_port), target.port.toString())
+                SpecRow(stringResource(R.string.onboarding_label_username), target.username)
+                SpecRow(stringResource(R.string.onboarding_label_key_type), key?.type ?: "—", last = true)
             }
             Spacer(Modifier.height(12.dp))
             Column(
@@ -328,15 +332,14 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
                     .background(Wrt.BgDeep, RoundedCornerShape(14.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                SectionLabel("HOST KEY — FIRST CONTACT")
+                SectionLabel(stringResource(R.string.onboarding_host_key_label))
                 Text(
                     key?.sha256Fingerprint ?: "—",
                     style = mono(11f, 500, Wrt.AccentInk, lineHeight = 16.5.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    "Read before sign-in — no password has been sent yet. Saved when you confirm. " +
-                        "If it ever changes, WrtPulse blocks the connection and warns you first.",
+                    stringResource(R.string.onboarding_host_key_body),
                     style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -344,19 +347,19 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
             if (flow.sameAddress.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    sameAddressNote(flow.sameAddress, target.host),
+                    sameAddressNote(flow.sameAddress, target.host).resolve(),
                     style = sans(11.5f, 500, Wrt.AmberText, lineHeight = 17.sp),
                 )
             }
             if (flow.error != null) {
                 Spacer(Modifier.height(12.dp))
-                ErrorCard(flow.error!!)
+                ErrorCard(flow.error!!.resolve())
             }
             Spacer(Modifier.height(16.dp))
         }
-        PrimaryButton(if (flow.busy) "Signing in…" else "Yes, that's my router", onClick = onConfirm)
+        PrimaryButton(stringResource(if (flow.busy) R.string.onboarding_signing_in else R.string.onboarding_confirm), onClick = onConfirm)
         Spacer(Modifier.height(8.dp))
-        GhostButton("Not mine — go back", onClick = onBack)
+        GhostButton(stringResource(R.string.onboarding_reject), onClick = onBack)
     }
 }
 
@@ -366,12 +369,10 @@ fun OnboardingFingerprintScreen(flow: OnboardingFlow, onConfirm: () -> Unit, onB
  * router on another network and wrong for the same board after a reflash — and only the
  * person holding the phone knows which this is.
  */
-internal fun sameAddressNote(names: List<String>, host: String): String {
-    val who = names.joinToString(", ") { "\u201c$it\u201d" }
-    val verb = if (names.size == 1) "is" else "are"
-    return "$who $verb also saved at $host, with a different key. If this is that router " +
-        "after a reset or reflash, go back and open it from your list instead so the " +
-        "changed key is reviewed rather than saved as a new router."
+internal fun sameAddressNote(names: List<String>, host: String): UiText {
+    val who = names.map { UiText.res(R.string.onboarding_quoted, it) }
+        .reduce { a, b -> UiText.res(R.string.common_list_comma, a, b) }
+    return UiText.plural(R.plurals.onboarding_same_address, names.size, who, host)
 }
 
 @Composable
@@ -396,16 +397,18 @@ fun OnboardingSshKeyScreen(flow: OnboardingFlow, routerSummary: String?, onFinis
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             OnboardingScaffoldBody(routerSummary, installKey, onSelect = { installKey = it })
             if (flow.error != null) {
-                Box(Modifier.padding(horizontal = 20.dp)) { ErrorCard(flow.error!!) }
+                Box(Modifier.padding(horizontal = 20.dp)) { ErrorCard(flow.error!!.resolve()) }
             }
         }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             PrimaryButton(
-                when {
-                    flow.busy -> "Installing key…"
-                    installKey -> "Install key & finish"
-                    else -> "Finish"
-                },
+                stringResource(
+                    when {
+                        flow.busy -> R.string.onboarding_installing
+                        installKey -> R.string.onboarding_install_finish
+                        else -> R.string.onboarding_finish
+                    },
+                ),
                 onClick = {
                     if (installKey) flow.installAppKey { ok -> if (ok) onFinish() }
                     else onFinish()
@@ -413,7 +416,7 @@ fun OnboardingSshKeyScreen(flow: OnboardingFlow, routerSummary: String?, onFinis
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "You can remove the key any time in System → SSH keys.",
+                stringResource(R.string.onboarding_remove_later),
                 style = sans(11f, 400, Wrt.TextDim),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -446,30 +449,30 @@ private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, 
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Box(Modifier.size(7.dp).background(Wrt.AccentInk, CircleShape))
-                Text("Connected · $routerSummary", style = mono(10.5f, 500, Wrt.AccentInk), lineHeight = 15.sp)
+                Text(stringResource(R.string.onboarding_connected, routerSummary), style = mono(10.5f, 500, Wrt.AccentInk), lineHeight = 15.sp)
             }
         }
         Spacer(Modifier.height(24.dp))
-        Text("Skip the password next time", style = sans(24f, 650, letterSpacing = (-0.01).em))
+        Text(stringResource(R.string.onboarding_key_title), style = sans(24f, 650, letterSpacing = (-0.01).em))
         Spacer(Modifier.height(8.dp))
         Text(
-            "WrtPulse can install its own SSH key on the router, then sign in with the key from now on.",
+            stringResource(R.string.onboarding_key_body),
             style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 20.sp),
         )
         Spacer(Modifier.height(22.dp))
         KeyOption(
             selected = installKey,
-            title = "Install the app's key",
-            tag = "RECOMMENDED",
-            body = "Your password is used once to install the key, then discarded. Nothing is stored.",
+            title = stringResource(R.string.onboarding_option_key),
+            tag = stringResource(R.string.onboarding_tag_recommended),
+            body = stringResource(R.string.onboarding_option_key_body),
             onClick = { onSelect(true) },
         )
         Spacer(Modifier.height(10.dp))
         KeyOption(
             selected = !installKey,
-            title = "Keep using the password",
+            title = stringResource(R.string.onboarding_option_password),
             tag = null,
-            body = "Stored encrypted on this phone (Android Keystore), unlocked with your screen lock.",
+            body = stringResource(R.string.onboarding_option_password_body),
             onClick = { onSelect(false) },
         )
         Spacer(Modifier.height(22.dp))
@@ -483,12 +486,12 @@ private fun OnboardingScaffoldBody(routerSummary: String?, installKey: Boolean, 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("$", style = mono(11f, 500, Wrt.Green))
-            Text("tee -a /etc/dropbear/authorized_keys", style = mono(11f, 500, Wrt.TextSecondary), modifier = Modifier.weight(1f))
-            Text("view full command", style = sans(11f, 600, Wrt.AccentInk))
+            Text("tee -a /etc/dropbear/authorized_keys", style = mono(11f, 500, Wrt.TextSecondary), modifier = Modifier.weight(1f)) // i18n-keep: the command it runs
+            Text(stringResource(R.string.onboarding_view_command), style = sans(11f, 600, Wrt.AccentInk))
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Every action in WrtPulse can show the exact shell command it runs.",
+            stringResource(R.string.onboarding_commands_note),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.padding(start = 2.dp),
         )

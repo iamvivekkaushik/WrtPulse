@@ -14,6 +14,7 @@ import com.vivekkaushik.wrtpulse.ops.NETWORK_UCI
 import com.vivekkaushik.wrtpulse.ops.SWCONFIG_OUT
 import com.vivekkaushik.wrtpulse.ops.SwPort
 import kotlinx.coroutines.runBlocking
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -195,7 +196,7 @@ class LanStoreTest {
     fun `a subnet move warns that the connection ends`() {
         val s = store()
         s.stageRouterIp("192.168.2.1")
-        val notes = s.notes()
+        val notes = s.notesEn()
         assertTrue(notes.any { it.contains("This connection ends") })
         assertTrue(notes.any { it.contains("192.168.2.1") })
         // The pin follows the entry across the move, so there is no fingerprint to re-accept
@@ -208,14 +209,14 @@ class LanStoreTest {
     fun `an address that is not one is refused`() {
         val s = store()
         s.stageRouterIp("192.168.1.300")
-        assertTrue(s.problems().any { it.contains("not an IPv4 address") })
+        assertTrue(s.problemsEn().any { it.contains("not an IPv4 address") })
     }
 
     @Test
     fun `a mask with a hole in it is refused`() {
         val s = store()
         s.stageNetmask("255.0.255.0")
-        assertTrue(s.problems().any { it.contains("not a usable netmask") })
+        assertTrue(s.problemsEn().any { it.contains("not a usable netmask") })
     }
 
     /** A /31 has two addresses and both are reserved; no client could ever join it. */
@@ -223,22 +224,22 @@ class LanStoreTest {
     fun `a subnet too small to hold a client is refused`() {
         val s = store()
         s.stageNetmask("255.255.255.254")
-        assertTrue(s.problems().any { it.contains("no addresses for clients") })
+        assertTrue(s.problemsEn().any { it.contains("no addresses for clients") })
     }
 
     @Test
     fun `the router cannot hold the network or broadcast address`() {
         val network = store().apply { stageRouterIp("192.168.1.0") }
-        assertTrue(network.problems().any { it.contains("network address") })
+        assertTrue(network.problemsEn().any { it.contains("network address") })
         val broadcast = store().apply { stageRouterIp("192.168.1.255") }
-        assertTrue(broadcast.problems().any { it.contains("broadcast address") })
+        assertTrue(broadcast.problemsEn().any { it.contains("broadcast address") })
     }
 
     @Test
     fun `a dns entry that is not an address is refused`() {
         val s = store()
         s.stageDns(s.dns + "not-an-ip")
-        assertTrue(s.problems().any { it.contains("DNS not-an-ip") })
+        assertTrue(s.problemsEn().any { it.contains("DNS not-an-ip") })
     }
 
     /** uci replaces a whole list, so the ops delete it and build it back. */
@@ -250,7 +251,7 @@ class LanStoreTest {
             listOf("delete network.lan.dns", "add_list network.lan.dns='1.1.1.1'"),
             s.ops(),
         )
-        assertTrue(s.notes().any { it.contains("Clients still ask the router") })
+        assertTrue(s.notesEn().any { it.contains("Clients still ask the router") })
     }
 
     // ---- the DHCP server ----
@@ -262,35 +263,35 @@ class LanStoreTest {
         assertFalse(s.dhcpOn)
         assertEquals(listOf("set dhcp.lan.ignore='1'"), s.ops())
         assertEquals(listOf("dhcp"), s.packages())
-        assertTrue(s.notes().any { it.contains("until the lease expires") })
+        assertTrue(s.notesEn().any { it.contains("until the lease expires") })
     }
 
     @Test
     fun `a pool running past the end of the subnet is refused`() {
         val s = store()
         s.stagePoolStart("200")
-        assertTrue(s.problems().any { it.contains("runs past") })
+        assertTrue(s.problemsEn().any { it.contains("runs past") })
     }
 
     @Test
     fun `a pool covering the router's own address is refused`() {
         val s = store()
         s.stagePoolStart("1")
-        assertTrue(s.problems().any { it.contains("router's own address") })
+        assertTrue(s.problemsEn().any { it.contains("router's own address") })
     }
 
     @Test
     fun `an empty pool is refused`() {
         val s = store()
         s.stagePoolLimit("0")
-        assertTrue(s.problems().any { it.contains("would serve nobody") })
+        assertTrue(s.problemsEn().any { it.contains("would serve nobody") })
     }
 
     @Test
     fun `a lease time dnsmasq cannot read is refused`() {
         val s = store()
         s.stageLeaseTime("a while")
-        assertTrue(s.problems().any { it.contains("not a lease time") })
+        assertTrue(s.problemsEn().any { it.contains("not a lease time") })
     }
 
     /** Shrinking the pool leaves current leases outside it, which changes addresses later. */
@@ -299,7 +300,7 @@ class LanStoreTest {
         val s = store()
         s.stagePoolStart("100")
         s.stagePoolLimit("20")
-        assertTrue(s.notes().any { it.contains("outside the new pool") })
+        assertTrue(s.notesEn().any { it.contains("outside the new pool") })
     }
 
     @Test
@@ -353,35 +354,35 @@ class LanStoreTest {
     fun `a reservation needs a real mac`() {
         val s = store()
         s.addReservation("nas", "00:11:32", "192.168.1.60")
-        assertTrue(s.problems().any { it.contains("aa:bb:cc:dd:ee:ff") })
+        assertTrue(s.problemsEn().any { it.contains("aa:bb:cc:dd:ee:ff") })
     }
 
     @Test
     fun `a reservation outside the subnet is refused`() {
         val s = store()
         s.addReservation("nas", "00:11:32:6f:b2:45", "10.0.0.5")
-        assertTrue(s.problems().any { it.contains("outside 192.168.1.0/24") })
+        assertTrue(s.problemsEn().any { it.contains("outside 192.168.1.0/24") })
     }
 
     @Test
     fun `a reservation on the router's own address is refused`() {
         val s = store()
         s.addReservation("nas", "00:11:32:6f:b2:45", "192.168.1.1")
-        assertTrue(s.problems().any { it.contains("router's own address") })
+        assertTrue(s.problemsEn().any { it.contains("router's own address") })
     }
 
     @Test
     fun `two reservations for one address are refused`() {
         val s = store()
         s.addReservation("nas", "00:11:32:6f:b2:45", "192.168.1.61")
-        assertTrue(s.problems().any { it.contains("both reserve 192.168.1.61") })
+        assertTrue(s.problemsEn().any { it.contains("both reserve 192.168.1.61") })
     }
 
     @Test
     fun `one mac reserved twice is refused`() {
         val s = store()
         s.addReservation("nas-again", "84:2a:fd:1c:99:30", "192.168.1.62")
-        assertTrue(s.problems().any { it.contains("are both 84:2a:fd:1c:99:30") })
+        assertTrue(s.problemsEn().any { it.contains("are both 84:2a:fd:1c:99:30") })
     }
 
     /**
@@ -392,7 +393,7 @@ class LanStoreTest {
     fun `moving the subnet flags the reservations left behind`() {
         val s = store()
         s.stageRouterIp("192.168.2.1")
-        val problems = s.problems()
+        val problems = s.problemsEn()
         assertTrue(problems.any { it.contains("synology-nas") && it.contains("outside 192.168.2.0/24") })
         assertTrue(problems.any { it.contains("printer-hp") })
     }
@@ -409,7 +410,7 @@ class LanStoreTest {
         val s = store()
         s.stageDelete("dhcp.printer")
         assertEquals(listOf("delete dhcp.printer"), s.ops())
-        assertTrue(s.notes().any { it.contains("printer-hp") && it.contains("192.168.1.61") })
+        assertTrue(s.notesEn().any { it.contains("printer-hp") && it.contains("192.168.1.61") })
     }
 
     /** An edit to a section that is about to be deleted is noise; the delete supersedes it. */
@@ -426,7 +427,7 @@ class LanStoreTest {
         val s = store()
         s.stageDelete("dhcp.printer")
         s.addReservation("new-printer", "84:2a:fd:1c:99:31", "192.168.1.61")
-        assertTrue(s.problems().none { it.contains("both reserve") })
+        assertTrue(s.problemsEn().none { it.contains("both reserve") })
     }
 
     /**
@@ -461,11 +462,11 @@ class LanStoreTest {
     @Test
     fun `the sheet says where an address sits`() {
         val s = store()
-        assertEquals("in the static range below the pool", s.addressPlacement("192.168.1.60"))
-        assertEquals("inside the DHCP pool", s.addressPlacement("192.168.1.120"))
-        assertEquals("in the static range above the pool", s.addressPlacement("192.168.1.250"))
-        assertEquals("the router's own address", s.addressPlacement("192.168.1.1"))
-        assertEquals("outside the LAN subnet", s.addressPlacement("10.0.0.5"))
+        assertEquals("in the static range below the pool", s.addressPlacement("192.168.1.60")?.label?.en())
+        assertEquals("inside the DHCP pool", s.addressPlacement("192.168.1.120")?.label?.en())
+        assertEquals("in the static range above the pool", s.addressPlacement("192.168.1.250")?.label?.en())
+        assertEquals("the router's own address", s.addressPlacement("192.168.1.1")?.label?.en())
+        assertEquals("outside the LAN subnet", s.addressPlacement("10.0.0.5")?.label?.en())
         assertNull(s.addressPlacement("not-an-ip"))
     }
 
@@ -474,8 +475,8 @@ class LanStoreTest {
     fun `a reservation inside the pool is allowed with a warning`() {
         val s = store()
         s.addReservation("nas", "00:11:32:6f:b2:45", "192.168.1.120")
-        assertTrue(s.problems().isEmpty())
-        assertTrue(s.notes().any { it.contains("inside the DHCP pool") })
+        assertTrue(s.problemsEn().isEmpty())
+        assertTrue(s.notesEn().any { it.contains("inside the DHCP pool") })
     }
 
     // ---- VLANs ----
@@ -515,7 +516,7 @@ class LanStoreTest {
     fun `deleting the lan's own vlan is refused even if it is staged`() {
         val s = store()
         s.stageDelete("network.@bridge-vlan[0]")
-        assertTrue(s.problems().any { it.contains("removes br-lan.1") })
+        assertTrue(s.problemsEn().any { it.contains("removes br-lan.1") })
     }
 
     @Test
@@ -523,7 +524,7 @@ class LanStoreTest {
         val s = store()
         val vlan1 = s.vlanRows().single { it.vlan == 1 }
         vlan1.ports.forEach { s.setPort(s.vlanRows().single { row -> row.vlan == 1 }, it.name, PortState.Off) }
-        assertTrue(s.problems().any { it.contains("With no ports it stops existing") })
+        assertTrue(s.problemsEn().any { it.contains("With no ports it stops existing") })
     }
 
     @Test
@@ -531,7 +532,7 @@ class LanStoreTest {
         val s = store()
         s.stageDelete("network.@bridge-vlan[1]")
         assertEquals(listOf("delete network.@bridge-vlan[1]"), s.ops())
-        assertTrue(s.problems().isEmpty())
+        assertTrue(s.problemsEn().isEmpty())
     }
 
     @Test
@@ -553,21 +554,21 @@ class LanStoreTest {
     fun `a duplicate vlan id on the same bridge is refused`() {
         val s = store()
         s.addVlan(10)
-        assertTrue(s.problems().any { it.contains("already has a VLAN 10") })
+        assertTrue(s.problemsEn().any { it.contains("already has a VLAN 10") })
     }
 
     @Test
     fun `a vlan id outside the standard range is refused`() {
         val s = store()
         s.addVlan(5000)
-        assertTrue(s.problems().any { it.contains("1-4094") })
+        assertTrue(s.problemsEn().any { it.contains("1-4094") })
     }
 
     @Test
     fun `port changes warn about the wired sockets only`() {
         val s = store()
         s.setPort(s.vlanRows().single { it.vlan == 10 }, "lan1", PortState.Tagged)
-        assertTrue(s.notes().any { it.contains("wired sockets only") })
+        assertTrue(s.notesEn().any { it.contains("wired sockets only") })
     }
 
     // ---- the batch as a whole ----
@@ -626,11 +627,11 @@ class LanStoreTest {
 
     @Test
     fun `lease countdowns read as time left`() {
-        assertEquals("11 h left", LanStore.leaseLeft(nowS = 0, expiry = 11 * 3600 + 60))
-        assertEquals("45 m left", LanStore.leaseLeft(nowS = 0, expiry = 45 * 60))
-        assertEquals("2 d left", LanStore.leaseLeft(nowS = 0, expiry = 2 * 86400 + 5))
-        assertEquals("expired", LanStore.leaseLeft(nowS = 100, expiry = 50))
-        assertEquals("no lease", LanStore.leaseLeft(nowS = 100, expiry = 0))
+        assertEquals("11 h left", LanStore.leaseLeft(nowS = 0, expiry = 11 * 3600 + 60).en())
+        assertEquals("45 m left", LanStore.leaseLeft(nowS = 0, expiry = 45 * 60).en())
+        assertEquals("2 d left", LanStore.leaseLeft(nowS = 0, expiry = 2 * 86400 + 5).en())
+        assertEquals("expired", LanStore.leaseLeft(nowS = 100, expiry = 50).en())
+        assertEquals("no lease", LanStore.leaseLeft(nowS = 100, expiry = 0).en())
     }
 
     @Test
@@ -653,7 +654,7 @@ class LanStoreTest {
         assertEquals("192.168.1.1", s.routerIp)
         assertEquals(24, s.prefix)
         assertEquals("255.255.255.0", s.netmask)
-        assertTrue(s.problems().isEmpty())
+        assertTrue(s.problemsEn().isEmpty())
 
         s.stageRouterIp("192.168.5.1")
         assertEquals(listOf("set network.lan.ipaddr='192.168.5.1/24'"), s.ops())
@@ -784,7 +785,7 @@ class LanStoreTest {
     fun `notes name the socket with a link as the case does`() {
         val s = swStore(board = com.vivekkaushik.wrtpulse.ops.DECO_BOARD_SWITCH)
         s.setSwPort(s.swVlanRows().single(), 5, PortState.Off)
-        val notes = s.notes()
+        val notes = s.notesEn()
         assertTrue(notes.any { it.contains("LAN 1 has a link") })
         assertFalse(notes.any { it.contains("which number is which hole") })
         assertTrue(notes.any { it.startsWith("LAN 2 would be in no VLAN") })
@@ -888,7 +889,7 @@ class LanStoreTest {
         // refuse the apply before it built anything.
         val s = swStore(dhcp = DHCP_UCI.replace("192.168.1.", "192.168.0."), session = session)
         s.addSwVlan(2)
-        assertEquals(emptyList<String>(), s.problems())
+        assertEquals(emptyList<String>(), s.problemsEn())
         assertTrue(s.apply())
         assertEquals(
             "uci batch <<'WRTPULSE_EOF'\n" +
@@ -914,7 +915,7 @@ class LanStoreTest {
         s.addSwVlan(2)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 0, PortState.Off)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 5, PortState.Untagged)
-        assertTrue(s.problems().any { it.contains("does not include the CPU port") })
+        assertTrue(s.problemsEn().any { it.contains("does not include the CPU port") })
     }
 
     /** With two VLANs the CPU port has to be tagged or the router cannot tell them apart. */
@@ -923,7 +924,7 @@ class LanStoreTest {
         val s = swStore()
         s.addSwVlan(2)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 0, PortState.Untagged)
-        assertTrue(s.problems().any { it.contains("has to be tagged") })
+        assertTrue(s.problemsEn().any { it.contains("has to be tagged") })
     }
 
     @Test
@@ -931,14 +932,14 @@ class LanStoreTest {
         val s = swStore()
         s.addSwVlan(2)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 5, PortState.Untagged)
-        assertTrue(s.problems().any { it.contains("untagged in VLAN") })
+        assertTrue(s.problemsEn().any { it.contains("untagged in VLAN") })
     }
 
     @Test
     fun `taking the cpu port out of the lan's own vlan is refused`() {
         val s = swStore()
         s.setSwPort(s.swVlanRows().single(), 0, PortState.Off)
-        assertTrue(s.problems().any { it.contains("carries the LAN") })
+        assertTrue(s.problemsEn().any { it.contains("carries the LAN") })
     }
 
     @Test
@@ -954,7 +955,7 @@ class LanStoreTest {
         val s = swStore()
         s.addSwVlan(2)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 0, PortState.Off)
-        assertTrue(s.problems().any { it.contains("has no ports") })
+        assertTrue(s.problemsEn().any { it.contains("has no ports") })
     }
 
     /** Port numbers are the chip's, and link state is the only way to map them to holes. */
@@ -964,7 +965,7 @@ class LanStoreTest {
         s.addSwVlan(2)
         s.setSwPort(s.swVlanRows().single { it.vlan == 1 }, 5, PortState.Off)
         s.setSwPort(s.swVlanRows().single { it.vlan == 2 }, 5, PortState.Untagged)
-        val notes = s.notes()
+        val notes = s.notesEn()
         assertTrue(notes.any { it.contains("port 3") && it.contains("link") })
         // A new VLAN is a separated socket, not an uplink.
         assertTrue(notes.any { it.contains("firewall's wan zone") })
@@ -974,7 +975,7 @@ class LanStoreTest {
     fun `a socket left in no vlan is called out`() {
         val s = swStore()
         s.setSwPort(s.swVlanRows().single(), 5, PortState.Off)
-        assertTrue(s.notes().any { it.contains("in no VLAN at all") && it.contains("5") })
+        assertTrue(s.notesEn().any { it.contains("in no VLAN at all") && it.contains("5") })
     }
 
     /**
@@ -986,7 +987,7 @@ class LanStoreTest {
     fun `ports that were never in a vlan are not reported as stranded`() {
         val s = swStore()
         s.setSwPort(s.swVlanRows().single(), 4, PortState.Tagged)
-        assertTrue(s.notes().none { it.contains("in no VLAN at all") })
+        assertTrue(s.notesEn().none { it.contains("in no VLAN at all") })
     }
 
     /** VLAN mode off means the whole map is inert, so turning it on is staged visibly. */
@@ -1055,7 +1056,7 @@ class LanStoreTest {
         )
         assertTrue(s.cpuPortUnknown)
         s.setSwPort(s.swVlanRows().single(), 2, PortState.Tagged)
-        assertTrue(s.notes().any { it.contains("did not report which port is the CPU") })
+        assertTrue(s.notesEn().any { it.contains("did not report which port is the CPU") })
     }
 
     /** A board with no bridge VLANs has none to show, and nothing pretends otherwise. */
@@ -1360,7 +1361,7 @@ class BeforeApplyHookTest {
         }
         assertFalse(s.apply())
         assertTrue(ran)
-        assertTrue(s.error!!.contains("Snapshot before apply failed"))
+        assertTrue(s.error!!.en().contains("Snapshot before apply failed"))
         // The change is still staged: nothing was applied, nothing was lost.
         assertEquals(1, s.pendingCount)
     }
@@ -1381,7 +1382,7 @@ class BeforeApplyHookTest {
         s.stageMetric("wwan", "5")
         s.beforeApply = { throw com.vivekkaushik.wrtpulse.net.SshException.CommandFailed("sysupgrade -b", 1, "no space") }
         assertFalse(s.apply())
-        assertTrue(s.error!!.contains("sysupgrade -b"))
+        assertTrue(s.error!!.en().contains("sysupgrade -b"))
         assertEquals(1, s.pendingCount)
     }
 }
@@ -1481,7 +1482,7 @@ class TwoChipBoardTest {
     @Test
     fun `a running two-chip config raises no problem`() {
         val s = store()
-        assertEquals(emptyList<String>(), s.problems())
+        assertEquals(emptyList<String>(), s.problemsEn())
         assertFalse(s.cpuPortUnknown)
     }
 
@@ -1494,11 +1495,11 @@ class TwoChipBoardTest {
         assertEquals(listOf(SwPort(5, tagged = true)), draft.ports)
         s.setSwPort(s.swVlanRows().single { it.device == "switch1" && it.vlan == 1 }, 4, PortState.Off)
         s.setSwPort(s.swVlanRows().single { it.vlan == 3 }, 4, PortState.Untagged)
-        assertEquals(emptyList<String>(), s.problems())
+        assertEquals(emptyList<String>(), s.problemsEn())
         assertTrue(s.ops().any { it.endsWith(".device='switch1'") })
         assertTrue(s.ops().any { it.endsWith(".ports='4 5t'") })
         // The notes speak about the chip that changed.
-        assertTrue(s.notes().any { it.contains("on switch1") && it.contains("link") })
+        assertTrue(s.notesEn().any { it.contains("on switch1") && it.contains("link") })
     }
 
     /** Dropping the second chip's CPU port is still caught — by that chip's number. */
@@ -1509,9 +1510,9 @@ class TwoChipBoardTest {
         // Rows are snapshots: re-read between taps, as the screen does.
         s.setSwPort(s.swVlanRows().single { it.vlan == 3 }, 5, PortState.Off)
         s.setSwPort(s.swVlanRows().single { it.vlan == 3 }, 4, PortState.Untagged)
-        assertTrue(s.problems().any { it.contains("on switch1") && it.contains("CPU port (5)") })
+        assertTrue(s.problemsEn().any { it.contains("on switch1") && it.contains("CPU port (5)") })
         // And switch0's VLANs, untouched, are not accused of missing port 5.
-        assertFalse(s.problems().any { it.contains("VLAN 2") })
+        assertFalse(s.problemsEn().any { it.contains("VLAN 2") })
     }
 
     /** Port 0 untagged in VLAN 1 on each chip is two ports, not one port twice. */
@@ -1519,8 +1520,8 @@ class TwoChipBoardTest {
     fun `the same port number on two chips is two ports`() {
         val s = store()
         s.setSwPort(s.swVlanRows().single { it.device == "switch0" && it.vlan == 2 }, 0, PortState.Untagged)
-        assertFalse(s.problems().any { it.contains("untagged in VLAN 1 and 1") })
-        assertEquals(emptyList<String>(), s.problems())
+        assertFalse(s.problemsEn().any { it.contains("untagged in VLAN 1 and 1") })
+        assertEquals(emptyList<String>(), s.problemsEn())
     }
 
     /** A chip that never carried the LAN's VLAN is not accused of removing it. */
@@ -1528,10 +1529,10 @@ class TwoChipBoardTest {
     fun `only the chip that carried the lan vlan can lose it`() {
         val s = store(switch1Vlan = 2)
         s.addSwVlan(3, "switch1")
-        assertFalse(s.problems().any { it.contains("removes it") })
+        assertFalse(s.problemsEn().any { it.contains("removes it") })
         // Whereas on switch0 it is the LAN, and going is a problem.
         s.stageDelete("network.@switch_vlan[0]")
-        assertTrue(s.problems().any { it.contains("on switch0") && it.contains("removes it") })
+        assertTrue(s.problemsEn().any { it.contains("on switch0") && it.contains("removes it") })
     }
 
     /** Both chips usually carry the LAN's VLAN; the second losing it strands its sockets. */
@@ -1539,7 +1540,7 @@ class TwoChipBoardTest {
     fun `the second chip losing the lan vlan is said in its own terms`() {
         val s = store()
         s.stageDelete("network.@switch_vlan[2]")
-        val problem = s.problems().single { it.contains("removes it") }
+        val problem = s.problemsEn().single { it.contains("removes it") }
         assertTrue(problem, problem.contains("on switch1") && problem.contains("every socket on switch1"))
     }
 
@@ -1550,3 +1551,8 @@ class TwoChipBoardTest {
         assertEquals(2, s.freeSwVlanId("switch1"))
     }
 }
+
+/** The English of the store's refusals and notes, the way the screen shows them (#18). */
+private fun LanStore.problemsEn(): List<String> = problems().map { it.en() }
+
+private fun LanStore.notesEn(): List<String> = notes().map { it.en() }

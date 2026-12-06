@@ -30,15 +30,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.RouteDraft
 import com.vivekkaushik.wrtpulse.data.RouteRow
 import com.vivekkaushik.wrtpulse.data.RouteStore
 import com.vivekkaushik.wrtpulse.data.WanStore
 import com.vivekkaushik.wrtpulse.ops.KernelRoute
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
@@ -57,7 +62,9 @@ import kotlinx.coroutines.launch
 
 private const val ROUTES_REFRESH_MS = 10_000L
 
-private enum class RtTab(val label: String) { Configured("Configured"), Kernel("Kernel table") }
+private enum class RtTab(@param:StringRes val label: Int) {
+    Configured(R.string.routes_tab_configured), Kernel(R.string.routes_tab_kernel)
+}
 
 private sealed interface RtRoute {
     data object List : RtRoute
@@ -90,16 +97,16 @@ private fun RoutesList(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, o
     var tab by remember { mutableStateOf(RtTab.Configured) }
     var reviewOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Static routes", onBack) {
+        FormTopBar(stringResource(R.string.routes_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier.border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage its routes.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.routes_no_router), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -108,7 +115,7 @@ private fun RoutesList(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, o
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             RtTab.entries.forEach { entry ->
-                FilterChip(entry.label, tab == entry, size = 11f, padH = 11.dp, padV = 5.dp) { tab = entry }
+                FilterChip(stringResource(entry.label), tab == entry, size = 11f, padH = 11.dp, padV = 5.dp) { tab = entry }
             }
         }
         PullToRefresh(Modifier.weight(1f), onRefresh = { if (!store.applying && !store.refreshPaused) store.load() }) {
@@ -130,8 +137,8 @@ private fun RoutesList(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, o
         if (store.pendingCount > 0) {
             FormActionBar(
                 pendingCount = store.pendingCount,
-                countLabel = "Unsaved route changes",
-                saveLabel = "Review & Apply",
+                countLabel = stringResource(R.string.routes_unsaved),
+                saveLabel = stringResource(R.string.common_review_apply),
                 saveEnabled = true,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -160,23 +167,20 @@ private fun ConfiguredTab(store: RouteStore, onAdd: () -> Unit, onEdit: (RouteRo
     ) {
         if (!store.loaded) {
             Text(
-                store.error ?: "reading routes over ssh…",
+                store.error?.resolve() ?: stringResource(R.string.routes_reading),
                 style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
             )
         }
-        store.notice?.let { NoteCard(it) }
+        store.notice?.let { NoteCard(it.resolve()) }
         if (rows.isEmpty() && store.loaded) {
-            RoutesEmptyCard(
-                "No static routes. Everything not on a local subnet follows the default route " +
-                    "out of the primary uplink; a route here sends one destination somewhere else."
-            )
+            RoutesEmptyCard(stringResource(R.string.routes_empty))
         }
         rows.forEach { row ->
             SwipeToReveal(
                 actions = listOf(
-                    RevealAction("Edit", WrtIcons.Pencil, Wrt.TextSecondary) { onEdit(row) },
+                    RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.TextSecondary) { onEdit(row) },
                     RevealAction(
-                        if (row.deleting) "Keep" else "Delete",
+                        stringResource(if (row.deleting) R.string.routes_action_keep else R.string.common_action_delete),
                         WrtIcons.Trash,
                         Wrt.Red,
                     ) { if (row.deleting) store.undoDelete(row.section) else store.removeRoute(row.section) },
@@ -189,13 +193,13 @@ private fun ConfiguredTab(store: RouteStore, onAdd: () -> Unit, onEdit: (RouteRo
         }
         if (rows.isNotEmpty()) {
             Text(
-                "Swipe left for edit · delete. Toggles apply after review.",
+                stringResource(R.string.routes_swipe_hint),
                 style = sans(10.5f, 400, Wrt.TextDim),
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 textAlign = TextAlign.Center,
             )
         }
-        RoutesDashedAction("Add route", onAdd)
+        RoutesDashedAction(stringResource(R.string.routes_add), onAdd)
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -228,18 +232,27 @@ private fun RouteCard(row: RouteRow, modifier: Modifier, onToggle: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (row.ipv6) MonoTag("IPv6", color = dim, size = 8.5f)
-            if (row.type != "unicast") MonoTag(row.type, color = Wrt.Amber, size = 8.5f)
-            if (row.isDraft) MonoTag(if (row.editing) "EDITED" else "NEW", color = Wrt.AccentInk, size = 8.5f)
-            if (row.deleting) MonoTag("DELETING", color = Wrt.Red, size = 8.5f)
+            if (row.ipv6) MonoTag("IPv6", color = dim, size = 8.5f) // i18n-keep: protocol name
+            if (row.type != "unicast") MonoTag(row.type, color = Wrt.Amber, size = 8.5f) // i18n-keep: route type, as uci has it
+            if (row.isDraft) {
+                MonoTag(
+                    stringResource(if (row.editing) R.string.common_tag_edited else R.string.common_tag_new),
+                    color = Wrt.AccentInk,
+                    size = 8.5f,
+                )
+            }
+            if (row.deleting) MonoTag(stringResource(R.string.common_tag_deleting), color = Wrt.Red, size = 8.5f)
             FlexSpacer()
             if (!row.isDraft && !row.deleting) WToggle(!row.disabled, onToggle)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.AccentInk else Wrt.BorderInput)
             Text(
-                (if (row.gateway.isNotEmpty()) "via ${row.gateway} " else "") + "on ${row.iface}" +
-                    (if (row.metric.isNotEmpty()) " · metric ${row.metric}" else ""),
+                listOfNotNull(
+                    if (row.gateway.isNotEmpty()) stringResource(R.string.routes_row_via_on, row.gateway, row.iface)
+                    else stringResource(R.string.routes_row_on, row.iface),
+                    row.metric.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.routes_row_metric, it) },
+                ).joinToString(" · "),
                 style = mono(11f, 500, dim),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -248,12 +261,14 @@ private fun RouteCard(row: RouteRow, modifier: Modifier, onToggle: () -> Unit) {
             val live = row.live
             StatusDot(if (live != null) Wrt.Green else Wrt.DotOff, 6.dp)
             Text(
-                when {
-                    live != null -> "in kernel"
-                    row.isDraft -> "after apply"
-                    row.disabled -> "disabled"
-                    else -> "not in kernel"
-                },
+                stringResource(
+                    when {
+                        live != null -> R.string.routes_status_in_kernel
+                        row.isDraft -> R.string.routes_status_after_apply
+                        row.disabled -> R.string.routes_status_disabled
+                        else -> R.string.routes_status_not_in_kernel
+                    }
+                ),
                 style = mono(9.5f, 500, if (live != null) Wrt.Green else Wrt.TextDim),
             )
         }
@@ -272,18 +287,17 @@ private fun KernelTab(store: RouteStore) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            "What the kernel holds right now, from `ip route show` — static routes, the ones netifd " +
-                "adds for each interface, and what DHCP handed over. Refreshes every ${ROUTES_REFRESH_MS / 1000} s.",
+            stringResource(R.string.routes_kernel_intro, (ROUTES_REFRESH_MS / 1000).toInt()),
             style = sans(11f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(bottom = 4.dp),
         )
-        if (rows.isEmpty() && store.loaded) RoutesEmptyCard("The kernel reported no routes.")
+        if (rows.isEmpty() && store.loaded) RoutesEmptyCard(stringResource(R.string.routes_kernel_empty))
         var family: Boolean? = null
         rows.forEach { (k, static) ->
             if (family != k.ipv6) {
                 family = k.ipv6
                 Text(
-                    if (k.ipv6) "IPV6" else "IPV4",
+                    if (k.ipv6) "IPV6" else "IPV4", // i18n-keep-all: protocol names
                     style = mono(9.5f, 600, Wrt.TextDim),
                     modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                 )
@@ -306,7 +320,7 @@ private fun KernelRow(k: KernelRoute, static: Boolean) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (isDefault) "default" else k.dst,
+                if (isDefault) "default" else k.dst, // i18n-keep: iproute2's word for 0.0.0.0/0
                 style = mono(12.5f, 650, if (isDefault) Wrt.AccentInk else Wrt.TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -314,17 +328,18 @@ private fun KernelRow(k: KernelRoute, static: Boolean) {
                 // weighted spacer split the slack and left the metric floating on short targets.
                 modifier = Modifier.weight(1f),
             )
-            if (k.type != "unicast") MonoTag(k.type, color = Wrt.Amber, size = 8.5f)
-            if (static) MonoTag("STATIC", color = Wrt.AccentInk, size = 8.5f)
-            k.metric?.let { Text("metric $it", style = mono(9.5f, 500, Wrt.TextDim)) }
+            if (k.type != "unicast") MonoTag(k.type, color = Wrt.Amber, size = 8.5f) // i18n-keep: route type, as iproute2 prints it
+            if (static) MonoTag(stringResource(R.string.routes_tag_static), color = Wrt.AccentInk, size = 8.5f)
+            k.metric?.let { Text(stringResource(R.string.routes_row_metric, it.toString()), style = mono(9.5f, 500, Wrt.TextDim)) }
         }
         Text(
             listOfNotNull(
-                k.via.takeIf { it.isNotEmpty() }?.let { "via $it" },
-                k.dev.takeIf { it.isNotEmpty() }?.let { "dev $it" },
-                k.proto.takeIf { it.isNotEmpty() }?.let { "proto $it" },
-                k.scope.takeIf { it.isNotEmpty() }?.let { "scope $it" },
-                k.src.takeIf { it.isNotEmpty() }?.let { "src $it" },
+                // iproute2's own keywords, as `ip route show` prints them.
+                k.via.takeIf { it.isNotEmpty() }?.let { "via $it" }, // i18n-keep: iproute2 keyword
+                k.dev.takeIf { it.isNotEmpty() }?.let { "dev $it" }, // i18n-keep: iproute2 keyword
+                k.proto.takeIf { it.isNotEmpty() }?.let { "proto $it" }, // i18n-keep: iproute2 keyword
+                k.scope.takeIf { it.isNotEmpty() }?.let { "scope $it" }, // i18n-keep: iproute2 keyword
+                k.src.takeIf { it.isNotEmpty() }?.let { "src $it" }, // i18n-keep: iproute2 keyword
             ).joinToString(" · ").ifEmpty { "—" },
             style = mono(10f, 500, Wrt.TextTertiary),
             modifier = Modifier.padding(top = 4.dp),
@@ -342,51 +357,50 @@ private fun KernelRow(k: KernelRoute, static: Boolean) {
 private fun EditRouteScreen(store: RouteStore, initial: RouteDraft, onBack: () -> Unit) {
     var draft by remember(initial.id) { mutableStateOf(initial) }
     var attempted by remember { mutableStateOf(false) }
-    var advanced by remember { mutableStateOf(initial.mtu.isNotEmpty() || initial.table.isNotEmpty() || initial.type != "unicast" || initial.onlink) }
+    var advanced by remember { mutableStateOf(initial.mtu.isNotEmpty() || initial.table.isNotEmpty() || initial.type != "unicast" || initial.onlink) } // i18n-keep: route type
     val problem = store.routeProblem(draft)
     val editing = draft.replaces != null
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Static routes", onBack)
+        FormTopBar(stringResource(R.string.routes_title), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (editing) "Edit route" else "Add route", style = sans(16f, 650))
+                Text(stringResource(if (editing) R.string.routes_edit else R.string.routes_add), style = sans(16f, 650))
                 FlexSpacer()
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MaskChip("IPv4", !draft.ipv6) { if (!editing) draft = draft.copy(ipv6 = false) }
-                    MaskChip("IPv6", draft.ipv6) { if (!editing) draft = draft.copy(ipv6 = true) }
+                    MaskChip("IPv4", !draft.ipv6) { if (!editing) draft = draft.copy(ipv6 = false) } // i18n-keep: protocol name
+                    MaskChip("IPv6", draft.ipv6) { if (!editing) draft = draft.copy(ipv6 = true) } // i18n-keep: protocol name
                 }
             }
             if (editing) {
                 Text(
-                    "Rewrites ${draft.replaces} in place. The family cannot change — a route6 is a different section type.",
+                    stringResource(R.string.routes_edit_note, draft.replaces.orEmpty()),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Column(Modifier.padding(top = 12.dp)) {
-                FieldLabel("DESTINATION")
+                FieldLabel(stringResource(R.string.routes_label_destination))
                 FormTextField(draft.target, { draft = draft.copy(target = it.trim()) })
                 Text(
-                    if (draft.ipv6) "A prefix — 2001:db8::/32 — or ::/0 for everything."
-                    else "A network in CIDR form — 10.20.0.0/16 — a bare address for one host, or 0.0.0.0/0 for everything.",
+                    stringResource(if (draft.ipv6) R.string.routes_hint_target_v6 else R.string.routes_hint_target_v4),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 5.dp),
                 )
             }
             Column(Modifier.padding(top = 11.dp)) {
-                FieldLabel("GATEWAY")
+                FieldLabel(stringResource(R.string.routes_label_gateway))
                 FormTextField(draft.gateway, { draft = draft.copy(gateway = it.trim()) })
                 Text(
-                    "The next hop, on the interface's own subnet. Leave empty for a route straight out of " +
-                        "the interface, or for a ${if (draft.type == "unicast") "blackhole or unreachable" else draft.type} route.",
+                    if (draft.type == "unicast") stringResource(R.string.routes_hint_gateway_unicast) // i18n-keep: route type
+                    else stringResource(R.string.routes_hint_gateway_type, draft.type),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 5.dp),
                 )
             }
             Column(Modifier.padding(top = 11.dp)) {
-                FieldLabel("INTERFACE")
+                FieldLabel(stringResource(R.string.routes_label_interface))
                 Row(
                     Modifier.padding(top = 6.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -400,14 +414,14 @@ private fun EditRouteScreen(store: RouteStore, initial: RouteDraft, onBack: () -
                     }
                 }
                 if (store.interfaces.isEmpty()) {
-                    Text("No interfaces read yet.", style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp))
+                    Text(stringResource(R.string.routes_no_interfaces), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp))
                 }
             }
             Column(Modifier.padding(top = 11.dp)) {
-                FieldLabel("METRIC")
+                FieldLabel(stringResource(R.string.routes_label_metric))
                 FormTextField(draft.metric, { draft = draft.copy(metric = it.filter(Char::isDigit).take(10)) })
                 Text(
-                    "Lower wins when two routes cover the same destination. Empty is 0.",
+                    stringResource(R.string.routes_hint_metric),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 5.dp),
                 )
@@ -415,8 +429,8 @@ private fun EditRouteScreen(store: RouteStore, initial: RouteDraft, onBack: () -
             Spacer(Modifier.height(11.dp))
             ToggleCard {
                 ToggleRow(
-                    title = "Advanced",
-                    body = "MTU, routing table, route type, onlink",
+                    title = stringResource(R.string.routes_advanced),
+                    body = stringResource(R.string.routes_advanced_body),
                     checked = advanced,
                     divider = advanced,
                 ) { advanced = !advanced }
@@ -424,64 +438,66 @@ private fun EditRouteScreen(store: RouteStore, initial: RouteDraft, onBack: () -
                     Column(Modifier.padding(bottom = 12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(Modifier.weight(1f)) {
-                                FieldLabel("MTU")
+                                FieldLabel(stringResource(R.string.routes_label_mtu))
                                 FormTextField(draft.mtu, { draft = draft.copy(mtu = it.filter(Char::isDigit).take(5)) })
                             }
                             Column(Modifier.weight(1f)) {
-                                FieldLabel("TABLE")
+                                FieldLabel(stringResource(R.string.routes_label_table))
                                 FormTextField(draft.table, { draft = draft.copy(table = it.trim()) })
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        FieldLabel("TYPE")
+                        FieldLabel(stringResource(R.string.routes_label_type))
                         Row(
                             Modifier.padding(top = 6.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             RouteStore.ROUTE_TYPES.forEach { t ->
                                 MaskChip(t, draft.type == t) {
-                                    draft = draft.copy(type = t, gateway = if (t == "unicast") draft.gateway else "")
+                                    draft = draft.copy(type = t, gateway = if (t == "unicast") draft.gateway else "") // i18n-keep: route type
                                 }
                             }
                         }
                         Text(
-                            when (draft.type) {
-                                "unicast" -> "A normal route: forward towards the gateway or out of the interface."
-                                "blackhole" -> "Packets are dropped silently."
-                                "unreachable" -> "Packets are dropped and the sender is told so (ICMP unreachable)."
-                                "prohibit" -> "Packets are dropped with an ICMP administratively-prohibited."
-                                "throw" -> "Stop this table's lookup and fall through to the next rule."
-                                else -> "Rarely needed outside the kernel's own local table."
-                            },
+                            stringResource(
+                                when (draft.type) {
+                                    "unicast" -> R.string.routes_type_unicast // i18n-keep: route type
+                                    "blackhole" -> R.string.routes_type_blackhole // i18n-keep: route type
+                                    "unreachable" -> R.string.routes_type_unreachable // i18n-keep: route type
+                                    "prohibit" -> R.string.routes_type_prohibit // i18n-keep: route type
+                                    "throw" -> R.string.routes_type_throw // i18n-keep: route type
+                                    else -> R.string.routes_type_other
+                                }
+                            ),
                             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 16.sp),
                             modifier = Modifier.padding(top = 5.dp),
                         )
                         Spacer(Modifier.height(4.dp))
                         ToggleRow(
-                            title = "Gateway is on-link",
-                            body = "Pretend the gateway is directly reachable even when it is outside the subnet",
+                            title = stringResource(R.string.routes_onlink),
+                            body = stringResource(R.string.routes_onlink_body),
                             checked = draft.onlink,
                             divider = true,
                         ) { draft = draft.copy(onlink = !draft.onlink) }
                         ToggleRow(
-                            title = "Disabled",
-                            body = "Keep the route in the config without installing it",
+                            title = stringResource(R.string.routes_disabled),
+                            body = stringResource(R.string.routes_disabled_body),
                             checked = draft.disabled,
                             divider = false,
                         ) { draft = draft.copy(disabled = !draft.disabled) }
                     }
                 }
             }
-            if (attempted && problem != null) ProblemCard(problem, top = 10.dp)
+            if (attempted && problem != null) ProblemCard(problem.resolve(), top = 10.dp)
             Text(
-                "$ uci set network.${draft.replaces ?: "wrtpulse_route${if (draft.ipv6) "6" else ""}_${draft.id}"}.target='${draft.target}'",
+                "$ uci set network.${draft.replaces ?: "wrtpulse_route${if (draft.ipv6) "6" else ""}_${draft.id}"}.target='${draft.target}'", // i18n-keep-all: the command shown
                 style = mono(10f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 10.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(13.dp))
-            PrimaryButton(if (editing) "Stage change" else "Stage route") {
+            PrimaryButton(stringResource(if (editing) R.string.routes_stage_change else R.string.routes_stage_route)) {
                 attempted = true
                 if (store.stageRoute(draft) == null) onBack()
             }
@@ -500,13 +516,13 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
     val problems = store.problems()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review route changes", style = sans(16f, 650))
+            Text(stringResource(R.string.routes_review_title), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+            val ops = store.ops().size
+            Text(pluralStringResource(R.plurals.common_review_ops, ops, ops), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These commands run on the router when you apply, then the network reloads — netifd " +
-                "re-evaluates every interface's routes, so the uplinks blink for a second.",
+            stringResource(R.string.routes_review_intro),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -520,7 +536,7 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
                 // uci paths are long; a wrapped `+` on its own line reads as a separate change.
                 .horizontalScroll(rememberScrollState()),
         ) {
-            Text("# network", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            Text("# network", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp)) // i18n-keep: the uci config's name, as a comment
             store.diffLines().forEach { (line, added) ->
                 Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
             }
@@ -537,7 +553,7 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Amber)
-                Text(note, style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
+                Text(note.resolve(), style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
             }
         }
         Row(
@@ -551,20 +567,15 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
         ) {
             Icon(WrtIcons.Shield, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.AccentInk)
             Text(
-                "Rollback armed — the router keeps a copy of /etc/config/network and puts it back " +
-                    "unless WrtPulse reaches it again within ${WanStore.ROLLBACK_SECONDS} s. A route that " +
-                    "sends the phone's own traffic the wrong way is exactly what this is for.",
+                stringResource(R.string.routes_review_rollback, WanStore.ROLLBACK_SECONDS),
                 style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
             )
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
-        store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
+        store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(14.dp))
-        val label = when {
-            store.applying -> "Applying…"
-            store.pendingCount == 1 -> "Apply 1 change"
-            else -> "Apply ${store.pendingCount} changes"
-        }
+        val label = if (store.applying) stringResource(R.string.common_applying)
+        else pluralStringResource(R.plurals.common_apply_changes, store.pendingCount, store.pendingCount)
         if (problems.isEmpty() && !store.applying) {
             PrimaryButton(label, onClick = onApply)
         } else {
@@ -576,7 +587,7 @@ private fun RoutesReviewSheet(store: RouteStore?, onApply: () -> Unit, onRevertA
             ) { Text(label, style = sans(13.5f, 650, Wrt.TextDim)) }
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(onClick = onRevertAll), contentAlignment = Alignment.Center) {
-            Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }

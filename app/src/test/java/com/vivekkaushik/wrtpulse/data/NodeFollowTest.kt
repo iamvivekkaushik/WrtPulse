@@ -16,6 +16,7 @@ import com.vivekkaushik.wrtpulse.ops.NETDEV_LINES
 import com.vivekkaushik.wrtpulse.ops.NETWORK_UCI
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import kotlinx.coroutines.runBlocking
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -172,8 +173,8 @@ class NodeFollowTest {
         s.openNode = { nodes[it.identity] }
         s.nodeMoved = { node, host -> moved += node.name to host }
         s.stageRouterIp("192.168.2.1")
-        assertEquals(emptyList<String>(), s.problems())
-        assertTrue(s.notes().any { it.contains("Node 2 192.168.1.2 → 192.168.2.2") && it.contains("Node 3 192.168.1.3 → 192.168.2.3") })
+        assertEquals(emptyList<String>(), s.problemsEn())
+        assertTrue(s.notesEn().any { it.contains("Node 2 192.168.1.2 → 192.168.2.2") && it.contains("Node 3 192.168.1.3 → 192.168.2.3") })
 
         assertTrue(s.apply())
         assertEquals("192.168.2.1", s.movedTo)
@@ -204,8 +205,12 @@ class NodeFollowTest {
 
         assertFalse(s.apply())
         assertNull(s.movedTo)
-        assertEquals(listOf("Node 3: no saved key or password"), s.unreachableNodes.toList())
-        assertTrue(s.error!!.startsWith("Nothing was moved."))
+        assertEquals(listOf("Node 3: no saved key or password"), s.unreachableNodes.map { it.en() })
+        assertEquals(
+            "Nothing was moved. Node 3: no saved key or password. A node left behind stays on the old subnet, " +
+                "where nothing answers — no internet, and no way for this app to reach it.",
+            s.error!!.en(),
+        )
         assertTrue(log.lines.none { it.startsWith("primary") })
         // The one that was told is stood down again.
         assertEquals(Commands.FOLLOW_CANCEL, reachable.commands.last())
@@ -268,7 +273,7 @@ class NodeFollowTest {
         s.nodes = listOf(row(2, "Node 2", "192.168.0.2"))
         s.openNode = { error("a node off the lan cannot be reached") }
         s.stageRouterIp("192.168.2.1")
-        assertTrue(s.notes().any { it.startsWith("Node 2 (192.168.0.2) is saved at an address outside this LAN") })
+        assertTrue(s.notesEn().any { it.startsWith("Node 2 (192.168.0.2) is saved at an address outside this LAN") })
         assertTrue(s.apply())
     }
 
@@ -286,8 +291,13 @@ class NodeFollowTest {
         }
         // A new address in the same subnet is fine.
         s.stageRouterIp("192.168.1.3")
-        assertTrue(s.problems().none { it.contains("goes out through") })
+        assertTrue(s.problemsEn().none { it.contains("goes out through") })
         s.stageRouterIp("192.168.5.2")
-        assertTrue(s.problems().any { it.startsWith("This router's LAN goes out through 192.168.1.1") })
+        assertTrue(s.problemsEn().any { it.startsWith("This router's LAN goes out through 192.168.1.1") })
     }
 }
+
+/** The English of the store's refusals and notes, the way the screen shows them (#18). */
+private fun LanStore.problemsEn(): List<String> = problems().map { it.en() }
+
+private fun LanStore.notesEn(): List<String> = notes().map { it.en() }

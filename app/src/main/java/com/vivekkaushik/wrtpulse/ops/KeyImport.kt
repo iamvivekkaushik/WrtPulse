@@ -2,6 +2,8 @@ package com.vivekkaushik.wrtpulse.ops
 
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.io.ByteArrayOutputStream
 import java.nio.CharBuffer
 import java.util.Base64
@@ -38,7 +40,7 @@ object KeyImport {
 
     sealed interface Read {
         /** Not a key the app can use, and why, in a sentence for the screen. */
-        data class Unreadable(val reason: String) : Read
+        data class Unreadable(val reason: UiText) : Read
 
         /**
          * A key file JSch could open. [public] is null while it is encrypted in a form that
@@ -64,7 +66,7 @@ object KeyImport {
             override fun toString() = "Done(${public.type}, ${public.fingerprint})"
         }
 
-        data class Failed(val reason: String) : Unlock
+        data class Failed(val reason: UiText) : Unlock
     }
 
     /**
@@ -72,20 +74,15 @@ object KeyImport {
      */
     fun read(input: ByteArray): Read {
         if (input.size > MAX_BYTES) {
-            return Read.Unreadable(
-                "That is ${input.size / 1024} KB. A private key is a few KB at most, so this isn't one."
-            )
+            return Read.Unreadable(UiText.res(R.string.keyimport_read_too_big, input.size / 1024))
         }
         val text = normalize(input)
         try {
-            if (text.isEmpty()) return Read.Unreadable("There is nothing in it.")
+            if (text.isEmpty()) return Read.Unreadable(UiText.res(R.string.keyimport_read_empty))
             val first = firstLine(text)
             val format = formatOf(first)
             when (format) {
-                Format.PUBLIC -> return Read.Unreadable(
-                    "That is a public key, the half that goes on the router. Use the private half: " +
-                        "the file without .pub."
-                )
+                Format.PUBLIC -> return Read.Unreadable(UiText.res(R.string.keyimport_read_public))
                 Format.OTHER -> return Read.Unreadable(unknownReason(text))
                 else -> Unit
             }
@@ -123,7 +120,7 @@ object KeyImport {
             try {
                 if (kp.isEncrypted) {
                     if (passphrase == null || passphrase.isEmpty()) {
-                        return Unlock.Failed("It is encrypted. Type its passphrase.")
+                        return Unlock.Failed(UiText.res(R.string.keyimport_unlock_needs_passphrase))
                     }
                     val bytes = utf8(passphrase)
                     val opened = try {
@@ -147,12 +144,10 @@ object KeyImport {
                 if (!halvesMatch(kp)) {
                     return Unlock.Failed(
                         if (format == Format.PUTTY && passphrase != null) wrongPassphrase(format)
-                        else "Its private half doesn't match its public half, so it can't sign in."
+                        else UiText.res(R.string.keyimport_unlock_halves)
                     )
                 }
-                val pem = writeOpenSsh(kp) ?: return Unlock.Failed(
-                    "WrtPulse read it but couldn't rewrite it in the form it keeps keys in."
-                )
+                val pem = writeOpenSsh(kp) ?: return Unlock.Failed(UiText.res(R.string.keyimport_unlock_rewrite))
                 return Unlock.Done(pem, publicOf(type, blob, kp.publicKeyComment), bits(kp, type))
             } catch (_: Exception) {
                 return Unlock.Failed(cantRead(format, text))
@@ -167,14 +162,12 @@ object KeyImport {
     }
 
     /** Why the app itself can't sign in with this type, or null when it can. */
-    fun appRefuses(type: String): String? = when {
+    fun appRefuses(type: String): UiText? = when {
         type in SIGNS_IN_WITH -> null
-        type == "ssh-dss" ->
-            "It is a DSA key (ssh-dss). OpenSSH and dropbear stopped taking those as too weak, and " +
-                "WrtPulse can't sign in with one."
-        type == "ssh-ed448" -> "It is an Ed448 key. dropbear has no Ed448, and WrtPulse can't sign in with one."
-        type.isEmpty() -> "WrtPulse couldn't tell what kind of key it is."
-        else -> "WrtPulse can't sign in with a $type key."
+        type == "ssh-dss" -> UiText.res(R.string.keyimport_refuse_dsa)
+        type == "ssh-ed448" -> UiText.res(R.string.keyimport_refuse_ed448)
+        type.isEmpty() -> UiText.res(R.string.keyimport_refuse_unknown)
+        else -> UiText.res(R.string.keyimport_refuse_type, type)
     }
 
     // ── The router's side ──────────────────────────────────────────────────────
@@ -218,9 +211,9 @@ object KeyImport {
     }
 
     /** Why this router's dropbear can't take the type, or null — including when it can't be told. */
-    fun routerRefuses(type: String, types: DropbearTypes?): String? {
+    fun routerRefuses(type: String, types: DropbearTypes?): UiText? {
         if (types == null || types.takes(type)) return null
-        return "dropbear on this router can't use ${label(type)} keys. It takes ${types.words}."
+        return UiText.res(R.string.keyimport_router_refuses, label(type), types.words)
     }
 
     /** "ED25519", "ECDSA P-256", "RSA" — for the tag and for sentences. */
@@ -335,7 +328,7 @@ object KeyImport {
     data class Plan(
         val key: AuthorizedKey,
         /** Why it can't go ahead; nothing is written when this is set. */
-        val blocked: String?,
+        val blocked: UiText?,
         /** Its plain line in authorized_keys, as dropbear reads one, when it is already there. */
         val onRouter: AuthorizedKey?,
         /** The command that adds it first, when it is not on the router yet. */
@@ -357,21 +350,17 @@ object KeyImport {
         val add = if (onRouter == null) Commands.authorizeKey(key.type, key.blob, key.comment) else null
         val currentRow = current?.let { c -> router.keys.firstOrNull { it.blob == c.blob } }
         val blocked = when {
-            current != null && current.blob == key.blob -> "WrtPulse already signs in to this router with this key."
+            current != null && current.blob == key.blob -> UiText.res(R.string.keyimport_blocked_same)
             appRefuses(key.type) != null -> appRefuses(key.type)
             routerRefuses(key.type, router.types) != null -> routerRefuses(key.type, router.types)
             // OpenWrt's dropbear lets root in on a blank password with no password at all
             // (the `none` method), and JSch asks for `none` first. A login would then succeed
             // whatever key it carried, so it would prove nothing.
-            router.rootBlank == true && router.passwordsAccepted ->
-                "root has no password on this router, so dropbear lets any login in as root and a fresh " +
-                    "login can't prove this key. Set root's password first (System › Root password)."
+            router.rootBlank == true && router.passwordsAccepted -> UiText.res(R.string.keyimport_blocked_root_blank)
             // dropbear uses the first line that matches, options and all, so a plain line for
             // the key elsewhere in the file doesn't help.
-            router.behindOptions(key) ->
-                "This key is on the router with options in front of it (like from= or command=). " +
-                    "Those may stop the commands WrtPulse runs, so it won't sign in with it or add a second line."
-            onRouter == null && add == null -> "WrtPulse can't write this key's line safely."
+            router.behindOptions(key) -> UiText.res(R.string.keyimport_blocked_options)
+            onRouter == null && add == null -> UiText.res(R.string.keyimport_blocked_unsafe)
             else -> null
         }
         val removeOld = if (add != null && current?.generated == true) currentRow else null
@@ -472,24 +461,24 @@ object KeyImport {
         else -> Format.OTHER
     }
 
-    private fun unknownReason(text: ByteArray): String =
-        if (looksFlattened(text)) FLATTENED
-        else "That isn't a private key WrtPulse can read. It reads OpenSSH, PEM, PKCS#8 and PuTTY (.ppk) keys."
+    private fun unknownReason(text: ByteArray): UiText =
+        if (looksFlattened(text)) UiText.res(R.string.keyimport_read_flattened)
+        else UiText.res(R.string.keyimport_read_unknown)
 
-    private fun cantRead(format: Format, text: ByteArray): String =
-        if (looksFlattened(text)) FLATTENED
-        else "WrtPulse can't read this ${if (format.label.isEmpty()) "" else format.label + " "}key. It may be a " +
-            "kind it doesn't sign in with, like DSA or a security-key handle (-sk), or a damaged copy."
-
-    private fun wrongPassphrase(format: Format): String = when (format) {
-        Format.PKCS8 ->
-            "That passphrase didn't unlock it. If it is right, the key uses an older PKCS#8 cipher WrtPulse " +
-                "can't read; `ssh-keygen -p -f <file>` rewrites it in OpenSSH form."
-        else -> "That passphrase didn't unlock it."
+    /** With the format's name when the header told it ("this OpenSSH key"), without it otherwise. */
+    private fun cantRead(format: Format, text: ByteArray): UiText = when {
+        looksFlattened(text) -> UiText.res(R.string.keyimport_read_flattened)
+        format.label.isEmpty() -> UiText.res(R.string.keyimport_read_cant)
+        else -> UiText.res(R.string.keyimport_read_cant_format, format.label)
     }
 
-    private const val FLATTENED =
-        "Its line breaks were lost on the way here, so it can't be read. Choose the file instead."
+    private fun wrongPassphrase(format: Format): UiText = when (format) {
+        Format.PKCS8 -> UiText.res(R.string.keyimport_unlock_wrong_pkcs8, REWRITE_COMMAND)
+        else -> UiText.res(R.string.keyimport_unlock_wrong)
+    }
+
+    /** The command that rewrites an old PKCS#8 key, quoted in the sentence as it is typed. */
+    private const val REWRITE_COMMAND = "ssh-keygen -p -f <file>"
 
     /** A key header with the body on the same line: the paste lost its line breaks. */
     private fun looksFlattened(text: ByteArray): Boolean {

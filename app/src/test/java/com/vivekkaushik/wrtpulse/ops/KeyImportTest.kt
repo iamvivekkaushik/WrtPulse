@@ -4,6 +4,7 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures.Fixture
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures.PASS
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -117,7 +118,7 @@ class KeyImportFormatsTest {
             repeat(3) { i ->
                 val result = KeyImport.unlock(f.bytes, "wrong-$i".toCharArray())
                 assertTrue("$f: $result", result is KeyImport.Unlock.Failed)
-                assertTrue("$f", (result as KeyImport.Unlock.Failed).reason.startsWith("That passphrase didn't unlock it."))
+                assertTrue("$f", (result as KeyImport.Unlock.Failed).reason.en().startsWith("That passphrase didn't unlock it."))
             }
         }
     }
@@ -127,7 +128,7 @@ class KeyImportFormatsTest {
         for (f in all.filter { it.encrypted }) {
             for (none in listOf(null, CharArray(0))) {
                 val result = KeyImport.unlock(f.bytes, none) as KeyImport.Unlock.Failed
-                assertEquals("$f", "It is encrypted. Type its passphrase.", result.reason)
+                assertEquals("$f", "It is encrypted. Type its passphrase.", result.reason.en())
             }
         }
     }
@@ -156,7 +157,7 @@ class KeyImportFormatsTest {
 /** What the app turns away, and the reason it gives. */
 class KeyImportRefusalTest {
 
-    private fun reason(bytes: ByteArray): String = (KeyImport.read(bytes) as KeyImport.Read.Unreadable).reason
+    private fun reason(bytes: ByteArray): String = (KeyImport.read(bytes) as KeyImport.Read.Unreadable).reason.en()
 
     @Test
     fun `a public key is named as the wrong half`() {
@@ -195,7 +196,7 @@ class KeyImportRefusalTest {
             val bytes = KeyFixtures.pkcs8(jdk)
             assertTrue(KeyImport.read(bytes) is KeyImport.Read.Key)
             val failed = KeyImport.unlock(bytes, null) as KeyImport.Unlock.Failed
-            assertTrue(failed.reason, failed.reason.contains(word))
+            assertTrue(failed.reason.en(), failed.reason.en().contains(word))
         }
         assertNotNull(KeyImport.appRefuses("ssh-dss"))
         assertNotNull(KeyImport.appRefuses("ssh-ed448"))
@@ -206,8 +207,8 @@ class KeyImportRefusalTest {
     fun `an encrypted PKCS#8 key that won't open says the cipher may be the reason`() {
         val bytes = KeyFixtures.pkcs8Encrypted(KeyFixtures.rsa(), PASS)
         val failed = KeyImport.unlock(bytes, "wrong".toCharArray()) as KeyImport.Unlock.Failed
-        assertTrue(failed.reason.contains("older PKCS#8 cipher"))
-        assertTrue(failed.reason.contains("ssh-keygen -p"))
+        assertTrue(failed.reason.en().contains("older PKCS#8 cipher"))
+        assertTrue(failed.reason.en().contains("ssh-keygen -p"))
     }
 }
 
@@ -266,7 +267,7 @@ class DropbearTypesTest {
         assertFalse(t.takes("ecdsa-sha2-nistp384"))
         assertFalse(t.takes("ecdsa-sha2-nistp521"))
         assertTrue(t.takes("ssh-ed25519"))
-        val why = KeyImport.routerRefuses("ecdsa-sha2-nistp384", t)!!
+        val why = KeyImport.routerRefuses("ecdsa-sha2-nistp384", t)!!.en()
         assertEquals("dropbear on this router can't use ECDSA P-384 keys. It takes ecdsa P-256, ed25519, rsa.", why)
     }
 
@@ -276,7 +277,7 @@ class DropbearTypesTest {
         assertEquals(setOf("rsa"), t.types)
         assertFalse(t.takes("ssh-ed25519"))
         assertTrue(t.takes("ssh-rsa"))
-        assertEquals("dropbear on this router can't use Ed25519 keys. It takes rsa.", KeyImport.routerRefuses("ssh-ed25519", t))
+        assertEquals("dropbear on this router can't use Ed25519 keys. It takes rsa.", KeyImport.routerRefuses("ssh-ed25519", t)?.en())
     }
 
     @Test
@@ -367,14 +368,14 @@ class KeyImportPlanTest {
     fun `the key the app already signs in with is refused`() {
         assertEquals(
             "WrtPulse already signs in to this router with this key.",
-            KeyImport.plan(app, router(line(app)), generated(app)).blocked,
+            KeyImport.plan(app, router(line(app)), generated(app)).blocked?.en(),
         )
     }
 
     /** OpenWrt's dropbear lets root in with no password at all when it has none: a login proves nothing. */
     @Test
     fun `a blank root password blocks the switch while passwords are accepted`() {
-        val blocked = KeyImport.plan(mine, router(line(app), line(mine), rootBlank = true), generated(app)).blocked
+        val blocked = KeyImport.plan(mine, router(line(app), line(mine), rootBlank = true), generated(app)).blocked?.en()
         assertTrue(blocked, blocked!!.startsWith("root has no password"))
         // PasswordAuth or RootPasswordAuth off: dropbear refuses that, and the login proves the key again.
         for (auth in listOf("dropbear.@dropbear[0].PasswordAuth='off'", "dropbear.@dropbear[0].RootPasswordAuth='off'")) {
@@ -394,7 +395,7 @@ class KeyImportPlanTest {
             "dropbear.main=dropbear", "dropbear.main.PasswordAuth='off'", "dropbear.main.Port='22'",
             "dropbear.@dropbear[1]=dropbear", "dropbear.@dropbear[1].Port='2222'",
         ).joinToString("\n")
-        val blocked = KeyImport.plan(mine, router(line(mine), auth = two, rootBlank = true), generated(app)).blocked
+        val blocked = KeyImport.plan(mine, router(line(mine), auth = two, rootBlank = true), generated(app)).blocked?.en()
         assertTrue(blocked, blocked!!.startsWith("root has no password"))
         // Every instance refusing root's password, each its own way: the login proves the key again.
         val neither = "$two\ndropbear.@dropbear[1].RootPasswordAuth='0'"
@@ -404,8 +405,8 @@ class KeyImportPlanTest {
     @Test
     fun `a type the router's dropbear lacks is refused before anything runs`() {
         val ecdsa384 = AuthorizedKey("ecdsa-sha2-nistp384", "AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQ", "")
-        assertTrue(KeyImport.plan(ecdsa384, router(), generated(app)).blocked!!.contains("can't use ECDSA P-384"))
-        assertTrue(KeyImport.plan(mine, router(help = KeyFixtures.HELP_RSA_ONLY), generated(app)).blocked!!.contains("Ed25519"))
+        assertTrue(KeyImport.plan(ecdsa384, router(), generated(app)).blocked!!.en().contains("can't use ECDSA P-384"))
+        assertTrue(KeyImport.plan(mine, router(help = KeyFixtures.HELP_RSA_ONLY), generated(app)).blocked!!.en().contains("Ed25519"))
         // Unknown support blocks nothing: the fresh login is the test.
         assertNull(KeyImport.plan(ecdsa384, router(help = "sh: dropbearkey: not found"), generated(app)).blocked)
     }
@@ -416,7 +417,7 @@ class KeyImportPlanTest {
         val r = router(line(app), "from=\"10.0.0.0/8\",no-pty ${line(mine)}")
         assertTrue(r.keys.none { it.blob == mine.blob })
         assertTrue(r.mentions(mine))
-        assertTrue(KeyImport.plan(mine, r, generated(app)).blocked!!.contains("options"))
+        assertTrue(KeyImport.plan(mine, r, generated(app)).blocked!!.en().contains("options"))
     }
 
     /** dropbear takes the first line that matches, options and all: a plain line elsewhere doesn't help. */
@@ -428,7 +429,7 @@ class KeyImportPlanTest {
         )) {
             val r = router(line(app), *lines.toTypedArray())
             assertNotNull(r.keys.firstOrNull { it.blob == mine.blob })
-            val blocked = KeyImport.plan(mine, r, generated(app)).blocked
+            val blocked = KeyImport.plan(mine, r, generated(app)).blocked?.en()
             assertTrue("$lines: $blocked", blocked?.contains("options") == true)
         }
     }
@@ -466,7 +467,7 @@ class KeyImportPlanTest {
                     assertEquals(shape, mine.blob, plan.onRouter?.blob)
                     assertTrue(shape, plan.writesNothing)
                 }
-                KeyFixtures.Reads.OPTIONS -> assertTrue("[$shape] ${plan.blocked}", plan.blocked?.contains("options") == true)
+                KeyFixtures.Reads.OPTIONS -> assertTrue("[$shape] ${plan.blocked}", plan.blocked?.en()?.contains("options") == true)
                 KeyFixtures.Reads.NOT -> {
                     assertNull(shape, plan.blocked)
                     assertNull(shape, plan.onRouter)

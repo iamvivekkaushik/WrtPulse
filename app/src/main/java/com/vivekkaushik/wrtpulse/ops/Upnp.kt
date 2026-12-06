@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+
 // UPnP IGD and NAT-PMP/PCP on the Firewall & security hub: miniupnpd, configured in uci `upnpd`
 // (the named section `config`), and the ports it has opened, from its lease file.
 //
@@ -84,11 +88,15 @@ data class UpnpState(
     val leasesCut: Boolean get() = (leaseLines ?: 0) > Upnp.LEASE_LINES
 }
 
-/** Why mappings on this router can't be reached from the internet: miniupnpd's reserved list. */
-enum class WanReach(val label: String) {
-    PRIVATE("private (RFC 1918)"),
-    CGNAT("CGNAT (100.64.0.0/10)"),
-    RESERVED("in a reserved range, not public"),
+/**
+ * Why mappings on this router can't be reached from the internet: miniupnpd's reserved list.
+ * Each says it as the WAN note's whole sentence, for the WAN's own address ([wanNote]) and for
+ * uci's `external_ip` ([externalNote]).
+ */
+enum class WanReach(@param:StringRes val wanNote: Int, @param:StringRes val externalNote: Int) {
+    PRIVATE(R.string.upnp_wan_private, R.string.upnp_external_private),
+    CGNAT(R.string.upnp_wan_cgnat, R.string.upnp_external_cgnat),
+    RESERVED(R.string.upnp_wan_reserved, R.string.upnp_external_reserved),
 }
 
 /** The address miniupnpd would hand out isn't public, so no mapping can work. */
@@ -180,8 +188,8 @@ object Upnp {
     }
 
     /** One of [OPTIONS] as the read-back line prints it: `enabled='1'`, or `enabled unset`. */
-    fun readBack(c: UpnpConfig, option: String): String =
-        value(c, option)?.let { "$option='$it'" } ?: "$option unset"
+    fun readBack(c: UpnpConfig, option: String): UiText =
+        value(c, option)?.let { UiText.verbatim("$option='$it'") } ?: UiText.res(R.string.upnp_readback_unset, option)
 
     /**
      * miniupnpd's own list of addresses that aren't public (`reserved[]` in getifaddr.c, 2.3.9).
@@ -251,18 +259,18 @@ object Upnp {
     }
 
     /** "52 min left", "no expiry", on the router's clock. */
-    fun expiryLabel(lease: UpnpLease, routerNow: Long): String {
-        if (lease.expires == 0L) return "no expiry"
-        if (routerNow <= 0L) return "expires at ${lease.expires} (router clock)"
+    fun expiryLabel(lease: UpnpLease, routerNow: Long): UiText {
+        if (lease.expires == 0L) return UiText.res(R.string.upnp_expiry_none)
+        if (routerNow <= 0L) return UiText.res(R.string.upnp_expiry_at, lease.expires)
         val left = lease.expires - routerNow
-        return if (left <= 0L) "expired, miniupnpd drops it next" else "${span(left)} left"
+        return if (left <= 0L) UiText.res(R.string.upnp_expiry_expired) else left(left)
     }
 
-    private fun span(seconds: Long): String = when {
-        seconds < 60 -> "$seconds s"
-        seconds < 3_600 -> "${seconds / 60} min"
-        seconds < 86_400 -> "${seconds / 3_600} h ${seconds % 3_600 / 60} min"
-        else -> "${seconds / 86_400} d ${seconds % 86_400 / 3_600} h"
+    private fun left(seconds: Long): UiText = when {
+        seconds < 60 -> UiText.plural(R.plurals.upnp_left_s, seconds.toInt())
+        seconds < 3_600 -> UiText.plural(R.plurals.upnp_left_min, (seconds / 60).toInt())
+        seconds < 86_400 -> UiText.res(R.string.upnp_left_h, seconds / 3_600, seconds % 3_600 / 60)
+        else -> UiText.res(R.string.upnp_left_d, seconds / 86_400, seconds % 86_400 / 3_600)
     }
 
     /**
@@ -282,16 +290,17 @@ object Upnp {
      * The hub row's line: "IGD + NAT-PMP on · 3 open", "off", or that it isn't installed. The
      * count reads "1000+" when the lease file is longer than the read takes.
      */
-    fun hubSummary(s: UpnpState): String {
-        if (!s.installed) return "miniupnpd not installed"
+    fun hubSummary(s: UpnpState): UiText {
+        if (!s.installed) return UiText.res(R.string.upnp_hub_not_installed)
         val sw = switches(s.config)
-        if (!sw.service) return "off"
+        if (!sw.service) return UiText.res(R.string.common_off)
+        // The protocols' own names, the same in every language.
         val on = listOfNotNull("IGD".takeIf { sw.igd }, "NAT-PMP".takeIf { sw.natpmp }).joinToString(" + ")
-        return "$on on · " + when {
-            !s.running -> "not running"
+        return when {
+            !s.running -> UiText.res(R.string.upnp_hub_not_running, on)
             // No lease file: there is no list to count.
-            s.config.leaseFile == null -> "running"
-            else -> "${openCount(s)} open"
+            s.config.leaseFile == null -> UiText.res(R.string.upnp_hub_running, on)
+            else -> UiText.res(R.string.upnp_hub_open, on, openCount(s))
         }
     }
 }

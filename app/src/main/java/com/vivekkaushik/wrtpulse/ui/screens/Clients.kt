@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,7 @@ import kotlinx.coroutines.delay
 import android.os.SystemClock
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Pause
 import com.vivekkaushik.wrtpulse.data.PauseChoice
 import com.vivekkaushik.wrtpulse.data.PauseState
@@ -63,6 +66,11 @@ import com.vivekkaushik.wrtpulse.data.Client
 import com.vivekkaushik.wrtpulse.data.Demo
 import androidx.compose.runtime.LaunchedEffect
 import com.vivekkaushik.wrtpulse.data.Inventory
+import com.vivekkaushik.wrtpulse.data.clockReadText
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
+import androidx.compose.ui.platform.LocalResources
 import com.vivekkaushik.wrtpulse.data.LiveTicker
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.ops.InstallPlan
@@ -145,7 +153,7 @@ fun ClientsScreen(
     }
     // The pause sheet's client and where its result goes. Closing only hides the sheet, so it
     // keeps its content while it slides away.
-    var pauseFor by remember { mutableStateOf<Pair<Client, (String) -> Unit>?>(null) }
+    var pauseFor by remember { mutableStateOf<Pair<Client, (Outcome) -> Unit>?>(null) }
     var pauseOpen by remember { mutableStateOf(false) }
     var pauseOpenings by remember { mutableIntStateOf(0) }
     val defaultExpand = shown.firstOrNull { !it.blocked && !it.offline }?.mac
@@ -173,16 +181,16 @@ fun ClientsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Text("Clients", style = sans(16f, 650))
+                Text(stringResource(R.string.clients_title), style = sans(16f, 650))
                 Text("${all.size}", style = mono(11.5f, 500, Wrt.AccentInk))
                 FlexSpacer()
                 Icon(
                     WrtIcons.Bars,
-                    "usage history",
+                    stringResource(R.string.clients_cd_usage),
                     Modifier.clickable(onClick = onUsage).padding(4.dp).size(18.dp),
                     tint = Wrt.TextTertiary,
                 )
-                Icon(WrtIcons.Search, "search", Modifier.size(18.dp), tint = Wrt.TextTertiary)
+                Icon(WrtIcons.Search, stringResource(R.string.clients_cd_search), Modifier.size(18.dp), tint = Wrt.TextTertiary)
             }
             Row(
                 Modifier
@@ -191,21 +199,21 @@ fun ClientsScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
-                    "All ${all.size}",
-                    "Wireless ${wireless.size}",
-                    "Wired ${wired.size}",
-                    "Paused ${paused.size}",
-                    "Blocked ${blocked.size}",
-                    "Offline ${offline.size}",
+                    stringResource(R.string.clients_filter_all, all.size),
+                    stringResource(R.string.clients_filter_wireless, wireless.size),
+                    stringResource(R.string.clients_filter_wired, wired.size),
+                    stringResource(R.string.clients_filter_paused, paused.size),
+                    stringResource(R.string.clients_filter_blocked, blocked.size),
+                    stringResource(R.string.clients_filter_offline, offline.size),
                 ).forEachIndexed { i, label ->
                     FilterChip(label, selected = i == filter, size = 11.5f, padH = 11.dp, padV = 5.dp, onClick = { filter = i })
                 }
             }
             var nlbwDialogOpen by remember { mutableStateOf(false) }
             if (nlbwDialogOpen && live != null) {
-                PackageInstallDialog(
-                    title = "Install nlbwmon?",
-                    blurb = "Adds a small bandwidth accounting service to the router.",
+                PackageInstallDialogOutcome(
+                    title = stringResource(R.string.usage_install_title),
+                    blurb = stringResource(R.string.clients_nlbw_blurb),
                     plan = live::planNlbwInstall,
                     install = live::installNlbw,
                     onDismiss = { nlbwDialogOpen = false },
@@ -216,7 +224,7 @@ fun ClientsScreen(
             } else if (hasUsage) {
                 UsageSummaryStrip(
                     clients = all,
-                    label = live?.periodLabel ?: "this period",
+                    label = (live?.periodLabel ?: UiText.res(R.string.clients_period_this)).resolve(),
                     sortedByUsage = byUsage,
                     onToggleSort = { byUsage = !byUsage; held = emptyList() },
                 )
@@ -245,7 +253,7 @@ fun ClientsScreen(
                     }
                     if (live != null && shown.isEmpty()) {
                         Text(
-                            if (live.stale) "Waiting for the router…" else "Nothing here",
+                            stringResource(if (live.stale) R.string.clients_waiting else R.string.clients_nothing_here),
                             style = mono(11f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                         )
@@ -279,7 +287,7 @@ fun ClientsScreen(
                         client = target.first,
                         live = live,
                         active = pauseOpen,
-                        onDone = { msg -> target.second(msg); pauseOpen = false },
+                        onDone = { outcome -> target.second(outcome); pauseOpen = false },
                         onCancel = { pauseOpen = false },
                     )
                 }
@@ -302,8 +310,7 @@ private fun PausesEndOnTheirOwnNote() {
     ) {
         Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.AccentInk)
         Text(
-            "Each pause ends on the router at its own time, with or without this phone. " +
-                "An expired rule is cleared the next time the app connects.",
+            stringResource(R.string.clients_pauses_end_note),
             style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
         )
     }
@@ -355,7 +362,7 @@ private fun UsageSummaryStrip(clients: List<Client>, label: String, sortedByUsag
             }
             if (top != null && top.usageTotal > 0) {
                 Text(
-                    "busiest: ${top.name} · ${Telemetry.bytesLabel(top.usageTotal)}",
+                    stringResource(R.string.clients_busiest, top.name, Telemetry.bytesLabel(top.usageTotal)),
                     style = sans(10.5f, 400, Wrt.TextSecondary),
                     maxLines = 1,
                     softWrap = false,
@@ -365,7 +372,7 @@ private fun UsageSummaryStrip(clients: List<Client>, label: String, sortedByUsag
             }
         }
         Text(
-            if (sortedByUsage) "By usage ✓" else "By usage",
+            stringResource(if (sortedByUsage) R.string.clients_by_usage_on else R.string.clients_by_usage),
             style = sans(11.5f, 600, if (sortedByUsage) Wrt.AccentInk else Wrt.TextTertiary),
             maxLines = 1,
             softWrap = false,
@@ -386,9 +393,9 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Per-client usage", style = sans(12.5f, 600))
+            Text(stringResource(R.string.clients_nlbw_offer_title), style = sans(12.5f, 600))
             Text(
-                "Install nlbwmon on the router to meter each device",
+                stringResource(R.string.clients_nlbw_offer_body),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -398,7 +405,7 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.common_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -406,24 +413,46 @@ private fun NlbwOfferBanner(onSetUp: () -> Unit) {
  * Nothing installs until the user has seen the size and the space that will remain. [then]
  * is what the package was wanted for, offered once it lands; without it the dialog just closes.
  * Also the WireGuard page's offer of wireguard-tools, which passes the [command] Install runs
- * so it is on screen before it runs.
+ * so it is on screen before it runs. The install's [Outcome] kind, not its words, says whether
+ * it failed (#18).
  */
 @Composable
-internal fun PackageInstallDialog(
+internal fun PackageInstallDialogOutcome(
     title: String,
     blurb: String,
     plan: suspend () -> InstallPlan,
-    install: suspend () -> String,
+    install: suspend () -> Outcome,
     onDismiss: () -> Unit,
     thenLabel: String? = null,
     then: (() -> Unit)? = null,
     command: String? = null,
 ) {
+    val resources = LocalResources.current
+    InstallDialog(
+        title, blurb, plan, { install().let { InstallResult(it.text.resolve(resources), failed = !it.ok) } },
+        onDismiss, thenLabel, then, command,
+    )
+}
+
+/** What an install came to, as the dialog shows it. */
+private class InstallResult(val text: String, val failed: Boolean)
+
+@Composable
+private fun InstallDialog(
+    title: String,
+    blurb: String,
+    plan: suspend () -> InstallPlan,
+    install: suspend () -> InstallResult,
+    onDismiss: () -> Unit,
+    thenLabel: String?,
+    then: (() -> Unit)?,
+    command: String?,
+) {
     val fetchPlan = plan
     val scope = rememberCoroutineScope()
     var plan by remember { mutableStateOf<InstallPlan?>(null) }
     var installing by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<InstallResult?>(null) }
     LaunchedEffect(Unit) { plan = fetchPlan() }
 
     Dialog(onDismissRequest = { if (!installing) onDismiss() }) {
@@ -443,7 +472,7 @@ internal fun PackageInstallDialog(
             Spacer(Modifier.height(14.dp))
             val p = plan
             if (p?.problem != null) {
-                Text(p.problem!!, style = sans(12f, 500, Wrt.Red))
+                Text(p.problem!!.resolve(), style = sans(12f, 500, Wrt.Red))
             } else {
                 // Drawn while the plan is still being fetched too, its figures pending, so the
                 // dialog keeps one height instead of growing under the user's thumb.
@@ -457,17 +486,18 @@ internal fun PackageInstallDialog(
                     val total = p?.totalBytes
                     val freeBytes = p?.availKb?.let { it * 1024 }
                     PlanRow(
-                        "Install size",
+                        stringResource(R.string.install_size),
                         when {
                             p == null -> "…"
-                            total != null ->
-                                preciseBytes(total) + if (p.packages.size > 1) " · ${p.packages.size} packages" else ""
-                            else -> "unknown (${p.packageManager})"
+                            total != null && p.packages.size > 1 ->
+                                pluralStringResource(R.plurals.install_size_packages, p.packages.size, preciseBytes(total), p.packages.size)
+                            total != null -> preciseBytes(total)
+                            else -> stringResource(R.string.install_size_unknown, p.packageManager)
                         },
                     )
-                    PlanRow("Free space now", if (p == null) "…" else freeBytes?.let { preciseBytes(it) } ?: "—")
+                    PlanRow(stringResource(R.string.install_free_now), if (p == null) "…" else freeBytes?.let { preciseBytes(it) } ?: "—")
                     PlanRow(
-                        "After install",
+                        stringResource(R.string.install_after),
                         when {
                             p == null -> "…"
                             total != null && freeBytes != null -> "≈ ${preciseBytes(freeBytes - total)}"
@@ -476,8 +506,8 @@ internal fun PackageInstallDialog(
                         highlight = true,
                     )
                     Text(
-                        if (p == null) "Checking the package feed and free space…"
-                        else "Sizes come from ${p.packageManager}; free space from df /overlay.",
+                        if (p == null) stringResource(R.string.install_checking)
+                        else stringResource(R.string.install_sources, p.packageManager),
                         style = sans(9.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -489,25 +519,25 @@ internal fun PackageInstallDialog(
             }
             if (result != null) {
                 Text(
-                    result!!,
-                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                    result!!.text,
+                    style = mono(10.5f, 500, if (result!!.failed) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
-            if (result?.startsWith("Failed") == false) {
+            if (result?.failed == false) {
                 if (then != null && thenLabel != null) {
                     PrimaryButton(thenLabel, onClick = { then(); onDismiss() })
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("Close", onClick = onDismiss)
+                    GhostButton(stringResource(R.string.common_close), onClick = onDismiss)
                 } else {
-                    PrimaryButton("Done", onClick = onDismiss)
+                    PrimaryButton(stringResource(R.string.common_done), onClick = onDismiss)
                 }
             } else if (p?.problem == null) {
                 // Install waits for the plan; once running, the install cannot be called back,
                 // so Cancel goes quiet instead of looking like it would stop it.
                 PrimaryButton(
-                    if (installing) "Installing…" else "Install",
+                    stringResource(if (installing) R.string.install_installing else R.string.install_install),
                     enabled = p != null && !installing,
                     onClick = {
                         installing = true
@@ -519,9 +549,9 @@ internal fun PackageInstallDialog(
                     },
                 )
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Cancel", enabled = !installing, onClick = onDismiss)
+                GhostButton(stringResource(R.string.common_cancel), enabled = !installing, onClick = onDismiss)
             } else {
-                GhostButton("Close", onClick = onDismiss)
+                GhostButton(stringResource(R.string.common_close), onClick = onDismiss)
             }
         }
     }
@@ -529,10 +559,10 @@ internal fun PackageInstallDialog(
 
 /** Enough precision that a small install still visibly moves the "after" figure. */
 fun preciseBytes(bytes: Long): String = when {
-    bytes >= 1_000_000_000L -> "%.2f GB".format(bytes / 1e9)
-    bytes >= 1_000_000L -> "%.1f MB".format(bytes / 1e6)
-    bytes >= 1_000L -> "%.0f kB".format(bytes / 1e3)
-    else -> "$bytes B"
+    bytes >= 1_000_000_000L -> "%.2f GB".format(bytes / 1e9) // i18n-keep: unit symbol
+    bytes >= 1_000_000L -> "%.1f MB".format(bytes / 1e6) // i18n-keep: unit symbol
+    bytes >= 1_000L -> "%.0f kB".format(bytes / 1e3) // i18n-keep: unit symbol
+    else -> "$bytes B" // i18n-keep: unit symbol
 }
 
 @Composable
@@ -550,11 +580,11 @@ private fun ExpandedClientCard(
     ticker: LiveTicker,
     live: Inventory?,
     onRename: (mac: String, name: String) -> Unit,
-    onPause: (Client, report: (String) -> Unit) -> Unit = { _, _ -> },
+    onPause: (Client, report: (Outcome) -> Unit) -> Unit = { _, _ -> },
     onSchedule: (Client) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var actionMsg by remember(client.mac) { mutableStateOf<String?>(null) }
+    var actionMsg by remember(client.mac) { mutableStateOf<Outcome?>(null) }
     var actionBusy by remember(client.mac) { mutableStateOf(false) }
     var renameOpen by remember(client.mac) { mutableStateOf(false) }
     var reserveOpen by remember(client.mac) { mutableStateOf(false) }
@@ -562,10 +592,10 @@ private fun ExpandedClientCard(
     // A block outranks a pause: the card offers Unblock, not Resume.
     val pause = client.pause?.takeIf { !client.blocked }
 
-    fun runAction(block: suspend () -> String) {
+    fun runAction(block: suspend () -> Outcome) {
         if (live == null || actionBusy) return
         actionBusy = true
-        actionMsg = "Working…"
+        actionMsg = null
         scope.launch {
             actionMsg = block()
             actionBusy = false
@@ -574,10 +604,10 @@ private fun ExpandedClientCard(
 
     if (renameOpen) {
         WrtInputDialog(
-            title = "Rename client",
-            label = "NAME",
+            title = stringResource(R.string.clients_rename_title),
+            label = stringResource(R.string.clients_rename_label),
             initial = client.name,
-            confirmLabel = "Save name",
+            confirmLabel = stringResource(R.string.clients_rename_save),
             onDismiss = { renameOpen = false },
             onConfirm = { value ->
                 renameOpen = false
@@ -587,10 +617,10 @@ private fun ExpandedClientCard(
     }
     if (reserveOpen) {
         WrtInputDialog(
-            title = "Static IP for ${client.name}",
-            label = "IP ADDRESS",
+            title = stringResource(R.string.clients_static_title, client.name),
+            label = stringResource(R.string.clients_static_label),
             initial = client.staticIp ?: client.ip.takeIf { it != "—" } ?: "",
-            confirmLabel = "Reserve",
+            confirmLabel = stringResource(R.string.clients_static_reserve),
             keyboard = KeyboardType.Number,
             onDismiss = { reserveOpen = false },
             onConfirm = { value ->
@@ -600,14 +630,13 @@ private fun ExpandedClientCard(
         )
     }
     if (wolSetupOpen && live != null) {
-        PackageInstallDialog(
-            title = "Wake-on-LAN needs etherwake",
-            blurb = "The router has nothing to send the magic packet with. etherwake is a small " +
-                "tool that does only that, with no service running in the background.",
+        PackageInstallDialogOutcome(
+            title = stringResource(R.string.clients_wol_title),
+            blurb = stringResource(R.string.clients_wol_blurb),
             plan = live::planWolInstall,
             install = live::installWol,
             onDismiss = { wolSetupOpen = false },
-            thenLabel = "Wake ${client.name}",
+            thenLabel = stringResource(R.string.clients_wol_then, client.name),
             then = { runAction { live.wake(client.mac) } },
         )
     }
@@ -624,7 +653,7 @@ private fun ExpandedClientCard(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(client.name, style = sans(14f, 650))
-                    if (client.editable) Icon(WrtIcons.Pencil, "rename", Modifier.size(11.dp), tint = Wrt.TextDim)
+                    if (client.editable) Icon(WrtIcons.Pencil, stringResource(R.string.clients_cd_rename), Modifier.size(11.dp), tint = Wrt.TextDim)
                 }
                 Text(
                     "${client.ip} · ${client.mac}",
@@ -636,17 +665,17 @@ private fun ExpandedClientCard(
                 )
             }
             if (pause != null) {
-                MonoTag("PAUSED", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                MonoTag(stringResource(R.string.clients_tag_paused), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
             }
             if (client.staticIp != null) {
-                MonoTag("STATIC", color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
+                MonoTag(stringResource(R.string.clients_tag_static), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
             }
             if (client.network.isNotEmpty()) MonoTag(client.network, size = 9f)
         }
         if (client.staticIp != null && client.staticIp != client.ip) {
             // The reservation only takes effect on the client's next DHCP renewal.
             Text(
-                "reserved ${client.staticIp} · applies on next renewal",
+                stringResource(R.string.clients_reserved_pending, client.staticIp),
                 style = mono(9.5f, 500, Wrt.Blue),
                 maxLines = 1,
                 softWrap = false,
@@ -673,19 +702,19 @@ private fun ExpandedClientCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (client.offline) {
-                    Text("offline", style = mono(11f, 600, Wrt.TextDim), maxLines = 1)
+                    Text(stringResource(R.string.clients_offline), style = mono(11f, 600, Wrt.TextDim), maxLines = 1)
                 } else {
                     val down = client.downMbps ?: if (live != null) null else ticker.clientDown
                     val up = client.upMbps ?: if (live != null) null else ticker.clientUp
                     Text(
-                        "↓ ${down?.let { String.format("%.1f", it) } ?: "—"} Mb/s",
+                        stringResource(R.string.clients_rate_down, mbps(down)),
                         style = mono(11f, 600, Wrt.AccentInk),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "↑ ${up?.let { String.format("%.1f", it) } ?: "—"} Mb/s",
+                        stringResource(R.string.clients_rate_up, mbps(up)),
                         style = mono(11f, 600, Wrt.Blue),
                         maxLines = 1,
                         softWrap = false,
@@ -694,13 +723,14 @@ private fun ExpandedClientCard(
                 }
             }
             Text(
-                client.signalDbm?.let { "$it dBm" } ?: if (live != null) "—" else "-52 dBm",
+                (client.signalDbm ?: if (live != null) null else -52)?.let { stringResource(R.string.clients_dbm, it) } ?: "—",
                 style = mono(10f, 500, Wrt.TextTertiary),
                 maxLines = 1,
                 softWrap = false,
             )
             Text(
-                client.leaseLabel ?: if (live != null) "no lease" else "lease 23 h",
+                client.leaseLabel?.resolve()
+                    ?: if (live != null) stringResource(R.string.clients_no_lease) else pluralStringResource(R.plurals.clients_lease_h, 23, 23),
                 style = mono(10f, 500, Wrt.TextDim),
                 maxLines = 1,
                 softWrap = false,
@@ -720,16 +750,16 @@ private fun ExpandedClientCard(
                     .padding(horizontal = 11.dp, vertical = 9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("USAGE · " + (live?.periodLabel ?: "this period").uppercase(), style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.12.em), maxLines = 1, softWrap = false)
+                    Text(stringResource(if (live?.periodToday == true) R.string.clients_usage_today else R.string.clients_usage_period), style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.12.em), maxLines = 1, softWrap = false)
                     FlexSpacer()
                     Text("↓ ${Telemetry.bytesLabel(client.usageDown ?: 0)}", style = mono(11f, 600, Wrt.AccentInk), maxLines = 1, softWrap = false)
                     Text("↑ ${Telemetry.bytesLabel(client.usageUp ?: 0)}", style = mono(11f, 600, Wrt.Blue), maxLines = 1, softWrap = false)
                 }
                 if (client.apps.isNotEmpty()) {
+                    val apps = client.apps.joinToString(" · ") { (name, bytes) -> "$name ${Telemetry.bytesLabel(bytes)}" }
                     Text(
                         // With daily periods the protocols are today's: the month's days are read by MAC only.
-                        (if (live?.nlbwDaily == true) "today: " else "") +
-                            client.apps.joinToString(" · ") { (name, bytes) -> "$name ${Telemetry.bytesLabel(bytes)}" },
+                        if (live?.nlbwDaily == true) stringResource(R.string.clients_apps_today, apps) else apps,
                         style = mono(10f, 500, Wrt.TextTertiary),
                         maxLines = 1,
                         softWrap = false,
@@ -743,25 +773,25 @@ private fun ExpandedClientCard(
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             when {
                 client.blocked -> {
-                    ClientAction(Modifier.weight(1f), "Unblock", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
+                    ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_unblock), Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
                         runAction { live!!.setBlocked(client.mac, false) }
                     }
                     ScheduleAction(Modifier.weight(1f), client) { if (live != null) onSchedule(client) }
                 }
                 pause != null -> {
-                    ClientAction(Modifier.weight(1f), "Resume now", Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
+                    ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_resume), Wrt.Green, Wrt.Green.copy(alpha = 0.4f)) {
                         runAction { live!!.resume(client.mac) }
                     }
-                    ClientAction(Modifier.weight(1f), "Change time", Wrt.TextSecondary, Wrt.BorderInput) {
+                    ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_change_time), Wrt.TextSecondary, Wrt.BorderInput) {
                         if (live != null && !actionBusy) onPause(client) { actionMsg = it }
                     }
-                    ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
+                    ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_block), Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
                         runAction { live!!.setBlocked(client.mac, true) }
                     }
                 }
                 else -> {
                     ClientAction(
-                        Modifier.weight(1f), "Pause", Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.45f),
+                        Modifier.weight(1f), stringResource(R.string.clients_action_pause), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.45f),
                         icon = WrtIcons.Pause,
                     ) {
                         when {
@@ -769,12 +799,12 @@ private fun ExpandedClientCard(
                             // fw3 has no rule that ends by itself; a pause that needs this
                             // phone to end it is the thing this feature exists to avoid.
                             live.pauseSupported == false ->
-                                actionMsg = "Failed: a pause needs firewall4 (OpenWrt 22.03 or newer) to end by itself; this router runs fw3"
+                                actionMsg = Outcome.notSent(UiText.res(R.string.common_failed, UiText.res(R.string.clients_pause_needs_fw4)))
                             else -> onPause(client) { actionMsg = it }
                         }
                     }
                     ScheduleAction(Modifier.weight(1f), client) { if (live != null) onSchedule(client) }
-                    ClientAction(Modifier.weight(1f), "Block", Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
+                    ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_block), Wrt.Red, Wrt.Red.copy(alpha = 0.4f)) {
                         runAction { live!!.setBlocked(client.mac, true) }
                     }
                 }
@@ -782,33 +812,35 @@ private fun ExpandedClientCard(
         }
         Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (client.staticIp != null) {
-                ClientAction(Modifier.weight(1f), "Un-static", Wrt.Blue, Wrt.Blue.copy(alpha = 0.45f)) {
+                ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_unstatic), Wrt.Blue, Wrt.Blue.copy(alpha = 0.45f)) {
                     runAction { live!!.release(client.mac) }
                 }
             } else {
-                ClientAction(Modifier.weight(1f), "Static IP", Wrt.TextSecondary, Wrt.BorderInput) {
+                ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_static), Wrt.TextSecondary, Wrt.BorderInput) {
                     if (live != null) reserveOpen = true
                 }
             }
-            ClientAction(Modifier.weight(1f), "WoL", Wrt.TextSecondary, Wrt.BorderInput) {
+            ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_wol), Wrt.TextSecondary, Wrt.BorderInput) {
                 // Without a sender the command can only fail with "not found"; offer the
                 // package instead, the way the usage meter offers nlbwmon.
                 if (live?.wolPresent == false) wolSetupOpen = true else runAction { live!!.wake(client.mac) }
             }
-            ClientAction(Modifier.weight(1f), "Rename", Wrt.TextSecondary, Wrt.BorderInput) {
+            ClientAction(Modifier.weight(1f), stringResource(R.string.clients_action_rename), Wrt.TextSecondary, Wrt.BorderInput) {
                 if (live != null) renameOpen = true
             }
         }
         val msg = actionMsg
-        if (msg != null) {
+        if (actionBusy) {
+            Text(stringResource(R.string.common_working), style = mono(10f, 500, Wrt.AccentInk), modifier = Modifier.padding(top = 8.dp))
+        } else if (msg != null) {
             Text(
-                msg,
-                style = mono(10f, 500, if (msg.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                msg.text.resolve(),
+                style = mono(10f, 500, if (!msg.ok) Wrt.Red else Wrt.AccentInk),
                 modifier = Modifier.padding(top = 8.dp),
             )
         } else if (pause != null) {
             Text(
-                "Paused until ${pauseEndLabel(pause)} — read back from the router",
+                stringResource(R.string.clients_paused_until_read_back, pauseEndLabel(pause).resolve()),
                 style = mono(10f, 500, Wrt.AccentInk),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -843,16 +875,16 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
         )
         Column(Modifier.weight(1f)) {
             Text(
-                w.label.ifEmpty { "Window ${w.n}" },
+                w.label.ifEmpty { stringResource(R.string.clients_window_n, w.n) },
                 style = mono(10.5f, 600),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 listOfNotNull(
-                    Schedules.summary(w),
-                    "off".takeIf { !w.enabled },
-                    (s.windows.size - 1).takeIf { it > 0 }?.let { "$it more" },
+                    Schedules.summary(w).resolve(),
+                    stringResource(R.string.common_off).takeIf { !w.enabled },
+                    (s.windows.size - 1).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.clients_schedule_more, it, it) },
                 ).joinToString(" · "),
                 style = mono(9.5f, 500, Wrt.TextDim),
                 maxLines = 1,
@@ -863,10 +895,10 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
         }
         when {
             s.until != null && now != null ->
-                Text(Schedules.untilLabel(s.until, now), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
+                Text(Schedules.untilLabel(s.until, now).resolve(), style = mono(10f, 500, Wrt.Amber), maxLines = 1, softWrap = false)
             s.next != null && now != null ->
-                Text(Schedules.startsIn(s.next, now), style = mono(10f, 500, Wrt.AccentInk), maxLines = 1, softWrap = false)
-            now != null -> Text("off", style = mono(10f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
+                Text(Schedules.startsIn(s.next, now).resolve(), style = mono(10f, 500, Wrt.AccentInk), maxLines = 1, softWrap = false)
+            now != null -> Text(stringResource(R.string.common_off), style = mono(10f, 500, Wrt.TextDim), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -876,7 +908,7 @@ private fun SchedulePanel(s: ScheduleState, onClick: () -> Unit) {
 private fun ScheduleAction(modifier: Modifier, client: Client, onClick: () -> Unit) {
     val has = client.schedule?.windows?.isNotEmpty() == true
     ClientAction(
-        modifier, "Schedule",
+        modifier, stringResource(R.string.clients_action_schedule),
         if (has) Wrt.AccentInk else Wrt.TextSecondary,
         if (has) Wrt.AccentInk.copy(alpha = 0.45f) else Wrt.BorderInput,
         onClick = onClick,
@@ -884,11 +916,14 @@ private fun ScheduleAction(modifier: Modifier, client: Client, onClick: () -> Un
 }
 
 /** "21:40", or "07:00 tomorrow" when the end is not today on the router's clock. */
-private fun pauseEndLabel(pause: PauseState): String {
-    val stop = Pause.parse(pause.until) ?: return pause.until
-    val label = Pause.whenLabel(stop, stop.minusSeconds(pause.leftSec))
-    return label.removeSuffix(" today")
+private fun pauseEndLabel(pause: PauseState): UiText {
+    val stop = Pause.parse(pause.until) ?: return UiText.verbatim(pause.until)
+    return Pause.whenLabel(stop, stop.minusSeconds(pause.leftSec), bareToday = true)
 }
+
+/** A rate in Mb/s with one decimal, or a dash when there is none. */
+private fun mbps(rate: Float?): String =
+    rate?.let { String.format("%.1f", it) } ?: "—" // i18n-keep: a number format
 
 /**
  * The status panel while paused: what the device has lost and when it gets it back, from the
@@ -907,20 +942,24 @@ private fun PausedPanel(client: Client, pause: PauseState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "no internet · ${Pause.leftLabel(pause.leftSec)}",
+                stringResource(R.string.clients_no_internet, Pause.leftLabel(pause.leftSec).resolve()),
                 style = mono(11f, 600, Wrt.Amber),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text("resumes ${pauseEndLabel(pause)}", style = mono(10f, 500, Wrt.TextTertiary), maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.clients_resumes, pauseEndLabel(pause).resolve()), style = mono(10f, 500, Wrt.TextTertiary), maxLines = 1, softWrap = false)
         }
         Text(
             when {
-                client.offline -> "offline now · the pause holds if it comes back"
-                client.wired -> "still on the cable · LAN reachable"
-                else -> listOfNotNull("still on Wi-Fi", client.signalDbm?.let { "$it dBm" }, "LAN reachable").joinToString(" · ")
+                client.offline -> stringResource(R.string.clients_paused_offline)
+                client.wired -> stringResource(R.string.clients_paused_wired)
+                else -> listOfNotNull(
+                    stringResource(R.string.clients_paused_wifi),
+                    client.signalDbm?.let { stringResource(R.string.clients_dbm, it) },
+                    stringResource(R.string.clients_lan_reachable),
+                ).joinToString(" · ")
             },
             style = mono(10f, 500, Wrt.TextDim),
             maxLines = 1,
@@ -976,7 +1015,7 @@ fun WrtInputDialog(
             Spacer(Modifier.height(16.dp))
             PrimaryButton(confirmLabel, onClick = { onConfirm(value) })
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }
@@ -1017,13 +1056,13 @@ private fun ClientAction(
 @Composable
 private fun ClientLinkIcon(client: Client) {
     when {
-        client.blocked -> Icon(WrtIcons.Blocked, "blocked", Modifier.size(15.dp), tint = Wrt.Red)
-        client.paused -> Icon(WrtIcons.Pause, "paused", Modifier.size(15.dp), tint = Wrt.Amber)
-        client.bedtime -> Icon(WrtIcons.Moon, "schedule in effect", Modifier.size(15.dp), tint = Wrt.Amber)
+        client.blocked -> Icon(WrtIcons.Blocked, stringResource(R.string.clients_cd_blocked), Modifier.size(15.dp), tint = Wrt.Red)
+        client.paused -> Icon(WrtIcons.Pause, stringResource(R.string.clients_cd_paused), Modifier.size(15.dp), tint = Wrt.Amber)
+        client.bedtime -> Icon(WrtIcons.Moon, stringResource(R.string.clients_cd_bedtime), Modifier.size(15.dp), tint = Wrt.Amber)
         // The row already carries alpha 0.65 for offline; dimming the tint as well made the
         // glyph almost invisible rather than merely inactive.
-        client.offline -> Icon(WrtIcons.Clients, "offline", Modifier.size(15.dp), tint = Wrt.TextTertiary)
-        client.wired -> Icon(WrtIcons.Ethernet, "wired", Modifier.size(16.dp), tint = Wrt.Green)
+        client.offline -> Icon(WrtIcons.Clients, stringResource(R.string.clients_cd_offline), Modifier.size(15.dp), tint = Wrt.TextTertiary)
+        client.wired -> Icon(WrtIcons.Ethernet, stringResource(R.string.clients_cd_wired), Modifier.size(16.dp), tint = Wrt.Green)
         else -> SignalBars(client.bars, client.barColor)
     }
 }
@@ -1054,11 +1093,11 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
             Column(horizontalAlignment = Alignment.End) {
                 val pause = client.pause
                 when {
-                    client.blocked -> MonoTag("BLOCKED", color = Wrt.Red, border = Wrt.Red.copy(alpha = 0.45f), size = 9f)
+                    client.blocked -> MonoTag(stringResource(R.string.clients_tag_blocked), color = Wrt.Red, border = Wrt.Red.copy(alpha = 0.45f), size = 9f)
                     pause != null -> {
-                        MonoTag("PAUSED", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                        MonoTag(stringResource(R.string.clients_tag_paused), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
                         Text(
-                            Pause.leftLabel(pause.leftSec),
+                            Pause.leftLabel(pause.leftSec).resolve(),
                             style = mono(9.5f, 500, Wrt.Amber),
                             maxLines = 1,
                             softWrap = false,
@@ -1067,10 +1106,10 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                     }
                     client.bedtime -> {
                         val s = client.schedule!!
-                        MonoTag("BEDTIME", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                        MonoTag(stringResource(R.string.clients_tag_bedtime), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
                         if (s.until != null && s.now != null) {
                             Text(
-                                Schedules.untilLabel(s.until, s.now),
+                                Schedules.untilLabel(s.until, s.now).resolve(),
                                 style = mono(9.5f, 500, Wrt.Amber),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1078,11 +1117,11 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                             )
                         }
                     }
-                    client.offline -> MonoTag("OFFLINE", color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
+                    client.offline -> MonoTag(stringResource(R.string.clients_tag_offline), color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
                     client.network.isNotEmpty() -> MonoTag(client.network, size = 9f)
                 }
                 // A window later today, on the router's clock: when this device goes to sleep.
-                val sleeps = client.schedule?.takeIf { !client.blocked && pause == null }?.let { Schedules.sleepsLabel(it) }
+                val sleeps = client.schedule?.takeIf { !client.blocked && pause == null }?.let { Schedules.sleepsLabel(it) }?.resolve()
                 if (sleeps != null) {
                     Text(
                         sleeps,
@@ -1094,7 +1133,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                 }
                 if (client.staticIp != null) {
                     Text(
-                        "STATIC",
+                        stringResource(R.string.clients_tag_static),
                         style = mono(8.5f, 600, Wrt.Blue),
                         maxLines = 1,
                         softWrap = false,
@@ -1129,17 +1168,17 @@ private fun PauseSheet(
     client: Client,
     live: Inventory,
     active: Boolean,
-    onDone: (String) -> Unit,
+    onDone: (Outcome) -> Unit,
     onCancel: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var clock by remember { mutableStateOf<RouterClock?>(null) }
-    var clockError by remember { mutableStateOf<String?>(null) }
+    var clockError by remember { mutableStateOf<UiText?>(null) }
     var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var choiceIndex by remember { mutableIntStateOf(1) }
     var custom by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(active) {
         var lastRead = 0L
@@ -1149,7 +1188,7 @@ private fun PauseSheet(
                 lastRead = now
                 live.routerClock()
                     .onSuccess { clock = it; clockError = null }
-                    .onFailure { if (clock == null) clockError = it.message ?: "The router did not answer" }
+                    .onFailure { if (clock == null) clockError = it.clockReadText() ?: UiText.res(R.string.clients_pause_no_answer) }
             }
             elapsed = SystemClock.elapsedRealtime()
             delay(1_000)
@@ -1158,7 +1197,12 @@ private fun PauseSheet(
 
     val c = clock
     val routerNow = c?.at(elapsed)
-    val choices = listOf("15 MIN", "1 HOUR", "UNTIL ${Pause.MORNING}", "CUSTOM")
+    val choices = listOf(
+        pluralStringResource(R.plurals.clients_pause_choice_min, 15, 15),
+        pluralStringResource(R.plurals.clients_pause_choice_hour, 1, 1),
+        stringResource(R.string.clients_pause_choice_until, Pause.MORNING.toString()),
+        stringResource(R.string.clients_pause_choice_custom),
+    )
     val choice: PauseChoice? = when (choiceIndex) {
         0 -> PauseChoice.For(15)
         1 -> PauseChoice.For(60)
@@ -1173,7 +1217,7 @@ private fun PauseSheet(
             // The name takes all the room the address leaves; a FlexSpacer beside it would
             // claim half and cut "OnePlus-7-Pro" to "OnePlu…".
             Text(
-                (if (client.paused) "Change pause for " else "Pause ") + client.name,
+                stringResource(if (client.paused) R.string.clients_pause_title_change else R.string.clients_pause_title, client.name),
                 style = sans(16f, 650),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1188,21 +1232,20 @@ private fun PauseSheet(
             )
         }
         Text(
-            "No internet for this device until the time you pick. It stays on " +
-                (if (client.wired) "the network" else "Wi-Fi") + " and can still reach the LAN.",
+            stringResource(if (client.wired) R.string.clients_pause_about_wired else R.string.clients_pause_about_wifi),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
         client.pause?.let { p ->
             Text(
-                "Paused until ${pauseEndLabel(p)} now; this replaces it.",
+                stringResource(R.string.clients_pause_replaces, pauseEndLabel(p).resolve()),
                 style = mono(10f, 500, Wrt.Amber),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
 
         Spacer(Modifier.height(14.dp))
-        SectionLabel("FOR")
+        SectionLabel(stringResource(R.string.clients_pause_for))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             choices.forEachIndexed { i, label ->
                 val selected = i == choiceIndex
@@ -1239,7 +1282,7 @@ private fun PauseSheet(
             ) {
                 Box(Modifier.weight(1f)) {
                     if (custom.isEmpty()) {
-                        Text("a time like 21:30, or minutes like 45", style = mono(12f, 500, Wrt.TextFaint))
+                        Text(stringResource(R.string.clients_pause_custom_hint), style = mono(12f, 500, Wrt.TextFaint))
                     }
                     BasicTextField(
                         value = custom,
@@ -1254,7 +1297,7 @@ private fun PauseSheet(
             }
             if (custom.isNotBlank() && choice == null) {
                 Text(
-                    "Type a time like 21:30, or a number of minutes up to ${Pause.MAX_MINUTES / 60 / 24} days",
+                    (Pause.MAX_MINUTES / 60 / 24).toInt().let { pluralStringResource(R.plurals.clients_pause_custom_bad, it, it) },
                     style = mono(10f, 500, Wrt.Red),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -1270,19 +1313,19 @@ private fun PauseSheet(
                 .padding(horizontal = 13.dp, vertical = 10.dp)
         ) {
             PlanRow(
-                "Resumes",
+                stringResource(R.string.clients_pause_resumes),
                 when {
-                    stop != null && routerNow != null -> Pause.whenLabel(stop, routerNow)
+                    stop != null && routerNow != null -> Pause.whenLabel(stop, routerNow).resolve()
                     c == null -> "…"
                     else -> "—"
                 },
                 highlight = true,
             )
-            PlanRow("Router clock now", routerNow?.let { "${Pause.clock(it)} · ${c.zoneLabel}" } ?: "…")
+            PlanRow(stringResource(R.string.clients_pause_router_clock), routerNow?.let { "${Pause.clock(it)} · ${c.zoneLabel.resolve()}" } ?: "…")
             val phoneNow = LocalDateTime.now()
             val apart = routerNow?.let { abs(Duration.between(it, phoneNow).toMinutes()) }
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("This phone", style = mono(10.5f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.clients_pause_this_phone), style = mono(10.5f, 500, Wrt.TextDim))
                 FlexSpacer()
                 Text(
                     Pause.clock(phoneNow),
@@ -1292,11 +1335,12 @@ private fun PauseSheet(
             if (apart != null && apart >= 2) {
                 // Usually a router left on UTC (#16 sets its zone). Say when that is here, so
                 // "until 07:00" on a UTC router is not mistaken for seven this morning.
-                val here = if (stop != null) {
-                    " It ends at ${Pause.clock(phoneNow.plus(Duration.between(routerNow, stop)))} by this phone."
-                } else ""
                 Text(
-                    "The router's clock and this phone's disagree. The pause follows the router's.$here",
+                    if (stop != null) {
+                        stringResource(R.string.clients_pause_clocks_differ_end, Pause.clock(phoneNow.plus(Duration.between(routerNow, stop))))
+                    } else {
+                        stringResource(R.string.clients_pause_clocks_differ)
+                    },
                     style = sans(11f, 400, Wrt.AmberText, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -1305,12 +1349,12 @@ private fun PauseSheet(
 
         when {
             clockError != null -> Text(
-                "Failed: $clockError",
+                stringResource(R.string.common_failed, clockError!!.resolve()),
                 style = mono(10.5f, 500, Wrt.Red),
                 modifier = Modifier.padding(top = 10.dp),
             )
             c != null && !c.fw4 -> Text(
-                "This router runs fw3. A pause needs firewall4 (OpenWrt 22.03 or newer), whose rules can end at a set time.",
+                stringResource(R.string.clients_pause_fw3),
                 style = sans(12f, 400, Wrt.Red, lineHeight = 17.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
@@ -1328,10 +1372,10 @@ private fun PauseSheet(
                             line,
                             style = mono(
                                 10f,
-                                if (line.contains("stop_date")) 650 else 500,
+                                if (line.contains("stop_date")) 650 else 500, // i18n-keep: the uci option
                                 when {
                                     line.startsWith("#") -> Wrt.TextDim
-                                    line.contains("stop_date") -> Wrt.TextPrimary
+                                    line.contains("stop_date") -> Wrt.TextPrimary // i18n-keep: the uci option
                                     else -> Wrt.TextSecondary
                                 },
                                 lineHeight = 15.sp,
@@ -1340,24 +1384,23 @@ private fun PauseSheet(
                     }
                 }
                 Text(
-                    "The end time is part of the rule, so the router lifts it by itself: after a reboot, " +
-                        "with this phone off, or with the app uninstalled.",
+                    stringResource(R.string.clients_pause_by_itself),
                     style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
         error?.let {
-            Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 10.dp))
+            Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 15.sp), modifier = Modifier.padding(top = 10.dp))
         }
 
         Spacer(Modifier.height(14.dp))
         if (c == null || c.fw4) {
             PrimaryButton(
                 when {
-                    busy -> "Pausing…"
-                    choice != null && stop != null -> Pause.buttonLabel(choice, stop)
-                    else -> "Pause"
+                    busy -> stringResource(R.string.clients_pausing)
+                    choice != null && stop != null -> Pause.buttonLabel(choice, stop).resolve()
+                    else -> stringResource(R.string.clients_action_pause)
                 },
                 enabled = command != null && !busy,
                 onClick = {
@@ -1365,15 +1408,15 @@ private fun PauseSheet(
                     busy = true
                     error = null
                     scope.launch {
-                        val msg = live.pause(client.mac, until)
+                        val outcome = live.pause(client.mac, until)
                         busy = false
-                        if (msg.startsWith("Failed")) error = msg else onDone(msg)
+                        if (!outcome.ok) error = outcome.text else onDone(outcome)
                     }
                 },
             )
             Spacer(Modifier.height(6.dp))
         }
-        GhostButton(if (c != null && !c.fw4) "Close" else "Cancel", enabled = !busy, onClick = onCancel)
+        GhostButton(stringResource(if (c != null && !c.fw4) R.string.common_close else R.string.common_cancel), enabled = !busy, onClick = onCancel)
     }
 }
 
@@ -1387,18 +1430,17 @@ private fun PauseSheet(
 private fun BlockReviewSheet(mac: String, client: Client?, live: Inventory?, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<Outcome?>(null) }
     val command = Commands.blockClient(mac)
     Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp)) {
         Text(
-            "Block ${client?.name ?: mac}?",
+            stringResource(R.string.clients_block_title, client?.name ?: mac),
             style = sans(16f, 650),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            "Cuts this device off the internet: a firewall rule rejects everything from its MAC to wan. It can still " +
-                "reach the LAN. Unblock it from its card in Clients.",
+            stringResource(R.string.clients_block_about),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -1410,13 +1452,15 @@ private fun BlockReviewSheet(mac: String, client: Client?, live: Inventory?, onD
                 .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
                 .padding(horizontal = 13.dp, vertical = 10.dp)
         ) {
-            PlanRow("MAC", mac)
-            PlanRow("Address", client?.ip ?: "—")
-            PlanRow("Network", client?.network?.ifBlank { null } ?: if (client?.offline == true) "offline" else "—")
+            PlanRow("MAC", mac) // i18n-keep: the network term
+            PlanRow(stringResource(R.string.clients_block_address), client?.ip ?: "—")
+            PlanRow(
+                stringResource(R.string.clients_block_network),
+                client?.network?.ifBlank { null } ?: if (client?.offline == true) stringResource(R.string.clients_offline) else "—",
+            )
             if (client == null) {
                 Text(
-                    if (live == null || live.stale) "Reading the client list…"
-                    else "Not on the router's client list right now. Blocking still works when it comes back.",
+                    stringResource(if (live == null || live.stale) R.string.clients_block_reading else R.string.clients_block_not_listed),
                     style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -1436,31 +1480,35 @@ private fun BlockReviewSheet(mac: String, client: Client?, live: Inventory?, onD
         }
         result?.let {
             Text(
-                it,
-                style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Green, lineHeight = 15.sp),
+                it.text.resolve(),
+                style = mono(10.5f, 500, if (!it.ok) Wrt.Red else Wrt.Green, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
         when {
-            client?.blocked == true -> Text("Already blocked.", style = mono(11f, 500, Wrt.TextDim))
-            live == null -> Text("Demo router: nothing to block.", style = mono(11f, 500, Wrt.TextDim))
+            client?.blocked == true -> Text(stringResource(R.string.clients_block_already), style = mono(11f, 500, Wrt.TextDim))
+            live == null -> Text(stringResource(R.string.clients_block_demo), style = mono(11f, 500, Wrt.TextDim))
             else -> PrimaryButton(
-                if (busy) "Blocking…" else "Block",
+                stringResource(if (busy) R.string.clients_blocking else R.string.clients_action_block),
                 color = Wrt.Red,
-                enabled = !busy && result?.startsWith("Failed") != true,
+                enabled = !busy && result?.ok != false,
                 onClick = {
                     busy = true
                     scope.launch {
-                        val msg = live.setBlocked(mac, true)
+                        val outcome = live.setBlocked(mac, true)
                         busy = false
-                        result = msg
-                        if (!msg.startsWith("Failed")) onDone()
+                        result = outcome
+                        if (outcome.ok) onDone()
                     }
                 },
             )
         }
         Spacer(Modifier.height(6.dp))
-        GhostButton(if (client?.blocked == true || live == null) "Close" else "Cancel", enabled = !busy, onClick = onDone)
+        GhostButton(
+            stringResource(if (client?.blocked == true || live == null) R.string.common_close else R.string.common_cancel),
+            enabled = !busy,
+            onClick = onDone,
+        )
     }
 }

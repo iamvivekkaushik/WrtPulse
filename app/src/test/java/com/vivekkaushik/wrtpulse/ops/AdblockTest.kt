@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -179,7 +180,7 @@ class AdblockTest {
         assertEquals("dnsmasq", r.dns)
         assertEquals("br-lan", r.reportIface)
         assertEquals("2026-12-03 21:40:00", r.lastRun)
-        assertEquals("read back: enabled · 76,412 names · dnsmasq", Adblock.readBack(r))
+        assertEquals("read back: enabled · 76,412 names · dnsmasq", Adblock.readBack(r).en())
     }
 
     @Test
@@ -200,7 +201,7 @@ class AdblockTest {
         // adblock writes 0 while paused; that isn't the list's size, so nothing shows it.
         assertEquals(0L, r42.domains)
         assertNull(Adblock.names(r42))
-        assertEquals("read back: paused · dnsmasq", Adblock.readBack(r42))
+        assertEquals("read back: paused · dnsmasq", Adblock.readBack(r42).en())
     }
 
     @Test
@@ -228,8 +229,8 @@ class AdblockTest {
             assertEquals(AdblockStatus.PROCESSING, r.status)
             assertEquals("running", r.statusWord)
             assertNull(Adblock.names(r))
-            assertTrue(Adblock.readBack(r).startsWith("read back: running"))
-            assertEquals("adblock · building its lists", Adblock.hubSummary(AdblockState(installed = true, runtime = r)))
+            assertTrue(Adblock.readBack(r).en().startsWith("read back: running"))
+            assertEquals("adblock · building its lists", Adblock.hubSummary(AdblockState(installed = true, runtime = r)).en())
             assertNull(Adblock.switchFor(AdblockState(installed = true, runtime = r)))
         }
     }
@@ -302,13 +303,13 @@ class AdblockTest {
     @Test
     fun `the window says report window, with dates once it isn't today on the router`() {
         val r = Parsers.adblockReport(REPORT_45)!!
-        assertEquals("report window 00:04–21:40", Adblock.window(r, "2026-12-03"))
-        assertEquals("report window 3 Dec 00:04–21:40", Adblock.window(r, "2026-12-05"))
+        assertEquals("report window 00:04–21:40", Adblock.window(r, "2026-12-03").en())
+        assertEquals("report window 3 Dec 00:04–21:40", Adblock.window(r, "2026-12-05").en())
         assertEquals(
             "report window 2 Dec 23:10 – 3 Dec 21:40",
-            Adblock.window(r.copy(startDate = "2026-12-02", startTime = "23:10:00"), "2026-12-03"),
+            Adblock.window(r.copy(startDate = "2026-12-02", startTime = "23:10:00"), "2026-12-03").en(),
         )
-        assertEquals("report window 3 Dec 00:04–21:40", Adblock.window(r, null))
+        assertEquals("report window 3 Dec 00:04–21:40", Adblock.window(r, null).en())
         assertEquals("21:40", Adblock.clock("2026-12-03 21:40:00"))
         assertNull(Adblock.clock(null))
     }
@@ -345,11 +346,11 @@ class AdblockTest {
         // Every refusal says why.
         assertEquals(
             "A whole name with a dot in it, like example.com.",
-            (Adblock.checkDomain("com") as DomainCheck.Bad).reason,
+            (Adblock.checkDomain("com") as DomainCheck.Bad).reason.en(),
         )
         assertEquals(
             "The last part has to start with a letter: adblock takes names, not addresses.",
-            (Adblock.checkDomain("192.168.1.1") as DomainCheck.Bad).reason,
+            (Adblock.checkDomain("192.168.1.1") as DomainCheck.Bad).reason.en(),
         )
     }
 
@@ -365,8 +366,8 @@ class AdblockTest {
 
         assertEquals(DomainCheck.Ok("shop.example.xn--p1ai"), Adblock.checkDomain("shop.example.xn--p1ai"))
         assertEquals(
-            DomainCheck.Bad("This router's adblock takes only letters in the last part, and would skip this name."),
-            Adblock.checkDomain("shop.example.xn--p1ai", lettersOnlyTld = true),
+            "This router's adblock takes only letters in the last part, and would skip this name.",
+            (Adblock.checkDomain("shop.example.xn--p1ai", lettersOnlyTld = true) as DomainCheck.Bad).reason.en(),
         )
         assertTrue(Adblock.checkDomain("ads.example.c0m", lettersOnlyTld = true) is DomainCheck.Bad)
         assertEquals(DomainCheck.Ok("s.youtube.com"), Adblock.checkDomain(" S.YouTube.com", lettersOnlyTld = true))
@@ -484,23 +485,23 @@ class AdblockTest {
     @Test
     fun `the hub line names what the router runs, never a count adblock doesn't have`() {
         val on = AdblockState(installed = true, runtime = rt(STATUS_45))
-        assertEquals("adblock · on · 76,412 names", Adblock.hubSummary(on))
-        assertEquals("adblock · off · suspended", Adblock.hubSummary(on.copy(runtime = rt(STATUS_42_PAUSED))))
+        assertEquals("adblock · on · 76,412 names", Adblock.hubSummary(on).en())
+        assertEquals("adblock · off · suspended", Adblock.hubSummary(on.copy(runtime = rt(STATUS_42_PAUSED))).en())
         assertEquals(
             "adblock · building its lists",
-            Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.PROCESSING, domains = 0))),
+            Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.PROCESSING, domains = 0))).en(),
         )
-        assertEquals("adblock · stopped", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.STOPPED))))
-        assertEquals("adblock · not running", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.NONE))))
-        assertEquals("adblock · error, not blocking", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.ERROR))))
+        assertEquals("adblock · stopped", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.STOPPED))).en())
+        assertEquals("adblock · not running", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.NONE))).en())
+        assertEquals("adblock · error, not blocking", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.ERROR))).en())
         assertTrue(Adblock.hubWarns(on.copy(runtime = AdblockRuntime(AdblockStatus.ERROR))))
         assertFalse(Adblock.hubWarns(on))
-        assertEquals("adblock · on", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.ENABLED))))
-        assertEquals("AdGuard Home · running", Adblock.hubSummary(AdblockState(agh = AghInfo("/usr/bin/AdGuardHome", true, "0.0.0.0:3000"))))
-        assertEquals("AdGuard Home · not running", Adblock.hubSummary(AdblockState(others = setOf(Adblock.AGH))))
-        assertEquals("adblock-lean installed", Adblock.hubSummary(AdblockState(others = setOf(Adblock.LEAN))))
-        assertEquals("adblock-fast installed", Adblock.hubSummary(AdblockState(others = setOf(Adblock.FAST))))
-        assertEquals("none installed", Adblock.hubSummary(AdblockState()))
+        assertEquals("adblock · on", Adblock.hubSummary(on.copy(runtime = AdblockRuntime(AdblockStatus.ENABLED))).en())
+        assertEquals("AdGuard Home · running", Adblock.hubSummary(AdblockState(agh = AghInfo("/usr/bin/AdGuardHome", true, "0.0.0.0:3000"))).en())
+        assertEquals("AdGuard Home · not running", Adblock.hubSummary(AdblockState(others = setOf(Adblock.AGH))).en())
+        assertEquals("adblock-lean installed", Adblock.hubSummary(AdblockState(others = setOf(Adblock.LEAN))).en())
+        assertEquals("adblock-fast installed", Adblock.hubSummary(AdblockState(others = setOf(Adblock.FAST))).en())
+        assertEquals("none installed", Adblock.hubSummary(AdblockState()).en())
         assertFalse(AdblockState().anyBlocker)
         assertTrue(AdblockState(others = setOf(Adblock.FAST)).anyBlocker)
 

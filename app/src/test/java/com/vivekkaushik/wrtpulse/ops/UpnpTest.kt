@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,8 +135,8 @@ class UpnpTest {
         // No section of type upnpd at all: nothing starts.
         assertFalse(Upnp.switches(Parsers.upnpConfig(Parsers.uciShow("upnpd.@perm_rule[0]=perm_rule"))).service)
         // With no lease file there is nothing to count, so the hub says it runs, not "0 open".
-        assertEquals("IGD + NAT-PMP on · running", Upnp.hubSummary(state(anon)))
-        assertEquals("IGD + NAT-PMP on · not running", Upnp.hubSummary(state(anon, running = false)))
+        assertEquals("IGD + NAT-PMP on · running", Upnp.hubSummary(state(anon)).en())
+        assertEquals("IGD + NAT-PMP on · not running", Upnp.hubSummary(state(anon, running = false)).en())
     }
 
     @Test
@@ -198,9 +199,9 @@ class UpnpTest {
     @Test
     fun `the read-back prints what uci holds, or that it doesn't`() {
         val c = Parsers.upnpConfig(Parsers.uciShow(UCI_ON))
-        assertEquals("enabled='1'", Upnp.readBack(c, "enabled"))
-        assertEquals("enable_natpmp='0'", Upnp.readBack(c, "enable_natpmp"))
-        assertEquals("secure_mode unset", Upnp.readBack(UpnpConfig(true), "secure_mode"))
+        assertEquals("enabled='1'", Upnp.readBack(c, "enabled").en())
+        assertEquals("enable_natpmp='0'", Upnp.readBack(c, "enable_natpmp").en())
+        assertEquals("secure_mode unset", Upnp.readBack(UpnpConfig(true), "secure_mode").en())
     }
 
     // ---- the WAN, expiry, the hub row ----
@@ -261,31 +262,31 @@ class UpnpTest {
     @Test
     fun `expiry counts on the router's clock, and 0 is no expiry`() {
         val now = 1_764_700_000L
-        fun at(expires: Long) = Upnp.expiryLabel(UpnpLease("UDP", 1, "192.168.1.2", 1, expires, ""), now)
+        fun at(expires: Long) = Upnp.expiryLabel(UpnpLease("UDP", 1, "192.168.1.2", 1, expires, ""), now).en()
         assertEquals("no expiry", at(0))
         assertEquals("45 s left", at(now + 45))
         assertEquals("52 min left", at(now + 52 * 60 + 30))
         assertEquals("2 h 5 min left", at(now + 2 * 3600 + 5 * 60))
         assertEquals("3 d 4 h left", at(now + 3 * 86_400 + 4 * 3600))
         assertEquals("expired, miniupnpd drops it next", at(now - 1))
-        assertEquals("expires at 1764703600 (router clock)", Upnp.expiryLabel(UpnpLease("UDP", 1, "192.168.1.2", 1, 1_764_703_600, ""), 0))
+        assertEquals("expires at 1764703600 (router clock)", Upnp.expiryLabel(UpnpLease("UDP", 1, "192.168.1.2", 1, 1_764_703_600, ""), 0).en())
     }
 
     @Test
     fun `the hub row says what is on and how many ports are open`() {
         val on = UpnpConfig(true, enabled = "1", enableUpnp = "1", enableNatpmp = "0", leaseFile = "/var/run/miniupnpd.leases")
         val leases = Parsers.upnpLeases(LEASES).take(2)
-        assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases)))
+        assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases)).en())
         // The read stopped at its cap: the count is a floor.
-        assertEquals("IGD on · 2+ open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES + 1)))
-        assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES)))
-        assertEquals("IGD on · running", Upnp.hubSummary(state(on.copy(leaseFile = null), leases = leases)))
+        assertEquals("IGD on · 2+ open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES + 1)).en())
+        assertEquals("IGD on · 2 open", Upnp.hubSummary(state(on, leases = leases).copy(leaseLines = Upnp.LEASE_LINES)).en())
+        assertEquals("IGD on · running", Upnp.hubSummary(state(on.copy(leaseFile = null), leases = leases)).en())
         assertEquals(
             "IGD + NAT-PMP on · not running",
-            Upnp.hubSummary(state(on.copy(enableNatpmp = "1"), running = false, leases = leases)),
+            Upnp.hubSummary(state(on.copy(enableNatpmp = "1"), running = false, leases = leases)).en(),
         )
-        assertEquals("off", Upnp.hubSummary(state(SHIPPED, running = false)))
-        assertEquals("miniupnpd not installed", Upnp.hubSummary(state(UpnpConfig(), running = false).copy(binPath = null)))
+        assertEquals("off", Upnp.hubSummary(state(SHIPPED, running = false)).en())
+        assertEquals("miniupnpd not installed", Upnp.hubSummary(state(UpnpConfig(), running = false).copy(binPath = null)).en())
     }
 
     @Test
@@ -543,7 +544,7 @@ class UpnpTest {
             assertEquals(Upnp.LEASE_LINES, s.leases.size)
             assertEquals(Upnp.LEASE_LINES + 5, s.leaseLines)
             assertTrue(s.leasesCut)
-            assertEquals("IGD on · ${Upnp.LEASE_LINES}+ open", Upnp.hubSummary(s))
+            assertEquals("IGD on · ${Upnp.LEASE_LINES}+ open", Upnp.hubSummary(s).en())
         }
     }
 

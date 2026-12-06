@@ -1,5 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+
 /**
  * What one LED is asked to do inside a [LedPattern]: a colour of a lens is several LEDs at
  * levels, a lone LED's "state" is one LED at a level. The token form is what the connectivity
@@ -43,13 +47,21 @@ sealed class LedLevel {
  * "slow blink". [levels] covers every LED in the lens, so showing a pattern is complete: an
  * LED not part of the colour is told to go off rather than left as it was.
  */
-data class LedPattern(val id: String, val label: String, val swatch: Long, val levels: Map<String, LedLevel>)
+data class LedPattern(val id: String, val label: UiText, val swatch: Long, val levels: Map<String, LedLevel>)
 
-/** The three states the connectivity watch tells apart, in the order the screen lists them. */
-enum class WatchState(val key: String, val label: String, val body: String) {
-    Internet("internet", "Internet", "A default route is up and a public address answers"),
-    UpstreamOnly("upstream", "Upstream, no internet", "Route and link are there, nothing answers"),
-    NoUpstream("down", "No upstream", "No default route, or its link has no carrier"),
+/**
+ * The three states the connectivity watch tells apart, in the order the screen lists them.
+ * [current] names the state after "showing", in the middle of a sentence.
+ */
+enum class WatchState(
+    val key: String,
+    @param:StringRes val label: Int,
+    @param:StringRes val body: Int,
+    @param:StringRes val current: Int,
+) {
+    Internet("internet", R.string.leds_state_internet, R.string.leds_state_internet_body, R.string.leds_current_internet),
+    UpstreamOnly("upstream", R.string.leds_state_upstream, R.string.leds_state_upstream_body, R.string.leds_current_upstream),
+    NoUpstream("down", R.string.leds_state_down, R.string.leds_state_down_body, R.string.leds_current_down),
 }
 
 data class LedwatchConfig(
@@ -122,36 +134,78 @@ object LedOps {
 
     private val NUMBERED = Regex("^([a-z]+?)[-_]?(\\d+)$")
 
-    /** A reading name for the LED's function: `wlan2g` → "Wi-Fi 2.4G", `lan-2` → "LAN 2". */
-    fun label(sysfs: String): String {
-        val f = functionOf(sysfs) ?: return sysfs
+    /**
+     * A function's reading name: English (what [label] writes into uci as the section's `name`)
+     * and the resource the screen shows.
+     */
+    private class LedName(val english: String, @param:StringRes val res: Int)
+
+    private val NAMES: Map<String, LedName> = buildMap {
+        fun put(name: LedName, vararg keys: String) = keys.forEach { put(it, name) }
+        put(LedName("Power", R.string.leds_name_power), "power")
+        put(LedName("Status", R.string.leds_name_status), "status")
+        put(LedName("System", R.string.leds_name_system), "system", "sys")
+        put(LedName("Wi-Fi 2.4G", R.string.leds_name_wifi_2g), "wlan2g", "wlan-2g", "wifi2g")
+        put(LedName("Wi-Fi 5G", R.string.leds_name_wifi_5g), "wlan5g", "wlan-5g", "wifi5g")
+        put(LedName("Wi-Fi 6G", R.string.leds_name_wifi_6g), "wlan6g")
+        put(LedName("Wi-Fi", R.string.leds_name_wifi), "wlan", "wifi")
+        put(LedName("WAN", R.string.leds_name_wan), "wan")
+        put(LedName("LAN", R.string.leds_name_lan), "lan")
+        put(LedName("Ethernet", R.string.leds_name_ethernet), "eth")
+        put(LedName("Internet", R.string.leds_name_internet), "internet")
+        put(LedName("USB", R.string.leds_name_usb), "usb")
+        put(LedName("WPS", R.string.leds_name_wps), "wps")
+        put(LedName("Mesh", R.string.leds_name_mesh), "mesh")
+        put(LedName("Signal", R.string.leds_name_signal), "signal")
+        put(LedName("Bluetooth", R.string.leds_name_bluetooth), "bluetooth", "bt")
+        put(LedName("SD card", R.string.leds_name_sd), "sd", "mmc")
+        put(LedName("SIM", R.string.leds_name_sim), "sim")
+        put(LedName("Port", R.string.leds_name_port), "port")
+        put(LedName("LED", R.string.leds_name_led), "led")
+    }
+
+    /** The function's base word and its number, if it has one: `lan-2` → lan, 2. */
+    private fun nameParts(f: String): Pair<String, String?> {
         val lower = f.lowercase()
         val numbered = NUMBERED.matchEntire(lower)?.takeIf { it.groupValues[1] in setOf("lan", "wan", "usb", "port", "eth", "led", "status", "sim") }
-        val base = numbered?.groupValues?.get(1) ?: lower
-        val name = when (base) {
-            "power" -> "Power"
-            "status" -> "Status"
-            "system", "sys" -> "System"
-            "wlan2g", "wlan-2g", "wifi2g" -> "Wi-Fi 2.4G"
-            "wlan5g", "wlan-5g", "wifi5g" -> "Wi-Fi 5G"
-            "wlan6g" -> "Wi-Fi 6G"
-            "wlan", "wifi" -> "Wi-Fi"
-            "wan" -> "WAN"
-            "lan" -> "LAN"
-            "eth" -> "Ethernet"
-            "internet" -> "Internet"
-            "usb" -> "USB"
-            "wps" -> "WPS"
-            "mesh" -> "Mesh"
-            "signal" -> "Signal"
-            "bluetooth", "bt" -> "Bluetooth"
-            "sd", "mmc" -> "SD card"
-            "sim" -> "SIM"
-            "port" -> "Port"
-            "led" -> "LED"
-            else -> base.replaceFirstChar { it.uppercase() }
-        }
-        return numbered?.let { "$name ${it.groupValues[2]}" } ?: name
+        return (numbered?.groupValues?.get(1) ?: lower) to numbered?.groupValues?.get(2)
+    }
+
+    /**
+     * A reading name for the LED's function: `wlan2g` → "Wi-Fi 2.4G", `lan-2` → "LAN 2". Always
+     * English: it is what an LED section the app makes is named in uci. The screen shows [labelText].
+     */
+    fun label(sysfs: String): String {
+        val f = functionOf(sysfs) ?: return sysfs
+        val (base, number) = nameParts(f)
+        val name = NAMES[base]?.english ?: base.replaceFirstChar { it.uppercase() }
+        return number?.let { "$name $it" } ?: name
+    }
+
+    /** [label] in the language shown. */
+    fun labelText(sysfs: String): UiText {
+        val f = functionOf(sysfs) ?: return UiText.verbatim(sysfs)
+        val (base, number) = nameParts(f)
+        val name = NAMES[base]?.let { UiText.res(it.res) } ?: UiText.verbatim(base.replaceFirstChar { it.uppercase() })
+        return number?.let { UiText.res(R.string.leds_name_numbered, name, it) } ?: name
+    }
+
+    /** A colour word as a palette entry shows it; one the app has no word for, as the kernel spells it. */
+    fun colourText(colour: String): UiText = when (colour) {
+        "white" -> UiText.res(R.string.leds_colour_white)
+        "red" -> UiText.res(R.string.leds_colour_red)
+        "green" -> UiText.res(R.string.leds_colour_green)
+        "blue" -> UiText.res(R.string.leds_colour_blue)
+        "yellow" -> UiText.res(R.string.leds_colour_yellow)
+        "amber" -> UiText.res(R.string.leds_colour_amber)
+        "orange" -> UiText.res(R.string.leds_colour_orange)
+        "cyan" -> UiText.res(R.string.leds_colour_cyan)
+        "magenta" -> UiText.res(R.string.leds_colour_magenta)
+        "violet" -> UiText.res(R.string.leds_colour_violet)
+        "purple" -> UiText.res(R.string.leds_colour_purple)
+        "pink" -> UiText.res(R.string.leds_colour_pink)
+        "lime" -> UiText.res(R.string.leds_colour_lime)
+        else -> UiText.verbatim(colour.replaceFirstChar { it.uppercase() })
     }
 
     /** ARGB for a colour word, for the swatch beside it. Null is "no colour known" (a driver LED). */
@@ -175,31 +229,31 @@ object LedOps {
     private val PHY_TRIGGER = Regex("^phy(\\d+)(tpt|rx|tx|assoc|radio)$")
 
     /** A kernel trigger name as the screen shows it. */
-    fun triggerLabel(t: String): String {
+    fun triggerLabel(t: String): UiText {
         PHY_TRIGGER.matchEntire(t)?.let { m ->
             val what = when (m.groupValues[2]) {
-                "tpt" -> "traffic"
-                "rx" -> "receive"
-                "tx" -> "transmit"
-                "assoc" -> "clients"
-                else -> "radio on"
+                "tpt" -> R.string.leds_trigger_phy_traffic
+                "rx" -> R.string.leds_trigger_phy_rx
+                "tx" -> R.string.leds_trigger_phy_tx
+                "assoc" -> R.string.leds_trigger_phy_clients
+                else -> R.string.leds_trigger_phy_radio
             }
-            return "Wi-Fi $what · phy${m.groupValues[1]}"
+            return UiText.res(what, m.groupValues[1])
         }
         return when {
-            t == "none" -> "Off"
-            t == "default-on" -> "On"
-            t == "timer" -> "Blink"
-            t == "heartbeat" -> "Heartbeat"
-            t == "netdev" -> "Network activity"
-            t == "oneshot" -> "One-shot"
-            t.startsWith("switch") -> "Switch port activity · $t"
-            t == "usbport" -> "USB port"
-            t.startsWith("mmc") -> "SD card activity · $t"
-            t == "disk-activity" -> "Disk activity"
-            t.startsWith("cpu") -> "CPU activity · $t"
-            t == "panic" -> "Kernel panic"
-            else -> t
+            t == "none" -> UiText.res(R.string.leds_mode_off)
+            t == "default-on" -> UiText.res(R.string.leds_mode_on)
+            t == "timer" -> UiText.res(R.string.leds_mode_blink)
+            t == "heartbeat" -> UiText.res(R.string.leds_mode_heartbeat)
+            t == "netdev" -> UiText.res(R.string.leds_mode_netdev)
+            t == "oneshot" -> UiText.res(R.string.leds_trigger_oneshot)
+            t.startsWith("switch") -> UiText.res(R.string.leds_trigger_switch, t)
+            t == "usbport" -> UiText.res(R.string.leds_trigger_usbport)
+            t.startsWith("mmc") -> UiText.res(R.string.leds_trigger_mmc, t)
+            t == "disk-activity" -> UiText.res(R.string.leds_trigger_disk)
+            t.startsWith("cpu") -> UiText.res(R.string.leds_trigger_cpu, t)
+            t == "panic" -> UiText.res(R.string.leds_trigger_panic)
+            else -> UiText.verbatim(t)
         }
     }
 
@@ -223,9 +277,11 @@ object LedOps {
         val allOff: Map<String, LedLevel> = chosen.associate {
             it.sysfs to (if (it.multicolor) LedLevel.Multi(List(it.channels.size) { 0 }) else LedLevel.Off)
         }
-        fun pattern(id: String, label: String, colour: String?, lit: Map<String, LedLevel>) =
+        fun pattern(id: String, label: UiText, colour: String?, lit: Map<String, LedLevel>) =
             LedPattern(id, label, swatch(colour), allOff + lit)
-        fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+        fun cap(s: String) = colourText(s)
+        val solid = UiText.res(R.string.leds_pattern_solid)
+        val slow = UiText.res(R.string.leds_pattern_slow)
 
         val out = mutableListOf<LedPattern>()
         val multi = chosen.firstOrNull { it.multicolor }
@@ -239,9 +295,9 @@ object LedOps {
             chosen.size == 1 -> {
                 val led = chosen.single()
                 val c = colourOf(led.sysfs) ?: "white"
-                out += pattern("solid", "Solid", c, mapOf(led.sysfs to LedLevel.On))
-                out += pattern("slow", "Slow blink", c, mapOf(led.sysfs to LedLevel.Blink(1000, 1000)))
-                out += pattern("fast", "Fast blink", c, mapOf(led.sysfs to LedLevel.Blink(200, 200)))
+                out += pattern("solid", solid, c, mapOf(led.sysfs to LedLevel.On))
+                out += pattern("slow", slow, c, mapOf(led.sysfs to LedLevel.Blink(1000, 1000)))
+                out += pattern("fast", UiText.res(R.string.leds_pattern_fast), c, mapOf(led.sysfs to LedLevel.Blink(200, 200)))
             }
             else -> {
                 val byColour = chosen.mapNotNull { led -> colourOf(led.sysfs)?.let { it to led } }
@@ -252,13 +308,13 @@ object LedOps {
                 }
                 if (byColour.isEmpty()) {
                     // Driver LEDs only (ath9k-phy1 and friends): nothing to compose, still usable.
-                    out += pattern("solid", "Solid", "white", chosen.associate { it.sysfs to LedLevel.On })
-                    out += pattern("slow", "Slow blink", "white", chosen.associate { it.sysfs to LedLevel.Blink(1000, 1000) })
+                    out += pattern("solid", solid, "white", chosen.associate { it.sysfs to LedLevel.On })
+                    out += pattern("slow", slow, "white", chosen.associate { it.sysfs to LedLevel.Blink(1000, 1000) })
                 }
             }
         }
         out.sortBy { p -> ORDER.indexOf(p.id).let { if (it < 0) ORDER.size else it } }
-        out += LedPattern("off", "Off", swatch(null), allOff)
+        out += LedPattern("off", UiText.res(R.string.leds_mode_off), swatch(null), allOff)
         return out
     }
 
@@ -301,7 +357,7 @@ object LedOps {
             val levels = state.states[st.key] ?: return@mapNotNull null
             val match = palette.firstOrNull { p -> p.levels.filterValues { it.lit } == levels.filterValues { it.lit } && p.levels.keys == levels.keys }
                 ?: palette.firstOrNull { p -> p.levels.filterValues { it.lit } == levels.filterValues { it.lit } }
-            st to (match ?: LedPattern("custom-${st.key}", "Custom", 0xFF93A8A0, levels))
+            st to (match ?: LedPattern("custom-${st.key}", UiText.res(R.string.leds_pattern_custom), 0xFF93A8A0, levels))
         }.toMap()
         if (states.size < WatchState.values().size) return null
         return LedwatchConfig(states, state.intervalS ?: 5, state.downAfter ?: 2)
@@ -309,29 +365,33 @@ object LedOps {
 
     // ── modes ──────────────────────────────────────────────────────────────────
 
-    fun modeLabel(m: LedMode): String = when (m) {
-        LedMode.BoardDefault -> "Board default"
-        LedMode.Off -> "Off"
-        LedMode.On -> "On"
-        is LedMode.Blink -> "Blink"
-        LedMode.Heartbeat -> "Heartbeat"
-        is LedMode.Netdev -> "Network activity"
+    fun modeLabel(m: LedMode): UiText = when (m) {
+        LedMode.BoardDefault -> UiText.res(R.string.leds_mode_default)
+        LedMode.Off -> UiText.res(R.string.leds_mode_off)
+        LedMode.On -> UiText.res(R.string.leds_mode_on)
+        is LedMode.Blink -> UiText.res(R.string.leds_mode_blink)
+        LedMode.Heartbeat -> UiText.res(R.string.leds_mode_heartbeat)
+        is LedMode.Netdev -> UiText.res(R.string.leds_mode_netdev)
         is LedMode.Raw -> triggerLabel(m.trigger)
     }
 
-    fun describe(m: LedMode): String = when (m) {
-        is LedMode.Blink -> "Blink · ${m.onMs}/${m.offMs} ms"
-        is LedMode.Netdev -> "Activity on ${m.dev.ifEmpty { "—" }}" +
-            listOfNotNull("link".takeIf { m.link }, "tx".takeIf { m.tx }, "rx".takeIf { m.rx })
-                .joinToString(" ").let { if (it.isEmpty()) "" else " · $it" }
+    fun describe(m: LedMode): UiText = when (m) {
+        is LedMode.Blink -> UiText.res(R.string.leds_describe_blink, m.onMs, m.offMs)
+        is LedMode.Netdev -> {
+            // netdev's own mode words, as uci and the kernel spell them.
+            val modes = listOfNotNull("link".takeIf { m.link }, "tx".takeIf { m.tx }, "rx".takeIf { m.rx }).joinToString(" ")
+            val dev = m.dev.ifEmpty { "—" }
+            if (modes.isEmpty()) UiText.res(R.string.leds_describe_netdev, dev)
+            else UiText.res(R.string.leds_describe_netdev_modes, dev, modes)
+        }
         else -> modeLabel(m)
     }
 
     /** What the LED is doing right now, from sysfs alone. */
-    fun liveLabel(led: RouterLed): String = when {
+    fun liveLabel(led: RouterLed): UiText = when {
         led.trigger != "none" -> triggerLabel(led.trigger)
-        led.lit -> "On"
-        else -> "Off"
+        led.lit -> UiText.res(R.string.leds_mode_on)
+        else -> UiText.res(R.string.leds_mode_off)
     }
 
     /** The modes this LED's kernel triggers allow, board default first. */

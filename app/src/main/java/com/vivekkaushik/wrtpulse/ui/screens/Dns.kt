@@ -30,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.DnsStore
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -43,6 +46,8 @@ import com.vivekkaushik.wrtpulse.ops.DnsLookup
 import com.vivekkaushik.wrtpulse.ops.DnsMode
 import com.vivekkaushik.wrtpulse.ops.DnsPreset
 import com.vivekkaushik.wrtpulse.ops.DnsState
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -68,9 +73,9 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = reviewOpen) { reviewOpen = false }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-            FormTopBar("DNS", onBack) {
+            FormTopBar(stringResource(R.string.dns_title), onBack) {
                 Text(
-                    "$latencyMs ms",
+                    stringResource(R.string.common_latency_ms, latencyMs),
                     style = mono(10.5f, 500, Wrt.TextTertiary),
                     modifier = Modifier
                         .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -85,7 +90,7 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
                 ) {
                     DnsPage(null, Demo.dns, Dns.saved(Demo.dns), onInstall = {})
                     Text(
-                        "Demo router. Connect to a router to change its resolvers.",
+                        stringResource(R.string.dns_demo),
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
@@ -104,13 +109,13 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
                     val d = store.draft()
                     if (s == null || d == null) {
                         Text(
-                            store.error ?: "reading dns over ssh…",
+                            store.error?.resolve() ?: stringResource(R.string.dns_reading),
                             style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                         )
                         ReadCommand()
                     } else {
-                        store.error?.let { Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red)) }
-                        store.outcome?.let { OutcomeLine(it.ok, it.message) }
+                        store.error?.let { Text(stringResource(R.string.dns_error_reread, it.resolve()), style = mono(9.5f, 500, Wrt.Red)) }
+                        store.outcome?.let { OutcomeLine(it.ok, it.message.resolve()) }
                         DnsPage(store, s, d, onInstall = { installing = true })
                     }
                     Spacer(Modifier.height(4.dp))
@@ -119,8 +124,8 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
             if (store.pendingCount > 0) {
                 FormActionBar(
                     pendingCount = store.pendingCount,
-                    countLabel = "Unsaved DNS",
-                    saveLabel = "Review & Apply",
+                    countLabel = stringResource(R.string.dns_unsaved),
+                    saveLabel = stringResource(R.string.common_review_apply),
                     saveEnabled = !store.applying,
                     onCancel = { store.revert() },
                     onSave = { reviewOpen = true },
@@ -137,12 +142,9 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
                 )
             }
             if (installing) {
-                PackageInstallDialog(
-                    title = "Install ${Dns.DOH_PACKAGE}?",
-                    blurb = "Adds https-dns-proxy, which sends dnsmasq's questions to a resolver over HTTPS, so the " +
-                        "ISP sees only an encrypted connection. OpenWrt starts it as it installs: from then on dnsmasq " +
-                        "asks Cloudflare and Google over HTTPS (the package's own two), and LAN clients' own port-53 " +
-                        "DNS goes to the router, until you pick a provider and apply, or switch back.",
+                PackageInstallDialogOutcome(
+                    title = stringResource(R.string.dns_install_title, Dns.DOH_PACKAGE),
+                    blurb = stringResource(R.string.dns_install_blurb),
                     plan = { store.planInstall() },
                     install = { store.install() },
                     onDismiss = { installing = false },
@@ -161,7 +163,7 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
     if (!s.dohInstalled) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "DNS over HTTPS needs the ${Dns.DOH_PACKAGE} package, which this router does not have.",
+                stringResource(R.string.dns_doh_missing, Dns.DOH_PACKAGE),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.weight(1f),
             )
@@ -171,36 +173,30 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(9.dp))
                     .clickable(enabled = editable, onClick = onInstall)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text("Set up", style = sans(12f, 600)) }
+            ) { Text(stringResource(R.string.dns_setup), style = sans(12f, 600)) }
         }
     }
     if (s.uncommitted > 0) {
+        val where = s.uncommittedIn.filter { it.value > 0 && it.key != DnsState.ANY_PACKAGE }.keys.sorted()
+            .joinToString(", ")
         NoteCard(
-            "uci holds ${s.uncommitted} uncommitted line${if (s.uncommitted == 1) "" else "s"} in " +
-                s.uncommittedIn.filter { it.value > 0 && it.key != DnsState.ANY_PACKAGE }.keys.sorted()
-                    .joinToString(", ").ifEmpty { "network, https-dns-proxy or dhcp" } +
-                " from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it " +
-                "changes the provider, which writes the lines there too. It doesn't commit dhcp itself, but starting or " +
-                "stopping https-dns-proxy does: its init script commits dhcp, lines from outside included."
+            if (where.isEmpty()) pluralStringResource(R.plurals.dns_uncommitted, s.uncommitted, s.uncommitted)
+            else pluralStringResource(R.plurals.dns_uncommitted_in, s.uncommitted, s.uncommitted, where)
         )
     }
     when (d.mode) {
         DnsMode.ISP -> IspPart(s)
         DnsMode.CUSTOM -> CustomPart(store, s, d, editable)
         DnsMode.DOH -> DohPart(store, s, d, editable)
-        DnsMode.OTHER -> NoteCard(
-            "dnsmasq ignores the uplinks' resolvers (noresolv) and asks its own server list, set outside the app. " +
-                "ISP's servers and Custom would change nothing while it does; change its forwardings in LuCI › DHCP " +
-                "and DNS. DNS over HTTPS works on top: https-dns-proxy keeps that list and puts it back when it stops."
-        )
+        DnsMode.OTHER -> NoteCard(stringResource(R.string.dns_other_note))
     }
-    store?.problems()?.forEach { ProblemCard(it) }
+    store?.problems()?.forEach { ProblemCard(it.resolve()) }
     AnsweringCard(s, staged = store?.staged != null)
-    Dns.health(s).forEach { ProblemCard(it) }
+    Dns.health(s).forEach { ProblemCard(it.resolve()) }
     if (store != null && store.staged == null && Dns.startPending(s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "DNS over HTTPS is chosen, but ${Dns.DOH_PACKAGE} isn't running or isn't enabled at boot.",
+                stringResource(R.string.dns_start_pending, Dns.DOH_PACKAGE),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.weight(1f),
             )
@@ -209,7 +205,7 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(9.dp))
                     .clickable(enabled = editable, onClick = store::stageStart)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text("Start", style = sans(12f, 600)) }
+            ) { Text(stringResource(R.string.dns_start_button), style = sans(12f, 600)) }
         }
     }
     LookupCard(store, staged = store?.staged != null)
@@ -222,10 +218,10 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
-            steps.ops.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) }
-            if (steps.stopDoh) Text("$ ${Commands.DOH_INIT} stop", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false)
-            if (steps.disableDoh) Text("$ ${Commands.DOH_INIT} disable", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false)
-            if (steps.startDoh) Text("$ ${Commands.DOH_INIT} enable && … start", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false)
+            steps.ops.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) } // i18n-keep: the command shown
+            if (steps.stopDoh) Text("$ ${Commands.DOH_INIT} stop", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) // i18n-keep: the command shown
+            if (steps.disableDoh) Text("$ ${Commands.DOH_INIT} disable", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) // i18n-keep: the command shown
+            if (steps.startDoh) Text("$ ${Commands.DOH_INIT} enable && … start", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) // i18n-keep: the command shown
         }
     }
     ReadCommand()
@@ -250,7 +246,7 @@ private fun ModeSegment(mode: DnsMode, dohInstalled: Boolean, onPick: (DnsMode) 
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    m.label,
+                    stringResource(m.label),
                     style = mono(9.5f, if (on) 650 else 500, if (on) Wrt.OnAccent else if (faint) Wrt.TextDim else Wrt.TextSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -264,10 +260,10 @@ private fun ModeSegment(mode: DnsMode, dohInstalled: Boolean, onPick: (DnsMode) 
 @Composable
 private fun IspPart(s: DnsState) {
     val targets = Dns.targets(s)
+    val names = targets.map { if (it.static) stringResource(R.string.dns_isp_static_item, it.name) else it.name }
     Text(
-        if (targets.isEmpty()) "No uplink in the wan zone."
-        else "Each uplink takes the resolvers its ISP hands out (peerdns): " +
-            targets.joinToString(", ") { it.name + if (it.static) " (static: keeps its own list)" else "" } + ".",
+        if (names.isEmpty()) stringResource(R.string.dns_isp_none)
+        else stringResource(R.string.dns_isp_each, names.reduce { a, b -> stringResource(R.string.common_list_comma, a, b) }),
         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
         modifier = Modifier.padding(horizontal = 2.dp),
     )
@@ -276,7 +272,7 @@ private fun IspPart(s: DnsState) {
 @Composable
 private fun PresetChips(presets: List<DnsPreset>, picked: DnsPreset?, enabled: Boolean, onPick: (DnsPreset) -> Unit) {
     Column {
-        FieldLabel("PRESETS")
+        FieldLabel(stringResource(R.string.dns_label_presets))
         FlowRow(
             Modifier.padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -295,19 +291,21 @@ private fun CustomPart(store: DnsStore?, s: DnsState, d: DnsDraft, editable: Boo
     PresetChips(DnsPreset.entries.filter { it.plain.isNotEmpty() }, preset, editable) { store?.pickPreset(it) }
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ServerField("PRIMARY", d.primary, Modifier.weight(1f), editable) { v -> store?.edit { it.copy(primary = v.trim()) } }
-            ServerField("SECONDARY", d.secondary, Modifier.weight(1f), editable) { v -> store?.edit { it.copy(secondary = v.trim()) } }
+            ServerField(stringResource(R.string.dns_label_primary), d.primary, Modifier.weight(1f), editable) { v -> store?.edit { it.copy(primary = v.trim()) } }
+            ServerField(stringResource(R.string.dns_label_secondary), d.secondary, Modifier.weight(1f), editable) { v -> store?.edit { it.copy(secondary = v.trim()) } }
         }
-        if (d.extra.isNotEmpty()) Hint("Also kept: ${d.extra.joinToString(", ")}. A preset replaces them.")
-        Hint(preset?.blurb ?: "NextDNS answers by your profile: use DNS over HTTPS with its ID, or type your profile's own addresses here.")
+        if (d.extra.isNotEmpty()) {
+            Hint(stringResource(R.string.dns_hint_extra, d.extra.reduce { a, b -> stringResource(R.string.common_list_comma, a, b) }))
+        }
+        Hint(stringResource(preset?.blurb ?: R.string.dns_hint_custom_nextdns))
         val targets = Dns.targets(s)
         if (targets.isNotEmpty()) {
             Text(
                 targets.joinToString(" · ") { t ->
                     when {
-                        t.v6Only -> "${t.name}: peerdns '0'"
-                        t.static -> "${t.name}: dns"
-                        else -> "${t.name}: peerdns '0' + dns"
+                        t.v6Only -> "${t.name}: peerdns '0'" // i18n-keep: the uci options written
+                        t.static -> "${t.name}: dns" // i18n-keep: the uci option written
+                        else -> "${t.name}: peerdns '0' + dns" // i18n-keep: the uci options written
                     }
                 },
                 style = mono(10f, 500, Wrt.TextDim),
@@ -334,11 +332,11 @@ private fun DohPart(store: DnsStore?, s: DnsState, d: DnsDraft, editable: Boolea
     if (d.doh == DnsPreset.NEXTDNS) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel("NEXTDNS PROFILE ID")
+                FieldLabel(stringResource(R.string.dns_label_nextdns))
                 if (d.nextDnsId.isNotBlank()) StatusDot(if (Dns.validNextDnsId(d.nextDnsId.trim())) Wrt.Green else Wrt.Red, 5.dp)
             }
             FormTextField(d.nextDnsId, { v -> if (editable) store?.edit { it.copy(nextDnsId = v.trim()) } })
-            Hint("The six characters my.nextdns.io shows under Setup, like abc123.")
+            Hint(stringResource(R.string.dns_hint_nextdns_id))
         }
     }
     val target = Dns.dohTarget(d)
@@ -353,19 +351,21 @@ private fun DohPart(store: DnsStore?, s: DnsState, d: DnsDraft, editable: Boolea
     ) {
         val url = target?.first ?: first?.url
         val boot = target?.second ?: first?.bootstrap
-        Text("resolver_url  ${url ?: "—"}", style = mono(10f, 500, Wrt.TextSecondary))
-        Text("bootstrap_dns ${boot ?: "—"}", style = mono(10f, 500, Wrt.TextDim))
-        d.doh?.let { Text(it.blurb, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp)) }
+        Text("resolver_url  ${url ?: "—"}", style = mono(10f, 500, Wrt.TextSecondary)) // i18n-keep: uci option
+        Text("bootstrap_dns ${boot ?: "—"}", style = mono(10f, 500, Wrt.TextDim)) // i18n-keep: uci option
+        d.doh?.let { Text(stringResource(it.blurb), style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp)) }
         if (d.doh == null && s.doh.size == 1 && first?.url != null) {
             Text(
-                "The router's proxy asks ${first.url}, which isn't one of these. Pick one to replace it.",
+                stringResource(R.string.dns_doh_other_url, first.url),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             )
         }
         if (s.doh.size > 1) {
             Text(
-                "The proxy has ${s.doh.size} instances (" + s.doh.joinToString(", ") { it.host ?: it.section } +
-                    "); dnsmasq asks them all. Applying a provider keeps the first and deletes the rest.",
+                pluralStringResource(
+                    R.plurals.dns_doh_instances, s.doh.size, s.doh.size,
+                    s.doh.map { it.host ?: it.section }.reduce { a, b -> stringResource(R.string.common_list_comma, a, b) },
+                ),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             )
         }
@@ -380,25 +380,30 @@ private fun DohPart(store: DnsStore?, s: DnsState, d: DnsDraft, editable: Boolea
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text("https-dns-proxy rewrites dnsmasq itself", style = sans(12f, 600))
+        Text(stringResource(R.string.dns_doh_rewrites_title), style = sans(12f, 600))
         Text(
-            "When it starts it copies dnsmasq's server list and noresolv into doh_backup_server and " +
-                "doh_backup_noresolv, sets noresolv '1' and points server at its own listener " +
-                "(${s.dohEntries.firstOrNull() ?: "127.0.0.1#5053"}), then restarts dnsmasq. When it stops it puts them back. " +
-                "The app writes only https-dns-proxy's config and leaves dhcp to it; switching back here stops and disables it.",
+            stringResource(R.string.dns_doh_rewrites_body, s.dohEntries.firstOrNull() ?: "127.0.0.1#5053"),
             style = sans(10.5f, 400, Wrt.TextSecondary, lineHeight = 15.sp),
         )
         if (m != null && m.managedByDoh) {
+            val unset = stringResource(R.string.dns_value_unset)
+            val noresolv = m.noresolv ?: unset
+            // dnsmasq's server entries, space-separated as uci lists them.
+            val servers = m.upstreams.joinToString(" ").ifEmpty { "—" }
+            val kept = m.backupServers?.filter { it.isNotEmpty() }?.joinToString(" ")?.ifEmpty { null }
+                ?: stringResource(R.string.dns_value_nothing)
             Text(
-                "dhcp now: noresolv '${m.noresolv ?: "unset"}' · server ${m.upstreams.joinToString(" ").ifEmpty { "—" }} · " +
-                    "kept: " + (m.backupServers?.filter { it.isNotEmpty() }?.joinToString(" ")?.ifEmpty { "nothing" } ?: "nothing") +
-                    (m.backupNoresolv?.let { ", noresolv was " + if (it == "-1") "unset" else "'$it'" } ?: ""),
+                when (val was = m.backupNoresolv) {
+                    null -> stringResource(R.string.dns_doh_dhcp_now, noresolv, servers, kept)
+                    "-1" -> stringResource(R.string.dns_doh_dhcp_now_was, noresolv, servers, kept, unset)
+                    else -> stringResource(R.string.dns_doh_dhcp_now_was, noresolv, servers, kept, "'$was'")
+                },
                 style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp),
             )
         }
         if (s.forceDns) {
             Text(
-                "force_dns is on: LAN clients that ask another DNS server on port 53 or 853 are sent to the router instead.",
+                stringResource(R.string.dns_doh_force),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             )
         }
@@ -418,23 +423,23 @@ private fun AnsweringCard(s: DnsState, staged: Boolean) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ANSWERING NOW · READ BACK", style = mono(9f, 600, Wrt.TextDim))
+            Text(stringResource(R.string.dns_answering_label), style = mono(9f, 600, Wrt.TextDim))
             FlexSpacer()
-            MonoTag(tag)
+            MonoTag(tag.resolve())
         }
         if (rows.isEmpty()) {
-            Text("no server", style = mono(11.5f, 600, Wrt.Red))
+            Text(stringResource(R.string.dns_readback_no_server), style = mono(11.5f, 600, Wrt.Red))
         }
         rows.forEach { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(r.address, style = mono(11.5f, 600), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${r.via} · ${r.source}", style = mono(10f, 500, Wrt.TextDim), maxLines = 1)
+                Text("${r.via} · ${r.source.resolve()}", style = mono(10f, 500, Wrt.TextDim), maxLines = 1)
             }
         }
-        val lan = s.links.firstOrNull { it.name == "lan" }?.address?.ifEmpty { null }
+        val lan = s.links.firstOrNull { it.name == "lan" }?.address?.ifEmpty { null } // i18n-keep: interface name
+        val asks = if (lan != null) stringResource(R.string.dns_answering_note_at, lan) else stringResource(R.string.dns_answering_note)
         Text(
-            "Clients ask the router" + (lan?.let { " at $it" } ?: "") + " and dnsmasq passes the question to these." +
-                if (staged) " They stay until you apply." else "",
+            if (staged) stringResource(R.string.common_sentences_2, asks, stringResource(R.string.dns_answering_staged)) else asks,
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
         )
     }
@@ -457,7 +462,7 @@ private fun LookupCard(store: DnsStore?, staged: Boolean) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Test a lookup", style = sans(13f, 600))
+                Text(stringResource(R.string.dns_lookup_title), style = sans(13f, 600))
                 Text(
                     Commands.dnsLookupShort(name.trim().ifEmpty { "…" }),
                     style = mono(10f, 500, Wrt.TextDim),
@@ -472,15 +477,16 @@ private fun LookupCard(store: DnsStore?, staged: Boolean) {
                     .background(Wrt.Accent, RoundedCornerShape(9.dp))
                     .clickable(enabled = enabled) { store?.startLookup() }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) { Text(if (store?.lookingUp == true) "Asking…" else "Run test", style = sans(12f, 650, Wrt.OnAccent), maxLines = 1) }
+            ) { Text(stringResource(if (store?.lookingUp == true) R.string.dns_lookup_asking else R.string.common_run_test), style = sans(12f, 650, Wrt.OnAccent), maxLines = 1) }
         }
         if (store != null) {
             FormTextField(store.lookupName, { store.lookupName = it })
-            problem?.let { Text(it, style = mono(10f, 500, Wrt.Red)) }
+            problem?.let { Text(it.resolve(), style = mono(10f, 500, Wrt.Red)) }
         }
         result?.let { r ->
+            val line = Dns.lookupLine(r).resolve()
             Text(
-                Dns.lookupLine(r) + if (r.name != name.trim()) " (${r.name})" else "",
+                if (r.name != name.trim()) stringResource(R.string.dns_lookup_line_for, line, r.name) else line,
                 style = mono(10.5f, 600, if (r.ok) Wrt.AccentInk else Wrt.Red, lineHeight = 15.sp),
             )
             if (r.ok && r.addresses.size > 1) {
@@ -488,7 +494,7 @@ private fun LookupCard(store: DnsStore?, staged: Boolean) {
             }
         }
         Text(
-            if (staged) "through the servers answering now, not the staged ones" else "through the servers answering now",
+            stringResource(if (staged) R.string.dns_lookup_through_staged else R.string.dns_lookup_through),
             style = mono(9.5f, 500, Wrt.TextDim),
         )
     }
@@ -511,12 +517,12 @@ private fun ReadCommand() {
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         val line = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)
-        Text("# this screen reads", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
-        Text("$ uci show network   # proto, peerdns, dns only", style = line)
-        Text("$ uci -X show dhcp   # dnsmasq's resolver options", style = line)
-        Text("$ uci -X show https-dns-proxy", style = line)
-        Text("$ cat ${Commands.RESOLV_AUTO}", style = line)
-        Text("· view command", style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
+        Text(stringResource(R.string.dns_read_heading), style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
+        Text("$ uci show network   # proto, peerdns, dns only", style = line) // i18n-keep: the command shown
+        Text("$ uci -X show dhcp   # dnsmasq's resolver options", style = line) // i18n-keep: the command shown
+        Text("$ uci -X show https-dns-proxy", style = line) // i18n-keep: the command shown
+        Text("$ cat ${Commands.RESOLV_AUTO}", style = line) // i18n-keep: the command shown
+        Text(stringResource(R.string.common_view_command), style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
     }
 }
 
@@ -546,28 +552,18 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
     val lines = Commands.dnsApplyShown(steps)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text("${steps.count} change${if (steps.count == 1) "" else "s"}", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.dns_review_count, steps.count, steps.count), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            buildString {
-                append("These run on the router when you apply.")
-                if (steps.stopDoh) append(" https-dns-proxy stops first, which puts dnsmasq's server list and noresolv back and restarts it.")
-                if (steps.disableDoh) append(" It is disabled, so it stays off after a reboot.")
-                if (steps.reloadNetwork) {
-                    append(
-                        " uci commits network and netifd reloads it: the uplinks take the new resolvers. A PPPoE " +
-                            "uplink may redial, a few seconds without internet; the LAN and this session stay up."
-                    )
-                }
-                if (steps.startDoh) {
-                    append(
-                        " uci commits https-dns-proxy, which is enabled and started: it points dnsmasq at itself and " +
-                            "restarts it, a second or two without answers."
-                    )
-                }
-            },
+            listOfNotNull(
+                UiText.res(R.string.dns_review_intro),
+                UiText.res(R.string.dns_review_stop).takeIf { steps.stopDoh },
+                UiText.res(R.string.dns_review_disable).takeIf { steps.disableDoh },
+                UiText.res(R.string.dns_review_reload).takeIf { steps.reloadNetwork },
+                UiText.res(R.string.dns_review_start).takeIf { steps.startDoh },
+            ).reduce { a, b -> UiText.res(R.string.common_sentences_2, a, b) }.resolve(),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -582,42 +578,33 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
         ) {
             lines.forEach { line ->
                 val color = when {
-                    line.startsWith("set ") || line.startsWith("add") -> Wrt.Green
-                    line.startsWith("delete ") -> Wrt.Red
+                    line.startsWith("set ") || line.startsWith("add") -> Wrt.Green // i18n-keep-all: uci verbs
+                    line.startsWith("delete ") -> Wrt.Red // i18n-keep: uci verb
                     else -> Wrt.TextDim
                 }
                 Text(line, style = mono(11f, 500, color, lineHeight = 19.sp), softWrap = false)
             }
         }
-        ReviewNote(
-            "No dry run: neither netifd nor https-dns-proxy has one. These lines are the preview; the batch goes " +
-                "to uci on stdin. No rollback timer either: resolvers don't carry the connection to the router, so " +
-                "a wrong one can't lock the app out."
-        )
-        ReviewNote(
-            "After Apply the app re-reads uci, the service, dnsmasq's options and the resolv file until they show " +
-                "the change, then looks up ${DnsStore.DEFAULT_NAME} through dnsmasq."
-        )
+        ReviewNote(stringResource(R.string.dns_review_no_dry_run))
+        ReviewNote(stringResource(R.string.dns_review_reread, DnsStore.DEFAULT_NAME))
         val swept = s.uncommitted - s.uncommittedOutside(steps.writes)
         if (swept > 0 && steps.writes.isNotEmpty()) {
             NoteCard(
-                "uci already holds $swept uncommitted line${if (swept == 1) "" else "s"} from outside the app in " +
-                    "what Apply commits (${steps.writes.sorted().joinToString(", ")}" +
-                    (if ("dhcp" in steps.writes) "; dhcp through https-dns-proxy's init script" else "") + "). " +
-                    "The commit writes ${if (swept == 1) "it" else "them"} too."
+                pluralStringResource(
+                    if ("dhcp" in steps.writes) R.plurals.dns_review_uncommitted_dhcp else R.plurals.dns_review_uncommitted, // i18n-keep: a uci package
+                    swept, swept,
+                    steps.writes.sorted().joinToString(", "),
+                )
             )
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         store.outcome?.takeIf { !it.ok }?.let {
-            Text(it.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
+            Text(it.message.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
         }
         Spacer(Modifier.height(14.dp))
         PrimaryButton(
-            when {
-                store.applying -> "Applying…"
-                steps.count == 1 -> "Apply 1 change"
-                else -> "Apply ${steps.count} changes"
-            },
+            if (store.applying) stringResource(R.string.common_applying)
+            else pluralStringResource(R.plurals.common_apply_changes, steps.count, steps.count),
             enabled = !store.applying && !steps.isEmpty && problems.isEmpty(),
             onClick = onApply,
         )
@@ -625,7 +612,7 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.TextDates
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -31,7 +34,7 @@ data class UsageHost(val mac: String, val down: Long, val up: Long) {
 }
 
 /** One `nlbw -c csv -g mac` answer: the devices, or what nlbw said instead. */
-data class UsageRead(val hosts: List<UsageHost>, val error: String? = null)
+data class UsageRead(val hosts: List<UsageHost>, val error: UiText? = null)
 
 /** `database_interval`, as nlbwmon reads it. */
 sealed interface NlbwInterval {
@@ -130,7 +133,7 @@ data class UsageView(
     /** Files longer than a day in the range, counted in the totals but not split into days. */
     val blocks: List<UsageBlock>,
     /** Files in the range that nlbw couldn't read: stamp to what it said. */
-    val unread: Map<Int, String>,
+    val unread: Map<Int, UiText>,
     /** The range includes the current period, which grows until it ends. */
     val live: Boolean,
     /** Days (daily periods) or periods (otherwise) in the range nlbwmon kept no file for. */
@@ -179,7 +182,7 @@ object Usage {
         }
         if (headerAt < 0) {
             val said = lines.joinToString(" ").trim().take(200)
-            return UsageRead(emptyList(), said.ifEmpty { "nlbw printed nothing" })
+            return UsageRead(emptyList(), if (said.isEmpty()) UiText.res(R.string.usage_nlbw_said_nothing) else UiText.verbatim(said))
         }
         val header = cells(lines[headerAt])
         val macAt = header.indexOf("mac")
@@ -441,7 +444,7 @@ object Usage {
         val unread = s.files.filter { it.stamp in from..to && it.stamp != cur }.mapNotNull { f ->
             val r = s.past[f.stamp]
             when {
-                r == null -> f.stamp to "not read"
+                r == null -> f.stamp to UiText.res(R.string.usage_file_not_read)
                 r.error != null -> f.stamp to r.error
                 else -> null
             }
@@ -507,23 +510,24 @@ object Usage {
         return sums.mapValues { (m, v) -> UsageHost(m, v[0], v[1]) }
     }
 
-    /** "1 – 30 Nov · 30 days", "5 Dec", "1 Dec – 2 Jan · 33 days". */
-    fun rangeLabel(from: Int, to: Int): String {
+    /** "1 – 30 Nov · 30 days", "5 Dec", "1 Dec – 2 Jan · 33 days". Dates in the language shown. */
+    fun rangeLabel(from: Int, to: Int): UiText {
         val a = date(from)
         val b = date(to)
-        if (a == b) return "${a.dayOfMonth} ${month(a)}"
-        val days = b.toEpochDay() - a.toEpochDay() + 1
-        val head = if (a.year == b.year && a.month == b.month) "${a.dayOfMonth} – ${b.dayOfMonth} ${month(b)}"
-        else "${a.dayOfMonth} ${month(a)} – ${b.dayOfMonth} ${month(b)}"
-        return "$head · $days days"
+        if (a == b) return UiText.verbatim(dayLabel(from))
+        val days = (b.toEpochDay() - a.toEpochDay() + 1).toInt()
+        return if (a.year == b.year && a.month == b.month) {
+            UiText.plural(R.plurals.usage_range_month, days, a.dayOfMonth, dayLabel(to), days)
+        } else {
+            UiText.plural(R.plurals.usage_range_span, days, dayLabel(from), dayLabel(to), days)
+        }
     }
 
-    fun dayLabel(stamp: Int): String = date(stamp).let { "${it.dayOfMonth} ${month(it)}" }
+    /** "5 Dec", in the language shown. */
+    fun dayLabel(stamp: Int): String = date(stamp).format(TextDates.pattern("d MMM"))
 
     /** The date `nlbw -t` takes: 2026-11-01. */
     fun isoDate(stamp: Int): String = "%04d-%02d-%02d".format(stamp / 10000, stamp / 100 % 100, stamp % 100)
-
-    private fun month(d: LocalDate) = d.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
 
     // ---- the switches ----
 

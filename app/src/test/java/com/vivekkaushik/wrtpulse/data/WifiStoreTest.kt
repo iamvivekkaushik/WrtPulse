@@ -8,6 +8,8 @@ import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.MeshOps
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.WifiNetwork
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -233,7 +235,7 @@ class WifiStoreTest {
 
         s.stage("default_radio0", "key", "hunter22", "abc")
         assertEquals(1, s.problems().size)
-        assertTrue(s.problems().single().startsWith("Casa: a WPA password"))
+        assertTrue(s.problems().single().en().startsWith("Casa: a WPA password"))
 
         // Going open drops the requirement along with the key.
         s.stage("default_radio0", "encryption", "psk2", "none")
@@ -252,7 +254,7 @@ class WifiStoreTest {
         )
         s.stage("default_radio0", "ssid", "Casa", "   ")
         assertEquals(1, s.problems().size)
-        assertTrue(s.problems().single().contains("needs a name"))
+        assertTrue(s.problems().single().en().contains("needs a name"))
     }
 
     // ---- creating networks ----
@@ -970,9 +972,9 @@ class InterfaceRowTest {
         s.sectionIfnames["default_radio1"] = "phy1-ap0"
         s.clientCounts["phy1-ap0"] = 14
         val row = s.interfaceRows().single()
-        assertEquals("14 clients · WPA2-PSK · lan", row.detail)
+        assertEquals("14 clients · WPA2-PSK · lan", row.detail.line())
         // The radio's channel belongs on the row that sets it.
-        assertEquals("5G · ch 36", row.bands)
+        assertEquals("5G · ch 36", row.bands.en())
         assertFalse(row.isClient)
         assertTrue(row.enabled)
     }
@@ -984,9 +986,9 @@ class InterfaceRowTest {
         s.networks.add(ap("a", "radio1", "Casa"))
         s.networks.add(ap("b", "radio1", "Casa-IoT", network = "guest", isolate = true))
         val rows = s.interfaceRows()
-        assertEquals("5G · ch 36", rows[0].bands)
-        assertEquals("5G", rows[1].bands)
-        assertEquals("0 clients · WPA2-PSK · guest zone · isolated", rows[1].detail)
+        assertEquals("5G · ch 36", rows[0].bands.en())
+        assertEquals("5G", rows[1].bands.en())
+        assertEquals("0 clients · WPA2-PSK · guest zone · isolated", rows[1].detail.line())
     }
 
     @Test
@@ -995,7 +997,7 @@ class InterfaceRowTest {
         s.networks.add(ap("g", "radio1", "Casa-Guest", network = "guest", disabled = true))
         val row = s.interfaceRows().single()
         assertFalse(row.enabled)
-        assertEquals("disabled · WPA2-PSK · guest zone", row.detail)
+        assertEquals("disabled · WPA2-PSK · guest zone", row.detail.line())
     }
 
     @Test
@@ -1013,7 +1015,7 @@ class InterfaceRowTest {
         val row = s.interfaceRows().single()
         assertTrue(row.isClient)
         assertTrue(row.isUplink)
-        assertEquals("→ Casa-Upstairs · -61 dBm · wan zone", row.detail)
+        assertEquals("→ Casa-Upstairs · -61 dBm · wan zone", row.detail.line())
     }
 
     /** A client outside the wan zone is joined to something, but nothing routes through it. */
@@ -1041,7 +1043,7 @@ class InterfaceRowTest {
         assertTrue(s.ops().contains("set wireless.${draft.sections["radio1"]}.device='radio1'"))
 
         val row = s.interfaceRows().single { it.isNew }
-        assertEquals("2.4G + 5G", row.bands)
+        assertEquals("2.4G + 5G", row.bands.en())
         assertEquals(1, s.pendingCount)   // one thing the user made, not two
     }
 
@@ -1077,7 +1079,7 @@ class InterfaceRowTest {
                 "wwan", "radio0", "VivekWifi", "psk2", "k", true, "sta", "wwan",
             )
         )
-        assertEquals("→ VivekWifi · disabled · wan zone", s.interfaceRows().single().detail)
+        assertEquals("→ VivekWifi · disabled · wan zone", s.interfaceRows().single().detail.line())
     }
 
     /**
@@ -1095,7 +1097,7 @@ class InterfaceRowTest {
         assertTrue(row.enabled)
         assertFalse(row.radioOn)
         assertFalse(row.onAir)
-        assertEquals("radio0 is off · WPA2-PSK · lan", row.detail)
+        assertEquals("radio0 is off · WPA2-PSK · lan", row.detail.line())
     }
 
     @Test
@@ -1118,7 +1120,7 @@ class InterfaceRowTest {
         s.addDraft(listOf("radio0"), "ap", "Casa-2G", "psk2", "hunter22")
         val row = s.interfaceRows().single { it.isNew }
         assertFalse(row.radioOn)
-        assertEquals("radio0 off · nothing will broadcast", row.detail)
+        assertEquals("radio0 off · nothing will broadcast", row.detail.line())
     }
 
     /** One live radio is enough for the draft to reach the air. */
@@ -1129,7 +1131,7 @@ class InterfaceRowTest {
         s.addDraft(listOf("radio0", "radio1"), "ap", "Casa-Media", "psk2", "hunter22")
         val row = s.interfaceRows().single { it.isNew }
         assertFalse(row.radioOn)                       // not everything it asked for is up
-        assertTrue(row.detail.contains("0 clients"))   // but it is not a dead network either
+        assertTrue(row.detail.line().contains("0 clients"))   // but it is not a dead network either
     }
 
     @Test
@@ -1238,7 +1240,7 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(ap("default_radio0", "radio0", "OpenWrt", disabled = false))
         s.stageDelete("default_radio0")
-        val note = s.deletionNotes().single()
+        val note = s.deletionNotes().map { it.en() }.single()
         assertTrue(note.contains("OpenWrt"))
         assertTrue(note.contains("on the air"))
         assertTrue(note.contains("this phone"))
@@ -1250,7 +1252,7 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(sta("wwan_2", "radio0", "VivekWifi_5G", "wwan", false))
         s.stageDelete("wwan_2")
-        val notes = s.deletionNotes()
+        val notes = s.deletionNotes().map { it.en() }
         assertTrue(notes.any { it.contains("upstream link") && it.contains("internet") })
         // and still the orphaned network stanza
         assertTrue(notes.any { it.contains("network.wwan") })
@@ -1261,7 +1263,7 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(ap("wrtpulse", "radio0", "WrtPulse", disabled = true))
         s.stageDelete("wrtpulse")
-        assertTrue(s.deletionNotes().none { it.contains("on the air") })
+        assertTrue(s.deletionNotes().map { it.en() }.none { it.contains("on the air") })
     }
 
     /** An enabled interface whose radio is off is not on the air, and is not described as such. */
@@ -1272,7 +1274,7 @@ class InterfaceRowTest {
         s.networks.add(ap("wrtpulse", "radio0", "WrtPulse", disabled = false))
         s.stageDelete("wrtpulse")
         assertTrue(s.interfaceRows().single().deletable)
-        assertTrue(s.deletionNotes().none { it.contains("on the air") })
+        assertTrue(s.deletionNotes().map { it.en() }.none { it.contains("on the air") })
     }
 
     @Test
@@ -1289,7 +1291,7 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(sta("wifinet2", "radio0", "VivekWifi", "wwan", true))
         s.stageDelete("wifinet2")
-        val note = s.deletionNotes().single()
+        val note = s.deletionNotes().map { it.en() }.single()
         assertTrue(note.contains("network.wwan"))
         assertTrue(note.contains("firewall"))
     }
@@ -1303,7 +1305,7 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(sta("wifinet2", "radio0", "VivekWifi", "wwan", true))
         s.stageDelete("wifinet2")
-        assertTrue(s.deletionNotes().none { it.contains("upstream link") })
+        assertTrue(s.deletionNotes().map { it.en() }.none { it.contains("upstream link") })
     }
 
     @Test
@@ -1311,6 +1313,9 @@ class InterfaceRowTest {
         val s = store()
         s.networks.add(ap("wrtpulse", "radio0", "WrtPulse", disabled = true))
         s.stageDelete("wrtpulse")
-        assertTrue(s.deletionNotes().isEmpty())
+        assertTrue(s.deletionNotes().map { it.en() }.isEmpty())
     }
 }
+
+/** An interface row's detail line as the screen shows it: its parts in English, joined. */
+private fun List<UiText>.line(): String = joinToString(" · ") { it.en() }

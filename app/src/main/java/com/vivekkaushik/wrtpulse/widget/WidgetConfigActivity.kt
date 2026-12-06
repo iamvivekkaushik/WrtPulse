@@ -33,10 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.WorkAlertScheduler
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.WrtRuntime
@@ -73,7 +76,7 @@ class WidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
-        WrtTheme.choice = ThemePrefs.load(getSharedPreferences("wrtpulse", MODE_PRIVATE))
+        WrtTheme.choice = ThemePrefs.load(getSharedPreferences("wrtpulse", MODE_PRIVATE)) // i18n-keep: the app's preferences file name
         WrtTheme.systemDark = isNightMode(resources.configuration.uiMode)
         val bars = if (WrtTheme.isDark) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
@@ -119,24 +122,24 @@ private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () 
             .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Router widget", style = sans(20f, 650))
+        Text(stringResource(R.string.widget_config_title), style = sans(20f, 650))
         Text(
-            "Down/up rate, clients and uptime on the home screen. Tapping it opens that router's Dashboard.",
+            stringResource(R.string.widget_config_intro),
             style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
         )
         when {
             routers == null -> Unit
             routers.isEmpty() -> {
                 Text(
-                    "No saved routers yet. Add one in WrtPulse first, then place the widget again.",
+                    stringResource(R.string.widget_config_none),
                     style = sans(13.5f, 500, Wrt.AmberText, lineHeight = 19.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Close", onClick = onCancel)
+                GhostButton(stringResource(R.string.common_close), onClick = onCancel)
             }
             else -> {
-                SectionLabel("SHOW", modifier = Modifier.padding(top = 8.dp))
+                SectionLabel(stringResource(R.string.widget_config_section), modifier = Modifier.padding(top = 8.dp))
                 routers.forEach { r ->
                     val on = r.identity == chosen?.identity
                     Row(
@@ -162,17 +165,14 @@ private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () 
                         .padding(horizontal = 13.dp, vertical = 12.dp),
                 ) {
                     Text(
-                        "To keep it current, every ${Alerts.PERIOD_MIN} minutes the phone opens a short SSH session to the router " +
-                            "and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. " +
-                            "It only reads, and (unless this router's alerts are set to check from any network) only on Wi-Fi or " +
-                            "Ethernet, the same home check as alerts. The refresh button " +
-                            "runs one check now. Remove the widget, with every alert off, and nothing runs in the background.",
+                        pluralStringResource(R.plurals.widget_config_cost, Alerts.PERIOD_MIN.toInt(), Alerts.PERIOD_MIN.toInt()),
                         style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     )
                 }
                 Spacer(Modifier.size(4.dp))
-                PrimaryButton(if (current == null) "Add widget" else "Show this router", enabled = chosen != null) { chosen?.let(onPick) }
-                GhostButton("Cancel", onClick = onCancel)
+                PrimaryButton(
+                    stringResource(if (current == null) R.string.widget_config_add else R.string.widget_config_change), enabled = chosen != null) { chosen?.let(onPick) }
+                GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
             }
         }
     }

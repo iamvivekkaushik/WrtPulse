@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
+import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.ui.screens.logLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -181,16 +183,16 @@ class DdnsTest {
         assertTrue(s.services[2].urlSet)
         assertEquals("2a02:8071:b3c:0:0:0:0:1", Ddns.wanNow(s, s.services[2]))
         assertEquals(listOf("wan"), Ddns.ifaces(s))
-        assertEquals("pppoe-wan · 82.44.19.7", Ddns.ifaceHint(s, "wan"))
+        assertEquals("pppoe-wan · 82.44.19.7", Ddns.ifaceHint(s, "wan").en())
     }
 
     @Test
     fun `timing says when it updated and when it registers again`() {
         val s = Ddns.state(stateOutput())
         val duck = s.services[0]
-        assertEquals(listOf("updated 2 h 13 min ago", "registers again in 69 h · via wan"), Ddns.timing(s, duck))
-        assertEquals(listOf("disabled", "via wan"), Ddns.timing(s, s.services[1]))
-        assertEquals("home-gw.duckdns.org · in sync", Ddns.hubSummary(s))
+        assertEquals(listOf("updated 2 h 13 min ago", "registers again in 69 h · via wan"), Ddns.timing(s, duck).map { it.en() })
+        assertEquals(listOf("disabled", "via wan"), Ddns.timing(s, s.services[1]).map { it.en() })
+        assertEquals("home-gw.duckdns.org · in sync", Ddns.hubSummary(s).en())
     }
 
     @Test
@@ -243,7 +245,7 @@ class DdnsTest {
     @Test
     fun `a new DuckDNS service is written whole, its subname as domain`() {
         val d = duck()
-        assertEquals(emptyList<String>(), Ddns.problems(empty, d))
+        assertEquals(emptyList<String>(), Ddns.problems(empty, d).map { it.en() })
         val ops = Ddns.ops(empty, listOf(DdnsChange.Upsert(d)))
         assertEquals(
             listOf(
@@ -276,14 +278,14 @@ class DdnsTest {
         val w = Ddns.wanted(d).toMap()
         assertEquals("Bearer", w["username"])
         assertEquals("cloudflare.com-v4", w["service_name"])
-        assertEquals(listOf("vpn.example.org isn't in the zone example.com."), Ddns.problems(empty, d.copy(host = "vpn.example.org")))
+        assertEquals(listOf("vpn.example.org isn't in the zone example.com."), Ddns.problems(empty, d.copy(host = "vpn.example.org")).map { it.en() })
         assertEquals("example.com", Ddns.defaultZone("vpn.example.com"))
     }
 
     @Test
     fun `No-IP asks a username and turns HTTPS on, a custom URL keeps its own scheme`() {
         val n = Ddns.blank(empty, "noip", DdnsProvider.NOIP).copy(host = "me.ddns.net", secret = "pw")
-        assertTrue(Ddns.problems(empty, n).contains("Type the No-IP username."))
+        assertTrue(Ddns.problems(empty, n).map { it.en() }.contains("Type the No-IP username."))
         val w = Ddns.wanted(n.copy(username = "me@example.com")).toMap()
         assertEquals("me@example.com", w["username"])
         assertEquals("1", w["use_https"])
@@ -349,8 +351,8 @@ class DdnsTest {
         assertEquals(emptyList<String>(), Ddns.problems(s, off.copy(on = true)))
         // An edit that writes more still gets every check.
         val p = Ddns.problems(s, Ddns.saved(cf).copy(secret = "n3w-t0ken"))
-        assertTrue(p.toString(), p.any { it.startsWith("Type the Cloudflare zone") })
-        assertTrue(p.toString(), p.any { it.contains("ca-bundle") })
+        assertTrue(p.toString(), p.any { it.en().startsWith("Type the Cloudflare zone") })
+        assertTrue(p.toString(), p.any { it.en().contains("ca-bundle") })
         // A section name uci can't take is still refused.
         assertTrue(Ddns.problems(s, off.copy(section = "bad name")).isNotEmpty())
     }
@@ -360,20 +362,20 @@ class DdnsTest {
         val (s, cf) = luciCloudflare()
         val on = Ddns.saved(cf.copy(enabled = "0")).copy(on = true)
         val off = s.copy(services = s.services.map { if (it.section == "cfapex") it.copy(enabled = "0") else it })
-        assertEquals(emptyList<String>(), Ddns.problems(off, on))
+        assertEquals(emptyList<UiText>(), Ddns.problems(off, on))
         // ddns-scripts came back after a sysupgrade without its Cloudflare provider file.
         val noFile = off.copy(providers = off.providers - "cloudflare.com-v4")
-        val p = Ddns.problems(noFile, on)
+        val p = Ddns.problems(noFile, on).map { it.en() }
         assertTrue(p.toString(), p.single().startsWith("This router has no cloudflare.com-v4 provider file"))
-        assertTrue(Ddns.problems(off.copy(installed = false), on).contains("ddns-scripts isn't installed."))
+        assertTrue(Ddns.problems(off.copy(installed = false), on).map { it.en() }.contains("ddns-scripts isn't installed."))
         // Switching it off is never held up.
-        assertEquals(emptyList<String>(), Ddns.problems(noFile, Ddns.saved(cf).copy(on = false)))
+        assertEquals(emptyList<UiText>(), Ddns.problems(noFile, Ddns.saved(cf).copy(on = false)))
         // The CA bundle only when the service checks certificates against it.
         val noCa = off.copy(caBundle = false)
-        assertEquals(emptyList<String>(), Ddns.problems(noCa, on))
+        assertEquals(emptyList<UiText>(), Ddns.problems(noCa, on))
         val httpsSvc = cf.copy(enabled = "0", useHttps = "1", cacert = Ddns.CA_FILE)
         val httpsState = noCa.copy(services = noCa.services.map { if (it.section == "cfapex") httpsSvc else it })
-        val q = Ddns.problems(httpsState, Ddns.saved(httpsSvc).copy(on = true))
+        val q = Ddns.problems(httpsState, Ddns.saved(httpsSvc).copy(on = true)).map { it.en() }
         assertTrue(q.toString(), q.single().contains("ca-bundle"))
     }
 
@@ -429,30 +431,30 @@ class DdnsTest {
             "home-gw.duckdns.org\nreboot", "x".repeat(64) + ".duckdns.org", "1.2.3.4", "localhost", "home_gw.duckdns.org",
         ).forEach { assertFalse(it, Ddns.validHost(it)) }
         assertTrue(Ddns.validHost("home-gw.duckdns.org"))
-        assertTrue(Ddns.problems(empty, duck().copy(host = "a.b.duckdns.org")).any { it.startsWith("A DuckDNS name") })
-        assertTrue(Ddns.problems(empty, duck().copy(host = "home'gw")).any { it.contains("isn't a host name") })
+        assertTrue(Ddns.problems(empty, duck().copy(host = "a.b.duckdns.org")).map { it.en() }.any { it.startsWith("A DuckDNS name") })
+        assertTrue(Ddns.problems(empty, duck().copy(host = "home'gw")).map { it.en() }.any { it.contains("isn't a host name") })
     }
 
     @Test
     fun `tokens, usernames and URLs refuse quotes, dollars, backticks, backslashes and spaces`() {
         hostile.forEach { bad ->
             val d = duck(secret = "tok$bad")
-            assertTrue(bad, Ddns.problems(empty, d).any { it.contains("can't hold") })
+            assertTrue(bad, Ddns.problems(empty, d).map { it.en() }.any { it.contains("can't hold") })
             val n = Ddns.blank(empty, "noip", DdnsProvider.NOIP).copy(host = "me.ddns.net", secret = "pw", username = "me$bad")
-            if (bad.isNotBlank() && bad.trim() == bad) assertTrue(bad, Ddns.problems(empty, n).any { it.startsWith("The username") })
+            if (bad.isNotBlank() && bad.trim() == bad) assertTrue(bad, Ddns.problems(empty, n).map { it.en() }.any { it.startsWith("The username") })
             val c = Ddns.blank(empty, "custom", DdnsProvider.CUSTOM).copy(host = "me.example.net", url = "https://x.net/?ip=[IP]$bad")
-            assertTrue(bad, Ddns.problems(empty, c).any { it.startsWith("The URL") })
+            assertTrue(bad, Ddns.problems(empty, c).map { it.en() }.any { it.startsWith("The URL") })
         }
-        assertTrue(Ddns.problems(empty, duck(secret = "x".repeat(257))).any { it.contains("at most") })
+        assertTrue(Ddns.problems(empty, duck(secret = "x".repeat(257))).map { it.en() }.any { it.contains("at most") })
         val c = Ddns.blank(empty, "custom", DdnsProvider.CUSTOM).copy(host = "me.example.net", url = "ftp://x.net/[IP]")
-        assertTrue(Ddns.problems(empty, c).contains("The URL starts with https:// or http://."))
-        assertTrue(Ddns.problems(empty, c.copy(url = "https://x.net/")).contains("The URL needs [IP] where the address goes."))
+        assertTrue(Ddns.problems(empty, c).map { it.en() }.contains("The URL starts with https:// or http://."))
+        assertTrue(Ddns.problems(empty, c.copy(url = "https://x.net/")).map { it.en() }.contains("The URL needs [IP] where the address goes."))
     }
 
     @Test
     fun `interfaces and sections refuse anything uci and the shell can't carry`() {
         listOf("wan;reboot", "wan b", "\$(id)", "wan'", "").forEach { bad ->
-            assertTrue(bad, Ddns.problems(empty, duck().copy(iface = bad)).isNotEmpty())
+            assertTrue(bad, Ddns.problems(empty, duck().copy(iface = bad)).map { it.en() }.isNotEmpty())
         }
         listOf("x;reboot", "a b", "a.b", "@service[0]", "").forEach { bad ->
             assertFalse(bad, Ddns.safeSection(bad))
@@ -549,7 +551,7 @@ class DdnsTest {
     fun `a missing provider file or CA bundle is a problem with its package named`() {
         val bare = empty.copy(providers = setOf("duckdns.org"), caBundle = false)
         val cf = Ddns.blank(bare, "cloudflare", DdnsProvider.CLOUDFLARE).copy(host = "vpn.example.com", zone = "example.com", secret = "t")
-        val p = Ddns.problems(bare, cf)
+        val p = Ddns.problems(bare, cf).map { it.en() }
         assertTrue(p.toString(), p.any { it.contains("ddns-scripts-cloudflare") })
         assertTrue(p.toString(), p.any { it.contains("ca-bundle") })
     }
@@ -588,8 +590,8 @@ class DdnsTest {
             assertEquals("82.44.19.7", Ddns.registered(s, svc))
         }
         val duck = s.services.first()
-        assertEquals(listOf("updated 2 h 14 min ago", "registers again in 69 h · via wan"), Ddns.timing(s, duck))
-        assertEquals("home-gw.duckdns.org +1 · in sync", Ddns.hubSummary(s))
+        assertEquals(listOf("updated 2 h 14 min ago", "registers again in 69 h · via wan"), Ddns.timing(s, duck).map { it.en() })
+        assertEquals("home-gw.duckdns.org +1 · in sync", Ddns.hubSummary(s).en())
         assertEquals(listOf("home-gw.duckdns.org", "vpn.example.net"), Ddns.endpointHosts(s.services))
         assertEquals(4, s.log.size)
         assertEquals("17:12:06 duckdns: Update successful - IP '82.44.19.7' send", logLine(s.log.last()))

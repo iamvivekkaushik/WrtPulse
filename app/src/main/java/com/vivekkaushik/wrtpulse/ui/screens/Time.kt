@@ -36,9 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.ClockAgreement
 import com.vivekkaushik.wrtpulse.data.RouterTime
 import com.vivekkaushik.wrtpulse.data.TimeCheck
@@ -50,6 +53,7 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.NtpDaemon
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.TzZone
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -72,8 +76,8 @@ import java.util.Locale
 /** Re-read while the screen is open: NTP can come and go, and the clock gets re-measured. */
 private const val TIME_REFRESH_MS = 30_000L
 
-private val HMS: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val ZONE_ABBR: DateTimeFormatter = DateTimeFormatter.ofPattern("zzz", Locale.ENGLISH)
+private val HMS: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss") // i18n-keep: a time pattern
+private val ZONE_ABBR: DateTimeFormatter = DateTimeFormatter.ofPattern("zzz", Locale.ENGLISH) // i18n-keep: a zone abbreviation pattern
 
 /**
  * System › Time (design 16): the router's clock against this phone's, its timezone, and NTP.
@@ -96,9 +100,9 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
     val scope = rememberCoroutineScope()
     var reviewOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Time", onBack) {
+        FormTopBar(stringResource(R.string.time_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -107,7 +111,7 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to see its clock.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.time_connect), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -120,14 +124,14 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
                 val t = store.time
                 if (t == null) {
                     Text(
-                        store.error ?: "reading the router's clock over ssh…",
+                        store.error?.resolve() ?: stringResource(R.string.time_reading),
                         style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                     )
                     return@Column
                 }
                 // A re-read that failed leaves the last one up: say so, rather than pass it off as now.
                 store.error?.let {
-                    Text("Couldn't re-read the router ($it). This is the last read that worked.", style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp))
+                    Text(stringResource(R.string.time_reread_failed, it.resolve()), style = mono(10f, 500, Wrt.Amber, lineHeight = 15.sp))
                 }
                 TickingClockCard(store, t)
                 ZoneNote(store, t)
@@ -135,9 +139,9 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
                 // An apply that broke off says so here too: Review, which showed it, is closed
                 // once the screen was left mid-apply.
                 store.brokeOff?.let { OutcomeCard(it) }
-                SectionLabel("TIMEZONE", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
+                SectionLabel(stringResource(R.string.time_section_timezone), tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
                 ZoneCard(store, t, onPick)
-                SectionLabel("NTP", tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
+                SectionLabel(stringResource(R.string.time_section_ntp), tracking = 0.14, modifier = Modifier.padding(top = 4.dp))
                 NtpCard(store, t, onSync = { scope.launch { store.syncNow() } })
                 Spacer(Modifier.height(4.dp))
             }
@@ -145,10 +149,10 @@ private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPi
         if (store.pendingCount > 0) {
             FormActionBar(
                 pendingCount = store.pendingCount,
-                countLabel = store.pendingLabel,
+                countLabel = stringResource(store.pendingLabel),
                 // The screen can be left and opened again mid-apply: say why the bar is held.
                 // Cancel stays tappable but drops nothing until the apply has ended.
-                saveLabel = if (store.applying) "Applying…" else "Review & Apply",
+                saveLabel = stringResource(if (store.applying) R.string.common_applying else R.string.common_review_apply),
                 saveEnabled = !store.applying && !store.syncing,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -207,9 +211,9 @@ internal fun ClockCard(store: TimeStore, t: RouterTime, elapsedMs: Long) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         Row {
-            ClockColumn("ROUTER", routerNow.format(HMS), routerZoneLine(t), Modifier.weight(1f))
+            ClockColumn(stringResource(R.string.time_clock_router), routerNow.format(HMS), routerZoneLine(t), Modifier.weight(1f))
             val abbreviation = TimeZones.abbreviationAt(phone.id, phoneNow.offset.totalSeconds) ?: phoneNow.format(ZONE_ABBR)
-            ClockColumn("THIS PHONE", phoneNow.format(HMS), "${phone.id} · $abbreviation", Modifier.weight(1f))
+            ClockColumn(stringResource(R.string.time_clock_phone), phoneNow.format(HMS), stringResource(R.string.common_list_dot, phone.id, abbreviation), Modifier.weight(1f))
         }
         Column(
             Modifier
@@ -221,16 +225,16 @@ internal fun ClockCard(store: TimeStore, t: RouterTime, elapsedMs: Long) {
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             when (val a = t.agreement) {
-                is ClockAgreement.Agree -> WellLine(Wrt.Green, "clocks agree to ${a.withinSec} s", Wrt.TextTertiary)
-                is ClockAgreement.Off -> WellLine(Wrt.Amber, "router clock ${TimeCheck.offShort(a.sec)}", Wrt.Amber)
-                null -> WellLine(Wrt.DotOff, "clocks not compared", Wrt.TextDim)
+                is ClockAgreement.Agree -> WellLine(Wrt.Green, pluralStringResource(R.plurals.time_clocks_agree, a.withinSec.toInt(), a.withinSec), Wrt.TextTertiary)
+                is ClockAgreement.Off -> WellLine(Wrt.Amber, stringResource(R.string.time_router_clock_off, TimeCheck.offShort(a.sec).resolve()), Wrt.Amber)
+                null -> WellLine(Wrt.DotOff, stringResource(R.string.time_not_compared), Wrt.TextDim)
             }
             val apart = store.apartSec()
             when {
-                apart == null -> WellLine(Wrt.DotOff, "router offset unknown", Wrt.TextDim)
-                apart != 0 -> WellLine(Wrt.Amber, "local time ${TimeText.span(apart.toLong())} apart", Wrt.Amber)
-                store.mismatch() == ZoneMismatch.RULES -> WellLine(Wrt.Amber, "same local time today, other DST dates", Wrt.Amber)
-                else -> WellLine(Wrt.Green, "same local time", Wrt.TextTertiary)
+                apart == null -> WellLine(Wrt.DotOff, stringResource(R.string.time_offset_unknown), Wrt.TextDim)
+                apart != 0 -> WellLine(Wrt.Amber, stringResource(R.string.time_local_apart, TimeText.span(apart.toLong()).resolve()), Wrt.Amber)
+                store.mismatch() == ZoneMismatch.RULES -> WellLine(Wrt.Amber, stringResource(R.string.time_same_rules), Wrt.Amber)
+                else -> WellLine(Wrt.Green, stringResource(R.string.time_same), Wrt.TextTertiary)
             }
         }
     }
@@ -279,11 +283,8 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
     val routerZone = t.zone.followedName
     val text = when (mismatch) {
         ZoneMismatch.OFFSET ->
-            "The router keeps local time in $routerZone, so schedules and log times run " +
-                "${TimeText.span((store.apartSec() ?: 0).toLong())} off."
-        else ->
-            "The router's zone ($routerZone) reads the same as this phone's today, but changes for " +
-                "daylight saving on other dates, so schedules will run off for part of the year."
+            stringResource(R.string.time_note_offset, routerZone, TimeText.span((store.apartSec() ?: 0).toLong()).resolve())
+        else -> stringResource(R.string.time_note_rules, routerZone)
     }
     val phoneZone = store.phoneZone
     Row(
@@ -299,7 +300,7 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
             Text(text, style = sans(12.5f, 400, Wrt.AmberText, lineHeight = 18.sp))
             if (phoneZone == null) {
                 Text(
-                    "This phone's zone (${store.phoneZoneId.id}) isn't in the tzdata ${TimeZones.tzdata} list — pick the router's zone below.",
+                    stringResource(R.string.time_phone_zone_unknown, store.phoneZoneId.id, TimeZones.tzdata),
                     style = sans(11f, 400, Wrt.AmberText, lineHeight = 16.sp),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -319,9 +320,9 @@ private fun ZoneNote(store: TimeStore, t: RouterTime) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (staged) Icon(WrtIcons.Check, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
-                        Text("Use this phone's zone", style = sans(12.5f, 650, Wrt.AccentInk))
+                        Text(stringResource(R.string.time_use_phone_zone), style = sans(12.5f, 650, Wrt.AccentInk))
                     }
-                    if (staged) Text("staged below", style = mono(9.5f, 500, Wrt.TextDim))
+                    if (staged) Text(stringResource(R.string.time_staged_below), style = mono(9.5f, 500, Wrt.TextDim))
                 }
             }
         }
@@ -340,7 +341,7 @@ private fun OutcomeCard(outcome: TimeOutcome) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         outcome.lines.forEach { line ->
-            Text(line, style = mono(10.5f, 500, if (outcome.ok) Wrt.AccentBody else Wrt.Red, lineHeight = 16.sp))
+            Text(line.resolve(), style = mono(10.5f, 500, if (outcome.ok) Wrt.AccentBody else Wrt.Red, lineHeight = 16.sp))
         }
     }
 }
@@ -352,7 +353,7 @@ private fun OutcomeCard(outcome: TimeOutcome) {
 @Composable
 private fun ZoneCard(store: TimeStore, t: RouterTime, onPick: () -> Unit) {
     val staged = store.stagedZone
-    val shownName = staged ?: t.zone.zonename ?: "no zonename"
+    val shownName = staged ?: t.zone.zonename ?: stringResource(R.string.time_no_zonename)
     val shownPosix = staged?.let { TimeZones.posix(it) } ?: t.zone.timezone ?: t.zone.effective
     Column(
         Modifier
@@ -376,12 +377,13 @@ private fun ZoneCard(store: TimeStore, t: RouterTime, onPick: () -> Unit) {
             Text(shownPosix, style = mono(10f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(WrtIcons.ChevronDown, null, Modifier.size(12.dp), tint = Wrt.TextDim)
         }
-        val saved = "'${t.zone.zonename.orEmpty()}' · '${t.zone.timezone.orEmpty()}'"
+        val savedName = t.zone.zonename.orEmpty()
+        val savedPosix = t.zone.timezone.orEmpty()
         Text(
             if (staged != null) {
-                "→ zonename '$staged' · timezone '${TimeZones.posix(staged).orEmpty()}'\n   was $saved"
+                stringResource(R.string.time_zone_uci_staged, staged, TimeZones.posix(staged).orEmpty(), savedName, savedPosix)
             } else {
-                "zonename '${t.zone.zonename.orEmpty()}' · timezone '${t.zone.timezone.orEmpty()}'"
+                stringResource(R.string.time_zone_uci, savedName, savedPosix)
             },
             style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(top = 9.dp),
@@ -391,19 +393,23 @@ private fun ZoneCard(store: TimeStore, t: RouterTime, onPick: () -> Unit) {
         if (t.hasTimeMatches) {
             val schedules = t.timedRules.count { !it.pause }
             val pauses = t.timedRules.count { it.pause }
+            val parts = listOfNotNull(
+                if (schedules > 0) pluralStringResource(R.plurals.time_fw_schedules, schedules, schedules) else null,
+                if (pauses > 0) pluralStringResource(R.plurals.time_fw_pauses, pauses, pauses) else null,
+            )
+            val joined = if (parts.size == 2) stringResource(R.string.common_list_dot, parts[0], parts[1]) else parts.firstOrNull().orEmpty()
             Text(
-                "firewall · " + listOfNotNull(
-                    schedules.takeIf { it > 0 }?.let { "$it schedule${if (it == 1) "" else "s"}" },
-                    pauses.takeIf { it > 0 }?.let { "$it pause${if (it == 1) "" else "s"}" },
-                ).joinToString(" · ") + " on the clock · a zone change reloads it",
+                stringResource(R.string.time_fw_on_clock, joined),
                 style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 5.dp),
             )
         }
         if (t.zone.notLive) {
             Text(
-                "The clock still follows ${t.zone.tmpTz?.let { "'$it' in /tmp/TZ" } ?: t.zone.localtime}: the saved zone " +
-                    "was never reloaded. Applying a zone reloads it.",
+                stringResource(
+                    R.string.time_not_live,
+                    t.zone.tmpTz?.let { stringResource(R.string.time_follows_tmp_tz, it) } ?: t.zone.localtime.orEmpty(),
+                ),
                 style = sans(10.5f, 500, Wrt.Amber, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 7.dp),
             )
@@ -419,14 +425,14 @@ private fun ZonePicker(store: TimeStore, onBack: () -> Unit) {
     val selected = store.stagedZone ?: store.savedZone
     val pick = { zone: TzZone -> store.stageZone(zone.name); onBack() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Timezone", onBack) {
-            Text("tzdata ${TimeZones.tzdata}", style = mono(10f, 500, Wrt.TextDim))
+        FormTopBar(stringResource(R.string.time_zone_title), onBack) {
+            Text(stringResource(R.string.time_tzdata, TimeZones.tzdata), style = mono(10f, 500, Wrt.TextDim))
         }
         Box(Modifier.padding(horizontal = 14.dp).padding(top = 6.dp)) {
             FormTextField(query, { query = it })
             if (query.isEmpty()) {
                 Text(
-                    "city, zone, IST or +05:30",
+                    stringResource(R.string.time_zone_search_hint),
                     style = mono(12.5f, 500, Wrt.TextFaint),
                     modifier = Modifier.padding(start = 12.dp, top = 20.dp),
                 )
@@ -440,15 +446,15 @@ private fun ZonePicker(store: TimeStore, onBack: () -> Unit) {
             // The two a person is most likely after, ahead of the alphabet.
             val pinned = if (query.isBlank()) listOfNotNull(store.phoneZone, store.savedZone).distinct().mapNotNull { TimeZones.zone(it) } else emptyList()
             if (pinned.isNotEmpty()) {
-                item(key = "pinned-label") { SectionLabel("SUGGESTED", size = 9.5f, tracking = 0.14) }
-                items(pinned, key = { "pinned-" + it.name }) { z ->
+                item(key = "pinned-label") { SectionLabel(stringResource(R.string.time_suggested), size = 9.5f, tracking = 0.14) } // i18n-keep: a list key
+                items(pinned, key = { "pinned-" + it.name }) { z -> // i18n-keep: a list key
                     ZoneRow(z, z.name == selected, z.name == store.savedZone, z.name == store.phoneZone) { pick(z) }
                 }
-                item(key = "all-label") { SectionLabel("ALL ZONES", size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 6.dp)) }
+                item(key = "all-label") { SectionLabel(stringResource(R.string.time_all_zones), size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 6.dp)) } // i18n-keep: a list key
             }
             if (rows.isEmpty()) {
-                item(key = "none") {
-                    Text("No zone matches '$query'.", style = sans(12f, 500, Wrt.TextDim), modifier = Modifier.padding(vertical = 18.dp))
+                item(key = "none") { // i18n-keep: a list key
+                    Text(stringResource(R.string.time_zone_none, query), style = sans(12f, 500, Wrt.TextDim), modifier = Modifier.padding(vertical = 18.dp))
                 }
             }
             items(rows, key = { it.name }) { z ->
@@ -477,8 +483,8 @@ private fun ZoneRow(zone: TzZone, selected: Boolean, current: Boolean, phone: Bo
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (current) MonoTag("ROUTER", Wrt.TextTertiary)
-        if (phone) MonoTag("PHONE", Wrt.TextTertiary)
+        if (current) MonoTag(stringResource(R.string.time_tag_router), Wrt.TextTertiary)
+        if (phone) MonoTag(stringResource(R.string.time_tag_phone), Wrt.TextTertiary)
         Text(zone.posix, style = mono(10f, 500, Wrt.TextDim), maxLines = 1)
         if (selected) Icon(WrtIcons.Check, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
     }
@@ -506,14 +512,14 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Sync with time servers", style = sans(13.5f, 650))
+                Text(stringResource(R.string.time_ntp_title), style = sans(13.5f, 650))
                 Row(
                     Modifier.padding(top = 3.dp).clickable { editing = !editing },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text(TimeText.servers(store.servers), style = mono(10f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Icon(if (editing) WrtIcons.ChevronUp else WrtIcons.ChevronDown, "edit servers", Modifier.size(10.dp), tint = Wrt.TextDim)
+                    Text(TimeText.servers(store.servers).resolve(), style = mono(10f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (editing) WrtIcons.ChevronUp else WrtIcons.ChevronDown, stringResource(R.string.time_cd_edit_servers), Modifier.size(10.dp), tint = Wrt.TextDim)
                 }
             }
             Box(Modifier.alpha(if (n.available) 1f else 0.45f)) {
@@ -532,22 +538,22 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(host, style = mono(11f, 500), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (host !in n.servers) MonoTag("NEW", Wrt.AccentInk, size = 8.5f)
+                        if (host !in n.servers) MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, size = 8.5f)
                         Box(
                             Modifier.size(36.dp).clickable(enabled = editable) { store.removeServer(host) },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(WrtIcons.Close, "remove $host", Modifier.size(10.dp), tint = Wrt.TextDim) }
+                        ) { Icon(WrtIcons.Close, stringResource(R.string.time_cd_remove_server, host), Modifier.size(10.dp), tint = Wrt.TextDim) }
                     }
                 }
                 n.servers.filter { it !in store.servers }.forEach { host ->
-                    Text("− $host · removed", style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(start = 2.dp))
+                    Text(stringResource(R.string.time_server_removed, host), style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(start = 2.dp))
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    DashedChip("Add server") { if (editable) adding = true }
+                    DashedChip(stringResource(R.string.time_add_server)) { if (editable) adding = true }
                 }
                 if (n.daemon == NtpDaemon.BUSYBOX && n.runningPeers.any { it !in n.servers }) {
                     Text(
-                        "ntpd also asks ${n.runningPeers.filter { it !in n.servers }.joinToString(", ")}, handed over by DHCP (use_dhcp).",
+                        stringResource(R.string.time_ntpd_dhcp_peers, n.runningPeers.filter { it !in n.servers }.joinToString(", ")),
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                     )
                 }
@@ -558,8 +564,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
         val offer = store.offersNtpd
         if (offer) {
             Text(
-                "This router's busybox has no ntpd, and nothing else here keeps its time. The feeds' ntpd (ISC) " +
-                    "reads the settings on this card; its package starts it at once and at every boot.",
+                stringResource(R.string.time_ntpd_offer),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 11.dp),
             )
@@ -569,7 +574,7 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                 offer -> CodeLine(Commands.NTPD_INSTALL)
                 command != null -> CodeLine(command)
                 // A reason is not a command, so it gets no `$`.
-                else -> Text(store.syncBlocked ?: "—", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+                else -> Text(store.syncBlocked?.resolve() ?: "—", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
             }
         }
         Row(
@@ -580,13 +585,13 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
             val d = n.daemon
             val (dot, word) = when {
                 // In the order Sync now gives its reason: what sets the clock now, then what is only installed.
-                d == null -> n.othersRunning.firstOrNull()?.let { Wrt.Green to "$it keeps the clock" }
-                    ?: (Wrt.Amber to "another ntpd running").takeIf { n.foreign }
-                    ?: n.others.firstOrNull()?.let { Wrt.DotOff to "$it installed, not running" }
-                    ?: (Wrt.DotOff to "no NTP daemon on this router")
-                n.running -> Wrt.Green to "${d.service} running"
-                n.enabled -> Wrt.Amber to "${d.service} not running"
-                else -> Wrt.DotOff to "NTP off · ntpd stopped"
+                d == null -> n.othersRunning.firstOrNull()?.let { Wrt.Green to stringResource(R.string.time_status_other_keeps, it) }
+                    ?: if (n.foreign) Wrt.Amber to stringResource(R.string.time_status_foreign)
+                    else n.others.firstOrNull()?.let { Wrt.DotOff to stringResource(R.string.time_status_other_installed, it) }
+                        ?: (Wrt.DotOff to stringResource(R.string.time_status_none))
+                n.running -> Wrt.Green to stringResource(R.string.time_status_running, d.service)
+                n.enabled -> Wrt.Amber to stringResource(R.string.time_status_not_running, d.service)
+                else -> Wrt.DotOff to stringResource(R.string.time_status_off)
             }
             StatusDot(dot, 6.dp)
             Text(word, style = mono(10f, 500, if (dot == Wrt.Amber) Wrt.Amber else Wrt.TextDim), modifier = Modifier.weight(1f))
@@ -602,29 +607,31 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Text(
-                    when {
-                        offer -> if (store.installing) "Installing…" else "Install ntpd"
-                        store.syncing -> "Syncing…"
-                        else -> "Sync now"
-                    },
+                    stringResource(
+                        when {
+                            offer -> if (store.installing) R.string.time_installing else R.string.time_install_ntpd
+                            store.syncing -> R.string.time_syncing
+                            else -> R.string.time_sync_now
+                        },
+                    ),
                     style = sans(12.5f, 650, Wrt.OnAccent),
                 )
             }
         }
         // One process owns the clock: say so when another sets it beside the daemon the card drives.
         store.ntpWarning?.let { warning ->
-            Text(warning, style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 7.dp))
+            Text(warning.resolve(), style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp), modifier = Modifier.padding(top = 7.dp))
         }
         if (changing && command != null) {
             Text(
-                "Sync now runs on the router's NTP as it is now: apply or cancel the NTP change first.",
+                stringResource(R.string.time_sync_after_change),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 7.dp),
             )
         }
         store.syncOutcome?.let { o ->
             Text(
-                o.lines.joinToString(" "),
+                TimeStore.sentences(o.lines).resolve(),
                 style = mono(10f, 500, if (o.ok) Wrt.AccentInk else Wrt.Amber, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -632,19 +639,18 @@ private fun NtpCard(store: TimeStore, t: RouterTime, onSync: () -> Unit) {
     }
     if (adding) {
         TextEntryDialog(
-            title = "Add a time server",
-            hint = "pool.ntp.org or an address",
+            title = stringResource(R.string.time_add_title),
+            hint = stringResource(R.string.time_add_hint),
             validate = { text -> store.serverProblem(text) == null },
-            error = "A hostname or an IP address that is not on the list yet.",
+            error = stringResource(R.string.time_add_error),
             onDismiss = { adding = false },
             onDone = { text -> if (store.addServer(text) == null) adding = false },
         )
     }
     if (installOpen) {
-        PackageInstallDialog(
-            title = "Install ntpd?",
-            blurb = "ISC ntpd, from the router's package feed. It reads system.ntp — the switch and the servers on this card — " +
-                "and its package starts it now and at every boot.",
+        PackageInstallDialogOutcome(
+            title = stringResource(R.string.time_install_title),
+            blurb = stringResource(R.string.time_install_blurb),
             plan = store::planNtpdInstall,
             install = store::installNtpd,
             onDismiss = { installOpen = false },
@@ -663,13 +669,12 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
     val zone = store.stagedZone
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review time settings", style = sans(16f, 650))
+            Text(stringResource(R.string.time_review_title), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.common_review_ops, store.ops().size, store.ops().size), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These run on the router when you apply: the batch, its commit, then the reload that makes " +
-                "it live. No connection drops and nothing reboots.",
+            stringResource(R.string.time_review_blurb),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -682,16 +687,18 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
                 .padding(horizontal = 13.dp, vertical = 12.dp)
                 .horizontalScroll(rememberScrollState()),
         ) {
-            Text("# system", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            Text("# system", // i18n-keep: the uci config the lines below belong to
+                style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
             if (store.reloadOnly) {
-                Text("# uci already holds this zone; only the reload runs", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+                Text(stringResource(R.string.time_review_reload_only), style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
             }
             store.diffLines().forEach { (line, added) ->
                 Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
             }
             val firewallLines = store.firewallDiffLines()
             if (firewallLines.isNotEmpty()) {
-                Text("# firewall", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), modifier = Modifier.padding(top = 6.dp))
+                Text("# firewall", // i18n-keep: the uci config the lines below belong to
+                    style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp), modifier = Modifier.padding(top = 6.dp))
                 firewallLines.forEach { (line, added) ->
                     Text(line, style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
                 }
@@ -700,7 +707,7 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
         }
         if (zone != null) {
             val dry = store.dryRun
-            SectionLabel("DRY RUN · NOTHING CHANGES", size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp))
+            SectionLabel(stringResource(R.string.time_dry_run_label), size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp))
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -713,56 +720,56 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
                 Text("$ " + com.vivekkaushik.wrtpulse.ops.Commands.zoneDryRun(TimeZones.posix(zone).orEmpty()), style = mono(10f, 500, Wrt.TextSecondary))
                 Text(
                     when {
-                        dry == null -> "running on the router…"
+                        dry == null -> stringResource(R.string.time_dry_running)
                         dry.date != null -> "${dry.date.local.replace('T', ' ')} ${dry.date.offset} ${dry.date.abbreviation}"
-                        else -> dry.output.ifEmpty { "no answer" }
+                        else -> dry.output.resolve().ifEmpty { stringResource(R.string.common_no_answer) }
                     },
                     style = mono(10.5f, 500, if (dry?.date != null) Wrt.Green else Wrt.TextDim),
                 )
             }
             if (store.dryRunDisagrees()) {
-                NoteCardTop("The router reads this string as ${store.dryRun?.date?.offset}, which is not the offset this phone's tz database has for $zone now.")
+                NoteCardTop(stringResource(R.string.time_dry_disagrees, store.dryRun?.date?.offset.orEmpty(), zone))
             }
             val pauses = store.pauseLines()
             if (pauses.isNotEmpty()) {
                 // A pause ends at a router-local time; each is rewritten so it ends when it did.
-                SectionLabel("PAUSES · SAME MOMENT, NEW ZONE", size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp))
+                SectionLabel(stringResource(R.string.time_pauses_label), size = 9.5f, tracking = 0.14, modifier = Modifier.padding(top = 12.dp))
                 Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    pauses.forEach { Text(it, style = mono(10.5f, 500, Wrt.TextSecondary, lineHeight = 16.sp)) }
+                    pauses.forEach { Text(it.resolve(), style = mono(10.5f, 500, Wrt.TextSecondary, lineHeight = 16.sp)) }
                     store.zoneShift()?.let {
-                        Text("Converted with the ${it.label}.", style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+                        Text(stringResource(R.string.time_converted_with, it.label.resolve()), style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
                     }
                 }
             }
             val timed = store.time?.timedRules.orEmpty()
             if (store.reloadsFirewall) {
                 val schedules = timed.filterNot { it.pause }
-                NoteCardTop(
-                    "The firewall reloads after the zone: " +
-                        listOfNotNull(
-                            schedules.size.takeIf { it > 0 }?.let { n ->
-                                "$n rule${if (n == 1) "" else "s"} with a schedule (" +
-                                    schedules.take(3).joinToString(", ") { it.name ?: it.section } +
-                                    (if (n > 3) ", …" else "") + ")"
-                            },
-                            timed.count { it.pause }.takeIf { it > 0 }?.let { n -> "$n pause${if (n == 1) "" else "s"}" },
-                        ).joinToString(" and ") +
-                        " match on time, and nft turns those times into UTC as it loads. Without it they " +
-                        "would keep the old zone until the next reload.",
+                val n = schedules.size
+                val pauseCount = timed.count { it.pause }
+                val parts = listOfNotNull(
+                    if (n > 0) {
+                        val names = schedules.take(3).joinToString(", ") { it.name ?: it.section } + (if (n > 3) ", …" else "")
+                        pluralStringResource(R.plurals.time_reload_rules, n, n, names)
+                    } else {
+                        null
+                    },
+                    if (pauseCount > 0) pluralStringResource(R.plurals.time_reload_pauses, pauseCount, pauseCount) else null,
                 )
+                val joined = if (parts.size == 2) stringResource(R.string.common_list_and, parts[0], parts[1]) else parts.firstOrNull().orEmpty()
+                NoteCardTop(stringResource(R.string.time_reload_note, joined))
             }
         }
-        store.problems().forEach { ProblemCard(it, top = 8.dp) }
+        store.problems().forEach { ProblemCard(it.resolve(), top = 8.dp) }
         // The apply's own error only: a background refresh that failed is the main screen's to show.
-        store.applyError?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+        store.applyError?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
         store.outcome?.takeIf { !it.ok }?.let { o ->
-            o.lines.forEach { ProblemCard(it, top = 8.dp) }
+            o.lines.forEach { ProblemCard(it.resolve(), top = 8.dp) }
         }
         Spacer(Modifier.height(14.dp))
-        val label = when {
-            store.applying -> "Applying…"
-            store.pendingCount == 1 -> "Apply 1 change"
-            else -> "Apply ${store.pendingCount} changes"
+        val label = if (store.applying) {
+            stringResource(R.string.common_applying)
+        } else {
+            pluralStringResource(R.plurals.common_apply_changes, store.pendingCount, store.pendingCount)
         }
         // A staged zone waits for its dry run, so the pauses are carried with the router's own
         // reading of the string rather than this phone's.
@@ -775,7 +782,7 @@ private fun TimeReviewSheet(store: TimeStore, onApply: () -> Unit, onDiscard: ()
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onDiscard),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }

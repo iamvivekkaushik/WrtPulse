@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
@@ -51,7 +53,7 @@ data class CronWifiTarget(
     val section: String,
     /** `wifi-iface` or `wifi-device`. */
     val type: String,
-    /** The SSID for a network, the band for a radio. */
+    /** The SSID for a network, the band (or the section, with no band) for a radio: what sorts and pairs targets. */
     val label: String,
     /** `disabled '1'` in uci now. */
     val disabled: Boolean,
@@ -61,6 +63,9 @@ data class CronWifiTarget(
     val mode: String = "",
 ) {
     val isRadio: Boolean get() = type == "wifi-device"
+
+    /** As sentences name it: the SSID, or "radio 5g". */
+    val display: UiText get() = if (isRadio) UiText.res(R.string.cron_target_radio, label) else UiText.verbatim(label)
 }
 
 /** One of the app's jobs: one line for a reboot, two (off and on) for a Wi-Fi window. */
@@ -81,7 +86,7 @@ data class CronJob(
 )
 
 /** A line the app shows but never changes. */
-data class CronOther(val line: CronLine, val note: String, val mine: Boolean)
+data class CronOther(val line: CronLine, val note: UiText, val mine: Boolean)
 
 /** What the read found. */
 data class CronState(
@@ -115,8 +120,11 @@ data class CronDraft(
     val to: String = "06:00",
 )
 
+/** What a job's line does when it runs. */
+enum class CronMove { REBOOT, OFF, ON }
+
 /** The next time a job does something. */
-data class CronNext(val at: LocalDateTime, val what: String)
+data class CronNext(val at: LocalDateTime, val what: CronMove)
 
 object Cron {
 
@@ -218,10 +226,10 @@ object Cron {
         val (jobs, stray) = jobs(parsed)
         val others = parsed.filter { it.unparsed || (it.command != null && (it.tag == null || it in stray)) }.map { l ->
             when {
-                l.unparsed -> CronOther(l, "Not written by WrtPulse, and not a line this screen reads. Shown, never changed.", mine = false)
-                l.tag != null -> CronOther(l, "Tagged by WrtPulse, but not a job this screen writes. Shown, never changed.", mine = true)
-                l.command!!.trim() == Commands.MESH_WATCH_PATH -> CronOther(l, "Mesh watch. Managed in Network › Mesh.", mine = true)
-                else -> CronOther(l, "Not written by WrtPulse. Shown, never changed.", mine = false)
+                l.unparsed -> CronOther(l, UiText.res(R.string.cron_other_unparsed), mine = false)
+                l.tag != null -> CronOther(l, UiText.res(R.string.cron_other_tagged), mine = true)
+                l.command!!.trim() == Commands.MESH_WATCH_PATH -> CronOther(l, UiText.res(R.string.cron_other_mesh), mine = true)
+                else -> CronOther(l, UiText.res(R.string.cron_other_foreign), mine = false)
             }
         }
         return CronState(
@@ -284,7 +292,7 @@ object Cron {
             val disabled = uci["wireless.$s.disabled"] == "1"
             if (type == "wifi-device") {
                 val band = uci["wireless.$s.band"].orEmpty()
-                CronWifiTarget(s, type, "radio " + band.ifEmpty { s }, disabled)
+                CronWifiTarget(s, type, band.ifEmpty { s }, disabled)
             } else {
                 val mode = uci["wireless.$s.mode"].orEmpty().ifEmpty { "ap" }
                 if (mode == "mesh") return@mapNotNull null
@@ -342,51 +350,54 @@ object Cron {
     }
 
     /** What's wrong with [d]; empty when it can be added. */
-    fun problems(d: CronDraft, s: CronState): List<String> = buildList {
-        if (!s.initPresent) add("This router has no $INIT, so nothing would run the job.")
-        if (d.days.isEmpty()) add("Pick at least one day.")
-        if (!validTime(d.from)) add("${d.from} is not a time of day.")
+    fun problems(d: CronDraft, s: CronState): List<UiText> = buildList {
+        if (!s.initPresent) add(UiText.res(R.string.cron_problem_no_init, INIT))
+        if (d.days.isEmpty()) add(UiText.res(R.string.schedule_problem_no_day))
+        if (!validTime(d.from)) add(UiText.res(R.string.cron_problem_time, d.from))
         if (d.action == CronAction.WIFI_OFF) {
-            if (!validTime(d.to)) add("${d.to} is not a time of day.")
-            if (d.from == d.to) add("Off and on at the same minute does nothing.")
+            if (!validTime(d.to)) add(UiText.res(R.string.cron_problem_time, d.to))
+            if (d.from == d.to) add(UiText.res(R.string.cron_problem_same))
             val t = d.target
             when {
-                t == null -> add("Pick the network or radio to turn off.")
-                s.targets.none { it.section == t } -> add("$t is not a named network or radio on this router.")
+                t == null -> add(UiText.res(R.string.cron_problem_pick))
+                s.targets.none { it.section == t } -> add(UiText.res(R.string.cron_problem_unknown_target, t))
             }
         }
     }
 
     /** Things worth saying before the add that don't stop it. */
-    fun warnings(d: CronDraft, s: CronState): List<String> = buildList {
+    fun warnings(d: CronDraft, s: CronState): List<UiText> = buildList {
         if (d.action == CronAction.REBOOT && s.jobs.any { it.action == CronAction.REBOOT && it.enabled }) {
-            add("There is a reboot job already. Both will run.")
+            add(UiText.res(R.string.cron_warn_reboot_twice))
         }
         if (d.action == CronAction.WIFI_OFF && d.target != null &&
             s.jobs.any { it.action == CronAction.WIFI_OFF && it.target == d.target && it.enabled }
         ) {
-            add("${d.target} has a Wi-Fi window already. Where they overlap, the first one's \"on\" turns it back on.")
+            add(UiText.res(R.string.cron_warn_window_twice, d.target))
         }
         val t = s.targets.firstOrNull { it.section == d.target }
         if (d.action == CronAction.WIFI_OFF && t != null) {
-            if (t.disabled) add("${t.label} is off in uci now. The window's \"on\" line will turn it on.")
-            if (t.isRadio) add("A radio off takes every network on it off with it, mesh links included.")
+            if (t.disabled) add(UiText.res(R.string.cron_warn_off_now, t.display))
+            if (t.isRadio) add(UiText.res(R.string.cron_warn_radio))
             val twins = s.targets.filter { !t.isRadio && !it.isRadio && it.section != t.section && it.label == t.label }
             if (twins.isNotEmpty()) {
-                add("${t.label} is also on " + twins.joinToString(", ") { "${it.device.ifEmpty { "another radio" }} (${it.section})" } +
-                    ". This window turns off only ${t.section}; add one for each to take the whole network off.")
+                val where = twins.map {
+                    if (it.device.isEmpty()) UiText.res(R.string.cron_twin_other_radio, it.section)
+                    else UiText.res(R.string.cron_twin, it.device, it.section)
+                }.reduce { a, b -> UiText.res(R.string.common_list_comma, a, b) }
+                add(UiText.res(R.string.cron_warn_twins, t.display, where, t.section))
             }
-            if (!t.isRadio && t.mode == "sta") add("${t.label} is how this router joins another network (client mode). Off, it loses that uplink.")
+            if (!t.isRadio && t.mode == "sta") add(UiText.res(R.string.cron_warn_client_mode, t.display))
         }
     }
 
     /** `→ off at 23:00, back on at 06:00 the next morning`. */
-    fun explain(d: CronDraft): String = when (d.action) {
-        CronAction.REBOOT -> "→ reboots at ${d.from} + 70 s on ${Schedules.daysLabel(d.days)}"
+    fun explain(d: CronDraft): UiText = when (d.action) {
+        CronAction.REBOOT -> UiText.res(R.string.cron_explain_reboot, d.from, Schedules.daysLabel(d.days))
         CronAction.WIFI_OFF -> if (pastMidnight(d.from, d.to)) {
-            "→ off at ${d.from}, back on at ${d.to} the next morning"
+            UiText.res(R.string.cron_explain_next_morning, d.from, d.to)
         } else {
-            "→ off at ${d.from}, back on at ${d.to} the same day"
+            UiText.res(R.string.cron_explain_same_day, d.from, d.to)
         }
     }
 
@@ -414,16 +425,16 @@ object Cron {
         return job.lines.mapNotNull { l ->
             nextRun(l, now)?.let { at ->
                 CronNext(at, when {
-                    job.action == CronAction.REBOOT -> "reboot"
-                    l.tag!!.endsWith("-off") -> "off"
-                    else -> "on"
+                    job.action == CronAction.REBOOT -> CronMove.REBOOT
+                    l.tag!!.endsWith("-off") -> CronMove.OFF
+                    else -> CronMove.ON
                 })
             }
         }.minByOrNull { it.at }
     }
 
     /** Inside a Wi-Fi window now: its next move is "on". */
-    fun inWindow(job: CronJob, now: LocalDateTime?): Boolean = job.action == CronAction.WIFI_OFF && next(job, now)?.what == "on"
+    fun inWindow(job: CronJob, now: LocalDateTime?): Boolean = job.action == CronAction.WIFI_OFF && next(job, now)?.what == CronMove.ON
 
     /** A Wi-Fi window being drawn that [now] is inside: its first line to run would be the "on". */
     fun inWindow(d: CronDraft, now: LocalDateTime?): Boolean {
@@ -434,8 +445,11 @@ object Cron {
     }
 
     /** `every day · 04:00`, `Mo–Fr · 23:00–06:00`. */
-    fun summary(job: CronJob): String =
-        Schedules.daysLabel(job.days) + " · " + if (job.until != null) "${job.at}–${job.until}" else job.at
+    fun summary(job: CronJob): UiText = UiText.res(
+        R.string.common_list_dot,
+        Schedules.daysLabel(job.days),
+        if (job.until != null) "${job.at}–${job.until}" else job.at,
+    )
 
     /** `0 4 * * *`, or both lines' times for a window. */
     fun expression(job: CronJob): String = job.lines.joinToString(" · ") { listOf(it.minute, it.hour, it.dom, it.month, it.dow).joinToString(" ") }

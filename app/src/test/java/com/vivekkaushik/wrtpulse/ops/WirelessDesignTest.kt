@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -210,15 +211,15 @@ class ChannelPlanTest {
 
     @Test
     fun `the summary reads as a sentence fragment`() {
-        assertEquals("2 neighbors, no overlap", ChannelAdvice(11, 2, 0).summary)
-        assertEquals("1 neighbor, 3 overlapping", ChannelAdvice(6, 1, 3).summary)
+        assertEquals("2 neighbors, no overlap", ChannelAdvice(11, 2, 0).summary.en())
+        assertEquals("1 neighbor, 3 overlapping", ChannelAdvice(6, 1, 3).summary.en())
     }
 
     /** On a busy band "clearest" next to "6 neighbors" reads as a contradiction. */
     @Test
     fun `the headline only claims clear when the channel really is`() {
-        assertEquals("ch 44 is clear", ChannelAdvice(44, 0, 0).headline)
-        assertEquals("ch 11 least busy — 6 neighbors, 1 overlapping", ChannelAdvice(11, 6, 1).headline)
+        assertEquals("ch 44 is clear", ChannelAdvice(44, 0, 0).headline.en())
+        assertEquals("ch 11 least busy — 6 neighbors, 1 overlapping", ChannelAdvice(11, 6, 1).headline.en())
     }
 
     /** Changing the width must not change the radio's generation. */

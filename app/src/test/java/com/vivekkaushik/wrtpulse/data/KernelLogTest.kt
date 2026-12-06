@@ -9,6 +9,7 @@ import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -97,7 +98,7 @@ class KernelLogTest {
         router.fail = ExecResult("", "dmesg: klogctl: Operation not permitted\n", 1)
         log.refresh()
         assertEquals(1, log.logs.size)
-        assertEquals("dmesg failed (exit 1): dmesg: klogctl: Operation not permitted", log.error)
+        assertEquals("dmesg failed (exit 1): dmesg: klogctl: Operation not permitted", log.error?.en())
         router.fail = null
         log.refresh()
         assertNull(log.error)
@@ -145,7 +146,7 @@ class KernelLogTest {
         assertEquals(1, log.logs.size)
         router.throws = java.io.IOException("channel is not opened")
         advanceTimeBy(KernelLog.INTERVAL_MS + 1)
-        assertEquals("channel is not opened", log.error)
+        assertEquals("channel is not opened", log.error?.en())
         router.throws = null
         router.buffer += line(2.0, "b")
         advanceTimeBy(KernelLog.INTERVAL_MS + 1)

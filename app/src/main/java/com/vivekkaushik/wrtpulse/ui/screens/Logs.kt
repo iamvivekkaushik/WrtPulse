@@ -46,6 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.KernelLog
 import com.vivekkaushik.wrtpulse.data.KernelLog.Companion.toLogLine
@@ -55,6 +59,8 @@ import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
+import com.vivekkaushik.wrtpulse.ui.styledPlural
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -98,7 +104,8 @@ fun LogsScreen(
         if (dmesg && kernel != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { kernel.run() }
     }
     val demoKernel = remember { Demo.dmesg.map { Dmesg.parse(it).toLogLine() } }
-    val sources = listOf("kernel", "hostapd", "dnsmasq", "firewall")
+    // Process names, matched against each line's source.
+    val sources = listOf("kernel", "hostapd", "dnsmasq", "firewall") // i18n-keep-all: process names
     // Per-process filters mean nothing for kernel lines, which carry no process name.
     val filtering = live != null && !dmesg && sourceFilter >= 0
     val allLogs = when {
@@ -119,7 +126,7 @@ fun LogsScreen(
             routerName = routerName,
             latencyMs = liveLatencyMs ?: ticker.latencyMs,
             onRouterTap = onRouterTap,
-            trailing = { Icon(WrtIcons.ShareUp, "export", Modifier.size(17.dp), tint = Wrt.TextTertiary) },
+            trailing = { Icon(WrtIcons.ShareUp, stringResource(R.string.logs_cd_export), Modifier.size(17.dp), tint = Wrt.TextTertiary) },
         )
         SourceSwitch(source) {
             if (it != source) {
@@ -128,8 +135,8 @@ fun LogsScreen(
             }
         }
         Text(
-            if (dmesg) "back to boot · re-read every ${KernelLog.INTERVAL_MS / 1000} s · never cleared"
-            else "${Commands.LOG_BACKLOG} recent lines, then live",
+            if (dmesg) (KernelLog.INTERVAL_MS / 1000).toInt().let { pluralStringResource(R.plurals.logs_kernel_sub, it, it) }
+            else pluralStringResource(R.plurals.logs_system_sub, Commands.LOG_BACKLOG, Commands.LOG_BACKLOG),
             style = mono(9.5f, 500, Wrt.TextFaint),
             maxLines = 1,
             modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 2.dp),
@@ -160,7 +167,7 @@ fun LogsScreen(
                 Modifier
                     .border(1.dp, Wrt.Amber.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) { Text("info+", style = mono(10.5f, 500, Wrt.Amber)) }
+            ) { Text("info+", style = mono(10.5f, 500, Wrt.Amber)) } // i18n-keep: a syslog priority
         }
         Row(
             Modifier
@@ -174,12 +181,13 @@ fun LogsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // `.*` switches between plain text (dim) and regex (lit).
+            val cdRegex = stringResource(if (regex) R.string.logs_cd_regex_on else R.string.logs_cd_regex_off)
             Text(
                 ".*",
                 style = mono(10f, 600, if (regex) Wrt.AccentInk else Wrt.TextFaint),
                 modifier = Modifier
                     .clickable { regex = !regex }
-                    .semantics { contentDescription = if (regex) "regex search on" else "regex search off" }
+                    .semantics { contentDescription = cdRegex }
                     .padding(vertical = 8.dp),
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -187,10 +195,10 @@ fun LogsScreen(
                 if (query.isEmpty()) {
                     Text(
                         when {
-                            error != null -> "couldn't read: $error"
-                            dmesg -> "search kernel ring buffer"
-                            filtering -> "search ${sources[sourceFilter]}"
-                            else -> "search all sources"
+                            error != null -> stringResource(R.string.logs_search_error, error.resolve())
+                            dmesg -> stringResource(R.string.logs_search_kernel)
+                            filtering -> stringResource(R.string.logs_search_source, sources[sourceFilter])
+                            else -> stringResource(R.string.logs_search_all)
                         },
                         style = mono(11f, 500, if (error != null) Wrt.AmberText else Wrt.TextFaint),
                         maxLines = 1,
@@ -209,12 +217,13 @@ fun LogsScreen(
                 )
             }
             if (query.isNotEmpty()) {
+                val cdClear = stringResource(R.string.logs_cd_clear)
                 Text(
                     "✕",
                     style = mono(10f, 600, Wrt.TextDim),
                     modifier = Modifier
                         .clickable { query = ""; focus.clearFocus() }
-                        .semantics { contentDescription = "clear search" }
+                        .semantics { contentDescription = cdClear }
                         .padding(horizontal = 2.dp, vertical = 8.dp),
                 )
             }
@@ -223,10 +232,10 @@ fun LogsScreen(
                 when {
                     // Nothing read yet: say whether it is still coming or failing, since the
                     // reason in the placeholder is hidden once a query is typed.
-                    kernelPending -> if (kernel?.error != null) "read failed" else "reading…"
-                    search.invalidPattern -> "not a regex · ${logs.size} match"
-                    search.active -> "${logs.size} match"
-                    else -> "${logs.size} lines"
+                    kernelPending -> stringResource(if (kernel?.error != null) R.string.logs_read_failed else R.string.common_reading)
+                    search.invalidPattern -> pluralStringResource(R.plurals.logs_count_not_regex, logs.size, logs.size)
+                    search.active -> pluralStringResource(R.plurals.logs_count_match, logs.size, logs.size)
+                    else -> pluralStringResource(R.plurals.logs_count_lines, logs.size, logs.size)
                 },
                 style = mono(9.5f, 500, if (search.invalidPattern || (kernelPending && kernel?.error != null)) Wrt.AmberText else Wrt.TextDim),
                 maxLines = 1,
@@ -310,7 +319,7 @@ fun LogsScreen(
                         .padding(horizontal = 13.dp, vertical = 6.dp)
                 ) {
                     val fresh = if (dmesg) kernel?.newLines ?: 0 else live?.newLines ?: ticker.newLines
-                    Text("↓ $fresh new lines", style = mono(10.5f, 600, Wrt.AccentInk))
+                    Text(pluralStringResource(R.plurals.logs_new_lines, fresh, fresh), style = mono(10.5f, 600, Wrt.AccentInk))
                 }
             }
         }
@@ -328,23 +337,29 @@ fun LogsScreen(
             if (live != null || dmesg) {
                 val ln = selected!!
                 Text(ln.raw, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3)
+                val stamp = ln.time.removeSurrounding("[", "]").trim()
+                val src = ln.src.ifEmpty { stringResource(R.string.logs_src_kernel) }
+                // The tool by name: Commands.DMESG also reads the boot id first.
+                val tool = "dmesg" // i18n-keep: a command
                 Text(
-                    if (dmesg) "${ln.src.ifEmpty { "kernel" }} · ${ln.time.removeSurrounding("[", "]").trim().ifEmpty { "no timestamp" }}" +
-                        (if (ln.time.isNotEmpty()) " s after boot" else "") + " · from dmesg"
-                    else "${ln.src} · ${ln.time}",
+                    when {
+                        !dmesg -> stringResource(R.string.common_list_dot, ln.src, ln.time)
+                        stamp.isEmpty() -> stringResource(R.string.logs_kernel_detail_no_time, src, tool)
+                        else -> stringResource(R.string.logs_kernel_detail, src, stamp, tool)
+                    },
                     style = sans(12.5f, 400, Wrt.TextPrimary, lineHeight = 19.sp),
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
-                        "Copy line",
+                        stringResource(R.string.logs_copy_line),
                         style = sans(11.5f, 600, Wrt.AccentInk),
                         modifier = Modifier.clickable {
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(ln.raw))
                         },
                     )
                     Text(
-                        "Dismiss",
+                        stringResource(R.string.logs_dismiss),
                         style = sans(11.5f, 600, Wrt.TextDim),
                         modifier = Modifier.clickable { selected = null },
                     )
@@ -352,25 +367,28 @@ fun LogsScreen(
                 return@Column
             }
             Text(
-                "dnsmasq-dhcp[3121]: DHCPACK(br-lan) 192.168.1.34 aa:5c:1e:88:04:2b",
+                "dnsmasq-dhcp[3121]: DHCPACK(br-lan) 192.168.1.34 aa:5c:1e:88:04:2b", // i18n-keep: a log line
                 style = mono(9.5f, 500, Wrt.TextDim),
                 maxLines = 1,
             )
             Text(
-                buildAnnotatedString {
-                    append("DHCPACK — the router granted ")
-                    withStyle(SpanStyle(color = Wrt.AccentInk, fontFamily = com.vivekkaushik.wrtpulse.ui.theme.MonoFamily, fontSize = 11.5.sp)) {
-                        append("192.168.1.34")
-                    }
-                    append(" to \"pixel-8\" for 12 hours.")
-                },
+                styledPlural(
+                    R.plurals.logs_demo_granted, 12,
+                    AnnotatedString("12"),
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = Wrt.AccentInk, fontFamily = com.vivekkaushik.wrtpulse.ui.theme.MonoFamily, fontSize = 11.5.sp)) {
+                            append("192.168.1.34")
+                        }
+                    },
+                    AnnotatedString("pixel-8"), // i18n-keep: a hostname
+                ),
                 style = sans(12.5f, 400, Wrt.TextPrimary, lineHeight = 19.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Copy line", style = sans(11.5f, 600, Wrt.AccentInk))
-                Text("Share", style = sans(11.5f, 600, Wrt.AccentInk))
-                Text("What's DHCP?", style = sans(11.5f, 600, Wrt.TextDim))
+                Text(stringResource(R.string.logs_copy_line), style = sans(11.5f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.common_share), style = sans(11.5f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.logs_what_dhcp), style = sans(11.5f, 600, Wrt.TextDim))
             }
         }
     }
@@ -389,8 +407,8 @@ private fun SourceSwitch(source: LogSource, onSelect: (LogSource) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         listOf(
-            Triple(LogSource.System, "System log", "logread"),
-            Triple(LogSource.Kernel, "Kernel buffer", "dmesg"),
+            Triple(LogSource.System, R.string.logs_source_system, "logread"), // i18n-keep: a command
+            Triple(LogSource.Kernel, R.string.logs_source_kernel, "dmesg"), // i18n-keep: a command
         ).forEach { (s, label, cmd) ->
             val on = s == source
             Row(
@@ -402,7 +420,7 @@ private fun SourceSwitch(source: LogSource, onSelect: (LogSource) -> Unit) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, style = sans(12.5f, if (on) 600 else 500, if (on) Wrt.TextPrimary else Wrt.TextTertiary), maxLines = 1)
+                Text(stringResource(label), style = sans(12.5f, if (on) 600 else 500, if (on) Wrt.TextPrimary else Wrt.TextTertiary), maxLines = 1)
                 Spacer(Modifier.width(7.dp))
                 Text(cmd, style = mono(10f, 500, if (on) Wrt.AccentInk else Wrt.TextDim), maxLines = 1)
             }

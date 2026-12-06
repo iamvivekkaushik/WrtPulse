@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
@@ -62,7 +63,7 @@ class LedStoreTest {
         val cfg = s.watchConfig!!
         assertEquals("yellow", cfg.states[WatchState.Internet]!!.id)
         assertEquals("red", cfg.states[WatchState.UpstreamOnly]!!.id)
-        assertEquals("Custom", cfg.states[WatchState.NoUpstream]!!.label)
+        assertEquals("Custom", cfg.states[WatchState.NoUpstream]!!.label.en())
         assertEquals("upstream", s.watch!!.current)
     }
 
@@ -121,6 +122,20 @@ class LedStoreTest {
         val batch = batchLines(session.execs.first())
         assertEquals(listOf("delete system.@led[2]", "delete system.@led[1]", "delete system.@led[0]"), batch)
         uci.run(batch).assertLeaves(usedSystem, deleted = setOf("power", "wlan2g", "phy1"))
+    }
+
+    @Test
+    fun `what the store says, word for word (#18)`() = runBlocking {
+        val session = RecordingSession(unusedClient)
+        val s = store(uci = FakeUci("system", usedSystem).show(), session = session)
+        assertFalse(s.setMode("nope", LedMode.Off))
+        assertEquals("No LED called nope.", s.error?.en())
+        assertFalse(s.setMode("red:wlan2g", LedMode.Netdev("")))
+        assertEquals("Pick a network device for the LED to follow.", s.error?.en())
+        assertFalse(s.setMode("red:wlan2g", LedMode.Netdev("wlan9")))
+        assertEquals("wlan9 is not a device on this router.", s.error?.en())
+        assertTrue(s.resetAll())
+        assertEquals("LEDs back to their board defaults.", s.notice?.en())
     }
 
     /** A session that answers every command with success, and remembers what it was asked to run. */

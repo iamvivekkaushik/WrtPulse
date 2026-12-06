@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.db.SnippetEntity
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -58,7 +59,7 @@ class SnippetTextTest {
         assertNull(SnippetText.problem("t", longest))
         val problem = SnippetText.problem("t", longest + "b")
         assertNotNull(problem)
-        assertTrue(problem!!.contains("${SnippetText.MAX_COMMAND} bytes"))
+        assertTrue(problem!!.en().contains("${SnippetText.MAX_COMMAND} bytes"))
         // Spaces around the command don't count.
         assertNull(SnippetText.problem("t", "  $longest  "))
     }
@@ -168,8 +169,8 @@ class SnippetSearchTest {
 
     @Test
     fun `the built-in pack filters the same way`() {
-        val found = Demo.snippets.filter { SnippetSearch.matches("restart", it.title, it.command) }
-        assertEquals(listOf("Restart Wi-Fi", "Restart dnsmasq"), found.map { it.title })
+        val found = Demo.snippets.filter { SnippetSearch.matches("restart", it.title.en(), it.command) }
+        assertEquals(listOf("Restart Wi-Fi", "Restart dnsmasq"), found.map { it.title.en() })
     }
 
     /** A null scope is every router; the rest key on the router's identity. */

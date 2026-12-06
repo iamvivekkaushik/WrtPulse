@@ -72,7 +72,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -88,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.RecentCommands
 import com.vivekkaushik.wrtpulse.data.SnippetDraft
@@ -97,6 +100,7 @@ import com.vivekkaushik.wrtpulse.data.SnippetText
 import com.vivekkaushik.wrtpulse.data.TermEngine
 import com.vivekkaushik.wrtpulse.data.TerminalSessions
 import com.vivekkaushik.wrtpulse.db.SnippetEntity
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.BlinkingCaret
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.HorizontalHairline
@@ -220,33 +224,33 @@ private val Term = WrtPalette.Dark
 private val TermSelection = TextSelectionColors(handleColor = Term.Accent, backgroundColor = Term.Accent.copy(alpha = 0.4f))
 
 private val promptPrefix: AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = Term.Green)) { append("root@home") }
-    withStyle(SpanStyle(color = Term.TextDim)) { append(":~# ") }
+    withStyle(SpanStyle(color = Term.Green)) { append("root@home") } // i18n-keep: demo shell output
+    withStyle(SpanStyle(color = Term.TextDim)) { append(":~# ") } // i18n-keep: demo shell output
 }
 
 /** A rendered terminal line: either a command after the prompt, or program output. */
 data class TermLine(val text: AnnotatedString, val isPrompt: Boolean)
 
 fun initialTerminalLines(): List<TermLine> = listOf(
-    TermLine(buildAnnotatedString { append(promptPrefix); append("uptime") }, true),
-    TermLine(AnnotatedString(" 14:02:11 up 18 days, 4:12, load average: 0.42, 0.38, 0.31"), false),
-    TermLine(buildAnnotatedString { append(promptPrefix); append("ubus call system board | jsonfilter -e '@.model'") }, true),
-    TermLine(AnnotatedString("GL.iNet GL-MT6000"), false),
-    TermLine(buildAnnotatedString { append(promptPrefix); append("logread -f") }, true),
+    TermLine(buildAnnotatedString { append(promptPrefix); append("uptime") }, true), // i18n-keep: demo shell output
+    TermLine(AnnotatedString(" 14:02:11 up 18 days, 4:12, load average: 0.42, 0.38, 0.31"), false), // i18n-keep: demo shell output
+    TermLine(buildAnnotatedString { append(promptPrefix); append("ubus call system board | jsonfilter -e '@.model'") }, true), // i18n-keep: demo shell output
+    TermLine(AnnotatedString("GL.iNet GL-MT6000"), false), // i18n-keep: demo shell output
+    TermLine(buildAnnotatedString { append(promptPrefix); append("logread -f") }, true), // i18n-keep: demo shell output
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:14 ") }
-        withStyle(SpanStyle(color = Term.Blue)) { append("dnsmasq-dhcp") }
-        append("[3121]: DHCPACK(br-lan) 192.168.1.34")
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:14 ") } // i18n-keep: demo shell output
+        withStyle(SpanStyle(color = Term.Blue)) { append("dnsmasq-dhcp") } // i18n-keep: demo shell output
+        append("[3121]: DHCPACK(br-lan) 192.168.1.34") // i18n-keep: demo shell output
     }, false),
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:17 ") }
-        withStyle(SpanStyle(color = Term.Amber)) { append("hostapd") }
-        append(": wlan1: STA aa:5c:1e:88:04:2b associated")
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:17 ") } // i18n-keep: demo shell output
+        withStyle(SpanStyle(color = Term.Amber)) { append("hostapd") } // i18n-keep: demo shell output
+        append(": wlan1: STA aa:5c:1e:88:04:2b associated") // i18n-keep: demo shell output
     }, false),
     TermLine(buildAnnotatedString {
-        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:21 ") }
-        withStyle(SpanStyle(color = Term.Red)) { append("kernel") }
-        append(": [162.44] DROP wan in: tcp dpt:23")
+        withStyle(SpanStyle(color = Term.TextDim)) { append("Fri Aug 29 14:02:21 ") } // i18n-keep: demo shell output
+        withStyle(SpanStyle(color = Term.Red)) { append("kernel") } // i18n-keep: demo shell output
+        append(": [162.44] DROP wan in: tcp dpt:23") // i18n-keep: demo shell output
     }, false),
 )
 
@@ -331,7 +335,7 @@ private fun rememberPtySize(width: Dp, height: Dp, metrics: TermMetrics): IntSiz
     val density = LocalDensity.current
     return remember(width, height, metrics, measurer, density) {
         val advance =
-            measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width /
+            measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
                 PROBE_CHARS.toFloat()
         with(density) {
             val textWidth = (width - metrics.outputPad * 2 - CARET_RESERVE).toPx()
@@ -429,7 +433,7 @@ fun TerminalScreen(
                             Modifier
                                 .border(1.dp, Wrt.TermTabBorder, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text("bpi-r3-lab", style = mono(11f, 400, Term.TextDim)) }
+                        ) { Text("bpi-r3-lab", style = mono(11f, 400, Term.TextDim)) } // i18n-keep: demo router name
                     } else {
                         sessions.tabs.forEachIndexed { i, tab ->
                             val active = i == sessions.selected
@@ -478,7 +482,7 @@ fun TerminalScreen(
                 Spacer(Modifier.width(10.dp))
                 if (engine != null) {
                     Icon(
-                        WrtIcons.Paste, "paste",
+                        WrtIcons.Paste, stringResource(R.string.common_cd_paste),
                         Modifier
                             .size(17.dp)
                             .keyPress {
@@ -492,7 +496,7 @@ fun TerminalScreen(
                     Spacer(Modifier.width(14.dp))
                 }
                 Icon(
-                    WrtIcons.Lightning, "snippets",
+                    WrtIcons.Lightning, stringResource(R.string.terminal_cd_snippets),
                     Modifier.size(17.dp).clickable { onToggleSnippets(!snippetsOpen) },
                     tint = if (snippetsOpen) Term.Accent else Term.TextTertiary,
                 )
@@ -531,7 +535,7 @@ fun TerminalScreen(
                     }
                     if (engine.error != null) {
                         Text(
-                            engine.error!!,
+                            engine.error!!.resolve(),
                             style = mono(10.5f, 500, Term.Red, lineHeight = 17.sp),
                             modifier = Modifier.padding(top = 8.dp),
                         )
@@ -680,7 +684,9 @@ private fun SnippetsDrawer(
     }
     val shownYours = yours.filter { SnippetSearch.matches(query, it.title, it.command) }
     val shownRecents = RecentCommands.offered(recents, yours, query)
-    val shownPack = Demo.snippets.filter { SnippetSearch.matches(query, it.title, it.command) }
+    val resources = LocalResources.current
+    val shownPack = Demo.snippets.map { resources.getString(it.title) to it }
+        .filter { (title, s) -> SnippetSearch.matches(query, title, s.command) }
     Column(
         Modifier
             .width(272.dp)
@@ -691,21 +697,21 @@ private fun SnippetsDrawer(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Snippets", style = sans(15f, 650))
-        Text("Tap inserts at the prompt. Hold runs it.", style = sans(10.5f, 400, Wrt.TextDim))
+        Text(stringResource(R.string.snippets_title), style = sans(15f, 650))
+        Text(stringResource(R.string.snippets_hint), style = sans(10.5f, 400, Wrt.TextDim))
         SnippetSearchField(query) { query = it }
         if (shownYours.isNotEmpty()) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel("YOURS", size = 9.5f)
+                SectionLabel(stringResource(R.string.snippets_section_yours), size = 9.5f)
                 shownYours.forEach { s ->
                     // Keyed, so a delete or a search can't hand one card's hold state to the next.
                     key(s.id) {
                         SwipeToReveal(
                             actions = listOf(
-                                RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk) {
+                                RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.AccentInk) {
                                     editing = SnippetDraft(s.id, s.title, s.command, s.routerIdentity)
                                 },
-                                RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { deleting = s },
+                                RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { deleting = s },
                             ),
                             resetKey = s.id,
                             revealWidth = 54.dp,
@@ -728,7 +734,7 @@ private fun SnippetsDrawer(
         NewSnippetButton { editing = SnippetDraft(title = "", command = "") }
         if (shownRecents.isNotEmpty()) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionLabel("RECENT · THIS SESSION", size = 9.5f)
+                SectionLabel(stringResource(R.string.snippets_section_recent), size = 9.5f)
                 RecentCommandsCard(
                     commands = shownRecents,
                     onInsert = onInsert,
@@ -738,11 +744,11 @@ private fun SnippetsDrawer(
             }
         }
         if (shownPack.isNotEmpty()) {
-            SectionLabel("OPENWRT PACK", size = 9.5f, modifier = Modifier.padding(top = 4.dp))
-            shownPack.forEach { s ->
+            SectionLabel(stringResource(R.string.snippets_section_pack), size = 9.5f, modifier = Modifier.padding(top = 4.dp))
+            shownPack.forEach { (title, s) ->
                 key(s.title) {
                     SnippetCard(
-                        title = s.title,
+                        title = title,
                         command = s.command,
                         highlighted = s.highlighted,
                         onInsert = { onInsert(s.command) },
@@ -753,7 +759,7 @@ private fun SnippetsDrawer(
         }
         if (shownYours.isEmpty() && shownRecents.isEmpty() && shownPack.isEmpty()) {
             Text(
-                "Nothing matches \u201c${query.trim()}\u201d",
+                stringResource(R.string.common_no_match, query.trim()),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -804,7 +810,7 @@ private fun SnippetSearchField(query: String, onQuery: (String) -> Unit) {
     ) {
         Icon(WrtIcons.Search, null, Modifier.size(13.dp), tint = Wrt.TextDim)
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Search snippets", style = sans(11f, 400, Wrt.TextDim))
+            if (query.isEmpty()) Text(stringResource(R.string.snippets_search), style = sans(11f, 400, Wrt.TextDim))
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
@@ -818,7 +824,7 @@ private fun SnippetSearchField(query: String, onQuery: (String) -> Unit) {
         }
         if (query.isNotEmpty()) {
             Icon(
-                WrtIcons.Close, "clear search",
+                WrtIcons.Close, stringResource(R.string.snippets_cd_clear_search),
                 Modifier.size(12.dp).clickable { onQuery("") },
                 tint = Wrt.TextDim,
             )
@@ -851,8 +857,8 @@ private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: 
     if (state.ran) LaunchedEffect(state.holds) { delay(RAN_CLOSE_MS); state.ran = false }
     if (state.refused) LaunchedEffect(state.holds) { delay(REFUSED_NOTE_MS); state.refused = false }
     return combinedClickable(
-        onClickLabel = "insert",
-        onLongClickLabel = "run",
+        onClickLabel = stringResource(R.string.snippets_cd_insert),
+        onLongClickLabel = stringResource(R.string.snippets_cd_run),
         // The long-press buzz would land before we know whether it ran; ours says which.
         hapticFeedbackEnabled = false,
         onLongClick = {
@@ -880,7 +886,7 @@ private fun Modifier.insertOrRun(state: HoldState, onInsert: () -> Unit, onRun: 
 @Composable
 private fun RefusedNote() {
     Text(
-        "Not at the shell prompt, so nothing ran.",
+        stringResource(R.string.snippets_refused),
         style = sans(10.5f, 500, Wrt.AmberText),
         modifier = Modifier.padding(top = 6.dp),
     )
@@ -920,7 +926,7 @@ private fun SnippetCard(
                 modifier = Modifier.weight(1f),
             )
             if (tag != null) MonoTag(tag, size = 8f)
-            if (highlighted || hold.ran) Icon(WrtIcons.PlayFilled, "run", Modifier.size(13.dp), tint = Wrt.AccentInk)
+            if (highlighted || hold.ran) Icon(WrtIcons.PlayFilled, stringResource(R.string.snippets_cd_run), Modifier.size(13.dp), tint = Wrt.AccentInk)
         }
         Text(command, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
         if (hold.refused) RefusedNote()
@@ -942,7 +948,7 @@ private fun NewSnippetButton(onClick: () -> Unit) {
     ) {
         Spacer(Modifier.weight(1f))
         Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.TextTertiary)
-        Text("New snippet", style = sans(12f, 600, Wrt.TextTertiary))
+        Text(stringResource(R.string.snippets_new), style = sans(12f, 600, Wrt.TextTertiary))
         Spacer(Modifier.weight(1f))
     }
 }
@@ -985,7 +991,7 @@ private fun RecentCommandsCard(
                                 .clickable { onSave(command) }
                                 .padding(horizontal = 9.dp, vertical = 3.dp)
                         ) {
-                            Text("Save", style = sans(10.5f, 600, Wrt.TextSecondary))
+                            Text(stringResource(R.string.common_save), style = sans(10.5f, 600, Wrt.TextSecondary))
                         }
                     }
                     if (hold.refused) RefusedNote()
@@ -1021,7 +1027,7 @@ private fun RunConfirmDialog(
                 .padding(18.dp)
         ) {
             Text(
-                "Run on $routerName?",
+                stringResource(R.string.snippets_run_title, routerName),
                 style = sans(15f, 650),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1037,14 +1043,13 @@ private fun RunConfirmDialog(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
             Text(
-                SnippetSafety.cost(command)
-                    ?: "It may change the router, so a hold asks first. Commands that only read run straight away.",
+                stringResource(SnippetSafety.cost(command) ?: R.string.snippets_cost_unknown),
                 style = sans(11f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 10.dp),
             )
             if (refused) RefusedNote()
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Run") {
+            PrimaryButton(stringResource(R.string.common_run)) {
                 if (onRun()) {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     onDismiss()
@@ -1054,7 +1059,7 @@ private fun RunConfirmDialog(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }
@@ -1093,9 +1098,9 @@ private fun SnippetDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text(if (draft.id == 0L) "New snippet" else "Edit snippet", style = sans(15f, 650))
+            Text(stringResource(if (draft.id == 0L) R.string.snippets_new else R.string.snippets_edit), style = sans(15f, 650))
             Spacer(Modifier.height(14.dp))
-            SectionLabel("TITLE")
+            SectionLabel(stringResource(R.string.snippets_label_title))
             SnippetField(
                 value = title,
                 onValue = { title = SnippetText.oneLine(it) },
@@ -1107,7 +1112,7 @@ private fun SnippetDialog(
                 modifier = Modifier.focusRequester(titleFocus),
             )
             Spacer(Modifier.height(12.dp))
-            SectionLabel("COMMAND")
+            SectionLabel(stringResource(R.string.snippets_label_command))
             SnippetField(
                 value = command,
                 onValue = { command = SnippetText.oneLine(it) },
@@ -1120,9 +1125,9 @@ private fun SnippetDialog(
             )
             Text(
                 when {
-                    tooLong -> problem.orEmpty()
-                    failed -> "Couldn't save it on this phone. Try again."
-                    else -> "Kept on this phone, not on the router."
+                    tooLong -> problem?.resolve().orEmpty()
+                    failed -> stringResource(R.string.snippets_save_failed)
+                    else -> stringResource(R.string.snippets_kept_here)
                 },
                 style = sans(10.5f, 400, if (tooLong || failed) Wrt.Red else Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
@@ -1137,13 +1142,13 @@ private fun SnippetDialog(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Only for $routerName",
+                            stringResource(R.string.snippets_only_for, routerName),
                             style = sans(13f, 600),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            if (onlyHere) "On: offered only on $routerName" else "Off: offered on every router",
+                            if (onlyHere) stringResource(R.string.snippets_only_on, routerName) else stringResource(R.string.snippets_only_off),
                             style = sans(10.5f, 400, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -1152,7 +1157,7 @@ private fun SnippetDialog(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Save", enabled = problem == null && !saving) {
+            PrimaryButton(stringResource(R.string.common_save), enabled = problem == null && !saving) {
                 val edited = draft.copy(
                     title = title,
                     command = command,
@@ -1167,7 +1172,7 @@ private fun SnippetDialog(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }
@@ -1187,7 +1192,7 @@ private fun DeleteSnippetDialog(snippet: SnippetEntity, onDismiss: () -> Unit, o
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {
-            Text("Delete this snippet?", style = sans(15f, 650))
+            Text(stringResource(R.string.snippets_delete_title), style = sans(15f, 650))
             Text(
                 snippet.title,
                 style = sans(12.5f, 600, Wrt.TextSecondary),
@@ -1199,14 +1204,14 @@ private fun DeleteSnippetDialog(snippet: SnippetEntity, onDismiss: () -> Unit, o
                 modifier = Modifier.padding(top = 3.dp),
             )
             Text(
-                "It's deleted from this phone, with no undo. Nothing changes on the router.",
+                stringResource(R.string.snippets_delete_body),
                 style = sans(10.5f, 500, Wrt.AmberText),
                 modifier = Modifier.padding(top = 10.dp),
             )
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Delete", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onDelete)
+            PrimaryButton(stringResource(R.string.common_action_delete), color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onDelete)
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), border = Wrt.TextTertiary, onClick = onDismiss)
         }
     }
 }
@@ -1267,17 +1272,17 @@ private fun ExtraKeysRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             val h = metrics.extraKey
-            ExtraKey("Esc", 1.3f, h) { onKey(ESC) }
-            ExtraKey("Tab", 1.3f, h) { onKey("\t") }
-            ExtraKey("Ctrl", 1.4f, h, active = ctrl, onTap = onCtrl)
-            ExtraKey("Alt", 1.2f, h, active = alt, onTap = onAlt)
+            ExtraKey("Esc", 1.3f, h) { onKey(ESC) } // i18n-keep: key cap, as on a keyboard
+            ExtraKey("Tab", 1.3f, h) { onKey("\t") } // i18n-keep: key cap, as on a keyboard
+            ExtraKey("Ctrl", 1.4f, h, active = ctrl, onTap = onCtrl) // i18n-keep: key cap, as on a keyboard
+            ExtraKey("Alt", 1.2f, h, active = alt, onTap = onAlt) // i18n-keep: key cap, as on a keyboard
             ExtraKey("|", 1f, h) { onKey("|") }
             ExtraKey("/", 1f, h) { onKey("/") }
             ExtraKey("-", 1f, h) { onKey("-") }
-            ExtraKey("↑", 1f, h, repeat = true) { onKey(ESC + "[A") }
-            ExtraKey("↓", 1f, h, repeat = true) { onKey(ESC + "[B") }
-            ExtraKey("←", 1f, h, repeat = true) { onKey(ESC + "[D") }
-            ExtraKey("→", 1f, h, repeat = true) { onKey(ESC + "[C") }
+            ExtraKey("↑", 1f, h, repeat = true) { onKey(ESC + "[A") } // i18n-keep: arrow key escape sequence
+            ExtraKey("↓", 1f, h, repeat = true) { onKey(ESC + "[B") } // i18n-keep: arrow key escape sequence
+            ExtraKey("←", 1f, h, repeat = true) { onKey(ESC + "[D") } // i18n-keep: arrow key escape sequence
+            ExtraKey("→", 1f, h, repeat = true) { onKey(ESC + "[C") } // i18n-keep: arrow key escape sequence
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.TermRowBorder))
     }
@@ -1335,10 +1340,10 @@ private fun TerminalKeyboard(
         val row1 = when {
             symbols && shift -> "[]{}%^`_,\\"
             symbols -> "1234567890"
-            else -> "qwertyuiop"
+            else -> "qwertyuiop" // i18n-keep: keyboard layout
         }
-        val row2 = if (symbols) "-/:;()$&@\"" else "asdfghjkl"
-        val row3 = if (symbols) "#+='*<>!?~" else "zxcvbnm"
+        val row2 = if (symbols) "-/:;()$&@\"" else "asdfghjkl" // i18n-keep-all: keyboard layout
+        val row3 = if (symbols) "#+='*<>!?~" else "zxcvbnm" // i18n-keep: keyboard layout
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             row1.forEach { c -> TermKey(shown(c, shift), 1f, h) { onKey(c.toString()) } }
         }
@@ -1351,7 +1356,7 @@ private fun TerminalKeyboard(
             TermKey("⌫", 1.4f, h, alt = true, repeat = true, onTap = onBackspace)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TermKey(if (symbols) "abc" else "?123", 1.6f, h, alt = true, small = true, onTap = onSymbols)
+            TermKey(if (symbols) "abc" else "?123", 1.6f, h, alt = true, small = true, onTap = onSymbols) // i18n-keep: keyboard layout
             TermKey("", 5.5f, h) { onKey(" ") }
             TermKey(".", 1f, h) { onKey(".") }
             TermKeyEnter(1.6f, h, onEnter)

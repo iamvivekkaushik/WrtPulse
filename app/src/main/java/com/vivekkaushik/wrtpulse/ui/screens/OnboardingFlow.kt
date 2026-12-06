@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.ui.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.HostKeyStore
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -16,6 +17,7 @@ import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -34,7 +36,7 @@ class OnboardingFlow(
 ) {
     var host by mutableStateOf("")
     var port by mutableStateOf("22")
-    var username by mutableStateOf("root")
+    var username by mutableStateOf("root") // i18n-keep: OpenWrt's admin user
     var password by mutableStateOf("")
     var gateway by mutableStateOf<String?>(null)
 
@@ -59,7 +61,7 @@ class OnboardingFlow(
 
     var busy by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
         private set
     var probed by mutableStateOf<HostKey?>(null)
         private set
@@ -72,7 +74,7 @@ class OnboardingFlow(
         get() = SshTarget(
             host = host.trim(),
             port = port.trim().toIntOrNull() ?: 22,
-            username = username.trim().ifEmpty { "root" },
+            username = username.trim().ifEmpty { "root" }, // i18n-keep: OpenWrt's admin user
             identity = identity,
         )
 
@@ -256,7 +258,7 @@ class OnboardingFlow(
                 val live = WrtRuntime.session ?: throw SshException.Disconnected()
                 val generated = SshKeys.generateEd25519()
                 live.exec(Commands.installKey(generated.publicLine), timeoutMs = 10_000)
-                    .requireOk("install authorized key")
+                    .requireOk("install authorized key") // i18n-keep: the step's name in the transport's error
                 val keySession = RouterSession(t, client, credentials = {
                     SshAuth.PrivateKey(generated.privatePem.copyOf())
                 })
@@ -331,17 +333,20 @@ class OnboardingFlow(
          * an empty one is exactly what `ssh root@192.168.1.1` sends. Blocking it here made
          * the app unable to reach the routers most in need of setting up.
          */
-        fun connectBlock(host: String): String? =
-            if (host.isEmpty()) "Enter the router's address." else null
+        fun connectBlock(host: String): UiText? =
+            if (host.isEmpty()) UiText.res(R.string.onboarding_block_address) else null
     }
 
-    private fun friendly(e: SshException): String = when (e) {
-        is SshException.Unreachable -> "Can't reach ${e.target.label} — check the address and that you're on the router's network."
-        is SshException.Timeout -> "The router didn't answer in time."
-        is SshException.AuthFailed -> "The router rejected that password."
-        is SshException.CommandFailed -> "Signed in, but a setup command failed: ${e.stderr.ifEmpty { "exit ${e.exitCode}" }}"
-        is SshException.UnknownHostKey -> "This router isn't recognised yet."
-        is SshException.HostKeyChanged -> "This router's key changed — confirm it before connecting."
-        is SshException.Disconnected -> "The connection dropped while setting up."
+    private fun friendly(e: SshException): UiText = when (e) {
+        is SshException.Unreachable -> UiText.res(R.string.onboarding_error_unreachable, e.target.label)
+        is SshException.Timeout -> UiText.res(R.string.onboarding_error_timeout)
+        is SshException.AuthFailed -> UiText.res(R.string.onboarding_error_auth)
+        is SshException.CommandFailed -> UiText.res(
+            R.string.onboarding_error_command,
+            e.stderr.ifEmpty { null }?.let { UiText.verbatim(it) } ?: UiText.res(R.string.common_exit_code, e.exitCode),
+        )
+        is SshException.UnknownHostKey -> UiText.res(R.string.onboarding_error_unknown_key)
+        is SshException.HostKeyChanged -> UiText.res(R.string.onboarding_error_key_changed)
+        is SshException.Disconnected -> UiText.res(R.string.onboarding_error_dropped)
     }
 }

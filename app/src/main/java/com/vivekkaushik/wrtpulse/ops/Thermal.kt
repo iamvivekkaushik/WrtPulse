@@ -1,5 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
+
 /**
  * One temperature the router reports.
  *
@@ -7,7 +10,7 @@ package com.vivekkaushik.wrtpulse.ops
  * ("thermal_zone0 · cpu-thermal", "hwmon2 · mt7915_phy1"); [path] is the sysfs file read.
  */
 data class TempSensor(
-    val label: String,
+    val label: UiText,
     val source: String,
     val path: String,
     val celsius: Float,
@@ -122,18 +125,19 @@ object Thermal {
         return c.takeIf { it > MIN_C && it < MAX_C }
     }
 
-    internal fun zoneLabel(type: String): String {
+    /** A thermal zone's type as a person reads it; an unknown type is shown as the kernel names it. */
+    internal fun zoneLabel(type: String): UiText {
         val t = type.lowercase().replace('_', '-')
         return when {
-            t.isEmpty() -> "Thermal zone"
-            t == "x86-pkg-temp" -> "CPU package"
-            t.startsWith("cpu") -> "CPU"
-            t.startsWith("soc") -> "SoC"
-            t.startsWith("gpu") -> "GPU"
-            t.startsWith("ddr") || t.startsWith("mem") -> "Memory"
-            t == "acpitz" -> "Board (ACPI)"
-            t == "pch-skylake" || t.startsWith("pch") -> "Chipset"
-            else -> type
+            t.isEmpty() -> UiText.res(R.string.thermal_zone)
+            t == "x86-pkg-temp" -> UiText.res(R.string.thermal_cpu_package)
+            t.startsWith("cpu") -> UiText.res(R.string.thermal_cpu)
+            t.startsWith("soc") -> UiText.res(R.string.thermal_soc)
+            t.startsWith("gpu") -> UiText.res(R.string.thermal_gpu)
+            t.startsWith("ddr") || t.startsWith("mem") -> UiText.res(R.string.thermal_memory)
+            t == "acpitz" -> UiText.res(R.string.thermal_board_acpi)
+            t == "pch-skylake" || t.startsWith("pch") -> UiText.res(R.string.thermal_chipset)
+            else -> UiText.verbatim(type)
         }
     }
 
@@ -143,32 +147,33 @@ object Thermal {
         phy: String?,
         bands: Set<String>?,
         temp: String?,
-    ): String {
+    ): UiText {
         if (phy != null) {
             // One band per phy is the usual case; a radio running on two at once (a single
             // wiphy driving several bands) says both rather than picking one.
             val band = bands?.takeIf { it.isNotEmpty() }?.joinToString("/")
-            return if (band != null) "Wi-Fi $band radio" else "Wi-Fi radio ($phy)"
+            return if (band != null) UiText.res(R.string.thermal_wifi_band, band) else UiText.res(R.string.thermal_wifi_phy, phy)
         }
         val n = name.lowercase()
+        // A chip's or input's own name (nct6775, temp2, "Tctl") is shown as the kernel gives it.
         val base = when {
-            n == "coretemp" -> label?.let { coretemp(it) } ?: "CPU"
-            n == "k10temp" || n == "zenpower" -> label?.let { "CPU ($it)" } ?: "CPU"
-            n.startsWith("nvme") -> label?.let { "NVMe drive ($it)" } ?: "NVMe drive"
-            n == "drivetemp" -> "Disk"
-            n.startsWith("sfp") -> "SFP module"
-            n.startsWith("cpu") -> "CPU"
-            n.startsWith("soc") -> "SoC"
-            name.isEmpty() -> label ?: "Sensor"
-            else -> label?.let { "$name ($it)" } ?: name
+            n == "coretemp" -> label?.let { coretemp(it) } ?: UiText.res(R.string.thermal_cpu)
+            n == "k10temp" || n == "zenpower" -> label?.let { UiText.res(R.string.thermal_cpu_named, it) } ?: UiText.res(R.string.thermal_cpu)
+            n.startsWith("nvme") -> label?.let { UiText.res(R.string.thermal_nvme_named, it) } ?: UiText.res(R.string.thermal_nvme)
+            n == "drivetemp" -> UiText.res(R.string.thermal_disk)
+            n.startsWith("sfp") -> UiText.res(R.string.thermal_sfp)
+            n.startsWith("cpu") -> UiText.res(R.string.thermal_cpu)
+            n.startsWith("soc") -> UiText.res(R.string.thermal_soc)
+            name.isEmpty() -> label?.let { UiText.verbatim(it) } ?: UiText.res(R.string.thermal_sensor)
+            else -> UiText.verbatim(label?.let { "$name ($it)" } ?: name)
         }
         // Several unlabelled inputs on one chip still need telling apart.
-        return if (label == null && temp != null) "$base · $temp" else base
+        return if (label == null && temp != null) UiText.res(R.string.common_list_dot, base, temp) else base
     }
 
-    private fun coretemp(label: String): String = when {
-        label.startsWith("Package id", ignoreCase = true) -> "CPU package"
-        label.startsWith("Core ", ignoreCase = true) -> "CPU core ${label.removePrefix("Core ").trim()}"
-        else -> "CPU ($label)"
+    private fun coretemp(label: String): UiText = when {
+        label.startsWith("Package id", ignoreCase = true) -> UiText.res(R.string.thermal_cpu_package)
+        label.startsWith("Core ", ignoreCase = true) -> UiText.res(R.string.thermal_cpu_core, label.removePrefix("Core ").trim())
+        else -> UiText.res(R.string.thermal_cpu_named, label)
     }
 }

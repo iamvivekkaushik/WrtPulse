@@ -40,7 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -80,6 +83,7 @@ import com.vivekkaushik.wrtpulse.data.RootNudge
 import com.vivekkaushik.wrtpulse.data.RootPasswordStore
 import com.vivekkaushik.wrtpulse.data.LedStore
 import com.vivekkaushik.wrtpulse.data.ServiceStore
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.data.SnippetKeys
 import com.vivekkaushik.wrtpulse.data.SnippetSearch
 import com.vivekkaushik.wrtpulse.data.SnippetStore
@@ -206,7 +210,7 @@ class MainActivity : FragmentActivity() {
 }
 
 /** The app's own prefs: the biometric gate, pinned groups, recent targets, the Theme setting. */
-private const val PREFS = "wrtpulse"
+private const val PREFS = "wrtpulse" // i18n-keep: a prefs file name
 
 /** Bar icons that read on what is behind them: light icons over a dark colour, dark over light. */
 private fun barStyle(darkBehind: Boolean): SystemBarStyle =
@@ -221,6 +225,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(ticker) { ticker.run(1000L) }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val flow = remember {
         WrtRuntime.init(context.applicationContext)
@@ -238,7 +243,7 @@ private fun WrtPulseApp() {
     var dest by remember { mutableStateOf(Dest.Boot) }
     // The wireless add/edit steps take the whole screen, tab bar included.
     var networkFullScreen by remember { mutableStateOf(false) }
-    var currentRouter by remember { mutableStateOf("home.gw") }
+    var currentRouter by remember { mutableStateOf("home.gw") } // i18n-keep: the demo router's hostname
 
     // Saved routers drive the start destination: returning users land on their list.
     val savedRouters by remember { WrtRuntime.db.routers().all() }.collectAsState(initial = null)
@@ -267,9 +272,9 @@ private fun WrtPulseApp() {
     // opens the join for this primary by itself.
     var pendingJoinPrimary by remember { mutableStateOf<String?>(null) }
     val prefs = remember { context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) }
-    var biometricEnabled by remember { mutableStateOf(prefs.getBoolean("biometric_gate", true)) }
+    var biometricEnabled by remember { mutableStateOf(prefs.getBoolean("biometric_gate", true)) } // i18n-keep: a prefs key
     /** Groups kept at the top of the router list. A set of names; a group is not a row of its own. */
-    var pinnedGroups by remember { mutableStateOf(prefs.getStringSet("pinned_groups", emptySet()).orEmpty().toSet()) }
+    var pinnedGroups by remember { mutableStateOf(prefs.getStringSet("pinned_groups", emptySet()).orEmpty().toSet()) } // i18n-keep: a prefs key
     /** The one-time Play rating ask, and what it has counted on this phone so far. */
     val rate = remember { RatePrompt.of(context, prefs) }
     val uriHandler = LocalUriHandler.current
@@ -284,8 +289,12 @@ private fun WrtPulseApp() {
     @Suppress("UNUSED_VARIABLE")
     val sessionJournal = remember(session) {
         session?.let { s ->
-            s.journal ?: com.vivekkaushik.wrtpulse.data.Journal(s.target.pinScope, journalSink, WrtRuntime.io)
-                .also { s.journal = it }
+            // Entries are stored in the language on screen when the change was made (#18).
+            val appResources = context.applicationContext.resources
+            s.journal ?: com.vivekkaushik.wrtpulse.data.Journal(
+                s.target.pinScope, journalSink, WrtRuntime.io,
+                text = { it.resolve(appResources) },
+            ).also { s.journal = it }
         }
     }
     val telemetry = remember(session) { session?.let { Telemetry(it) } }
@@ -360,11 +369,11 @@ private fun WrtPulseApp() {
     val dnsStore = remember(session) { session?.let { DnsStore(it, scope) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
-    val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } }
+    val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } } // i18n-keep: a directory name
     // Reads only until the hold; the screen loads it, since walking the config to say what
     // a reset erases is not worth doing until someone is looking at the red zone.
     val resetStore = remember(session) {
-        session?.let { ResetStore(it, File(context.filesDir, "backups")) }
+        session?.let { ResetStore(it, File(context.filesDir, "backups")) } // i18n-keep: a directory name
     }
     // The mesh page reads the router like the wireless screen does, plus a ping per node. Read
     // when the page opens; its profile is sealed into the saved row after every read.
@@ -379,8 +388,8 @@ private fun WrtPulseApp() {
         // "Snapshot before every Apply" (design screen 38). The preference outlives the
         // store, which is rebuilt on every router switch; the hook is what the three staging
         // stores call before their batch, and a failed snapshot stops the apply.
-        backupStore?.autoBackup = prefs.getBoolean("auto_backup", false)
-        val hook: (suspend () -> Unit)? = backupStore?.let { b -> { b.autoSnapshot() } }
+        backupStore?.autoBackup = prefs.getBoolean("auto_backup", false) // i18n-keep: a prefs key
+        val hook: (suspend () -> Unit)? = backupStore?.let { b -> { b.autoSnapshot { it.resolve(context) } } }
         wifiStore?.beforeApply = hook
         lanStore?.beforeApply = hook
         wanStore?.beforeApply = hook
@@ -555,7 +564,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(liveLogs, logsStarted) {
         if (logsStarted) liveLogs?.let { l -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { l.run() } }
     }
-    var hostKeyRouter by remember { mutableStateOf("bpi-r3-lab") }
+    var hostKeyRouter by remember { mutableStateOf("bpi-r3-lab") } // i18n-keep: the demo router's hostname
 
     // Main-scaffold state survives tab switches
     var tab by remember { mutableStateOf(MainTab.Dashboard) }
@@ -820,7 +829,7 @@ private fun WrtPulseApp() {
                     pinned = pinnedGroups,
                     onTogglePin = { g ->
                         pinnedGroups = if (g in pinnedGroups) pinnedGroups - g else pinnedGroups + g
-                        prefs.edit().putStringSet("pinned_groups", pinnedGroups).apply()
+                        prefs.edit().putStringSet("pinned_groups", pinnedGroups).apply() // i18n-keep: a prefs key
                     },
                     saved = savedRouters,
                     connectedIdentity = if (WrtRuntime.session?.isConnected == true) WrtRuntime.session?.target?.identity else null,
@@ -894,9 +903,8 @@ private fun WrtPulseApp() {
                         routerName = change.target.host,
                         savedKey = change.saved.sha256Fingerprint,
                         presentedKey = change.presented.sha256Fingerprint,
-                        savedLabel = "SAVED KEY",
-                        subtitle = "${change.target.host} presented a different key than the one saved earlier. " +
-                            "Either the router was reset or reflashed — or something between you and it is intercepting the connection.",
+                        savedLabel = stringResource(R.string.hostkey_saved),
+                        subtitle = stringResource(R.string.hostkey_subtitle, change.target.host),
                         onDisconnect = { flow.dropChangedKey(); dest = Dest.Onboarding1 },
                         onTrust = {
                             flow.trustChangedKey(
@@ -932,7 +940,7 @@ private fun WrtPulseApp() {
                                     nodeOf = savedEntity?.meshPrimary?.let { id ->
                                         val primary = savedRouters?.firstOrNull { it.identity == id }
                                         com.vivekkaushik.wrtpulse.ui.screens.NodeOf(
-                                            primaryName = primary?.name ?: "its primary",
+                                            primaryName = primary?.name,
                                             openPrimary = primary?.let { p -> { connectSaved(p) } },
                                         )
                                     },
@@ -1017,9 +1025,13 @@ private fun WrtPulseApp() {
                                                 client = WrtRuntime.client,
                                                 initialProfile = profile,
                                                 entity = row,
-                                                backups = File(context.filesDir, "backups"),
+                                                backups = File(context.filesDir, "backups"), // i18n-keep: a directory name
                                                 existingKeyPem = runCatching { row.privateKey?.let { WrtRuntime.vault.open(it) } }.getOrNull(),
-                                                existingNodes = savedRouters.orEmpty().count { it.meshPrimary == primary.identity },
+                                                defaultName = resources.getString(
+                                                    R.string.addnode_default_name,
+                                                    com.vivekkaushik.wrtpulse.ops.MeshOps.defaultNodeNumber(savedRouters.orEmpty().count { it.meshPrimary == primary.identity }),
+                                                ),
+                                                blankName = resources.getString(R.string.addnode_blank_name),
                                             )
                                         },
                                         // The row follows the node: its new address, its mesh
@@ -1114,14 +1126,19 @@ private fun WrtPulseApp() {
                                                 client = WrtRuntime.client,
                                                 initialProfile = profile,
                                                 entity = RouterEntity(
-                                                    name = "Node", host = jump.target.host, port = 22, username = "root",
+                                                    name = resources.getString(R.string.addnode_blank_name),
+                                                    host = jump.target.host, port = 22, username = "root", // i18n-keep: the router's login
                                                     model = setup.board?.model.orEmpty(), summary = setup.board?.summary.orEmpty(),
                                                     credential = null, lastSeenEpoch = System.currentTimeMillis() / 1000,
                                                     identity = setup.identity,
                                                 ),
-                                                backups = File(context.filesDir, "backups"),
+                                                backups = File(context.filesDir, "backups"), // i18n-keep: a directory name
                                                 existingKeyPem = null,
-                                                existingNodes = savedRouters.orEmpty().count { it.meshPrimary == savedEntity?.identity },
+                                                defaultName = resources.getString(
+                                                    R.string.addnode_default_name,
+                                                    com.vivekkaushik.wrtpulse.ops.MeshOps.defaultNodeNumber(savedRouters.orEmpty().count { it.meshPrimary == savedEntity?.identity }),
+                                                ),
+                                                blankName = resources.getString(R.string.addnode_blank_name),
                                             )
                                         },
                                         persistVia = { setup, join, outcome ->
@@ -1132,12 +1149,13 @@ private fun WrtPulseApp() {
                                                 if (!outcome.joined) {
                                                     // Rolled back: it is a factory router on a cable again, not a saved one.
                                                     existing?.let { dao.delete(it.id) }
-                                                    WrtRuntime.hostKeys.forget(com.vivekkaushik.wrtpulse.net.SshTarget("x", 22, "root", setup.identity))
+                                                    WrtRuntime.hostKeys.forget(com.vivekkaushik.wrtpulse.net.SshTarget("x", 22, "root", setup.identity)) // i18n-keep-all: a host and login, never shown
                                                     return@runCatching
                                                 }
                                                 val id = existing?.id ?: dao.upsert(
                                                     RouterEntity(
-                                                        name = join.name.trim().ifEmpty { "Node" }, host = outcome.host, port = 22, username = "root",
+                                                        name = join.name.trim().ifEmpty { resources.getString(R.string.addnode_blank_name) },
+                                                        host = outcome.host, port = 22, username = "root", // i18n-keep: the router's login
                                                         model = setup.board?.model.orEmpty(), summary = setup.board?.summary.orEmpty(),
                                                         credential = null, lastSeenEpoch = System.currentTimeMillis() / 1000,
                                                         identity = setup.identity,
@@ -1205,7 +1223,7 @@ private fun WrtPulseApp() {
                                         onOpenTime = { tab = MainTab.System; timeOpen = true },
                                         onApplied = { inventory?.tickOnce() },
                                     )
-                                } ?: clientsList.SaveableStateProvider("clients") { ClientsScreen(
+                                } ?: clientsList.SaveableStateProvider("clients") { ClientsScreen( // i18n-keep: a saved-state key
                                     ticker = ticker,
                                     live = inventory,
                                     liveLatencyMs = telemetry?.latencyMs,
@@ -1288,7 +1306,7 @@ private fun WrtPulseApp() {
                                         onBack = { backupOpen = false },
                                         onAutoBackup = { on ->
                                             backupStore?.autoBackup = on
-                                            prefs.edit().putBoolean("auto_backup", on).apply()
+                                            prefs.edit().putBoolean("auto_backup", on).apply() // i18n-keep: a prefs key
                                         },
                                     )
                                 } else if (countryOpen) {
@@ -1325,7 +1343,7 @@ private fun WrtPulseApp() {
                                     LaunchedEffect(session) {
                                         val s = session ?: return@LaunchedEffect
                                         runCatching { s.exec(com.vivekkaushik.wrtpulse.ops.Commands.DETECT_UPGRADE_TOOL) }.getOrNull()
-                                            ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" }
+                                            ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" } // i18n-keep: the tool's name, as the router prints it
                                     }
                                     val net = remember(alertTick, session) {
                                         session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context) }
@@ -1352,7 +1370,7 @@ private fun WrtPulseApp() {
                                     )
                                 } else if (journalOpen) {
                                     com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
-                                        entries = if (session == null) remember { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) } else journalEntries,
+                                        entries = if (session == null) remember(resources) { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) { it.resolve(resources) } } else journalEntries,
                                         routerName = currentRouter,
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         demo = session == null,
@@ -1416,7 +1434,7 @@ private fun WrtPulseApp() {
                                         biometricEnabled = if (telemetry != null) biometricEnabled else null,
                                         onBiometricToggle = { on ->
                                             biometricEnabled = on
-                                            prefs.edit().putBoolean("biometric_gate", on).apply()
+                                            prefs.edit().putBoolean("biometric_gate", on).apply() // i18n-keep: a prefs key
                                         },
                                         // Recomposes in place: nothing is recreated, the session stays.
                                         theme = WrtTheme.choice,
@@ -1439,7 +1457,7 @@ private fun WrtPulseApp() {
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
                                         onOpenSchedules = { schedulesOpen = true },
-                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0).size else journalEntries?.size,
+                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0) { it.resolve(resources) }.size else journalEntries?.size,
                                         onOpenJournal = { journalOpen = true },
                                         alertsOn = if (session == null) demoAlerts.enabled.size else remember(alertTick, session) {
                                             session.target.identity?.let { alertStore.settings(it).enabled.size }
@@ -1456,21 +1474,28 @@ private fun WrtPulseApp() {
                                         onRate = rateOnPlay,
                                         onSetHostname = { hostname ->
                                             val session = WrtRuntime.session
-                                            if (session == null) "Not connected." else {
+                                            if (session == null) com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_not_connected) else {
                                                 val command = com.vivekkaushik.wrtpulse.ops.Commands.setHostname(hostname)
                                                 val journal = session.journal?.begin(
-                                                    com.vivekkaushik.wrtpulse.data.JournalArea.System, "System",
-                                                    "Hostname ${flow.board?.hostname ?: "?"} → $hostname", commands = listOf(command),
+                                                    com.vivekkaushik.wrtpulse.data.JournalArea.System,
+                                                    com.vivekkaushik.wrtpulse.text.UiText.res(R.string.journal_area_system),
+                                                    com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_title, flow.board?.hostname ?: "?", hostname),
+                                                    commands = listOf(command),
                                                 ).closeOnCancel()
                                                 // A cancel is passed on, so the journal says the screen was left, not refused.
                                                 val out = runCatching {
                                                     session.exec(command, timeoutMs = 20_000)
                                                 }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
                                                 if (out == null || !out.ok) {
-                                                    ("The router did not take it" + (out?.stderr?.trim()?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: "."))
+                                                    val stderr = out?.stderr?.trim()?.takeIf { it.isNotEmpty() }
+                                                    (stderr?.let { com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused_why, it) }
+                                                        ?: com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused))
                                                         .also { journal?.failed(it, exitCode = out?.exitCode) }
                                                 } else {
-                                                    journal?.kept(readBack = "the router took it", rollback = "none armed")
+                                                    journal?.kept(
+                                                        readBack = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_took),
+                                                        rollback = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_rollback_none),
+                                                    )
                                                     val old = flow.board?.hostname
                                                     flow.hostnameChanged(hostname)
                                                     // The list's name for it follows only while it still is the old
@@ -1492,7 +1517,7 @@ private fun WrtPulseApp() {
                             WrtBottomNav(current = tab) { picked ->
                                 // Clients again while a schedule is open goes back to the list.
                                 if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
-                                if (picked != MainTab.Clients) clientsList.removeState("clients")
+                                if (picked != MainTab.Clients) clientsList.removeState("clients") // i18n-keep: a saved-state key
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
@@ -1550,15 +1575,13 @@ private fun WrtPulseApp() {
                     routerName = currentRouter,
                     clientCount = inventory?.clients?.size?.takeIf { it > 0 },
                     meshNote = nodeCount.takeIf { it > 0 }?.let {
-                        "$it mesh node${if (it == 1) "" else "s"} carr${if (it == 1) "ies" else "y"} this router's Wi-Fi. " +
-                            "${if (it == 1) "It gets" else "They get"} these changes first, then this router applies them, " +
-                            "so a channel change keeps the mesh link."
+                        pluralStringResource(R.plurals.wifi_review_mesh_note, it, it)
                     },
                     onApply = {
                         if (wifiStore != null) {
                             // Read before applying: apply() clears the pending set.
-                            val touched = if (wifiStore.networkOps().isEmpty()) "wireless"
-                                else "wireless, network, firewall"
+                            val touched = if (wifiStore.networkOps().isEmpty()) "wireless" // i18n-keep: uci config names
+                                else "wireless, network, firewall" // i18n-keep: uci config names
                             scope.launch {
                                 // A primary's nodes get the change FIRST, shaped from what this
                                 // router is about to become. A channel change on the mesh radio
@@ -1572,17 +1595,17 @@ private fun WrtPulseApp() {
                                     if (!mesh.loaded) runCatching { mesh.load() }
                                     val future = mesh.profileWith(wifiStore.effectiveRadios(), wifiStore.effectiveNetworks())
                                     mesh.pushNodes({ sideSession(it) }, profileToPush = future, all = true)
-                                    mesh.syncNotice?.let { termLines.add(TermLine(AnnotatedString("mesh: $it"), false)) }
+                                    mesh.syncNotice?.let { termLines.add(TermLine(AnnotatedString(resources.getString(R.string.terminal_log_mesh, it.resolve(context))), false)) }
                                 }
                                 if (wifiStore.apply()) {
                                     showDiff = false
-                                    termLines.add(TermLine(AnnotatedString("uci: committed $touched · wifi reloading…"), false))
+                                    termLines.add(TermLine(AnnotatedString(resources.getString(R.string.terminal_log_committed, touched)), false))
                                 }
                             }
                         } else {
                             showDiff = false
                             pendingChanges = 0
-                            termLines.add(TermLine(AnnotatedString("uci: committed wireless · wifi reloading…"), false))
+                            termLines.add(TermLine(AnnotatedString(resources.getString(R.string.terminal_log_committed, "wireless")), false)) // i18n-keep: a uci config name
                         }
                     },
                     onRevertAll = {
@@ -1656,8 +1679,8 @@ private fun biometricUnlock(activity: FragmentActivity, onSuccess: () -> Unit) {
     )
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock WrtPulse")
-            .setSubtitle("Your screen lock protects saved router credentials")
+            .setTitle(activity.getString(R.string.biometric_title))
+            .setSubtitle(activity.getString(R.string.biometric_subtitle))
             .setAllowedAuthenticators(authenticators)
             .build()
     )

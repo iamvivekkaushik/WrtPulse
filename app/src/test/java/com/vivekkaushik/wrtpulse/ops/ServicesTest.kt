@@ -1,6 +1,7 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.data.ServiceStore
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -63,7 +64,7 @@ class InitScriptsTest {
         val done = parsed.getValue("done")
         assertFalse(done.procd)
         assertTrue(done.oneShot)
-        assertEquals("boot script", done.statusLabel)
+        assertEquals("boot script", done.statusLabel.en())
     }
 
     @Test
@@ -125,7 +126,7 @@ class ServiceMergeTest {
         val dnsmasq = merged.getValue("dnsmasq")
         assertTrue(dnsmasq.running)
         assertEquals(3218, dnsmasq.pid)
-        assertEquals("running", dnsmasq.statusLabel)
+        assertEquals("running", dnsmasq.statusLabel.en())
     }
 
     @Test
@@ -133,12 +134,12 @@ class ServiceMergeTest {
         val nlbwmon = merged.getValue("nlbwmon")
         assertFalse(nlbwmon.running)
         assertTrue(nlbwmon.procd)
-        assertEquals("stopped", nlbwmon.statusLabel)
+        assertEquals("stopped", nlbwmon.statusLabel.en())
     }
 
     @Test
     fun `a one-shot keeps its own status rather than borrowing stopped`() {
-        assertEquals("boot script", merged.getValue("sysfixtime").statusLabel)
+        assertEquals("boot script", merged.getValue("sysfixtime").statusLabel.en())
     }
 
     @Test
@@ -207,7 +208,21 @@ class ServiceGuardTest {
     fun `disabling anything says it stays off after a reboot`() {
         val warning = ServiceStore.actionWarning("nlbwmon", ServiceAction.Disable)
         assertNotNull(warning)
-        assertTrue(warning!!.contains("reboot"))
+        assertTrue(warning!!.en().contains("reboot"))
+    }
+
+    @Test
+    fun `the refusal and the warning read as whole sentences`() {
+        assertEquals(
+            "dropbear is the SSH server this app is connected through. Restart would cut the connection " +
+                "carrying the command — and a disabled dropbear stays gone after the next reboot.",
+            ServiceStore.actionBlock("dropbear", ServiceAction.Restart)!!.en(),
+        )
+        assertEquals(
+            "The LuCI web interface goes away until it is back. " +
+                "It also stays stopped after a reboot until it is enabled again.",
+            ServiceStore.actionWarning("uhttpd", ServiceAction.Disable)!!.en(),
+        )
     }
 
     @Test

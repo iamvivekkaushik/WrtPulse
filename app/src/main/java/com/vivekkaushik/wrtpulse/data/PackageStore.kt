@@ -1,9 +1,11 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -11,6 +13,9 @@ import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.RemovePlan
 import com.vivekkaushik.wrtpulse.ops.RouterPackage
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 
 /**
  * The router's package manager, read on demand rather than on a tick — the installed list
@@ -35,7 +40,7 @@ class PackageStore(private val session: RouterSession) {
     var loading by mutableStateOf(false); private set
     var searching by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
 
     /** Set after a search so the empty state can tell "no matches" from "not searched yet". */
     var searchedTerm by mutableStateOf<String?>(null); private set
@@ -56,10 +61,10 @@ class PackageStore(private val session: RouterSession) {
             upgrades.clear(); upgrades.addAll(pending)
             availKb = Parsers.overlayAvailKb(sections["df"].orEmpty())
             feedAgeSeconds = Parsers.feedAgeSeconds(sections["feed"].orEmpty())
-            error = if (list.isEmpty()) "$manager returned no installed packages." else null
+            error = if (list.isEmpty()) UiText.res(R.string.packages_error_none, manager) else null
             loaded = true
         } catch (e: SshException) {
-            error = "Couldn't read packages: ${e.message}"
+            error = UiText.res(R.string.packages_error_read, e.uiText())
         } finally {
             loading = false
         }
@@ -74,7 +79,7 @@ class PackageStore(private val session: RouterSession) {
             return
         }
         if (!Commands.safePackageName(query)) {
-            error = "Search terms are letters, digits and . _ + -"
+            error = UiText.res(R.string.packages_error_search_terms)
             return
         }
         searching = true
@@ -87,36 +92,37 @@ class PackageStore(private val session: RouterSession) {
             searchedTerm = query
             error = null
         } catch (e: SshException) {
-            error = "Search failed: ${e.message}"
+            error = UiText.res(R.string.packages_error_search, e.uiText())
         } finally {
             searching = false
         }
     }
 
     /** Whatever the manager can say about one package, shown raw in the detail sheet. */
-    suspend fun info(name: String): String = try {
-        if (!Commands.safePackageName(name)) "Unsupported package name."
+    suspend fun info(name: String): UiText = try {
+        if (!Commands.safePackageName(name)) UiText.res(R.string.packages_unsupported_name)
         else session.exec(Commands.packageInfo(name), timeoutMs = 30_000).stdout.trim()
-            .ifEmpty { "$manager has nothing on file for $name." }
+            .ifEmpty { null }?.let { UiText.verbatim(it) }
+            ?: UiText.res(R.string.packages_info_empty, manager, name)
     } catch (e: SshException) {
-        "Failed: ${e.message}"
+        UiText.res(R.string.common_failed, e.uiText())
     }
 
     suspend fun planInstall(name: String): InstallPlan = try {
         if (!Commands.safePackageName(name)) {
-            InstallPlan(manager, emptyList(), availKb, "Unsupported package name.")
+            InstallPlan(manager, emptyList(), availKb, UiText.res(R.string.packages_unsupported_name))
         } else {
             val out = session.exec(Commands.installPlan(name), timeoutMs = 90_000)
             Parsers.installPlan(Parsers.sections(out.stdout), name)
         }
     } catch (e: SshException) {
-        InstallPlan(manager, emptyList(), availKb, "Failed: ${e.message}")
+        InstallPlan(manager, emptyList(), availKb, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     suspend fun planRemove(name: String): RemovePlan = try {
         when {
             !Commands.safePackageName(name) ->
-                RemovePlan(manager, emptyList(), availKb, "Unsupported package name.")
+                RemovePlan(manager, emptyList(), availKb, UiText.res(R.string.packages_unsupported_name))
             removalBlock(name) != null ->
                 RemovePlan(manager, emptyList(), availKb, removalBlock(name))
             else -> {
@@ -129,58 +135,63 @@ class PackageStore(private val session: RouterSession) {
             }
         }
     } catch (e: SshException) {
-        RemovePlan(manager, emptyList(), availKb, "Failed: ${e.message}")
+        RemovePlan(manager, emptyList(), availKb, UiText.res(R.string.common_failed, e.uiText()))
     }
 
-    suspend fun install(name: String): String =
-        run(Commands.installPackage(name), "Installed $name", name)
+    suspend fun install(name: String): Outcome =
+        run(Commands.installPackage(name), R.string.packages_title_install, R.string.packages_done_installed, name)
 
-    suspend fun remove(name: String): String = when (val block = removalBlock(name)) {
-        null -> run(Commands.removePackage(name), "Removed $name", name)
-        else -> "Failed: $block"
+    suspend fun remove(name: String): Outcome = when (val block = removalBlock(name)) {
+        null -> run(Commands.removePackage(name), R.string.packages_title_remove, R.string.packages_done_removed, name)
+        else -> Outcome.failed(UiText.res(R.string.common_failed, block))
     }
 
-    suspend fun upgrade(name: String): String =
-        run(Commands.upgradePackage(name), "Upgraded $name", name)
+    suspend fun upgrade(name: String): Outcome =
+        run(Commands.upgradePackage(name), R.string.packages_title_upgrade, R.string.packages_done_upgraded, name)
 
     /** Re-downloads the package index, then reloads so the "N updates" count is current. */
-    suspend fun refreshFeed(): String = try {
+    suspend fun refreshFeed(): Outcome = try {
         busy = true
         val out = session.exec(Commands.UPDATE_FEED, timeoutMs = 120_000)
         if (out.ok) {
             load()
-            "Package list refreshed"
+            Outcome.done(UiText.res(R.string.packages_done_refreshed))
         } else {
-            "Failed: ${out.stderr.trim().ifEmpty { "exit ${out.exitCode}" }}"
+            val why = out.stderr.trim().ifEmpty { null }?.let { UiText.verbatim(it) }
+                ?: UiText.res(R.string.common_exit_code, out.exitCode)
+            Outcome.failed(UiText.res(R.string.common_failed, why), out.exitCode)
         }
     } catch (e: SshException) {
-        "Failed: ${e.message}"
+        Outcome.failed(UiText.res(R.string.common_failed, e.uiText()))
     } finally {
         busy = false
     }
 
     /** Runs one write, then reloads so the screen shows the router's answer, not the app's hope. */
-    private suspend fun run(command: String, okMessage: String, name: String): String {
-        if (!Commands.safePackageName(name)) return "Failed: unsupported package name."
-        // "Installed foo" → the journal's title (#25).
-        val title = okMessage.replaceFirst("Installed", "Install").replaceFirst("Removed", "Remove").replaceFirst("Upgraded", "Upgrade")
-        return session.journal.action(JournalArea.System, "System › Packages", title, listOf(command)) { runWrite(command, okMessage) }
+    private suspend fun run(command: String, @StringRes title: Int, @StringRes done: Int, name: String): Outcome {
+        if (!Commands.safePackageName(name)) {
+            return Outcome.failed(UiText.res(R.string.common_failed, UiText.res(R.string.packages_unsupported_name_why)))
+        }
+        return session.journal.action(
+            JournalArea.System, UiText.res(R.string.packages_journal_screen), UiText.res(title, name), listOf(command),
+        ) { runWrite(command, UiText.res(done, name)) }
     }
 
-    private suspend fun runWrite(command: String, okMessage: String): String {
+    private suspend fun runWrite(command: String, done: UiText): Outcome {
         busy = true
         return try {
             val out = session.exec(command, timeoutMs = 300_000)
             if (out.ok) {
                 load()
-                okMessage
+                Outcome.done(done)
             } else {
                 val why = (out.stderr.trim().ifEmpty { out.stdout.trim() })
-                    .lines().lastOrNull { it.isNotBlank() } ?: "exit ${out.exitCode}"
-                "Failed: $why"
+                    .lines().lastOrNull { it.isNotBlank() }?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.common_exit_code, out.exitCode)
+                Outcome.failed(UiText.res(R.string.common_failed, why), out.exitCode)
             }
         } catch (e: SshException) {
-            "Failed: ${e.message}"
+            Outcome.failed(UiText.res(R.string.common_failed, e.uiText()))
         } finally {
             busy = false
         }
@@ -208,10 +219,8 @@ class PackageStore(private val session: RouterSession) {
         )
 
         /** Non-null means the Remove button is not offered, and this is the reason why. */
-        fun removalBlock(name: String): String? = when {
-            name in CRITICAL ->
-                "$name is part of how the router boots and how this app reaches it. " +
-                    "Removing it from a list row is not something the app will do."
+        fun removalBlock(name: String): UiText? = when {
+            name in CRITICAL -> UiText.res(R.string.packages_block_critical, name)
             else -> null
         }
 
@@ -220,18 +229,13 @@ class PackageStore(private val session: RouterSession) {
          * Removing a package takes its orphaned dependencies too, so the plan is what gets
          * checked — not the row the user tapped.
          */
-        fun blockedInPlan(names: List<String>): String? = names.firstNotNullOfOrNull { removalBlock(it) }
+        fun blockedInPlan(names: List<String>): UiText? = names.firstNotNullOfOrNull { removalBlock(it) }
 
         /** Removable, but the user should read a sentence first. */
-        fun removalWarning(name: String): String? = when {
-            name.startsWith("wpad") || name.startsWith("hostapd") ->
-                "Wi-Fi stops until a replacement is installed. If you reach this router over " +
-                    "Wi-Fi, you lose it."
-            name.startsWith("kmod-") ->
-                "Kernel modules are built against the running kernel — reinstalling one needs a " +
-                    "feed that still matches this exact build."
-            name.startsWith("luci") ->
-                "The LuCI web interface loses this component."
+        fun removalWarning(name: String): UiText? = when {
+            name.startsWith("wpad") || name.startsWith("hostapd") -> UiText.res(R.string.packages_warn_wifi)
+            name.startsWith("kmod-") -> UiText.res(R.string.packages_warn_kmod)
+            name.startsWith("luci") -> UiText.res(R.string.packages_warn_luci)
             else -> null
         }
 
@@ -240,16 +244,14 @@ class PackageStore(private val session: RouterSession) {
          * next release, so a package can pull in libraries the running firmware doesn't have,
          * and flash fills up fast. Worth saying once, next to the button.
          */
-        const val UPGRADE_CAUTION =
-            "OpenWrt's supported upgrade path is a firmware image, not the package feed. " +
-                "Upgrading one package can pull in libraries built for a newer release."
+        @StringRes val UPGRADE_CAUTION: Int = R.string.packages_upgrade_caution
 
-        fun feedAgeLabel(seconds: Long?): String? = when {
+        fun feedAgeLabel(seconds: Long?): UiText? = when {
             seconds == null -> null
-            seconds < 120 -> "list just refreshed"
-            seconds < 7_200 -> "list ${seconds / 60} min old"
-            seconds < 172_800 -> "list ${seconds / 3600} h old"
-            else -> "list ${seconds / 86_400} d old"
+            seconds < 120 -> UiText.res(R.string.packages_feed_fresh)
+            seconds < 7_200 -> UiText.plural(R.plurals.packages_feed_min, (seconds / 60).toInt())
+            seconds < 172_800 -> UiText.plural(R.plurals.packages_feed_h, (seconds / 3600).toInt())
+            else -> UiText.plural(R.plurals.packages_feed_d, (seconds / 86_400).toInt())
         }
     }
 }

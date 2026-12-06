@@ -1,0 +1,2409 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The System tab's screens (#18). Keys: <screen>_<element>_<purpose>. -->
+<resources>
+
+    <!-- System › Services: the router's init scripts (/etc/init.d). Service names, paths,
+         "procd", "START" and "pid" are OpenWrt's words and stay as they are. -->
+    <string name="services_title">Services</string>
+    <string name="services_journal_screen">System › Services</string>
+    <string name="services_no_router">Connect to a router to manage services.</string>
+    <string name="services_reread_done">Service list re-read</string>
+    <string name="services_tab_running">Running %1$d</string>
+    <string name="services_tab_stopped">Stopped %1$d</string>
+    <string name="services_tab_all">All %1$d</string>
+    <string name="services_filter_hint">filter by name</string>
+    <string name="services_empty_loading">Reading /etc/init.d…</string>
+    <string name="services_empty_no_match">No service matches “%1$s”.</string>
+    <string name="services_empty_running">Nothing is running — or procd didn\'t answer.</string>
+    <string name="services_empty_stopped">Every service that should be running is running.</string>
+    <string name="services_empty_all">No init scripts found.</string>
+    <string name="services_summary_label">INIT SCRIPTS</string>
+    <!-- The summary line: the three counts, shown joined with " · ". -->
+    <plurals name="services_count_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
+    <plurals name="services_count_stopped">
+        <item quantity="one">%1$d stopped</item>
+        <item quantity="other">%1$d stopped</item>
+    </plurals>
+    <plurals name="services_count_at_boot">
+        <item quantity="one">%1$d at boot</item>
+        <item quantity="other">%1$d at boot</item>
+    </plurals>
+    <plurals name="services_summary_failed">
+        <item quantity="one">%1$d service is set to start at boot but not running now — the log usually says why.</item>
+        <item quantity="other">%1$d services are set to start at boot but not running now — the log usually says why.</item>
+    </plurals>
+    <!-- Tags on a row: set to start at boot; a boot script that runs once and exits. -->
+    <string name="services_tag_boot">BOOT</string>
+    <string name="services_tag_one_shot">ONE-SHOT</string>
+    <plurals name="services_instances">
+        <item quantity="one">%1$d instance</item>
+        <item quantity="other">%1$d instances</item>
+    </plurals>
+    <string name="services_status_running">running</string>
+    <string name="services_status_stopped">stopped</string>
+    <string name="services_status_boot_script">boot script</string>
+    <string name="services_starts_at_boot">starts at boot</string>
+    <string name="services_not_at_boot">not started at boot</string>
+    <string name="services_reading_script">Reading the init script…</string>
+    <!-- Heading over the exact command an action runs. -->
+    <string name="services_runs_on_router">RUNS ON THE ROUTER</string>
+    <!-- Heading between the init script and the processes running under its name. -->
+    <string name="services_info_processes">── processes ──</string>
+    <string name="services_info_empty">%1$s gave nothing back.</string>
+
+    <!-- The verbs, as buttons; with %1$s the service's name (a button, and the journal's title). -->
+    <string name="services_action_start">Start</string>
+    <string name="services_action_stop">Stop</string>
+    <string name="services_action_restart">Restart</string>
+    <string name="services_action_reload">Reload</string>
+    <string name="services_action_enable">Enable at boot</string>
+    <string name="services_action_disable">Disable at boot</string>
+    <string name="services_action_start_named">Start %1$s</string>
+    <string name="services_action_stop_named">Stop %1$s</string>
+    <string name="services_action_restart_named">Restart %1$s</string>
+    <string name="services_action_reload_named">Reload %1$s</string>
+    <string name="services_action_enable_named">Enable at boot %1$s</string>
+    <string name="services_action_disable_named">Disable at boot %1$s</string>
+
+    <string name="services_error_load">Couldn\'t read services: %1$s</string>
+    <string name="services_error_none">No init scripts found under /etc/init.d.</string>
+    <string name="services_error_bad_name">Unsupported service name.</string>
+    <string name="services_failed_not_running">%1$s ran without error but still isn\'t running.</string>
+    <string name="services_failed_still_running">%1$s is still running.</string>
+    <string name="services_failed_not_enabled">%1$s still isn\'t set to start at boot.</string>
+    <string name="services_failed_still_enabled">%1$s is still set to start at boot.</string>
+
+    <!-- Why an action is refused: one sentence per action on dropbear (Stop, Restart, Disable at boot). -->
+    <string name="services_block_dropbear_stop">dropbear is the SSH server this app is connected through. Stop would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_dropbear_restart">dropbear is the SSH server this app is connected through. Restart would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_dropbear_disable">dropbear is the SSH server this app is connected through. Disable at boot would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_network">Restarting network takes the router\'s addresses down and this session with them. Reload applies configuration changes without dropping the link.</string>
+    <string name="services_block_firewall">A stopped firewall leaves the router\'s own services reachable from the WAN side.</string>
+
+    <!-- Read before an allowed action that has a cost. -->
+    <string name="services_warn_wifi">Wi-Fi drops while this restarts. If you reach this router over Wi-Fi, you lose it — and if the service doesn\'t come back, you lose it for good.</string>
+    <string name="services_warn_dns">LAN clients lose DNS and DHCP until it is back. Existing leases keep working; a device asking for a new one won\'t get an address.</string>
+    <string name="services_warn_uhttpd">The LuCI web interface goes away until it is back.</string>
+    <string name="services_warn_rpcd">LuCI logins and ubus RPC stop working until it is back.</string>
+    <string name="services_warn_log">The system log buffer is lost, and the Live logs screen goes quiet.</string>
+    <string name="services_warn_firewall">The ruleset is flushed and rebuilt — traffic is unfiltered for the moment that takes.</string>
+    <string name="services_warn_disable">It also stays stopped after a reboot until it is enabled again.</string>
+
+    <!-- Clients › Schedule: the window problems and what the read-back after a schedule's Apply says. Turned into resources early, with Firewall (batch 6), because the firewall's Apply shows them; the rest of the Schedule screen is batch 10. %1$s is a client's name; a window is named by its label or schedule_window_n. "uci", "fw4" and the MAC stay as they are. -->
+    <string name="schedule_problem_no_day">Pick at least one day.</string>
+    <string name="schedule_problem_from">From has to be a time like 21:00.</string>
+    <string name="schedule_problem_to">To has to be a time like 07:00.</string>
+    <string name="schedule_problem_same">From and to are the same time.</string>
+    <string name="schedule_problem_days">Days have to be Mon–Sun.</string>
+    <!-- %1$d: the longest name. -->
+    <string name="schedule_problem_label">The name can hold letters, digits, spaces and - _ . , : + &amp; ( ) /, up to %1$d.</string>
+    <!-- A window that has no name of its own. %1$d: its number. -->
+    <string name="schedule_window_n">window %1$d</string>
+    <!-- %1$s: the client; %2$s: the window. %3$s and %4$s: a window as uci holds it and as staged, "Su–Th 21:00–07:00". -->
+    <string name="schedule_verify_no_rule">%1$s · %2$s: uci has no rule for it.</string>
+    <string name="schedule_verify_holds">%1$s · %2$s: uci holds %3$s, not %4$s.</string>
+    <string name="schedule_verify_holds_off">%1$s · %2$s: uci holds %3$s (off), not %4$s.</string>
+    <string name="schedule_verify_holds_want_off">%1$s · %2$s: uci holds %3$s, not %4$s (off).</string>
+    <string name="schedule_verify_holds_both_off">%1$s · %2$s: uci holds %3$s (off), not %4$s (off).</string>
+    <string name="schedule_verify_still_held">%1$s · %2$s: uci still holds it.</string>
+    <!-- One rule of a window: the client and the window, or the window's morning half (a window past midnight is two rules). -->
+    <string name="schedule_verify_title">%1$s · %2$s</string>
+    <string name="schedule_verify_title_morning">%1$s · %2$s (the morning after)</string>
+    <!-- %1$s: schedule_verify_title or _morning. %2$s: the rule's token in the ruleset. -->
+    <string name="schedule_verify_off_loaded">%1$s is off, but fw4 still has its rule loaded.</string>
+    <string name="schedule_verify_not_loaded">%1$s: fw4 loaded no rule for it (%2$s).</string>
+    <string name="schedule_verify_no_time">%1$s: fw4 loaded it without its hours or days, so it would block at all hours.</string>
+    <!-- %2$s and %3$s: hours, 21:00–23:59:59. -->
+    <string name="schedule_verify_hours">%1$s: fw4 loaded it for %2$s, not %3$s.</string>
+    <!-- %2$s and %3$s: days as fw4 spells them, "Mon Tue". -->
+    <string name="schedule_verify_days">%1$s: fw4 loaded it on %2$s, not %3$s.</string>
+    <string name="schedule_verify_no_mac">%1$s: fw4 loaded it without the device\'s MAC.</string>
+    <!-- %1$s: the client; %2$s: the rule's token. -->
+    <string name="schedule_verify_leftover">%1$s: fw4 still has %2$s loaded.</string>
+    <!-- After a clean read-back. %1$s: the client. -->
+    <string name="schedule_applied_none">Applied. %1$s has no windows now, and fw4 holds none of its rules.</string>
+    <string name="schedule_applied_all_off">Applied. Every window of %1$s\'s is off; uci keeps them, and fw4 has none loaded.</string>
+    <!-- %1$d: rules loaded; %2$s: the client; %3$s: its windows that are on. -->
+    <plurals name="schedule_applied_loaded">
+        <item quantity="one">Applied, and read back: fw4 has loaded %1$d rule for %2$s (%3$s).</item>
+        <item quantity="other">Applied, and read back: fw4 has loaded %1$d rules for %2$s (%3$s).</item>
+    </plurals>
+    <!-- %1$s: the windows that are off. -->
+    <string name="schedule_applied_off_kept">Off, kept in uci, not loaded: %1$s.</string>
+    <string name="schedule_applied_dropped">%1$s is in a window now, so its open connections were dropped.</string>
+
+    <!-- System: the hub screen (#18). Rows name the screens behind them; the line under each
+         is what that screen last read, or a hint before it has been opened. Commands, paths
+         and names ("logread -f", "passwd root", "Google Play") stay in code. -->
+    <string name="system_section_maintenance">MAINTENANCE</string>
+    <string name="system_section_router_app">ROUTER · APP</string>
+    <string name="system_section_danger">DANGER ZONE</string>
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="firmware_title">Firmware upgrade</string>
+    <!-- %1$s: how long ago, "6 d ago" (common_age_*, backup_age_just_now). -->
+    <string name="system_backup_last">Last backup %1$s</string>
+    <string name="system_backup_none">No backup on this phone yet</string>
+    <string name="system_row_firmware">Firmware</string>
+    <!-- %1$s: the running version; %2$s: the newer one. -->
+    <string name="system_firmware_available">%1$s → %2$s available</string>
+    <!-- Services whose init script is enabled but that are not running. -->
+    <plurals name="system_services_not_up">
+        <item quantity="one">%1$d not up</item>
+        <item quantity="other">%1$d not up</item>
+    </plurals>
+    <string name="system_row_leds">LEDs</string>
+    <plurals name="system_leds_count">
+        <item quantity="one">%1$d LED</item>
+        <item quantity="other">%1$d LEDs</item>
+    </plurals>
+    <!-- The app's script that turns an LED red when the internet is down. -->
+    <string name="system_leds_watch_on">connectivity watch on</string>
+    <string name="system_leds_watch_stopped">connectivity watch stopped</string>
+    <string name="system_leds_watch_none">no connectivity watch</string>
+    <string name="system_leds_idle">/sys/class/leds · connectivity watch</string>
+    <string name="system_row_packages">Packages</string>
+    <!-- %1$s: free space on the flash, "38.2 MB". -->
+    <string name="system_packages_free">%1$s free</string>
+    <plurals name="system_packages_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <plurals name="system_packages_updates">
+        <item quantity="one">%1$d update</item>
+        <item quantity="other">%1$d updates</item>
+    </plurals>
+    <string name="system_row_diagnostics">Diagnostics</string>
+    <!-- ping, traceroute and nslookup are the commands' names. -->
+    <string name="system_diagnostics_sub">ping · traceroute · nslookup, from the router</string>
+    <string name="system_row_schedules">Schedules</string>
+    <string name="system_schedules_demo">nightly reboot · Wi-Fi off at night</string>
+    <plurals name="system_schedules_jobs_on">
+        <item quantity="one">%1$d job on</item>
+        <item quantity="other">%1$d jobs on</item>
+    </plurals>
+    <!-- cron is the router's scheduler. -->
+    <string name="system_schedules_cron_running">cron running</string>
+    <string name="system_schedules_cron_stopped">cron not running</string>
+    <string name="system_schedules_idle">reboot · Wi-Fi off · /etc/crontabs/root</string>
+    <string name="system_row_journal">Change journal</string>
+    <string name="system_journal_idle">every change applied · on this phone</string>
+    <string name="system_journal_empty">nothing applied from this phone yet</string>
+    <plurals name="system_journal_count">
+        <item quantity="one">%1$d change · on this phone · secrets masked</item>
+        <item quantity="other">%1$d changes · on this phone · secrets masked</item>
+    </plurals>
+    <string name="system_row_alerts">Alerts</string>
+    <string name="system_alerts_idle">router down · new device · flash · firmware</string>
+    <string name="system_alerts_off">off · nothing runs in the background</string>
+    <!-- %1$d: alerts switched on. -->
+    <plurals name="system_alerts_on">
+        <item quantity="one">%1$d on · a short check every 15 min</item>
+        <item quantity="other">%1$d on · a short check every 15 min</item>
+    </plurals>
+    <string name="system_row_logs">Live logs</string>
+    <!-- After "logread -f ·". -->
+    <string name="system_logs_streaming">streaming</string>
+    <string name="system_row_hostname">Hostname · uptime</string>
+    <string name="system_hostname_sub">The router\'s own name — tap to change it</string>
+    <string name="system_row_time">Time · timezone</string>
+    <string name="system_time_sub">Router clock, timezone and NTP</string>
+    <!-- %1$s: how far apart, "5 h 30 min". -->
+    <string name="system_time_offset">Local time %1$s off this phone\'s</string>
+    <string name="system_time_rules">Daylight saving differs from this phone\'s</string>
+    <!-- %1$s: "41 s behind this phone's". -->
+    <string name="system_time_clock_off">Clock %1$s</string>
+    <string name="system_row_country">Country / regulatory domain</string>
+    <string name="system_country_sub">Sets which Wi-Fi channels &amp; TX power are legal</string>
+    <!-- No country set in the router's wireless config. -->
+    <string name="system_country_unset">unset</string>
+    <string name="system_biometric">Biometric lock</string>
+    <string name="system_biometric_sub">Screen lock gates saved credentials on launch</string>
+    <string name="system_row_ssh_keys">SSH keys</string>
+    <string name="system_ssh_keys_app">app key in use</string>
+    <string name="system_ssh_keys_none">none — using password</string>
+    <plurals name="system_ssh_keys_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
+    <string name="system_row_root_password">Root password</string>
+    <!-- Followed by "· passwd root", the command. -->
+    <string name="system_root_password_sub">Set or change it</string>
+    <!-- What /etc/shadow says about root's password. -->
+    <string name="system_root_password_blank">not set</string>
+    <string name="system_root_password_set">set</string>
+    <string name="system_root_password_locked">locked</string>
+    <string name="system_root_password_unknown">unknown</string>
+    <string name="system_row_rate">Rate WrtPulse</string>
+    <string name="system_rate_sub">Opens the Google Play listing</string>
+    <string name="system_row_about">About WrtPulse</string>
+    <string name="system_about_sub">Version, links, open-source libraries</string>
+    <!-- %1$s: the version, 1.4.0. -->
+    <string name="system_about_version">v%1$s</string>
+    <string name="system_row_reset">Factory reset</string>
+    <!-- Followed by "· firstboot -y && reboot", the command. -->
+    <string name="system_reset_sub">Erases all settings</string>
+    <string name="system_theme">Theme</string>
+    <string name="system_theme_system">Follows the phone. The terminal stays dark.</string>
+    <string name="system_theme_light">Always light. The terminal stays dark.</string>
+    <string name="system_theme_dark">Always dark, whatever the phone is set to.</string>
+    <!-- The theme chips, upper case. -->
+    <string name="system_theme_chip_system">SYSTEM</string>
+    <string name="system_theme_chip_light">LIGHT</string>
+    <string name="system_theme_chip_dark">DARK</string>
+    <!-- Renaming the router itself (its hostname), not its entry in this app's list. -->
+    <string name="system_hostname_title">Change hostname</string>
+    <string name="system_hostname_body">What the router calls itself, and what DHCP and DNS on your network see. The name on this app\'s router list is separate.</string>
+    <string name="system_hostname_label">HOSTNAME</string>
+    <string name="system_hostname_rule">Letters, digits and dashes.</string>
+    <!-- %1$s: the name as it will be written, cleaned up. -->
+    <string name="system_hostname_saved_as">Will be saved as %1$s.</string>
+    <string name="system_hostname_unchanged">That is its name now.</string>
+    <string name="system_hostname_applies">Applies at once; no reboot.</string>
+    <!-- The journal's title. %1$s: the old hostname; %2$s: the new one. -->
+    <string name="system_hostname_journal_title">Hostname %1$s → %2$s</string>
+    <string name="system_hostname_journal_took">the router took it</string>
+    <string name="system_hostname_refused">The router did not take it.</string>
+    <!-- %1$s: what the router printed, left as it is. -->
+    <string name="system_hostname_refused_why">The router did not take it: %1$s</string>
+
+    <!-- System › Backup & restore: what the store says (#18). The archive is `sysupgrade -b`'s
+         .tar.gz; "/tmp", "tar", "scp", "sysupgrade", "etc/" and file names stay as they are.
+         Lines that end up after "Failed: " (common_failed) start lower-case. -->
+    <string name="backup_journal_screen">System › Backup &amp; restore</string>
+    <!-- Steps of pulling the archive off the router, shown while it runs (also on Firmware, Factory reset, Add node). -->
+    <string name="backup_progress_writing">Writing the config archive…</string>
+    <string name="backup_progress_reading">Reading it back…</string>
+    <!-- %1$d: kB; %2$s: the archive's file name. -->
+    <string name="backup_done_backed_up">Backed up %1$d kB to %2$s</string>
+    <string name="backup_pull_empty">sysupgrade -b produced nothing.</string>
+    <!-- %1$d: kB. -->
+    <string name="backup_pull_too_large">the archive is %1$d kB — too large to read over the command channel. Copy it off with scp instead.</string>
+    <string name="backup_pull_no_encoder">this router has no base64, hexdump or od, so the archive cannot be encoded for transfer. Copy it off with scp instead.</string>
+    <!-- %1$d: bytes the router wrote; %2$d: bytes that arrived. -->
+    <plurals name="backup_pull_not_intact">
+        <item quantity="one">the archive did not arrive intact — the router made %1$d byte and %2$d came back.</item>
+        <item quantity="other">the archive did not arrive intact — the router made %1$d bytes and %2$d came back.</item>
+    </plurals>
+    <string name="backup_pull_connection_lost">connection lost</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="backup_error_load">Couldn\'t read backup state: %1$s</string>
+    <!-- Paths in /etc/sysupgrade.conf, which every backup carries too. -->
+    <string name="backup_path_unsafe">a path has to be absolute, with no \'..\' and nothing a shell would read.</string>
+    <string name="backup_path_already">Already in the list.</string>
+    <!-- %1$s: the file it could not write, /etc/sysupgrade.conf. -->
+    <string name="backup_path_not_written">could not write %1$s.</string>
+    <string name="backup_done_path_added">Added %1$s</string>
+    <string name="backup_done_path_removed">Removed %1$s</string>
+    <!-- The journal's title for the change. %1$s: the path. -->
+    <string name="backup_title_path_added">Backup list: added %1$s</string>
+    <string name="backup_title_path_removed">Backup list: removed %1$s</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="backup_done_deleted">Deleted %1$s</string>
+    <string name="backup_delete_failed">couldn\'t delete %1$s</string>
+    <string name="backup_read_failed">couldn\'t read %1$s</string>
+    <!-- %1$d: files in the archive; %2$d: its size in kB. -->
+    <plurals name="backup_done_ready">
+        <item quantity="one">Ready: %1$d file, %2$d kB</item>
+        <item quantity="other">Ready: %1$d files, %2$d kB</item>
+    </plurals>
+    <string name="backup_nothing_staged">Nothing staged.</string>
+    <string name="backup_upload_nothing_staged">nothing staged.</string>
+    <!-- %1$s: the archive (or image) that was let go. -->
+    <string name="backup_done_discarded">Discarded %1$s</string>
+    <!-- %1$d: kB the archive needs; %2$d: kB free in /tmp. -->
+    <string name="backup_upload_no_room">the archive needs %1$d kB but /tmp has %2$d kB free.</string>
+    <!-- %1$d: kB. -->
+    <string name="backup_progress_sending">Sending %1$d kB to the router…</string>
+    <string name="backup_progress_hash">Checking the hash…</string>
+    <string name="backup_progress_listing">Asking the router\'s tar to read it…</string>
+    <string name="backup_upload_tar_refused">the router\'s tar refused the archive.</string>
+    <!-- %1$d: the paths the router's tar listed. -->
+    <plurals name="backup_done_uploaded">
+        <item quantity="one">On the router · hash verified · %1$d member listed</item>
+        <item quantity="other">On the router · hash verified · %1$d members listed</item>
+    </plurals>
+    <string name="backup_progress_saving_first">Saving the current config to this phone first…</string>
+    <!-- %1$s: why the snapshot failed, a clause. -->
+    <string name="backup_restore_snapshot_failed">couldn\'t save the current config first — %1$s Nothing was restored.</string>
+    <string name="backup_progress_unpacking">Unpacking the archive over /…</string>
+    <!-- The journal's title. %1$s: the archive. -->
+    <string name="backup_title_restore">Restore %1$s</string>
+    <!-- %1$s: why the connection failed. -->
+    <string name="backup_restore_lost">Failed: %1$s. The archive may or may not have been unpacked; the router was NOT rebooted. Check it before trying again.</string>
+    <!-- %1$d: sysupgrade's exit status. -->
+    <string name="backup_restore_exited">Failed: sysupgrade -r exited %1$d. Nothing was rebooted.</string>
+    <string name="backup_progress_rebooting">Rebooting…</string>
+    <string name="backup_done_restoring">Restored. The router is rebooting — the connection drops now and comes back on its own.</string>
+    <!-- Why a file is refused before it goes near the router. -->
+    <string name="backup_judge_empty">the file is empty.</string>
+    <!-- %1$d: its size in MB. -->
+    <string name="backup_judge_too_big">the file is %1$d MB; a config backup is a few hundred kB at most.</string>
+    <string name="backup_judge_not_gzip">not a gzip file. OpenWrt backups are .tar.gz archives.</string>
+    <string name="backup_judge_not_tar">gzip opened, but the contents are not a tar archive this app can read.</string>
+    <!-- %1$s: the first such path. -->
+    <string name="backup_judge_climbs">the archive contains paths that climb out of / (%1$s). Not restoring that.</string>
+    <string name="backup_judge_not_openwrt">nothing under etc/ — this is not an OpenWrt configuration backup.</string>
+    <!-- The first restore gate not yet met. -->
+    <string name="backup_block_choose">Choose a backup to restore first.</string>
+    <string name="backup_block_send">Send the archive to the router first.</string>
+    <!-- %1$s: what tar said. -->
+    <string name="backup_block_tar_refused">The router\'s own tar could not read this archive: %1$s. Unpacking it would fail halfway through.</string>
+    <string name="backup_block_tar_empty">The router\'s tar found nothing in the archive.</string>
+    <!-- Read before the hold. %1$s: the archive's hostname; %2$s: this router's. -->
+    <string name="backup_warn_other_router">The archive is from \'%1$s\'; this router is \'%2$s\'. After the restore this router answers to that name and carries that configuration.</string>
+    <!-- %1$s: the archive's LAN address; %2$s: the address the app reaches the router on. -->
+    <string name="backup_warn_lan">It sets the LAN address to %1$s. The saved entry for %2$s stops working after the reboot — add the router again at %1$s.</string>
+    <string name="backup_warn_host_key">It carries an SSH host key. If it came from another router the app will report a changed key next time; after this restore that is expected, not a sign of interception.</string>
+    <string name="backup_warn_replaces">Every file in the archive replaces the router\'s copy. Anything changed since the backup was taken is lost.</string>
+    <string name="backup_warn_reboots">The router reboots when the restore is done. If you reach it over its own Wi-Fi the link drops and comes back with the restored settings.</string>
+    <!-- How old the newest backup is, under 1 minute (else common_age_*). -->
+    <string name="backup_age_just_now">just now</string>
+
+    <!-- System › Firmware upgrade: what the store says (#18). "owut", "sysupgrade", "/tmp" and
+         "sha256" stay as they are. Lines that end up after "Failed: " start lower-case. -->
+    <string name="firmware_journal_screen">System › Firmware upgrade</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="firmware_error_load">Couldn\'t read firmware state: %1$s</string>
+    <string name="firmware_no_owut">this router has no owut.</string>
+    <string name="firmware_progress_asking">Asking the upgrade server…</string>
+    <string name="firmware_progress_packages">Listing your packages…</string>
+    <string name="firmware_progress_why">Asking why…</string>
+    <string name="firmware_check_unreadable">owut said nothing this app could read.</string>
+    <string name="firmware_check_unsafe">owut will not call this upgrade safe</string>
+    <!-- The server would rebuild the installed version with newer packages. %1$d: packages out of date. -->
+    <plurals name="firmware_check_rebuild_outdated">
+        <item quantity="one">Same version · %1$d package out of date · rebuild available</item>
+        <item quantity="other">Same version · %1$d packages out of date · rebuild available</item>
+    </plurals>
+    <string name="firmware_check_rebuild">Same version · rebuild available</string>
+    <string name="firmware_check_upgrade">Upgrade available</string>
+    <string name="firmware_check_current">Already current</string>
+    <string name="firmware_download_unsafe">owut does not consider this upgrade safe.</string>
+    <string name="firmware_progress_building">Building on the server, then downloading…</string>
+    <string name="firmware_download_no_image">no image appeared in /tmp</string>
+    <!-- %1$s: the image's file name; %2$d: its size in MB. -->
+    <string name="firmware_done_downloaded_size">Downloaded %1$s · %2$d MB</string>
+    <string name="firmware_done_downloaded">Downloaded %1$s</string>
+    <string name="firmware_done_downloaded_mb">Downloaded %1$d MB</string>
+    <string name="firmware_url_bad">that does not look like a URL.</string>
+    <string name="firmware_sha_bad">a sha256 is 64 hex characters.</string>
+    <string name="firmware_progress_downloading">Downloading to the router\'s RAM…</string>
+    <string name="firmware_download_nothing">nothing was downloaded.</string>
+    <string name="firmware_progress_hashing">Hashing…</string>
+    <!-- %1$s: the sha256 of what arrived. -->
+    <string name="firmware_sha_mismatch">sha256 does not match. Downloaded %1$s</string>
+    <!-- %1$s: the picked file's name. -->
+    <string name="firmware_not_image">%1$s is not a sysupgrade image (.bin, .itb, .img or .img.gz).</string>
+    <!-- %1$d: MB. -->
+    <string name="firmware_progress_sending">Sending %1$d MB to the router\'s RAM…</string>
+    <!-- %1$s: the file's name; %2$d: its size in MB. -->
+    <string name="firmware_done_uploaded">Uploaded %1$s · %2$d MB · hash verified</string>
+    <string name="firmware_nothing_to_discard">Nothing to discard.</string>
+    <string name="firmware_path_unsupported">unsupported image path.</string>
+    <string name="firmware_nothing_downloaded">nothing downloaded yet.</string>
+    <string name="firmware_progress_testing">Asking sysupgrade to check the image…</string>
+    <string name="firmware_done_accepted">Image accepted for this device</string>
+    <string name="firmware_test_refused">sysupgrade refused the image</string>
+    <!-- The journal's title. %1$s: the image's file name. -->
+    <string name="firmware_title_flash_kept">Flash %1$s (settings kept)</string>
+    <string name="firmware_title_flash_wiped">Flash %1$s (settings wiped)</string>
+    <string name="firmware_done_flashing">Flashing. Do not power the router off — it will reboot on its own.</string>
+    <string name="firmware_nothing_to_reinstall">Nothing to reinstall.</string>
+    <!-- The journal's title. %1$d: packages. -->
+    <plurals name="firmware_title_reinstall">
+        <item quantity="one">Reinstall %1$d package after the upgrade</item>
+        <item quantity="other">Reinstall %1$d packages after the upgrade</item>
+    </plurals>
+    <plurals name="firmware_progress_reinstalling">
+        <item quantity="one">Reinstalling %1$d package…</item>
+        <item quantity="other">Reinstalling %1$d packages…</item>
+    </plurals>
+    <!-- %1$s: the package names, comma-separated. -->
+    <string name="firmware_done_reinstalled">Reinstalled %1$s</string>
+    <!-- %1$d: the package manager's exit status. -->
+    <string name="firmware_reinstall_exited">Failed: the package manager exited %1$d</string>
+    <!-- %1$d: MB the image needs; %2$d: MB free in /tmp. -->
+    <string name="firmware_no_room">the image needs %1$d MB but /tmp has %2$d MB free. /tmp is RAM, and a truncated image is how routers get bricked.</string>
+    <!-- One line of the reboot watch's log. %1$s: the time, 14:22:31; %2$s: the router's address; %3$d: seconds since the flash. -->
+    <string name="firmware_watch_answered">%1$s %2$s answered · %3$d s</string>
+    <string name="firmware_watch_no_answer">%1$s connecting to %2$s — no answer · %3$d s</string>
+    <!-- The first flash gate not yet met. -->
+    <string name="firmware_block_backup">Back up the configuration first, or say explicitly that you don\'t want one.</string>
+    <string name="firmware_block_no_image">No image has been downloaded yet.</string>
+    <string name="firmware_block_unsafe">owut does not consider this upgrade safe, and this app takes it at its word.</string>
+    <string name="firmware_block_untested">Run the sysupgrade check on the image first.</string>
+    <string name="firmware_block_refused">sysupgrade refused this image for this device. Flashing it anyway is how a router stops turning on.</string>
+    <!-- The red zone's lines, read before the hold. -->
+    <string name="firmware_warn_offline">Router offline about 4 minutes — every client drops.</string>
+    <string name="firmware_warn_power">Power loss while flashing can brick the device. Don\'t unplug it.</string>
+    <string name="firmware_warn_no_backup">No backup was taken — there is nothing to restore from.</string>
+    <!-- 192.168.1.1 is OpenWrt's default LAN address. %1$s: the address the app reaches the router on. -->
+    <string name="firmware_warn_wipe_lan_saved">Discarding settings resets the LAN address to 192.168.1.1, so the saved entry for %1$s stops working — you will have to add this router again at its new address.</string>
+    <string name="firmware_warn_wipe_lan">Discarding settings resets the LAN address to 192.168.1.1 — you will have to add this router again at its new address.</string>
+    <string name="firmware_warn_wipe_host_key">It also regenerates the router\'s SSH host key. The app will report a changed key on the next connection; after a wipe that is expected, not a sign of interception.</string>
+    <string name="firmware_warn_keep">Settings are carried across. Across a major version that can bring forward configuration the new release no longer understands.</string>
+    <string name="firmware_warn_same_version">This rebuilds the same version with current packages rather than moving to a new release.</string>
+    <!-- %1$d: packages. -->
+    <plurals name="firmware_warn_missing">
+        <item quantity="one">%1$d package the server expects is missing from this router.</item>
+        <item quantity="other">%1$d packages the server expects are missing from this router.</item>
+    </plurals>
+    <string name="firmware_warn_wifi">If you reach this router over its own Wi-Fi, the link drops while it flashes and you will not see it finish.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_warn_backup_saved">Backup saved to this phone as %1$s.</string>
+
+    <!-- System › Backup & restore: the screen (#18). Design 38 (backup) and 39 (restore). -->
+    <string name="backup_no_router">Connect to a router to manage backups.</string>
+    <!-- After the router's name and release. %1$s: how long ago (common_age_*). -->
+    <string name="backup_last">last backup %1$s</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_now_sub">Pulled to this phone over SSH, then removed from the router</string>
+    <!-- Button: take a backup. -->
+    <string name="backup_create">Create</string>
+    <string name="backup_note_host_keys">Contains this router\'s SSH host keys. Kept in app-private storage; leaves the phone only through a share sheet you tap.</string>
+    <!-- %1$s: the command that lists them, SYSUPGRADE -L. -->
+    <string name="backup_section_included">WHAT\'S INCLUDED — %1$s</string>
+    <string name="backup_section_on_phone">ON THIS PHONE — ALL ROUTERS</string>
+    <string name="backup_import">Import file</string>
+    <!-- A picked file the app would not take. %1$s: why. -->
+    <string name="backup_refused_row">refused — %1$s</string>
+    <string name="backup_list_empty">No backups yet. The first one appears here as soon as it is taken.</string>
+    <string name="backup_auto">Auto-backup before changes</string>
+    <!-- %1$d: snapshots kept per router. -->
+    <plurals name="backup_auto_body">
+        <item quantity="one">Snapshot to this phone before every Apply · keeps the last %1$d, oldest deleted</item>
+        <item quantity="other">Snapshot to this phone before every Apply · keeps the last %1$d, oldest deleted</item>
+    </plurals>
+    <string name="backup_section_restore">RESTORE</string>
+    <string name="backup_sheet_title">What a backup runs</string>
+    <string name="backup_sheet_body">Three commands on the router, in this order. The archive is read back over the same SSH channel — there is no second connection and nothing is installed.</string>
+    <string name="backup_add_path_title">Add a path to every backup</string>
+    <string name="backup_add_path_error">An absolute path, no \'..\', nothing a shell would read.</string>
+    <!-- %1$d: files sysupgrade -l lists. -->
+    <plurals name="backup_files_count">
+        <item quantity="one">%1$d file · /etc/config and everything sysupgrade.conf names</item>
+        <item quantity="other">%1$d files · /etc/config and everything sysupgrade.conf names</item>
+    </plurals>
+    <!-- Beside /etc/config/*: sysupgrade always carries it. -->
+    <string name="backup_default_read_only">default, read-only</string>
+    <!-- Beside a path the user added. -->
+    <string name="backup_custom">custom</string>
+    <string name="backup_cd_remove">remove</string>
+    <string name="backup_add_path">Add path</string>
+    <string name="backup_show_list">Show the full list</string>
+    <string name="backup_hide_list">Hide the full list</string>
+    <!-- An archive taken from another router. %1$s: its hostname. -->
+    <string name="backup_from">from %1$s</string>
+    <string name="backup_hold_delete">Hold to delete</string>
+    <string name="backup_keep_holding">Keep holding…</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_intro">Restoring unpacks a backup over the router\'s current settings and reboots it. Pick one from the list above, or a .tar.gz from anywhere on this phone.</string>
+    <string name="backup_choose_file">Choose a file on this phone…</string>
+    <!-- %1$s: the archive's name. -->
+    <string name="backup_restore_question">Restore %1$s?</string>
+    <!-- The restore's three gates. %1$d: files in the archive. -->
+    <plurals name="backup_gate_read">
+        <item quantity="one">Phone read the archive · %1$d file</item>
+        <item quantity="other">Phone read the archive · %1$d files</item>
+    </plurals>
+    <!-- %1$s: the start and end of the sha256, "3f0a…9c1e". -->
+    <string name="backup_gate_received">Router received it · sha256 %1$s matches</string>
+    <string name="backup_gate_not_sent">Router received it · not yet sent</string>
+    <!-- The router's tar failed without a complaint of its own. %1$d: its exit code, not a count. -->
+    <string name="backup_tar_exited">tar exited %1$d</string>
+    <!-- %1$s: what tar said. -->
+    <string name="backup_gate_tar_refused">Router listed it · tar refused: %1$s</string>
+    <!-- "tar -tzf" is the command. %1$s: the first path it listed; %2$d: how many. -->
+    <plurals name="backup_gate_listed">
+        <item quantity="one">Router listed it · tar -tzf · %1$s · %2$d path</item>
+        <item quantity="other">Router listed it · tar -tzf · %1$s · %2$d paths</item>
+    </plurals>
+    <string name="backup_gate_waits">Router listed it · waits for the upload</string>
+    <!-- %1$s: "hostname x · lan 192.168.1.1", uci names as they are. -->
+    <string name="backup_inside">inside the archive: %1$s</string>
+    <string name="backup_send">Send to the router</string>
+    <!-- %1$s: the snapshot's file name pattern. -->
+    <string name="backup_saved_first">Current config is saved to this phone first · %1$s</string>
+    <string name="backup_hold_restore">Hold to restore &amp; reboot</string>
+    <string name="backup_discard">Discard</string>
+    <string name="backup_restoring_title">Restored — rebooting</string>
+    <string name="backup_restoring_body">The archive is unpacked and the router is restarting with it. The connection has already dropped — that is expected. It usually takes a minute.</string>
+    <!-- %1$s: the restored LAN address; %2$s: the address the app used. -->
+    <string name="backup_restoring_lan">The restored config puts the LAN on %1$s. If that differs from %2$s, add the router again at the new address from the router list.</string>
+    <!-- %1$s: the snapshot's file name. -->
+    <string name="backup_restoring_snapshot">The config it replaced is on this phone as %1$s</string>
+    <string name="backup_pick_unreadable">couldn\'t read that file.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="backup_done_saved_copy">Saved a copy of %1$s</string>
+    <string name="backup_save_failed">couldn\'t write the copy.</string>
+    <!-- The share sheet's title. -->
+    <string name="backup_share_chooser">Save the router backup</string>
+
+    <!-- System › Firmware upgrade: the screen (#18). Design 40/40a/40b (five gates), 41 (the red
+         zone), 42 (the reboot watch). Commands, "owut", "sysupgrade", "/tmp" stay in code or as written. -->
+    <string name="firmware_no_router">Connect to a router to manage firmware.</string>
+    <!-- %1$d: MB. -->
+    <string name="firmware_pick_too_big">over %1$d MB — not a sysupgrade image.</string>
+    <string name="firmware_section_gates">FIVE GATES, ONE SCREEN</string>
+    <string name="firmware_gate1">Back up the configuration</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_gate1_saved">%1$s · saved to this phone</string>
+    <string name="firmware_gate1_skipped">skipped — nothing to restore from</string>
+    <string name="firmware_gate1_idle">pulled onto this phone, then removed from the router</string>
+    <string name="firmware_share_backup">Share the backup</string>
+    <string name="firmware_backup_after_all">Back up after all</string>
+    <!-- Between "Back up now" and "Skip". -->
+    <string name="firmware_or">or</string>
+    <string name="firmware_skip">Skip</string>
+    <string name="firmware_gate2">Ask the upgrade server</string>
+    <!-- %1$s: the board's name, as the router reports it. -->
+    <string name="firmware_gate2_asks">owut asks sysupgrade.openwrt.org what\'s available for %1$s</string>
+    <string name="firmware_gate2_asks_board">owut asks sysupgrade.openwrt.org what\'s available for this board</string>
+    <!-- %1$s: the router's upgrade tool, e.g. auc. -->
+    <string name="firmware_gate2_other_tool">%1$s — not driven by this app yet</string>
+    <string name="firmware_gate2_no_owut">no owut on this router; use a download URL below</string>
+    <!-- %1$s: the version, 24.10.2. -->
+    <string name="firmware_latest_installed">Latest release already installed. owut can rebuild %1$s with the newest packages.</string>
+    <string name="firmware_latest_installed_it">Latest release already installed. owut can rebuild it with the newest packages.</string>
+    <!-- %1$d: packages; %2$s: their names, comma-separated. -->
+    <plurals name="firmware_user_packages">
+        <item quantity="one">%1$d package you installed is not in the default image: %2$s. owut carries it into the build; reinstall after a plain flash.</item>
+        <item quantity="other">%1$d packages you installed are not in the default image: %2$s. owut carries them into the build; reinstall after a plain flash.</item>
+    </plurals>
+    <!-- Links beside the command: run it, or run it again. -->
+    <string name="firmware_run">run</string>
+    <string name="firmware_check_again_lower">check again</string>
+    <string name="firmware_gate3">Build and download</string>
+    <string name="firmware_gate3_manual">an image by URL + sha256, or a file on this phone</string>
+    <string name="firmware_gate3_idle">built by the server with your installed packages</string>
+    <!-- %1$s: free space in /tmp; %2$s: the image's size. -->
+    <string name="firmware_tmp_needs">/tmp free %1$s · image needs %2$s</string>
+    <string name="firmware_tmp_free">/tmp free %1$s · read now, checked against image size later</string>
+    <!-- Rebuilding the installed version with newer packages. %1$s: the version. -->
+    <string name="firmware_rebuild_offer">Rebuild %1$s with current packages · same version, newer</string>
+    <string name="firmware_rebuild_offer_this">Rebuild this version with current packages · same version, newer</string>
+    <!-- %1$s: the version; %2$d: packages out of date. -->
+    <plurals name="firmware_rebuild_offer_outdated">
+        <item quantity="one">Rebuild %1$s with current packages · same version, newer (%2$d out of date)</item>
+        <item quantity="other">Rebuild %1$s with current packages · same version, newer (%2$d out of date)</item>
+    </plurals>
+    <plurals name="firmware_rebuild_offer_this_outdated">
+        <item quantity="one">Rebuild this version with current packages · same version, newer (%1$d out of date)</item>
+        <item quantity="other">Rebuild this version with current packages · same version, newer (%1$d out of date)</item>
+    </plurals>
+    <string name="firmware_rebuild">Rebuild</string>
+    <string name="firmware_rebuilding">Rebuilding…</string>
+    <string name="firmware_building">Building…</string>
+    <string name="firmware_download_again">Download again</string>
+    <string name="firmware_url_use">Use a URL + sha256</string>
+    <string name="firmware_url_hide">Hide the URL field</string>
+    <string name="firmware_local_file">Flash a local file</string>
+    <string name="firmware_discard_image">Discard image</string>
+    <string name="firmware_gate4">Let sysupgrade check the image</string>
+    <string name="firmware_gate4_accepted">accepted for this device</string>
+    <string name="firmware_gate4_refused">refused — see below</string>
+    <string name="firmware_gate4_idle">reads the image\'s metadata and refuses one built for another board</string>
+    <!-- After the command, when there is no image yet. -->
+    <string name="firmware_gate4_if_rebuild">runs if you rebuild</string>
+    <string name="firmware_gate4_once_image">runs once an image is in /tmp</string>
+    <string name="firmware_check_image">Check the image</string>
+    <string name="firmware_check_again">Check again</string>
+    <!-- %1$s: the command the card reads, UBUS CALL SYSTEM BOARD. -->
+    <string name="firmware_running_now">RUNNING NOW — %1$s</string>
+    <!-- %1$s: a size. -->
+    <string name="firmware_free_in_tmp">%1$s free in /tmp</string>
+    <!-- What the upgrade server answered: field names, then the versions. -->
+    <string name="firmware_answer_server">server</string>
+    <string name="firmware_answer_target">target</string>
+    <string name="firmware_answer_version">version</string>
+    <!-- %1$s: the version. -->
+    <string name="firmware_answer_same">%1$s — same version, rebuilt</string>
+    <!-- Where a gate stands: tags in capitals. "OWUT" is the tool's name. -->
+    <string name="firmware_badge_done">DONE</string>
+    <string name="firmware_badge_running">RUNNING</string>
+    <string name="firmware_badge_start">START HERE</string>
+    <string name="firmware_badge_waiting">WAITING</string>
+    <string name="firmware_badge_optional">OPTIONAL</string>
+    <string name="firmware_badge_locked">LOCKED</string>
+    <string name="firmware_badge_blocked">BLOCKED</string>
+    <string name="firmware_badge_skipped">SKIPPED</string>
+    <string name="firmware_badge_no_owut">NO OWUT</string>
+    <string name="firmware_url_label">IMAGE URL</string>
+    <!-- "sha256sums" is the file's name on the download server. -->
+    <string name="firmware_sha_label">SHA256 (OPTIONAL, FROM THE sha256sums FILE)</string>
+    <string name="firmware_sha_hint">64 hex characters</string>
+    <string name="firmware_sha_missing">Without a hash, nothing checks that the download is the file you meant — only that sysupgrade will accept it.</string>
+    <string name="firmware_url_fetch">Download from this URL</string>
+    <string name="firmware_gate5">Flash</string>
+    <string name="firmware_gate5_locked">locked</string>
+    <string name="firmware_gate5_ready">ready — every gate above is green</string>
+    <string name="firmware_keep_settings">Keep settings</string>
+    <string name="firmware_keep_settings_off">Off = LAN resets to 192.168.1.1 (re-add the router there) and the SSH host key regenerates — expect a changed-key warning.</string>
+    <!-- After the flash command, while the button is not there yet. -->
+    <string name="firmware_gate5_after_rebuild">nothing to flash — appears only after a rebuild</string>
+    <string name="firmware_gate5_when_green">appears when gates 1–4 are green</string>
+    <string name="firmware_flash_this">Flash this image…</string>
+    <!-- %1$d: the gate's number. -->
+    <string name="firmware_gate_n">GATE %1$d</string>
+    <string name="firmware_no_return">POINT OF NO RETURN</string>
+    <!-- %1$s: the version; %2$s: the router's hostname. -->
+    <string name="firmware_confirm">Flash %1$s to %2$s?</string>
+    <string name="firmware_confirm_this_router">Flash %1$s to this router?</string>
+    <string name="firmware_confirm_this_image">Flash this image to %1$s?</string>
+    <string name="firmware_confirm_this_both">Flash this image to this router?</string>
+    <string name="firmware_hold_flash">Hold to flash firmware</string>
+    <string name="firmware_flashing_tag">FLASHING — DON\'T POWER OFF</string>
+    <!-- %1$s: the version being written. -->
+    <string name="firmware_writing">Writing %1$s…</string>
+    <string name="firmware_writing_image">Writing the image…</string>
+    <!-- %1$d: seconds between attempts; %2$s: the router's hostname. -->
+    <string name="firmware_flashing_body">The command is sent and the link is gone — that is expected. WrtPulse retries SSH every %1$d s until %2$s answers.</string>
+    <string name="firmware_flashing_body_router">The command is sent and the link is gone — that is expected. WrtPulse retries SSH every %1$d s until the router answers.</string>
+    <string name="firmware_watch_image">Image on the router</string>
+    <string name="firmware_watch_started">sysupgrade started · SSH session closed · that is normal</string>
+    <!-- %1$d: seconds. -->
+    <string name="firmware_watch_waiting">Waiting for the router — retrying every %1$d s</string>
+    <!-- %1$d: minutes. -->
+    <plurals name="firmware_watch_gave_up">
+        <item quantity="one">No answer after %1$d minute</item>
+        <item quantity="other">No answer after %1$d minutes</item>
+    </plurals>
+    <string name="firmware_watch_answered_step">The router answered</string>
+    <string name="firmware_watch_back">Back — re-read version:</string>
+    <!-- %1$s: the version before; %2$s: after. -->
+    <string name="firmware_watch_unchanged">%1$s → %2$s · UNCHANGED</string>
+    <!-- %1$d: packages. -->
+    <plurals name="firmware_reinstall_n">
+        <item quantity="one">Reinstall %1$d package</item>
+        <item quantity="other">Reinstall %1$d packages</item>
+    </plurals>
+    <string name="firmware_typical">Typical: 2–4 minutes · elapsed</string>
+    <!-- %1$s: the release that answered. -->
+    <string name="firmware_back_on">Back on %1$s.</string>
+    <string name="firmware_back_on_new">Back on the new image.</string>
+    <!-- %1$s: the archive's file name. -->
+    <string name="firmware_back_backup">Your backup is on this phone as %1$s.</string>
+    <string name="firmware_reinstalling">Reinstalling…</string>
+    <string name="firmware_end_unchanged">The router answered with the same version it had before. The flash did not take — check the image and sysupgrade\'s output before trying again.</string>
+    <string name="firmware_end_new_key">The router is back with an SSH key this phone does not know. Reconnect from the router list; its fingerprint is shown for you to accept.</string>
+    <string name="firmware_end_new_key_wiped">The router is back with an SSH key this phone does not know — settings were wiped, so it is at 192.168.1.1. Reconnect from the router list; its fingerprint is shown for you to accept.</string>
+    <!-- %1$d: minutes. -->
+    <plurals name="firmware_end_gave_up">
+        <item quantity="one">No answer after %1$d minute. The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+        <item quantity="other">No answer after %1$d minutes. The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+    </plurals>
+    <plurals name="firmware_end_waiting">
+        <item quantity="one">No answer after %1$d minute? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+        <item quantity="other">No answer after %1$d minutes? The router may still be flashing — don\'t power it off. Check its lights, then reconnect from the router list.</item>
+    </plurals>
+    <!-- System › Packages: the router's package manager (opkg before 25.12, apk after). Package
+         names, opkg, apk and LuCI stay as they are. -->
+    <string name="packages_connect">Connect to a router to manage packages.</string>
+    <string name="packages_journal_screen">System › Packages</string>
+    <!-- %1$s: the package manager, opkg or apk. -->
+    <string name="packages_error_none">%1$s returned no installed packages.</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="packages_error_read">Couldn\'t read packages: %1$s</string>
+    <string name="packages_error_search_terms">Search terms are letters, digits and . _ + -</string>
+    <string name="packages_error_search">Search failed: %1$s</string>
+    <string name="packages_unsupported_name">Unsupported package name.</string>
+    <!-- After "Failed: ". -->
+    <string name="packages_unsupported_name_why">unsupported package name.</string>
+    <!-- %1$s: the package manager; %2$s: the package. -->
+    <string name="packages_info_empty">%1$s has nothing on file for %2$s.</string>
+    <!-- After a write, read back. %1$s: the package. -->
+    <string name="packages_done_installed">Installed %1$s</string>
+    <string name="packages_done_removed">Removed %1$s</string>
+    <string name="packages_done_upgraded">Upgraded %1$s</string>
+    <!-- The journal's title for the write. %1$s: the package. -->
+    <string name="packages_title_install">Install %1$s</string>
+    <string name="packages_title_remove">Remove %1$s</string>
+    <string name="packages_title_upgrade">Upgrade %1$s</string>
+    <string name="packages_done_refreshed">Package list refreshed</string>
+    <!-- %1$s: the package. -->
+    <string name="packages_block_critical">%1$s is part of how the router boots and how this app reaches it. Removing it from a list row is not something the app will do.</string>
+    <string name="packages_warn_wifi">Wi-Fi stops until a replacement is installed. If you reach this router over Wi-Fi, you lose it.</string>
+    <string name="packages_warn_kmod">Kernel modules are built against the running kernel — reinstalling one needs a feed that still matches this exact build.</string>
+    <string name="packages_warn_luci">The LuCI web interface loses this component.</string>
+    <string name="packages_upgrade_caution">OpenWrt\'s supported upgrade path is a firmware image, not the package feed. Upgrading one package can pull in libraries built for a newer release.</string>
+    <!-- How old the package list is, shown with the flash figures. -->
+    <string name="packages_feed_fresh">list just refreshed</string>
+    <plurals name="packages_feed_min">
+        <item quantity="one">list %1$d min old</item>
+        <item quantity="other">list %1$d min old</item>
+    </plurals>
+    <plurals name="packages_feed_h">
+        <item quantity="one">list %1$d h old</item>
+        <item quantity="other">list %1$d h old</item>
+    </plurals>
+    <plurals name="packages_feed_d">
+        <item quantity="one">list %1$d d old</item>
+        <item quantity="other">list %1$d d old</item>
+    </plurals>
+    <!-- What the manager's dry run of a removal said. %1$s: the package manager. -->
+    <string name="packages_remove_depended">Another installed package depends on it. Remove that one first.</string>
+    <string name="packages_remove_refused">%1$s refused the removal.</string>
+    <string name="packages_remove_nothing">%1$s has nothing to remove under that name.</string>
+    <!-- Tabs. %1$d: how many. -->
+    <plurals name="packages_tab_installed">
+        <item quantity="one">Installed %1$d</item>
+        <item quantity="other">Installed %1$d</item>
+    </plurals>
+    <string name="packages_tab_updates">Updates</string>
+    <plurals name="packages_tab_updates_n">
+        <item quantity="one">Updates %1$d</item>
+        <item quantity="other">Updates %1$d</item>
+    </plurals>
+    <string name="packages_tab_search">Search</string>
+    <string name="packages_hint_filter">filter installed</string>
+    <!-- %1$s: the package manager. -->
+    <string name="packages_hint_search">search the %1$s feed</string>
+    <string name="packages_empty_reading">Reading the package database…</string>
+    <!-- %1$s: what was typed. -->
+    <string name="packages_empty_filter">No installed package matches “%1$s”.</string>
+    <string name="packages_empty_installed">Nothing installed — or %1$s didn\'t answer.</string>
+    <string name="packages_empty_updates">Everything is at the version the feed offers.</string>
+    <string name="packages_empty_searching">Searching the feed…</string>
+    <string name="packages_empty_no_match">No package matches “%1$s”. If that seems wrong, refresh the package list.</string>
+    <string name="packages_empty_tap">Tap the magnifier to search.</string>
+    <string name="packages_empty_type">Type at least two characters to search the feed.</string>
+    <string name="packages_flash">OVERLAY FLASH</string>
+    <string name="packages_working">working…</string>
+    <string name="packages_refresh">Refresh list</string>
+    <string name="packages_cd_search">search</string>
+    <!-- Tags on a row: an update is waiting; installed only as another package's dependency; in the feed, not installed. -->
+    <string name="packages_tag_update">UPDATE</string>
+    <string name="packages_tag_dep">DEP</string>
+    <string name="packages_tag_available">AVAILABLE</string>
+    <!-- A row without a version: the installed one is unknown. -->
+    <string name="packages_installed">installed</string>
+    <string name="packages_not_installed">not installed</string>
+    <!-- %1$s: the version. -->
+    <string name="packages_update_to">update to %1$s</string>
+    <string name="packages_upgrade">Upgrade</string>
+    <string name="packages_asking">Asking the router…</string>
+    <string name="packages_resolving">Resolving the install…</string>
+    <!-- %1$s: the packages the install brings, comma-separated. -->
+    <string name="packages_pulls_in">Pulls in: %1$s</string>
+    <string name="packages_service_started">Its service is started too, if the package ships one.</string>
+    <string name="packages_asking_remove">Asking what would go…</string>
+    <string name="packages_removes">Removes</string>
+    <plurals name="packages_removes_n">
+        <item quantity="one">%1$d package</item>
+        <item quantity="other">%1$d packages</item>
+    </plurals>
+    <string name="packages_reclaims">Reclaims</string>
+    <string name="packages_unknown">unknown</string>
+    <string name="packages_free_after">Free after</string>
+    <!-- System › Schedules: jobs the app keeps in root's crontab (#18). cron, crond, uci, the
+         wrtpulse:<id> tag, paths and section names stay as they are. -->
+    <string name="cron_journal_screen">System › Schedules</string>
+    <!-- Notes under a crontab line the screen shows but never changes. -->
+    <string name="cron_other_unparsed">Not written by WrtPulse, and not a line this screen reads. Shown, never changed.</string>
+    <string name="cron_other_tagged">Tagged by WrtPulse, but not a job this screen writes. Shown, never changed.</string>
+    <string name="cron_other_mesh">Mesh watch. Managed in Network › Mesh.</string>
+    <string name="cron_other_foreign">Not written by WrtPulse. Shown, never changed.</string>
+    <!-- A Wi-Fi radio a job can switch off. %1$s: its band (2g, 5g) or section name. -->
+    <string name="cron_target_radio">radio %1$s</string>
+    <!-- Why the add form can't add. %1$s: /etc/init.d/cron. -->
+    <string name="cron_problem_no_init">This router has no %1$s, so nothing would run the job.</string>
+    <!-- %1$s: what was typed for a time. -->
+    <string name="cron_problem_time">%1$s is not a time of day.</string>
+    <string name="cron_problem_same">Off and on at the same minute does nothing.</string>
+    <string name="cron_problem_pick">Pick the network or radio to turn off.</string>
+    <!-- %1$s: a uci section name. -->
+    <string name="cron_problem_unknown_target">%1$s is not a named network or radio on this router.</string>
+    <!-- Warnings that don't stop the add. "on" is the line that turns Wi-Fi back on. %1$s: a network (SSID) or a radio (cron_target_radio). -->
+    <string name="cron_warn_reboot_twice">There is a reboot job already. Both will run.</string>
+    <string name="cron_warn_window_twice">%1$s has a Wi-Fi window already. Where they overlap, the first one\'s \"on\" turns it back on.</string>
+    <string name="cron_warn_off_now">%1$s is off in uci now. The window\'s \"on\" line will turn it on.</string>
+    <string name="cron_warn_radio">A radio off takes every network on it off with it, mesh links included.</string>
+    <!-- %1$s: the network; %2$s: the other radios it is on (cron_twin, comma-separated); %3$s: the section this window switches. -->
+    <string name="cron_warn_twins">%1$s is also on %2$s. This window turns off only %3$s; add one for each to take the whole network off.</string>
+    <!-- %1$s: a radio (radio0); %2$s: the section. -->
+    <string name="cron_twin">%1$s (%2$s)</string>
+    <string name="cron_twin_other_radio">another radio (%1$s)</string>
+    <string name="cron_warn_client_mode">%1$s is how this router joins another network (client mode). Off, it loses that uplink.</string>
+    <!-- What the job will do. %1$s and %2$s: times, 23:00; for a reboot %2$s is the days (schedule_days_*). -->
+    <string name="cron_explain_reboot">→ reboots at %1$s + 70 s on %2$s</string>
+    <string name="cron_explain_next_morning">→ off at %1$s, back on at %2$s the next morning</string>
+    <string name="cron_explain_same_day">→ off at %1$s, back on at %2$s the same day</string>
+    <!-- The journal's title for a write. %1$s: a time; for Wi-Fi %1$s is the section, %2$s and %3$s the times. -->
+    <string name="cron_title_add_reboot">Add schedule: Nightly reboot at %1$s</string>
+    <string name="cron_title_add_wifi">Add schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_on_reboot">Switch on schedule: reboot at %1$s</string>
+    <string name="cron_title_on_wifi">Switch on schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_off_reboot">Switch off schedule: reboot at %1$s</string>
+    <string name="cron_title_off_wifi">Switch off schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <string name="cron_title_delete_reboot">Delete schedule: reboot at %1$s</string>
+    <string name="cron_title_delete_wifi">Delete schedule: Wi-Fi %1$s off %2$s–%3$s</string>
+    <!-- What the re-read after a write found. %1$d: lines; %2$s: the job's id (s3); %3$s: the crontab's path. -->
+    <plurals name="cron_done_added">
+        <item quantity="one">Added: %1$d line tagged wrtpulse:%2$s, read back from %3$s.</item>
+        <item quantity="other">Added: %1$d lines tagged wrtpulse:%2$s, read back from %3$s.</item>
+    </plurals>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_done_on">Switched on: read back from %1$s.</string>
+    <string name="cron_done_off">Switched off: read back from %1$s, where its lines stay, commented out.</string>
+    <!-- %1$s: the job's id; %2$s: the crontab's path. -->
+    <string name="cron_done_deleted">Deleted: no line tagged wrtpulse:%1$s is left in %2$s.</string>
+    <string name="cron_not_written_line">Nothing was written: a line isn\'t one the app writes.</string>
+    <!-- %1$s: why, as the transport put it. -->
+    <string name="cron_write_failed">Couldn\'t write: %1$s</string>
+    <!-- %1$s: what the router said. -->
+    <string name="cron_not_written_said">Nothing was written: %1$s. Read again and retry.</string>
+    <string name="cron_not_written_changed">Nothing was written: the crontab changed since it was read. Read again and retry.</string>
+    <!-- %1$d: the command's exit code; %2$s: why the re-read failed. -->
+    <string name="cron_reread_failed">The command ran (exit %1$d), but the crontab couldn\'t be re-read: %2$s</string>
+    <string name="cron_no_change">The crontab doesn\'t show the change.</string>
+    <!-- %1$d: the exit code; %2$s: what the router said. -->
+    <string name="cron_no_change_exit">The crontab doesn\'t show the change: the command exited %1$d.</string>
+    <string name="cron_no_change_exit_said">The crontab doesn\'t show the change: the command exited %1$d, %2$s.</string>
+    <!-- The lines the app doesn't own, after a write. -->
+    <plurals name="cron_others_unchanged">
+        <item quantity="one">The other %1$d line read back unchanged, in order.</item>
+        <item quantity="other">The other %1$d lines read back unchanged, in order.</item>
+    </plurals>
+    <string name="cron_others_differ">The other lines differ from the last read: something else changed the file in between.</string>
+    <string name="cron_crond_ok">cron restarted: crond runs and starts at boot.</string>
+    <string name="cron_crond_not_enabled">crond runs, but cron isn\'t enabled at boot.</string>
+    <string name="cron_crond_idle">crond isn\'t running; with no jobs in the file, nothing is missed.</string>
+    <string name="cron_crond_down">crond isn\'t running after the restart.</string>
+    <!-- The screen. -->
+    <string name="cron_add">Add schedule</string>
+    <string name="cron_adding">Adding…</string>
+    <string name="cron_demo">Demo router. Connect to a router to schedule jobs on it.</string>
+    <string name="cron_reading">reading /etc/crontabs/root over ssh…</string>
+    <!-- %1$s: why. -->
+    <string name="cron_reread_error">Couldn\'t re-read the router: %1$s</string>
+    <string name="cron_jobs">JOBS</string>
+    <string name="cron_jobs_none">None yet. The app\'s jobs show here, each tagged in the file so it can find them.</string>
+    <string name="cron_also">ALSO IN THIS FILE</string>
+    <string name="cron_read_only">read-only</string>
+    <string name="cron_footer">Jobs run on the router whether or not this app is open, at the router\'s local time. A Wi-Fi off is saved to /etc/config/wireless, so a reboot inside the window keeps the network off until its \"on\" line runs.</string>
+    <string name="cron_status_none">no cron on this router</string>
+    <string name="cron_status_running">cron is running</string>
+    <string name="cron_status_stopped">cron isn\'t running</string>
+    <!-- cron enabled at boot, or not. -->
+    <string name="cron_tag_enabled">ENABLED</string>
+    <string name="cron_tag_disabled">DISABLED</string>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_file_missing">%1$s · not there yet</string>
+    <!-- Shown after the crontab's path, joined with " · ". -->
+    <plurals name="cron_lines_n">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="cron_jobs_here">
+        <item quantity="one">%1$d job from here</item>
+        <item quantity="other">%1$d jobs from here</item>
+    </plurals>
+    <!-- %1$s: /etc/init.d/cron. -->
+    <string name="cron_no_init">%1$s is missing. OpenWrt\'s cron is busybox\'s crond, part of the base system rather than a package the app can offer, so a router without it needs a firmware that has it.</string>
+    <string name="cron_starts_on_file">cron starts only once /etc/crontabs has a file. Adding a schedule creates it and starts cron.</string>
+    <string name="cron_not_running">The file has jobs, but crond isn\'t running, so none of them run. The next write here restarts it.</string>
+    <string name="cron_zone_note">Cron reads the router\'s clock and zone (System › Time, #16): a wrong zone runs every job at the wrong hour.</string>
+    <string name="cron_job_reboot">Reboot</string>
+    <!-- %1$s: the network or radio. -->
+    <string name="cron_job_wifi">Wi-Fi off · %1$s</string>
+    <string name="cron_switched_off">switched off</string>
+    <string name="cron_next_unknown">next run unknown</string>
+    <!-- %1$s: when, "04:00 tomorrow" (pause_when_*). -->
+    <string name="cron_next_reboot">next %1$s</string>
+    <string name="cron_next_off">next off %1$s</string>
+    <string name="cron_next_on">next on %1$s</string>
+    <!-- %1$s: the network or radio. disabled \'1\' is the uci option. -->
+    <string name="cron_inside_off">Inside the window: %1$s is off now (disabled \'1\').</string>
+    <string name="cron_inside_on">Inside the window, but %1$s is on: it was added or switched on after the window started.</string>
+    <string name="cron_tag_this_app">THIS APP</string>
+    <string name="cron_tag_other">OTHER</string>
+    <string name="cron_action">ACTION</string>
+    <string name="cron_action_reboot">REBOOT</string>
+    <string name="cron_action_wifi">WI-FI OFF</string>
+    <string name="cron_network">NETWORK</string>
+    <!-- Over the day buttons: the days a reboot runs on, or the days Wi-Fi goes off. -->
+    <string name="cron_days_on">ON</string>
+    <string name="cron_days_off_during">OFF DURING</string>
+    <!-- %1$s: the crontab's path. -->
+    <string name="cron_adds_to">ADDS TO %1$s</string>
+    <string name="cron_hide_command">Hide the whole command</string>
+    <string name="cron_show_command">Show the whole command</string>
+    <string name="cron_no_dry_run">No dry run: crond has none. The write appends these lines and leaves every other line as it is; then the app re-reads the file and checks crond is running.</string>
+    <!-- %1$s: the router's clock and zone, "21:40 · Asia/Kolkata". -->
+    <string name="cron_clock_now">The router\'s clock and timezone decide when this runs: now %1$s.</string>
+    <string name="cron_clock_reboot">The reboot waits 70 s past the minute and touches /etc/banner first, so a router with no battery clock doesn\'t come back inside the same minute and reboot again.</string>
+    <string name="cron_clock_wifi">The off state is saved to /etc/config, so a reboot inside the window keeps it off.</string>
+    <string name="cron_clock_inside">It is inside the window now: nothing changes until the next off time.</string>
+    <string name="cron_no_named">no named network</string>
+    <string name="cron_off_now">off now</string>
+    <string name="cron_named_only">Named sections only: an unnamed one (@wifi-iface[1]) moves when a network is added. Mesh links are left out.</string>
+    <!-- The confirm before a switch or delete. %1$s: the network or radio. -->
+    <string name="cron_confirm_delete_reboot">Delete the reboot?</string>
+    <string name="cron_confirm_delete_wifi">Delete Wi-Fi off · %1$s?</string>
+    <string name="cron_confirm_on_reboot">Switch the reboot on?</string>
+    <string name="cron_confirm_on_wifi">Switch Wi-Fi off · %1$s on?</string>
+    <string name="cron_confirm_off_reboot">Switch the reboot off?</string>
+    <string name="cron_confirm_off_wifi">Switch Wi-Fi off · %1$s off?</string>
+    <string name="cron_runs_on_router">RUNS ON THE ROUTER</string>
+    <!-- %1$d: the job's lines; %2$s: its id. "#" comments a crontab line out. -->
+    <plurals name="cron_confirm_body_delete">
+        <item quantity="one">Deletes the %1$d line tagged wrtpulse:%2$s, and nothing else. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Deletes the %1$d lines tagged wrtpulse:%2$s, and nothing else. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <plurals name="cron_confirm_body_on">
+        <item quantity="one">Takes the # off its line, so crond runs it again. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Takes the # off its lines, so crond runs them again. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <plurals name="cron_confirm_body_off">
+        <item quantity="one">Puts a # in front of its line: crond skips it, and the file keeps it for switching on later. Then cron restarts and the app re-reads the file.</item>
+        <item quantity="other">Puts a # in front of its lines: crond skips them, and the file keeps them for switching on later. Then cron restarts and the app re-reads the file.</item>
+    </plurals>
+    <!-- %1$s: the network or radio. -->
+    <string name="cron_confirm_stays_off">%1$s is off now, and with no \"on\" line to run it stays off. Turn it on in Network › Wi-Fi afterwards.</string>
+    <string name="cron_confirm_stays_off_disabled">%1$s is off now (disabled \'1\'), and with no \"on\" line to run it stays off. Turn it on in Network › Wi-Fi afterwards.</string>
+    <string name="cron_writing">Writing…</string>
+    <string name="cron_switch_on">Switch on</string>
+    <string name="cron_switch_off">Switch off</string>
+
+    <!-- Clients › Schedule: one client's bedtime windows (#18; the read-back sentences are above,
+         with Firewall). fw4, fw3, NTP and uci options stay as they are. -->
+    <!-- Days, Monday first, as the day buttons and summaries show them. -->
+    <string name="schedule_day_mo">Mo</string>
+    <string name="schedule_day_tu">Tu</string>
+    <string name="schedule_day_we">We</string>
+    <string name="schedule_day_th">Th</string>
+    <string name="schedule_day_fr">Fr</string>
+    <string name="schedule_day_sa">Sa</string>
+    <string name="schedule_day_su">Su</string>
+    <!-- A day before a time a day or more ahead, "Fri 21:00". -->
+    <string name="schedule_day_mon">Mon</string>
+    <string name="schedule_day_tue">Tue</string>
+    <string name="schedule_day_wed">Wed</string>
+    <string name="schedule_day_thu">Thu</string>
+    <string name="schedule_day_fri">Fri</string>
+    <string name="schedule_day_sat">Sat</string>
+    <string name="schedule_day_sun">Sun</string>
+    <string name="schedule_days_none">no day</string>
+    <string name="schedule_days_every">every day</string>
+    <!-- A run of days, "Mo–Fr". -->
+    <string name="schedule_days_range">%1$s–%2$s</string>
+    <!-- Days that aren't a run, one after another: "Mo We Fr". -->
+    <string name="schedule_days_list">%1$s %2$s</string>
+    <!-- %1$s: the days; %2$s and %3$s: from and to, "Su–Th 21:00–07:00". -->
+    <string name="schedule_summary">%1$s %2$s–%3$s</string>
+    <!-- %1$s: a time, or a day and a time (schedule_day_time). -->
+    <string name="schedule_until">until %1$s</string>
+    <string name="schedule_next">next %1$s</string>
+    <!-- %1$s: a day (schedule_day_mon…); %2$s: a time. -->
+    <string name="schedule_day_time">%1$s %2$s</string>
+    <string name="schedule_starts_now">in &lt;1 min</string>
+    <plurals name="schedule_starts_min">
+        <item quantity="one">in %1$d min</item>
+        <item quantity="other">in %1$d min</item>
+    </plurals>
+    <plurals name="schedule_starts_h">
+        <item quantity="one">in %1$d h</item>
+        <item quantity="other">in %1$d h</item>
+    </plurals>
+    <string name="schedule_starts_h_min">in %1$d h %2$d min</string>
+    <!-- On the Clients row: the next window starts later today. %1$s: a time. -->
+    <string name="schedule_sleeps">sleeps %1$s</string>
+    <string name="schedule_title">Schedule</string>
+    <string name="schedule_connect">Connect to a router to schedule a client.</string>
+    <string name="schedule_reading">reading the firewall over ssh…</string>
+    <string name="schedule_fw3">This router runs fw3. Schedules need firewall4 (OpenWrt 22.03 or newer), whose rules match on the router\'s clock and can be read back from the live ruleset.</string>
+    <string name="schedule_no_internet">NO INTERNET DURING</string>
+    <!-- %1$s: the client. -->
+    <string name="schedule_none">No windows yet: %1$s has internet at every hour.</string>
+    <string name="schedule_add_window">Add a window</string>
+    <string name="schedule_add_another">Add another window</string>
+    <string name="schedule_established">A window stops new connections. One already open when it starts, a stream or a game, carries on: fw4 lets established connections through ahead of every rule.</string>
+    <string name="schedule_unsaved">Unsaved schedule</string>
+    <plurals name="schedule_batch_others">
+        <item quantity="one">This batch also carries %1$d other staged firewall change, listed with it.</item>
+        <item quantity="other">This batch also carries %1$d other staged firewall changes, listed with it.</item>
+    </plurals>
+    <string name="schedule_cd_wired">wired</string>
+    <string name="schedule_cd_offline">offline</string>
+    <string name="schedule_cd_rename">rename</string>
+    <string name="schedule_rename_title">Name this window</string>
+    <string name="schedule_rename_label">NAME</string>
+    <string name="schedule_rename_save">Save name</string>
+    <!-- A window with no name of its own, as its card titles it. %1$d: its number. -->
+    <string name="schedule_window_title">Window %1$d</string>
+    <!-- Over the uci options a window is written as. -->
+    <string name="schedule_lead_two">→ runs past midnight, so it is written as two rules</string>
+    <string name="schedule_lead_midnight">→ ends at midnight: one rule, to the day\'s last second</string>
+    <string name="schedule_lead_one">→ written as one rule</string>
+    <!-- %1$s: the other windows, comma-separated. -->
+    <string name="schedule_overlaps">Overlaps %1$s. Both apply, so the device is out from the earlier start to the later end.</string>
+    <string name="schedule_remove">Remove window</string>
+    <!-- Time fields and the time dialog (also System › Schedules). -->
+    <string name="schedule_field_at">AT</string>
+    <string name="schedule_field_from">FROM</string>
+    <string name="schedule_field_to">TO</string>
+    <string name="schedule_time_at">At</string>
+    <string name="schedule_time_from">From</string>
+    <string name="schedule_time_to">To</string>
+    <string name="schedule_set_at">Set at</string>
+    <string name="schedule_set_from">Set from</string>
+    <string name="schedule_set_to">Set to</string>
+    <string name="schedule_time_hint">24-hour time on the router\'s clock, like 21:00 or 0700.</string>
+    <string name="schedule_time_invalid">Not a time of day.</string>
+    <string name="schedule_clock_decides">THE ROUTER\'S CLOCK DECIDES</string>
+    <!-- %1$s: why. -->
+    <string name="schedule_clock_error">couldn\'t read it: %1$s</string>
+    <string name="schedule_ntp_on">NTP ON</string>
+    <string name="schedule_ntp_off">NTP OFF</string>
+    <string name="schedule_cd_time">Time</string>
+    <string name="schedule_warn_ntp">NTP is off on the router, so nothing keeps its clock right, and the windows drift with it.</string>
+    <!-- %1$s: the router's zone; %2$s: how far apart, "5 h 30 min". With _example, %3$s is a window's start on the router's clock and %4$s the same moment on this phone's. -->
+    <string name="schedule_warn_behind">The router keeps time in %1$s, %2$s behind this phone. The windows run on the router\'s clock:</string>
+    <string name="schedule_warn_behind_example">The router keeps time in %1$s, %2$s behind this phone. The windows run on the router\'s clock: %3$s there is %4$s here.</string>
+    <string name="schedule_warn_ahead">The router keeps time in %1$s, %2$s ahead of this phone. The windows run on the router\'s clock:</string>
+    <string name="schedule_warn_ahead_example">The router keeps time in %1$s, %2$s ahead of this phone. The windows run on the router\'s clock: %3$s there is %4$s here.</string>
+    <string name="schedule_warn_rules">The router\'s zone reads the same as this phone\'s today, but changes for daylight saving on other dates, so the windows will run off for part of the year.</string>
+    <string name="schedule_open_time">Set the router\'s zone and NTP in Time ›</string>
+
+    <!-- System › LEDs (#18). sysfs names, trigger names (phy0, switch0), procd, START and the
+         netdev modes link, tx and rx stay as they are. -->
+    <string name="leds_journal_screen">System › LEDs</string>
+    <!-- An LED by what it lights for, from its sysfs name. WAN, LAN, USB, WPS, SIM and LED are names. -->
+    <string name="leds_name_power">Power</string>
+    <string name="leds_name_status">Status</string>
+    <string name="leds_name_system">System</string>
+    <string name="leds_name_wifi_2g">Wi-Fi 2.4G</string>
+    <string name="leds_name_wifi_5g">Wi-Fi 5G</string>
+    <string name="leds_name_wifi_6g">Wi-Fi 6G</string>
+    <string name="leds_name_wifi">Wi-Fi</string>
+    <string name="leds_name_wan">WAN</string>
+    <string name="leds_name_lan">LAN</string>
+    <string name="leds_name_ethernet">Ethernet</string>
+    <string name="leds_name_internet">Internet</string>
+    <string name="leds_name_usb">USB</string>
+    <string name="leds_name_wps">WPS</string>
+    <string name="leds_name_mesh">Mesh</string>
+    <string name="leds_name_signal">Signal</string>
+    <string name="leds_name_bluetooth">Bluetooth</string>
+    <string name="leds_name_sd">SD card</string>
+    <string name="leds_name_sim">SIM</string>
+    <string name="leds_name_port">Port</string>
+    <string name="leds_name_led">LED</string>
+    <!-- %1$s: the name; %2$s: its number, "LAN 2". -->
+    <string name="leds_name_numbered">%1$s %2$s</string>
+    <!-- Colours an LED, or LEDs together, can show. -->
+    <string name="leds_colour_white">White</string>
+    <string name="leds_colour_red">Red</string>
+    <string name="leds_colour_green">Green</string>
+    <string name="leds_colour_blue">Blue</string>
+    <string name="leds_colour_yellow">Yellow</string>
+    <string name="leds_colour_amber">Amber</string>
+    <string name="leds_colour_orange">Orange</string>
+    <string name="leds_colour_cyan">Cyan</string>
+    <string name="leds_colour_magenta">Magenta</string>
+    <string name="leds_colour_violet">Violet</string>
+    <string name="leds_colour_purple">Purple</string>
+    <string name="leds_colour_pink">Pink</string>
+    <string name="leds_colour_lime">Lime</string>
+    <!-- A lone LED's patterns. -->
+    <string name="leds_pattern_solid">Solid</string>
+    <string name="leds_pattern_slow">Slow blink</string>
+    <string name="leds_pattern_fast">Fast blink</string>
+    <!-- An installed watch's colour that no choice here reproduces. -->
+    <string name="leds_pattern_custom">Custom</string>
+    <!-- The three states the connectivity watch tells apart, and what each means. -->
+    <string name="leds_state_internet">Internet</string>
+    <string name="leds_state_internet_body">A default route is up and a public address answers</string>
+    <string name="leds_state_upstream">Upstream, no internet</string>
+    <string name="leds_state_upstream_body">Route and link are there, nothing answers</string>
+    <string name="leds_state_down">No upstream</string>
+    <string name="leds_state_down_body">No default route, or its link has no carrier</string>
+    <!-- The state the watch shows now, after "showing". -->
+    <string name="leds_current_internet">internet</string>
+    <string name="leds_current_upstream">upstream, no internet</string>
+    <string name="leds_current_down">no upstream</string>
+    <!-- Modes an LED can be put in; the first ones also name kernel triggers. -->
+    <string name="leds_mode_default">Board default</string>
+    <string name="leds_mode_off">Off</string>
+    <string name="leds_mode_on">On</string>
+    <string name="leds_mode_blink">Blink</string>
+    <string name="leds_mode_heartbeat">Heartbeat</string>
+    <string name="leds_mode_netdev">Network activity</string>
+    <!-- Kernel triggers. %1$s: the radio's phy number, or the trigger's own name (switch0, mmc0, cpu1). -->
+    <string name="leds_trigger_phy_traffic">Wi-Fi traffic · phy%1$s</string>
+    <string name="leds_trigger_phy_rx">Wi-Fi receive · phy%1$s</string>
+    <string name="leds_trigger_phy_tx">Wi-Fi transmit · phy%1$s</string>
+    <string name="leds_trigger_phy_clients">Wi-Fi clients · phy%1$s</string>
+    <string name="leds_trigger_phy_radio">Wi-Fi radio on · phy%1$s</string>
+    <string name="leds_trigger_oneshot">One-shot</string>
+    <string name="leds_trigger_switch">Switch port activity · %1$s</string>
+    <string name="leds_trigger_usbport">USB port</string>
+    <string name="leds_trigger_mmc">SD card activity · %1$s</string>
+    <string name="leds_trigger_disk">Disk activity</string>
+    <string name="leds_trigger_cpu">CPU activity · %1$s</string>
+    <string name="leds_trigger_panic">Kernel panic</string>
+    <!-- %1$d and %2$d: milliseconds on and off. -->
+    <string name="leds_describe_blink">Blink · %1$d/%2$d ms</string>
+    <!-- %1$s: a network device; %2$s: the netdev modes, "link tx rx". -->
+    <string name="leds_describe_netdev">Activity on %1$s</string>
+    <string name="leds_describe_netdev_modes">Activity on %1$s · %2$s</string>
+    <!-- What the store says. %1$s: an LED. -->
+    <string name="leds_error_none">No LEDs under /sys/class/leds on this router.</string>
+    <string name="leds_error_read">Couldn\'t read the LEDs: %1$s</string>
+    <string name="leds_fail_no_led">No LED called %1$s.</string>
+    <string name="leds_fail_name">Unsupported LED name.</string>
+    <string name="leds_fail_watched">%1$s is driven by the connectivity watch. Remove the watch, or take the LED out of its lens.</string>
+    <string name="leds_fail_pick_dev">Pick a network device for the LED to follow.</string>
+    <!-- %1$s: a network device. -->
+    <string name="leds_fail_no_dev">%1$s is not a device on this router.</string>
+    <string name="leds_notice_default">%1$s already has its board default.</string>
+    <!-- %1$s: an LED; %2$s: its new mode. Also the journal's title. -->
+    <string name="leds_done_mode">%1$s → %2$s</string>
+    <string name="leds_notice_all_default">Every LED is already at its board default.</string>
+    <string name="leds_done_reset">LEDs back to their board defaults.</string>
+    <string name="leds_fail_pattern">None of that pattern\'s LEDs are on this router.</string>
+    <!-- %1$s: why. -->
+    <string name="leds_error_preview">Preview failed: %1$s</string>
+    <string name="leds_fail_lens_empty">The lens has no LEDs in it.</string>
+    <string name="leds_done_watch_updated">Connectivity watch updated.</string>
+    <string name="leds_done_watch_installed">Connectivity watch installed and running.</string>
+    <string name="leds_done_watch_removed">Connectivity watch removed.</string>
+    <string name="leds_done_watch_running">Connectivity watch running.</string>
+    <string name="leds_done_watch_stopped">Connectivity watch stopped.</string>
+    <!-- The journal's titles for the same changes. -->
+    <string name="leds_title_reset">LEDs back to their board defaults</string>
+    <string name="leds_title_watch_updated">Connectivity watch updated</string>
+    <string name="leds_title_watch_installed">Connectivity watch installed and running</string>
+    <string name="leds_title_watch_removed">Connectivity watch removed</string>
+    <string name="leds_title_watch_running">Connectivity watch running</string>
+    <string name="leds_title_watch_stopped">Connectivity watch stopped</string>
+    <string name="leds_reread">LEDs re-read</string>
+    <!-- The screen. -->
+    <string name="leds_connect">Connect to a router to see its LEDs.</string>
+    <string name="leds_reading">Reading /sys/class/leds…</string>
+    <!-- %1$d: LEDs the kernel lists. -->
+    <string name="leds_count">LEDS · %1$d</string>
+    <string name="leds_reset_all">Reset all to board defaults</string>
+    <string name="leds_watch_title">Connectivity watch</string>
+    <string name="leds_watch_not_installed">Not installed · colours the LEDs white, yellow or red by internet state</string>
+    <!-- %1$s: the state shown now (leds_current_*). -->
+    <string name="leds_watch_running">Running · showing %1$s</string>
+    <string name="leds_watch_running_no_boot">Running · showing %1$s · not at boot</string>
+    <string name="leds_watch_stopped_boot">Stopped · starts at boot</string>
+    <string name="leds_watch_installed_stopped">Installed · stopped</string>
+    <string name="leds_legacy">A hand-installed ledwatch service is on this router. Installing the watch from here replaces it.</string>
+    <!-- The LEDs behind one window of the case, which mix into colours. -->
+    <string name="leds_lens">Lens</string>
+    <string name="leds_lens_none">No LEDs picked</string>
+    <string name="leds_lens_about">The LEDs that share one window. Colours below are what they can make together — a red, green and blue LED behind one lens give seven.</string>
+    <!-- %1$s: an LED; %2$s: its colour (leds_colour_*). -->
+    <string name="leds_lens_chip">%1$s · %2$s</string>
+    <string name="leds_lens_chip_no_colour">%1$s · no colour</string>
+    <string name="leds_lens_too_few">This lens cannot tell three states apart. Pick more LEDs, or a multicolour one.</string>
+    <string name="leds_check_every">Check every</string>
+    <!-- %1$d: seconds between checks. -->
+    <string name="leds_seconds">%1$d s</string>
+    <string name="leds_save">Save colours</string>
+    <string name="leds_install">Install on router</string>
+    <string name="leds_remove_watch">Remove the watch</string>
+    <string name="leds_watch_about">Installs a small script and a procd service (START 97, kept across upgrades). It pings 1.1.1.1, 8.8.8.8 and 9.9.9.9 out of the upstream device.</string>
+    <string name="leds_showing">showing…</string>
+    <string name="leds_preview">Preview</string>
+    <string name="leds_tag_watch">WATCH</string>
+    <string name="leds_driven">driven by the connectivity watch</string>
+    <!-- %1$s: what the LED does now. -->
+    <string name="leds_now">now: %1$s</string>
+    <!-- %1$d: the LED's max_brightness. -->
+    <string name="leds_max">max %1$d</string>
+    <!-- What the device tree sets the LED to. %1$s: a trigger. -->
+    <string name="leds_board">board: %1$s</string>
+    <string name="leds_board_on">board: on</string>
+    <string name="leds_board_off">board: off</string>
+    <string name="leds_mode">MODE</string>
+    <string name="leds_mode_default_body">Delete this LED\'s setting; the device tree decides again</string>
+    <string name="leds_mode_blink_body">Pick on and off times</string>
+    <string name="leds_mode_netdev_body">Follow a network device\'s link or traffic</string>
+    <string name="leds_blink_ms">BLINK · MS</string>
+    <!-- %1$d and %2$d: milliseconds on and off. -->
+    <string name="leds_blink_fast">Fast · %1$d/%2$d</string>
+    <string name="leds_blink_medium">Medium · %1$d/%2$d</string>
+    <string name="leds_blink_slow">Slow · %1$d/%2$d</string>
+    <string name="leds_blink_pulse">Pulse · %1$d/%2$d</string>
+    <string name="leds_blink_apply">Blink %1$d/%2$d ms</string>
+    <string name="leds_device">DEVICE</string>
+    <string name="leds_no_devices">No network devices were listed.</string>
+    <string name="leds_light_on">LIGHT ON</string>
+    <!-- %1$s: a network device. -->
+    <string name="leds_follow">Follow %1$s</string>
+
+    <!-- System › Diagnostics (#18). Tool and program names (ping, ping6, traceroute6, tracepath,
+         nslookup, busybox, iputils), flags (-n, -4, -6, -I, -i), package names and paths stay as
+         they are. -->
+    <string name="diag_tool_ping">Ping</string>
+    <string name="diag_tool_traceroute">Traceroute</string>
+    <string name="diag_tool_nslookup">DNS lookup</string>
+    <string name="diag_tool_ping6">Ping6</string>
+    <string name="diag_tool_traceroute6">Traceroute6</string>
+    <string name="diag_note_iputils_ping">ping here is iputils\', from iputils-ping, not busybox\'s. -n stops it looking up names for the addresses that reply.</string>
+    <string name="diag_note_iputils_ping6">This router\'s busybox has no ping6, so Ping6 runs iputils\' ping -6. -n stops it looking up names for the addresses that reply.</string>
+    <string name="diag_note_tracepath">This router\'s busybox has no traceroute6, so Traceroute6 runs iputils\' tracepath -6. It has no option for the interface to leave by. With no terminal to write to, it holds its hops back and prints them in batches, often all at the end; a Stop loses the ones it hasn\'t printed.</string>
+    <!-- The install-consent dialog's words for each package the page offers. -->
+    <string name="diag_offer_ping6">Adds iputils\' ping at /usr/bin/ping, with kmod-crypto-md5, a kernel module it needs. /usr/bin comes before busybox\'s /bin on the router\'s PATH, so from then on ping on this router is iputils\', in the terminal and in scripts too. On this page Ping runs ping -4 and Ping6 ping -6. Busybox\'s own ping stays at /bin/ping.</string>
+    <string name="diag_offer_tracepath">Adds iputils\' tracepath at /usr/bin/tracepath, and nothing else: ping, traceroute and the rest of busybox stay as they are. Traceroute6 then runs tracepath -6. It has no option for the interface to leave by, so those runs go where the routing table sends them. With no terminal to write to, it prints its hops in batches, often all at the end, and a Stop loses the ones it held back.</string>
+    <!-- Why the target field (also the DNS lookup and an NTP server) can't be run against. -->
+    <string name="diag_target_empty">Enter a hostname or an IP address.</string>
+    <string name="diag_target_dash">A target can\'t start with a dash.</string>
+    <string name="diag_target_spaces">A target can\'t contain spaces.</string>
+    <!-- %1$d: the most characters a hostname may have (253). -->
+    <plurals name="diag_target_too_long">
+        <item quantity="one">Too long: a hostname is at most %1$d character.</item>
+        <item quantity="other">Too long: a hostname is at most %1$d characters.</item>
+    </plurals>
+    <string name="diag_target_bad_ipv6">Not a valid IPv6 address.</string>
+    <string name="diag_target_chars">Only letters, digits, dots and dashes.</string>
+    <string name="diag_target_bad_ipv4">Not a valid IPv4 address.</string>
+    <string name="diag_target_empty_label">Empty part between dots.</string>
+    <!-- %1$d: the most characters one part of a hostname may have (63). -->
+    <plurals name="diag_target_label_long">
+        <item quantity="one">Each part of a hostname is at most %1$d character.</item>
+        <item quantity="other">Each part of a hostname is at most %1$d characters.</item>
+    </plurals>
+    <string name="diag_target_label_dash">A part of a hostname can\'t start or end with a dash.</string>
+
+    <!-- Dashboard › Temperatures: what each sensor is (#18, with System › Diagnostics' batch).
+         A chip's or input's own name (nct6775, temp2, Tctl) is shown as the kernel gives it. -->
+    <string name="thermal_zone">Thermal zone</string>
+    <string name="thermal_cpu_package">CPU package</string>
+    <string name="thermal_cpu">CPU</string>
+    <string name="thermal_soc">SoC</string>
+    <string name="thermal_gpu">GPU</string>
+    <string name="thermal_memory">Memory</string>
+    <string name="thermal_board_acpi">Board (ACPI)</string>
+    <string name="thermal_chipset">Chipset</string>
+    <!-- %1$s: a band, "5G" or "2.4G/5G". -->
+    <string name="thermal_wifi_band">Wi-Fi %1$s radio</string>
+    <!-- %1$s: the kernel's name for the radio, phy1. -->
+    <string name="thermal_wifi_phy">Wi-Fi radio (%1$s)</string>
+    <!-- %1$s: the sensor's own label, Tctl or Core 0. -->
+    <string name="thermal_cpu_named">CPU (%1$s)</string>
+    <!-- %1$s: the core's number. -->
+    <string name="thermal_cpu_core">CPU core %1$s</string>
+    <string name="thermal_nvme">NVMe drive</string>
+    <string name="thermal_nvme_named">NVMe drive (%1$s)</string>
+    <string name="thermal_disk">Disk</string>
+    <string name="thermal_sfp">SFP module</string>
+    <string name="thermal_sensor">Sensor</string>
+
+    <!-- System › Root password (#18). passwd, dropbear, busybox, root, /etc/shadow and
+         /etc/passwd stay as they are. -->
+    <string name="rootpw_problem_empty">Type a new password.</string>
+    <string name="rootpw_problem_control">Line breaks and control characters can\'t be typed into passwd.</string>
+    <string name="rootpw_problem_repeat">Type it again to be sure.</string>
+    <string name="rootpw_mismatch">The two entries don\'t match.</string>
+    <!-- The strength hint under the new password, by how guessable it is. %1$d: its length. -->
+    <plurals name="rootpw_strength_1">
+        <item quantity="one">%1$d character · easy to guess</item>
+        <item quantity="other">%1$d characters · easy to guess</item>
+    </plurals>
+    <plurals name="rootpw_strength_2">
+        <item quantity="one">%1$d character · could be guessed</item>
+        <item quantity="other">%1$d characters · could be guessed</item>
+    </plurals>
+    <plurals name="rootpw_strength_3">
+        <item quantity="one">%1$d character · hard to guess</item>
+        <item quantity="other">%1$d characters · hard to guess</item>
+    </plurals>
+    <plurals name="rootpw_strength_4">
+        <item quantity="one">%1$d character · very hard to guess</item>
+        <item quantity="other">%1$d characters · very hard to guess</item>
+    </plurals>
+    <!-- %1$s: the transport's error. -->
+    <string name="rootpw_error_read">Couldn\'t read root\'s entry: %1$s</string>
+    <string name="rootpw_busy_change">A change is already running.</string>
+    <string name="rootpw_busy_check">A check is already running.</string>
+    <string name="rootpw_type_again">Type the new password again.</string>
+    <string name="rootpw_journal_screen">System › Root password</string>
+    <string name="rootpw_journal_title">Change root password</string>
+    <!-- The journal's read-back after a change that was proved. -->
+    <string name="rootpw_journal_by_login">root\'s entry changed, and a fresh login with the new password worked</string>
+    <string name="rootpw_journal_by_shadow">root\'s entry in /etc/shadow changed; this router refuses root password logins, so that is the proof</string>
+    <!-- %1$s: why the change is not proven (one of the rootpw_unproven_* sentences). -->
+    <string name="rootpw_journal_unproven">Not proven yet: %1$s</string>
+    <!-- The journal's read-back when root's entry changed but no fresh login proved it yet. %1$s: why (one of the rootpw_unproven_* sentences). -->
+    <string name="rootpw_journal_unproven_moved">root\'s entry changed; not proven by a fresh login yet: %1$s</string>
+    <!-- %1$s: the transport's error. -->
+    <string name="rootpw_failed_dropped">The connection dropped before passwd answered, and root\'s entry did not change: %1$s</string>
+    <!-- %1$s: what passwd printed, or its exit status. -->
+    <string name="rootpw_failed_refused">passwd refused it: %1$s</string>
+    <!-- %1$s: the file root's entry was read from, /etc/shadow or /etc/passwd. -->
+    <string name="rootpw_failed_unchanged">passwd exited cleanly, but root\'s entry in %1$s did not change.</string>
+    <string name="rootpw_unproven_no_check">dropbear refuses root password logins and root\'s entry could not be re-read, so nothing could check the new password. The saved login was left as it was.</string>
+    <string name="rootpw_unproven_refused">A fresh login as root with the new password was refused. The saved login was left as it was, and this session is still signed in: set it again.</string>
+    <string name="rootpw_unproven_refused_moved">A fresh login as root with the new password was refused, although root\'s entry changed. The saved login was left as it was, and this session is still signed in: set it again.</string>
+    <!-- %1$s: the transport's error. -->
+    <string name="rootpw_unproven_no_login">Couldn\'t open a fresh login to check it: %1$s. The saved login was left as it was; this session is still signed in.</string>
+    <string name="rootpw_title">Root password</string>
+    <string name="rootpw_connect">Connect to a router to set its root password.</string>
+    <string name="rootpw_no_passwd">There is no passwd on this router, so there is nothing to set the password with. Stock OpenWrt has it as part of busybox; this build was made without it.</string>
+    <string name="rootpw_label_new">NEW PASSWORD</string>
+    <string name="rootpw_cd_hide">Hide password</string>
+    <string name="rootpw_cd_show">Show password</string>
+    <string name="rootpw_label_repeat">REPEAT IT</string>
+    <string name="rootpw_cd_matches">Matches</string>
+    <string name="rootpw_match">Both entries match.</string>
+    <string name="rootpw_label_runs">WHAT RUNS</string>
+    <!-- %1$s: where passwd is on the router (/usr/bin/passwd); %2$s: what that link points at (/bin/busybox). -->
+    <string name="rootpw_passwd_at">passwd here is %1$s</string>
+    <string name="rootpw_passwd_at_link">passwd here is %1$s → %2$s</string>
+    <!-- The plan: label on the left, value on the right. -->
+    <string name="rootpw_plan_signs_in">This app signs in with</string>
+    <string name="rootpw_plan_own_key">its own key</string>
+    <string name="rootpw_plan_password">a password</string>
+    <!-- %1$s: the router's name, cut to 14 characters. -->
+    <string name="rootpw_plan_saved_login">Saved login for %1$s</string>
+    <string name="rootpw_plan_unchanged">unchanged</string>
+    <string name="rootpw_plan_updated">updated once checked</string>
+    <string name="rootpw_plan_checked_by">Checked by</string>
+    <string name="rootpw_plan_by_shadow">a re-read of /etc/shadow</string>
+    <string name="rootpw_plan_by_login">a fresh login as root</string>
+    <string name="rootpw_key_note">A key can log in to this router, so password logins could be turned off in Dropbear once you\'re sure the key works.</string>
+    <string name="rootpw_key_link">SSH keys shows the commands</string>
+    <string name="rootpw_checking">Checking…</string>
+    <string name="rootpw_check_again">Check again</string>
+    <string name="rootpw_setting">Setting…</string>
+    <string name="rootpw_set">Set root password</string>
+    <string name="rootpw_takes_effect">Takes effect at once; no reboot. Anything else that logs in as root with a password needs the new one.</string>
+    <string name="rootpw_set_by_login">Password set — verified by a fresh login as root</string>
+    <string name="rootpw_set_by_shadow">Password set — root\'s entry in /etc/shadow re-read. Dropbear refuses root password logins, so no fresh login could test it.</string>
+    <string name="rootpw_detail_key">The app keeps signing in with its own key.</string>
+    <string name="rootpw_detail_saved">The saved login now uses the new password.</string>
+    <string name="rootpw_detail_not_saved">The saved login could not be updated; the next connection will ask for the password.</string>
+    <string name="rootpw_reading">Reading root\'s entry…</string>
+    <string name="rootpw_state_blank_ssh">root has no password. SSH on this router lets in anyone who can reach it on the LAN.</string>
+    <string name="rootpw_state_blank_luci">root has no password. LuCI lets in anyone who can reach this router on the LAN.</string>
+    <string name="rootpw_state_set">root has a password.</string>
+    <!-- %1$s: a date (4 Dec 2026), or rootpw_day_unknown. -->
+    <string name="rootpw_state_set_changed">root has a password · last changed %1$s.</string>
+    <!-- Takes the place of a date in rootpw_state_set_changed: shadow recorded a day before 2015. -->
+    <string name="rootpw_day_unknown">on a day the router\'s clock did not know</string>
+    <string name="rootpw_state_locked">root\'s password is locked: logins with a password are refused. Setting one unlocks it.</string>
+    <string name="rootpw_state_unknown">Couldn\'t read root\'s entry in /etc/shadow, so the app can\'t say whether root has a password.</string>
+
+    <!-- System › Logs (#18). logread, dmesg, process names (hostapd, dnsmasq), "info+" (a
+         syslog priority) and the log lines themselves stay as they are. -->
+    <string name="logs_cd_export">export</string>
+    <!-- Under the source switch, the kernel buffer. %1$d: seconds between reads. -->
+    <plurals name="logs_kernel_sub">
+        <item quantity="one">back to boot · re-read every %1$d s · never cleared</item>
+        <item quantity="other">back to boot · re-read every %1$d s · never cleared</item>
+    </plurals>
+    <!-- Under the source switch, the system log. %1$d: lines read before following it live. -->
+    <plurals name="logs_system_sub">
+        <item quantity="one">%1$d recent line, then live</item>
+        <item quantity="other">%1$d recent lines, then live</item>
+    </plurals>
+    <string name="logs_cd_regex_on">regex search on</string>
+    <string name="logs_cd_regex_off">regex search off</string>
+    <!-- In the empty search field. %1$s: why the kernel buffer could not be read. -->
+    <string name="logs_search_error">couldn\'t read: %1$s</string>
+    <string name="logs_search_kernel">search kernel ring buffer</string>
+    <!-- %1$s: a process name (hostapd). -->
+    <string name="logs_search_source">search %1$s</string>
+    <string name="logs_search_all">search all sources</string>
+    <string name="logs_cd_clear">clear search</string>
+    <plurals name="logs_count_not_regex">
+        <item quantity="one">not a regex · %1$d match</item>
+        <item quantity="other">not a regex · %1$d match</item>
+    </plurals>
+    <plurals name="logs_count_match">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d match</item>
+    </plurals>
+    <plurals name="logs_count_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="logs_new_lines">
+        <item quantity="one">↓ %1$d new line</item>
+        <item quantity="other">↓ %1$d new lines</item>
+    </plurals>
+    <!-- A kernel line's source when it has no driver prefix. -->
+    <string name="logs_src_kernel">kernel</string>
+    <!-- A kernel line, tapped. %1$s: its driver or "kernel"; %2$s: seconds since boot (12.418221); %3$s: dmesg. -->
+    <string name="logs_kernel_detail">%1$s · %2$s s after boot · from %3$s</string>
+    <string name="logs_kernel_detail_no_time">%1$s · no timestamp · from %2$s</string>
+    <string name="logs_copy_line">Copy line</string>
+    <string name="logs_dismiss">Dismiss</string>
+    <!-- The demo's explained line. %1$d: hours of the lease; %2$s: an address; %3$s: a hostname. -->
+    <plurals name="logs_demo_granted">
+        <item quantity="one">DHCPACK — the router granted %2$s to \"%3$s\" for %1$d hour.</item>
+        <item quantity="other">DHCPACK — the router granted %2$s to \"%3$s\" for %1$d hours.</item>
+    </plurals>
+    <string name="logs_what_dhcp">What\'s DHCP?</string>
+    <string name="logs_source_system">System log</string>
+    <string name="logs_source_kernel">Kernel buffer</string>
+    <!-- When the kernel buffer's read failed without a reason. -->
+    <string name="logs_no_answer">The router did not answer.</string>
+    <!-- The line count's place while the kernel buffer's first read failed. -->
+    <string name="logs_read_failed">read failed</string>
+    <!-- %1$s: dmesg; %2$d: its exit status; %3$s: what it printed. -->
+    <string name="logs_dmesg_failed">%1$s failed (exit %2$d)</string>
+    <string name="logs_dmesg_failed_said">%1$s failed (exit %2$d): %3$s</string>
+
+    <!-- System › Factory reset (#18). Design 43. firstboot, /overlay, OpenWrt, SSIDs, addresses
+         and package names stay as they are. -->
+    <string name="reset_title">Factory reset</string>
+    <string name="reset_journal_screen">System › Factory reset</string>
+    <string name="reset_danger_zone">DANGER ZONE</string>
+    <string name="reset_connect">Connect to a router to reset it.</string>
+    <string name="reset_cannot_undo">CANNOT BE UNDONE</string>
+    <!-- %1$s: the router's hostname. -->
+    <string name="reset_question_named">Reset %1$s to factory defaults?</string>
+    <string name="reset_question">Reset this router to factory defaults?</string>
+    <!-- %1$s: the firmware release, 24.10.4. -->
+    <string name="reset_erases_release">Erases every setting in /overlay and reboots. Firmware %1$s stays; the router comes back as a fresh OpenWrt install.</string>
+    <string name="reset_erases">Erases every setting in /overlay and reboots. The firmware stays; the router comes back as a fresh OpenWrt install.</string>
+    <string name="reset_hold">Hold to reset &amp; reboot</string>
+    <string name="reset_what_you_lose">WHAT YOU LOSE</string>
+    <string name="reset_reading">Reading the config…</string>
+    <string name="reset_unread">Couldn\'t read the config — reset anyway only if you know what is on here.</string>
+    <!-- The loss lines. %1$s: the SSIDs; %2$s: reset_loss_disabled, set in bold. -->
+    <string name="reset_loss_wifi">Wi-Fi networks %1$s — radios come back %2$s</string>
+    <string name="reset_loss_disabled">disabled</string>
+    <string name="reset_loss_pppoe">PPPoE login</string>
+    <plurals name="reset_loss_forwards">
+        <item quantity="one">%1$d forward</item>
+        <item quantity="other">%1$d forwards</item>
+    </plurals>
+    <plurals name="reset_loss_rules">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+    <plurals name="reset_loss_reservations">
+        <item quantity="one">%1$d reservation</item>
+        <item quantity="other">%1$d reservations</item>
+    </plurals>
+    <!-- %1$s: the LAN address now; %2$s: the one a reset brings back (192.168.1.1). -->
+    <string name="reset_loss_lan">LAN %1$s → %2$s</string>
+    <!-- The same, then %3$s: what else goes (PPPoE login, 2 forwards, 3 rules). -->
+    <string name="reset_loss_lan_and">LAN %1$s → %2$s · %3$s</string>
+    <string name="reset_loss_credentials">Root password, this app\'s SSH key, and the host key — expect a changed-key warning</string>
+    <!-- %1$d: how many; %2$s: their names. -->
+    <plurals name="reset_loss_packages">
+        <item quantity="one">%1$d package you installed: %2$s</item>
+        <item quantity="other">%1$d packages you installed: %2$s</item>
+    </plurals>
+    <!-- %1$s: the backup's file name. -->
+    <string name="reset_backup_saved">Backup saved to this phone first · %1$s</string>
+    <!-- %1$d: files in the backup; %2$s: the backup's file name. -->
+    <plurals name="reset_backup_saved_files">
+        <item quantity="one">Backup saved to this phone first · %2$s · %1$d file</item>
+        <item quantity="other">Backup saved to this phone first · %2$s · %1$d files</item>
+    </plurals>
+    <string name="reset_no_backup">No backup on this phone yet — after the reset there is nothing to put back.</string>
+    <string name="reset_back_up_now">Back up now</string>
+    <!-- %1$s: the address a reset router answers on (192.168.1.1). -->
+    <string name="reset_wifi_note">If you reach this router over its Wi-Fi, there is no Wi-Fi after the reset — plug in by cable and re-add it at %1$s.</string>
+    <string name="reset_resetting">RESETTING — DON\'T POWER OFF</string>
+    <string name="reset_erasing">Erasing settings…</string>
+    <!-- %1$s: the address a reset router answers on (192.168.1.1). -->
+    <string name="reset_away">firstboot is away and the link is gone — that is expected. The router reboots as a fresh install at %1$s, with a new host key, so it comes back as a new entry rather than this one.</string>
+    <!-- %1$s: the backup's file name. -->
+    <string name="reset_settings_on_phone">Your settings are on this phone as %1$s — restore them from Backup once the router is added again.</string>
+    <string name="reset_started">Reset started — the router is rebooting.</string>
+    <string name="reset_started_dropped">Reset started — the link dropped, which is expected.</string>
+    <!-- %1$s: the transport's error. -->
+    <string name="reset_error_read">Couldn\'t read what a reset would erase: %1$s</string>
+    <string name="diag_journal_screen">System › Diagnostics</string>
+    <!-- %1$s: a package. -->
+    <string name="diag_journal_install">Install %1$s</string>
+    <!-- The install plan for a tool that has something to run after all. %1$s: the tool (Ping6); %2$s: what it runs (ping -6). -->
+    <string name="diag_install_nothing">Nothing to install: %1$s already runs %2$s on this router.</string>
+    <!-- Inside common_failed. %1$s: why the install did not answer, or what it said; %2$s: why the re-read failed. -->
+    <string name="diag_install_reread_failed_too">%1$s; re-reading the router failed too: %2$s</string>
+    <!-- Inside common_failed. %1$s: why the re-read failed. -->
+    <string name="diag_install_reread_failed">the install ran, but re-reading the router failed: %1$s</string>
+    <!-- Inside common_failed. %1$s: the package; %2$s: the tool. -->
+    <string name="diag_install_still_nothing">%1$s went in, but %2$s still has nothing to run.</string>
+    <!-- %1$s: the package; %2$s: the tool (Ping6); %3$s: what it runs (ping -6). -->
+    <string name="diag_install_done">Installed %1$s. %2$s runs %3$s.</string>
+    <string name="diag_install_done_hidden">Installed %1$s, but IPv6 no longer routes out, so %2$s stays hidden.</string>
+    <!-- The install did not answer, and the re-read found the package. %1$s: the package; %2$s: why it did not answer; %3$s: the tool; %4$s: what it runs. -->
+    <string name="diag_install_unanswered">%1$s is in, though the install didn\'t answer (%2$s). %3$s runs %4$s.</string>
+    <string name="diag_install_unanswered_hidden">%1$s is in, though the install didn\'t answer (%2$s), but IPv6 no longer routes out, so %3$s stays hidden.</string>
+    <string name="diag_connection_dropped">The connection dropped.</string>
+    <string name="diag_unreached">Couldn\'t reach the router; the run didn\'t start.</string>
+    <string name="diag_cut_off">Connection lost before the run finished.</string>
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_connect">Connect to a router to run diagnostics.</string>
+    <!-- %1$s: a package (iputils-ping). -->
+    <string name="diag_install_title">Install %1$s?</string>
+    <!-- After the install: switch to the tool. %1$s: the tool (Ping6). -->
+    <string name="diag_use_tool">Use %1$s</string>
+    <!-- %1$s: why the probe failed. -->
+    <string name="diag_load_error">Couldn\'t read the router\'s interfaces: %1$s</string>
+    <string name="diag_label_target">TARGET</string>
+    <string name="diag_label_recent">RECENT</string>
+    <string name="diag_label_source">SOURCE INTERFACE</string>
+    <!-- %1$s: the missing applets, ping6 and traceroute6. -->
+    <plurals name="diag_missing_v6">
+        <item quantity="one">%1$s isn\'t on this router\'s busybox.</item>
+        <item quantity="other">%1$s aren\'t on this router\'s busybox.</item>
+    </plurals>
+    <!-- %1$s: the tool (Ping6); %2$s: the package (iputils-ping). -->
+    <string name="diag_offer_needs">%1$s needs %2$s</string>
+    <!-- %1$s: what the tool then runs (ping -6). -->
+    <string name="diag_offer_then_runs">it then runs %1$s</string>
+    <string name="diag_target_hint">hostname or IP address</string>
+    <string name="diag_default_route">default route</string>
+    <!-- %1$s: a program with no interface option (nslookup). -->
+    <string name="diag_source_unused">not used by %1$s</string>
+    <string name="diag_routing_table">routing table</string>
+    <!-- %1$s: the interface option the tool would take (-I). -->
+    <string name="diag_no_flag">no %1$s · the routing table picks</string>
+    <string name="diag_routing_table_picks">the routing table picks</string>
+    <string name="diag_type_target">Type a target to see the command.</string>
+    <string name="diag_stop">Stop</string>
+    <string name="diag_stopping">Stopping…</string>
+    <!-- The run's state, beside its dot. -->
+    <string name="diag_phase_ready">ready</string>
+    <string name="diag_phase_running">running</string>
+    <string name="diag_phase_stopping">stopping</string>
+    <string name="diag_phase_done">done</string>
+    <string name="diag_phase_stopped">stopped</string>
+    <string name="diag_phase_failed">failed</string>
+    <string name="diag_did_not_start">the run did not start</string>
+    <!-- %1$d: echo replies; %2$d: requests sent. Chosen by %2$d. -->
+    <plurals name="diag_answered">
+        <item quantity="one">%1$d of %2$d answered</item>
+        <item quantity="other">%1$d of %2$d answered</item>
+    </plurals>
+    <plurals name="diag_hops">
+        <item quantity="one">%1$d hop</item>
+        <item quantity="other">%1$d hops</item>
+    </plurals>
+    <!-- How long the run took. %1$s: seconds (2.4). The space is a no-break space. -->
+    <string name="diag_seconds">%1$s s</string>
+    <!-- After a Stop. %1$d: the process id. -->
+    <string name="diag_stop_gone">Ended on the router: pid %1$d is gone.</string>
+    <!-- %1$d: the process id; %2$s: how it ends by itself (one of diag_ends_*). -->
+    <string name="diag_stop_running">pid %1$d is still running on the router; %2$s.</string>
+    <!-- %1$s: how it ends by itself (one of diag_ends_*). -->
+    <string name="diag_stop_unconfirmed">Couldn\'t confirm the router ended it; %1$s.</string>
+    <!-- Before the Stop's note when the app stopped a run that went on too long. %1$d: seconds. -->
+    <plurals name="diag_stop_timed_out">
+        <item quantity="one">Stopped by the app after %1$d s.</item>
+        <item quantity="other">Stopped by the app after %1$d s.</item>
+    </plurals>
+    <!-- How a run left going on the router ends without the app. -->
+    <string name="diag_ends_count">it ends by itself at its count</string>
+    <string name="diag_ends_hops">it ends by itself at its hop limit</string>
+    <string name="diag_ends_query">it ends by itself when its query times out</string>
+    <string name="diag_ends_limit">it ends by itself at its own limit</string>
+    <string name="diag_label_output">OUTPUT</string>
+    <string name="diag_output_empty">The router\'s output streams here as it prints.</string>
+    <string name="diag_share_title">Share the output</string>
+    <!-- Over ping's numbers. %1$d: replies so far. -->
+    <plurals name="diag_stats_so_far">
+        <item quantity="one">SO FAR · %1$d REPLY</item>
+        <item quantity="other">SO FAR · %1$d REPLIES</item>
+    </plurals>
+    <!-- %1$d: requests sent; %2$d: replies. Chosen by %2$d. -->
+    <plurals name="diag_stats_sent">
+        <item quantity="one">%1$d SENT · %2$d REPLY</item>
+        <item quantity="other">%1$d SENT · %2$d REPLIES</item>
+    </plurals>
+    <plurals name="diag_stats_replies">
+        <item quantity="one">%1$d REPLY</item>
+        <item quantity="other">%1$d REPLIES</item>
+    </plurals>
+    <string name="diag_stat_min">MIN</string>
+    <string name="diag_stat_avg">AVG</string>
+    <string name="diag_stat_max">MAX</string>
+    <string name="diag_stat_loss">LOSS</string>
+    <!-- Milliseconds, under ping's numbers. -->
+    <string name="diag_unit_ms">ms</string>
+
+    <!-- System › Time (#18). Design 16. uci keys and values (zonename, system.ntp.enabled), file
+         paths (/tmp/TZ, /tmp/localtime, fw4.state), daemon names (ntpd, sysntpd, chronyd), date
+         +%z, POSIX zone strings and offsets (+0530) stay as they are. -->
+    <string name="time_title">Time</string>
+    <string name="time_journal_screen">System › Time</string>
+    <!-- %1$s: the new zone (Asia/Kolkata). -->
+    <string name="time_journal_zone">Timezone → %1$s</string>
+    <!-- %1$s: a package (ntpd). -->
+    <string name="time_journal_install">Install %1$s</string>
+    <string name="time_journal_sync">Sync the clock now</string>
+    <string name="time_error_clock_silent">The router\'s clock did not answer</string>
+    <string name="time_error_no_answer">The router did not answer</string>
+    <!-- How pauses' ends were carried into the new zone. %1$s and %2$s: zone names. -->
+    <string name="time_shift_by_zone">tz database, %1$s → %2$s</string>
+    <!-- %1$s and %2$s: UTC offsets (+0000, +0530); %3$s: where the new one came from (time_source_*). -->
+    <string name="time_shift_by_offset">offsets now, %1$s → %2$s (%3$s)</string>
+    <string name="time_source_dry_run">the router\'s dry run</string>
+    <string name="time_source_phone">this phone\'s tz database</string>
+    <!-- Durations: d, h, min and s are units. Chosen by the last number. -->
+    <plurals name="time_span_d_h">
+        <item quantity="one">%1$d d %2$d h</item>
+        <item quantity="other">%1$d d %2$d h</item>
+    </plurals>
+    <plurals name="time_span_d">
+        <item quantity="one">%1$d d</item>
+        <item quantity="other">%1$d d</item>
+    </plurals>
+    <plurals name="time_span_h_min">
+        <item quantity="one">%1$d h %2$d min</item>
+        <item quantity="other">%1$d h %2$d min</item>
+    </plurals>
+    <plurals name="time_span_h">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <plurals name="time_span_min_s">
+        <item quantity="one">%1$d min %2$d s</item>
+        <item quantity="other">%1$d min %2$d s</item>
+    </plurals>
+    <plurals name="time_span_min">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="time_span_s">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+    <string name="time_no_servers">no servers</string>
+    <!-- A server list in one line. %1$s: the first server; %2$d: how many more. -->
+    <plurals name="time_servers_more">
+        <item quantity="one">%1$s +%2$d more</item>
+        <item quantity="other">%1$s +%2$d more</item>
+    </plurals>
+    <!-- %1$s: why the apply broke off. -->
+    <string name="time_broke_off">The last apply broke off before the router was read back: %1$s</string>
+    <!-- %1$s: a time server. -->
+    <string name="time_server_listed">%1$s is on the list already.</string>
+    <string name="time_pending_all">Unsaved time settings</string>
+    <string name="time_pending_zone">Unsaved timezone</string>
+    <string name="time_pending_ntp">Unsaved NTP settings</string>
+    <!-- One pause carried into the new zone. %1$s: the device; %2$s: its new end (22:00, or 05:00 Thu 3 Dec); %3$s: its old end; %4$s: the new end on the old end's day. -->
+    <string name="time_pause_line">%1$s pause: ends %2$s, rewritten %3$s → %4$s</string>
+    <!-- The same with the new zone's abbreviation (IST) as %3$s; the old end is %4$s, the new %5$s. -->
+    <string name="time_pause_line_abbr">%1$s pause: ends %2$s %3$s, rewritten %4$s → %5$s</string>
+    <string name="time_problem_pauses">The pauses\' ends cannot be carried into the new zone: the router\'s offset now is unknown.</string>
+    <string name="time_check_unread">Couldn\'t read the router back to check it.</string>
+    <!-- %1$s: what the router printed. -->
+    <string name="time_router_said">The router said: %1$s</string>
+    <!-- The journal's rollback line for a zone or NTP change. -->
+    <string name="time_rollback_none">none: a zone or NTP change can\'t cut the link</string>
+    <!-- %1$s: ntpd; %2$s: the package manager (opkg, apk); %3$s: time_clock_cause. -->
+    <string name="time_feed_failed">Couldn\'t get %1$s from the %2$s feed. %3$s</string>
+    <!-- Inside common_failed. -->
+    <string name="time_wait_change">wait for the change under way to finish.</string>
+    <!-- Inside common_failed. -->
+    <string name="time_install_unread">couldn\'t read the router back to check it.</string>
+    <!-- %1$s: what the package manager printed. -->
+    <string name="time_pm_said">The package manager said: %1$s</string>
+    <string name="time_ntpd_missing">ntpd still isn\'t on the router.</string>
+    <string name="time_installed_running">Installed — ntpd is running.</string>
+    <string name="time_installed_ntp_off">Installed — NTP is off, so ntpd starts once it is switched on.</string>
+    <string name="time_installed_no_server">Installed — no time server is set, so ntpd starts once one is added.</string>
+    <string name="time_installed_not_running">Installed, but ntpd is not running.</string>
+    <!-- Why a feed likely failed. %1$s: how far off the clock is (time_off_behind_phone); %2$s: the command that sets it (date -s 'YYYY-MM-DD hh:mm'). -->
+    <string name="time_clock_cause">The router\'s clock is %1$s, and the feeds are fetched over HTTPS: by that clock their certificates may not be valid yet, which is likely why this failed. Set the router\'s clock, then try again; with no ntpd yet, %2$s in the Terminal tab sets it.</string>
+    <!-- Why Sync now can't run. %1$s: a daemon (chronyd, sysntpd). -->
+    <string name="time_sync_busy">%1$s is already running; a second would fight it over the clock.</string>
+    <string name="time_sync_busy_foreign">Another ntpd is already running; a second would fight it over the clock.</string>
+    <!-- %1$s: a daemon (chronyd). -->
+    <string name="time_sync_other_keeps">%1$s keeps this router\'s clock with settings of its own; this card drives sysntpd and ISC ntpd only.</string>
+    <!-- %1$s: a daemon (chronyd). -->
+    <string name="time_sync_other_stopped">%1$s is installed but not running, so nothing keeps this router\'s clock. Start it from Services, where it keeps settings of its own; or remove it from Packages, and this card offers ntpd.</string>
+    <string name="time_sync_no_ntpd">This router\'s busybox has no ntpd.</string>
+    <string name="time_sync_ntp_off">NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts.</string>
+    <string name="time_sync_no_servers">No time servers are set.</string>
+    <string name="time_sync_no_usable">None of the servers is a hostname or an address.</string>
+    <string name="time_warn_sysntpd">busybox\'s ntpd still runs under sysntpd: two daemons set this clock. Applying an NTP change here stops sysntpd and takes it out of boot.</string>
+    <!-- %1$s: the other daemons (chronyd, or chronyd and sysntpd). -->
+    <plurals name="time_warn_also_runs">
+        <item quantity="one">%1$s also runs: two daemons set this clock.</item>
+        <item quantity="other">%1$s also run: two daemons set this clock.</item>
+    </plurals>
+    <!-- What the re-read after an apply found. %1$s: what uci holds; %2$s: what was written. -->
+    <string name="time_check_zonename">uci holds zonename \'%1$s\', not \'%2$s\'.</string>
+    <string name="time_check_timezone">uci holds timezone \'%1$s\', not \'%2$s\'.</string>
+    <string name="time_check_tmp_tz">/tmp/TZ reads \'%1$s\', not \'%2$s\': the reload did not take.</string>
+    <!-- %1$s: where /tmp/localtime points; %2$s: the zone. -->
+    <string name="time_check_localtime">/tmp/TZ is gone and /tmp/localtime points at %1$s, not %2$s.</string>
+    <string name="time_check_no_tz">/tmp/TZ is not there, and no /tmp/localtime names the zone.</string>
+    <!-- %1$s: the offset date prints (+0000); %2$s: the zone; %3$s: its offset now (+0530). -->
+    <string name="time_check_offset">date +%%z prints %1$s; %2$s reads %3$s now.</string>
+    <!-- %1$s: the value uci holds. -->
+    <string name="time_check_ntp_still_on">uci holds system.ntp.enabled=\'%1$s\', so NTP is still on.</string>
+    <string name="time_check_ntp_still_off">uci holds system.ntp.enabled=\'%1$s\', so NTP is still off.</string>
+    <!-- %1$s: the servers, comma-separated. -->
+    <string name="time_check_servers">uci holds the servers %1$s.</string>
+    <string name="time_check_servers_none">uci holds the servers (none).</string>
+    <string name="time_check_ntpd_still_running">ntpd is still running.</string>
+    <string name="time_check_ntpd_not_running">ntpd is not running.</string>
+    <!-- %1$s: the servers it does not ask. -->
+    <string name="time_check_ntpd_old_servers">ntpd is running without %1$s: it kept its old servers.</string>
+    <string name="time_check_sysntpd_runs">busybox\'s ntpd still runs under sysntpd.</string>
+    <string name="time_check_sysntpd_boot">sysntpd is still enabled at boot.</string>
+    <!-- %1$s: the device; %2$s: the end uci holds; %3$s: the end it should hold. -->
+    <string name="time_check_pause_uci">%1$s\'s pause: uci holds stop_date \'%2$s\', not \'%3$s\'.</string>
+    <string name="time_check_pause_not_live">%1$s\'s pause is not in the live firewall: fw4 loaded no rule for it.</string>
+    <!-- %1$s: the device; %2$s: the end the live firewall holds; %3$s: the end it should. -->
+    <string name="time_check_pause_live">%1$s\'s pause: the live firewall ends it %2$s, not %3$s.</string>
+    <string name="time_check_firewall_left">The firewall was left alone: its pauses and schedules keep the zone the clock still follows.</string>
+    <string name="time_check_firewall_stale">The firewall did not reload: its rules that match on time still run in the old zone.</string>
+    <!-- After a clean apply. %1$s: the router's time (20:41); %2$s: the zone's abbreviation (IST); %3$s: its offset (+0530); %4$s: what /tmp/TZ holds. -->
+    <string name="time_applied_tz_abbr">Applied — the router reads %1$s %2$s (%3$s); /tmp/TZ holds %4$s.</string>
+    <!-- %1$s: the router's time; %2$s: its offset; %3$s: what /tmp/TZ holds. -->
+    <string name="time_applied_tz">Applied — the router reads %1$s (%2$s); /tmp/TZ holds %3$s.</string>
+    <!-- %4$s: where /tmp/localtime points. -->
+    <string name="time_applied_lt_abbr">Applied — the router reads %1$s %2$s (%3$s); /tmp/localtime → %4$s.</string>
+    <string name="time_applied_lt">Applied — the router reads %1$s (%2$s); /tmp/localtime → %3$s.</string>
+    <!-- %1$s: what follows the new zone (time_applied_schedules, time_applied_pauses, both, or time_applied_rules). -->
+    <string name="time_applied_fw_reloaded">Firewall reloaded (fw4.state rewritten): %1$s.</string>
+    <string name="time_applied_fw_ran">Firewall reload ran (not confirmed: no fw4.state time): %1$s.</string>
+    <plurals name="time_applied_schedules">
+        <item quantity="one">%1$d schedule now follows the new zone</item>
+        <item quantity="other">%1$d schedules now follow the new zone</item>
+    </plurals>
+    <plurals name="time_applied_pauses">
+        <item quantity="one">%1$d pause ends at the same moment as before</item>
+        <item quantity="other">%1$d pauses end at the same moment as before</item>
+    </plurals>
+    <string name="time_applied_and">%1$s, and %2$s</string>
+    <string name="time_applied_rules">its rules on time follow the new zone</string>
+    <string name="time_applied_ntp_off_stopped">NTP is off — ntpd stopped.</string>
+    <string name="time_applied_ntp_off">NTP is off.</string>
+    <plurals name="time_applied_ntp_running">
+        <item quantity="one">NTP is on — ntpd running with %1$d server.</item>
+        <item quantity="other">NTP is on — ntpd running with %1$d servers.</item>
+    </plurals>
+    <string name="time_applied_ntp_on">NTP is on.</string>
+    <string name="time_applied_sysntpd_off">sysntpd stopped and taken out of boot.</string>
+    <!-- Sync now's verdict. %1$d: seconds. -->
+    <plurals name="time_sync_within">
+        <item quantity="one">The router\'s clock is within %1$d s of this phone\'s.</item>
+        <item quantity="other">The router\'s clock is within %1$d s of this phone\'s.</item>
+    </plurals>
+    <!-- After the verdict. %1$s: how far off the clock was (time_off_ahead_phone). -->
+    <string name="time_sync_was">It was %1$s.</string>
+    <!-- %1$s: the daemon (sysntpd); %2$s: how far off the clock still is. -->
+    <string name="time_sync_restarted_off">%1$s restarted, but the router\'s clock is still %2$s. Its time servers may not be answering.</string>
+    <!-- %1$s: how far off the clock still is. -->
+    <string name="time_sync_gave_up">ntpd gave up without setting the clock, and the router\'s clock is still %1$s.</string>
+    <!-- %1$s: ntpd's last line. -->
+    <string name="time_sync_it_said">It said: %1$s</string>
+    <string name="time_sync_finished_off">ntpd finished, but the router\'s clock is still %1$s.</string>
+    <string name="time_sync_unread">Couldn\'t read the router\'s clock back after the sync.</string>
+    <!-- %1$s: a duration (time_span_*). -->
+    <string name="time_off_behind_phone">%1$s behind this phone\'s</string>
+    <string name="time_off_ahead_phone">%1$s ahead of this phone\'s</string>
+    <string name="time_off_behind">%1$s behind</string>
+    <string name="time_off_ahead">%1$s ahead</string>
+    <!-- System › Time screen. -->
+    <string name="time_connect">Connect to a router to see its clock.</string>
+    <string name="time_reading">reading the router\'s clock over ssh…</string>
+    <!-- %1$s: why the re-read failed. -->
+    <string name="time_reread_failed">Couldn\'t re-read the router (%1$s). This is the last read that worked.</string>
+    <string name="time_section_timezone">TIMEZONE</string>
+    <string name="time_section_ntp">NTP</string>
+    <string name="time_clock_router">ROUTER</string>
+    <string name="time_clock_phone">THIS PHONE</string>
+    <plurals name="time_clocks_agree">
+        <item quantity="one">clocks agree to %1$d s</item>
+        <item quantity="other">clocks agree to %1$d s</item>
+    </plurals>
+    <!-- %1$s: time_off_behind or time_off_ahead. -->
+    <string name="time_router_clock_off">router clock %1$s</string>
+    <string name="time_not_compared">clocks not compared</string>
+    <string name="time_offset_unknown">router offset unknown</string>
+    <!-- %1$s: a duration (time_span_*). -->
+    <string name="time_local_apart">local time %1$s apart</string>
+    <string name="time_same_rules">same local time today, other DST dates</string>
+    <string name="time_same">same local time</string>
+    <!-- %1$s: the router's zone; %2$s: a duration (time_span_*). -->
+    <string name="time_note_offset">The router keeps local time in %1$s, so schedules and log times run %2$s off.</string>
+    <string name="time_note_rules">The router\'s zone (%1$s) reads the same as this phone\'s today, but changes for daylight saving on other dates, so schedules will run off for part of the year.</string>
+    <!-- %1$s: this phone's zone id; %2$s: the tzdata release (2025b). -->
+    <string name="time_phone_zone_unknown">This phone\'s zone (%1$s) isn\'t in the tzdata %2$s list — pick the router\'s zone below.</string>
+    <string name="time_use_phone_zone">Use this phone\'s zone</string>
+    <string name="time_staged_below">staged below</string>
+    <string name="time_no_zonename">no zonename</string>
+    <!-- zonename and timezone are uci option names. %1$s, %2$s: the staged values; %3$s, %4$s: the saved ones. -->
+    <string name="time_zone_uci_staged">→ zonename \'%1$s\' · timezone \'%2$s\'\n\u0020\u0020\u0020was \'%3$s\' · \'%4$s\'</string>
+    <string name="time_zone_uci">zonename \'%1$s\' · timezone \'%2$s\'</string>
+    <!-- %1$s: time_fw_schedules, time_fw_pauses, or both joined. -->
+    <string name="time_fw_on_clock">firewall · %1$s on the clock · a zone change reloads it</string>
+    <plurals name="time_fw_schedules">
+        <item quantity="one">%1$d schedule</item>
+        <item quantity="other">%1$d schedules</item>
+    </plurals>
+    <plurals name="time_fw_pauses">
+        <item quantity="one">%1$d pause</item>
+        <item quantity="other">%1$d pauses</item>
+    </plurals>
+    <!-- %1$s: what the clock follows (time_follows_tmp_tz, or a /usr/share/zoneinfo path). -->
+    <string name="time_not_live">The clock still follows %1$s: the saved zone was never reloaded. Applying a zone reloads it.</string>
+    <string name="time_follows_tmp_tz">\'%1$s\' in /tmp/TZ</string>
+    <string name="time_zone_title">Timezone</string>
+    <string name="time_tzdata">tzdata %1$s</string>
+    <string name="time_zone_search_hint">city, zone, IST or +05:30</string>
+    <string name="time_suggested">SUGGESTED</string>
+    <string name="time_all_zones">ALL ZONES</string>
+    <string name="time_zone_none">No zone matches \'%1$s\'.</string>
+    <string name="time_tag_router">ROUTER</string>
+    <string name="time_tag_phone">PHONE</string>
+    <string name="time_ntp_title">Sync with time servers</string>
+    <string name="time_cd_edit_servers">edit servers</string>
+    <string name="time_cd_remove_server">remove %1$s</string>
+    <string name="time_server_removed">− %1$s · removed</string>
+    <string name="time_add_server">Add server</string>
+    <!-- %1$s: servers, comma-separated. use_dhcp is a uci option. -->
+    <string name="time_ntpd_dhcp_peers">ntpd also asks %1$s, handed over by DHCP (use_dhcp).</string>
+    <string name="time_ntpd_offer">This router\'s busybox has no ntpd, and nothing else here keeps its time. The feeds\' ntpd (ISC) reads the settings on this card; its package starts it at once and at every boot.</string>
+    <!-- %1$s: an NTP program (chronyd). -->
+    <string name="time_status_other_keeps">%1$s keeps the clock</string>
+    <string name="time_status_foreign">another ntpd running</string>
+    <string name="time_status_other_installed">%1$s installed, not running</string>
+    <string name="time_status_none">no NTP daemon on this router</string>
+    <!-- %1$s: the service (sysntpd, ntpd). -->
+    <string name="time_status_running">%1$s running</string>
+    <string name="time_status_not_running">%1$s not running</string>
+    <string name="time_status_off">NTP off · ntpd stopped</string>
+    <string name="time_installing">Installing…</string>
+    <string name="time_install_ntpd">Install ntpd</string>
+    <string name="time_syncing">Syncing…</string>
+    <string name="time_sync_now">Sync now</string>
+    <string name="time_sync_after_change">Sync now runs on the router\'s NTP as it is now: apply or cancel the NTP change first.</string>
+    <string name="time_add_title">Add a time server</string>
+    <string name="time_add_hint">pool.ntp.org or an address</string>
+    <string name="time_add_error">A hostname or an IP address that is not on the list yet.</string>
+    <string name="time_install_title">Install ntpd?</string>
+    <!-- system.ntp is a uci section. -->
+    <string name="time_install_blurb">ISC ntpd, from the router\'s package feed. It reads system.ntp — the switch and the servers on this card — and its package starts it now and at every boot.</string>
+    <string name="time_review_title">Review time settings</string>
+    <string name="time_review_blurb">These run on the router when you apply: the batch, its commit, then the reload that makes it live. No connection drops and nothing reboots.</string>
+    <!-- A comment line in the uci batch shown. -->
+    <string name="time_review_reload_only"># uci already holds this zone; only the reload runs</string>
+    <string name="time_dry_run_label">DRY RUN · NOTHING CHANGES</string>
+    <string name="time_dry_running">running on the router…</string>
+    <!-- %1$s: a UTC offset (+0530); %2$s: a zone name. -->
+    <string name="time_dry_disagrees">The router reads this string as %1$s, which is not the offset this phone\'s tz database has for %2$s now.</string>
+    <string name="time_pauses_label">PAUSES · SAME MOMENT, NEW ZONE</string>
+    <!-- %1$s: time_shift_by_zone or time_shift_by_offset. -->
+    <string name="time_converted_with">Converted with the %1$s.</string>
+    <!-- %1$s: time_reload_rules, time_reload_pauses, or both (common_list_and). -->
+    <string name="time_reload_note">The firewall reloads after the zone: %1$s match on time, and nft turns those times into UTC as it loads. Without it they would keep the old zone until the next reload.</string>
+    <!-- %2$s: up to three rule names. -->
+    <plurals name="time_reload_rules">
+        <item quantity="one">%1$d rule with a schedule (%2$s)</item>
+        <item quantity="other">%1$d rules with a schedule (%2$s)</item>
+    </plurals>
+    <plurals name="time_reload_pauses">
+        <item quantity="one">%1$d pause</item>
+        <item quantity="other">%1$d pauses</item>
+    </plurals>
+
+    <!-- System › SSH keys: the router's authorized_keys. -->
+    <!-- %1$s: why, in the transport's words. -->
+    <string name="sshkeys_error_read">Couldn\'t read authorized_keys: %1$s</string>
+    <!-- Reasons shown after "Failed: ". -->
+    <string name="sshkeys_reason_not_public">that is not a public key line. Paste the contents of a .pub file — it starts with ssh-ed25519 or ssh-rsa.</string>
+    <string name="sshkeys_reason_not_landed">the key did not land in the file</string>
+    <string name="sshkeys_reason_still_there">the key is still in the file.</string>
+    <string name="sshkeys_reason_gone">the key is no longer in the file.</string>
+    <string name="sshkeys_reason_label_unchanged">the label did not change on the router.</string>
+    <string name="sshkeys_reason_no_app_key">this router has no app key stored. Re-add it from the router list to generate one.</string>
+    <string name="sshkeys_add_already">That key is already installed.</string>
+    <!-- %1$s: the start of the key's SHA256 fingerprint. -->
+    <string name="sshkeys_installed">Installed %1$s…</string>
+    <!-- %1$s: the key's label, or its type when it has none. -->
+    <string name="sshkeys_removed">Removed %1$s</string>
+    <string name="sshkeys_rename_same">That is already its label.</string>
+    <string name="sshkeys_renamed">Renamed to %1$s</string>
+    <!-- A key whose line has no comment. -->
+    <string name="sshkeys_no_label">(no label)</string>
+    <string name="sshkeys_app_key_already">The app\'s key is already installed.</string>
+    <string name="sshkeys_app_key_installed">Installed the app\'s key</string>
+    <!-- Why a key is not offered for removal. -->
+    <string name="sshkeys_block_app_key">This is the key WrtPulse is signed in with. Removing it ends this session and the app cannot reconnect.</string>
+    <string name="sshkeys_block_last_key">This is the only key, and dropbear is not accepting root\'s password. Removing it locks you out of this router until you reach it physically.</string>
+    <string name="sshkeys_warn_last_key">That was the last key. Password login is still enabled, so you are not locked out — but the app will fall back to a password.</string>
+    <!-- The change journal's entries. %1$s: the key's label or type; %2$s: the start of its fingerprint. -->
+    <string name="sshkeys_journal_screen">System › SSH keys</string>
+    <string name="sshkeys_journal_add">Add SSH key %1$s (%2$s…)</string>
+    <string name="sshkeys_journal_remove">Remove SSH key %1$s (%2$s…)</string>
+    <!-- %1$s: the old label; %2$s: the new one. -->
+    <string name="sshkeys_journal_relabel">Relabel SSH key %1$s → %2$s</string>
+
+    <!-- System › SSH keys: the screen. -->
+    <string name="sshkeys_title">SSH keys</string>
+    <string name="sshkeys_no_router">Connect to a router to manage keys.</string>
+    <string name="sshkeys_install_app_key">Install the app\'s key</string>
+    <string name="sshkeys_add">Add a key</string>
+    <string name="sshkeys_section_none">NO KEYS INSTALLED</string>
+    <string name="sshkeys_section_keys">AUTHORIZED KEYS</string>
+    <string name="sshkeys_none_note">Nothing can log in with a key. Only the password stands between this router and anyone on the network.</string>
+    <string name="sshkeys_who">WHO CAN LOG IN</string>
+    <!-- Tag: how many keys are in authorized_keys. -->
+    <plurals name="sshkeys_count">
+        <item quantity="one">%1$d KEY</item>
+        <item quantity="other">%1$d KEYS</item>
+    </plurals>
+    <string name="sshkeys_signs_in_own">WrtPulse signs in with its own key</string>
+    <string name="sshkeys_has_key_absent">WrtPulse has a key, but it is not on this router</string>
+    <string name="sshkeys_signs_in_password">WrtPulse signs in with a password</string>
+    <string name="sshkeys_paste_label">PUBLIC KEY LINE</string>
+    <string name="sshkeys_paste_hint">The contents of a .pub file — never the private half.</string>
+    <string name="sshkeys_install_this">Install this key</string>
+    <string name="sshkeys_cd_rename">rename</string>
+    <!-- A key that is not offered for removal. -->
+    <string name="sshkeys_cd_protected">protected</string>
+    <!-- Tag on the key the app signs in with. -->
+    <string name="sshkeys_tag_this_app">THIS APP</string>
+    <string name="sshkeys_password_label">PASSWORD LOGIN</string>
+    <string name="sshkeys_password_accepted">ACCEPTED</string>
+    <string name="sshkeys_password_off">OFF</string>
+    <string name="sshkeys_password_open">A password still gets you in, so the keys above are a convenience rather than a lock.</string>
+    <string name="sshkeys_password_refused">dropbear is refusing root\'s password. Only the keys above can log in as root.</string>
+    <!-- Why the app shows the commands to turn passwords off rather than running them. -->
+    <string name="sshkeys_password_note">Turning passwords off takes a dropbear restart, which ends this session — and if the key does not work you are locked out until you can reach the router physically. The app shows the commands rather than running them for you.</string>
+    <string name="sshkeys_rename_title">Rename this key</string>
+    <string name="sshkeys_rename_body">The label is the comment on its line in authorized_keys. It changes nothing about who can log in.</string>
+    <string name="sshkeys_label">LABEL</string>
+    <!-- %1$s: the label as it will be written, after unsafe characters are dropped. -->
+    <string name="sshkeys_rename_saved_as">Will be saved as %1$s.</string>
+    <string name="sshkeys_rename_now">That is its label now.</string>
+    <string name="sshkeys_rename_blank">Blank leaves it with no label.</string>
+    <!-- The characters a label may hold; ". _ @ -" are the characters themselves. -->
+    <string name="sshkeys_rename_alphabet">Letters, digits, spaces and . _ @ -</string>
+    <string name="sshkeys_remove_title">Remove this key?</string>
+    <string name="sshkeys_remove_body">Whoever holds this key loses access to the router.</string>
+
+    <!-- System › SSH keys › Use my own key (#3): a private key the user brings. -->
+    <!-- Why a paste or a picked file is not a key the app can use. %1$d: the file's size in KB. -->
+    <string name="keyimport_read_too_big">That is %1$d KB. A private key is a few KB at most, so this isn\'t one.</string>
+    <string name="keyimport_read_empty">There is nothing in it.</string>
+    <string name="keyimport_read_public">That is a public key, the half that goes on the router. Use the private half: the file without .pub.</string>
+    <string name="keyimport_read_unknown">That isn\'t a private key WrtPulse can read. It reads OpenSSH, PEM, PKCS#8 and PuTTY (.ppk) keys.</string>
+    <string name="keyimport_read_flattened">Its line breaks were lost on the way here, so it can\'t be read. Choose the file instead.</string>
+    <string name="keyimport_read_cant">WrtPulse can\'t read this key. It may be a kind it doesn\'t sign in with, like DSA or a security-key handle (-sk), or a damaged copy.</string>
+    <!-- %1$s: the key file's format, as its header names it: OpenSSH, PEM, PKCS#8, PuTTY. -->
+    <string name="keyimport_read_cant_format">WrtPulse can\'t read this %1$s key. It may be a kind it doesn\'t sign in with, like DSA or a security-key handle (-sk), or a damaged copy.</string>
+    <string name="keyimport_unlock_needs_passphrase">It is encrypted. Type its passphrase.</string>
+    <string name="keyimport_unlock_halves">Its private half doesn\'t match its public half, so it can\'t sign in.</string>
+    <string name="keyimport_unlock_rewrite">WrtPulse read it but couldn\'t rewrite it in the form it keeps keys in.</string>
+    <string name="keyimport_unlock_wrong">That passphrase didn\'t unlock it.</string>
+    <!-- %1$s: the ssh-keygen command that rewrites the key, kept as typed. -->
+    <string name="keyimport_unlock_wrong_pkcs8">That passphrase didn\'t unlock it. If it is right, the key uses an older PKCS#8 cipher WrtPulse can\'t read; `%1$s` rewrites it in OpenSSH form.</string>
+    <!-- Key types the app can't sign in with. ssh-dss, Ed448 are the key types' names. -->
+    <string name="keyimport_refuse_dsa">It is a DSA key (ssh-dss). OpenSSH and dropbear stopped taking those as too weak, and WrtPulse can\'t sign in with one.</string>
+    <string name="keyimport_refuse_ed448">It is an Ed448 key. dropbear has no Ed448, and WrtPulse can\'t sign in with one.</string>
+    <string name="keyimport_refuse_unknown">WrtPulse couldn\'t tell what kind of key it is.</string>
+    <!-- %1$s: the key's type as the file names it (ssh-xyz). -->
+    <string name="keyimport_refuse_type">WrtPulse can\'t sign in with a %1$s key.</string>
+    <!-- %1$s: the key's kind (Ed25519, ECDSA P-384, RSA); %2$s: the kinds this router's dropbear takes, as dropbearkey lists them ("ed25519, rsa"). -->
+    <string name="keyimport_router_refuses">dropbear on this router can\'t use %1$s keys. It takes %2$s.</string>
+    <string name="keyimport_blocked_same">WrtPulse already signs in to this router with this key.</string>
+    <string name="keyimport_blocked_root_blank">root has no password on this router, so dropbear lets any login in as root and a fresh login can\'t prove this key. Set root\'s password first (System › Root password).</string>
+    <string name="keyimport_blocked_options">This key is on the router with options in front of it (like from= or command=). Those may stop the commands WrtPulse runs, so it won\'t sign in with it or add a second line.</string>
+    <string name="keyimport_blocked_unsafe">WrtPulse can\'t write this key\'s line safely.</string>
+    <!-- A key as a sentence names it when it has no label. %1$s: its kind (Ed25519, RSA). -->
+    <string name="keyimport_key_kind">%1$s key</string>
+    <string name="keyimport_error_read">Couldn\'t read authorized_keys.</string>
+    <string name="keyimport_use_first">Read and unlock a key first.</string>
+    <string name="keyimport_use_running">A switch is already running.</string>
+    <string name="keyimport_use_unread">This router\'s authorized_keys hasn\'t been read, so nothing was tried. Read it again first.</string>
+    <string name="keyimport_use_unexpected">Stopped on an unexpected error. The steps above show how far it got.</string>
+    <string name="keyimport_use_read_failed">Couldn\'t read authorized_keys, so nothing was tried.</string>
+    <string name="keyimport_use_moved">authorized_keys changed since this screen read it, so nothing was written. What runs above is up to date now: check it, then press again.</string>
+    <!-- The steps of a switch, in order. -->
+    <string name="keyimport_step_add">Add it to authorized_keys</string>
+    <!-- %1$s@%2$s: the user and the router the login goes to (root@192.168.1.1). -->
+    <string name="keyimport_step_prove">Prove it: a fresh login as %1$s@%2$s with this key</string>
+    <string name="keyimport_step_keep">Keep it for this router, sealed with the Android Keystore</string>
+    <!-- %1$s: the key's label, or its kind. -->
+    <string name="keyimport_step_remove">Take the app\'s own key, %1$s, off the router</string>
+    <string name="keyimport_step_take_back">Take it back out of authorized_keys</string>
+    <!-- What a step came to, under its name. -->
+    <string name="keyimport_detail_no_answer">the router didn\'t answer</string>
+    <string name="keyimport_detail_landed">re-read: it is in the file</string>
+    <!-- %1$s: the no-op command the fresh login ran. -->
+    <string name="keyimport_detail_proved">signed in with it alone and ran %1$s</string>
+    <string name="keyimport_detail_not_kept">couldn\'t write it to this phone</string>
+    <string name="keyimport_detail_signs_in">WrtPulse signs in to this router with it now</string>
+    <string name="keyimport_detail_reread_failed">couldn\'t re-read authorized_keys</string>
+    <string name="keyimport_detail_still_there">it is still in the file</string>
+    <string name="keyimport_detail_gone">re-read: it is gone</string>
+    <string name="keyimport_detail_maybe_there">it may still be in the file</string>
+    <string name="keyimport_detail_refused">the router refused the key</string>
+    <!-- %1$s: the no-op command; %2$d: its exit status. -->
+    <string name="keyimport_detail_proof_exit">signed in, but %1$s exited %2$d</string>
+    <!-- How a switch that did not happen ended. -->
+    <string name="keyimport_failed_not_landed">The key didn\'t land in authorized_keys, so nothing switched.</string>
+    <string name="keyimport_failed_not_kept">The key works, but WrtPulse couldn\'t keep it on this phone, so nothing switched.</string>
+    <string name="keyimport_refused_auth">The router refused a login with this key, so nothing switched.</string>
+    <!-- %1$s: the key's kind (Ed25519, ECDSA P-384). Said when dropbear's key types could not be read. -->
+    <string name="keyimport_refused_auth_type">The router refused a login with this key, so nothing switched. dropbear may not take %1$s keys.</string>
+    <string name="keyimport_refused_host_key">The router\'s host key didn\'t match the one pinned for it, so the key wasn\'t tried and nothing switched.</string>
+    <!-- %1$s: the no-op command; %2$d: its exit status. -->
+    <string name="keyimport_refused_proof">A login with this key worked, but `%1$s` failed on it (exit %2$d), so nothing switched.</string>
+    <!-- %1$s: why the connection failed, in the transport's words. -->
+    <string name="keyimport_refused_other">Couldn\'t open a fresh login to prove it (%1$s), so nothing switched.</string>
+    <!-- After a failed switch that had added the key's line. -->
+    <string name="keyimport_back_done">The line this added was taken back out.</string>
+    <string name="keyimport_back_maybe">The line this added may still be in authorized_keys; the list below shows.</string>
+    <!-- Taking the app's old key off after a switch. Shown after "Failed: ". -->
+    <string name="keyimport_reason_nothing">nothing to take off.</string>
+    <string name="keyimport_reason_busy">something is already running.</string>
+    <string name="keyimport_reason_read">couldn\'t read authorized_keys.</string>
+    <!-- %1$s: the old key's label, or its kind. -->
+    <string name="keyimport_reason_way_in">the key WrtPulse signs in with isn\'t in authorized_keys, so %1$s stays.</string>
+    <string name="keyimport_reason_still_signs">WrtPulse still signs in with %1$s.</string>
+    <string name="keyimport_reason_reread">couldn\'t re-read authorized_keys.</string>
+    <string name="keyimport_reason_still_there">it is still in the file.</string>
+    <!-- %1$s: what the router printed, in its own words. -->
+    <string name="keyimport_reason_said">%1$s.</string>
+    <string name="keyimport_removed">Took %1$s off the router</string>
+    <!-- The change journal's entries. -->
+    <string name="keyimport_journal_screen">System › SSH keys › Use my own key</string>
+    <string name="keyimport_journal_switch">Switch to the imported key %1$s</string>
+    <string name="keyimport_journal_remove">Remove the app\'s old key %1$s</string>
+    <!-- One step in the journal's read-back: "Add it to authorized_keys: done (re-read: it is in the file)". -->
+    <string name="keyimport_journal_step">%1$s: %2$s</string>
+    <string name="keyimport_journal_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="keyimport_state_pending">pending</string>
+    <string name="keyimport_state_running">running</string>
+    <string name="keyimport_state_done">done</string>
+    <string name="keyimport_state_failed">failed</string>
+    <!-- System › SSH keys › Use my own key: the card. -->
+    <string name="keyimport_title">Use a key you already have</string>
+    <string name="keyimport_note_file_unreadable">Couldn\'t read that file.</string>
+    <string name="keyimport_note_clipboard_empty">The clipboard has no text in it.</string>
+    <!-- %1$s: the router's name. What the app signs in with today decides which. -->
+    <string name="keyimport_in_place_password">WrtPulse signs in to %1$s with it, in place of the password.</string>
+    <string name="keyimport_in_place_own">WrtPulse signs in to %1$s with it, in place of its own.</string>
+    <string name="keyimport_in_place_current">WrtPulse signs in to %1$s with it, in place of the key it uses now.</string>
+    <string name="keyimport_label_key">PRIVATE KEY</string>
+    <string name="keyimport_choose_file">Choose file</string>
+    <string name="keyimport_label_passphrase">PASSPHRASE</string>
+    <string name="keyimport_tag_encrypted">ENCRYPTED</string>
+    <string name="keyimport_passphrase_once">used once, not kept</string>
+    <string name="keyimport_cd_hide">Hide passphrase</string>
+    <string name="keyimport_cd_show">Show passphrase</string>
+    <string name="keyimport_unlocked">Unlocked on this phone. The passphrase is gone.</string>
+    <string name="keyimport_sealed">Sealed with the Android Keystore. Never leaves this phone.</string>
+    <string name="keyimport_unlocking">Unlocking…</string>
+    <string name="keyimport_proving">Proving…</string>
+    <string name="keyimport_unlock">Unlock</string>
+    <string name="keyimport_use">Use this key</string>
+    <!-- The pasted key's body, hidden. %1$s: a row of dots; %2$d: its size in bytes. -->
+    <plurals name="keyimport_key_hidden">
+        <item quantity="one">%1$s %2$d B, hidden</item>
+        <item quantity="other">%1$s %2$d B, hidden</item>
+    </plurals>
+    <string name="keyimport_paste_prompt">Paste the private key here, or choose its file.</string>
+    <string name="keyimport_not_usable">Not a key WrtPulse can use.</string>
+    <!-- Key file formats; the names stay as they are. -->
+    <string name="keyimport_formats">OpenSSH, PEM, PKCS#8 or PuTTY .ppk</string>
+    <string name="keyimport_fingerprint_hidden">Its fingerprint is inside the encryption.</string>
+    <string name="keyimport_well_unlock_first">Unlock it to see which key it is and whether this router has it.</string>
+    <string name="keyimport_well_reading">Reading this router\'s authorized_keys…</string>
+    <!-- %1$s: the key's label on the router, or its kind. -->
+    <string name="keyimport_well_on_router">already on this router as %1$s</string>
+    <string name="keyimport_well_not_yet">not authorized on this router yet; it is added first</string>
+    <string name="keyimport_read_again">Read again</string>
+    <!-- Heading over the commands a switch runs, before it runs them. -->
+    <string name="keyimport_what_runs">WHAT RUNS</string>
+    <string name="keyimport_runs_note">on a fresh login with this key alone, to the same router</string>
+    <string name="keyimport_writes_nothing">Nothing is written to the router.</string>
+    <!-- After a switch. %1$s: the router's name; %2$s: the key's label, or its kind. -->
+    <string name="keyimport_switched_added">WrtPulse signs in to %1$s with %2$s now, added to authorized_keys and proved with a fresh login.</string>
+    <string name="keyimport_switched">WrtPulse signs in to %1$s with %2$s now, proved with a fresh login.</string>
+    <string name="keyimport_wrote_nothing">Nothing was written to the router.</string>
+    <!-- %1$s: the app's old key, by label or kind. -->
+    <string name="keyimport_switched_removed">The app\'s own key, %1$s, is off the router.</string>
+    <!-- %1$s: why, as the steps above say it. -->
+    <string name="keyimport_switched_removal_failed">The app\'s own key couldn\'t be taken off: %1$s.</string>
+    <string name="keyimport_switched_password_dropped">WrtPulse no longer keeps this router\'s password.</string>
+    <string name="keyimport_switched_kept_generated">The app\'s own key, %1$s, is still on the router. Nothing holds it now.</string>
+    <string name="keyimport_switched_kept">The key it used before, %1$s, stays on the router.</string>
+    <string name="keyimport_taking_off">Taking it off…</string>
+    <string name="keyimport_take_off">Take %1$s off the router</string>
+    <!-- Under the button: what happens around the switch. %1$s: the app's old key, by label or kind. -->
+    <string name="keyimport_foot_remove">Proved with a fresh login first. Then the app\'s own key, %1$s, comes off this router.</string>
+    <string name="keyimport_foot_password_nothing">Proved with a fresh login first. Nothing is written to the router, and WrtPulse stops keeping this router\'s password.</string>
+    <string name="keyimport_foot_password">Proved with a fresh login first. Then WrtPulse stops keeping this router\'s password.</string>
+    <string name="keyimport_foot_kept_generated">Proved with a fresh login first. Nothing is written to the router: the app\'s own key, %1$s, stays until you take it off.</string>
+    <string name="keyimport_foot_nothing">Proved with a fresh login first. Nothing is written to the router.</string>
+    <string name="keyimport_foot_kept">Proved with a fresh login first. The key it uses now, %1$s, stays on the router.</string>
+    <string name="keyimport_foot_proved">Proved with a fresh login first.</string>
+
+    <!-- System › Change journal (#25): every change the app applied to a router, kept on this
+         phone. An entry is stored in the language shown when the change was made; these are the
+         page's own words and the ones the stores' entries are made of. uci paths, values and
+         commands stay as they are. -->
+    <!-- The area filter chips (also a tag on each row, upper-cased). -->
+    <string name="journal_area_wireless">Wireless</string>
+    <string name="journal_area_network">Network</string>
+    <string name="journal_area_firewall">Firewall</string>
+    <string name="journal_area_clients">Clients</string>
+    <string name="journal_area_vpn">VPN</string>
+    <string name="journal_area_system">System</string>
+    <!-- The verdict badge on an entry. -->
+    <string name="journal_result_kept">KEPT</string>
+    <string name="journal_result_rolled_back">ROLLED BACK</string>
+    <string name="journal_result_failed">FAILED</string>
+    <!-- Under the filters. %1$s: the router; %2$d: how many entries are kept (500). -->
+    <string name="journal_scope">%1$s · on this phone · last %2$d · secrets masked</string>
+    <string name="journal_reading">Reading the journal…</string>
+    <string name="journal_empty">Nothing applied to this router from this phone yet. Each change you apply shows here: what changed, the commands, and what the router kept.</string>
+    <!-- %1$s: an area (journal_area_*). -->
+    <string name="journal_empty_area">Nothing in %1$s yet.</string>
+    <string name="journal_demo">Demo router. Connect to a router and every change you apply to it is listed here.</string>
+    <!-- Day headers, upper case. %1$s: the date, "2 DEC"; in journal_day_other %1$s is the weekday, "MON", and %2$s the date. -->
+    <string name="journal_day_today">TODAY · %1$s</string>
+    <string name="journal_day_yesterday">YESTERDAY · %1$s</string>
+    <string name="journal_day_other">%1$s · %2$s</string>
+    <!-- When an entry was made. %1$s: the time, 20:12:04; in journal_stamp_other %1$s is the date, "30 Nov", and %2$s the time. -->
+    <string name="journal_stamp_today">Today %1$s</string>
+    <string name="journal_stamp_yesterday">Yesterday %1$s</string>
+    <string name="journal_stamp_other">%1$s %2$s</string>
+    <!-- %1$s: when (journal_stamp_*); %2$s: the screen it was applied from, "Network › Firewall". -->
+    <string name="journal_when_from">%1$s · from %2$s</string>
+    <!-- Labels beside an entry's facts. -->
+    <string name="journal_fact_exit">Exit code</string>
+    <string name="journal_fact_read_back">Read back</string>
+    <string name="journal_fact_rollback">Rollback</string>
+    <string name="journal_fact_why">Why</string>
+    <string name="journal_fact_wrong">What went wrong</string>
+    <string name="journal_share_chooser">Share this change</string>
+    <string name="journal_kept_note">Kept on this phone only. Secrets are masked before an entry is stored, so Copy and Share never carry one.</string>
+    <!-- The text Copy and Share hand over. %1$s: the entry's title; %2$s: its verdict (journal_result_*). -->
+    <string name="journal_share_title">%1$s — %2$s</string>
+    <!-- %1$s: the exit code, or common_no_reply. -->
+    <string name="journal_share_exit">Exit code: %1$s</string>
+    <string name="journal_share_read_back">Read back: %1$s</string>
+    <string name="journal_share_rollback">Rollback: %1$s</string>
+    <string name="journal_share_why">Why: %1$s</string>
+    <!-- The row's second line: the size of a kept change. -->
+    <plurals name="journal_meta_ops">
+        <item quantity="one">%1$d op</item>
+        <item quantity="other">%1$d ops</item>
+    </plurals>
+    <plurals name="journal_meta_commands">
+        <item quantity="one">%1$d command</item>
+        <item quantity="other">%1$d commands</item>
+    </plurals>
+    <!-- A rolled-back change with no reason given; also the rollback line's default. -->
+    <string name="journal_rollback_put_back">put back</string>
+    <!-- Why an entry failed when the screen was left before the router replied. -->
+    <string name="journal_left_early">Left before the router answered; the change may still have landed.</string>
+    <!-- The title of an entry the app could not mask. %1$s: its area (journal_area_*). -->
+    <string name="journal_title_area_change">%1$s change</string>
+    <!-- Stored in place of the commands of an entry the app could not mask. -->
+    <string name="journal_not_stored">(not stored: the app couldn\'t mask this entry)</string>
+    <!-- Titles made from a uci diff. %1$s: a uci path, radio0.channel; values are quoted as uci holds them. -->
+    <string name="journal_title_changed">%1$s changed</string>
+    <!-- %2$s: the old value; %3$s: the new one. -->
+    <string name="journal_title_from_to">%1$s %2$s → %3$s</string>
+    <string name="journal_title_set_to">%1$s set to %2$s</string>
+    <string name="journal_title_removed">%1$s removed</string>
+    <!-- A new uci section. %1$s: it, firewall.block_printer; %2$d: its lines. -->
+    <plurals name="journal_title_added">
+        <item quantity="one">Added %1$s (%2$d line)</item>
+        <item quantity="other">Added %1$s (%2$d lines)</item>
+    </plurals>
+    <!-- %1$s: what was changed, "Firewall"; %2$d: how many changes. -->
+    <plurals name="journal_title_changes">
+        <item quantity="one">%1$s · %2$d change</item>
+        <item quantity="other">%1$s · %2$d changes</item>
+    </plurals>
+
+    <!-- System › About: the app, this build, and the libraries it ships. Library names,
+         licences (SPDX ids) and URLs stay in code. -->
+    <string name="about_tagline">OpenWrt from your phone, over SSH. Nothing runs on the router but the shell commands it shows you first.</string>
+    <string name="about_version">Version</string>
+    <!-- %1$s: the version, 1.4.0; %2$d: the build number. -->
+    <string name="about_version_build">%1$s (build %2$d)</string>
+    <string name="about_package">Package</string>
+    <!-- Beside the lowest Android version the app runs on. -->
+    <string name="about_android">Android</string>
+    <string name="about_section_links">LINKS</string>
+    <string name="about_link_source">Source code</string>
+    <string name="about_link_website">Website</string>
+    <string name="about_link_rate">Rate on Google Play</string>
+    <!-- Also on the Dashboard's rating card. -->
+    <string name="about_link_report">Report a problem</string>
+    <string name="about_link_privacy">Privacy policy</string>
+    <string name="about_section_libraries">OPEN-SOURCE LIBRARIES</string>
+    <string name="about_libraries_note">Versions are the ones this build was compiled against. Tap a library to open its project page.</string>
+    <!-- What the app uses each library for. -->
+    <string name="about_lib_kotlin">Language and standard library</string>
+    <string name="about_lib_coroutines">SSH calls and live refresh off the main thread</string>
+    <string name="about_lib_compose">Every screen, including Material 3</string>
+    <string name="about_lib_activity">Activity host and back handling</string>
+    <string name="about_lib_core">Kotlin extensions for the framework</string>
+    <string name="about_lib_lifecycle">Lifecycle-aware refresh and state</string>
+    <string name="about_lib_room">Saved routers and client names, on this phone</string>
+    <string name="about_lib_biometric">Screen-lock gate on saved credentials</string>
+    <string name="about_lib_jsch">The SSH client every router command runs over</string>
+    <string name="about_lib_bouncycastle">curve25519 and ed25519 for JSch on Android</string>
+    <string name="about_lib_zxing">Draws the QR code that shares a Wi-Fi network</string>
+    <string name="about_lib_work">The 15-minute background check behind alerts and the widget</string>
+    <string name="about_lib_glance">Draws the home-screen widget</string>
+
+    <!-- System › Alerts (#17): what the background check watches on one router. -->
+    <string name="alerts_title">Alerts</string>
+    <!-- %1$d: minutes between checks (15); %2$s: the router's name. -->
+    <plurals name="alerts_cost">
+        <item quantity="one">Every %1$d minute the phone opens a short SSH session to %2$s and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads. Turn every alert off, with no home-screen widget placed, and nothing runs in the background.</item>
+        <item quantity="other">Every %1$d minutes the phone opens a short SSH session to %2$s and reads about 20 kB, signing in with the saved credentials without the screen-lock prompt. It only reads. Turn every alert off, with no home-screen widget placed, and nothing runs in the background.</item>
+    </plurals>
+    <!-- Section label, upper case. %1$s: the router's name, upper case. -->
+    <string name="alerts_section_router">ALERT ME ABOUT %1$s</string>
+    <string name="alerts_offline_title">Router not answering</string>
+    <string name="alerts_offline_sub">No SSH answer, a changed host key, or the sign-in refused</string>
+    <string name="alerts_new_device_title">New device joins</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_new_device_sub">A MAC address %1$s has not shown this phone before</string>
+    <string name="alerts_flash_title">Flash nearly full</string>
+    <!-- "the %" is the percentage shown at the row's end, which cycles 80/85/90/95 when tapped. -->
+    <string name="alerts_flash_sub" formatted="false">Overlay use, from df /overlay · tap the % to change it</string>
+    <!-- The flash threshold. %1$d: percent. -->
+    <string name="alerts_flash_pct">%1$d%%</string>
+    <string name="alerts_firmware_title">Firmware update available</string>
+    <string name="alerts_firmware_sub">Asks owut on the router, once a day</string>
+    <!-- %1$s: the router's name. owut is OpenWrt's upgrade tool. -->
+    <string name="alerts_owut_checking">Checking whether %1$s has owut, for the firmware alert…</string>
+    <string name="alerts_owut_none">No firmware alert: %1$s has no owut to ask the upgrade server.</string>
+    <string name="alerts_section_home">CHECK ONLY FROM HOME</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_title">%1$s\'s own network</string>
+    <!-- %1$s: the router's address. -->
+    <string name="alerts_home_here">Connected now · where %1$s last answered</string>
+    <string name="alerts_home_off_wifi">Not on Wi-Fi now · checks wait for it</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_vpn">A VPN is up · silence can\'t say %1$s is down</string>
+    <string name="alerts_home_not_seen">Not yet seen answering on this network · home once it answers with its key</string>
+    <string name="alerts_any_title">Any network</string>
+    <string name="alerts_any_sub">Only for a router you reach over a VPN: away from home it reports \"not answering\"</string>
+    <!-- %1$s: the router's address. -->
+    <string name="alerts_home_note">Android gives an app the Wi-Fi name only with location access, set to Allow all the time for checks in the background. WrtPulse doesn\'t ask for it. It counts the phone as home on the Wi-Fi connection where %1$s last answered with the host key pinned for it, so silence on another network using the same address can\'t raise an alarm. Rejoining that Wi-Fi counts again once it answers. Off Wi-Fi the check is skipped and says nothing. A different host key at %1$s alerts on any network, once per key: away from home it may be another network\'s device, and the alert says so.</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_home_ap_note">If %1$s is also your Wi-Fi access point, unplugging it takes the phone off that Wi-Fi, and the check is skipped like any time away from home: it can\'t tell a router that is off from a phone that has left. It alerts when the phone still has the Wi-Fi, from a separate access point or Ethernet.</string>
+    <string name="alerts_last_title">Last check</string>
+    <!-- The demo's last check. %1$s: the demo router's name. -->
+    <string name="alerts_last_demo">%1$s answered · 3.1 kB · next about 21:45</string>
+    <!-- %1$d: minutes (15). -->
+    <plurals name="alerts_last_none_yet">
+        <item quantity="one">None yet · the first runs within %1$d minute</item>
+        <item quantity="other">None yet · the first runs within %1$d minutes</item>
+    </plurals>
+    <string name="alerts_last_none">None · switch an alert on to start</string>
+    <!-- %1$s: a clock time, 21:45. -->
+    <string name="alerts_last_next">next about %1$s</string>
+    <string name="alerts_last_tap">tap to check now</string>
+    <string name="alerts_notifications_title">Android notifications</string>
+    <string name="alerts_notifications_sub">Permission for WrtPulse</string>
+    <string name="alerts_allowed">allowed</string>
+    <string name="alerts_not_allowed">not allowed</string>
+    <string name="alerts_command_title">What the check runs</string>
+    <string name="alerts_command_sub">Read-only · not in the change journal, which lists changes</string>
+    <string name="alerts_command_daily">Once a day, with the firmware alert on:</string>
+    <!-- System › Alerts: the last check, one line. %1$s: the router's name; %2$s: what it read, "3.1 kB". -->
+    <string name="alerts_line_answered">%1$s answered · %2$s</string>
+    <!-- As alerts_line_answered, with no size known (a check saved by an older version). -->
+    <string name="alerts_line_answered_plain">%1$s answered</string>
+    <string name="alerts_line_key_changed">%1$s presented a different host key · not signed in</string>
+    <string name="alerts_line_not_pinned">%1$s offered a key type with no pin · open the app to confirm it</string>
+    <string name="alerts_line_no_credential">no saved sign-in for %1$s</string>
+    <string name="alerts_line_refused">%1$s refused the saved sign-in</string>
+    <string name="alerts_line_silent">%1$s did not answer</string>
+    <string name="alerts_line_away">away from home · %1$s not on this network</string>
+    <!-- Why a silent check said nothing: the phone is not on the network where the router last answered. -->
+    <string name="alerts_line_away_vpn">a VPN is up · silence here can\'t say it is down</string>
+    <string name="alerts_line_away_not_seen">not yet seen answering on this network · silence can\'t say it is down</string>
+    <string name="alerts_line_away_other">not the network it last answered on · silence can\'t say it is down</string>
+    <!-- %1$s: the router's name. Another network's host answered at its address, with another host key. -->
+    <string name="alerts_line_stranger_key">a host with another key answers at %1$s\'s address · not the network it last answered on</string>
+    <string name="alerts_line_skipped">skipped · not on Wi-Fi</string>
+
+    <!-- Alert notifications (#17). The channel, as Android's notification settings list it. -->
+    <string name="alerts_channel_name">Router alerts</string>
+    <string name="alerts_channel_description">A router not answering, a new device, flash nearly full, a firmware update</string>
+    <!-- %1$s: the router's name. -->
+    <string name="alerts_notify_down_title">%1$s is not answering</string>
+    <!-- %1$s: the clock time of the last answer, 21:30. -->
+    <string name="alerts_notify_down_since">No SSH answer since %1$s</string>
+    <string name="alerts_notify_down">No SSH answer</string>
+    <string name="alerts_notify_refused_title">%1$s refused the saved sign-in</string>
+    <string name="alerts_notify_refused">Open WrtPulse to sign in again</string>
+    <string name="alerts_notify_key_title">%1$s presented a different host key</string>
+    <string name="alerts_notify_key">WrtPulse did not sign in. Open it to compare the keys.</string>
+    <!-- %1$s: the presented key's fingerprint, SHA256:…. -->
+    <string name="alerts_notify_key_long">WrtPulse did not sign in. It offered %1$s. Open the app to compare it with the pinned key. On another network that uses the same address? Then this is not your router.</string>
+    <!-- A different host key at the router's address, on a network that isn't the one it last answered on. %1$s: the router's address. -->
+    <string name="alerts_notify_key_elsewhere_title">A different host key answered at %1$s</string>
+    <!-- %1$s: the presented key's fingerprint, SHA256:…; %2$s: the router's name. -->
+    <string name="alerts_notify_key_elsewhere_long">WrtPulse did not sign in. It offered %1$s. On %2$s\'s own network this means %2$s\'s key changed (reset, reflashed or replaced): open the app to compare it with the pinned key. On another network that uses the same address, it is that network\'s device, not yours: don\'t accept it.</string>
+    <string name="alerts_notify_device_title">New device on %1$s</string>
+    <!-- A new device's network when it holds a lease but is not online now. -->
+    <string name="alerts_notify_device_offline">offline</string>
+    <!-- %1$d: new devices (more than one); %2$s: the router's name. -->
+    <plurals name="alerts_notify_devices_title">
+        <item quantity="one">%1$d new device on %2$s</item>
+        <item quantity="other">%1$d new devices on %2$s</item>
+    </plurals>
+    <!-- Below the named devices. %1$d: how many more. -->
+    <plurals name="alerts_notify_devices_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="alerts_notify_open_clients">Open clients</string>
+    <string name="alerts_notify_block">Block</string>
+    <!-- %1$d: percent used; %2$s: the router's name. -->
+    <string name="alerts_notify_flash_title">Flash %1$d%% full on %2$s</string>
+    <!-- %1$s: free space, "2.1 MB". -->
+    <string name="alerts_notify_flash_left">%1$s left on /overlay</string>
+    <string name="alerts_notify_flash">/overlay is nearly full</string>
+    <!-- %1$s: the new release, 26.03.1; %2$s: the router's name. -->
+    <string name="alerts_notify_firmware_title">Firmware %1$s available for %2$s</string>
+    <!-- %1$s: the release the router runs now. -->
+    <string name="alerts_notify_firmware_running">Running %1$s</string>
+    <string name="alerts_notify_firmware_safe">owut calls it safe to proceed</string>
+    <string name="alerts_notify_firmware_unsafe">owut has reservations; open Firmware</string>
+
+    <!-- System › Change journal in demo mode: the design's sample entries, worded like real ones. -->
+    <!-- %1$s: a device; %2$s: a firewall zone (wan). -->
+    <string name="journal_demo_title_block">Block %1$s from %2$s</string>
+    <!-- %1$s: a firewall zone (lan); %2$s and %3$s: the input policy before and after (ACCEPT, REJECT), as uci writes them. -->
+    <string name="journal_demo_title_zone">Zone %1$s input %2$s → %3$s</string>
+    <string name="journal_demo_title_guest_key">Guest Wi-Fi password changed</string>
+    <!-- %1$s: a package. -->
+    <string name="journal_demo_title_install">Install %1$s</string>
+    <string name="journal_demo_screen_rules">Network › Firewall &amp; security › Rules</string>
+    <string name="journal_demo_screen_zones">Network › Firewall &amp; security › Zones</string>
+    <!-- %1$s: the rule's target as uci writes it (REJECT). -->
+    <string name="journal_demo_rule_present">rule present · %1$s</string>
+    <string name="journal_demo_unconfirmed">the app could not reach the router to confirm</string>
+    <string name="journal_demo_why_no_reply">no reply in 15 s · put back</string>
+    <!-- %1$d: the download's exit code, not a count. -->
+    <string name="journal_demo_why_download">download failed (exit %1$d)</string>
+
+    <!-- A stored command too long to keep whole. %1$s: its head, as the app ran it; %2$d: the characters left out. -->
+    <plurals name="journal_cut_chars">
+        <item quantity="one">%1$s … (%2$d more character)</item>
+        <item quantity="other">%1$s … (%2$d more characters)</item>
+    </plurals>
+    <!-- After the stored lines of a long script. %1$d: the lines left out. -->
+    <plurals name="journal_cut_lines">
+        <item quantity="one">… %1$d more line</item>
+        <item quantity="other">… %1$d more lines</item>
+    </plurals>
+</resources>

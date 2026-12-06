@@ -36,11 +36,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.AdblockOutcome
 import com.vivekkaushik.wrtpulse.data.AdblockStore
 import com.vivekkaushik.wrtpulse.data.AdblockWork
@@ -52,6 +54,7 @@ import com.vivekkaushik.wrtpulse.ops.AdblockStatus
 import com.vivekkaushik.wrtpulse.ops.AghPage
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.DomainCheck
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.LiveRefresh
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -88,9 +91,9 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
     var field by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("DNS ad-blocking", onBack) {
+        FormTopBar(stringResource(R.string.adblock_title), onBack) {
             Text(
-                "$latencyMs ms",
+                stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),
                 modifier = Modifier
                     .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -99,7 +102,7 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
         }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to see its ad-blocking.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.adblock_not_connected), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -114,12 +117,12 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
                 val s = store.state
                 if (s == null) {
                     Text(
-                        store.error ?: "reading the router over ssh…",
+                        store.error?.resolve() ?: stringResource(R.string.adblock_reading),
                         style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                     )
                     ReadBox(null)
                 } else {
-                    store.error?.let { Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red)) }
+                    store.error?.let { Text(stringResource(R.string.adblock_error_reread, it.resolve()), style = mono(9.5f, 500, Wrt.Red)) }
                     when {
                         s.installed -> {
                             StatusCard(
@@ -139,14 +142,7 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
                                 onAllow = { scope.launch { store.allow(field) } },
                             )
                             if (s.aghPresent || s.lean || s.fast) {
-                                NoteCard(
-                                    "This router also has " + listOfNotNull(
-                                        "AdGuard Home".takeIf { s.aghPresent },
-                                        Adblock.LEAN.takeIf { s.lean },
-                                        Adblock.FAST.takeIf { s.fast },
-                                    ).joinToString(" and ") + ". Two blockers on one router get in each other's way; " +
-                                        "this page reads and switches adblock only."
-                                )
+                                NoteCard(stringResource(R.string.adblock_also_has, Adblock.otherBlockers(s).resolve()))
                             }
                             // adblock is known not to block, so AdGuard Home's card and its page as well.
                             if (Adblock.aghBeside(s)) AghCard(s, store.routerHost)
@@ -157,16 +153,12 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
                     }
                     ReadBox(s)
                     Text(
-                        if (s.installed && s.reportsOn) {
-                            "Status re-read every ${ADBLOCK_REFRESH_MS / 1000} s while open; the report on open and on a " +
-                                "pull. Counts are adblock's DNS report: the lookups tcpdump captured in its window, on " +
-                                "the router's clock. Blocked is the NXDOMAIN answers among them, which also counts names " +
-                                "that don't exist."
-                        } else if (s.installed) {
-                            "Status re-read every ${ADBLOCK_REFRESH_MS / 1000} s while open."
-                        } else {
-                            "Re-read every ${ADBLOCK_REFRESH_MS / 1000} s while open."
-                        },
+                        stringResource(
+                            if (s.installed && s.reportsOn) R.string.adblock_footer_report
+                            else if (s.installed) R.string.adblock_footer_status
+                            else R.string.adblock_footer_reread,
+                            (ADBLOCK_REFRESH_MS / 1000).toInt(),
+                        ),
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                         modifier = Modifier.padding(horizontal = 2.dp),
                     )
@@ -176,11 +168,9 @@ fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
         }
     }
     if (installOpen && store != null) {
-        PackageInstallDialog(
-            title = "Install adblock?",
-            blurb = "Adds adblock and what it needs from the package feed. It starts as soon as it lands: it fetches " +
-                "its default feeds, builds a blocklist and restarts the DNS server with it, so lookups of listed names " +
-                "fail for every device here. /etc/config/adblock holds its settings. The page re-reads after.",
+        PackageInstallDialogOutcome(
+            title = stringResource(R.string.adblock_install_title),
+            blurb = stringResource(R.string.adblock_install_blurb),
             plan = store::planInstall,
             install = store::install,
             onDismiss = { installOpen = false },
@@ -198,23 +188,23 @@ private fun StatusCard(store: AdblockStore, s: AdblockState, onSwitch: (Boolean)
     val switch = Adblock.switchFor(s)
     val on = rt.status == AdblockStatus.ENABLED
     val (title, dot) = when (rt.status) {
-        AdblockStatus.ENABLED -> "Blocking on" to Wrt.Green
-        AdblockStatus.PAUSED -> "Blocking off" to Wrt.Amber
-        AdblockStatus.PROCESSING -> "Building lists" to Wrt.AccentInk
-        AdblockStatus.DISABLED -> "Disabled" to Wrt.DotOff
-        AdblockStatus.STOPPED -> "Stopped" to Wrt.DotOff
-        AdblockStatus.ERROR -> "Not blocking" to Wrt.Red
-        AdblockStatus.NONE -> "Not running" to Wrt.DotOff
-        AdblockStatus.UNKNOWN -> (rt.statusWord ?: "Unknown") to Wrt.Amber
+        AdblockStatus.ENABLED -> stringResource(R.string.adblock_state_on) to Wrt.Green
+        AdblockStatus.PAUSED -> stringResource(R.string.adblock_state_off) to Wrt.Amber
+        AdblockStatus.PROCESSING -> stringResource(R.string.adblock_state_building) to Wrt.AccentInk
+        AdblockStatus.DISABLED -> stringResource(R.string.adblock_state_disabled) to Wrt.DotOff
+        AdblockStatus.STOPPED -> stringResource(R.string.adblock_state_stopped) to Wrt.DotOff
+        AdblockStatus.ERROR -> stringResource(R.string.adblock_state_error) to Wrt.Red
+        AdblockStatus.NONE -> stringResource(R.string.adblock_state_none) to Wrt.DotOff
+        AdblockStatus.UNKNOWN -> (rt.statusWord ?: stringResource(R.string.adblock_state_unknown)) to Wrt.Amber
     }
     val switching = store.work == AdblockWork.SUSPENDING || store.work == AdblockWork.RESUMING
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(dot, 7.dp, pulse = rt.status == AdblockStatus.PROCESSING || switching)
             Text(title, style = sans(13.5f, 650), maxLines = 1)
-            MonoTag("ADBLOCK")
+            MonoTag("ADBLOCK") // i18n-keep: the package's name
             // The package's version without its release ("4.5.11", not "4.5.11-r1"), as the design shows it.
-            val version = rt.version?.replace(Regex("-r[0-9]+$"), "")
+            val version = rt.version?.replace(Regex("-r[0-9]+$"), "") // i18n-keep: a pattern, not words
             if (version != null) {
                 Text(version, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             } else {
@@ -227,9 +217,9 @@ private fun StatusCard(store: AdblockStore, s: AdblockState, onSwitch: (Boolean)
         }
         Text(
             when (store.work) {
-                AdblockWork.SUSPENDING -> "suspending… ${Adblock.readBack(rt)}"
-                AdblockWork.RESUMING -> "resuming… ${Adblock.readBack(rt)}"
-                else -> Adblock.readBack(rt)
+                AdblockWork.SUSPENDING -> stringResource(R.string.adblock_suspending, Adblock.readBack(rt).resolve())
+                AdblockWork.RESUMING -> stringResource(R.string.adblock_resuming, Adblock.readBack(rt).resolve())
+                else -> Adblock.readBack(rt).resolve()
             },
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 6.dp),
@@ -238,35 +228,22 @@ private fun StatusCard(store: AdblockStore, s: AdblockState, onSwitch: (Boolean)
         Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 9.dp).height(1.dp).background(Wrt.BorderHair))
         when (rt.status) {
             AdblockStatus.ENABLED, AdblockStatus.PAUSED -> {
-                Dim(
-                    "Off is adblock's suspend: it lasts until the next reload or reboot, and /etc/config/adblock is not " +
-                        "touched. Off and on both restart ${rt.dns ?: "the DNS server"}. There is no dry run; the status " +
-                        "is read back after."
-                )
+                Dim(stringResource(R.string.adblock_off_note, rt.dns ?: stringResource(R.string.adblock_the_dns_server)))
                 switch?.let {
                     Spacer(Modifier.height(8.dp))
                     CodeLine(Commands.adblockSwitch(it))
                 }
             }
-            AdblockStatus.PROCESSING -> Dim("adblock is building its lists. The switch works again once it is done.")
-            AdblockStatus.DISABLED -> Dim(
-                "adb_enabled is '${s.uciEnabled ?: "0"}' in /etc/config/adblock, so adblock doesn't run at all. The app " +
-                    "doesn't change that; LuCI's Services › Adblock does."
-            )
-            AdblockStatus.STOPPED -> Dim(
-                "adblock was stopped, and its list is gone. /etc/init.d/adblock start brings it back, from Terminal or " +
-                    "LuCI; the switch here only suspends and resumes."
-            )
-            AdblockStatus.ERROR -> Dim("adblock's last run failed, and it isn't blocking. logread -e adblock says why.")
-            AdblockStatus.NONE -> Dim("adblock hasn't run since the router started, so it isn't blocking.")
-            AdblockStatus.UNKNOWN -> Dim("adblock reads '${rt.statusWord ?: "?"}', which this app doesn't know, so the switch stays off.")
+            AdblockStatus.PROCESSING -> Dim(stringResource(R.string.adblock_switch_building))
+            AdblockStatus.DISABLED -> Dim(stringResource(R.string.adblock_disabled_note, s.uciEnabled ?: "0"))
+            AdblockStatus.STOPPED -> Dim(stringResource(R.string.adblock_stopped_note))
+            AdblockStatus.ERROR -> Dim(stringResource(R.string.adblock_error_note))
+            AdblockStatus.NONE -> Dim(stringResource(R.string.adblock_none_note))
+            AdblockStatus.UNKNOWN -> Dim(stringResource(R.string.adblock_unknown_note, rt.statusWord ?: "?"))
         }
         if (!s.bootEnabled) {
             Spacer(Modifier.height(8.dp))
-            AmberLine(
-                "rc.d doesn't start adblock, so its init script ignores start, suspend, resume and reload. " +
-                    "/etc/init.d/adblock enable turns that on."
-            )
+            AmberLine(stringResource(R.string.adblock_boot_off))
         }
         store.outcome?.takeIf { it.task == AdblockOutcome.Task.SWITCH || it.task == AdblockOutcome.Task.REPORT }?.let {
             Spacer(Modifier.height(8.dp))
@@ -280,38 +257,35 @@ private fun StatusCard(store: AdblockStore, s: AdblockState, onSwitch: (Boolean)
 private fun Counts(store: AdblockStore, s: AdblockState, rt: AdblockRuntime, onBuild: () -> Unit) {
     if (!s.reportsOn) {
         Adblock.names(rt)?.let { n ->
-            Row(Modifier.padding(top = 11.dp)) { Tile("BLOCKLIST", "${Adblock.grouped(n)} names") }
+            Row(Modifier.padding(top = 11.dp)) { Tile(stringResource(R.string.adblock_tile_blocklist), Adblock.namesText(n).resolve()) }
         }
-        Dim(
-            "No lookup counts: adblock's DNS report is off. It needs tcpdump (or tcpdump-mini) and DNS Report on in " +
-                "LuCI's Services › Adblock; the app doesn't switch it on.",
-            Modifier.padding(top = 8.dp),
-        )
+        Dim(stringResource(R.string.adblock_report_off_note), Modifier.padding(top = 8.dp))
         return
     }
     if (!s.tcpdump) {
         Spacer(Modifier.height(10.dp))
-        AmberLine("adb_report is on, but tcpdump isn't installed, so adblock captures nothing to count. tcpdump-mini is enough.")
+        AmberLine(stringResource(R.string.adblock_no_tcpdump_note))
     }
     val r = store.report
     if (r != null) {
         Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("BLOCKED", Adblock.grouped(r.blocked))
-            Tile("QUERIES", Adblock.grouped(r.total))
-            Tile("SHARE BLOCKED", Adblock.share(r), Wrt.AccentInk)
+            Tile(stringResource(R.string.adblock_tile_blocked), Adblock.grouped(r.blocked))
+            Tile(stringResource(R.string.adblock_tile_queries), Adblock.grouped(r.total))
+            Tile(stringResource(R.string.adblock_tile_share), Adblock.share(r), Wrt.AccentInk)
         }
+        val window = Adblock.window(r, s.now?.substringBefore(' ')).resolve()
         Text(
-            Adblock.window(r, s.now?.substringBefore(' ')) + (rt.reportIface?.let { " · tcpdump on $it" } ?: ""),
+            rt.reportIface?.let { stringResource(R.string.adblock_window_iface, window, it) } ?: window,
             style = mono(9.5f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 8.dp),
         )
     } else {
         Dim(
             when {
-                store.reportError != null -> "Couldn't read adblock's report: ${store.reportError}"
-                !store.reportRead -> "reading adblock's last report…"
-                rt.status == AdblockStatus.PROCESSING -> "adblock is building its lists; its report can be read once it is done."
-                else -> "No DNS report yet. adblock builds one on request from what tcpdump has captured."
+                store.reportError != null -> stringResource(R.string.adblock_report_read_error, store.reportError!!.resolve())
+                !store.reportRead -> stringResource(R.string.adblock_report_reading)
+                rt.status == AdblockStatus.PROCESSING -> stringResource(R.string.adblock_report_wait_build)
+                else -> stringResource(R.string.adblock_report_none_yet)
             },
             Modifier.padding(top = 10.dp),
         )
@@ -321,7 +295,9 @@ private fun Counts(store: AdblockStore, s: AdblockState, rt: AdblockRuntime, onB
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { CodeLine(Commands.ADBLOCK_REPORT_GEN) }
             val busy = store.work == AdblockWork.REPORTING
-            SmallButton(if (busy) "Building…" else if (r == null) "Build" else "Rebuild", enabled = !store.applying, onClick = onBuild)
+            SmallButton(
+                stringResource(if (busy) R.string.adblock_building else if (r == null) R.string.adblock_build else R.string.adblock_rebuild),
+                enabled = !store.applying, onClick = onBuild)
         }
     }
 }
@@ -345,9 +321,9 @@ private fun RowScope.Tile(label: String, value: String, color: androidx.compose.
 private fun TopBlockedCard(r: AdblockReport, s: AdblockState, canFill: Boolean, onPick: (String) -> Unit) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("TOP BLOCKED DOMAINS", size = 9.5f, tracking = 0.16)
+            SectionLabel(stringResource(R.string.adblock_top_blocked), size = 9.5f, tracking = 0.16)
             FlexSpacer()
-            Text("LOOKUPS", style = mono(9f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.adblock_top_lookups), style = mono(9f, 500, Wrt.TextDim))
         }
         Column(Modifier.padding(top = 6.dp)) {
             r.topBlocked.take(TOP_SHOWN).forEach { name ->
@@ -372,14 +348,14 @@ private fun TopBlockedCard(r: AdblockReport, s: AdblockState, canFill: Boolean, 
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (name.domain in s.allowlist) MonoTag("ALLOWED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+                        if (name.domain in s.allowlist) MonoTag(stringResource(R.string.adblock_tag_allowed), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
                     }
                     Text(Adblock.grouped(name.count), style = mono(10.5f, 500, Wrt.TextTertiary))
                 }
             }
         }
         Dim(
-            if (canFill) "Tap a name to put it in the field below." else "From adblock's last report.",
+            stringResource(if (canFill) R.string.adblock_top_tap else R.string.adblock_top_from_report),
             Modifier.padding(top = 6.dp),
         )
     }
@@ -394,12 +370,8 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
     val ok = check as? DomainCheck.Ok
     val ready = blocking && s.bootEnabled && ok != null && !store.applying
     Card {
-        Text("Allow a domain", style = sans(13f, 600))
-        Dim(
-            "Stops blocking one name and the names under it. Takes a reload, which fetches adblock's feeds again " +
-                "and rebuilds its list; the page waits for it.",
-            Modifier.padding(top = 2.dp),
-        )
+        Text(stringResource(R.string.adblock_allow_title), style = sans(13f, 600))
+        Dim(stringResource(R.string.adblock_allow_about), Modifier.padding(top = 2.dp))
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier
@@ -410,7 +382,7 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
                     .padding(horizontal = 13.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (field.isEmpty()) Text("ads.example.com", style = mono(13f, 500, Wrt.TextFaint))
+                if (field.isEmpty()) Text("ads.example.com", style = mono(13f, 500, Wrt.TextFaint)) // i18n-keep: an example name, as typed
                 BasicTextField(
                     value = field,
                     onValueChange = onField,
@@ -429,9 +401,9 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
             }
             SmallButton(
                 when (store.work) {
-                    AdblockWork.ALLOWING -> "Allowing…"
-                    AdblockWork.RELOADING -> "Reloading…"
-                    else -> "Allow"
+                    AdblockWork.ALLOWING -> stringResource(R.string.adblock_allowing)
+                    AdblockWork.RELOADING -> stringResource(R.string.adblock_reloading)
+                    else -> stringResource(R.string.adblock_allow)
                 },
                 enabled = ready,
                 filled = true,
@@ -439,29 +411,23 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
             )
         }
         when {
-            !blocking && s.status == AdblockStatus.PAUSED -> Dim(
-                "Blocking is suspended. Turn it on first: the reload that takes the name in would end the suspend anyway.",
-                Modifier.padding(top = 8.dp),
-            )
-            !blocking -> Dim("adblock isn't blocking, so there's no list to take a name out of.", Modifier.padding(top = 8.dp))
-            check is DomainCheck.Bad -> Text(check.reason, style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
+            !blocking && s.status == AdblockStatus.PAUSED -> Dim(stringResource(R.string.adblock_allow_suspended), Modifier.padding(top = 8.dp))
+            !blocking -> Dim(stringResource(R.string.adblock_allow_no_list), Modifier.padding(top = 8.dp))
+            check is DomainCheck.Bad -> Text(check.reason.resolve(), style = mono(10f, 500, Wrt.Red), modifier = Modifier.padding(top = 8.dp))
             ok != null -> {
                 Spacer(Modifier.height(8.dp))
                 CodeBlock(Commands.adblockAllow(Adblock.allowlistFor(s), ok.domain).split('\n'))
                 if (ok.domain in s.allowlist) {
-                    Dim("${ok.domain} is in the allowlist already; Allow only reloads adblock.", Modifier.padding(top = 6.dp))
+                    Dim(stringResource(R.string.adblock_allow_already, ok.domain), Modifier.padding(top = 6.dp))
                 }
                 if (Adblock.looksLikeSuffix(ok.domain)) {
                     Spacer(Modifier.height(8.dp))
-                    AmberLine(
-                        "${ok.domain} looks like a suffix many sites share, not one site: allowing it lets every name " +
-                            "under it through."
-                    )
+                    AmberLine(stringResource(R.string.adblock_allow_suffix, ok.domain))
                 }
             }
         }
         if (store.work == AdblockWork.RELOADING) {
-            Dim("adblock reads ${s.runtime?.statusWord ?: s.status.word}; waiting for the reload to finish…", Modifier.padding(top = 8.dp))
+            Dim(stringResource(R.string.adblock_allow_waiting, Adblock.reads(s.runtime).resolve()), Modifier.padding(top = 8.dp))
         }
         store.outcome?.takeIf { it.task == AdblockOutcome.Task.ALLOW }?.let {
             Spacer(Modifier.height(8.dp))
@@ -481,28 +447,24 @@ private fun AghCard(s: AdblockState, routerHost: String) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(if (s.agh.running) Wrt.Green else Wrt.DotOff, 7.dp)
-            Text(if (s.agh.running) "Running" else "Not running", style = sans(13.5f, 650))
-            MonoTag("ADGUARD HOME")
+            Text(stringResource(if (s.agh.running) R.string.adblock_agh_running else R.string.adblock_agh_stopped), style = sans(13.5f, 650))
+            MonoTag("ADGUARD HOME") // i18n-keep: the product's name
         }
         Text(
             listOfNotNull(
-                "read back: " + if (s.agh.running) "AdGuardHome has a pid" else "no AdGuardHome process",
-                s.agh.address?.let { "listens on ${it.trim('\'', '"')}" },
+                stringResource(if (s.agh.running) R.string.adblock_agh_read_back_pid else R.string.adblock_agh_read_back_none),
+                s.agh.address?.let { stringResource(R.string.adblock_agh_listens, it.trim('\'', '"')) },
             ).joinToString(" · "),
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 6.dp),
         )
-        Dim(
-            "The app doesn't read AdGuard Home's counts or switch its protection yet: its API needs the web login, " +
-                "which the app doesn't hold. Its own page has both.",
-            Modifier.padding(top = 10.dp),
-        )
+        Dim(stringResource(R.string.adblock_agh_about), Modifier.padding(top = 10.dp))
         when (page) {
             is AghPage.At -> {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(page.url, style = mono(10f, 500, Wrt.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    SmallButton("Open", enabled = s.agh.running, filled = true) {
+                    SmallButton(stringResource(R.string.adblock_agh_open), enabled = s.agh.running, filled = true) {
                         // Without one, Android throws ActivityNotFoundException; newer Compose wraps it
                         // in an IllegalArgumentException.
                         noBrowser = try {
@@ -516,17 +478,11 @@ private fun AghCard(s: AdblockState, routerHost: String) {
                     }
                 }
                 if (noBrowser) {
-                    Dim(
-                        "No app on this phone opens http:// links. Type the address above into a browser.",
-                        Modifier.padding(top = 6.dp),
-                    )
+                    Dim(stringResource(R.string.adblock_agh_no_browser), Modifier.padding(top = 6.dp))
                 }
             }
-            is AghPage.LocalOnly -> Dim(
-                "It listens on ${page.address} only, so its page can't be opened from this phone.",
-                Modifier.padding(top = 8.dp),
-            )
-            AghPage.Unknown -> Dim("Its config didn't give a listen address the app could read.", Modifier.padding(top = 8.dp))
+            is AghPage.LocalOnly -> Dim(stringResource(R.string.adblock_agh_local_only, page.address), Modifier.padding(top = 8.dp))
+            AghPage.Unknown -> Dim(stringResource(R.string.adblock_agh_unknown), Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -535,17 +491,13 @@ private fun AghCard(s: AdblockState, routerHost: String) {
 private fun OtherBlockerCard(s: AdblockState) {
     Card {
         if (s.lean) {
-            Text("adblock-lean is installed", style = sans(13f, 600))
-            Dim(
-                "The app reads and switches adblock, the package. adblock-lean has its own commands, which Terminal " +
-                    "can run: service adblock-lean status, pause and resume.",
-                Modifier.padding(top = 4.dp),
-            )
+            Text(stringResource(R.string.adblock_other_installed, Adblock.LEAN), style = sans(13f, 600))
+            Dim(stringResource(R.string.adblock_lean_note), Modifier.padding(top = 4.dp))
         }
         if (s.fast) {
             if (s.lean) Spacer(Modifier.height(10.dp))
-            Text("adblock-fast is installed", style = sans(13f, 600))
-            Dim("The app doesn't read or switch adblock-fast yet; its own LuCI page does.", Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.adblock_other_installed, Adblock.FAST), style = sans(13f, 600))
+            Dim(stringResource(R.string.adblock_fast_note), Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -557,12 +509,8 @@ private fun OtherBlockerCard(s: AdblockState) {
 @Composable
 private fun NothingInstalled(onSetUp: () -> Unit) {
     Card {
-        Text("Nothing blocks ads on this router", style = sans(13f, 600))
-        Dim(
-            "adblock gives the router's own DNS server a blocklist built from public feeds, so every device on " +
-                "the network is covered. It adds no DNS server of its own.",
-            Modifier.padding(top = 4.dp),
-        )
+        Text(stringResource(R.string.adblock_nothing_title), style = sans(13f, 600))
+        Dim(stringResource(R.string.adblock_nothing_about), Modifier.padding(top = 4.dp))
     }
     Row(
         Modifier
@@ -574,9 +522,9 @@ private fun NothingInstalled(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Set up adblock", style = sans(12.5f, 600))
+            Text(stringResource(R.string.adblock_setup_title), style = sans(12.5f, 600))
             Text(
-                "Install it from the package feed. The plan shows the size and the space left first.",
+                stringResource(R.string.adblock_setup_about),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -586,7 +534,7 @@ private fun NothingInstalled(onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.common_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
@@ -605,14 +553,14 @@ private fun ReadBox(s: AdblockState?) {
             .clickable { full = !full }
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
-        Text("# this screen reads", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
+        Text("# this screen reads", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)) // i18n-keep: a shell comment over the commands
         if (full) {
             Text("$ " + Commands.ADBLOCK_STATE, style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
             if (report) Text("$ " + Commands.ADBLOCK_REPORT, style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
         } else {
             Text("$ " + Commands.ADBLOCK_STATUS, style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
-            if (report) Text("$ ${Commands.ADBLOCK_INIT} report json", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
-            Text("· view command", style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
+            if (report) Text("$ ${Commands.ADBLOCK_INIT} report json", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) // i18n-keep: the command shown
+            Text(stringResource(R.string.common_view_command), style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
         }
     }
 }
@@ -676,6 +624,6 @@ private fun OutcomeLine(o: AdblockOutcome) {
             Modifier.padding(top = 1.dp).size(13.dp),
             tint = color,
         )
-        Text(o.message, style = mono(10f, 500, color, lineHeight = 14.sp))
+        Text(o.message.resolve(), style = mono(10f, 500, color, lineHeight = 14.sp))
     }
 }

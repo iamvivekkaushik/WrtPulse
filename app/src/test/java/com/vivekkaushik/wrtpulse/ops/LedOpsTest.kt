@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -112,9 +113,9 @@ class LedOpsTest {
         assertEquals("LAN 1", LedOps.label("green:lan1"))
         assertEquals("WAN", LedOps.label("orange:wan"))
         assertEquals("ath10k-phy0", LedOps.label("ath10k-phy0"))
-        assertEquals("Wi-Fi traffic · phy0", LedOps.triggerLabel("phy0tpt"))
-        assertEquals("Heartbeat", LedOps.triggerLabel("heartbeat"))
-        assertEquals("switch0", LedOps.triggerLabel("switch0").substringAfter("· "))
+        assertEquals("Wi-Fi traffic · phy0", LedOps.triggerLabel("phy0tpt").en())
+        assertEquals("Heartbeat", LedOps.triggerLabel("heartbeat").en())
+        assertEquals("switch0", LedOps.triggerLabel("switch0").en().substringAfter("· "))
     }
 
     // ── palette ────────────────────────────────────────────────────────────────
@@ -314,7 +315,7 @@ class LedOpsTest {
             "installed\n# wrtpulse-ledwatch v1\n# state internet red:wlan2g=1,green:power=1,blue:wlan5g=1\n# state upstream red:wlan2g=1,green:power=1\n# state down red:wlan2g=1,green:power=0",
         )
         val cfg = LedOps.watchConfigFrom(state, palette)!!
-        assertEquals("Custom", cfg.states[WatchState.Internet]!!.label)
+        assertEquals("Custom", cfg.states[WatchState.Internet]!!.label.en())
         assertEquals("yellow", cfg.states[WatchState.UpstreamOnly]!!.id)
         assertEquals("red", cfg.states[WatchState.NoUpstream]!!.id)
         assertNull(LedOps.watchConfigFrom(Parsers.ledwatchState("legacy"), palette))

@@ -1,0 +1,4 @@
+# Files not yet moved to string resources (#18), with their count of hard-coded literals.
+# HardcodedTextGuardTest holds every UI source to this list: a file not listed must have none,
+# a listed file must have exactly this many. The sweep (#18) is done and this file is empty:
+# new UI text goes to res/values/strings*.xml, never back in here.

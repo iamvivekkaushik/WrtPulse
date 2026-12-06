@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -178,9 +179,10 @@ class UsageStoreTest {
         assertNull(s.staged)
         assertEquals(UsageSwitches(daily = true, flash = true), s.saved())
         val o = s.outcome!!
+        val lines = o.lines.map { it.en() }
         assertTrue(o.ok)
-        assertTrue(o.lines.joinToString("\n"), o.lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /etc/nlbwmon") })
-        assertTrue(o.lines.any { it.startsWith("Copied 1 period file") })
+        assertTrue(lines.joinToString("\n"), lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /etc/nlbwmon") })
+        assertTrue(lines.any { it.startsWith("Copied 1 period file") })
         // Switching back off stages the defaults.
         s.setDaily(false)
         assertEquals(listOf("set nlbwmon.@nlbwmon[0].database_interval='1'", "set nlbwmon.@nlbwmon[0].database_generations='10'"), s.ops())
@@ -194,8 +196,9 @@ class UsageStoreTest {
         s.setDaily(true)
         assertFalse(s.apply())
         val o = s.outcome!!
+        val lines = o.lines.map { it.en() }
         assertFalse(o.ok)
-        assertEquals("nlbwmon still runs as pid 2210, so it didn't restart.", o.lines.first())
+        assertEquals("nlbwmon still runs as pid 2210, so it didn't restart.", lines.first())
         assertNull(s.staged)
     }
 
@@ -209,9 +212,10 @@ class UsageStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertFalse(o.ok)
-        assertTrue(o.lines.first(), o.lines.first().startsWith("Couldn't copy 20261101.db.gz to the new directory, so the directory was put back to /var/lib/nlbwmon"))
-        assertTrue(o.lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /var/lib/nlbwmon") })
-        assertFalse(o.lines.any { it.startsWith("Copied") })
+        val lines = o.lines.map { it.en() }
+        assertTrue(lines.first(), lines.first().startsWith("Couldn't copy 20261101.db.gz to the new directory, so the directory was put back to /var/lib/nlbwmon"))
+        assertTrue(lines.any { it.startsWith("nlbwmon runs as pid 2310 with -I 2026-12-05/1 -G 62 -o /var/lib/nlbwmon") })
+        assertFalse(lines.any { it.startsWith("Copied") })
         // The daily switch landed; only the move to flash is left to apply.
         assertEquals(UsageSwitches(daily = true, flash = false), s.saved())
         assertEquals(listOf("set nlbwmon.@nlbwmon[0].database_directory='${Usage.FLASH_DIR}'"), s.ops())
@@ -229,14 +233,15 @@ class UsageStoreTest {
         assertFalse(s.apply())
         val o = s.outcome!!
         assertFalse(o.ok)
+        val lines = o.lines.map { it.en() }
         assertTrue(
-            o.lines.first(),
-            o.lines.first().startsWith(
+            lines.first(),
+            lines.first().startsWith(
                 "Couldn't copy 20261101.db.gz to the new directory. The files this Apply had copied were removed, " +
                     "but setting the directory back to /var/lib/nlbwmon didn't go through",
             ),
         )
-        assertFalse(o.lines.any { it.startsWith("Applied") || it.startsWith("Copied") })
+        assertFalse(lines.any { it.startsWith("Applied") || it.startsWith("Copied") })
     }
 
     @Test
@@ -247,10 +252,8 @@ class UsageStoreTest {
         s.setFlash(true)
         assertFalse(s.apply())
         val o = s.outcome!!
-        assertTrue(
-            o.lines.first(),
-            o.lines.first().startsWith("Couldn't create ${Usage.FLASH_DIR}, so the directory was put back to /var/lib/nlbwmon"),
-        )
+        val first = o.lines.first().en()
+        assertTrue(first, first.startsWith("Couldn't create ${Usage.FLASH_DIR}, so the directory was put back to /var/lib/nlbwmon"))
     }
 
     @Test
@@ -260,7 +263,7 @@ class UsageStoreTest {
         s.load()
         s.setFlash(true)
         assertFalse(s.apply())
-        assertTrue(s.outcome!!.lines.first(), s.outcome!!.lines.first().startsWith("uci holds the lines but didn't commit them"))
+        assertTrue(s.outcome!!.lines.first().en(), s.outcome!!.lines.first().en().startsWith("uci holds the lines but didn't commit them"))
         // uci now reads the delta: the page shows it as set, and Apply would only commit.
         assertTrue(s.commitOnly)
         assertEquals(Commands.USAGE_COMMIT, s.command())

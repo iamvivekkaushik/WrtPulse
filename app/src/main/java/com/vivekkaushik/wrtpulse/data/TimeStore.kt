@@ -1,8 +1,10 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
@@ -16,6 +18,10 @@ import com.vivekkaushik.wrtpulse.ops.RouterDate
 import com.vivekkaushik.wrtpulse.ops.TargetCheck
 import com.vivekkaushik.wrtpulse.ops.TimeZones
 import com.vivekkaushik.wrtpulse.ops.TzZone
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
+import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -24,10 +30,13 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** What an apply or a sync found when it read the router back: what to say, and whether it is good news. */
-data class TimeOutcome(val ok: Boolean, val lines: List<String>)
+data class TimeOutcome(val ok: Boolean, val lines: List<UiText>)
 
-/** The zone's dry run: the router's clock read through a POSIX string, before anything is written. */
-data class ZoneDryRun(val posix: String, val command: String, val date: RouterDate?, val output: String)
+/**
+ * The zone's dry run: the router's clock read through a POSIX string, before anything is written.
+ * [output] is what the router printed, or why it printed nothing.
+ */
+data class ZoneDryRun(val posix: String, val command: String, val date: RouterDate?, val output: UiText)
 
 /**
  * System › Time: the router's clock against this phone's, its zone, and NTP.
@@ -60,14 +69,14 @@ class TimeStore(
     var installing by mutableStateOf(false); private set
 
     /** Why the last read of the router failed; null once one works. An apply's own trouble is [applyError]. */
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
 
     /**
      * Why the last apply was refused or broke off; kept until the next apply, a discard or a
      * change staged, whatever the reads do. Like [outcome], it speaks for what that apply was
      * given, and a change staged since was never applied.
      */
-    var applyError by mutableStateOf<String?>(null)
+    var applyError by mutableStateOf<UiText?>(null)
 
     /**
      * Sync now reads the clock back itself. A refresh in the middle of it would also count its
@@ -88,7 +97,7 @@ class TimeStore(
      */
     val brokeOff: TimeOutcome?
         get() = applyError?.takeIf { pendingCount > 0 }
-            ?.let { TimeOutcome(false, listOf("The last apply broke off before the router was read back: $it")) }
+            ?.let { TimeOutcome(false, listOf(UiText.res(R.string.time_broke_off, it))) }
 
     /** What the last Sync now found on the router afterwards. */
     var syncOutcome by mutableStateOf<TimeOutcome?>(null)
@@ -128,7 +137,7 @@ class TimeStore(
                 // is no change, and is dropped as one an apply landed would be.
                 if (!applying) prune()
             }
-            .onFailure { error = it.message ?: "The router did not answer" }
+            .onFailure { error = it.clockReadText() ?: UiText.res(R.string.time_error_no_answer) }
     }
 
     /** Reads only when nothing has been read yet — the System row's way in. */
@@ -219,16 +228,16 @@ class TimeStore(
      * Why [raw] cannot be added, or null when it can: it goes onto ntpd's command line, so it
      * has to pass the gate a diagnostics target does, and it must not be on the list already.
      */
-    fun serverProblem(raw: String): String? {
+    fun serverProblem(raw: String): UiText? {
         val host = when (val check = DiagTarget.check(raw)) {
             is TargetCheck.Bad -> return check.reason
             is TargetCheck.Ok -> check.target
         }
-        return if (servers.any { it.equals(host, ignoreCase = true) }) "$host is on the list already." else null
+        return if (servers.any { it.equals(host, ignoreCase = true) }) UiText.res(R.string.time_server_listed, host) else null
     }
 
     /** Stages [raw] onto the server list; returns why not when it cannot go there. */
-    fun addServer(raw: String): String? {
+    fun addServer(raw: String): UiText? {
         serverProblem(raw)?.let { return it }
         stageServers(servers + (DiagTarget.check(raw) as TargetCheck.Ok).target)
         return null
@@ -272,11 +281,12 @@ class TimeStore(
         }
 
     /** What the pending bar calls what is waiting. */
-    val pendingLabel: String
+    @get:StringRes
+    val pendingLabel: Int
         get() = when {
-            zoneChanging && ntpChanging -> "Unsaved time settings"
-            zoneChanging -> "Unsaved timezone"
-            else -> "Unsaved NTP settings"
+            zoneChanging && ntpChanging -> R.string.time_pending_all
+            zoneChanging -> R.string.time_pending_zone
+            else -> R.string.time_pending_ntp
         }
 
     // ---- the batch ----
@@ -349,7 +359,7 @@ class TimeStore(
     }
 
     /** `OnePlus pause: ends 22:00 IST, rewritten 16:30 → 22:00` — one line per rewritten pause. */
-    fun pauseLines(): List<String> {
+    fun pauseLines(): List<UiText> {
         val shift = zoneShift() ?: return emptyList()
         val zone = stagedZone ?: return emptyList()
         val today = time?.clock?.at(clocks.elapsedMs())?.let { shift.carry(it) } ?: return emptyList()
@@ -360,9 +370,13 @@ class TimeStore(
                 is ZoneShift.ByZone -> shift.to.rules.getOffset(to.atZone(shift.to).toInstant()).totalSeconds
                 is ZoneShift.ByOffset -> shift.toSec
             }
-            val abbreviation = TimeZones.abbreviationAt(zone, offset)?.let { " $it" }.orEmpty()
+            val abbreviation = TimeZones.abbreviationAt(zone, offset)
             val name = clientName(rw.mac) ?: rw.mac
-            "$name pause: ends ${TimeText.clockOn(to, today)}$abbreviation, rewritten ${Pause.clock(from)} → ${TimeText.clockOn(to, from)}"
+            val ends = TimeText.clockOn(to, today)
+            val was = Pause.clock(from)
+            val now = TimeText.clockOn(to, from)
+            if (abbreviation != null) UiText.res(R.string.time_pause_line_abbr, name, ends, abbreviation, was, now)
+            else UiText.res(R.string.time_pause_line, name, ends, was, now)
         }
     }
 
@@ -402,9 +416,9 @@ class TimeStore(
         val command = Commands.zoneDryRun(posix)
         dryRun = try {
             val out = session.exec(command, timeoutMs = 10_000)
-            ZoneDryRun(posix, command, Parsers.routerDate(out.stdout), (out.stdout + out.stderr).trim())
+            ZoneDryRun(posix, command, Parsers.routerDate(out.stdout), UiText.verbatim((out.stdout + out.stderr).trim()))
         } catch (e: SshException) {
-            ZoneDryRun(posix, command, null, e.message ?: "no answer")
+            ZoneDryRun(posix, command, null, if (e.message != null) e.uiText() else UiText.res(R.string.common_no_answer))
         }
     }
 
@@ -456,7 +470,7 @@ class TimeStore(
         val posix = TimeZones.posix(zone)
         val dry = dryRun?.takeIf { it.posix == posix }?.date?.let { TimeZones.parseNumericOffset(it.offset) }
         val toOffset = dry ?: stagedOffsetSec() ?: return null
-        return ZoneShift.ByOffset(routerOffset, toOffset, if (dry != null) "the router's dry run" else "this phone's tz database")
+        return ZoneShift.ByOffset(routerOffset, toOffset, if (dry != null) OffsetSource.DRY_RUN else OffsetSource.PHONE)
     }
 
     /**
@@ -478,10 +492,10 @@ class TimeStore(
     val reloadsFirewall: Boolean get() = zoneChanging && time?.hasTimeMatches == true
 
     /** What stops the batch: pauses that cannot be carried into the new zone. */
-    fun problems(): List<String> = buildList {
+    fun problems(): List<UiText> = buildList {
         val t = time ?: return@buildList
         if (zoneChanging && t.pauses.isNotEmpty() && zoneShift() == null) {
-            add("The pauses' ends cannot be carried into the new zone: the router's offset now is unknown.")
+            add(UiText.res(R.string.time_problem_pauses))
         }
     }
 
@@ -525,11 +539,13 @@ class TimeStore(
         val sysntpd = stopsSysntpd
         val script = applyScript()
         val diff = JournalTitles.diff(diffLines())
-        val journal = session.journal?.begin(
-            JournalArea.System, "System › Time",
-            zone?.let { "Timezone → ${it.name}" } ?: JournalTitles.of("Time", diff), diff,
-            listOf(commitLine().removePrefix("$ ")),
-        )
+        val journal = session.journal?.let { j ->
+            j.begin(
+                JournalArea.System, UiText.res(R.string.time_journal_screen),
+                zone?.let { UiText.res(R.string.time_journal_zone, it.name) } ?: JournalTitles.of(UiText.res(R.string.time_title), diff),
+                diff, listOf(commitLine().removePrefix("$ ")),
+            )
+        }
         // Not closeOnCancel: the Apply runs in the store's scope, past the caller's.
         return scope.async {
             try {
@@ -551,7 +567,7 @@ class TimeStore(
                 // having done its job, or zero having printed why it would not.
                 val names = rewrites.associate { it.mac to (clientName(it.mac) ?: it.mac) }
                 val problems = buildList {
-                    if (read == null) add("Couldn't read the router back to check it.")
+                    if (read == null) add(UiText.res(R.string.time_check_unread))
                     else {
                         if (zone != null) addAll(TimeCheck.zone(zone.name, zone.posix, read, offset))
                         // The script let the firewall follow only a zone that took. One that did not
@@ -565,7 +581,7 @@ class TimeStore(
                         if (ntp) addAll(TimeCheck.ntp(wantOn, wantServers, read.ntp))
                         if (sysntpd) addAll(TimeCheck.sysntpdOff(read.ntp))
                     }
-                    if (isNotEmpty()) answer(result)?.let { add("The router said: $it") }
+                    if (isNotEmpty()) answer(result)?.let { add(UiText.res(R.string.time_router_said, it)) }
                 }
                 val ok = problems.isEmpty()
                 outcome = TimeOutcome(
@@ -573,13 +589,13 @@ class TimeStore(
                     if (ok) TimeCheck.applied(read!!, zone != null, ntp, firewall, rewrites.count { it.mac in read.pauses }, sysntpd) else problems,
                 )
                 if (ok) clearStaged() else prune()
-                if (ok) journal?.kept(readBack = outcome?.lines?.joinToString(" "), rollback = "none: a zone or NTP change can't cut the link", exitCode = result.exitCode)
-                else journal?.failed(problems.joinToString(" "), exitCode = result.exitCode)
+                if (ok) journal?.kept(readBack = sentences(outcome!!.lines), rollback = UiText.res(R.string.time_rollback_none), exitCode = result.exitCode)
+                else journal?.failed(sentences(problems), exitCode = result.exitCode)
                 afterApply?.invoke(ok)
                 ok
             } catch (e: SshException) {
-                applyError = e.message
-                journal?.failed(e.message)
+                applyError = e.uiText()
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
                 afterApply?.invoke(false)
                 false
             } finally {
@@ -606,10 +622,10 @@ class TimeStore(
         // reason. opkg's "is up to date" is ntpd already there, which no clock explains.
         val fetchFailed = plan.problem != null && !sections["plan"].orEmpty().contains("is up to date", ignoreCase = true)
         clockCause()?.takeIf { fetchFailed }
-            ?.let { plan.copy(problem = "Couldn't get ${Commands.NTPD_PACKAGE} from the ${plan.packageManager} feed. $it") }
+            ?.let { plan.copy(problem = UiText.res(R.string.time_feed_failed, Commands.NTPD_PACKAGE, plan.packageManager, it)) }
             ?: plan
     } catch (e: SshException) {
-        InstallPlan("opkg", emptyList(), null, "Failed: ${e.message}")
+        InstallPlan("opkg", emptyList(), null, UiText.res(R.string.common_failed, e.uiText()))
     }
 
     /**
@@ -618,11 +634,14 @@ class TimeStore(
      * [apply], it runs in [scope], so leaving the screen does not drop the re-read.
      */
     /** Journaled (#25) as an install; the body is [installNtpdRun]. */
-    suspend fun installNtpd(): String =
-        session.journal.action(JournalArea.System, "System › Time", "Install ntpd", listOf(Commands.NTPD_INSTALL)) { installNtpdRun() }
+    suspend fun installNtpd(): Outcome = session.journal.action(
+        JournalArea.System, UiText.res(R.string.time_journal_screen), UiText.res(R.string.time_journal_install, Commands.NTPD_PACKAGE),
+        listOf(Commands.NTPD_INSTALL),
+    ) { installNtpdRun() }
 
-    private suspend fun installNtpdRun(): String {
-        if (installing || applying || syncing) return "Failed: wait for the change under way to finish."
+    private suspend fun installNtpdRun(): Outcome {
+        // Nothing was sent: the journal keeps no entry for it.
+        if (installing || applying || syncing) return Outcome.notSent(UiText.res(R.string.common_failed, UiText.res(R.string.time_wait_change)))
         installing = true
         return scope.async {
             try {
@@ -636,19 +655,26 @@ class TimeStore(
                 }
                 read?.let { time = it; loaded = true; error = null; prune() }
                 val n = read?.ntp
+                val exit = result.exitCode.takeUnless { result.ok }
+                val said = answer(result)
                 when {
-                    n == null -> "Failed: couldn't read the router back to check it."
-                    n.daemon != NtpDaemon.ISC -> "Failed: " + (
-                        clockCause()?.let { cause -> cause + answer(result)?.let { " The package manager said: $it" }.orEmpty() }
-                            ?: answer(result) ?: "ntpd still isn't on the router."
-                        )
-                    n.running -> "Installed — ntpd is running."
-                    !n.enabled -> "Installed — NTP is off, so ntpd starts once it is switched on."
-                    n.servers.isEmpty() -> "Installed — no time server is set, so ntpd starts once one is added."
-                    else -> "Installed, but ntpd is not running."
+                    n == null -> Outcome.failed(UiText.res(R.string.common_failed, UiText.res(R.string.time_install_unread)), exit)
+                    n.daemon != NtpDaemon.ISC -> Outcome.failed(
+                        UiText.res(
+                            R.string.common_failed,
+                            clockCause()?.let { cause ->
+                                said?.let { UiText.res(R.string.common_sentences_2, cause, UiText.res(R.string.time_pm_said, it)) } ?: cause
+                            } ?: said ?: UiText.res(R.string.time_ntpd_missing),
+                        ),
+                        exit,
+                    )
+                    n.running -> Outcome.done(UiText.res(R.string.time_installed_running))
+                    !n.enabled -> Outcome.done(UiText.res(R.string.time_installed_ntp_off))
+                    n.servers.isEmpty() -> Outcome.done(UiText.res(R.string.time_installed_no_server))
+                    else -> Outcome.done(UiText.res(R.string.time_installed_not_running))
                 }
             } catch (e: SshException) {
-                "Failed: ${e.message}"
+                Outcome.failed(UiText.res(R.string.common_failed, e.uiText()), e.exitCode())
             } finally {
                 installing = false
             }
@@ -661,35 +687,30 @@ class TimeStore(
      * certificates may not be valid yet. With no ntpd there is no Sync now to set the clock, so
      * it says how. Null while the clock is near enough, or unread.
      */
-    private fun clockCause(): String? {
+    private fun clockCause(): UiText? {
         val off = time?.agreement as? ClockAgreement.Off ?: return null
         if (off.sec > -CLOCK_CAUSE_SEC) return null
-        return "The router's clock is ${TimeCheck.offText(off.sec)}, and the feeds are fetched over HTTPS: by that clock " +
-            "their certificates may not be valid yet, which is likely why this failed. Set the router's clock, then try " +
-            "again; with no ntpd yet, date -s 'YYYY-MM-DD hh:mm' in the Terminal tab sets it."
+        return UiText.res(R.string.time_clock_cause, TimeCheck.offText(off.sec), SET_DATE)
     }
 
     // ---- sync now ----
 
     /** What Sync now runs on the router as last read, or why it cannot run anything. */
-    private fun syncPlan(): Pair<String?, String?> {
+    private fun syncPlan(): Pair<String?, UiText?> {
         val n = time?.ntp ?: return null to null
         val d = n.daemon
         // Something else sets this clock already: a second clock-setter would fight it.
-        val busy = n.othersRunning.firstOrNull()?.let { "$it is already running; a second would fight it over the clock." }
-            ?: "Another ntpd is already running; a second would fight it over the clock.".takeIf { n.foreign }
+        val busy = n.othersRunning.firstOrNull()?.let { UiText.res(R.string.time_sync_busy, it) }
+            ?: UiText.res(R.string.time_sync_busy_foreign).takeIf { n.foreign }
         val usable = n.servers.filter { DiagTarget.check(it) is TargetCheck.Ok }
         return when {
             // What sets the clock now comes first; an installed daemon that is not running sets nothing.
             d == null -> null to (
                 n.othersRunning.firstOrNull { it in NtpState.OTHER_DAEMONS }
-                    ?.let { "$it keeps this router's clock with settings of its own; this card drives sysntpd and ISC ntpd only." }
+                    ?.let { UiText.res(R.string.time_sync_other_keeps, it) }
                     ?: busy
-                    ?: n.others.firstOrNull { it in NtpState.OTHER_DAEMONS }?.let {
-                        "$it is installed but not running, so nothing keeps this router's clock. Start it from Services, " +
-                            "where it keeps settings of its own; or remove it from Packages, and this card offers ntpd."
-                    }
-                    ?: "This router's busybox has no ntpd."
+                    ?: n.others.firstOrNull { it in NtpState.OTHER_DAEMONS }?.let { UiText.res(R.string.time_sync_other_stopped, it) }
+                    ?: UiText.res(R.string.time_sync_no_ntpd)
             )
             // A restart of the ntpd that runs starts no second one.
             n.running -> Commands.ntpRestart(d) to null
@@ -697,9 +718,8 @@ class TimeStore(
             // ISC ntpd's own one-shot (-q) has no time limit of its own, and the file it would
             // read is written only while NTP is on. With NTP off nothing runs: switched on,
             // ntpd starts and sets the clock.
-            d == NtpDaemon.ISC && !n.enabled ->
-                null to "NTP is off, so ntpd is not running: switch it on and apply, and ntpd sets the clock as it starts."
-            usable.isEmpty() -> null to if (n.servers.isEmpty()) "No time servers are set." else "None of the servers is a hostname or an address."
+            d == NtpDaemon.ISC && !n.enabled -> null to UiText.res(R.string.time_sync_ntp_off)
+            usable.isEmpty() -> null to UiText.res(if (n.servers.isEmpty()) R.string.time_sync_no_servers else R.string.time_sync_no_usable)
             // busybox's one-shot sets the clock and quits, within its own alarms.
             d == NtpDaemon.BUSYBOX -> Commands.ntpOnce(usable) to null
             // NTP is on and ISC ntpd is down: starting it is what its settings ask for.
@@ -713,19 +733,19 @@ class TimeStore(
      */
     val syncCommand: String? get() = syncPlan().first
 
-    val syncBlocked: String? get() = syncPlan().second
+    val syncBlocked: UiText? get() = syncPlan().second
 
     /** The warning under the NTP card when another clock-setter runs beside the card's own ntpd; null otherwise. */
-    val ntpWarning: String?
+    val ntpWarning: UiText?
         get() {
             val n = time?.ntp ?: return null
             // With the card's own ntpd stopped, the other keeps the clock alone; Sync now's reason names it.
             if (n.daemon == null || !n.running || n.othersRunning.isEmpty()) return null
             return if (n.daemon == NtpDaemon.ISC && NtpDaemon.BUSYBOX.service in n.othersRunning) {
-                "busybox's ntpd still runs under sysntpd: two daemons set this clock. " +
-                    "Applying an NTP change here stops sysntpd and takes it out of boot."
+                UiText.res(R.string.time_warn_sysntpd)
             } else {
-                "${n.othersRunning.joinToString(" and ")} also ${if (n.othersRunning.size == 1) "runs" else "run"}: two daemons set this clock."
+                val names = n.othersRunning.map { UiText.verbatim(it) }.reduce { a, b -> UiText.res(R.string.common_list_and, a, b) }
+                UiText.plural(R.plurals.time_warn_also_runs, n.othersRunning.size, names)
             }
         }
 
@@ -744,7 +764,9 @@ class TimeStore(
         val daemon = time?.ntp?.daemon
         val restart = daemon != null && command == Commands.ntpRestart(daemon)
         val retries = if (daemon == NtpDaemon.ISC) SYNC_RETRIES_ISC else SYNC_RETRIES
-        val journal = session.journal?.begin(JournalArea.System, "System › Time", "Sync the clock now", commands = listOf(command))
+        val journal = session.journal?.begin(
+            JournalArea.System, UiText.res(R.string.time_journal_screen), UiText.res(R.string.time_journal_sync), commands = listOf(command),
+        )
         // Not closeOnCancel: the sync runs in the store's scope, past the caller's.
         scope.launch {
             try {
@@ -759,12 +781,12 @@ class TimeStore(
                 read?.let { time = it; error = null }
                 syncOutcome = TimeCheck.sync(restart, result, before, read?.agreement, daemon?.service ?: NtpDaemon.BUSYBOX.service)
                 syncOutcome?.let { o ->
-                    if (o.ok) journal?.kept(readBack = o.lines.joinToString(" "), rollback = "none armed", exitCode = result.exitCode)
-                    else journal?.failed(o.lines.joinToString(" "), exitCode = result.exitCode)
+                    if (o.ok) journal?.kept(readBack = sentences(o.lines), rollback = UiText.res(R.string.common_rollback_none), exitCode = result.exitCode)
+                    else journal?.failed(sentences(o.lines), exitCode = result.exitCode)
                 }
             } catch (e: SshException) {
-                syncOutcome = TimeOutcome(false, listOf("Failed: ${e.message}"))
-                journal?.failed(e.message)
+                syncOutcome = TimeOutcome(false, listOf(UiText.res(R.string.common_failed, e.uiText())))
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
             } finally {
                 syncing = false
             }
@@ -773,6 +795,9 @@ class TimeStore(
 
     companion object {
         const val SYSTEM = "system.@system[0]"
+
+        /** How to set the clock by hand, as the feed failure says it: a command, kept out of the sentence's resource. */
+        const val SET_DATE = "date -s 'YYYY-MM-DD hh:mm'"
 
         /**
          * A restarted ntpd polls once a second and steps after three samples; busybox's own notes
@@ -806,9 +831,14 @@ class TimeStore(
         const val PAUSE_HOLD_MS = 15_000L
 
         /** What the router printed, a few lines of it; with nothing printed, a non-zero exit; else null. */
-        private fun answer(result: ExecResult): String? =
+        private fun answer(result: ExecResult): UiText? =
             (result.stderr + "\n" + result.stdout).lines().map { it.trim() }.filter { it.isNotEmpty() }
-                .take(4).joinToString(" · ").ifEmpty { if (result.ok) null else "exit ${result.exitCode}" }
+                .take(4).joinToString(" · ").ifEmpty { null }?.let { UiText.verbatim(it) }
+                ?: if (result.ok) null else UiText.res(R.string.common_exit_code, result.exitCode)
+
+        /** Several sentences as one paragraph, the way the journal stores them. */
+        internal fun sentences(lines: List<UiText>): UiText =
+            lines.reduceOrNull { a, b -> UiText.res(R.string.common_sentences_2, a, b) } ?: UiText.verbatim("")
     }
 }
 
@@ -816,38 +846,45 @@ class TimeStore(
 object TimeCheck {
 
     /** The zone where it was put: both uci options, the file the C library reads, and `date` itself. */
-    fun zone(name: String, posix: String, read: RouterTime, expectedOffsetSec: Int?): List<String> = buildList {
+    fun zone(name: String, posix: String, read: RouterTime, expectedOffsetSec: Int?): List<UiText> = buildList {
         val z = read.zone
-        if (z.zonename != name) add("uci holds zonename '${z.zonename.orEmpty()}', not '$name'.")
-        if (z.timezone != posix) add("uci holds timezone '${z.timezone.orEmpty()}', not '$posix'.")
+        if (z.zonename != name) add(UiText.res(R.string.time_check_zonename, z.zonename.orEmpty(), name))
+        if (z.timezone != posix) add(UiText.res(R.string.time_check_timezone, z.timezone.orEmpty(), posix))
         when {
-            z.tmpTz != null -> if (z.tmpTz != posix) add("/tmp/TZ reads '${z.tmpTz}', not '$posix': the reload did not take.")
-            z.localtime != null -> if (!z.localtime.endsWith("/$name")) add("/tmp/TZ is gone and /tmp/localtime points at ${z.localtime}, not $name.")
-            else -> add("/tmp/TZ is not there, and no /tmp/localtime names the zone.")
+            z.tmpTz != null -> if (z.tmpTz != posix) add(UiText.res(R.string.time_check_tmp_tz, z.tmpTz, posix))
+            z.localtime != null -> if (!z.localtime.endsWith("/$name")) add(UiText.res(R.string.time_check_localtime, z.localtime, name))
+            else -> add(UiText.res(R.string.time_check_no_tz))
         }
         if (expectedOffsetSec != null && read.offsetSec != expectedOffsetSec) {
-            add("date +%z prints ${read.clock.offset}; $name reads ${TimeZones.numericOffset(expectedOffsetSec)} now.")
+            add(UiText.res(R.string.time_check_offset, read.clock.offset, name, TimeZones.numericOffset(expectedOffsetSec)))
         }
     }
 
     /** NTP where it was put: uci, and procd running ntpd — with the new servers — or not at all. */
-    fun ntp(on: Boolean, servers: List<String>, n: NtpState): List<String> = buildList {
-        if (n.enabled != on) add("uci holds system.ntp.enabled='${n.enabledOption.orEmpty()}', so NTP is still ${if (n.enabled) "on" else "off"}.")
-        if (n.servers != servers) add("uci holds the servers ${n.servers.joinToString(", ").ifEmpty { "(none)" }}.")
+    fun ntp(on: Boolean, servers: List<String>, n: NtpState): List<UiText> = buildList {
+        if (n.enabled != on) {
+            add(UiText.res(if (n.enabled) R.string.time_check_ntp_still_on else R.string.time_check_ntp_still_off, n.enabledOption.orEmpty()))
+        }
+        if (n.servers != servers) {
+            add(
+                if (n.servers.isEmpty()) UiText.res(R.string.time_check_servers_none)
+                else UiText.res(R.string.time_check_servers, n.servers.joinToString(", "))
+            )
+        }
         if (n.available) {
-            if (!on && n.running) add("ntpd is still running.")
-            if (on && servers.isNotEmpty() && !n.running) add("ntpd is not running.")
+            if (!on && n.running) add(UiText.res(R.string.time_check_ntpd_still_running))
+            if (on && servers.isNotEmpty() && !n.running) add(UiText.res(R.string.time_check_ntpd_not_running))
             if (on && n.running) {
                 val missing = servers.filter { it !in n.runningPeers }
-                if (missing.isNotEmpty()) add("ntpd is running without ${missing.joinToString(", ")}: it kept its old servers.")
+                if (missing.isNotEmpty()) add(UiText.res(R.string.time_check_ntpd_old_servers, missing.joinToString(", ")))
             }
         }
     }
 
     /** After an apply that ran [Commands.SYSNTPD_OFF]: busybox's ntpd no longer runs, and sysntpd is out of boot. */
-    fun sysntpdOff(n: NtpState): List<String> = buildList {
-        if (NtpDaemon.BUSYBOX.service in n.othersRunning) add("busybox's ntpd still runs under sysntpd.")
-        if (n.sysntpdInBoot) add("sysntpd is still enabled at boot.")
+    fun sysntpdOff(n: NtpState): List<UiText> = buildList {
+        if (NtpDaemon.BUSYBOX.service in n.othersRunning) add(UiText.res(R.string.time_check_sysntpd_runs))
+        if (n.sysntpdInBoot) add(UiText.res(R.string.time_check_sysntpd_boot))
     }
 
     /**
@@ -855,31 +892,31 @@ object TimeCheck {
      * ruleset, which is what actually lets the device back on. A pause gone from uci has ended
      * (the Clients screen deletes them) and is not a failure.
      */
-    fun pauses(rewrites: List<PauseRewrite>, read: RouterTime, names: Map<String, String> = emptyMap()): List<String> = buildList {
+    fun pauses(rewrites: List<PauseRewrite>, read: RouterTime, names: Map<String, String> = emptyMap()): List<UiText> = buildList {
         rewrites.forEach { rw ->
             val who = names[rw.mac] ?: rw.mac
             val held = read.pauses[rw.mac] ?: return@forEach
             when {
-                held != rw.to -> add("$who's pause: uci holds stop_date '$held', not '${rw.to}'.")
-                read.livePauseEnds[rw.mac] == null -> add("$who's pause is not in the live firewall: fw4 loaded no rule for it.")
+                held != rw.to -> add(UiText.res(R.string.time_check_pause_uci, who, held, rw.to))
+                read.livePauseEnds[rw.mac] == null -> add(UiText.res(R.string.time_check_pause_not_live, who))
                 read.livePauseEnds[rw.mac] != rw.liveEnd ->
-                    add("$who's pause: the live firewall ends it ${read.livePauseEnds[rw.mac]}, not ${rw.liveEnd}.")
+                    add(UiText.res(R.string.time_check_pause_live, who, read.livePauseEnds[rw.mac]!!, rw.liveEnd))
             }
         }
     }
 
     /** What the screen says when a zone that did not take kept the firewall where it was. */
-    const val FIREWALL_LEFT = "The firewall was left alone: its pauses and schedules keep the zone the clock still follows."
+    val FIREWALL_LEFT: UiText = UiText.res(R.string.time_check_firewall_left)
 
     /**
      * After a zone that did not take, the script reverted the batch's firewall lines and loaded
      * nothing ([Commands.timeApply]): each pause's end has to be in uci as it was, in the zone the
      * clock still follows, for a retry to carry it once. A pause gone from uci has ended.
      */
-    fun leftAlone(rewrites: List<PauseRewrite>, read: RouterTime, names: Map<String, String> = emptyMap()): List<String> = buildList {
+    fun leftAlone(rewrites: List<PauseRewrite>, read: RouterTime, names: Map<String, String> = emptyMap()): List<UiText> = buildList {
         rewrites.forEach { rw ->
             val held = read.pauses[rw.mac] ?: return@forEach
-            if (held != rw.from) add("${names[rw.mac] ?: rw.mac}'s pause: uci holds stop_date '$held', not '${rw.from}'.")
+            if (held != rw.from) add(UiText.res(R.string.time_check_pause_uci, names[rw.mac] ?: rw.mac, held, rw.from))
         }
         add(FIREWALL_LEFT)
     }
@@ -888,9 +925,9 @@ object TimeCheck {
      * The firewall loaded again: fw4 rewrites /var/run/fw4.state on every reload. Without its
      * time, nothing can be said either way, and nothing is claimed.
      */
-    fun firewallReload(beforeAt: Long?, afterAt: Long?): List<String> =
+    fun firewallReload(beforeAt: Long?, afterAt: Long?): List<UiText> =
         if (beforeAt != null && afterAt != null && afterAt <= beforeAt) {
-            listOf("The firewall did not reload: its rules that match on time still run in the old zone.")
+            listOf(UiText.res(R.string.time_check_firewall_stale))
         } else emptyList()
 
     /** What the screen says after an apply that read back clean. */
@@ -901,34 +938,41 @@ object TimeCheck {
         firewall: Boolean = false,
         pauses: Int = 0,
         sysntpdOff: Boolean = false,
-    ): List<String> = buildList {
+    ): List<UiText> = buildList {
         if (zone) {
             val c = read.clock
-            val where = read.zone.tmpTz?.let { "/tmp/TZ holds $it" } ?: "/tmp/localtime → ${read.zone.localtime}"
-            add("Applied — the router reads ${Pause.clock(c.now)} ${c.abbreviation.orEmpty()} (${c.offset}); $where.".replace("  ", " "))
+            val clock = Pause.clock(c.now)
+            val abbr = c.abbreviation?.ifBlank { null }
+            val tz = read.zone.tmpTz
+            add(
+                when {
+                    tz != null && abbr != null -> UiText.res(R.string.time_applied_tz_abbr, clock, abbr, c.offset, tz)
+                    tz != null -> UiText.res(R.string.time_applied_tz, clock, c.offset, tz)
+                    abbr != null -> UiText.res(R.string.time_applied_lt_abbr, clock, abbr, c.offset, read.zone.localtime.toString())
+                    else -> UiText.res(R.string.time_applied_lt, clock, c.offset, read.zone.localtime.toString())
+                }
+            )
         }
         if (firewall) {
             val schedules = read.timedRules.count { !it.pause }
+            val what = listOfNotNull(
+                schedules.takeIf { it > 0 }?.let { n -> UiText.plural(R.plurals.time_applied_schedules, n) },
+                pauses.takeIf { it > 0 }?.let { n -> UiText.plural(R.plurals.time_applied_pauses, n) },
+            ).reduceOrNull { a, b -> UiText.res(R.string.time_applied_and, a, b) } ?: UiText.res(R.string.time_applied_rules)
             // Without fw4.state's time there is nothing to show the reload took, so it is not claimed.
-            add(
-                (if (read.firewallLoadedAt == null) "Firewall reload ran (not confirmed: no fw4.state time)" else "Firewall reloaded (fw4.state rewritten)") + ": " +
-                    listOfNotNull(
-                        schedules.takeIf { it > 0 }?.let { n -> "$n schedule${if (n == 1) " now follows" else "s now follow"} the new zone" },
-                        pauses.takeIf { it > 0 }?.let { n -> "$n pause${if (n == 1) " ends" else "s end"} at the same moment as before" },
-                    ).joinToString(", and ").ifEmpty { "its rules on time follow the new zone" } + "."
-            )
+            add(UiText.res(if (read.firewallLoadedAt == null) R.string.time_applied_fw_ran else R.string.time_applied_fw_reloaded, what))
         }
         if (ntp) {
             val n = read.ntp
             add(
                 when {
-                    !n.enabled -> "NTP is off" + if (n.available) " — ntpd stopped." else "."
-                    n.running -> "NTP is on — ntpd running with ${n.runningPeers.size} server${if (n.runningPeers.size == 1) "" else "s"}."
-                    else -> "NTP is on."
+                    !n.enabled -> UiText.res(if (n.available) R.string.time_applied_ntp_off_stopped else R.string.time_applied_ntp_off)
+                    n.running -> UiText.plural(R.plurals.time_applied_ntp_running, n.runningPeers.size)
+                    else -> UiText.res(R.string.time_applied_ntp_on)
                 }
             )
         }
-        if (sysntpdOff) add("sysntpd stopped and taken out of boot.")
+        if (sysntpdOff) add(UiText.res(R.string.time_applied_sysntpd_off))
     }
 
     /** Sync now's verdict, from the clock read after it. */
@@ -939,30 +983,36 @@ object TimeCheck {
         after: ClockAgreement?,
         service: String = NtpDaemon.BUSYBOX.service,
     ): TimeOutcome {
-        val was = (before as? ClockAgreement.Off)?.let { " It was ${offText(it.sec)}." }.orEmpty()
+        val was = (before as? ClockAgreement.Off)?.let { UiText.res(R.string.time_sync_was, offText(it.sec)) }
+        fun withWas(text: UiText) = was?.let { UiText.res(R.string.common_sentences_2, text, it) } ?: text
         return when (after) {
-            is ClockAgreement.Agree -> TimeOutcome(true, listOf("The router's clock is within ${after.withinSec} s of this phone's.$was"))
+            is ClockAgreement.Agree -> TimeOutcome(
+                true,
+                listOf(withWas(UiText.plural(R.plurals.time_sync_within, after.withinSec.toInt()))),
+            )
             is ClockAgreement.Off -> {
-                val still = "the router's clock is still ${offText(after.sec)}"
+                val off = offText(after.sec)
+                val said = (result.stderr + "\n" + result.stdout).lines().lastOrNull { it.isNotBlank() }?.trim()
                 TimeOutcome(
                     false,
                     listOf(
                         when {
-                            restart -> "$service restarted, but $still. Its time servers may not be answering."
-                            !result.ok -> "ntpd gave up without setting the clock, and $still." +
-                                (result.stderr + "\n" + result.stdout).lines().lastOrNull { it.isNotBlank() }?.let { " It said: ${it.trim()}" }.orEmpty()
-                            else -> "ntpd finished, but $still."
+                            restart -> UiText.res(R.string.time_sync_restarted_off, service, off)
+                            !result.ok -> UiText.res(R.string.time_sync_gave_up, off).let { gave ->
+                                said?.let { UiText.res(R.string.common_sentences_2, gave, UiText.res(R.string.time_sync_it_said, it)) } ?: gave
+                            }
+                            else -> UiText.res(R.string.time_sync_finished_off, off)
                         }
                     ),
                 )
             }
-            null -> TimeOutcome(false, listOf("Couldn't read the router's clock back after the sync."))
+            null -> TimeOutcome(false, listOf(UiText.res(R.string.time_sync_unread)))
         }
     }
 
     /** `41 s behind this phone's`, `3 min 12 s ahead of this phone's`. */
-    fun offText(sec: Long): String = TimeText.span(sec) + if (sec < 0) " behind this phone's" else " ahead of this phone's"
+    fun offText(sec: Long): UiText = UiText.res(if (sec < 0) R.string.time_off_behind_phone else R.string.time_off_ahead_phone, TimeText.span(sec))
 
     /** `41 s behind`, `3 min 12 s ahead`. */
-    fun offShort(sec: Long): String = TimeText.span(sec) + if (sec < 0) " behind" else " ahead"
+    fun offShort(sec: Long): UiText = UiText.res(if (sec < 0) R.string.time_off_behind else R.string.time_off_ahead, TimeText.span(sec))
 }

@@ -1,10 +1,14 @@
 package com.vivekkaushik.wrtpulse.data
 
+import androidx.annotation.StringRes
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.uiText
 import java.io.File
 import java.util.Base64
 
@@ -20,8 +24,21 @@ object ConfigArchive {
 
     sealed interface Pull {
         data class Done(val file: File) : Pull
-        data class Failed(val why: String) : Pull
+        /** A clause, lower-case first, for a store to put after "Failed: " or into a sentence of its own. */
+        data class Failed(val why: UiText) : Pull
     }
+
+    /**
+     * Where a pull is. Typed rather than words, because the firmware gate lights its first step
+     * only while the archive is being written (#18 kept that as it was).
+     */
+    enum class Step(@param:StringRes val label: Int) {
+        Writing(R.string.backup_progress_writing),
+        Reading(R.string.backup_progress_reading),
+    }
+
+    /** "Backed up 24 kB to wrtpulse-….tar.gz": what every screen that takes a backup says after one. */
+    fun backedUp(file: File): UiText = UiText.res(R.string.backup_done_backed_up, file.length() / 1024, file.name)
 
     /** The exec channel buffers the whole reply, so an unreasonable archive is refused. */
     const val MAX_BACKUP_BYTES = 2L * 1024 * 1024
@@ -47,33 +64,24 @@ object ConfigArchive {
         directory: File,
         /** What `ubus call system board` said when this was taken, if the caller knows. */
         release: String? = null,
-        onProgress: (String) -> Unit = {},
+        onProgress: (Step) -> Unit = {},
     ): Pull = try {
-        onProgress("Writing the config archive…")
+        onProgress(Step.Writing)
         val made = session.exec(Commands.BACKUP_CREATE, timeoutMs = 120_000)
         val size = Parsers.byteCount(made.stdout)
         when {
             !made.ok || size == null || size <= 0 ->
-                Pull.Failed("sysupgrade -b produced nothing.")
+                Pull.Failed(UiText.res(R.string.backup_pull_empty))
             size > MAX_BACKUP_BYTES ->
-                Pull.Failed(
-                    "the archive is ${size / 1024} kB — too large to read over the command " +
-                        "channel. Copy it off with scp instead."
-                )
+                Pull.Failed(UiText.res(R.string.backup_pull_too_large, size / 1024))
             else -> {
-                onProgress("Reading it back…")
+                onProgress(Step.Reading)
                 val encoded = session.exec(Commands.BACKUP_READ, timeoutMs = 180_000)
                 val bytes = decodeArchive(encoded.stdout)
                 if (encoded.stdout.trim() == "none" || encoded.stdout.isBlank()) {
-                    Pull.Failed(
-                        "this router has no base64, hexdump or od, so the archive cannot be " +
-                            "encoded for transfer. Copy it off with scp instead."
-                    )
+                    Pull.Failed(UiText.res(R.string.backup_pull_no_encoder))
                 } else if (bytes == null || bytes.size.toLong() != size) {
-                    Pull.Failed(
-                        "the archive did not arrive intact — the router made $size bytes and " +
-                            "${bytes?.size ?: 0} came back."
-                    )
+                    Pull.Failed(UiText.plural(R.plurals.backup_pull_not_intact, size.toInt(), size, bytes?.size ?: 0))
                 } else {
                     directory.mkdirs()
                     val file = File(directory, fileName(tag(session.target)))
@@ -86,7 +94,7 @@ object ConfigArchive {
             }
         }
     } catch (e: SshException) {
-        Pull.Failed(e.message ?: "connection lost")
+        Pull.Failed(if (e.message == null) UiText.res(R.string.backup_pull_connection_lost) else e.uiText())
     }
 
     /** The host as a filename can carry it. */

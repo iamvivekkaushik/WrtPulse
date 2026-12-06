@@ -5,6 +5,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.UiText
 import java.io.File
 
 /**
@@ -33,7 +35,7 @@ data class WifiCode(
 /** Either a code a phone camera can join from, or the one line saying why there is none. */
 sealed interface WifiQrPlan {
     data class Code(val code: WifiCode) : WifiQrPlan
-    data class NoCode(val reason: String) : WifiQrPlan
+    data class NoCode(val reason: UiText) : WifiQrPlan
 }
 
 /** A network on the share sheet: its code, or why it has none, and where it is on the air. */
@@ -175,9 +177,7 @@ object WifiQr {
             Auth.OWE -> WifiQrPlan.NoCode(NO_OWE)
             Auth.DPP -> WifiQrPlan.NoCode(NO_DPP)
             Auth.EAP -> WifiQrPlan.NoCode(NO_EAP)
-            Auth.UNKNOWN -> WifiQrPlan.NoCode(
-                "No QR code: WrtPulse doesn't know the encryption \"$encryption\", so it can't say how to join.",
-            )
+            Auth.UNKNOWN -> WifiQrPlan.NoCode(UiText.res(R.string.wifi_qr_no_unknown, encryption))
         }
     }
 
@@ -248,18 +248,11 @@ object WifiQr {
         return QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints)
     }
 
-    private const val NO_NAME = "No QR code: this network has no name to put in one."
-    private const val NO_KEY = "No QR code: the router has no password saved for this network."
-    private const val NO_OWE =
-        "No QR code: an Enhanced Open (OWE) network has no password to carry, and an iPhone " +
-            "reads such a code as a plain open network and fails to join. Guests pick it from " +
-            "the Wi-Fi list instead."
-    private const val NO_DPP =
-        "No QR code: a DPP (Wi-Fi Easy Connect) network enrolls each device through a " +
-            "configurator, so there is no password for a code to carry."
-    private const val NO_EAP =
-        "No QR code: WPA-Enterprise signs each device in through a RADIUS server with its own " +
-            "login, so there is no shared password for a code to carry."
+    private val NO_NAME = UiText.res(R.string.wifi_qr_no_name)
+    private val NO_KEY = UiText.res(R.string.wifi_qr_no_key)
+    private val NO_OWE = UiText.res(R.string.wifi_qr_no_owe)
+    private val NO_DPP = UiText.res(R.string.wifi_qr_no_dpp)
+    private val NO_EAP = UiText.res(R.string.wifi_qr_no_eap)
 }
 
 /**

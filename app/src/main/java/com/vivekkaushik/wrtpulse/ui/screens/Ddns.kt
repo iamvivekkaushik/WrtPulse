@@ -29,9 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.DdnsStore
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.ops.Commands
@@ -41,6 +44,9 @@ import com.vivekkaushik.wrtpulse.ops.DdnsProvider
 import com.vivekkaushik.wrtpulse.ops.DdnsService
 import com.vivekkaushik.wrtpulse.ops.DdnsState
 import com.vivekkaushik.wrtpulse.ops.DdnsSync
+import com.vivekkaushik.wrtpulse.ops.WireGuard
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
@@ -78,13 +84,13 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
             val title = when {
-                editDraft == null -> "Dynamic DNS"
-                editDraft.isNew -> "Add DDNS service"
-                else -> "Edit ${editDraft.section}"
+                editDraft == null -> stringResource(R.string.ddns_title)
+                editDraft.isNew -> stringResource(R.string.ddns_title_add)
+                else -> stringResource(R.string.ddns_title_edit, editDraft.section)
             }
             FormTopBar(title, { if (editing != null) editing = null else onBack() }) {
                 Text(
-                    "$latencyMs ms",
+                    stringResource(R.string.common_latency_ms, latencyMs),
                     style = mono(10.5f, 500, Wrt.TextTertiary),
                     modifier = Modifier
                         .border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp))
@@ -99,7 +105,7 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
                 ) {
                     ServiceList(null, Demo.ddns, onEdit = {}, onInstall = {})
                     Text(
-                        "Demo router. Connect to a router to set up dynamic DNS.",
+                        stringResource(R.string.ddns_demo_note),
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -117,12 +123,12 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
                     val s = store.state
                     if (s == null) {
                         Text(
-                            store.error ?: "reading ddns over ssh…",
+                            store.error?.resolve() ?: stringResource(R.string.ddns_reading),
                             style = mono(10.5f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                         )
                         ReadCommand(null)
                     } else {
-                        store.error?.let { Text("Couldn't re-read the router: $it", style = mono(9.5f, 500, Wrt.Red)) }
+                        store.error?.let { Text(stringResource(R.string.ddns_error_reread, it.resolve()), style = mono(9.5f, 500, Wrt.Red)) }
                         if (editDraft != null) {
                             EditForm(store, s, editDraft, onInstall = { installing = it }, onSection = { editing = it }, onClose = { editing = null })
                         } else {
@@ -137,8 +143,8 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
             if (store.pendingCount > 0 && (editing == null || sectionPending)) {
                 FormActionBar(
                     pendingCount = store.pendingCount,
-                    countLabel = if (store.pendingCount == 1) "Unsaved service" else "Unsaved services",
-                    saveLabel = "Review & Apply",
+                    countLabel = pluralStringResource(R.plurals.ddns_unsaved, store.pendingCount),
+                    saveLabel = stringResource(R.string.common_review_apply),
                     saveEnabled = !store.applying && store.updating == null,
                     // On the form, Cancel drops that service's edit; on the list, all of them.
                     onCancel = {
@@ -170,8 +176,8 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
                 )
             }
             installing?.let { pkg ->
-                PackageInstallDialog(
-                    title = "Install $pkg?",
+                PackageInstallDialogOutcome(
+                    title = stringResource(R.string.ddns_install_title, pkg),
                     blurb = installBlurb(pkg),
                     plan = { store.planInstall(pkg) },
                     install = { store.install(pkg) },
@@ -183,14 +189,12 @@ fun DdnsScreen(store: DdnsStore?, latencyMs: Int, onBack: () -> Unit) {
     }
 }
 
+@Composable
 private fun installBlurb(pkg: String): String = when (pkg) {
-    Ddns.PACKAGE -> "Adds ddns-scripts, the updater that keeps a name at a dynamic DNS provider pointing at this " +
-        "router's address, with the provider files for DuckDNS, dynv6 and many more (ddns-scripts-services). " +
-        "Its own sample services are off, so nothing registers until a service here is applied."
-    Ddns.CA_PACKAGE -> "Adds the CA certificates (${Ddns.CA_FILE}) the updater checks the provider's HTTPS " +
-        "certificate against. Without them the token would go out over a connection nothing verified."
-    else -> "Adds the provider file and the script ddns-scripts uses for this provider" +
-        (if (pkg == "ddns-scripts-cloudflare") ", and curl, which the Cloudflare script talks to its API with." else ".")
+    Ddns.PACKAGE -> stringResource(R.string.ddns_install_blurb_scripts)
+    Ddns.CA_PACKAGE -> stringResource(R.string.ddns_install_blurb_ca, Ddns.CA_FILE)
+    DdnsProvider.CLOUDFLARE.pkg -> stringResource(R.string.ddns_install_blurb_cloudflare)
+    else -> stringResource(R.string.ddns_install_blurb_provider)
 }
 
 // ---------------------------------------------------------------------------
@@ -205,28 +209,27 @@ private fun ServiceList(store: DdnsStore?, s: DdnsState, onEdit: (String) -> Uni
         return
     }
     if (s.uncommitted > 0) {
-        NoteCard(
-            "uci holds ${s.uncommitted} ddns change${if (s.uncommitted == 1) "" else "s"} nobody committed. The " +
-                "cards show them; Apply commits them with yours, and a reboot drops them."
-        )
+        NoteCard(pluralStringResource(R.plurals.ddns_uncommitted, s.uncommitted, s.uncommitted))
     }
     s.services.forEach { svc -> ServiceCard(store, s, svc, onEdit) }
     // The demo (no store) shows the services only: nothing in it can be staged.
     if (store != null) ServiceEditing(store, s, onEdit)
 
     if (!s.bootEnabled && s.services.any { it.on }) {
-        AmberLine("/etc/init.d/ddns isn't enabled, so the services won't start after a reboot. The next Apply enables it.")
+        AmberLine(stringResource(R.string.ddns_boot_off))
     }
 
-    FieldLabel("LAST LINES · LOGREAD -E DDNS")
+    FieldLabel(stringResource(R.string.ddns_log_label, "LOGREAD -E DDNS")) // i18n-keep: the command
     LogBox(s.log)
     val first = s.services.firstOrNull { it.on } ?: s.services.firstOrNull()
     Text(
         if (first != null) {
-            "The updater runs on the router. It checks every ${Ddns.duration(Ddns.checkSeconds(first))} and registers " +
-                "again every ${Ddns.duration(Ddns.forceSeconds(first))}, whether or not this app is open."
+            stringResource(
+                R.string.ddns_footer_intervals,
+                Ddns.duration(Ddns.checkSeconds(first)).resolve(), Ddns.duration(Ddns.forceSeconds(first)).resolve(),
+            )
         } else {
-            "The updater runs on the router, whether or not this app is open."
+            stringResource(R.string.ddns_footer)
         },
         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
         modifier = Modifier.padding(horizontal = 2.dp),
@@ -239,7 +242,7 @@ private fun ServiceList(store: DdnsStore?, s: DdnsState, onEdit: (String) -> Uni
 private fun ServiceEditing(store: DdnsStore, s: DdnsState, onEdit: (String) -> Unit) {
     store.added().forEach { d -> NewCard(store, d, onEdit) }
     if (s.services.isEmpty() && store.added().isEmpty()) {
-        Text("No services yet.", style = sans(11.5f, 500, Wrt.TextDim), modifier = Modifier.padding(horizontal = 2.dp))
+        Text(stringResource(R.string.ddns_no_services), style = sans(11.5f, 500, Wrt.TextDim), modifier = Modifier.padding(horizontal = 2.dp))
     }
     Row(
         Modifier
@@ -252,10 +255,10 @@ private fun ServiceEditing(store: DdnsStore, s: DdnsState, onEdit: (String) -> U
     ) {
         Icon(WrtIcons.Plus, null, Modifier.size(15.dp), tint = Wrt.TextSecondary)
         Spacer(Modifier.size(8.dp))
-        Text("Add service", style = sans(13f, 600, Wrt.TextSecondary))
+        Text(stringResource(R.string.ddns_add_service), style = sans(13f, 600, Wrt.TextSecondary))
     }
     Text(
-        "Tap a service to edit or delete it. Switches apply after review.",
+        stringResource(R.string.ddns_list_hint),
         style = sans(10.5f, 400, Wrt.TextDim),
         modifier = Modifier.fillMaxWidth(),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -297,10 +300,10 @@ private fun ServiceCard(store: DdnsStore?, s: DdnsState, svc: DdnsService, onEdi
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            MonoTag(svc.providerLabel.uppercase())
+            MonoTag(svc.providerLabel.resolve().uppercase())
             when {
-                removing -> MonoTag("DELETE", color = Wrt.Red, border = Wrt.Red.copy(alpha = 0.5f))
-                edited -> MonoTag("EDITED", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+                removing -> MonoTag(stringResource(R.string.ddns_tag_delete), color = Wrt.Red, border = Wrt.Red.copy(alpha = 0.5f))
+                edited -> MonoTag(stringResource(R.string.common_tag_edited), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
             }
             FlexSpacer()
             WToggle(on, if (store == null || store.applying || removing) null else ({ store.toggle(svc.section) }))
@@ -310,7 +313,7 @@ private fun ServiceCard(store: DdnsStore?, s: DdnsState, svc: DdnsService, onEdi
         val canUpdate = store != null && svc.on && !edited && !removing && store.updating == null && !store.applying
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                Ddns.timing(s, svc).joinToString("\n"),
+                Ddns.timing(s, svc).map { it.resolve() }.joinToString("\n"),
                 style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.weight(1f),
             )
@@ -321,14 +324,14 @@ private fun ServiceCard(store: DdnsStore?, s: DdnsState, svc: DdnsService, onEdi
                         .background(Wrt.Accent, RoundedCornerShape(9.dp))
                         .clickable(enabled = canUpdate) { store?.startUpdate(svc.section) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) { Text(if (updating) "Updating…" else "Update now", style = sans(12f, 650, Wrt.OnAccent), maxLines = 1) }
+                ) { Text(stringResource(if (updating) R.string.ddns_updating else R.string.ddns_update_now), style = sans(12f, 650, Wrt.OnAccent), maxLines = 1) }
             }
         }
         store?.updateOutcome?.takeIf { it.first == svc.section }?.let { OutcomeLine(it.second.ok, it.second.message) }
         if (svc.on) UpdateCommand(svc.section, s.procd)
         if (svc.provider == null && !svc.on) {
             Text(
-                "Set up outside the app (${svc.providerLabel}). The switch and Delete work here; edit its details in LuCI or the terminal.",
+                stringResource(R.string.ddns_outside_card, svc.providerLabel.resolve()),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             )
         }
@@ -349,16 +352,16 @@ private fun NewCard(store: DdnsStore, d: DdnsDraft, onEdit: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            Ddns.fullHost(d).ifEmpty { "new service" },
+            Ddns.fullHost(d).ifEmpty { stringResource(R.string.ddns_new_service) },
             style = sans(13.5f, 650),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        MonoTag((d.provider?.label ?: "?").uppercase())
-        MonoTag("NEW", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
+        MonoTag((d.provider?.label?.resolve() ?: "?").uppercase())
+        MonoTag(stringResource(R.string.common_tag_new), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.5f))
         FlexSpacer()
-        Text("ddns.${d.section}", style = mono(10f, 500, Wrt.TextDim))
+        Text("ddns.${d.section}", style = mono(10f, 500, Wrt.TextDim)) // i18n-keep: uci path
     }
 }
 
@@ -375,16 +378,16 @@ private fun AddressWell(registered: String?, now: String?, sync: DdnsSync, ipv6:
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("REGISTERED", style = mono(8.5f, 600, Wrt.TextDim))
+            Text(stringResource(R.string.ddns_label_registered), style = mono(8.5f, 600, Wrt.TextDim))
             Text(registered ?: "—", style = mono(if (ipv6) 10.5f else 12.5f, 600), maxLines = 2, modifier = Modifier.padding(top = 4.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(if (ipv6) "WAN NOW · V6" else "WAN NOW", style = mono(8.5f, 600, Wrt.TextDim))
+            Text(stringResource(if (ipv6) R.string.ddns_label_wan_now_v6 else R.string.ddns_label_wan_now), style = mono(8.5f, 600, Wrt.TextDim))
             Text(now ?: "—", style = mono(if (ipv6) 10.5f else 12.5f, 600), maxLines = 2, modifier = Modifier.padding(top = 4.dp))
         }
         when (sync) {
-            DdnsSync.IN_SYNC -> MonoTag("IN SYNC", color = Wrt.Green, border = Wrt.Green.copy(alpha = 0.5f))
-            DdnsSync.DIFFERS -> MonoTag("DIFFERS", color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.5f))
+            DdnsSync.IN_SYNC -> MonoTag(stringResource(R.string.ddns_tag_in_sync), color = Wrt.Green, border = Wrt.Green.copy(alpha = 0.5f))
+            DdnsSync.DIFFERS -> MonoTag(stringResource(R.string.ddns_tag_differs), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.5f))
             DdnsSync.UNKNOWN -> Unit
         }
     }
@@ -412,7 +415,7 @@ private fun LogBox(lines: List<String>) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (lines.isEmpty()) {
-            Text("no ddns lines in the log", style = mono(10f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.ddns_log_empty), style = mono(10f, 500, Wrt.TextDim))
         } else {
             lines.takeLast(8).forEach {
                 Text(logLine(it), style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp), softWrap = false, maxLines = 1)
@@ -426,7 +429,7 @@ private fun LogBox(lines: List<String>) {
  * has logread's shape (`Thu Dec  5 19:26:07 2026 user.notice ddns-scripts[4312]: duckdns: …`).
  */
 internal fun logLine(line: String): String {
-    val m = Regex("""^\w{3} \w{3} +\d+ (\d\d:\d\d:\d\d) \d{4} \S+ ddns-scripts\[\d+]: (.*)$""").find(line) ?: return line
+    val m = Regex("""^\w{3} \w{3} +\d+ (\d\d:\d\d:\d\d) \d{4} \S+ ddns-scripts\[\d+]: (.*)$""").find(line) ?: return line // i18n-keep: logread's line shape
     return "${m.groupValues[1]} ${m.groupValues[2]}"
 }
 
@@ -446,14 +449,15 @@ private fun ReadCommand(section: String?) {
             .clickable { full = true }
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
-        Text("# this screen reads", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp))
-        Text("$ uci -X show ddns   # passwords blanked on the router", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
+        // The commands as a shell listing, their comments included: command text.
+        Text("# this screen reads", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)) // i18n-keep: shell comment
+        Text("$ uci -X show ddns   # passwords blanked on the router", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) // i18n-keep: command
         if (section != null) {
-            Text("$ cat ${Commands.DDNS_RUNDIR}/$section.ip", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
-            Text("$ cat ${Commands.DDNS_RUNDIR}/$section.update", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
+            Text("$ cat ${Commands.DDNS_RUNDIR}/$section.ip", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) // i18n-keep: command
+            Text("$ cat ${Commands.DDNS_RUNDIR}/$section.update", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) // i18n-keep: command
         }
-        Text("$ logread -e ddns", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp))
-        Text("· view command", style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
+        Text("$ logread -e ddns", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) // i18n-keep: command
+        Text(stringResource(R.string.common_view_command), style = mono(9.5f, 600, Wrt.AccentInk, lineHeight = 14.sp))
     }
 }
 
@@ -475,78 +479,79 @@ private fun EditForm(
     val svc = store.service(d.section)
     if (p == null) {
         NoteCard(
-            "ddns.${d.section} was set up outside the app (${svc?.providerLabel ?: "unknown provider"}). Its switch " +
-                "and Delete work here; edit its details in LuCI or the terminal."
+            stringResource(
+                R.string.ddns_outside_form, d.section,
+                svc?.providerLabel?.resolve() ?: stringResource(R.string.ddns_provider_unknown),
+            )
         )
         DeleteRow(store, d, onClose)
         return
     }
 
     Column {
-        FieldLabel("PROVIDER")
+        FieldLabel(stringResource(R.string.ddns_label_provider))
+        val labels = DdnsProvider.entries.associateWith { it.label.resolve() }
+        val label = labels.getValue(p)
         if (d.isNew) {
-            FormSelect(p.label, DdnsProvider.entries.map { it.label }) { label ->
-                DdnsProvider.entries.firstOrNull { it.label == label }?.let { onSection(store.setProvider(d.section, it)) }
+            FormSelect(label, labels.values.toList()) { picked ->
+                labels.entries.firstOrNull { it.value == picked }?.let { onSection(store.setProvider(d.section, it.key)) }
             }
         } else {
-            FormSelect(p.label, listOf(p.label)) {}
+            FormSelect(label, listOf(label)) {}
         }
         Text(p.site, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp, start = 2.dp))
     }
     PackageWell(s, p, onInstall)
 
     Column {
-        FieldLabel("HOSTNAME")
+        FieldLabel(stringResource(R.string.ddns_label_hostname))
         val host = Ddns.fullHost(d)
         FormTextField(d.host, { if (editable) store.edit(d.section) { x -> x.copy(host = it.trim()) } }) {
-            if (Ddns.validHost(host)) Icon(WrtIcons.Check, "valid", Modifier.size(15.dp), tint = Wrt.Green)
+            if (Ddns.validHost(host)) Icon(WrtIcons.Check, stringResource(R.string.ddns_cd_valid), Modifier.size(15.dp), tint = Wrt.Green)
         }
-        Hint(hostHint(d))
+        Hint(hostHint(d).resolve())
     }
     if (p == DdnsProvider.CLOUDFLARE) {
         Column {
-            FieldLabel("ZONE")
+            FieldLabel(stringResource(R.string.ddns_label_zone))
             FormTextField(d.zone, { if (editable) store.edit(d.section) { x -> x.copy(zone = it.trim()) } }) {
                 val def = Ddns.defaultZone(d.host)
                 if (d.zone.isEmpty() && Ddns.validHost(def)) {
                     Text(
-                        "use $def",
+                        stringResource(R.string.ddns_zone_use, def),
                         style = mono(10f, 600, Wrt.AccentInk),
                         modifier = Modifier.clickable { store.edit(d.section) { x -> x.copy(zone = def) } },
                     )
                 }
             }
-            Hint("The Cloudflare zone the name is in. The API token needs Zone.DNS edit on it.")
+            Hint(stringResource(R.string.ddns_hint_zone))
         }
     }
     if (p.asksUsername) {
         Column {
-            FieldLabel(if (p == DdnsProvider.CUSTOM) "USERNAME · OPTIONAL" else "USERNAME")
+            FieldLabel(stringResource(if (p == DdnsProvider.CUSTOM) R.string.ddns_label_username_optional else R.string.ddns_label_username))
             FormTextField(d.username, { if (editable) store.edit(d.section) { x -> x.copy(username = it) } })
-            if (p == DdnsProvider.CUSTOM) Hint("Goes where the URL has [USERNAME].")
+            if (p == DdnsProvider.CUSTOM) Hint(stringResource(R.string.ddns_hint_username))
         }
     }
     if (p == DdnsProvider.CUSTOM) {
         Column {
-            FieldLabel("UPDATE URL")
+            FieldLabel(stringResource(R.string.ddns_label_url))
             FormTextField(d.url, { if (editable) store.edit(d.section) { x -> x.copy(url = it.trim()) } })
-            Hint(
-                if (svc?.urlSet == true && d.url.isEmpty()) "The router has one; it isn't read back, since a URL can hold a login. Type a new one to replace it."
-                else "[DOMAIN], [USERNAME], [PASSWORD] and [IP] are filled in by the updater."
-            )
+            Hint(stringResource(if (svc?.urlSet == true && d.url.isEmpty()) R.string.ddns_hint_url_kept else R.string.ddns_hint_url))
         }
     }
     SecretField(store, d, svc?.passwordSet == true, editable)
 
     Column {
-        FieldLabel("INTERFACE")
+        FieldLabel(stringResource(R.string.ddns_label_iface))
         FormSelect(d.iface.ifEmpty { "—" }, Ddns.ifaces(s, d.iface)) { if (editable) store.edit(d.section) { x -> x.copy(iface = it) } }
-        Text(Ddns.ifaceHint(s, d.iface), style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp, start = 2.dp))
-        Hint("The uplink whose address is registered. It updates when that comes up.")
+        Text(Ddns.ifaceHint(s, d.iface).resolve(), style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp, start = 2.dp))
+        Hint(stringResource(R.string.ddns_hint_iface))
     }
 
-    store.problems(d.section).forEach { ProblemCard(it) }
-    val lines = store.shownOps().filter { it.contains("ddns.${d.section}.") || it.contains("ddns.${d.section}=") || it == "delete ddns.${d.section}" }
+    store.problems(d.section).forEach { ProblemCard(it.resolve()) }
+    val lines = store.shownOps().filter { it.contains("ddns.${d.section}.") || it.contains("ddns.${d.section}=") || it == "delete ddns.${d.section}" } // i18n-keep-all: uci lines
     if (lines.isNotEmpty()) {
         Column(
             Modifier
@@ -556,24 +561,25 @@ private fun EditForm(
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
-            lines.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) }
+            lines.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp), softWrap = false) } // i18n-keep: command
         }
     }
     if (!d.isNew) DeleteRow(store, d, onClose)
 }
 
-private fun hostHint(d: DdnsDraft): String {
+private fun hostHint(d: DdnsDraft): UiText {
     val host = Ddns.fullHost(d)
     if (!Ddns.validHost(host)) {
-        return if (d.provider == DdnsProvider.DUCKDNS) "Your DuckDNS name, like home-gw.duckdns.org (or just home-gw)." else "The full name, like home.example.com."
+        return UiText.res(if (d.provider == DdnsProvider.DUCKDNS) R.string.ddns_hint_host_duckdns else R.string.ddns_hint_host)
     }
     val domain = Ddns.domainOf(d)
-    val user = Ddns.wanted(d).firstOrNull { it.first == "username" }?.second
+    val user = Ddns.wanted(d).firstOrNull { it.first == "username" }?.second // i18n-keep: uci option
     val parts = listOfNotNull(
-        if (domain == host) "written as lookup_host and domain" else "lookup_host '$host' · domain '$domain'",
-        user?.takeIf { d.provider == DdnsProvider.DUCKDNS || d.provider == DdnsProvider.CLOUDFLARE }?.let { "username '$it'" },
+        if (domain == host) UiText.res(R.string.ddns_hint_host_same) else UiText.res(R.string.ddns_hint_host_split, host, domain),
+        user?.takeIf { d.provider == DdnsProvider.DUCKDNS || d.provider == DdnsProvider.CLOUDFLARE }
+            ?.let { UiText.res(R.string.ddns_hint_host_user, it) },
     )
-    return parts.joinToString(" · ")
+    return WireGuard.dotList(parts)
 }
 
 @Composable
@@ -581,20 +587,16 @@ private fun SecretField(store: DdnsStore, d: DdnsDraft, keeps: Boolean, editable
     var reveal by remember { mutableStateOf(false) }
     val p = d.provider ?: return
     Column {
-        FieldLabel(p.secretLabel + if (p == DdnsProvider.CUSTOM) " · OPTIONAL" else "")
+        FieldLabel(stringResource(if (p == DdnsProvider.CUSTOM) R.string.ddns_secret_password_optional else p.secret.label))
         FormTextField(d.secret, { if (editable) store.edit(d.section) { x -> x.copy(secret = it) } }, password = true, masked = !reveal) {
-            if (d.secret.isEmpty() && keeps) Text("unchanged", style = mono(10f, 500, Wrt.TextDim))
+            if (d.secret.isEmpty() && keeps) Text(stringResource(R.string.ddns_secret_unchanged), style = mono(10f, 500, Wrt.TextDim))
             Icon(
-                WrtIcons.Eye, if (reveal) "hide" else "show",
+                WrtIcons.Eye, stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                 Modifier.size(17.dp).clickable { reveal = !reveal },
                 tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
             )
         }
-        Hint(
-            (if (keeps) "The router has one; it isn't read back. Type a new one to replace it. " else "") +
-                "Written to /etc/config/ddns on the router, and masked in every command shown here. It is stored " +
-                "there in the clear, as OpenWrt keeps it."
-        )
+        Hint(stringResource(if (keeps) R.string.ddns_hint_secret_kept else R.string.ddns_hint_secret))
     }
 }
 
@@ -609,21 +611,30 @@ private fun PackageWell(s: DdnsState, p: DdnsProvider, onInstall: (String) -> Un
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        PlanLine("ddns-scripts", if (s.installed) "installed · ${s.version ?: "?"}" else null, Ddns.PACKAGE, onInstall)
+        PlanLine(
+            Ddns.PACKAGE,
+            if (s.installed) stringResource(R.string.ddns_plan_installed_version, s.version ?: "?") else null, Ddns.PACKAGE, onInstall,
+        )
         p.serviceName?.let { name ->
-            PlanLine(p.pkg ?: "provider $name", if (name in s.providers) "installed" else null, p.pkg ?: Ddns.PACKAGE, onInstall)
+            PlanLine(
+                p.pkg ?: stringResource(R.string.ddns_plan_provider, name),
+                if (name in s.providers) stringResource(R.string.ddns_plan_installed) else null, p.pkg ?: Ddns.PACKAGE, onInstall,
+            )
         }
         if (p != DdnsProvider.CUSTOM) {
-            PlanLine("https to ${p.site}", if (s.caBundle) "ca-bundle · installed" else null, Ddns.CA_PACKAGE, onInstall)
+            PlanLine(
+                stringResource(R.string.ddns_plan_https, p.site),
+                if (s.caBundle) stringResource(R.string.ddns_plan_ca_installed, Ddns.CA_PACKAGE) else null, Ddns.CA_PACKAGE, onInstall,
+            )
             if (!s.https && s.caBundle) {
                 Text(
-                    "Nothing here fetches HTTPS: no curl, no GNU wget, and uclient-fetch without libustream-ssl.",
+                    stringResource(R.string.ddns_plan_no_https),
                     style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp),
                 )
             }
         }
         Text(
-            "Cloudflare and No-IP each need one more package. It is offered with its size before anything installs.",
+            stringResource(R.string.ddns_plan_note),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
             modifier = Modifier.padding(top = 2.dp),
         )
@@ -639,7 +650,7 @@ private fun PlanLine(label: String, installed: String?, pkg: String, onInstall: 
             Text(installed, style = mono(10.5f, 600, Wrt.Green), maxLines = 1)
         } else {
             Text(
-                "install $pkg",
+                stringResource(R.string.ddns_plan_install, pkg),
                 style = mono(10.5f, 600, Wrt.AccentInk),
                 maxLines = 1,
                 modifier = Modifier.clickable { onInstall(pkg) },
@@ -657,7 +668,7 @@ private fun DeleteRow(store: DdnsStore, d: DdnsDraft, onClose: () -> Unit) {
             .clickable(enabled = !store.applying) { store.remove(d.section); onClose() }
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center,
-    ) { Text("Delete service", style = sans(12.5f, 600, Wrt.Red)) }
+    ) { Text(stringResource(R.string.ddns_delete_service), style = sans(12.5f, 600, Wrt.Red)) }
 }
 
 @Composable
@@ -677,10 +688,9 @@ private fun InstallOffer(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("ddns-scripts isn't installed", style = sans(12.5f, 600))
+            Text(stringResource(R.string.ddns_offer_title, Ddns.PACKAGE), style = sans(12.5f, 600))
             Text(
-                "Without it the router can't keep a name pointing at its address. Install ${Ddns.PACKAGE} to add a " +
-                    "DuckDNS, Cloudflare, No-IP or dynv6 name here.",
+                stringResource(R.string.ddns_offer_body, Ddns.PACKAGE),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -690,16 +700,16 @@ private fun InstallOffer(onSetUp: () -> Unit) {
                 .background(Wrt.Accent, RoundedCornerShape(7.dp))
                 .clickable(onClick = onSetUp)
                 .padding(horizontal = 11.dp, vertical = 6.dp)
-        ) { Text("Set up", style = sans(11.5f, 600, Wrt.OnAccent)) }
+        ) { Text(stringResource(R.string.ddns_offer_set_up), style = sans(11.5f, 600, Wrt.OnAccent)) }
     }
 }
 
 @Composable
-private fun OutcomeLine(ok: Boolean, message: String) {
+private fun OutcomeLine(ok: Boolean, message: UiText) {
     val color = if (ok) Wrt.Green else Wrt.Red
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Icon(if (ok) WrtIcons.Check else WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(13.dp), tint = color)
-        Text(message, style = mono(10f, 500, color, lineHeight = 14.sp))
+        Text(message.resolve(), style = mono(10f, 500, color, lineHeight = 14.sp))
     }
 }
 
@@ -723,14 +733,12 @@ private fun DdnsReviewSheet(store: DdnsStore, onApply: () -> Unit, onRevertAll: 
     val enable = store.enablesBoot()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${ops.size} op${if (ops.size == 1) "" else "s"}", style = mono(10.5f, 500, Wrt.TextDim))
+            Text(pluralStringResource(R.plurals.common_review_ops, ops.size, ops.size), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These run on the router when you apply. Every service's updater stops, uci commits ddns" +
-                (if (enable) ", /etc/init.d/ddns is enabled so the services start again after a reboot" else "") +
-                ", and the updaters start again: each enabled service checks its address straight away.",
+            stringResource(if (enable) R.string.ddns_review_intro_enable else R.string.ddns_review_intro),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -745,39 +753,26 @@ private fun DdnsReviewSheet(store: DdnsStore, onApply: () -> Unit, onRevertAll: 
         ) {
             Commands.ddnsApplyShown(ops, enable).forEach { line ->
                 val color = when {
-                    line.startsWith("set ") -> Wrt.Green
-                    line.startsWith("delete ") -> Wrt.Red
+                    line.startsWith("set ") -> Wrt.Green // i18n-keep: uci's verb
+                    line.startsWith("delete ") -> Wrt.Red // i18n-keep: uci's verb
                     else -> Wrt.TextDim
                 }
                 Text(line, style = mono(11f, 500, color, lineHeight = 19.sp), softWrap = false)
             }
         }
-        ReviewNote(
-            "No dry run: ddns-scripts' -d reads only the committed config, and before anything else it stops the " +
-                "service's running updater. These lines are the preview. The batch goes to uci on stdin, so the " +
-                "token is never on a command line; it is masked here."
-        )
-        ReviewNote(
-            "After Apply the app re-reads uci and the updater's run files until every change reads back and each " +
-                "enabled service's updater runs, or says what doesn't."
-        )
+        ReviewNote(stringResource(R.string.ddns_review_no_dry_run))
+        ReviewNote(stringResource(R.string.ddns_review_reread))
         if (s.uncommitted > 0) {
-            NoteCard(
-                "uci already holds ${s.uncommitted} uncommitted ddns change${if (s.uncommitted == 1) "" else "s"} from " +
-                    "outside the app. The commit writes ${if (s.uncommitted == 1) "it" else "them"} too."
-            )
+            NoteCard(pluralStringResource(R.plurals.ddns_review_uncommitted, s.uncommitted, s.uncommitted))
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         store.outcome?.takeIf { !it.ok }?.let {
-            Text(it.message, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
+            Text(it.message.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
         }
         Spacer(Modifier.height(14.dp))
         PrimaryButton(
-            when {
-                store.applying -> "Applying…"
-                ops.size == 1 -> "Apply 1 change"
-                else -> "Apply ${ops.size} changes"
-            },
+            if (store.applying) stringResource(R.string.common_applying)
+            else pluralStringResource(R.plurals.common_apply_changes, ops.size, ops.size),
             enabled = !store.applying && store.updating == null && ops.isNotEmpty() && problems.isEmpty(),
             onClick = onApply,
         )
@@ -785,7 +780,7 @@ private fun DdnsReviewSheet(store: DdnsStore, onApply: () -> Unit, onRevertAll: 
             Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(enabled = !store.applying, onClick = onRevertAll),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }

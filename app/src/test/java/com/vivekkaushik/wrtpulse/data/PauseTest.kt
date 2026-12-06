@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.data
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ops.Lease
 import com.vivekkaushik.wrtpulse.ops.Neigh
 import org.junit.Assert.assertEquals
@@ -42,17 +43,17 @@ class PauseTest {
 
     @Test
     fun `time left reads like a countdown`() {
-        assertEquals("<1 min left", Pause.leftLabel(59))
-        assertEquals("59 min left", Pause.leftLabel(3599))
-        assertEquals("1 h left", Pause.leftLabel(3600))
-        assertEquals("9 h 20 min left", Pause.leftLabel(9 * 3600 + 20 * 60 + 30))
+        assertEquals("<1 min left", Pause.leftLabel(59).en())
+        assertEquals("59 min left", Pause.leftLabel(3599).en())
+        assertEquals("1 h left", Pause.leftLabel(3600).en())
+        assertEquals("9 h 20 min left", Pause.leftLabel(9 * 3600 + 20 * 60 + 30).en())
     }
 
     @Test
     fun `the end says today or tomorrow on the router's calendar`() {
-        assertEquals("21:40 today", Pause.whenLabel(at("2026-12-02T21:40"), at("2026-12-02T20:40")))
-        assertEquals("07:00 tomorrow", Pause.whenLabel(at("2026-12-03T07:00"), at("2026-12-02T20:40")))
-        assertTrue(Pause.whenLabel(at("2026-12-05T07:00"), at("2026-12-02T20:40")).startsWith("07:00 "))
+        assertEquals("21:40 today", Pause.whenLabel(at("2026-12-02T21:40"), at("2026-12-02T20:40")).en())
+        assertEquals("07:00 tomorrow", Pause.whenLabel(at("2026-12-03T07:00"), at("2026-12-02T20:40")).en())
+        assertTrue(Pause.whenLabel(at("2026-12-05T07:00"), at("2026-12-02T20:40")).en().startsWith("07:00 "))
     }
 
     @Test
@@ -70,18 +71,18 @@ class PauseTest {
     @Test
     fun `the button names the length or the end`() {
         val stop = at("2026-12-02T21:40")
-        assertEquals("Pause for 1 hour", Pause.buttonLabel(PauseChoice.For(60), stop))
-        assertEquals("Pause for 2 hours", Pause.buttonLabel(PauseChoice.For(120), stop))
-        assertEquals("Pause for 15 min", Pause.buttonLabel(PauseChoice.For(15), stop))
-        assertEquals("Pause until 21:40", Pause.buttonLabel(PauseChoice.Until(LocalTime.of(21, 40)), stop))
+        assertEquals("Pause for 1 hour", Pause.buttonLabel(PauseChoice.For(60), stop).en())
+        assertEquals("Pause for 2 hours", Pause.buttonLabel(PauseChoice.For(120), stop).en())
+        assertEquals("Pause for 15 min", Pause.buttonLabel(PauseChoice.For(15), stop).en())
+        assertEquals("Pause until 21:40", Pause.buttonLabel(PauseChoice.Until(LocalTime.of(21, 40)), stop).en())
     }
 
     @Test
     fun `the router clock runs on from its read, and names its zone`() {
         val clock = RouterClock(at("2026-12-02T20:40"), readAtMs = 10_000, offset = "+0530", zone = null, fw4 = true)
         assertEquals(at("2026-12-02T20:41:30"), clock.at(100_000))
-        assertEquals("UTC+05:30", clock.zoneLabel)
-        assertEquals("Asia/Kolkata", clock.copy(zone = "Asia/Kolkata").zoneLabel)
+        assertEquals("UTC+05:30", clock.zoneLabel.en())
+        assertEquals("Asia/Kolkata", clock.copy(zone = "Asia/Kolkata").zoneLabel.en())
     }
 
     @Test

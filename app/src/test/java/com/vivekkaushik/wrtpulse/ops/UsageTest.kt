@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.ui.screens.reviewNotes
 import org.junit.Assert.assertEquals
@@ -59,14 +60,14 @@ class UsageTest {
 
     @Test
     fun `empty, header only, and nlbw's errors`() {
-        assertEquals("nlbw printed nothing", Usage.parseCsv("").error)
+        assertEquals("nlbw printed nothing", Usage.parseCsv("").error?.en())
         val header = Usage.parseCsv(csv())
         assertNull(header.error)
         assertTrue(header.hosts.isEmpty())
         val err = Usage.parseCsv("Error while processing command: No data available\n")
-        assertEquals("Error while processing command: No data available", err.error)
+        assertEquals("Error while processing command: No data available", err.error?.en())
         assertTrue(err.hosts.isEmpty())
-        assertEquals("sh: nlbw: not found", Usage.parseCsv("sh: nlbw: not found").error)
+        assertEquals("sh: nlbw: not found", Usage.parseCsv("sh: nlbw: not found").error?.en())
     }
 
     // ---- intervals and periods ----
@@ -199,7 +200,7 @@ class UsageTest {
                 section("now", "Error while processing command: Connection refused")
         )
         assertFalse(down.running)
-        assertEquals("Error while processing command: Connection refused", down.current!!.error)
+        assertEquals("Error while processing command: Connection refused", down.current!!.error?.en())
     }
 
     @Test
@@ -229,7 +230,20 @@ class UsageTest {
         assertEquals(385L, last.total)
         assertFalse(last.live)
         assertNull(Usage.periodBase(s))
-        assertEquals("1 – 30 Nov · 30 days", Usage.rangeLabel(last.from, last.to))
+        assertEquals("1 – 30 Nov · 30 days", Usage.rangeLabel(last.from, last.to).en())
+    }
+
+    /** Dates are in the strings' language, not the build machine's or the phone's (#18). */
+    @Test
+    fun `a day label is in the strings' language whatever the default locale`() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.FRENCH)
+            assertEquals("30 Nov", Usage.dayLabel(20261130))
+            assertEquals("Wed 2 Dec", com.vivekkaushik.wrtpulse.text.TextDates.pattern("EEE d MMM").format(LocalDate.of(2026, 12, 2)))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
     }
 
     @Test
@@ -319,7 +333,7 @@ class UsageTest {
             Usage.ops(s, UsageSwitches(daily = true, flash = true)),
         )
         assertTrue(Usage.ops(s, UsageSwitches(daily = false, flash = false)).isEmpty())
-        val notes = reviewNotes(s, UsageSwitches(true, true), UsageSwitches(false, false), ist).joinToString("\n")
+        val notes = reviewNotes(s, UsageSwitches(true, true), UsageSwitches(false, false), ist).joinToString("\n") { it.en() }
         assertTrue(notes, notes.contains("as 2026-12-01"))
         assertTrue(notes, notes.contains("2026-10-04 or earlier: 1 here (2026-09-01)"))
         assertTrue(notes, notes.contains("to /etc/nlbwmon; /etc has 6 MB free"))

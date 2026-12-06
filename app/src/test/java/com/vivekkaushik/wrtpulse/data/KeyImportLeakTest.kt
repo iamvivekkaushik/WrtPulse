@@ -9,6 +9,7 @@ import com.vivekkaushik.wrtpulse.net.SshKeys
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.ops.KeyFixtures
 import com.vivekkaushik.wrtpulse.ops.KeyImport
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,17 +81,21 @@ class KeyImportLeakTest {
             shown += store.read.toString()
             if (wrongFirst) {
                 store.unlock("$CANARY-not".toCharArray())
-                shown += store.unlockError.orEmpty()
+                shown += listOfNotNull(store.unlockError?.en(), store.unlockError?.toString())
             }
             store.unlock(CANARY.toCharArray())
             val held = heldKey(store)
-            shown += listOfNotNull(store.unlockError, store.unlocked?.toString(), store.plan?.toString(), store.checkError)
+            shown += listOfNotNull(
+                store.unlockError?.en(), store.unlockError?.toString(), store.unlocked?.toString(), store.plan?.toString(),
+                store.plan?.blocked?.en(), store.checkError?.en(),
+            )
             if (refuseProof) router.refuseKeys = true
             val outcome = store.use()
             shown += outcome.toString()
-            shown += listOfNotNull((outcome as? ImportOutcome.Failed)?.message)
-            if (takeOldOff) shown += store.removeKept()
+            shown += listOfNotNull((outcome as? ImportOutcome.Failed)?.message?.en())
+            if (takeOldOff) store.removeKept().let { shown += it.text.en(); shown += it.toString() }
             shown += store.steps.map { it.toString() }
+            shown += store.steps.flatMap { listOfNotNull(it.label.en(), it.detail?.en()) }
             shown += listOfNotNull(store.outcome?.toString(), store.router?.toString(), store.appKey?.toString())
             Run(name, router, store, input, blob, held, saved, shown, logs)
         }

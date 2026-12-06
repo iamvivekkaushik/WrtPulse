@@ -11,6 +11,7 @@ import com.vivekkaushik.wrtpulse.ops.KeyFixtures.PASS
 import com.vivekkaushik.wrtpulse.ops.KeyImport
 import com.vivekkaushik.wrtpulse.ops.KeysShell
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -160,8 +161,8 @@ class KeyImportStoreTest {
         router.refuseKeys = true
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.startsWith("The router refused a login with this key, so nothing switched."))
-        assertTrue(out.message, out.message.endsWith("The line this added was taken back out."))
+        assertTrue(out.message.en(), out.message.en().startsWith("The router refused a login with this key, so nothing switched."))
+        assertTrue(out.message.en(), out.message.en().endsWith("The line this added was taken back out."))
         assertEquals(listOf(line(app, "wrtpulse")), router.file)
         assertTrue(r.phone.saves.isEmpty())
         router.refuseKeys = false
@@ -190,7 +191,7 @@ class KeyImportStoreTest {
         router.loginsTimeOut = true
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.startsWith("Couldn't open a fresh login to prove it"))
+        assertTrue(out.message.en(), out.message.en().startsWith("Couldn't open a fresh login to prove it"))
         assertEquals(listOf(line(app, "wrtpulse")), router.file)
         assertTrue(r.phone.saves.isEmpty())
     }
@@ -203,7 +204,7 @@ class KeyImportStoreTest {
         r.phone.saveWorks = false
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.startsWith("The key works, but WrtPulse couldn't keep it on this phone"))
+        assertTrue(out.message.en(), out.message.en().startsWith("The key works, but WrtPulse couldn't keep it on this phone"))
         assertEquals(listOf(line(app, "wrtpulse")), router.file)
         assertEquals(blob(app), r.reconnectsWith())
     }
@@ -242,8 +243,8 @@ class KeyImportStoreTest {
 
             val out = r.store.use() as ImportOutcome.Failed
             assertEquals("busybox=$busybox", listOf(line(app, "wrtpulse"), line(laptop, "user@laptop")), router.file)
-            assertTrue(out.message, out.message.startsWith("The router refused a login with this key"))
-            assertTrue(out.message, out.message.endsWith("The line this added was taken back out."))
+            assertTrue(out.message.en(), out.message.en().startsWith("The router refused a login with this key"))
+            assertTrue(out.message.en(), out.message.en().endsWith("The line this added was taken back out."))
             val k = r.store.unlocked!!
             assertEquals(Commands.takeBackKey(k.type, k.blob, k.comment), r.store.steps.last().command)
         }
@@ -286,7 +287,7 @@ class KeyImportStoreTest {
         val logins = router.logins.size
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.startsWith("The key didn't land in authorized_keys"))
+        assertTrue(out.message.en(), out.message.en().startsWith("The key didn't land in authorized_keys"))
         assertEquals("no proof was tried", logins, router.logins.size)
         assertTrue(r.phone.saves.isEmpty())
     }
@@ -300,11 +301,11 @@ class KeyImportStoreTest {
         val router = FakeKeyRouter(line(app, "wrtpulse"), rootBlank = true)
         val r = rig(router)
         r.bring(laptop)
-        assertTrue(r.store.plan?.blocked!!.startsWith("root has no password"))
+        assertTrue(r.store.plan?.blocked!!.en().startsWith("root has no password"))
         assertFalse(r.store.ready)
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message.startsWith("root has no password"))
+        assertTrue(out.message.en().startsWith("root has no password"))
         assertTrue(router.writes.isEmpty())
         assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
     }
@@ -327,7 +328,7 @@ class KeyImportStoreTest {
         val r = rig(router)
         val p384 = KeyFixtures.jsch(KeyPair.ECDSA, 384)
         r.bring(p384)
-        assertTrue(r.store.plan?.blocked!!.contains("can't use ECDSA P-384 keys"))
+        assertTrue(r.store.plan?.blocked!!.en().contains("can't use ECDSA P-384 keys"))
         assertFalse(r.store.ready)
         assertTrue(r.store.use() is ImportOutcome.Failed)
         assertTrue(router.writes.isEmpty())
@@ -367,7 +368,7 @@ class KeyImportStoreTest {
         val router = FakeKeyRouter(line(app, "wrtpulse"))
         val r = rig(router)
         r.bring(app)
-        assertEquals("WrtPulse already signs in to this router with this key.", r.store.plan?.blocked)
+        assertEquals("WrtPulse already signs in to this router with this key.", r.store.plan?.blocked?.en())
         assertTrue(r.store.use() is ImportOutcome.Failed)
         assertTrue(router.writes.isEmpty())
     }
@@ -377,7 +378,7 @@ class KeyImportStoreTest {
         val router = FakeKeyRouter(line(app, "wrtpulse"), "command=\"/bin/true\" ${line(laptop, "laptop@home")}")
         val r = rig(router)
         r.bring(laptop)
-        assertTrue(r.store.plan?.blocked!!.contains("options"))
+        assertTrue(r.store.plan?.blocked!!.en().contains("options"))
         assertTrue(r.store.use() is ImportOutcome.Failed)
         assertTrue(router.writes.isEmpty())
     }
@@ -389,7 +390,7 @@ class KeyImportStoreTest {
         val router = FakeKeyRouter(line(app, "wrtpulse"), "command=\"/usr/bin/backup.sh\" $laptopLine", laptopLine)
         val r = rig(router)
         r.bring(laptop)
-        assertTrue(r.store.plan?.blocked, r.store.plan?.blocked?.contains("options") == true)
+        assertTrue(r.store.plan?.blocked?.en(), r.store.plan?.blocked?.en()?.contains("options") == true)
         assertFalse(r.store.ready)
         assertTrue(r.store.use() is ImportOutcome.Failed)
         assertTrue(router.writes.isEmpty())
@@ -415,7 +416,7 @@ class KeyImportStoreTest {
             router.refuseKeys = true
 
             val failed = r.store.use() as ImportOutcome.Failed
-            assertTrue(failed.message, failed.message.endsWith("The line this added was taken back out."))
+            assertTrue(failed.message.en(), failed.message.en().endsWith("The line this added was taken back out."))
             assertEquals("busybox=$busybox", listOf(line(app, "wrtpulse"), commented), router.file)
 
             router.refuseKeys = false
@@ -472,7 +473,7 @@ class KeyImportStoreTest {
                 val out = r.store.use()
                 val where = "busybox=$busybox, [$dead]"
                 assertTrue("$where: $out", out is ImportOutcome.Failed)
-                val message = (out as ImportOutcome.Failed).message
+                val message = (out as ImportOutcome.Failed).message.en()
                 assertTrue("$where: $message", message.startsWith("The router refused a login with this key"))
                 assertTrue("$where: $message", message.endsWith("The line this added was taken back out."))
                 assertEquals(where, listOf(line(app, "wrtpulse"), dead), router.file)
@@ -492,7 +493,7 @@ class KeyImportStoreTest {
             val logins = router.logins.size
 
             val out = r.store.use() as ImportOutcome.Failed
-            assertEquals(dead, "The key didn't land in authorized_keys, so nothing switched.", out.message)
+            assertEquals(dead, "The key didn't land in authorized_keys, so nothing switched.", out.message.en())
             assertEquals("$dead: no proof was tried", logins, router.logins.size)
             assertEquals(dead, listOf(line(app, "wrtpulse"), dead), router.file)
             assertTrue(dead, r.phone.saves.isEmpty())
@@ -507,7 +508,7 @@ class KeyImportStoreTest {
         r.bring(laptop)
         assertTrue(r.store.use() is ImportOutcome.Switched)
         router.file[1] = "\t" + router.file[1]
-        assertTrue(r.store.removeKept().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
+        assertTrue(r.store.removeKept().text.en().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
         assertEquals(listOf(line(app, "wrtpulse"), "\t" + line(laptop, "laptop@home")), router.file)
     }
 
@@ -540,7 +541,7 @@ class KeyImportStoreTest {
         val r = rig(router)
         r.bring(laptop)
         r.store.use()
-        assertEquals("Took wrtpulse off the router", r.store.removeKept())
+        assertEquals("Took wrtpulse off the router", r.store.removeKept().text.en())
         assertEquals(listOf(line(laptop, "laptop@home")), router.file)
         val out = r.store.outcome as ImportOutcome.Switched
         assertNull(out.kept)
@@ -555,7 +556,7 @@ class KeyImportStoreTest {
         r.bring(laptop)
         r.store.use()
         router.file.removeAt(1)
-        assertTrue(r.store.removeKept().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
+        assertTrue(r.store.removeKept().text.en().startsWith("Failed: the key WrtPulse signs in with isn't in authorized_keys"))
         assertEquals(listOf(line(app, "wrtpulse")), router.file)
     }
 
@@ -571,7 +572,7 @@ class KeyImportStoreTest {
         assertFalse(r.store.ready)
 
         assertFalse(r.store.unlock("not-it".toCharArray()))
-        assertEquals("That passphrase didn't unlock it.", r.store.unlockError)
+        assertEquals("That passphrase didn't unlock it.", r.store.unlockError?.en())
         assertTrue(r.store.needsPassphrase)
 
         val typed = PASS.toCharArray()
@@ -641,7 +642,7 @@ class KeyImportStoreTest {
         val before = router.execs.size
 
         assertNull(r.store.unlockAndUse("not-it".toCharArray()))
-        assertEquals("That passphrase didn't unlock it.", r.store.unlockError)
+        assertEquals("That passphrase didn't unlock it.", r.store.unlockError?.en())
         assertEquals(before, router.execs.size)
         assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
 
@@ -711,14 +712,14 @@ class KeyImportStoreTest {
         r.live.ensureConnected()
         router.readFails = true
         r.store.check()
-        assertEquals("Couldn't read authorized_keys.", r.store.checkError)
+        assertEquals("Couldn't read authorized_keys.", r.store.checkError?.en())
         r.store.take(KeyFixtures.openssh(laptop, null))
         assertNull(r.store.plan)
         assertFalse(r.store.ready)
 
         router.readFails = false
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.contains("hasn't been read, so nothing was tried"))
+        assertTrue(out.message.en(), out.message.en().contains("hasn't been read, so nothing was tried"))
         assertTrue(router.writes.isEmpty())
         assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
 
@@ -736,7 +737,7 @@ class KeyImportStoreTest {
         router.file.removeAt(1)
 
         val out = r.store.use() as ImportOutcome.Failed
-        assertTrue(out.message, out.message.startsWith("authorized_keys changed since this screen read it, so nothing was written."))
+        assertTrue(out.message.en(), out.message.en().startsWith("authorized_keys changed since this screen read it, so nothing was written."))
         assertTrue(router.writes.isEmpty())
         assertTrue(router.logins.none { FakeKeyRouter.blobOf(it.second) == blob(laptop) })
         // The screen now shows the add and the removal; the next press runs exactly those.

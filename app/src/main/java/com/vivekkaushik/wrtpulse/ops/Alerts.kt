@@ -1,6 +1,8 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Inventory
+import com.vivekkaushik.wrtpulse.text.UiText
 import org.json.JSONObject
 
 /**
@@ -58,7 +60,10 @@ data class AlertSettings(
     }
 }
 
-/** A client seen online in one check. Kept only for the notification; never persisted. */
+/**
+ * A client seen online in one check. Kept only for the notification; never persisted.
+ * [network] is blank for a device that holds a lease but is not online now.
+ */
 data class SeenClient(val mac: String, val name: String, val ip: String, val network: String)
 
 /**
@@ -142,7 +147,8 @@ data class NetView(
 
 /** Whether to dial at all, and what silence would mean. */
 sealed interface CheckPlan {
-    data class Skip(val why: String) : CheckPlan
+    /** Not on Wi-Fi or Ethernet, and not set to check from any network. */
+    data object Skip : CheckPlan
 
     /**
      * Dial. [silenceIsDown]: the phone is on the network where the router last answered with
@@ -150,7 +156,26 @@ sealed interface CheckPlan {
      * down and a different key is news. Otherwise either just means "not home": another
      * network can hand out the same address. [away] says why, for the settings screen.
      */
-    data class Dial(val silenceIsDown: Boolean, val away: String? = null) : CheckPlan
+    data class Dial(val silenceIsDown: Boolean, val away: AwayWhy? = null) : CheckPlan
+}
+
+/** Why a silence (or a stranger's key) only meant "not home", kept in [AlertState.lastAway]. */
+enum class AwayWhy(val key: String) {
+    /** A VPN is up: the dial may go through it. */
+    Vpn("vpn"),
+    /** The router has not yet answered with its key on any network the app saw. */
+    NotSeen("not_seen"),
+    /** Not the network it last answered on (or that Wi-Fi rejoined before it answered). */
+    OtherNetwork("other_network"),
+    /**
+     * A host with another key answered at the router's address, on another network. Only in a
+     * state stored before that became [CheckOutcome.KeyElsewhere] (#17 round 2); read, never written.
+     */
+    StrangerKey("stranger_key");
+
+    companion object {
+        fun of(key: String?): AwayWhy? = entries.firstOrNull { it.key == key }
+    }
 }
 
 /** How the dial went. Credentials are only ever sent after the pinned host key matched. */
@@ -199,8 +224,8 @@ data class AlertState(
     /** The version a firmware alert was posted for. */
     val firmwareAlerted: String? = null,
     val lastCheckMs: Long? = null,
-    /** One line about the last check, for the settings screen. */
-    val lastLine: String? = null,
+    /** What the last answered check read off the router, for "3.1 kB" on the settings screen. */
+    val lastReadBytes: Int? = null,
     /** How the last check ended, for the home-screen widget (#22) to say why its numbers are old. */
     val lastOutcome: CheckOutcome? = null,
     /**
@@ -208,6 +233,8 @@ data class AlertState(
      * with its pinned key, no VPN up: "home". Replaced by every such answer.
      */
     val homeKeys: Set<String> = emptySet(),
+    /** Why the last check counted as [CheckOutcome.Away]; null for any other outcome. */
+    val lastAway: AwayWhy? = null,
     /**
      * Keys that answered off the home connection and were alerted on, newest last, at most
      * [Alerts.MAX_STRANGER_KEYS]. Not cleared by an answer at home, so another network's device
@@ -224,9 +251,10 @@ data class AlertState(
         put("firmwareCheckedMs", firmwareCheckedMs)
         firmwareAlerted?.let { put("firmwareAlerted", it) }
         lastCheckMs?.let { put("lastCheckMs", it) }
-        lastLine?.let { put("lastLine", it) }
+        lastReadBytes?.let { put("lastReadBytes", it) }
         lastOutcome?.let { put("lastOutcome", it.key) }
         if (homeKeys.isNotEmpty()) put("homeKeys", org.json.JSONArray(homeKeys.sorted()))
+        lastAway?.let { put("lastAway", it.key) }
         if (strangerKeys.isNotEmpty()) put("strangerKeys", org.json.JSONArray(strangerKeys))
     }.toString()
 
@@ -243,10 +271,11 @@ data class AlertState(
                 firmwareCheckedMs = o.optLong("firmwareCheckedMs"),
                 firmwareAlerted = str("firmwareAlerted"),
                 lastCheckMs = if (o.has("lastCheckMs")) o.optLong("lastCheckMs") else null,
-                lastLine = str("lastLine"),
+                lastReadBytes = if (o.has("lastReadBytes")) o.optInt("lastReadBytes") else null,
                 lastOutcome = CheckOutcome.of(str("lastOutcome")),
                 homeKeys = o.optJSONArray("homeKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() }
                     ?: emptySet(),
+                lastAway = AwayWhy.of(str("lastAway")),
                 strangerKeys = o.optJSONArray("strangerKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } }
                     ?: emptyList(),
             )
@@ -333,13 +362,13 @@ object Alerts {
      */
     fun plan(settings: AlertSettings, net: NetView, homeKeys: Set<String> = emptySet()): CheckPlan = when {
         settings.anyNetwork -> CheckPlan.Dial(silenceIsDown = true)
-        !net.onLocalNetwork -> CheckPlan.Skip("not on Wi-Fi")
-        net.vpn -> CheckPlan.Dial(silenceIsDown = false, away = "a VPN is up · silence here can't say it is down")
+        !net.onLocalNetwork -> CheckPlan.Skip
+        net.vpn -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.Vpn)
         net.keys.any { it in homeKeys } -> CheckPlan.Dial(silenceIsDown = true)
-        homeKeys.isEmpty() -> CheckPlan.Dial(silenceIsDown = false, away = "not yet seen answering on this network · silence can't say it is down")
+        homeKeys.isEmpty() -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.NotSeen)
         // Another network, or the home Wi-Fi rejoined (a new connection) before the router
         // answered on it: the check can't tell which, so it doesn't say "away".
-        else -> CheckPlan.Dial(silenceIsDown = false, away = "not the network it last answered on · silence can't say it is down")
+        else -> CheckPlan.Dial(silenceIsDown = false, away = AwayWhy.OtherNetwork)
     }
 
     /**
@@ -373,7 +402,7 @@ object Alerts {
             wifi = Parsers.wirelessStatus(s["wifi"].orEmpty()),
             nowEpoch = nowMs / 1000,
         )
-        val clients = merged.map { SeenClient(it.mac, it.name, it.ip, it.network.ifBlank { "offline" }) }
+        val clients = merged.map { SeenClient(it.mac, it.name, it.ip, it.network) }
         val (rx, tx) = netDevCounters(s["wan"].orEmpty()) ?: (null to null)
         val dt = previous?.let { nowMs - it.epochMs } ?: 0
         fun rate(now: Long?, before: Long?): Long? =
@@ -438,7 +467,6 @@ object Alerts {
      * check while it lasts, and re-arms when the condition ends.
      */
     fun evaluate(
-        name: String,
         settings: AlertSettings,
         state: AlertState,
         plan: CheckPlan,
@@ -453,11 +481,11 @@ object Alerts {
         val on = settings.enabled
         val notes = mutableListOf<AlertNote>()
         val clears = mutableSetOf<AlertKind>()
-        var st = state.copy(lastCheckMs = nowMs)
+        var st = state.copy(lastCheckMs = nowMs, lastAway = null)
         var newMacs = emptyList<String>()
         when {
             plan is CheckPlan.Skip || outcome == null ->
-                st = st.copy(lastLine = "skipped · ${(plan as? CheckPlan.Skip)?.why ?: "not checked"}", lastOutcome = CheckOutcome.Skipped)
+                st = st.copy(lastOutcome = CheckOutcome.Skipped)
             outcome is DialOutcome.Answered -> {
                 val snap = outcome.read.snapshot
                 if (st.downAlerted) clears += AlertKind.Offline
@@ -493,7 +521,7 @@ object Alerts {
                         st = st.copy(firmwareAlerted = news.to)
                     }
                 }
-                st = st.copy(lastLine = "$name answered · ${kb(snap.bytesRead)}", lastOutcome = CheckOutcome.Answered)
+                st = st.copy(lastReadBytes = snap.bytesRead, lastOutcome = CheckOutcome.Answered)
             }
             outcome is DialOutcome.KeyChanged && !(plan as CheckPlan.Dial).silenceIsDown -> {
                 // Not the connection home was recorded on: another network's device at the
@@ -506,34 +534,56 @@ object Alerts {
                     notes += AlertNote.KeyChanged(outcome.presented, atHome = false)
                     st = st.copy(strangerKeys = (st.strangerKeys + outcome.presented).takeLast(MAX_STRANGER_KEYS))
                 }
-                st = st.copy(
-                    lastLine = "a host with a different key answers at $name's address · not the network it last answered on",
-                    lastOutcome = CheckOutcome.KeyElsewhere,
-                )
+                st = st.copy(lastOutcome = CheckOutcome.KeyElsewhere)
             }
             outcome is DialOutcome.KeyChanged -> {
                 if (AlertKind.Offline in on && st.keyAlerted != outcome.presented) notes += AlertNote.KeyChanged(outcome.presented)
-                st = st.copy(keyAlerted = outcome.presented, lastLine = "$name presented a different host key · not signed in", lastOutcome = CheckOutcome.KeyChanged)
+                st = st.copy(keyAlerted = outcome.presented, lastOutcome = CheckOutcome.KeyChanged)
             }
             outcome is DialOutcome.NotPinned ->
-                st = st.copy(lastLine = "$name offered a key type with no pin · open the app to confirm it", lastOutcome = CheckOutcome.NotPinned)
+                st = st.copy(lastOutcome = CheckOutcome.NotPinned)
             outcome is DialOutcome.NoCredential ->
-                st = st.copy(lastLine = "no saved sign-in for $name", lastOutcome = CheckOutcome.NoCredential)
+                st = st.copy(lastOutcome = CheckOutcome.NoCredential)
             outcome is DialOutcome.AuthRejected -> {
                 if (AlertKind.Offline in on && !st.downAlerted) notes += AlertNote.SignInRefused
-                st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name refused the saved sign-in", lastOutcome = CheckOutcome.AuthRejected)
+                st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastOutcome = CheckOutcome.AuthRejected)
             }
             outcome is DialOutcome.Silent -> {
                 val down = (plan as CheckPlan.Dial).silenceIsDown
                 if (down) {
                     if (AlertKind.Offline in on && !st.downAlerted) notes += AlertNote.NotAnswering(st.lastAnswerMs)
-                    st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name did not answer", lastOutcome = CheckOutcome.Silent)
+                    st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastOutcome = CheckOutcome.Silent)
                 } else {
-                    st = st.copy(lastLine = plan.away ?: "away from home · $name not on this network", lastOutcome = CheckOutcome.Away)
+                    st = st.copy(lastOutcome = CheckOutcome.Away, lastAway = plan.away)
                 }
             }
         }
         return Evaluation(notes, clears, st, newMacs)
+    }
+
+    /**
+     * The settings screen's line about the last check, from what [evaluate] stored: worded when
+     * shown (#18), in the language on screen and with the router's name as it is now.
+     */
+    fun lastLine(state: AlertState, name: String): UiText? = when (state.lastOutcome) {
+        null -> null
+        // No size from a state stored before lastReadBytes (#18): say it answered, not "0 B".
+        CheckOutcome.Answered -> state.lastReadBytes?.let { UiText.res(R.string.alerts_line_answered, name, kb(it)) }
+            ?: UiText.res(R.string.alerts_line_answered_plain, name)
+        CheckOutcome.Skipped -> UiText.res(R.string.alerts_line_skipped)
+        CheckOutcome.Away -> when (state.lastAway) {
+            AwayWhy.Vpn -> UiText.res(R.string.alerts_line_away_vpn)
+            AwayWhy.NotSeen -> UiText.res(R.string.alerts_line_away_not_seen)
+            AwayWhy.OtherNetwork -> UiText.res(R.string.alerts_line_away_other)
+            AwayWhy.StrangerKey -> UiText.res(R.string.alerts_line_stranger_key, name)
+            null -> UiText.res(R.string.alerts_line_away, name)
+        }
+        CheckOutcome.Silent -> UiText.res(R.string.alerts_line_silent, name)
+        CheckOutcome.KeyChanged -> UiText.res(R.string.alerts_line_key_changed, name)
+        CheckOutcome.KeyElsewhere -> UiText.res(R.string.alerts_line_stranger_key, name)
+        CheckOutcome.NotPinned -> UiText.res(R.string.alerts_line_not_pinned, name)
+        CheckOutcome.AuthRejected -> UiText.res(R.string.alerts_line_refused, name)
+        CheckOutcome.NoCredential -> UiText.res(R.string.alerts_line_no_credential, name)
     }
 
     /** "3.1 kB". */

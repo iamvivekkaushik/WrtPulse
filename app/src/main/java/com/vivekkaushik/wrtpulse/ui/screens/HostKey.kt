@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.StatusDot
@@ -49,7 +51,8 @@ fun HostKeyScreen(
     routerName: String,
     savedKey: String = Demo.SAVED_HOST_KEY,
     presentedKey: String = Demo.NEW_HOST_KEY,
-    savedLabel: String = "SAVED · AUG 12",
+    /** Null shows the design-time wording, dated as the demo data is. */
+    savedLabel: String? = null,
     subtitle: String? = null,
     onDisconnect: () -> Unit,
     onTrust: () -> Unit,
@@ -62,17 +65,16 @@ fun HostKeyScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(Wrt.Red, 7.dp)
-            Text("CONNECTION BLOCKED", style = mono(10f, 600, Wrt.Red, letterSpacing = 0.16.em))
+            Text(stringResource(R.string.hostkey_blocked), style = mono(10f, 600, Wrt.Red, letterSpacing = 0.16.em))
         }
         Icon(WrtIcons.Shield, null, Modifier.padding(top = 30.dp).size(46.dp), tint = Wrt.Red)
         Text(
-            "This router's identity changed",
+            stringResource(R.string.hostkey_title),
             style = sans(23f, 650, Wrt.DangerText, lineHeight = 28.sp, letterSpacing = (-0.01).em),
             modifier = Modifier.padding(top = 16.dp),
         )
         Text(
-            subtitle
-                ?: "$routerName presented a different key than the one saved on Aug 12. Either the router was reset or reflashed — or something between you and it is intercepting the connection.",
+            subtitle ?: stringResource(R.string.hostkey_subtitle_demo, routerName),
             style = sans(13f, 400, Wrt.DangerBody, lineHeight = 21.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
@@ -84,7 +86,7 @@ fun HostKeyScreen(
                 .background(Wrt.DangerCode, RoundedCornerShape(13.dp))
                 .padding(horizontal = 15.dp, vertical = 13.dp)
         ) {
-            Text(savedLabel, style = mono(9f, 600, Wrt.DangerDim, letterSpacing = 0.14.em))
+            Text(savedLabel ?: stringResource(R.string.hostkey_saved_demo), style = mono(9f, 600, Wrt.DangerDim, letterSpacing = 0.14.em))
             Text(savedKey, style = mono(10.5f, 500, Wrt.DangerMono, lineHeight = 16.sp), modifier = Modifier.padding(top = 5.dp))
             Box(
                 Modifier
@@ -93,11 +95,11 @@ fun HostKeyScreen(
                     .height(1.dp)
                     .background(Wrt.Red.copy(alpha = 0.2f))
             )
-            Text("PRESENTED · NOW", style = mono(9f, 600, Wrt.Red, letterSpacing = 0.14.em))
+            Text(stringResource(R.string.hostkey_presented), style = mono(9f, 600, Wrt.Red, letterSpacing = 0.14.em))
             Text(presentedKey, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 5.dp))
         }
         Text(
-            "Did you reset, reflash, or replace this router recently? If not, don't trust it.",
+            stringResource(R.string.hostkey_question),
             style = sans(12.5f, 400, Wrt.DangerBody, lineHeight = 19.sp),
             modifier = Modifier.padding(top = 14.dp),
         )
@@ -110,11 +112,11 @@ fun HostKeyScreen(
                 .clickable(onClick = onDisconnect),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Disconnect", style = sans(14.5f, 650, Wrt.OnRed))
+            Text(stringResource(R.string.hostkey_disconnect), style = sans(14.5f, 650, Wrt.OnRed))
         }
         HoldToTrustButton(onTrust)
         Text(
-            "Hold 3 s to confirm · WrtPulse never auto-trusts a changed key",
+            stringResource(R.string.hostkey_hold_hint),
             style = sans(10.5f, 400, Wrt.DangerDim),
             modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
             textAlign = TextAlign.Center,
@@ -178,6 +180,6 @@ private fun HoldToTrustButton(onTrust: () -> Unit) {
                 .height(44.dp)
                 .background(Wrt.Red.copy(alpha = 0.28f))
         )
-        Text("I replaced it — trust the new key", style = sans(13f, 600, Wrt.DangerOutlineText))
+        Text(stringResource(R.string.hostkey_trust), style = sans(13f, 600, Wrt.DangerOutlineText))
     }
 }

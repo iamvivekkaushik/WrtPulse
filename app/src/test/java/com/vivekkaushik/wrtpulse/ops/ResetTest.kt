@@ -1,7 +1,11 @@
 package com.vivekkaushik.wrtpulse.ops
 
+import com.vivekkaushik.wrtpulse.data.LossLine
 import com.vivekkaushik.wrtpulse.data.LossText
 import com.vivekkaushik.wrtpulse.data.ResetStore
+import com.vivekkaushik.wrtpulse.text.TestStrings
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,11 +114,20 @@ class ResetSummaryTest {
 
 class ResetLossTest {
 
-    private fun flat(line: List<LossText>) = line.joinToString("") {
-        when (it) {
-            is LossText.Plain -> it.text
-            is LossText.Mono -> it.text
-            is LossText.Strong -> it.text
+    /** The line as the screen reads it: the pattern's slots filled with the values, in English. */
+    private fun flat(line: LossLine): String {
+        if (line.args.isEmpty()) return line.pattern.en()
+        val pattern = when (val p = line.pattern) {
+            is UiText.Res -> TestStrings.string(p.id)
+            is UiText.Plural -> TestStrings.plural(p.id, p.count)
+            is UiText.Verbatim -> p.text
+        }
+        return Regex("""%(\d+)\$[sd]""").replace(pattern) { m ->
+            when (val it = line.args[m.groupValues[1].toInt() - 1]) {
+                is LossText.Plain -> it.text.en()
+                is LossText.Mono -> it.text
+                is LossText.Strong -> it.text.en()
+            }
         }
     }
 
@@ -134,8 +147,8 @@ class ResetLossTest {
     @Test
     fun `values are set in mono so the sentence and the fact stay apart`() {
         val wifi = ResetStore.losses(Parsers.resetSummary(parts())).first()
-        assertEquals("Casa · Casa-Guest · Casa-IoT", wifi.filterIsInstance<LossText.Mono>().single().text)
-        assertEquals("disabled", wifi.filterIsInstance<LossText.Strong>().single().text)
+        assertEquals("Casa · Casa-Guest · Casa-IoT", wifi.args.filterIsInstance<LossText.Mono>().single().text)
+        assertEquals("disabled", wifi.args.filterIsInstance<LossText.Strong>().single().text.en())
     }
 
     @Test

@@ -17,6 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -86,15 +88,15 @@ fun MeshTopology(
 ) {
     val reduced = rememberReducedMotion()
     val measurer = rememberTextMeasurer()
-    val loop = rememberInfiniteTransition(label = "topology")
+    val loop = rememberInfiniteTransition(label = "topology") // i18n-keep: animation label
     val dash by loop.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "dash",
+        0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "dash", // i18n-keep: animation label
     )
     val arc by loop.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1550, easing = LinearEasing), RepeatMode.Restart), label = "arc",
+        0f, 1f, infiniteRepeatable(tween(1550, easing = LinearEasing), RepeatMode.Restart), label = "arc", // i18n-keep: animation label
     )
     val spin by loop.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "spin",
+        0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "spin", // i18n-keep: animation label
     )
     // Draw-in: 0 → 1 over the whole choreography, restarted when the set of nodes changes.
     val key = nodes.joinToString { it.name + it.wired }
@@ -102,6 +104,9 @@ fun MeshTopology(
     LaunchedEffect(key) { if (!reduced) enter.animateTo(1f, tween(500 + 120 * nodes.size + 300, easing = FastOutSlowInEasing)) }
     val labelStyle = mono(10f, 500, Wrt.TextSecondary)
     val primaryLabel = remember(primaryName) { primaryName }
+    // The Canvas below is no composable: its words are read here.
+    val noNodes = stringResource(R.string.mesh_topo_no_nodes)
+    val linkDown = stringResource(R.string.mesh_link_down)
 
     Canvas(modifier.fillMaxWidth().height(height)) {
         val u = size.width / 300f
@@ -126,7 +131,7 @@ fun MeshTopology(
                 Wrt.TextFaint, Offset(224f * u, (cy - 7f) * u), Size(34f * u, 14f * u), CornerRadius(4f * u),
                 style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * u, 4f * u))),
             )
-            label(measurer, "no nodes yet", 241f * u, (cy + 24f) * u, labelStyle.copy(color = Wrt.TextDim))
+            label(measurer, noNodes, 241f * u, (cy + 24f) * u, labelStyle.copy(color = Wrt.TextDim))
             return@Canvas
         }
 
@@ -169,7 +174,7 @@ fun MeshTopology(
                 if (linkP >= 1f) {
                     label(
                         measurer,
-                        if (live) "${nd.signalDbm ?: "—"} dBm" else "link down",
+                        if (live) "${nd.signalDbm ?: "—"} dBm" else linkDown, // i18n-keep: the unit
                         150f * u, (ny - 6f) * u,
                         labelStyle.copy(color = if (live) col else Wrt.TextFaint),
                     )

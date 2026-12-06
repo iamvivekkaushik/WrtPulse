@@ -39,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.vivekkaushik.wrtpulse.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -67,10 +70,12 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.text.TextDates
+import com.vivekkaushik.wrtpulse.text.Outcome
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -80,7 +85,7 @@ import kotlin.math.roundToInt
 class RateAsk(
     val due: Boolean,
     /** Small print under the copy, e.g. "In use since 12 Sep · 2 routers". */
-    val meta: String?,
+    val meta: UiText?,
     /** The card was on screen today. */
     val onShown: () -> Unit,
     val onRate: () -> Unit,
@@ -89,10 +94,11 @@ class RateAsk(
 ) {
     companion object {
         /** "In use since 12 Sep · 2 routers"; the year only once it is not this one. */
-        fun meta(since: LocalDate, routers: Int, today: LocalDate = LocalDate.now()): String {
-            val pattern = if (since.year == today.year) "d MMM" else "d MMM yyyy"
-            val date = since.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
-            return "In use since $date" + if (routers > 0) " · $routers router${if (routers == 1) "" else "s"}" else ""
+        fun meta(since: LocalDate, routers: Int, today: LocalDate = LocalDate.now()): UiText {
+            val pattern = if (since.year == today.year) "d MMM" else "d MMM yyyy" // i18n-keep-all: date patterns
+            val date = since.format(TextDates.pattern(pattern))
+            return if (routers > 0) UiText.plural(R.plurals.dashboard_rate_meta_routers, routers, date, routers)
+            else UiText.res(R.string.dashboard_rate_meta, date)
         }
     }
 }
@@ -130,15 +136,15 @@ private fun tempColor(c: Float) = when {
 private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, onClose: () -> Unit) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Temperature", style = sans(16f, 650))
+            Text(stringResource(R.string.dashboard_temp_title), style = sans(16f, 650))
             FlexSpacer()
             Text(
-                "${sensors.size} sensor${if (sensors.size == 1) "" else "s"}",
+                pluralStringResource(R.plurals.dashboard_temp_sensors, sensors.size, sensors.size),
                 style = mono(10.5f, 500, Wrt.TextDim),
             )
         }
         Text(
-            "The hottest one is on the dashboard tile. Bars run 0 to 100 °C.",
+            stringResource(R.string.dashboard_temp_body),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -154,7 +160,7 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderHair))
                 Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(sensor.label, style = sans(13.5f, 600))
+                        Text(sensor.label.resolve(), style = sans(13.5f, 600))
                         Text(
                             sensor.source,
                             style = mono(10.5f, 500, Wrt.TextDim),
@@ -184,7 +190,7 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("${sensor.celsius.roundToInt()}", style = mono(16f, 600))
                         Text(
-                            " °C",
+                            " °C", // i18n-keep: the unit's symbol
                             style = mono(10.5f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(bottom = 1.dp),
                         )
@@ -200,23 +206,21 @@ private fun TempSheet(sensors: List<com.vivekkaushik.wrtpulse.ops.TempSensor>, o
                 .background(Wrt.BgCode, RoundedCornerShape(11.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Text("# millidegrees; names from type and name", style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp))
+            Text("# millidegrees; names from type and name", style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp)) // i18n-keep: a shell comment over the command, like the command itself
             Text("$ ${Commands.TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
             Text(
-                "# disks (drivetemp), only while this sheet is open",
+                "# disks (drivetemp), only while this sheet is open", // i18n-keep: a shell comment over the command, like the command itself
                 style = mono(10f, 500, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
             Text("$ ${Commands.DISK_TEMPS}", style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
         }
         Text(
-            "Read in the same batched poll as CPU and RAM, so it updates with them. A router with no sensors gets no tile; " +
-                "one with only disk sensors gets a tile from one read at connect. " +
-                "Disk sensors are read once when this sheet opens: polling them can keep a disk from spinning down.",
+            stringResource(R.string.dashboard_temp_note),
             style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
-        GhostButton("Close", Modifier.padding(top = 14.dp), onClick = onClose)
+        GhostButton(stringResource(R.string.common_close), Modifier.padding(top = 14.dp), onClick = onClose)
     }
 }
 
@@ -280,16 +284,16 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard(Modifier.weight(1f), "UPTIME", live?.uptimeLabel ?: "18d 04:12")
+                StatCard(Modifier.weight(1f), stringResource(R.string.dashboard_stat_uptime), live?.uptimeLabel ?: "18d 04:12") // i18n-keep: the demo's uptime, as the router writes it
                 StatCard(
                     Modifier.weight(1f),
-                    "LOAD 1M",
-                    String.format("%.2f", live?.load1 ?: ticker.load),
-                    suffix = live?.let { String.format("%.2f %.2f", it.load5, it.load15) } ?: "0.38 0.31",
+                    stringResource(R.string.dashboard_stat_load),
+                    String.format("%.2f", live?.load1 ?: ticker.load), // i18n-keep: a number format
+                    suffix = live?.let { String.format("%.2f %.2f", it.load5, it.load15) } ?: "0.38 0.31", // i18n-keep: a number format
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GaugeCard(Modifier.weight(1f), "CPU", "${live?.cpuPct ?: ticker.cpuPct}") {
+                GaugeCard(Modifier.weight(1f), stringResource(R.string.dashboard_gauge_cpu), "${live?.cpuPct ?: ticker.cpuPct}") {
                     Sparkline(
                         live?.cpuSpark ?: cpuSpark,
                         Wrt.AccentInk,
@@ -297,7 +301,7 @@ fun DashboardScreen(
                         maxY = if (live != null) 100f else 18f,
                     )
                 }
-                GaugeCard(Modifier.weight(1f), "RAM", "${live?.ramPct ?: ticker.ramPct}") {
+                GaugeCard(Modifier.weight(1f), stringResource(R.string.dashboard_gauge_ram), "${live?.ramPct ?: ticker.ramPct}") {
                     Sparkline(
                         live?.ramSpark ?: ramSpark,
                         Wrt.TextTertiary,
@@ -305,7 +309,7 @@ fun DashboardScreen(
                         maxY = if (live != null) 100f else 18f,
                     )
                 }
-                GaugeCard(Modifier.weight(1f), "FLASH", "${live?.flashPct ?: 34}") {
+                GaugeCard(Modifier.weight(1f), stringResource(R.string.dashboard_gauge_flash), "${live?.flashPct ?: 34}") {
                     Box(Modifier.fillMaxWidth().padding(top = 11.dp).height(3.dp).background(Wrt.ProgressTrack, RoundedCornerShape(2.dp))) {
                         Box(
                             Modifier
@@ -318,7 +322,7 @@ fun DashboardScreen(
                 temps.firstOrNull()?.let { hottest ->
                     GaugeCard(
                         Modifier.weight(1f),
-                        "TEMP",
+                        stringResource(R.string.dashboard_gauge_temp),
                         "${hottest.celsius.roundToInt()}",
                         unit = "°C", // i18n-keep: the unit's symbol; tight like the other tiles' "%"
                         onClick = { tempOpen = true },
@@ -378,19 +382,19 @@ fun DashboardScreen(
             SsidCard(if (inventory != null) inventory.ssids.toList() else null)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickAction(
-                    Modifier.weight(1f), WrtIcons.Reboot, "Reboot",
+                    Modifier.weight(1f), WrtIcons.Reboot, stringResource(R.string.dashboard_reboot),
                     onClick = if (ops != null) ({ rebootOpen = true }) else null,
                 )
                 QuickAction(
-                    Modifier.weight(1f), WrtIcons.GuestWifi, "Guest Wi-Fi",
+                    Modifier.weight(1f), WrtIcons.GuestWifi, stringResource(R.string.guest_label),
                     onClick = if (guest != null) ({ guestOpen = true }) else null,
                 )
                 QuickAction(
-                    Modifier.weight(1f), WrtIcons.IotWifi, "IoT Wi-Fi",
+                    Modifier.weight(1f), WrtIcons.IotWifi, stringResource(R.string.iot_label),
                     onClick = if (iot != null) ({ iotOpen = true }) else null,
                 )
                 QuickAction(
-                    Modifier.weight(1f), WrtIcons.Speedtest, "Speedtest",
+                    Modifier.weight(1f), WrtIcons.Speedtest, stringResource(R.string.dashboard_speedtest),
                     onClick = if (ops != null) ({ speedOpen = true }) else null,
                 )
             }
@@ -429,9 +433,9 @@ private fun RootNudgeCard(onSet: () -> Unit, onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(WrtIcons.Lock, null, Modifier.size(15.dp), tint = Wrt.Amber) }
         Column(Modifier.weight(1f)) {
-            Text("root has no password", style = sans(12.5f, 600, Wrt.Amber))
+            Text(stringResource(R.string.dashboard_root_title), style = sans(12.5f, 600, Wrt.Amber))
             Text(
-                "Anyone on your network can log in to this router. Set one before anything else.",
+                stringResource(R.string.dashboard_root_body),
                 style = sans(10.5f, 400, Wrt.AmberText, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -446,14 +450,14 @@ private fun RootNudgeCard(onSet: () -> Unit, onDismiss: () -> Unit) {
                         .background(Wrt.Accent)
                         .clickable(onClick = onSet)
                         .padding(horizontal = 11.dp, vertical = 6.dp)
-                ) { Text("Set a password", style = sans(11.5f, 600, Wrt.OnAccent), maxLines = 1, softWrap = false) }
+                ) { Text(stringResource(R.string.dashboard_root_set), style = sans(11.5f, 600, Wrt.OnAccent), maxLines = 1, softWrap = false) }
                 FlexSpacer()
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(7.dp))
                         .clickable(onClick = onDismiss)
                         .padding(horizontal = 6.dp, vertical = 6.dp)
-                ) { Text("Don't remind me", style = sans(11.5f, 600, Wrt.TextDim), maxLines = 1, softWrap = false) }
+                ) { Text(stringResource(R.string.dashboard_root_dismiss), style = sans(11.5f, 600, Wrt.TextDim), maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -472,7 +476,7 @@ private fun RootNudgeIgnoredNote() {
     ) {
         Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.TextTertiary)
         Text(
-            "Won't remind you about this router again. Root password is under System whenever you want it.",
+            stringResource(R.string.dashboard_root_dismissed),
             style = sans(11.5f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
         )
     }
@@ -484,7 +488,7 @@ private fun RootNudgeIgnoredNote() {
  * gating, so "Report a problem" sits beside "Rate" as an equal choice instead.
  */
 @Composable
-private fun RateCard(meta: String?, onRate: () -> Unit, onReport: () -> Unit, onDecline: () -> Unit) {
+private fun RateCard(meta: UiText?, onRate: () -> Unit, onReport: () -> Unit, onDecline: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -498,14 +502,14 @@ private fun RateCard(meta: String?, onRate: () -> Unit, onReport: () -> Unit, on
                 contentAlignment = Alignment.Center,
             ) { Icon(WrtIcons.Star, null, Modifier.size(15.dp), tint = Wrt.AccentInk) }
             Column(Modifier.weight(1f)) {
-                Text("Rate WrtPulse on Google Play", style = sans(12.5f, 600))
+                Text(stringResource(R.string.dashboard_rate_title), style = sans(12.5f, 600))
                 Text(
-                    "No ads, no tracking, no account. Ratings are how other OpenWrt users find the app.",
+                    stringResource(R.string.dashboard_rate_body),
                     style = sans(10.5f, 400, Wrt.TextSecondary, lineHeight = 15.sp),
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 if (meta != null) {
-                    Text(meta, style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp))
+                    Text(meta.resolve(), style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 5.dp))
                 }
             }
         }
@@ -523,21 +527,21 @@ private fun RateCard(meta: String?, onRate: () -> Unit, onReport: () -> Unit, on
                     .background(Wrt.Accent)
                     .clickable(onClick = onRate)
                     .padding(horizontal = 11.dp, vertical = 6.dp)
-            ) { Text("Rate on Play", style = sans(11.5f, 600, Wrt.OnAccent), maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.dashboard_rate_on_play), style = sans(11.5f, 600, Wrt.OnAccent), maxLines = 1, softWrap = false) }
             Box(
                 Modifier
                     .clip(RoundedCornerShape(7.dp))
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(7.dp))
                     .clickable(onClick = onReport)
                     .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) { Text("Report a problem", style = sans(11.5f, 600, Wrt.TextSecondary), maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.about_link_report), style = sans(11.5f, 600, Wrt.TextSecondary), maxLines = 1, softWrap = false) }
             FlexSpacer()
             Box(
                 Modifier
                     .clip(RoundedCornerShape(7.dp))
                     .clickable(onClick = onDecline)
                     .padding(horizontal = 6.dp, vertical = 6.dp)
-            ) { Text("No thanks", style = sans(11.5f, 600, Wrt.TextDim), maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.dashboard_rate_decline), style = sans(11.5f, 600, Wrt.TextDim), maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -555,7 +559,7 @@ private fun RateDeclinedNote() {
     ) {
         Icon(WrtIcons.Check, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.AccentInk)
         Text(
-            "Won't ask again. Rating and problem reports are under System whenever you want them.",
+            stringResource(R.string.dashboard_rate_declined),
             style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
         )
     }
@@ -617,15 +621,15 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             // Named after whatever holds the default route, not a fixed "wan" — a router
             // upstreamed through a Wi-Fi client has neither the name nor the device.
             SectionLabel(
-                "UPSTREAM · ${(up?.name ?: if (live != null) "—" else "wan").uppercase()}",
+                stringResource(R.string.dashboard_upstream, (up?.name ?: if (live != null) "—" else "wan").uppercase()), // i18n-keep: the interface's name
                 size = 9.5f,
             )
-            if (up?.wireless == true) MonoTag("CLIENT", color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.5f))
+            if (up?.wireless == true) MonoTag(stringResource(R.string.dashboard_tag_client), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.5f))
             FlexSpacer()
             val isStale = live?.stale == true
             StatusDot(if (isStale) Wrt.Amber else Wrt.AccentInk, 5.dp, pulse = !isStale)
             Text(
-                if (isStale) "WAITING" else "LIVE",
+                stringResource(if (isStale) R.string.dashboard_waiting else R.string.dashboard_live),
                 style = mono(9f, 600, if (isStale) Wrt.Amber else Wrt.AccentInk, letterSpacing = 0.14.em),
             )
         }
@@ -635,11 +639,11 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(live?.wanIp ?: (if (live != null) "—" else "82.44.19.7"), style = mono(16f, 600))
-            Icon(WrtIcons.Copy, "copy upstream IP", Modifier.size(14.dp), tint = Wrt.TextDim)
+            Icon(WrtIcons.Copy, stringResource(R.string.dashboard_cd_copy_ip), Modifier.size(14.dp), tint = Wrt.TextDim)
             FlexSpacer()
-            Text("↓ ${String.format("%.1f", (live?.down ?: ticker.down).last())}", style = mono(12.5f, 600, Wrt.AccentInk))
-            Text("↑ ${String.format("%.1f", (live?.up ?: ticker.up).last())}", style = mono(12.5f, 600, Wrt.Blue))
-            Text("Mbps", style = mono(9.5f, 500, Wrt.TextDim))
+            Text("↓ ${String.format("%.1f", (live?.down ?: ticker.down).last())}", style = mono(12.5f, 600, Wrt.AccentInk)) // i18n-keep: a number format
+            Text("↑ ${String.format("%.1f", (live?.up ?: ticker.up).last())}", style = mono(12.5f, 600, Wrt.Blue)) // i18n-keep: a number format
+            Text("Mbps", style = mono(9.5f, 500, Wrt.TextDim)) // i18n-keep: the unit's symbol
         }
         // The chart scales the series itself now; both sources hand it raw values.
         ThroughputChart(
@@ -653,21 +657,22 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             val several = live?.upstreams.orEmpty().map { it.metric }.distinct().size > 1
             Text(
                 listOfNotNull(
-                    u.ssid?.let { "via $it" },
+                    u.ssid?.let { stringResource(R.string.dashboard_via, it) },
                     u.device.ifBlank { null },
                     u.proto.ifBlank { null },
                     // Only worth showing when there is another link to compare it against.
-                    if (several) "metric ${u.metric}" else null,
+                    if (several) stringResource(R.string.dashboard_metric, u.metric) else null,
                 ).joinToString(" · "),
                 style = mono(10f, 500, if (u.wireless) Wrt.Blue else Wrt.TextDim),
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
         Row(Modifier.padding(top = 6.dp)) {
-            Text("60 s window", style = mono(10f, 500, Wrt.TextDim))
+            Text(stringResource(R.string.dashboard_window), style = mono(10f, 500, Wrt.TextDim))
             FlexSpacer()
             Text(
-                live?.totals ?: (if (live != null) "" else "since 09:12 · ↓ 214 GB · ↑ 38 GB"),
+                live?.totals?.resolve()
+                    ?: (if (live != null) "" else stringResource(R.string.dashboard_totals_since, "09:12", "214 GB", "38 GB")), // i18n-keep-all: the demo's sizes
                 style = mono(10f, 500, Wrt.TextDim),
             )
         }
@@ -677,7 +682,7 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
         if (others.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(Wrt.BorderHair))
             Text(
-                "ALSO UP",
+                stringResource(R.string.dashboard_also_up),
                 style = mono(9f, 600, Wrt.TextDim, letterSpacing = 0.14.em),
                 modifier = Modifier.padding(top = 9.dp),
             )
@@ -703,15 +708,15 @@ private fun OtherUpstreamRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(link.name.uppercase(), style = mono(11f, 600))
                 if (link.wireless) {
-                    MonoTag("CLIENT", color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.5f), size = 8.5f)
+                    MonoTag(stringResource(R.string.dashboard_tag_client), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.5f), size = 8.5f)
                 }
-                if (!link.hasV4) MonoTag("IPv6", size = 8.5f)
+                if (!link.hasV4) MonoTag("IPv6", size = 8.5f) // i18n-keep: a protocol name
             }
             Text(
                 listOfNotNull(
-                    link.ssid?.let { "via $it" } ?: link.address,
+                    link.ssid?.let { stringResource(R.string.dashboard_via, it) } ?: link.address,
                     link.device.ifBlank { null },
-                    if (showMetric) "metric ${link.metric}" else null,
+                    if (showMetric) stringResource(R.string.dashboard_metric, link.metric) else null,
                 ).joinToString(" · "),
                 style = mono(9.5f, 500, Wrt.TextDim),
                 maxLines = 1,
@@ -721,11 +726,11 @@ private fun OtherUpstreamRow(
             )
         }
         Text(
-            "↓ ${String.format("%.1f", rate?.first ?: 0f)}",
+            "↓ ${String.format("%.1f", rate?.first ?: 0f)}", // i18n-keep: a number format
             style = mono(11f, 600, Wrt.AccentInk.copy(alpha = 0.75f)),
         )
         Text(
-            "↑ ${String.format("%.1f", rate?.second ?: 0f)}",
+            "↑ ${String.format("%.1f", rate?.second ?: 0f)}", // i18n-keep: a number format
             style = mono(11f, 600, Wrt.Blue.copy(alpha = 0.75f)),
         )
     }
@@ -747,7 +752,7 @@ private fun SsidCard(liveSsids: List<Ssid>?) {
     ) {
         if (ssids.isEmpty()) {
             Text(
-                "Waiting for wireless status…",
+                stringResource(R.string.dashboard_ssid_waiting),
                 style = mono(10.5f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(vertical = 14.dp),
             )
@@ -768,7 +773,7 @@ private fun SsidCard(liveSsids: List<Ssid>?) {
                 }
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("${ssid.clients}", style = mono(11.5f, 500, if (active) Wrt.TextTertiary else Wrt.TextDim))
-                    Text("cl", style = mono(11.5f, 500, Wrt.TextDim))
+                    Text(pluralStringResource(R.plurals.dashboard_ssid_clients_unit, ssid.clients), style = mono(11.5f, 500, Wrt.TextDim))
                 }
                 WToggle(on) { enabled[i] = !enabled[i] }
             }
@@ -781,7 +786,7 @@ private fun SsidCard(liveSsids: List<Ssid>?) {
 @Composable
 private fun RebootDialog(ops: RouterOps, routerName: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<Outcome?>(null) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -790,34 +795,34 @@ private fun RebootDialog(ops: RouterOps, routerName: String, onDismiss: () -> Un
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Reboot $routerName?", style = sans(15f, 650, Wrt.Red))
+            Text(stringResource(R.string.dashboard_reboot_title, routerName), style = sans(15f, 650, Wrt.Red))
             Text(
-                "Wi-Fi and internet drop for a minute or two while it restarts. " +
-                    "The app reconnects on its own once it is back.",
+                stringResource(R.string.dashboard_reboot_body),
                 style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (result != null) {
+            val done = result
+            if (done != null) {
                 Text(
-                    result!!,
-                    style = mono(10.5f, 500, if (result!!.startsWith("Failed")) Wrt.Red else Wrt.AccentInk),
+                    done.text.resolve(),
+                    style = mono(10.5f, 500, if (done.kind == Outcome.Kind.Failed) Wrt.Red else Wrt.AccentInk),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Spacer(Modifier.height(14.dp))
-                PrimaryButton("Done", onClick = onDismiss)
+                PrimaryButton(stringResource(R.string.common_done), onClick = onDismiss)
             } else {
                 Spacer(Modifier.height(16.dp))
-                HoldToConfirm("Hold to reboot") {
+                HoldToConfirm(stringResource(R.string.dashboard_reboot_hold)) {
                     scope.launch { result = ops.reboot() }
                 }
                 Text(
-                    "Hold 3 s to confirm",
+                    stringResource(R.string.dashboard_hold_hint),
                     style = sans(10.5f, 400, Wrt.TextDim),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Cancel", onClick = onDismiss)
+                GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
             }
         }
     }
@@ -838,11 +843,12 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Measure download speed", style = sans(15f, 650))
+            Text(stringResource(R.string.dashboard_speed_title), style = sans(15f, 650))
             Text(
-                "The router downloads up to ${Commands.SPEEDTEST_UP_BYTES / 1_000_000} MB from " +
-                    "${Commands.SPEEDTEST_HOST} and uploads up to the same back, " +
-                    "${Commands.SPEEDTEST_SECONDS} s each at most. This uses your internet data.",
+                pluralStringResource(
+                    R.plurals.dashboard_speed_body, Commands.SPEEDTEST_SECONDS,
+                    (Commands.SPEEDTEST_UP_BYTES / 1_000_000).toInt(), Commands.SPEEDTEST_HOST, Commands.SPEEDTEST_SECONDS,
+                ),
                 style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -857,7 +863,7 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                         .padding(horizontal = 13.dp, vertical = 12.dp)
                 ) {
                     if (outcome.error != null) {
-                        Text(outcome.error, style = sans(12f, 500, Wrt.Red))
+                        Text(outcome.error.resolve(), style = sans(12f, 500, Wrt.Red))
                     } else {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -866,14 +872,16 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "↓ ${String.format("%.1f", outcome.downMbps)}",
+                                    "↓ ${String.format("%.1f", outcome.downMbps)}", // i18n-keep: a number format
                                     style = mono(18f, 600, Wrt.AccentInk),
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                                 Text(
-                                    "${Telemetry.bytesLabel(outcome.downBytes)} · " +
-                                        "${String.format("%.1f", outcome.downSeconds)} s",
+                                    stringResource(
+                                        R.string.dashboard_speed_leg,
+                                        Telemetry.bytesLabel(outcome.downBytes), String.format("%.1f", outcome.downSeconds), // i18n-keep: a number format
+                                    ),
                                     style = mono(10f, 500, Wrt.TextDim),
                                     maxLines = 1,
                                     softWrap = false,
@@ -883,14 +891,16 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 if (outcome.hasUpload) {
                                     Text(
-                                        "↑ ${String.format("%.1f", outcome.upMbps)}",
+                                        "↑ ${String.format("%.1f", outcome.upMbps)}", // i18n-keep: a number format
                                         style = mono(18f, 600, Wrt.Blue),
                                         maxLines = 1,
                                         softWrap = false,
                                     )
                                     Text(
-                                        "${Telemetry.bytesLabel(outcome.upBytes)} · " +
-                                            "${String.format("%.1f", outcome.upSeconds)} s",
+                                        stringResource(
+                                            R.string.dashboard_speed_leg,
+                                            Telemetry.bytesLabel(outcome.upBytes), String.format("%.1f", outcome.upSeconds), // i18n-keep: a number format
+                                        ),
                                         style = mono(10f, 500, Wrt.TextDim),
                                         maxLines = 1,
                                         softWrap = false,
@@ -900,10 +910,10 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                                     Text("↑ —", style = mono(18f, 600, Wrt.TextDim), maxLines = 1)
                                 }
                             }
-                            Text("Mbps", style = mono(10.5f, 500, Wrt.TextDim), modifier = Modifier.padding(bottom = 3.dp))
+                            Text("Mbps", style = mono(10.5f, 500, Wrt.TextDim), modifier = Modifier.padding(bottom = 3.dp)) // i18n-keep: the unit's symbol
                         }
                         outcome.uploadError?.let {
-                            Text(it, style = sans(10f, 400, Wrt.Amber), modifier = Modifier.padding(top = 8.dp))
+                            Text(it.resolve(), style = sans(10f, 400, Wrt.Amber), modifier = Modifier.padding(top = 8.dp))
                         }
                     }
                 }
@@ -911,10 +921,10 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
                 when {
-                    running && phase == SpeedPhase.Download -> "Downloading…"
-                    running -> "Uploading…"
-                    result != null -> "Run again"
-                    else -> "Run test"
+                    running && phase == SpeedPhase.Download -> stringResource(R.string.dashboard_speed_downloading)
+                    running -> stringResource(R.string.dashboard_speed_uploading)
+                    result != null -> stringResource(R.string.common_run_again)
+                    else -> stringResource(R.string.common_run_test)
                 },
                 onClick = {
                     if (!running) {
@@ -928,7 +938,7 @@ private fun SpeedtestDialog(ops: RouterOps, onDismiss: () -> Unit) {
                 },
             )
             Spacer(Modifier.height(6.dp))
-            GhostButton(if (result != null) "Close" else "Cancel", onClick = { if (!running) onDismiss() })
+            GhostButton(stringResource(if (result != null) R.string.common_close else R.string.common_cancel), onClick = { if (!running) onDismiss() })
         }
     }
 }

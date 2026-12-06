@@ -1,5 +1,6 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,25 +32,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.DmzDraft
 import com.vivekkaushik.wrtpulse.data.FirewallStore
 import com.vivekkaushik.wrtpulse.data.ForwardDraft
 import com.vivekkaushik.wrtpulse.data.RuleDraft
 import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.ops.Lease
-import com.vivekkaushik.wrtpulse.ops.Upnp
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwForward
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwRule
 import com.vivekkaushik.wrtpulse.ops.Parsers.FwZone
-import com.vivekkaushik.wrtpulse.ui.PullToRefresh
+import com.vivekkaushik.wrtpulse.ops.Upnp
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
+import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.RevealAction
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.StatusDot
@@ -65,8 +70,9 @@ import kotlinx.coroutines.launch
 // Firewall & security — design screens 31 to 37
 // ---------------------------------------------------------------------------
 
-private enum class FwTab(val label: String) {
-    Forwards("Forwards"), Rules("Rules"), Zones("Zones"), Dmz("DMZ"), Defaults("Defaults")
+private enum class FwTab(@param:StringRes val label: Int) {
+    Forwards(R.string.firewall_tab_forwards), Rules(R.string.firewall_tab_rules), Zones(R.string.firewall_tab_zones),
+    Dmz(R.string.firewall_tab_dmz), Defaults(R.string.firewall_tab_defaults),
 }
 
 private sealed interface FwRoute {
@@ -131,10 +137,10 @@ private fun FirewallHub(
     // The UPnP row's line is read once each time the hub shows; its own page keeps it live.
     LaunchedEffect(upnp) { upnp?.load() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Firewall & security", onBack) { LatencyTag(latencyMs) }
+        FormTopBar(stringResource(R.string.firewall_title), onBack) { LatencyTag(latencyMs) }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage its firewall.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.firewall_not_connected), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -144,8 +150,8 @@ private fun FirewallHub(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 EngineCard(store)
-                store.notice?.let { NoticeLine(it, if (store.rolledBack) Wrt.Amber else Wrt.AccentInk) }
-                store.error?.let { ProblemCard(it) }
+                store.notice?.let { NoticeLine(it.resolve(), if (store.rolledBack) Wrt.Amber else Wrt.AccentInk) }
+                store.error?.let { ProblemCard(it.resolve()) }
                 val forwards = store.forwardRows()
                 val rules = store.ruleRows()
                 val zones = store.zoneRows()
@@ -158,42 +164,52 @@ private fun FirewallHub(
                         .background(Wrt.BgCard, RoundedCornerShape(13.dp))
                         .padding(horizontal = 14.dp, vertical = 2.dp),
                 ) {
-                    HubRow(WrtIcons.Forwarding, "Port forwarding", "${forwards.count { it.enabled }} active · DNAT") { onOpen(FwTab.Forwards) }
+                    val active = forwards.count { it.enabled }
+                    HubRow(
+                        WrtIcons.Forwarding, stringResource(R.string.firewall_hub_forwards),
+                        pluralStringResource(R.plurals.firewall_hub_forwards_active, active, active),
+                    ) { onOpen(FwTab.Forwards) }
                     HairDivider()
                     // Ports the LAN's devices open for themselves, beside the ones set by hand.
                     val upnpState = upnp?.state?.takeIf { upnp.loaded }
                     val upnpOn = upnpState != null && upnpState.installed && Upnp.switches(upnpState.config).service
                     HubRow(
-                        WrtIcons.Plug, "UPnP & NAT-PMP", upnpSummary(upnp),
+                        WrtIcons.Plug, stringResource(R.string.upnp_title), upnpSummary(upnp),
                         subtitleColor = if (upnpOn) Wrt.Amber else Wrt.TextDim,
                         onClick = onUpnp,
                     )
                     HairDivider()
+                    val scheduled = rules.count { it.scheduled }
                     HubRow(
-                        WrtIcons.Rules, "Traffic rules",
-                        "${rules.size} rule${if (rules.size == 1) "" else "s"}" +
-                            rules.count { it.scheduled }.takeIf { it > 0 }?.let { " · $it scheduled" }.orEmpty(),
+                        WrtIcons.Rules, stringResource(R.string.firewall_hub_rules),
+                        if (scheduled > 0) pluralStringResource(R.plurals.firewall_hub_rules_scheduled, rules.size, rules.size, scheduled)
+                        else pluralStringResource(R.plurals.firewall_hub_rules_count, rules.size, rules.size),
                     ) { onOpen(FwTab.Rules) }
                     HairDivider()
+                    // Zone names, as fw4 has them.
+                    val masq = zones.filter { it.masq }.joinToString(", ") { z -> z.name }
                     HubRow(
-                        WrtIcons.Zones, "Zones & NAT",
-                        "${zones.size} zone${if (zones.size == 1) "" else "s"}" +
-                            zones.filter { it.masq }.takeIf { it.isNotEmpty() }?.let { " · masq on ${it.joinToString(", ") { z -> z.name }}" }.orEmpty(),
+                        WrtIcons.Zones, stringResource(R.string.firewall_hub_zones),
+                        if (masq.isNotEmpty()) pluralStringResource(R.plurals.firewall_hub_zones_masq, zones.size, zones.size, masq)
+                        else pluralStringResource(R.plurals.firewall_hub_zones_count, zones.size, zones.size),
                     ) { onOpen(FwTab.Zones) }
                     HairDivider()
                     HubRow(
-                        WrtIcons.ShieldOff, "DMZ — exposed host",
-                        if (dmz.enabled) "on · ${dmz.targetIp}" else "off",
+                        WrtIcons.ShieldOff, stringResource(R.string.firewall_hub_dmz),
+                        if (dmz.enabled) stringResource(R.string.firewall_hub_dmz_on, dmz.targetIp) else stringResource(R.string.common_off),
                         subtitleColor = if (dmz.enabled) Wrt.Red else Wrt.TextDim,
                     ) { onOpen(FwTab.Dmz) }
                     HairDivider()
                     HubRow(
-                        WrtIcons.Defaults, "Defaults & DoS defense",
-                        "input ${defaults.input.lowercase()} · syn-flood ${if (defaults.synFlood) "on" else "off"}",
+                        WrtIcons.Defaults, stringResource(R.string.firewall_hub_defaults),
+                        stringResource(
+                            if (defaults.synFlood) R.string.firewall_hub_defaults_syn_on else R.string.firewall_hub_defaults_syn_off,
+                            defaults.input.lowercase(),
+                        ),
                         last = true,
                     ) { onOpen(FwTab.Defaults) }
                 }
-                CommandLine("$ ubus call service list '{\"name\":\"firewall\"}'")
+                CommandLine("$ ubus call service list '{\"name\":\"firewall\"}'") // i18n-keep: the command
             }
         }
     }
@@ -214,21 +230,35 @@ private fun EngineCard(store: FirewallStore) {
             val running = engine?.running == true
             StatusDot(if (running) Wrt.Green else Wrt.Amber, 7.dp, pulse = running)
             Text(
-                when {
-                    engine == null -> if (store.loading) "Reading…" else "Engine state unknown"
-                    running -> "Engine active"
-                    else -> "Engine stopped"
-                },
+                stringResource(
+                    when {
+                        engine == null -> if (store.loading) R.string.firewall_engine_reading else R.string.firewall_engine_unknown
+                        running -> R.string.firewall_engine_active
+                        else -> R.string.firewall_engine_stopped
+                    }
+                ),
                 style = sans(13.5f, 650),
             )
-            engine?.let { MonoTag(if (it.engine == "fw4") "fw4 · nftables" else "fw3 · iptables", size = 9f) }
+            engine?.let { MonoTag(if (it.engine == "fw4") "fw4 · nftables" else "fw3 · iptables", size = 9f) } // i18n-keep-all: OpenWrt's names
             FlexSpacer()
-            engine?.reloadedAgoSec?.let { Text("reload ${ago(it)}", style = mono(9.5f, 500, Wrt.TextDim)) }
+            engine?.reloadedAgoSec?.let { Text(reloadAgo(it), style = mono(9.5f, 500, Wrt.TextDim)) }
         }
         Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("SYN-FLOOD", if (defaults.synFlood) "protected" else "off", if (defaults.synFlood) Wrt.Green else Wrt.Amber, Modifier.weight(1f))
-            StatTile("WAN PING", if (store.wanPing()) "answers" else "hidden", if (store.wanPing()) Wrt.Amber else Wrt.Green, Modifier.weight(1f))
-            StatTile("FORWARDS", "${store.forwardRows().count { it.enabled }} active", Wrt.TextPrimary, Modifier.weight(1f))
+            StatTile(
+                stringResource(R.string.firewall_stat_syn_flood),
+                stringResource(if (defaults.synFlood) R.string.firewall_stat_protected else R.string.common_off),
+                if (defaults.synFlood) Wrt.Green else Wrt.Amber, Modifier.weight(1f),
+            )
+            StatTile(
+                stringResource(R.string.firewall_stat_wan_ping),
+                stringResource(if (store.wanPing()) R.string.firewall_stat_answers else R.string.firewall_stat_hidden),
+                if (store.wanPing()) Wrt.Amber else Wrt.Green, Modifier.weight(1f),
+            )
+            val active = store.forwardRows().count { it.enabled }
+            StatTile(
+                stringResource(R.string.firewall_stat_forwards), pluralStringResource(R.plurals.firewall_stat_active, active, active),
+                Wrt.TextPrimary, Modifier.weight(1f),
+            )
         }
     }
 }
@@ -287,10 +317,10 @@ private fun FirewallTabs(
     var tab by remember { mutableStateOf(initial) }
     var reviewOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Firewall & security", onBack) { LatencyTag(latencyMs) }
+        FormTopBar(stringResource(R.string.firewall_title), onBack) { LatencyTag(latencyMs) }
         if (store == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Connect to a router to manage its firewall.", style = sans(12f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.firewall_not_connected), style = sans(12f, 500, Wrt.TextDim))
             }
             return@Column
         }
@@ -299,7 +329,7 @@ private fun FirewallTabs(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FwTab.entries.forEach { entry ->
-                FilterChip(entry.label, tab == entry, size = 11f, padH = 11.dp, padV = 5.dp) { tab = entry }
+                FilterChip(stringResource(entry.label), tab == entry, size = 11f, padH = 11.dp, padV = 5.dp) { tab = entry }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -320,8 +350,8 @@ private fun FirewallTabs(
             val dmzOn = store.dmzDraft?.enabled == true
             FormActionBar(
                 pendingCount = store.pendingCount,
-                countLabel = if (dmzOn) "Exposes a host" else "Unsaved firewall rules",
-                saveLabel = "Review & Apply",
+                countLabel = stringResource(if (dmzOn) R.string.firewall_pending_exposes else R.string.firewall_pending_unsaved),
+                saveLabel = stringResource(R.string.common_review_apply),
                 saveEnabled = true,
                 onCancel = { store.revert() },
                 onSave = { reviewOpen = true },
@@ -349,30 +379,30 @@ private fun ForwardsTab(store: FirewallStore, onAdd: () -> Unit, onEdit: (FwForw
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         if (rows.isEmpty() && store.loaded) {
-            EmptyCard("No port forwards. Nothing from the WAN reaches a LAN device until one is added.")
+            EmptyCard(stringResource(R.string.firewall_forwards_empty))
         }
         rows.forEach { f ->
             val isDraft = store.forwardDraftFor(f.section) != null
             SwipeToReveal(
                 actions = listOf(
-                    RevealAction("Edit", WrtIcons.Pencil, Wrt.TextSecondary) { onEdit(f) },
-                    RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { store.removeForward(f.section) },
+                    RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.TextSecondary) { onEdit(f) },
+                    RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { store.removeForward(f.section) },
                 ),
                 resetKey = f.section,
                 base = Wrt.BgCard,
             ) { modifier ->
-                ForwardCard(f, modifier, changed = isDraft || "firewall.${f.section}.enabled" in store.staged) {
+                ForwardCard(f, modifier, changed = isDraft || "firewall.${f.section}.enabled" in store.staged) { // i18n-keep: a uci path
                     if (!isDraft) store.toggleForward(f.section)
                 }
             }
         }
         Text(
-            "Swipe left for edit · delete. Toggles apply after review.",
+            stringResource(R.string.firewall_forwards_hint),
             style = sans(10.5f, 400, Wrt.TextDim),
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             textAlign = TextAlign.Center,
         )
-        DashedAction("Add port forward", onAdd)
+        DashedAction(stringResource(R.string.firewall_forward_add), onAdd)
     }
 }
 
@@ -401,7 +431,7 @@ private fun ForwardCard(f: FwForward, modifier: Modifier, changed: Boolean, onTo
             Text("${f.src} :${f.srcPort}", style = mono(11f, 500, dim))
             Icon(WrtIcons.ArrowRight, null, Modifier.size(13.dp), tint = if (on) Wrt.AccentInk else Wrt.BorderInput)
             Text(
-                (f.destIp.ifEmpty { "this router" }) + " :" + f.destPort.ifEmpty { f.srcPort },
+                (f.destIp.ifEmpty { stringResource(R.string.firewall_this_router) }) + " :" + f.destPort.ifEmpty { f.srcPort },
                 style = mono(11f, 500, text),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -421,14 +451,14 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
     val problem = store.forwardProblem(draft)
     val portTaken = draft.srcPort.trim().toIntOrNull()?.let { it in store.listening } == true
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Firewall & security", onBack)
+        FormTopBar(stringResource(R.string.firewall_title), onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (draft.replaces != null) "Edit port forward" else "Add port forward", style = sans(16f, 650))
+                Text(stringResource(if (draft.replaces != null) R.string.firewall_forward_edit else R.string.firewall_forward_add), style = sans(16f, 650))
                 FlexSpacer()
-                Text("Presets", style = sans(11f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.firewall_presets), style = sans(11f, 600, Wrt.AccentInk))
             }
             FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FirewallStore.PRESETS.forEach { (name, port) ->
@@ -437,36 +467,36 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                         draft = draft.copy(
                             srcPort = "$port", destPort = "",
                             name = draft.name.ifEmpty { name.lowercase() },
-                            proto = if (name == "WireGuard") "udp" else "tcp",
+                            proto = if (name == "WireGuard") "udp" else "tcp", // i18n-keep-all: the preset's name
                         )
                     }
                 }
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1.5f)) {
-                    FieldLabel("NAME")
+                    FieldLabel(stringResource(R.string.firewall_field_name))
                     FormTextField(draft.name, { draft = draft.copy(name = it) })
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("PROTOCOL")
+                    FieldLabel(stringResource(R.string.firewall_field_protocol))
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FirewallStore.PROTOCOLS.forEach { (value, label) ->
-                            SegmentCell(label, draft.proto == value, Modifier.weight(if (value == "tcp udp") 1.2f else 1f)) { draft = draft.copy(proto = value) }
+                            SegmentCell(label, draft.proto == value, Modifier.weight(if (value == "tcp udp") 1.2f else 1f)) { draft = draft.copy(proto = value) } // i18n-keep: uci's protocol value
                         }
                     }
                 }
             }
             Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("EXTERNAL PORT")
+                    FieldLabel(stringResource(R.string.firewall_field_ext_port))
                     FormTextField(draft.srcPort, { draft = draft.copy(srcPort = it.filter(Char::isDigit).take(5)) }) {
                         if (portTaken) Icon(WrtIcons.Warning, null, Modifier.size(14.dp), tint = Wrt.Amber)
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("INTERNAL PORT")
+                    FieldLabel(stringResource(R.string.firewall_field_int_port))
                     FormTextField(draft.destPort, { draft = draft.copy(destPort = it.filter(Char::isDigit).take(5)) }) {
-                        if (draft.destPort.isEmpty() || draft.destPort == draft.srcPort) Text("= external", style = mono(8.5f, 500, Wrt.TextDim))
+                        if (draft.destPort.isEmpty() || draft.destPort == draft.srcPort) Text(stringResource(R.string.firewall_same_as_external), style = mono(8.5f, 500, Wrt.TextDim))
                     }
                 }
             }
@@ -484,13 +514,12 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Text(
-                        if (port == FirewallStore.SSH_PORT) "Port $port is the router's own SSH (Dropbear). Forwarding it will lock this app out — pick another external port."
-                        else "Port $port is one the router itself listens on — forwarding it takes it from the router.",
+                        store.portTaken(port).resolve(),
                         style = sans(11f, 400, Wrt.AmberText, lineHeight = 16.sp),
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        "use $suggestion",
+                        stringResource(R.string.firewall_use_port, suggestion),
                         style = mono(10f, 600, Wrt.Amber),
                         modifier = Modifier.clickable {
                             // The service still lives on its own port inside; only the knock moves.
@@ -500,7 +529,7 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                 }
             }
             Column(Modifier.padding(top = 11.dp)) {
-                FieldLabel("INTERNAL IP")
+                FieldLabel(stringResource(R.string.firewall_field_int_ip))
                 FormTextField(draft.destIp, { draft = draft.copy(destIp = it.filter { c -> c.isDigit() || c == '.' }) })
                 Row(
                     Modifier.padding(top = 7.dp).clickable { pickOpen = true },
@@ -508,13 +537,13 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
-                    Text("Pick connected device", style = sans(11.5f, 600, Wrt.AccentInk))
-                    Text("· from dhcp.leases", style = mono(9.5f, 500, Wrt.TextDim))
+                    Text(stringResource(R.string.firewall_pick_device), style = sans(11.5f, 600, Wrt.AccentInk))
+                    Text(stringResource(R.string.firewall_pick_from_leases), style = mono(9.5f, 500, Wrt.TextDim))
                 }
             }
-            if (attempted && problem != null && !portTaken) ProblemCard(problem, top = 10.dp)
+            if (attempted && problem != null && !portTaken) ProblemCard(problem.resolve(), top = 10.dp)
             Spacer(Modifier.height(13.dp))
-            PrimaryButton(if (draft.replaces != null) "Stage change" else "Stage forward") {
+            PrimaryButton(stringResource(if (draft.replaces != null) R.string.firewall_stage_change else R.string.firewall_stage_forward)) {
                 attempted = true
                 if (store.stageForward(draft) == null) onBack()
             }
@@ -530,12 +559,12 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
 private fun LeasePicker(leases: List<Lease>, onPick: (Lease) -> Unit, onCancel: () -> Unit) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Connected devices", style = sans(16f, 650))
+            Text(stringResource(R.string.firewall_leases_title), style = sans(16f, 650))
             FlexSpacer()
-            Text("dhcp.leases · ${leases.size}", style = mono(10.5f, 500, Wrt.TextDim))
+            Text("dhcp.leases · ${leases.size}", style = mono(10.5f, 500, Wrt.TextDim)) // i18n-keep: the file's name
         }
         if (leases.isEmpty()) {
-            Text("No leases — the router's DHCP has handed out nothing.", style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 18.dp))
+            Text(stringResource(R.string.firewall_leases_empty), style = sans(12f, 400, Wrt.TextDim), modifier = Modifier.padding(vertical = 18.dp))
         }
         // The sheet host scrolls; a second scroll here would be nested and refused.
         Column(Modifier.padding(top = 10.dp)) {
@@ -547,7 +576,7 @@ private fun LeasePicker(leases: List<Lease>, onPick: (Lease) -> Unit, onCancel: 
                 ) {
                     Icon(WrtIcons.WiredDevice, null, Modifier.size(15.dp), tint = Wrt.TextTertiary)
                     Column(Modifier.weight(1f)) {
-                        Text(lease.hostname?.ifBlank { null } ?: "unnamed", style = sans(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(lease.hostname?.ifBlank { null } ?: stringResource(R.string.firewall_lease_unnamed), style = sans(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(lease.mac, style = mono(10f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 2.dp))
                     }
                     Text(lease.ip, style = mono(12f, 600, Wrt.AccentInk))
@@ -557,7 +586,7 @@ private fun LeasePicker(leases: List<Lease>, onPick: (Lease) -> Unit, onCancel: 
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
-            Text("Cancel", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }
@@ -566,7 +595,12 @@ private fun LeasePicker(leases: List<Lease>, onPick: (Lease) -> Unit, onCancel: 
 // 34 · Traffic rules — schedule
 // ---------------------------------------------------------------------------
 
-private enum class RuleFilter(val label: String) { WanIn("WAN in"), LanOut("LAN out"), Custom("Custom") }
+/** A filter tab: its name, and its name with the count of rules it holds (none for Custom, which shows no count). */
+private enum class RuleFilter(@param:StringRes val label: Int, @param:StringRes val counted: Int?) {
+    WanIn(R.string.firewall_filter_wan_in, R.string.firewall_filter_wan_in_count),
+    LanOut(R.string.firewall_filter_lan_out, R.string.firewall_filter_lan_out_count),
+    Custom(R.string.firewall_filter_custom, null),
+}
 
 @Composable
 private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
@@ -575,9 +609,9 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
     val all = store.ruleRows()
     val rows = all.filter {
         when (filter) {
-            RuleFilter.WanIn -> it.src == "wan" && it.dest.isEmpty()
-            RuleFilter.LanOut -> it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan")
-            RuleFilter.Custom -> !(it.src == "wan" && it.dest.isEmpty()) && !(it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan"))
+            RuleFilter.WanIn -> it.src == "wan" && it.dest.isEmpty() // i18n-keep: zone names
+            RuleFilter.LanOut -> it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan") // i18n-keep-all: zone names
+            RuleFilter.Custom -> !(it.src == "wan" && it.dest.isEmpty()) && !(it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan")) // i18n-keep-all: zone names
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -592,12 +626,12 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
             RuleFilter.entries.forEach { f ->
                 val n = all.count { r ->
                     when (f) {
-                        RuleFilter.WanIn -> r.src == "wan" && r.dest.isEmpty()
-                        RuleFilter.LanOut -> r.src == "lan" || (r.src.isNotEmpty() && r.src != "wan" && r.dest == "wan")
+                        RuleFilter.WanIn -> r.src == "wan" && r.dest.isEmpty() // i18n-keep: zone names
+                        RuleFilter.LanOut -> r.src == "lan" || (r.src.isNotEmpty() && r.src != "wan" && r.dest == "wan") // i18n-keep-all: zone names
                         RuleFilter.Custom -> true
                     }
                 }
-                val blocking = f == RuleFilter.LanOut && rows.any { it.target != "ACCEPT" } && filter == f
+                val blocking = f == RuleFilter.LanOut && rows.any { it.target != "ACCEPT" } && filter == f // i18n-keep: fw4's targets
                 Box(
                     Modifier
                         .weight(if (filter == f) 1.3f else 1f)
@@ -607,7 +641,11 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (filter == f && blocking) "${f.label} · blocking" else if (f == RuleFilter.Custom) f.label else "${f.label}${if (filter != f && n > 0) " $n" else ""}",
+                        when {
+                            filter == f && blocking -> stringResource(R.string.firewall_filter_lan_out_blocking)
+                            f.counted != null && filter != f && n > 0 -> stringResource(f.counted, n)
+                            else -> stringResource(f.label)
+                        },
                         style = sans(11f, if (filter == f) 600 else 500, if (filter == f) Wrt.TextPrimary else Wrt.TextDim),
                         maxLines = 1,
                     )
@@ -620,32 +658,34 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
         ) {
             if (rows.isEmpty() && store.loaded) {
                 EmptyCard(
-                    when (filter) {
-                        RuleFilter.WanIn -> "No rules on WAN input — the zone's own policy decides."
-                        RuleFilter.LanOut -> "Nothing blocked from the LAN outwards."
-                        RuleFilter.Custom -> "No zone-to-zone or device rules."
-                    }
+                    stringResource(
+                        when (filter) {
+                            RuleFilter.WanIn -> R.string.firewall_rules_empty_wan_in
+                            RuleFilter.LanOut -> R.string.firewall_rules_empty_lan_out
+                            RuleFilter.Custom -> R.string.firewall_rules_empty_custom
+                        }
+                    )
                 )
             }
             rows.forEach { r ->
                 val isDraft = store.ruleDraftFor(r.section) != null
                 SwipeToReveal(
                     actions = listOf(
-                        RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { store.removeRule(r.section) },
+                        RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { store.removeRule(r.section) },
                     ),
                     resetKey = r.section,
                     base = Wrt.BgCard,
                 ) { modifier ->
                     RuleCard(
                         r, modifier,
-                        changed = isDraft || "firewall.${r.section}.enabled" in store.staged,
+                        changed = isDraft || "firewall.${r.section}.enabled" in store.staged, // i18n-keep: a uci path
                         expanded = open == r.section,
                         onExpand = { open = if (open == r.section) null else r.section },
                         onToggle = { if (!isDraft) store.toggleRule(r.section) },
                     )
                 }
             }
-            DashedAction("Create traffic rule", onAdd)
+            DashedAction(stringResource(R.string.firewall_rule_create), onAdd)
         }
     }
 }
@@ -668,16 +708,17 @@ private fun RuleCard(r: FwRule, modifier: Modifier, changed: Boolean, expanded: 
             WToggle(on, onToggle)
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val device = stringResource(R.string.firewall_device)
             Text(
-                listOfNotNull(r.src.ifEmpty { "device" }, r.srcIp.ifEmpty { null }).joinToString(" · "),
+                listOfNotNull(r.src.ifEmpty { device }, r.srcIp.ifEmpty { null }).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextTertiary), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Icon(WrtIcons.ArrowRight, null, Modifier.size(12.dp), tint = Wrt.TextDim)
             Text(
                 listOfNotNull(
-                    r.dest.ifEmpty { "device" },
+                    r.dest.ifEmpty { device },
                     r.destIp.ifEmpty { null },
-                    listOfNotNull(r.proto.ifEmpty { null }, r.destPort.ifEmpty { null }).joinToString(" ").ifEmpty { "any port" },
+                    listOfNotNull(r.proto.ifEmpty { null }, r.destPort.ifEmpty { null }).joinToString(" ").ifEmpty { stringResource(R.string.firewall_any_port) },
                 ).joinToString(" · "),
                 style = mono(10.5f, 500, Wrt.TextTertiary), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -687,7 +728,7 @@ private fun RuleCard(r: FwRule, modifier: Modifier, changed: Boolean, expanded: 
                 HairDivider()
                 Row(Modifier.padding(top = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
-                    SectionLabel("SCHEDULE", size = 9.5f)
+                    SectionLabel(stringResource(R.string.firewall_schedule_label), size = 9.5f)
                     FlexSpacer()
                     Icon(if (expanded) WrtIcons.ChevronUp else WrtIcons.ChevronDown, null, Modifier.size(12.dp), tint = Wrt.TextDim)
                 }
@@ -704,15 +745,11 @@ private fun RuleCard(r: FwRule, modifier: Modifier, changed: Boolean, expanded: 
                         }
                     }
                     Row(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TimeTile("FROM", r.startTime.ifEmpty { "00:00" }, Modifier.weight(1f))
-                        TimeTile("TO", r.stopTime.ifEmpty { "24:00" }, Modifier.weight(1f))
+                        TimeTile(stringResource(R.string.firewall_time_from), r.startTime.ifEmpty { "00:00" }, Modifier.weight(1f))
+                        TimeTile(stringResource(R.string.firewall_time_to), r.stopTime.ifEmpty { "24:00" }, Modifier.weight(1f))
                     }
                     Text(
-                        "→ " + listOfNotNull(
-                            r.weekdays.takeIf { it.isNotEmpty() }?.let { "option weekdays '${it.joinToString(" ")}'" },
-                            r.startTime.takeIf { it.isNotEmpty() }?.let { "start_time '$it'" },
-                            r.stopTime.takeIf { it.isNotEmpty() }?.let { "stop_time '$it'" },
-                        ).joinToString(" · "),
+                        "→ " + scheduleOptions(r.weekdays, r.startTime, r.stopTime),
                         style = mono(9.5f, 500, Wrt.TextDim),
                         modifier = Modifier.padding(top = 8.dp),
                     )
@@ -751,13 +788,13 @@ private fun TimeTile(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun TargetBadge(target: String, on: Boolean) {
     val (label, color) = when (target.uppercase()) {
-        "ACCEPT" -> "ALLOW" to Wrt.Green
-        "REJECT" -> "REJECT" to Wrt.Amber
-        else -> "BLOCK" to Wrt.Red
+        "ACCEPT" -> R.string.firewall_target_allow to Wrt.Green // i18n-keep: fw4's targets
+        "REJECT" -> R.string.firewall_target_reject to Wrt.Amber // i18n-keep: fw4's targets
+        else -> R.string.firewall_target_block to Wrt.Red
     }
     val tint = if (on) color else Wrt.TextDim
     Text(
-        label,
+        stringResource(label),
         style = mono(8.5f, 600, tint),
         modifier = Modifier
             .border(1.dp, tint.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
@@ -775,64 +812,70 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
     var draft by remember(initial.id) { mutableStateOf(initial) }
     var attempted by remember { mutableStateOf(false) }
     var scheduled by remember { mutableStateOf(initial.startTime.isNotEmpty() || initial.weekdays.isNotEmpty()) }
-    val zones = store.zoneRows().map { it.name }.ifEmpty { listOf("lan", "wan") }
+    val zones = store.zoneRows().map { it.name }.ifEmpty { listOf("lan", "wan") } // i18n-keep-all: zone names
     val problem = store.ruleProblem(draft)
+    // The router itself, offered beside the zones: picked, it leaves the zone empty.
+    val device = stringResource(R.string.firewall_device)
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Firewall & security", onBack)
+        FormTopBar(stringResource(R.string.firewall_title), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text("Create traffic rule", style = sans(16f, 650), modifier = Modifier.padding(top = 6.dp))
+            Text(stringResource(R.string.firewall_rule_create), style = sans(16f, 650), modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1.5f)) {
-                    FieldLabel("NAME")
+                    FieldLabel(stringResource(R.string.firewall_field_name))
                     FormTextField(draft.name, { draft = draft.copy(name = it) })
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("ACTION")
+                    FieldLabel(stringResource(R.string.firewall_field_action))
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("ACCEPT" to "Allow", "REJECT" to "Reject", "DROP" to "Block").forEach { (v, l) ->
-                            SegmentCell(l, draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.GreenFill; "REJECT" -> Wrt.AmberFill; else -> Wrt.RedFill }) { draft = draft.copy(target = v) }
+                        listOf(
+                            "ACCEPT" to R.string.firewall_action_allow, // i18n-keep: fw4's target
+                            "REJECT" to R.string.firewall_action_reject, // i18n-keep: fw4's target
+                            "DROP" to R.string.firewall_action_block, // i18n-keep: fw4's target
+                        ).forEach { (v, l) ->
+                            SegmentCell(stringResource(l), draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.GreenFill; "REJECT" -> Wrt.AmberFill; else -> Wrt.RedFill }) { draft = draft.copy(target = v) } // i18n-keep-all: fw4's targets
                         }
                     }
                 }
             }
             Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("FROM ZONE")
-                    FormSelect(draft.src.ifEmpty { "device" }, zones + "device") { draft = draft.copy(src = if (it == "device") "" else it) }
+                    FieldLabel(stringResource(R.string.firewall_field_from_zone))
+                    FormSelect(draft.src.ifEmpty { device }, zones + device) { draft = draft.copy(src = if (it == device) "" else it) }
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("TO ZONE")
-                    FormSelect(draft.dest.ifEmpty { "device" }, zones + "device") { draft = draft.copy(dest = if (it == "device") "" else it) }
+                    FieldLabel(stringResource(R.string.firewall_field_to_zone))
+                    FormSelect(draft.dest.ifEmpty { device }, zones + device) { draft = draft.copy(dest = if (it == device) "" else it) }
                 }
             }
             Text(
-                "\"device\" is the router itself — a rule to it governs input, from it governs output.",
+                stringResource(R.string.firewall_device_note, device),
                 style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("SOURCE IP")
+                    FieldLabel(stringResource(R.string.firewall_field_src_ip))
                     FormTextField(draft.srcIp, { draft = draft.copy(srcIp = it.filter { c -> c.isDigit() || c in "./" }) })
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("DESTINATION IP")
+                    FieldLabel(stringResource(R.string.firewall_field_dest_ip))
                     FormTextField(draft.destIp, { draft = draft.copy(destIp = it.filter { c -> c.isDigit() || c in "./" }) })
                 }
             }
             Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("PROTOCOL")
+                    FieldLabel(stringResource(R.string.firewall_field_protocol))
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        (FirewallStore.PROTOCOLS + ("" to "any")).forEach { (value, label) ->
+                        (FirewallStore.PROTOCOLS + ("" to stringResource(R.string.firewall_proto_any))).forEach { (value, label) ->
                             SegmentCell(label, draft.proto == value, Modifier.weight(1f)) { draft = draft.copy(proto = value) }
                         }
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("DEST PORT")
+                    FieldLabel(stringResource(R.string.firewall_field_dest_port))
                     FormTextField(draft.destPort, { draft = draft.copy(destPort = it.filter { c -> c.isDigit() || c in "- ," }) }) {
-                        if (draft.destPort.isEmpty()) Text("any", style = mono(8.5f, 500, Wrt.TextDim))
+                        if (draft.destPort.isEmpty()) Text(stringResource(R.string.firewall_proto_any), style = mono(8.5f, 500, Wrt.TextDim))
                     }
                 }
             }
@@ -846,7 +889,7 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(WrtIcons.Clock, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
-                    SectionLabel("SCHEDULE", size = 9.5f)
+                    SectionLabel(stringResource(R.string.firewall_schedule_label), size = 9.5f)
                     FlexSpacer()
                     WToggle(scheduled) {
                         scheduled = !scheduled
@@ -870,34 +913,31 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
                         }
                     }
                     Text(
-                        if (draft.weekdays.isEmpty()) "No day picked = every day." else "",
+                        if (draft.weekdays.isEmpty()) stringResource(R.string.firewall_rule_every_day) else "",
                         style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 6.dp),
                     )
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("FROM")
+                            FieldLabel(stringResource(R.string.firewall_time_from))
                             FormTextField(draft.startTime, { draft = draft.copy(startTime = it.filter { c -> c.isDigit() || c == ':' }.take(5)) })
                         }
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("TO")
+                            FieldLabel(stringResource(R.string.firewall_time_to))
                             FormTextField(draft.stopTime, { draft = draft.copy(stopTime = it.filter { c -> c.isDigit() || c == ':' }.take(5)) })
                         }
                     }
+                    val options = scheduleOptions(draft.weekdays, draft.startTime, draft.stopTime)
                     Text(
-                        "→ " + listOfNotNull(
-                            draft.weekdays.takeIf { it.isNotEmpty() }?.let { "option weekdays '${it.joinToString(" ")}'" },
-                            draft.startTime.takeIf { it.isNotEmpty() }?.let { "start_time '$it'" },
-                            draft.stopTime.takeIf { it.isNotEmpty() }?.let { "stop_time '$it'" },
-                        ).joinToString(" · ").ifEmpty { "no schedule options" } +
-                            " · router-local time",
+                        if (options.isEmpty()) stringResource(R.string.firewall_rule_options_none)
+                        else stringResource(R.string.firewall_rule_options, options),
                         style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 15.sp),
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
-            if (attempted && problem != null) ProblemCard(problem, top = 10.dp)
+            if (attempted && problem != null) ProblemCard(problem.resolve(), top = 10.dp)
             Spacer(Modifier.height(13.dp))
-            PrimaryButton("Stage rule") {
+            PrimaryButton(stringResource(R.string.firewall_stage_rule)) {
                 attempted = true
                 if (store.stageRule(draft) == null) onBack()
             }
@@ -918,9 +958,9 @@ private fun ZonesTab(store: FirewallStore) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        if (zones.isEmpty() && store.loaded) EmptyCard("No zones — fw4 has nothing to attach networks to.")
+        if (zones.isEmpty() && store.loaded) EmptyCard(stringResource(R.string.firewall_zones_empty))
         zones.forEach { z ->
-            ZoneCard(store, z, expanded = open == z.section || z.name == "lan" || z.name == "wan") {
+            ZoneCard(store, z, expanded = open == z.section || z.name == "lan" || z.name == "wan") { // i18n-keep-all: zone names
                 open = if (open == z.section) null else z.section
             }
         }
@@ -942,7 +982,7 @@ private fun ZoneCard(store: FirewallStore, z: FwZone, expanded: Boolean, onExpan
             Box(Modifier.size(8.dp).background(zoneColor(z.name), RoundedCornerShape(2.dp)))
             Text(z.name.ifEmpty { z.section }, style = sans(13.5f, 650))
             Text(
-                z.networks.joinToString(" · ").ifEmpty { if (expanded) "no networks" else summaryOf(z) },
+                z.networks.joinToString(" · ").ifEmpty { if (expanded) stringResource(R.string.firewall_zone_no_networks) else summaryOf(z) },
                 style = mono(9.5f, 500, Wrt.TextDim), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -950,23 +990,23 @@ private fun ZoneCard(store: FirewallStore, z: FwZone, expanded: Boolean, onExpan
         }
         if (expanded) {
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("input" to z.input, "output" to z.output, "forward" to z.forward).forEach { (dir, policy) ->
-                    PolicyTile(dir.uppercase(), policy, Modifier.weight(1f), changed = "firewall.${z.section}.$dir" in store.staged) {
+                listOf("input" to z.input, "output" to z.output, "forward" to z.forward).forEach { (dir, policy) -> // i18n-keep-all: uci options, shown as fw4's chains
+                    PolicyTile(dir.uppercase(), policy, Modifier.weight(1f), changed = "firewall.${z.section}.$dir" in store.staged) { // i18n-keep: a uci path
                         store.setZonePolicy(z.section, dir, nextPolicy(policy))
                     }
                 }
             }
-            if (z.name == "wan" || z.masq || z.mtuFix) {
+            if (z.name == "wan" || z.masq || z.mtuFix) { // i18n-keep: zone names
                 Column(Modifier.padding(top = 10.dp)) {
                     HairDivider()
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            WToggle(z.masq) { store.setZoneFlag(z.section, "masq", !z.masq) }
-                            Text("Masquerade (NAT)", style = sans(11f, 600, Wrt.TextSecondary))
+                            WToggle(z.masq) { store.setZoneFlag(z.section, "masq", !z.masq) } // i18n-keep: the uci option
+                            Text(stringResource(R.string.firewall_zone_masq), style = sans(11f, 600, Wrt.TextSecondary))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            WToggle(z.mtuFix) { store.setZoneFlag(z.section, "mtu_fix", !z.mtuFix) }
-                            Text("MSS clamp", style = sans(11f, 600, Wrt.TextSecondary))
+                            WToggle(z.mtuFix) { store.setZoneFlag(z.section, "mtu_fix", !z.mtuFix) } // i18n-keep: the uci option
+                            Text(stringResource(R.string.firewall_zone_mss), style = sans(11f, 600, Wrt.TextSecondary))
                         }
                     }
                 }
@@ -989,7 +1029,7 @@ private fun PolicyTile(label: String, policy: String, modifier: Modifier = Modif
             Text(label, style = mono(8.5f, 500, Wrt.TextDim))
             if (recommended) {
                 Text(
-                    "REC", style = mono(6.5f, 600, Wrt.AccentInk),
+                    stringResource(R.string.firewall_policy_recommended), style = mono(6.5f, 600, Wrt.AccentInk),
                     modifier = Modifier.border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(3.dp)).padding(horizontal = 3.dp, vertical = 1.dp),
                 )
             }
@@ -1002,8 +1042,8 @@ private fun PolicyTile(label: String, policy: String, modifier: Modifier = Modif
 private fun ForwardingMatrix(store: FirewallStore, zones: List<FwZone>) {
     val names = zones.map { it.name }.filter { it.isNotEmpty() }
     // Destinations across, sources down — "from ↓ to →", with wan first as the design has it.
-    val cols = names.sortedBy { if (it == "wan") 0 else if (it == "lan") 1 else 2 }.take(4)
-    val rows = names.sortedBy { if (it == "lan") 0 else if (it == "wan") 3 else 1 }
+    val cols = names.sortedBy { if (it == "wan") 0 else if (it == "lan") 1 else 2 }.take(4) // i18n-keep-all: zone names
+    val rows = names.sortedBy { if (it == "lan") 0 else if (it == "wan") 3 else 1 } // i18n-keep-all: zone names
     Column(
         Modifier
             .fillMaxWidth()
@@ -1011,9 +1051,9 @@ private fun ForwardingMatrix(store: FirewallStore, zones: List<FwZone>) {
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 13.dp, vertical = 12.dp),
     ) {
-        SectionLabel("INTER-ZONE FORWARDING", size = 9.5f)
+        SectionLabel(stringResource(R.string.firewall_matrix_title), size = 9.5f)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("from ↓ to →", style = mono(9f, 500, Wrt.TextDim), modifier = Modifier.weight(1.2f).padding(vertical = 6.dp, horizontal = 4.dp))
+            Text(stringResource(R.string.firewall_matrix_axes), style = mono(9f, 500, Wrt.TextDim), modifier = Modifier.weight(1.2f).padding(vertical = 6.dp, horizontal = 4.dp))
             cols.forEach { c ->
                 Text(c, style = mono(9f, 600, Wrt.TextTertiary), modifier = Modifier.weight(1f).padding(vertical = 6.dp), textAlign = TextAlign.Center)
             }
@@ -1035,12 +1075,12 @@ private fun ForwardingMatrix(store: FirewallStore, zones: List<FwZone>) {
                                 .border(1.dp, tint.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
                                 .clickable { store.toggleForwarding(src, dest) },
                             contentAlignment = Alignment.Center,
-                        ) { Text(if (allowed) "✓ allow" else "× block", style = mono(9.5f, 600, tint)) }
+                        ) { Text(stringResource(if (allowed) R.string.firewall_matrix_allow else R.string.firewall_matrix_block), style = mono(9.5f, 600, tint)) }
                     }
                 }
             }
         }
-        Text("Tap a cell to toggle · maps to config forwarding", style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 9.dp))
+        Text(stringResource(R.string.firewall_matrix_hint), style = mono(9.5f, 500, Wrt.TextDim), modifier = Modifier.padding(top = 9.dp))
     }
 }
 
@@ -1053,7 +1093,7 @@ private fun DmzTab(store: FirewallStore) {
     val dmz = store.dmz()
     var pickOpen by remember { mutableStateOf(false) }
     var exceptText by remember(dmz.except) { mutableStateOf(dmz.except.joinToString(", ")) }
-    val zones = store.zoneRows().map { it.name }.filter { it.isNotEmpty() }.ifEmpty { listOf("wan") }
+    val zones = store.zoneRows().map { it.name }.filter { it.isNotEmpty() }.ifEmpty { listOf("wan") } // i18n-keep: the zone's name
     fun update(block: DmzDraft.() -> DmzDraft) = store.setDmz(dmz.block())
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1069,8 +1109,8 @@ private fun DmzTab(store: FirewallStore) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Enable DMZ", style = sans(14f, 650, Wrt.Red))
-                Text("All unmatched inbound WAN traffic → one host", style = sans(10.5f, 400, Wrt.DangerSub), modifier = Modifier.padding(top = 2.dp))
+                Text(stringResource(R.string.firewall_dmz_enable), style = sans(14f, 650, Wrt.Red))
+                Text(stringResource(R.string.firewall_dmz_enable_sub), style = sans(10.5f, 400, Wrt.DangerSub), modifier = Modifier.padding(top = 2.dp))
             }
             WToggle(dmz.enabled) { update { copy(enabled = !enabled) } }
         }
@@ -1084,12 +1124,12 @@ private fun DmzTab(store: FirewallStore) {
         ) {
             Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Red)
             Text(
-                "Exposing a host bypasses inbound NAT firewall protection. Use only for game consoles or isolated servers — never for a NAS with your data.",
+                stringResource(R.string.firewall_dmz_warning),
                 style = sans(11.5f, 400, Wrt.DangerLoss, lineHeight = 18.sp),
             )
         }
         Column {
-            FieldLabel("TARGET HOST")
+            FieldLabel(stringResource(R.string.firewall_dmz_target))
             FormTextField(dmz.targetIp, { v -> update { copy(targetIp = v.filter { c -> c.isDigit() || c == '.' }) } })
             Row(
                 Modifier.padding(top = 7.dp).clickable { pickOpen = true },
@@ -1097,16 +1137,16 @@ private fun DmzTab(store: FirewallStore) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(WrtIcons.WiredDevice, null, Modifier.size(12.dp), tint = Wrt.AccentInk)
-                Text("Select from active clients", style = sans(11.5f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.firewall_dmz_pick), style = sans(11.5f, 600, Wrt.AccentInk))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                FieldLabel("SOURCE INTERFACE")
+                FieldLabel(stringResource(R.string.firewall_dmz_source))
                 FormSelect(dmz.src, zones) { v -> update { copy(src = v) } }
             }
             Column(Modifier.weight(1f)) {
-                FieldLabel("EXCEPT PORTS")
+                FieldLabel(stringResource(R.string.firewall_dmz_except))
                 FormTextField(exceptText, { v ->
                     exceptText = v.filter { c -> c.isDigit() || c in ", " }
                     val ports = exceptText.split(',', ' ').mapNotNull { it.trim().toIntOrNull() }
@@ -1115,8 +1155,7 @@ private fun DmzTab(store: FirewallStore) {
             }
         }
         Text(
-            "Port ${FirewallStore.SSH_PORT} stays with the router whatever is typed — it is how this app gets in. " +
-                "Ports with their own forward already win over the DMZ.",
+            stringResource(R.string.firewall_dmz_ssh_note, FirewallStore.SSH_PORT),
             style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
         )
         Column(
@@ -1126,17 +1165,17 @@ private fun DmzTab(store: FirewallStore) {
                 .background(Wrt.BgCode, RoundedCornerShape(12.dp))
                 .padding(horizontal = 13.dp, vertical = 11.dp),
         ) {
-            Text("# stages as", style = mono(10.5f, 500, Wrt.TextDim, lineHeight = 18.sp))
+            Text(stringResource(R.string.firewall_dmz_stages_as), style = mono(10.5f, 500, Wrt.TextDim, lineHeight = 18.sp))
             if (dmz.enabled) {
                 val ranges = FirewallStore.dmzRanges(dmz.except)
-                Text("+ config redirect 'wrtpulse_dmz_1'${if (ranges.size > 1) " … _${ranges.size}" else ""}", style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp))
-                Text("+   option src '${dmz.src}' · option dest_ip '${dmz.targetIp.ifEmpty { "?" }}'", style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp))
+                Text("+ config redirect 'wrtpulse_dmz_1'${if (ranges.size > 1) " … _${ranges.size}" else ""}", style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp)) // i18n-keep: uci
+                Text("+   option src '${dmz.src}' · option dest_ip '${dmz.targetIp.ifEmpty { "?" }}'", style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp)) // i18n-keep: uci
                 Text(
-                    "+   src_dport " + ranges.joinToString(" · ") { (a, b) -> if (a == b) "$a" else "$a-$b" },
+                    "+   src_dport " + ranges.joinToString(" · ") { (a, b) -> if (a == b) "$a" else "$a-$b" }, // i18n-keep: uci
                     style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Text("- every wrtpulse_dmz_* redirect", style = mono(10.5f, 500, if (store.config.forwards.any { it.isDmz }) Wrt.Red else Wrt.TextDim, lineHeight = 18.sp))
+                Text(stringResource(R.string.firewall_dmz_stage_remove), style = mono(10.5f, 500, if (store.config.forwards.any { it.isDmz }) Wrt.Red else Wrt.TextDim, lineHeight = 18.sp))
             }
         }
     }
@@ -1163,22 +1202,22 @@ private fun DefaultsTab(store: FirewallStore) {
                 .background(Wrt.BgCard, RoundedCornerShape(13.dp))
                 .padding(horizontal = 14.dp, vertical = 2.dp),
         ) {
-            ToggleRow("Respond to ping from WAN", "Off = stealth · toggles Allow-Ping rule", store.wanPing()) { store.setWanPing(!store.wanPing()) }
+            ToggleRow(stringResource(R.string.firewall_default_ping), stringResource(R.string.firewall_default_ping_sub), store.wanPing()) { store.setWanPing(!store.wanPing()) }
             HairDivider()
-            ToggleRow("SYN-flood protection", "Rate-limits TCP handshakes · syn_flood", d.synFlood) { store.setDefaultFlag("syn_flood", !d.synFlood) }
+            ToggleRow(stringResource(R.string.firewall_default_syn), stringResource(R.string.firewall_default_syn_sub), d.synFlood) { store.setDefaultFlag("syn_flood", !d.synFlood) } // i18n-keep: the uci option
             HairDivider()
-            ToggleRow("Drop invalid packets", "Discards malformed conntrack states · drop_invalid", d.dropInvalid) { store.setDefaultFlag("drop_invalid", !d.dropInvalid) }
+            ToggleRow(stringResource(R.string.firewall_default_invalid), stringResource(R.string.firewall_default_invalid_sub), d.dropInvalid) { store.setDefaultFlag("drop_invalid", !d.dropInvalid) } // i18n-keep: the uci option
             // Established flows skip the firewall walk; on a single small core this is the
             // difference between the CPU and the line being the ceiling. Shown only when the
             // kernel has the flow-table module, and the hardware variant only on silicon that
             // has an offload engine — a toggle the router would ignore is worse than none.
             if (store.engine?.flowOffload == true) {
                 HairDivider()
-                ToggleRow("Flow offloading", "Established connections bypass the rule walk · flow_offloading", d.flowOffloading) { store.setDefaultFlag("flow_offloading", !d.flowOffloading) }
+                ToggleRow(stringResource(R.string.firewall_default_offload), stringResource(R.string.firewall_default_offload_sub), d.flowOffloading) { store.setDefaultFlag("flow_offloading", !d.flowOffloading) } // i18n-keep: the uci option
             }
             if (store.engine?.hwOffload == true) {
                 HairDivider()
-                ToggleRow("Hardware flow offloading", "This SoC's offload engine carries established flows · flow_offloading_hw", d.flowOffloadingHw) { store.setDefaultFlag("flow_offloading_hw", !d.flowOffloadingHw) }
+                ToggleRow(stringResource(R.string.firewall_default_hw_offload), stringResource(R.string.firewall_default_hw_offload_sub), d.flowOffloadingHw) { store.setDefaultFlag("flow_offloading_hw", !d.flowOffloadingHw) } // i18n-keep: the uci option
             }
         }
         Column(
@@ -1188,13 +1227,13 @@ private fun DefaultsTab(store: FirewallStore) {
                 .background(Wrt.BgCard, RoundedCornerShape(13.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp),
         ) {
-            SectionLabel("GLOBAL DEFAULT POLICIES", size = 9.5f)
+            SectionLabel(stringResource(R.string.firewall_default_policies), size = 9.5f)
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PolicyTile("INPUT", d.input, Modifier.weight(1f), changed = "firewall.${d.section}.input" in store.staged, recommended = true) { store.setDefault("input", nextPolicy(d.input)) }
-                PolicyTile("OUTPUT", d.output, Modifier.weight(1f), changed = "firewall.${d.section}.output" in store.staged) { store.setDefault("output", nextPolicy(d.output)) }
-                PolicyTile("FORWARD", d.forward, Modifier.weight(1f), changed = "firewall.${d.section}.forward" in store.staged, recommended = true) { store.setDefault("forward", nextPolicy(d.forward)) }
+                PolicyTile("INPUT", d.input, Modifier.weight(1f), changed = "firewall.${d.section}.input" in store.staged, recommended = true) { store.setDefault("input", nextPolicy(d.input)) } // i18n-keep-all: fw4's chain
+                PolicyTile("OUTPUT", d.output, Modifier.weight(1f), changed = "firewall.${d.section}.output" in store.staged) { store.setDefault("output", nextPolicy(d.output)) } // i18n-keep-all: fw4's chain
+                PolicyTile("FORWARD", d.forward, Modifier.weight(1f), changed = "firewall.${d.section}.forward" in store.staged, recommended = true) { store.setDefault("forward", nextPolicy(d.forward)) } // i18n-keep-all: fw4's chain
             }
-            Text("Recommended: reject unsolicited input & forward, allow output. Tap a tile to cycle.", style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.firewall_default_recommended), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 8.dp))
         }
         Row(
             Modifier
@@ -1207,13 +1246,13 @@ private fun DefaultsTab(store: FirewallStore) {
         ) {
             Icon(WrtIcons.Shield, null, Modifier.size(16.dp), tint = Wrt.AccentInk)
             Text(
-                "Lockout failsafe — applying runs firewall reload; if SSH can't reconnect in ${FirewallStore.ROLLBACK_SECONDS} s, rules auto-revert.",
+                stringResource(R.string.firewall_default_failsafe, FirewallStore.ROLLBACK_SECONDS),
                 style = sans(11.5f, 400, Wrt.AccentBody, lineHeight = 17.sp),
             )
         }
         CommandLine(
-            store.ops().firstOrNull()?.let { "$ uci $it" }
-                ?: "$ uci set firewall.${d.section}.syn_flood='${if (d.synFlood) 1 else 0}'",
+            store.ops().firstOrNull()?.let { "$ uci $it" } // i18n-keep: the command
+                ?: "$ uci set firewall.${d.section}.syn_flood='${if (d.synFlood) 1 else 0}'", // i18n-keep: the command
         )
     }
 }
@@ -1247,15 +1286,18 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
     val problems = store.problems()
     val exposes = store.dmzDraft?.enabled == true
     var typed by remember { mutableStateOf("") }
+    // The word typed to confirm a DMZ, in the language shown: compared, and shown in two labels.
+    // In capitals, as the field upper-cases what is typed, whatever case a translation uses.
+    val word = stringResource(R.string.firewall_expose_word).uppercase()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Review changes", style = sans(16f, 650))
+            Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
             FlexSpacer()
-            Text("uci batch · ${store.ops().size} ops", style = mono(10.5f, 500, Wrt.TextDim))
+            val ops = store.ops().size
+            Text(pluralStringResource(R.plurals.common_review_ops, ops, ops), style = mono(10.5f, 500, Wrt.TextDim))
         }
         Text(
-            "These commands run on the router when you apply, then `${com.vivekkaushik.wrtpulse.ops.Commands.FIREWALL_RELOAD}`. " +
-                "If the app cannot reconnect within ${FirewallStore.ROLLBACK_SECONDS} s the router restores the old file itself.",
+            stringResource(R.string.firewall_review_lead, com.vivekkaushik.wrtpulse.ops.Commands.FIREWALL_RELOAD, FirewallStore.ROLLBACK_SECONDS),
             style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -1269,7 +1311,7 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
         ) {
             // No scroll of its own: the sheet host scrolls the whole sheet, and a scrollable
             // inside a scrollable is measured with no height limit, which Compose refuses.
-            Text("# firewall", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            Text("# firewall", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp)) // i18n-keep: command text
             store.diffLines().forEach { (line, added) ->
                 // The sign keeps to its path: a long section name otherwise left a bare `+` on a line.
                 Text(line.replaceFirst(' ', '\u00A0'), style = mono(11f, 500, if (added) Wrt.Green else Wrt.Red, lineHeight = 19.sp))
@@ -1278,20 +1320,21 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
             if (schedules) {
                 // Bedtime rules get fw4's own dry run before the commit, as a pause does.
                 Text(
-                    "${com.vivekkaushik.wrtpulse.ops.Commands.FW4_CHECK}   # dry run; nothing is committed if it fails",
+                    // The journal lists the same line (FirewallStore.apply): the command and its comment.
+                    "${com.vivekkaushik.wrtpulse.ops.Commands.FW4_CHECK}   # dry run; nothing is committed if it fails", // i18n-keep: command text
                     style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
                 )
             }
-            Text("uci commit firewall && ${com.vivekkaushik.wrtpulse.ops.Commands.FIREWALL_RELOAD}", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp))
+            Text("uci commit firewall && ${com.vivekkaushik.wrtpulse.ops.Commands.FIREWALL_RELOAD}", style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp)) // i18n-keep: command text
             if (schedules) {
                 Text(
-                    "nft list table inet fw4 | grep -F '${com.vivekkaushik.wrtpulse.ops.Schedules.NAME_PREFIX}'   " +
-                        "# read back: each rule loaded with its hours and days, or the old file goes back",
+                    "nft list table inet fw4 | grep -F '${com.vivekkaushik.wrtpulse.ops.Schedules.NAME_PREFIX}'   " + // i18n-keep: the command
+                        stringResource(R.string.firewall_review_readback_comment),
                     style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
                 )
                 store.scheduleDrafts.keys.sorted().filter { store.schedulePending(it) > 0 }.forEach { mac ->
                     Text(
-                        "# if $mac is in a window as this lands, its open connections go:",
+                        stringResource(R.string.firewall_review_drop_comment, mac),
                         style = mono(11f, 500, Wrt.TextDim, lineHeight = 19.sp),
                     )
                     Text(
@@ -1316,24 +1359,21 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(16.dp), tint = Wrt.Amber)
-                Text(note, style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
+                Text(note.resolve(), style = sans(12f, 400, Wrt.AmberText, lineHeight = 18.sp))
             }
         }
-        problems.forEach { ProblemCard(it, top = 10.dp) }
+        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
         if (exposes) {
             Column(Modifier.padding(top = 12.dp)) {
-                FieldLabel("TYPE EXPOSE TO CONFIRM")
-                FormTextField(typed, { typed = it.uppercase().take(6) })
+                FieldLabel(stringResource(R.string.firewall_expose_label, word))
+                FormTextField(typed, { typed = it.uppercase().take(word.length) })
             }
         }
-        store.error?.let { Text(it, style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
+        store.error?.let { Text(it.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(14.dp))
-        val label = when {
-            store.applying -> "Applying…"
-            store.pendingCount == 1 -> "Apply 1 change"
-            else -> "Apply ${store.pendingCount} changes"
-        }
-        val ready = problems.isEmpty() && !store.applying && (!exposes || typed == "EXPOSE")
+        val label = if (store.applying) stringResource(R.string.common_applying)
+        else pluralStringResource(R.plurals.common_apply_changes, store.pendingCount, store.pendingCount)
+        val ready = problems.isEmpty() && !store.applying && (!exposes || typed == word)
         if (ready) {
             PrimaryButton(label, color = if (exposes) Wrt.RedFill else Wrt.Accent, textColor = if (exposes) Wrt.OnRed else Wrt.OnAccent, onClick = onApply)
         } else {
@@ -1342,10 +1382,10 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
                     .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Text(if (exposes && typed != "EXPOSE") "Type EXPOSE above" else label, style = sans(13.5f, 650, Wrt.TextDim)) }
+            ) { Text(if (exposes && typed != word) stringResource(R.string.firewall_expose_hint, word) else label, style = sans(13.5f, 650, Wrt.TextDim)) }
         }
         Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(40.dp).clickable(onClick = onRevertAll), contentAlignment = Alignment.Center) {
-            Text("Discard all", style = sans(13f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.common_discard_all), style = sans(13f, 600, Wrt.TextSecondary))
         }
     }
 }
@@ -1357,7 +1397,7 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
 @Composable
 private fun LatencyTag(latencyMs: Int) {
     Text(
-        "$latencyMs ms",
+        stringResource(R.string.common_latency_ms, latencyMs),
         style = mono(10.5f, 500, Wrt.TextTertiary),
         modifier = Modifier.border(1.dp, Wrt.BorderCard, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
     )
@@ -1432,12 +1472,17 @@ private fun SegmentCell(label: String, selected: Boolean, modifier: Modifier = M
     }
 }
 
+@Composable
 private fun protoLabel(proto: String): String = when (proto.trim().lowercase()) {
-    "tcp" -> "TCP"; "udp" -> "UDP"; "tcp udp", "udp tcp", "tcpudp" -> "TCP+UDP"; "" -> "ANY"; else -> proto.uppercase()
+    "tcp" -> "TCP" // i18n-keep-all: the protocol
+    "udp" -> "UDP" // i18n-keep-all: the protocol
+    "tcp udp", "udp tcp", "tcpudp" -> "TCP+UDP" // i18n-keep-all: the protocols
+    "" -> stringResource(R.string.firewall_proto_any_tag)
+    else -> proto.uppercase()
 }
 
 private fun policyColor(policy: String): Color = when (policy.uppercase()) {
-    "ACCEPT" -> Wrt.Green; "REJECT" -> Wrt.Red; "DROP" -> Wrt.Red; else -> Wrt.TextSecondary
+    "ACCEPT" -> Wrt.Green; "REJECT" -> Wrt.Red; "DROP" -> Wrt.Red; else -> Wrt.TextSecondary // i18n-keep-all: fw4's targets
 }
 
 private fun nextPolicy(policy: String): String {
@@ -1446,22 +1491,37 @@ private fun nextPolicy(policy: String): String {
 }
 
 private fun zoneColor(name: String): Color = when (name) {
-    "lan" -> Wrt.AccentInk; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Wrt.Blue
+    "lan" -> Wrt.AccentInk; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Wrt.Blue // i18n-keep-all: zone names
 }
 
-private fun summaryOf(z: FwZone) = "input ${z.input.lowercase()} · fwd ${z.forward.lowercase()}"
+@Composable
+private fun summaryOf(z: FwZone) = stringResource(R.string.firewall_zone_summary, z.input.lowercase(), z.forward.lowercase())
 
 /** The UPnP row's line: "IGD + NAT-PMP on · 3 open", "off", or that miniupnpd isn't there. */
+@Composable
 private fun upnpSummary(upnp: UpnpStore?): String {
-    if (upnp == null) return "not connected"
+    if (upnp == null) return stringResource(R.string.network_hub_not_connected)
     val state = upnp.state
-    if (!upnp.loaded || state == null) return upnp.error ?: "reading…"
-    return Upnp.hubSummary(state)
+    if (!upnp.loaded || state == null) return upnp.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+    return Upnp.hubSummary(state).resolve()
 }
 
-private fun ago(sec: Long): String = when {
-    sec < 60 -> "${sec}s ago"
-    sec < 3600 -> "${sec / 60} min ago"
-    sec < 86_400 -> "${sec / 3600} h ago"
-    else -> "${sec / 86_400} d ago"
+/** "reload 3 min ago": when fw4 last loaded its rules. */
+@Composable
+private fun reloadAgo(sec: Long): String {
+    val (id, n) = when {
+        sec < 60 -> R.plurals.firewall_reload_s to sec
+        sec < 3600 -> R.plurals.firewall_reload_min to sec / 60
+        sec < 86_400 -> R.plurals.firewall_reload_h to sec / 3600
+        else -> R.plurals.firewall_reload_d to sec / 86_400
+    }
+    return pluralStringResource(id, n.toInt(), n.toInt())
 }
+
+/** A rule's schedule as uci writes it: `option weekdays 'Mon Tue' · start_time '21:00' · …`; empty when it has none. */
+private fun scheduleOptions(weekdays: List<String>, start: String, stop: String): String =
+    listOfNotNull(
+        weekdays.takeIf { it.isNotEmpty() }?.let { "option weekdays '${it.joinToString(" ")}'" }, // i18n-keep: uci
+        start.takeIf { it.isNotEmpty() }?.let { "start_time '$it'" }, // i18n-keep: uci
+        stop.takeIf { it.isNotEmpty() }?.let { "stop_time '$it'" }, // i18n-keep: uci
+    ).joinToString(" · ")

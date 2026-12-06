@@ -1,5 +1,7 @@
 package com.vivekkaushik.wrtpulse.ui.screens
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,15 +40,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.Router
 import com.vivekkaushik.wrtpulse.data.RouterStatus
 import com.vivekkaushik.wrtpulse.db.RouterEntity
+import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
 import com.vivekkaushik.wrtpulse.ui.MonoTag
@@ -64,17 +71,21 @@ import com.vivekkaushik.wrtpulse.ui.RevealAction
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 
 /** "just now", "4 min ago", "3 h ago", "2 d ago" */
-fun agoLabel(epoch: Long, nowEpoch: Long = System.currentTimeMillis() / 1000): String {
+fun agoLabel(epoch: Long, nowEpoch: Long = System.currentTimeMillis() / 1000): UiText {
     val d = (nowEpoch - epoch).coerceAtLeast(0)
     return when {
-        d < 90 -> "just now"
-        d < 3600 -> "${d / 60} min ago"
-        d < 86_400 -> "${d / 3600} h ago"
-        else -> "${d / 86_400} d ago"
+        d < 90 -> UiText.res(R.string.routers_just_now)
+        d < 3600 -> UiText.plural(R.plurals.common_age_min, (d / 60).toInt())
+        d < 86_400 -> UiText.plural(R.plurals.common_age_h, (d / 3600).toInt())
+        else -> UiText.plural(R.plurals.common_age_d, (d / 86_400).toInt())
     }
 }
 
-fun RouterEntity.asRouter(connectedIdentity: String?, connectingIdentity: String?): Router {
+/**
+ * A saved row as the list's card shows it. [resources] word the card's third line
+ * ("key · connected", "4 min ago"): [Router] is the design-time model and holds it as text.
+ */
+fun RouterEntity.asRouter(connectedIdentity: String?, connectingIdentity: String?, resources: Resources): Router {
     // By identity, not address: two saved routers can share 192.168.1.1, and only one of
     // them is the one the session is on.
     val status = when (identity) {
@@ -88,8 +99,10 @@ fun RouterEntity.asRouter(connectedIdentity: String?, connectingIdentity: String
         tag = host,
         status = status,
         wanIp = null,
-        detail = (if (privateKey != null) "key · " else "") +
-            (if (status == RouterStatus.Online) "connected" else agoLabel(lastSeenEpoch)),
+        detail = run {
+            val seen = if (status == RouterStatus.Online) UiText.res(R.string.routers_detail_connected) else agoLabel(lastSeenEpoch)
+            if (privateKey != null) UiText.res(R.string.common_list_dot, UiText.res(R.string.routers_detail_key), seen) else seen
+        }.resolve(resources),
         meshNode = isMeshNode,
         switcherDetail = listOf(host, summary.substringBefore(" · ")).filter { it.isNotBlank() }.joinToString(" · "),
         latencyMs = null,
@@ -102,7 +115,7 @@ fun RouterEntity.asRouter(connectedIdentity: String?, connectingIdentity: String
  * narrows the way a person expects. Case does not matter; a blank query matches everything.
  */
 fun routerMatches(e: RouterEntity, query: String): Boolean {
-    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } // i18n-keep: a regex
     if (words.isEmpty()) return true
     val haystack = listOf(e.name, e.host, "${e.host}:${e.port}", e.username, e.model, e.summary)
         .joinToString("\n").lowercase()
@@ -117,7 +130,7 @@ internal data class RouterSection(val group: String?, val routers: List<RouterEn
  * characters, and null when nothing is left — blank is how a router leaves its group.
  */
 internal fun routerGroupName(input: String): String? =
-    input.trim().replace(Regex("\\s+"), " ").take(24).trim().ifEmpty { null }
+    input.trim().replace(Regex("\\s+"), " ").take(24).trim().ifEmpty { null } // i18n-keep: a regex
 
 /**
  * Where a router is filed. Its own group first; a mesh node with none sits with its primary,
@@ -170,7 +183,7 @@ internal fun routerSections(
 
 /** The same for the design-time list, which has no entity behind it. */
 fun demoRouterMatches(r: Router, query: String): Boolean {
-    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } // i18n-keep: a regex
     if (words.isEmpty()) return true
     val haystack = listOf(r.name, r.model, r.tag, r.wanIp.orEmpty(), r.switcherDetail).joinToString("\n").lowercase()
     return words.all { it in haystack }
@@ -181,7 +194,7 @@ fun RouterListScreen(
     saved: List<RouterEntity>?,
     connectedIdentity: String?,
     connectingIdentity: String?,
-    error: String?,
+    error: UiText?,
     onOpenRouter: (Router) -> Unit,
     onOpenSaved: (RouterEntity) -> Unit,
     onAdd: () -> Unit,
@@ -199,7 +212,13 @@ fun RouterListScreen(
     var confirmDelete by remember { mutableStateOf<RouterEntity?>(null) }
     var renaming by remember { mutableStateOf<RouterEntity?>(null) }
     var filter by remember { mutableIntStateOf(0) }
-    val filters = listOf("All", "Home", "Office", "Parents")
+    val filters = listOf(
+        stringResource(R.string.routers_filter_all),
+        stringResource(R.string.routers_filter_home),
+        stringResource(R.string.routers_filter_office),
+        stringResource(R.string.routers_filter_parents),
+    )
+    val resources = LocalResources.current
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     /** The chip in force on the saved list; null is All. */
@@ -211,10 +230,10 @@ fun RouterListScreen(
         ?.filter { routerMatches(it, query) }
         ?.filter { selectedGroup == null || effectiveGroup(it, saved) == selectedGroup }
     val shownDemo = when (filter) {
-        1 -> Demo.routers.filter { it.tag == "HOME" }
-        2 -> Demo.routers.filter { it.tag == "OFFICE" }
-        3 -> Demo.routers.filter { it.tag == "PARENTS" }
-        else -> Demo.routers
+        1 -> Demo.routers(resources).filter { it.tag == "HOME" } // i18n-keep: the demo data's tag
+        2 -> Demo.routers(resources).filter { it.tag == "OFFICE" } // i18n-keep: the demo data's tag
+        3 -> Demo.routers(resources).filter { it.tag == "PARENTS" } // i18n-keep: the demo data's tag
+        else -> Demo.routers(resources)
     }.filter { demoRouterMatches(it, query) }
     val count = shownSaved?.size ?: shownDemo.size
     // Back closes the search before it does anything else on this screen.
@@ -233,17 +252,17 @@ fun RouterListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Text("Routers", style = sans(17f, 650))
+                    Text(stringResource(R.string.routers_title), style = sans(17f, 650))
                     Text("$count", style = mono(11.5f, 500, Wrt.TextDim))
                     FlexSpacer()
                     Icon(
-                        WrtIcons.Search, "search",
+                        WrtIcons.Search, stringResource(R.string.routers_cd_search),
                         Modifier.size(19.dp).clickable { searching = true },
                         tint = Wrt.TextTertiary,
                     )
                     Spacer(Modifier.width(10.dp))
                     Icon(
-                        WrtIcons.Info, "about WrtPulse",
+                        WrtIcons.Info, stringResource(R.string.routers_cd_about),
                         Modifier.size(19.dp).clickable(onClick = onAbout),
                         tint = Wrt.TextTertiary,
                     )
@@ -265,7 +284,7 @@ fun RouterListScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    FilterChip("All", selected = selectedGroup == null, onClick = { selectedGroup = null })
+                    FilterChip(stringResource(R.string.routers_filter_all), selected = selectedGroup == null, onClick = { selectedGroup = null })
                     groups.forEach { g -> FilterChip(g, selected = g == selectedGroup, onClick = { selectedGroup = g }) }
                 }
             } else {
@@ -280,7 +299,7 @@ fun RouterListScreen(
                         .background(Wrt.Red.copy(alpha = 0.07f), RoundedCornerShape(11.dp))
                         .padding(horizontal = 13.dp, vertical = 10.dp),
                 ) {
-                    Text(error, style = sans(12f, 500, Wrt.Red))
+                    Text(error.resolve(), style = sans(12f, 500, Wrt.Red))
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -299,7 +318,7 @@ fun RouterListScreen(
                         if (sections.size > 1 || section.group != null) {
                             val g = section.group
                             GroupHeader(
-                                g ?: "Ungrouped", section.routers.size, first = i == 0,
+                                g ?: stringResource(R.string.routers_ungrouped), section.routers.size, first = i == 0,
                                 // Only a real group can be pinned; the remainder has no name to keep.
                                 pinned = g?.let { it in pinned },
                                 onTogglePin = g?.let { { onTogglePin(it) } },
@@ -308,14 +327,14 @@ fun RouterListScreen(
                         section.routers.forEach { e ->
                             SwipeToReveal(
                                 actions = listOf(
-                                    RevealAction("Edit", WrtIcons.Pencil, Wrt.AccentInk) { renaming = e },
-                                    RevealAction("Delete", WrtIcons.Trash, Wrt.Red) { confirmDelete = e },
+                                    RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.AccentInk) { renaming = e },
+                                    RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { confirmDelete = e },
                                 ),
                                 resetKey = e.id,
                                 corner = 14.dp,
                             ) { swipe ->
                                 RouterCard(
-                                    e.asRouter(connectedIdentity, connectingIdentity),
+                                    e.asRouter(connectedIdentity, connectingIdentity, resources),
                                     onClick = { onOpenSaved(e) },
                                     modifier = swipe,
                                 )
@@ -324,13 +343,13 @@ fun RouterListScreen(
                     }
                     if (saved.isEmpty()) {
                         Text(
-                            "No routers saved yet — add one below.",
+                            stringResource(R.string.routers_empty),
                             style = mono(11f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp),
                         )
                     } else if (shownSaved.isEmpty()) {
                         Text(
-                            "Nothing matches \u201c${query.trim()}\u201d — try a name, address or model.",
+                            stringResource(R.string.routers_no_match, query.trim()),
                             style = mono(11f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp),
                         )
@@ -339,7 +358,7 @@ fun RouterListScreen(
                     shownDemo.forEach { r -> RouterCard(r, onClick = { onOpenRouter(r) }) }
                     if (shownDemo.isEmpty() && query.isNotBlank()) {
                         Text(
-                            "Nothing matches \u201c${query.trim()}\u201d",
+                            stringResource(R.string.common_no_match, query.trim()),
                             style = mono(11f, 500, Wrt.TextDim),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp),
                         )
@@ -380,7 +399,7 @@ fun RouterListScreen(
                 .clickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(WrtIcons.Plus, "add router", Modifier.size(24.dp), tint = Wrt.OnAccent)
+            Icon(WrtIcons.Plus, stringResource(R.string.routers_cd_add), Modifier.size(24.dp), tint = Wrt.OnAccent)
         }
     }
 }
@@ -398,7 +417,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
         Icon(WrtIcons.Search, null, Modifier.size(17.dp), tint = Wrt.AccentInk)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                Text("Name, address or model", style = sans(14f, 500, Wrt.TextFaint))
+                Text(stringResource(R.string.routers_search_hint), style = sans(14f, 500, Wrt.TextFaint))
             }
             BasicTextField(
                 value = query,
@@ -411,7 +430,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
             )
         }
         Icon(
-            WrtIcons.Close, "close search",
+            WrtIcons.Close, stringResource(R.string.routers_cd_close_search),
             Modifier.size(18.dp).clickable(onClick = onClose),
             tint = Wrt.TextTertiary,
         )
@@ -436,9 +455,9 @@ internal fun routerName(input: String): String? =
  */
 internal fun routerAddress(input: String): Pair<String, Int?>? {
     val text = input.trim()
-        .removePrefix("ssh://")
-        .removePrefix("http://")
-        .removePrefix("https://")
+        .removePrefix("ssh://") // i18n-keep: a URL scheme
+        .removePrefix("http://") // i18n-keep: a URL scheme
+        .removePrefix("https://") // i18n-keep: a URL scheme
         .trimEnd('/')
         .trim()
     if (text.isEmpty() || text.any { it.isWhitespace() }) return null
@@ -460,9 +479,9 @@ internal fun routerAddress(input: String): Pair<String, Int?>? {
  * answer at 192.168.1.1; each row is opened on its own, carries its own credential and its
  * own pinned host key, and the key is what tells them apart at connect time.
  */
-internal fun routerEditBlock(name: String, address: String): String? {
-    if (routerName(name) == null) return "A router needs a name to show on its card."
-    routerAddress(address) ?: return "Enter an address — an IP or a hostname."
+internal fun routerEditBlock(name: String, address: String): UiText? {
+    if (routerName(name) == null) return UiText.res(R.string.routers_block_name)
+    routerAddress(address) ?: return UiText.res(R.string.routers_block_address)
     return null
 }
 
@@ -477,19 +496,13 @@ internal fun routerAddressNotes(
     entity: RouterEntity,
     address: String,
     connectedIdentity: String?,
-): List<String> = buildList {
+): List<UiText> = buildList {
     val host = routerAddress(address)?.first ?: return@buildList
     if (host == entity.host) return@buildList
-    add(
-        "This changes where the app looks for the router, not the router's own address. " +
-            "To move the router itself, use Network · LAN & local network while connected to it."
-    )
-    add(
-        "The host key saved for this entry moves with it. If a different router answers at " +
-            "$host, you get the changed-key warning, not a first-contact prompt."
-    )
+    add(UiText.res(R.string.routers_note_address))
+    add(UiText.res(R.string.routers_note_host_key, host))
     if (connectedIdentity != null && connectedIdentity == entity.identity) {
-        add("The session open on ${entity.host} right now stays on ${entity.host} until you reconnect.")
+        add(UiText.res(R.string.routers_note_session, entity.host))
     }
 }
 
@@ -505,31 +518,15 @@ internal fun forgetRouterNotes(
     connectedIdentity: String?,
     /** Terminal snippets kept only for this router. */
     snippets: Int = 0,
-): List<String> = buildList {
-    if (entity.isMeshNode) {
-        add(
-            "This router is a mesh node. Its pre-mesh backup is filed under this entry; delete the " +
-                "entry and Leave mesh can no longer find it. Leave the mesh from Network · Mesh first " +
-                "if you want the router back the way it was."
-        )
-    }
-    if (entity.privateKey != null) {
-        add(
-            "The app's SSH key stays in this router's authorized_keys. Remove it from " +
-                "System · SSH keys first if you want it gone."
-        )
-    }
+): List<UiText> = buildList {
+    if (entity.isMeshNode) add(UiText.res(R.string.routers_forget_mesh))
+    if (entity.privateKey != null) add(UiText.res(R.string.routers_forget_key))
     if (connectedIdentity != null && connectedIdentity == entity.identity) {
-        add("You are connected to this router now. The session stays open, but the saved entry goes.")
+        add(UiText.res(R.string.routers_forget_connected))
     }
     add(
-        when (snippets) {
-            0 -> "Its saved password or key and its pinned host key are deleted from this phone."
-            1 -> "Its saved password or key, its pinned host key and the terminal snippet kept for it " +
-                "are deleted from this phone."
-            else -> "Its saved password or key, its pinned host key and the $snippets terminal snippets " +
-                "kept for it are deleted from this phone."
-        } + " So is its change journal. Nothing changes on the router."
+        if (snippets == 0) UiText.res(R.string.routers_forget_deleted)
+        else UiText.plural(R.plurals.routers_forget_deleted_snippets, snippets),
     )
 }
 
@@ -542,10 +539,10 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
         else -> Wrt.BorderCard
     }
     val (dotColor, statusLabel, pulse, periodMs) = when (r.status) {
-        RouterStatus.Online -> Quad(Wrt.Green, "online", true, 2400)
-        RouterStatus.Reconnecting -> Quad(Wrt.Amber, "connecting", true, 1600)
-        RouterStatus.Offline -> Quad(Wrt.DotOff, "offline", false, 0)
-        RouterStatus.Saved -> Quad(Wrt.TextTertiary, "saved", false, 0)
+        RouterStatus.Online -> Quad(Wrt.Green, R.string.routers_status_online, true, 2400)
+        RouterStatus.Reconnecting -> Quad(Wrt.Amber, R.string.routers_status_connecting, true, 1600)
+        RouterStatus.Offline -> Quad(Wrt.DotOff, R.string.routers_status_offline, false, 0)
+        RouterStatus.Saved -> Quad(Wrt.TextTertiary, R.string.routers_status_saved, false, 0)
     }
     Row(
         modifier
@@ -577,7 +574,7 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
                 )
                 // An address never wraps: the column it sits in gives way to the name instead.
                 MonoTag(r.tag, color = if (offline) Wrt.TextDim else Wrt.TextTertiary, border = if (offline) Wrt.BorderFaint else Wrt.BorderInput, size = 8.5f)
-                if (r.meshNode) MonoTag("NODE", color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 8f)
+                if (r.meshNode) MonoTag(stringResource(R.string.routers_tag_node), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 8f)
             }
             Text(
                 r.model,
@@ -591,7 +588,7 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusDot(dotColor, 7.dp, pulse = pulse, periodMs = periodMs)
                 Text(
-                    statusLabel,
+                    stringResource(statusLabel),
                     style = sans(11f, 600, when (r.status) {
                         RouterStatus.Online -> Wrt.Green
                         RouterStatus.Reconnecting -> Wrt.Amber
@@ -605,7 +602,7 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
     }
 }
 
-private data class Quad(val c: Color, val s: String, val p: Boolean, val ms: Int)
+private data class Quad(val c: Color, @param:StringRes val s: Int, val p: Boolean, val ms: Int)
 
 /**
  * A section's name over its cards, with how many it holds, and its pin: lit when the group is
@@ -624,7 +621,7 @@ private fun GroupHeader(name: String, count: Int, first: Boolean, pinned: Boolea
         if (pinned != null && onTogglePin != null) {
             FlexSpacer()
             Icon(
-                WrtIcons.Pin, if (pinned) "unpin $name" else "pin $name",
+                WrtIcons.Pin, stringResource(if (pinned) R.string.routers_cd_unpin else R.string.routers_cd_pin, name),
                 Modifier.size(15.dp).clickable(onClick = onTogglePin),
                 tint = if (pinned) Wrt.AccentInk else Wrt.TextFaint,
             )
@@ -665,26 +662,26 @@ private fun EditRouterDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Edit router", style = sans(15f, 650))
+            Text(stringResource(R.string.routers_edit_title), style = sans(15f, 650))
             Text(
-                entity.model.ifBlank { entity.summary }.ifBlank { "saved router" },
+                entity.model.ifBlank { entity.summary }.ifBlank { stringResource(R.string.routers_edit_saved_router) },
                 style = mono(10.5f, 500, Wrt.TextDim),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 3.dp),
             )
             Spacer(Modifier.height(14.dp))
-            SectionLabel("NAME")
+            SectionLabel(stringResource(R.string.routers_label_name))
             DialogField(name) { name = it }
             Spacer(Modifier.height(12.dp))
-            SectionLabel("ADDRESS")
+            SectionLabel(stringResource(R.string.routers_label_address))
             DialogField(address) { address = it }
             Text(
                 parsed?.let { (host, port) ->
-                    "ssh ${entity.username}@$host" + (port ?: entity.port).let { p ->
-                        if (p == 22) "" else " -p $p"
+                    "ssh ${entity.username}@$host" + (port ?: entity.port).let { p -> // i18n-keep: the ssh command
+                        if (p == 22) "" else " -p $p" // i18n-keep: the ssh command
                     }
-                } ?: "An IP or hostname, optionally host:port.",
+                } ?: stringResource(R.string.routers_address_hint),
                 style = mono(10f, 500, if (parsed == null) Wrt.Red else Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -699,16 +696,16 @@ private fun EditRouterDialog(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(14.dp), tint = Wrt.Amber)
-                    Text(note, style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp))
+                    Text(note.resolve(), style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp))
                 }
             }
             Spacer(Modifier.height(12.dp))
-            SectionLabel("GROUP")
+            SectionLabel(stringResource(R.string.routers_label_group))
             DialogField(group) { group = it }
             val chosen = routerGroupName(group)
             Text(
-                if (chosen == null) "Optional — Home, Office, a client's name. Blank leaves it in none."
-                else "Filed under $chosen on the list.",
+                if (chosen == null) stringResource(R.string.routers_group_hint)
+                else stringResource(R.string.routers_group_filed, chosen),
                 style = mono(10f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -727,14 +724,14 @@ private fun EditRouterDialog(
             }
             if (block != null) {
                 Text(
-                    block,
+                    block.resolve(),
                     style = sans(11.5f, 500, Wrt.Red, lineHeight = 17.sp),
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
             if (block == null) {
-                PrimaryButton("Save") {
+                PrimaryButton(stringResource(R.string.common_save)) {
                     val (host, port) = routerAddress(address)!!
                     onConfirm(routerName(name)!!, host, port ?: entity.port, routerGroupName(group))
                 }
@@ -747,11 +744,11 @@ private fun EditRouterDialog(
                         .border(1.dp, Wrt.BorderInput, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Save", style = sans(13.5f, 600, Wrt.TextDim))
+                    Text(stringResource(R.string.common_save), style = sans(13.5f, 600, Wrt.TextDim))
                 }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), onClick = onDismiss)
         }
     }
 }
@@ -800,7 +797,7 @@ private fun ForgetRouterDialog(
                 .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                 .padding(18.dp)
         ) {
-            Text("Forget this router?", style = sans(15f, 650))
+            Text(stringResource(R.string.routers_forget_title), style = sans(15f, 650))
             Text(
                 entity.name,
                 style = sans(12.5f, 600, Wrt.TextSecondary),
@@ -812,12 +809,12 @@ private fun ForgetRouterDialog(
                 modifier = Modifier.padding(top = 3.dp),
             )
             forgetRouterNotes(entity, connectedIdentity, snippets).forEach {
-                Text(it, style = sans(10.5f, 500, Wrt.AmberText), modifier = Modifier.padding(top = 10.dp))
+                Text(it.resolve(), style = sans(10.5f, 500, Wrt.AmberText), modifier = Modifier.padding(top = 10.dp))
             }
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Forget", color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onConfirm)
+            PrimaryButton(stringResource(R.string.routers_forget), color = Wrt.RedFill, textColor = Wrt.OnRed, onClick = onConfirm)
             Spacer(Modifier.height(6.dp))
-            GhostButton("Cancel", border = Wrt.TextTertiary, onClick = onDismiss)
+            GhostButton(stringResource(R.string.common_cancel), border = Wrt.TextTertiary, onClick = onDismiss)
         }
     }
 }

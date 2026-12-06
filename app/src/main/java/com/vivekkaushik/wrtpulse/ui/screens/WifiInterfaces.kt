@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ui.PullToRefresh
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
@@ -77,6 +80,7 @@ import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
+import com.vivekkaushik.wrtpulse.text.resolve
 
 // ---------------------------------------------------------------------------
 // Screen 19 — every wireless interface, flat
@@ -100,7 +104,7 @@ fun InterfacesScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Text("Wireless interfaces", style = sans(16f, 650))
+            Text(stringResource(R.string.wifi_interfaces_title), style = sans(16f, 650))
             Text("${rows.size}", style = mono(11.5f, 500, Wrt.AccentInk))
             FlexSpacer()
             Row(
@@ -112,15 +116,17 @@ fun InterfacesScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(WrtIcons.Plus, null, Modifier.size(13.dp), tint = Wrt.AccentInk)
-                Text("Add", style = sans(11.5f, 600, Wrt.AccentInk))
+                Text(stringResource(R.string.common_add), style = sans(11.5f, 600, Wrt.AccentInk))
             }
         }
         Text(
-            when {
-                rows.any { shareable(store, it) } -> "Tap to edit · long-press for UCI · swipe to share or delete"
-                rows.any { it.deletable || it.deleting } -> "Tap to edit · long-press for UCI · swipe a network to delete"
-                else -> "Tap to edit · long-press for UCI config"
-            },
+            stringResource(
+                when {
+                    rows.any { shareable(store, it) } -> R.string.wifi_interfaces_hint_share
+                    rows.any { it.deletable || it.deleting } -> R.string.wifi_interfaces_hint_delete
+                    else -> R.string.wifi_interfaces_hint
+                },
+            ),
             style = sans(11f, 400, Wrt.TextDim),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
         )
@@ -133,18 +139,18 @@ fun InterfacesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (store.radios.isNotEmpty()) {
-                    SectionLabel("RADIOS", tracking = 0.14, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                    SectionLabel(stringResource(R.string.wifi_section_radios), tracking = 0.14, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
                     store.radios.forEach { radio -> RadioRow(store, radio) { onOpenRadio(radio.section) } }
                     SectionLabel(
-                        "NETWORKS",
+                        stringResource(R.string.wifi_section_networks),
                         tracking = 0.14,
                         modifier = Modifier.padding(start = 2.dp, top = 6.dp),
                     )
                 }
                 if (rows.isEmpty()) {
                     Text(
-                        if (store.loaded) "This router has no wireless interfaces yet."
-                        else store.error ?: "Reading wireless config…",
+                        if (store.loaded) stringResource(R.string.wifi_interfaces_none)
+                        else store.error?.resolve() ?: stringResource(R.string.wifi_interfaces_reading),
                         style = mono(11f, 500, if (store.error != null) Wrt.Red else Wrt.TextDim),
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
@@ -187,12 +193,14 @@ private fun InterfaceListRow(
         return
     }
     val undoing = row.deleting
+    val shareLabel = stringResource(R.string.common_share)
+    val label = stringResource(if (undoing) R.string.common_action_undo else R.string.common_action_delete)
     SwipeToReveal(
         actions = listOfNotNull(
             // Delete stays last, at the screen edge, where a full swipe lands.
-            if (shareable(store, row)) RevealAction("Share", WrtIcons.Qr, Wrt.AccentInk) { row.section?.let(onShare) } else null,
+            if (shareable(store, row)) RevealAction(shareLabel, WrtIcons.Qr, Wrt.AccentInk) { row.section?.let(onShare) } else null,
             RevealAction(
-                label = if (undoing) "Undo" else "Delete",
+                label = label,
                 icon = if (undoing) WrtIcons.Reboot else WrtIcons.Trash,
                 tint = if (undoing) Wrt.AccentInk else Wrt.Red,
                 onAction = {
@@ -250,7 +258,7 @@ private fun InterfaceRowBody(
         Column(Modifier.weight(1f).alpha(dim)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    row.ssid.ifBlank { "(no name)" },
+                    row.ssid.resolve().ifBlank { stringResource(R.string.wifi_row_no_name) },
                     style = sans(13.5f, 650, if (row.onAir) Wrt.TextPrimary else Wrt.TextSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -258,18 +266,19 @@ private fun InterfaceRowBody(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (row.isClient) {
-                    Badge("CLIENT", Wrt.Blue)
-                    if (row.isUplink) Badge("UPLINK", Wrt.Amber)
+                    Badge(stringResource(R.string.wifi_badge_client), Wrt.Blue)
+                    if (row.isUplink) Badge(stringResource(R.string.wifi_badge_uplink), Wrt.Amber)
                 } else {
-                    Badge("AP", Wrt.AccentInk)
+                    Badge("AP", Wrt.AccentInk) // i18n-keep: access point, the standard's abbreviation
                 }
-                if (row.bands.isNotEmpty()) MonoTag(row.bands, size = 9f)
-                if (row.isNew) Badge("NEW", Wrt.Green)
-                if (row.deleting) Badge("WILL DELETE", Wrt.Red)
-                if (!row.radioOn) Badge("RADIO OFF", Wrt.Amber)
+                val bands = row.bands.resolve()
+                if (bands.isNotEmpty()) MonoTag(bands, size = 9f)
+                if (row.isNew) Badge(stringResource(R.string.common_tag_new), Wrt.Green)
+                if (row.deleting) Badge(stringResource(R.string.wifi_badge_will_delete), Wrt.Red)
+                if (!row.radioOn) Badge(stringResource(R.string.wifi_badge_radio_off), Wrt.Amber)
             }
             Text(
-                row.detail,
+                row.detail.map { it.resolve() }.joinToString(" · "),
                 style = mono(10.5f, 500, if (row.radioOn) Wrt.TextDim else Wrt.Amber),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -282,13 +291,13 @@ private fun InterfaceRowBody(
                 val net = store.networks.first { it.section == row.section }
                 val savedDisabled = if (net.disabled) "1" else "0"
                 WToggle(row.enabled) {
-                    store.stage(net.section, "disabled", savedDisabled, if (row.enabled) "1" else "0")
+                    store.stage(net.section, "disabled", savedDisabled, if (row.enabled) "1" else "0") // i18n-keep: uci option
                 }
             } else {
                 WToggle(true)
             }
         }
-        Icon(WrtIcons.ChevronRight, "edit", Modifier.size(13.dp).alpha(dim), tint = Wrt.TextDim)
+        Icon(WrtIcons.ChevronRight, stringResource(R.string.wifi_cd_edit), Modifier.size(13.dp).alpha(dim), tint = Wrt.TextDim)
     }
 }
 
@@ -318,7 +327,7 @@ fun AddModeSheetContent(
     var radio by remember { mutableStateOf(radios.firstOrNull()?.section.orEmpty()) }
     var client by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        Text("Add wireless interface", style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
+        Text(stringResource(R.string.wifi_add_title), style = sans(16f, 650), modifier = Modifier.padding(top = 14.dp))
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             radios.forEach { r ->
                 val selected = r.section == radio
@@ -337,36 +346,38 @@ fun AddModeSheetContent(
                         .padding(horizontal = 11.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        "${r.section} · ${r.band}" + if (r.section in offRadios) " · off" else "",
+                        if (r.section in offRadios) stringResource(R.string.wifi_add_radio_off, r.section, r.band)
+                        else "${r.section} · ${r.band}",
                         style = mono(10.5f, 600, if (selected) Wrt.OnAccent else Wrt.TextSecondary),
                     )
                 }
             }
         }
         ModeOption(
-            title = "Access point",
-            body = "Broadcast a new network from this router.",
+            title = stringResource(R.string.wifi_add_ap),
+            body = stringResource(R.string.wifi_add_ap_body),
             selected = !client,
             icon = WrtIcons.RadioWaves,
         ) { client = false }
         Spacer(Modifier.height(10.dp))
         ModeOption(
-            title = "Client (join a network)",
-            body = "Connect to another Wi-Fi — use it as internet uplink (wwan) or extend it.",
+            title = stringResource(R.string.wifi_add_client),
+            body = stringResource(R.string.wifi_add_client_body),
             selected = client,
             icon = WrtIcons.ShareUp,
         ) { client = true }
         Text(
-            "$ uci set wireless.<name>=wifi-iface",
+            "$ uci set wireless.<name>=wifi-iface", // i18n-keep: the command the sheet stands for
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 12.dp),
         )
         Spacer(Modifier.height(12.dp))
-        com.vivekkaushik.wrtpulse.ui.PrimaryButton("Continue") {
-            onContinue(radio, if (client) "sta" else "ap")
+        com.vivekkaushik.wrtpulse.ui.PrimaryButton(stringResource(R.string.common_continue)) {
+            onContinue(radio, if (client) "sta" else "ap") // i18n-keep-all: uci modes
         }
         Spacer(Modifier.height(6.dp))
-        com.vivekkaushik.wrtpulse.ui.GhostButton("Cancel", onClick = onCancel)
+        com.vivekkaushik.wrtpulse.ui.GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
+
     }
 }
 
@@ -436,7 +447,7 @@ fun ClientScanScreen(
         if (cells == null && !store.scanning) store.scan(radio.section)
     }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar("Join a network", onBack) {
+        FormTopBar(stringResource(R.string.wifi_join_title), onBack) {
             MonoTag("${radio.section} · ${radio.band}", size = 10.5f)
         }
         if (store.scanning) {
@@ -446,10 +457,14 @@ fun ClientScanScreen(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionLabel(if (store.scanning) "SCANNING" else "FOUND ${found.size}", tracking = 0.14)
+            SectionLabel(
+                if (store.scanning) stringResource(R.string.wifi_scan_scanning)
+                else pluralStringResource(R.plurals.wifi_scan_found, found.size, found.size),
+                tracking = 0.14,
+            )
             FlexSpacer()
             Text(
-                "Rescan",
+                stringResource(R.string.common_rescan),
                 style = sans(11.5f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
                 modifier = Modifier
                     .clickable(enabled = !store.scanning) { scope.launch { store.scan(radio.section) } }
@@ -460,11 +475,11 @@ fun ClientScanScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
         ) {
             store.error?.let {
-                Text(it, style = sans(11.5f, 500, Wrt.Red), modifier = Modifier.padding(14.dp))
+                Text(it.resolve(), style = sans(11.5f, 500, Wrt.Red), modifier = Modifier.padding(14.dp))
             }
             if (!store.scanning && found.isEmpty() && cells != null) {
                 Text(
-                    "Nothing heard on this radio.",
+                    stringResource(R.string.wifi_scan_nothing),
                     style = sans(12f, 400, Wrt.TextDim),
                     modifier = Modifier.padding(14.dp),
                 )
@@ -483,8 +498,8 @@ fun ClientScanScreen(
                         Text(cell.ssid, style = sans(13.5f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
-                                "ch ${cell.channel}",
-                                "${cell.signalDbm} dBm",
+                                stringResource(R.string.wifi_channel_short, "${cell.channel}"),
+                                "${cell.signalDbm} dBm", // i18n-keep: the unit
                                 cell.bssid.takeIf { it.isNotEmpty() },
                             ).joinToString(" · "),
                             style = mono(10.5f, 500, Wrt.TextDim),
@@ -496,8 +511,8 @@ fun ClientScanScreen(
                     }
                     MonoTag(
                         cell.encryption.ifEmpty { "—" },
-                        color = if (cell.encryption == "OPEN") Wrt.Amber else Wrt.TextTertiary,
-                        border = if (cell.encryption == "OPEN") Wrt.Amber.copy(alpha = 0.45f) else Wrt.BorderInput,
+                        color = if (cell.encryption == "OPEN") Wrt.Amber else Wrt.TextTertiary, // i18n-keep: the scan parser's value
+                        border = if (cell.encryption == "OPEN") Wrt.Amber.copy(alpha = 0.45f) else Wrt.BorderInput, // i18n-keep: the scan parser's value
                     )
                 }
                 if (index != found.lastIndex) {
@@ -517,7 +532,7 @@ fun ClientScanScreen(
         ) {
             Icon(WrtIcons.Eye, null, Modifier.size(14.dp), tint = Wrt.TextSecondary)
             Spacer(Modifier.size(8.dp))
-            Text("Join a hidden network", style = sans(12.5f, 600, Wrt.TextSecondary))
+            Text(stringResource(R.string.wifi_join_hidden), style = sans(12.5f, 600, Wrt.TextSecondary))
         }
     }
 }
@@ -525,7 +540,7 @@ fun ClientScanScreen(
 /** The scanner: rings expanding out of the radio glyph while iwinfo is running. */
 @Composable
 private fun ScanPulse(band: String) {
-    val transition = rememberInfiniteTransition(label = "scan")
+    val transition = rememberInfiniteTransition(label = "scan") // i18n-keep: animation label
     Box(
         Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 18.dp),
         contentAlignment = Alignment.Center,
@@ -540,7 +555,7 @@ private fun ScanPulse(band: String) {
                             tween(2400, delayMillis = delayMs, easing = LinearEasing),
                             RepeatMode.Restart,
                         ),
-                        label = "ring$delayMs",
+                        label = "ring$delayMs", // i18n-keep: animation label
                     )
                     Box(
                         Modifier
@@ -561,11 +576,11 @@ private fun ScanPulse(band: String) {
                 }
             }
             Text(
-                "scanning $band",
+                stringResource(R.string.wifi_scan_pulse, band),
                 style = mono(11f, 500, Wrt.TextTertiary),
                 modifier = Modifier.padding(top = 14.dp),
             )
-            Text("iw scan", style = sans(11f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp))
+            Text("iw scan", style = sans(11f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 4.dp)) // i18n-keep: the command running
         }
     }
 }
@@ -587,7 +602,7 @@ fun FormTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Un
     ) {
         Icon(
             WrtIcons.ChevronLeft,
-            "back",
+            stringResource(R.string.common_back),
             Modifier.size(18.dp).clickable(onClick = onBack),
             tint = Wrt.TextPrimary,
         )
@@ -731,7 +746,7 @@ fun FormActionBar(
             }
             FlexSpacer()
             Text(
-                "Cancel",
+                stringResource(R.string.common_cancel),
                 style = sans(12f, 600, Wrt.TextSecondary),
                 modifier = Modifier.clickable(onClick = onCancel).padding(horizontal = 4.dp, vertical = 8.dp),
             )
@@ -752,23 +767,33 @@ fun FormActionBar(
     }
 }
 
-val SECURITY_CHOICES = listOf(
-    "WPA2-PSK" to "psk2",
-    "WPA2/WPA3" to "sae-mixed",
-    "WPA3-SAE" to "sae",
-    "Open" to "none",
+/** The security a form offers: its label (null: [R.string.wifi_security_open]) and the uci value. */
+private val SECURITY_CHOICES = listOf(
+    "WPA2-PSK" to "psk2", // i18n-keep-all: standard name and uci value
+    "WPA2/WPA3" to "sae-mixed", // i18n-keep-all: standard name and uci value
+    "WPA3-SAE" to "sae", // i18n-keep-all: standard name and uci value
+    null to "none", // i18n-keep: uci value
 )
 
+/** [SECURITY_CHOICES] as the select shows them: label → uci value. */
+@Composable
+private fun securityChoices(): List<Pair<String, String>> {
+    val open = stringResource(R.string.wifi_security_open)
+    return SECURITY_CHOICES.map { (label, value) -> (label ?: open) to value }
+}
+
+@Composable
 fun securityLabelOf(value: String) =
-    SECURITY_CHOICES.firstOrNull { it.second == value }?.first ?: Parsers.encryptionLabel(value)
+    securityChoices().firstOrNull { it.second == value }?.first ?: Parsers.encryptionLabel(value)
 
 /** Readable and long enough for WPA — four words beats a wall of base64 nobody can retype. */
 fun generatePassphrase(): String {
     val words = listOf(
-        "amber", "basalt", "cedar", "delta", "ember", "fjord", "granite", "harbor",
-        "indigo", "juniper", "kestrel", "lumen", "meadow", "nimbus", "onyx", "pewter",
-        "quarry", "rowan", "slate", "thistle", "umber", "verdant", "willow", "zephyr",
+        "amber", "basalt", "cedar", "delta", "ember", "fjord", "granite", "harbor", // i18n-keep-all: passphrase words, not shown as text
+        "indigo", "juniper", "kestrel", "lumen", "meadow", "nimbus", "onyx", "pewter", // i18n-keep-all: passphrase words
+        "quarry", "rowan", "slate", "thistle", "umber", "verdant", "willow", "zephyr", // i18n-keep-all: passphrase words
     )
+
     val random = java.security.SecureRandom()
     return (1..4).joinToString("-") { words[random.nextInt(words.size)] }
 }
@@ -807,9 +832,9 @@ fun ApFormScreen(
             )
         }
     }
-    var security by remember { mutableStateOf(existing?.encryption ?: draft?.encryption ?: "psk2") }
+    var security by remember { mutableStateOf(existing?.encryption ?: draft?.encryption ?: "psk2") } // i18n-keep: uci value
     var password by remember { mutableStateOf(existing?.key ?: draft?.key ?: "") }
-    var network by remember { mutableStateOf(existing?.network?.ifEmpty { "lan" } ?: draft?.network ?: "lan") }
+    var network by remember { mutableStateOf(existing?.network?.ifEmpty { "lan" } ?: draft?.network ?: "lan") } // i18n-keep-all: uci network
     var hidden by remember { mutableStateOf(existing?.hidden ?: draft?.hidden ?: false) }
     var isolate by remember { mutableStateOf(existing?.isolate ?: draft?.isolate ?: false) }
     var ft by remember { mutableStateOf(existing?.ieee80211r ?: draft?.ft ?: false) }
@@ -822,21 +847,21 @@ fun ApFormScreen(
     // exactly one radio is in play — there is no single answer for two.
     val soleRadio = devices.singleOrNull()?.let { section -> radios.firstOrNull { it.section == section } }
     var channel by remember(soleRadio?.section) {
-        mutableStateOf(soleRadio?.let { store.value(it.section, "channel", it.channel) } ?: "auto")
+        mutableStateOf(soleRadio?.let { store.value(it.section, "channel", it.channel) } ?: "auto") // i18n-keep-all: uci option and value
     }
     var width by remember(soleRadio?.section) { mutableStateOf(soleRadio?.htmode.orEmpty()) }
 
-    val open = security == "none"
+    val open = security == "none" // i18n-keep: uci value
     val problem = when {
-        ssid.isBlank() -> "Give the network a name."
-        ssid.toByteArray().size > 32 -> "An SSID can be at most 32 bytes."
-        devices.isEmpty() -> "Pick at least one radio to broadcast on."
-        !open && password.length !in 8..63 -> "A WPA password must be 8–63 characters."
+        ssid.isBlank() -> R.string.wifi_ap_problem_no_name
+        ssid.toByteArray().size > 32 -> R.string.wifi_ap_problem_ssid_long
+        devices.isEmpty() -> R.string.wifi_ap_problem_no_radio
+        !open && password.length !in 8..63 -> R.string.wifi_problem_wpa_length
         else -> null
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar(if (editing) "Edit access point" else "New access point", onBack) {
+        FormTopBar(stringResource(if (editing) R.string.wifi_ap_edit_title else R.string.wifi_ap_new_title), onBack) {
             if (share?.code != null && onShare != null) ShareQrChip(onShare)
         }
         Column(
@@ -844,11 +869,11 @@ fun ApFormScreen(
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Column {
-                FieldLabel("SSID")
+                FieldLabel("SSID") // i18n-keep: the standard's word
                 FormTextField(ssid, { ssid = it })
             }
             Column {
-                FieldLabel("BROADCAST ON")
+                FieldLabel(stringResource(R.string.wifi_label_broadcast_on))
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     radios.forEach { r ->
                         val on = r.section in devices
@@ -888,13 +913,13 @@ fun ApFormScreen(
             if (soleRadio != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        FieldLabel("CHANNEL")
-                        FormSelect(channel, listOf("auto") + ChannelPlan.candidates(soleRadio.band).map { "$it" }) {
+                        FieldLabel(stringResource(R.string.wifi_label_channel))
+                        FormSelect(channel, listOf("auto") + ChannelPlan.candidates(soleRadio.band).map { "$it" }) { // i18n-keep: uci value
                             channel = it
                         }
                     }
                     Column(Modifier.weight(1f)) {
-                        FieldLabel("WIDTH")
+                        FieldLabel(stringResource(R.string.wifi_label_width))
                         FormSelect(
                             ChannelPlan.widthLabel(width),
                             ChannelPlan.widths(soleRadio.htmode, soleRadio.band, store.supportedWidths[soleRadio.section])
@@ -915,22 +940,23 @@ fun ApFormScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("SECURITY")
-                    FormSelect(securityLabelOf(security), SECURITY_CHOICES.map { it.first }) { label ->
-                        security = SECURITY_CHOICES.first { it.first == label }.second
+                    FieldLabel(stringResource(R.string.wifi_label_security))
+                    val choices = securityChoices()
+                    FormSelect(securityLabelOf(security), choices.map { it.first }) { label ->
+                        security = choices.first { it.first == label }.second
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("NETWORK")
-                    FormSelect(network, store.interfaces.sorted().ifEmpty { listOf("lan") }) { network = it }
+                    FieldLabel(stringResource(R.string.wifi_label_network))
+                    FormSelect(network, store.interfaces.sorted().ifEmpty { listOf("lan") }) { network = it } // i18n-keep: uci network
                 }
             }
             (share?.plan as? WifiQrPlan.NoCode)?.let {
-                Text(it.reason, style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
+                Text(it.reason.resolve(), style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp))
             }
             if (!open) {
                 Column {
-                    FieldLabel("PASSWORD")
+                    FieldLabel(stringResource(R.string.common_label_password))
                     FormTextField(
                         value = password,
                         onChange = { password = it },
@@ -939,30 +965,30 @@ fun ApFormScreen(
                     ) {
                         Icon(
                             WrtIcons.Eye,
-                            if (reveal) "hide" else "show",
+                            stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                             Modifier.size(17.dp).clickable { reveal = !reveal },
                             tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
                         Icon(
                             WrtIcons.Refresh,
-                            "new password",
+                            stringResource(R.string.wifi_cd_new_password),
                             Modifier.size(17.dp).clickable { password = generatePassphrase(); reveal = true },
                             tint = Wrt.TextTertiary,
                         )
                     }
                     Text(
                         when {
-                            password.isEmpty() -> "Tap the arrow to generate one."
-                            password.length < 8 -> "Too short — WPA needs 8 characters."
-                            password.length >= 16 -> "Strong — ${password.length} chars."
-                            else -> "${password.length} chars."
+                            password.isEmpty() -> stringResource(R.string.wifi_password_generate)
+                            password.length < 8 -> stringResource(R.string.wifi_password_short)
+                            password.length >= 16 -> pluralStringResource(R.plurals.wifi_password_strong, password.length, password.length)
+                            else -> pluralStringResource(R.plurals.wifi_password_chars, password.length, password.length)
                         },
                         style = sans(10.5f, 400, Wrt.TextDim),
                         modifier = Modifier.padding(top = 5.dp),
                     )
                     if (!reveal && password.isNotEmpty()) {
                         Text(
-                            "Reveal to edit.",
+                            stringResource(R.string.wifi_password_reveal),
                             style = sans(10.5f, 400, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -976,20 +1002,16 @@ fun ApFormScreen(
             ) { enableRadios = !enableRadios }
             val ftPossible = com.vivekkaushik.wrtpulse.ops.MeshOps.roamingCapable(security)
             ToggleCard {
-                ToggleRow("Hidden SSID", null, hidden, divider = true) { hidden = !hidden }
+                ToggleRow(stringResource(R.string.wifi_ap_hidden), null, hidden, divider = true) { hidden = !hidden }
                 ToggleRow(
-                    "Client isolation",
-                    "Devices on this SSID can't see each other",
+                    stringResource(R.string.wifi_ap_isolation),
+                    stringResource(R.string.wifi_ap_isolation_body),
                     isolate,
                     divider = true,
                 ) { isolate = !isolate }
                 ToggleRow(
-                    "Fast roaming (802.11r)",
-                    if (ftPossible) {
-                        "Hands clients off to any other AP or mesh node with this SSID and password instead of dropping them. A few very old smart-home devices refuse an SSID with it on."
-                    } else {
-                        "Needs WPA2-PSK or WPA3: an open or WPA1-mixed network cannot do the hand-off."
-                    },
+                    stringResource(R.string.wifi_ap_ft),
+                    stringResource(if (ftPossible) R.string.wifi_ap_ft_body else R.string.wifi_ap_ft_impossible),
                     ft && ftPossible,
                     divider = false,
                 ) { if (ftPossible) ft = !ft }
@@ -1004,7 +1026,7 @@ fun ApFormScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Mobility domain", style = sans(11f, 500, Wrt.TextDim), modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.wifi_ap_mobility_domain), style = sans(11f, 500, Wrt.TextDim), modifier = Modifier.weight(1f))
                         if (current != null && current != derived) {
                             MonoTag(current, color = Wrt.TextDim, border = Wrt.BorderFaint, size = 9f)
                             Icon(WrtIcons.ArrowRight, null, Modifier.size(11.dp), tint = Wrt.TextDim)
@@ -1012,49 +1034,48 @@ fun ApFormScreen(
                         MonoTag(derived, color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 9f)
                     }
                     Text(
-                        if (current != null && current != derived) {
-                            "Derived from the SSID, the way hostapd does it. This AP still carries the domain of an earlier name; saving moves it, and every other AP or node named \"${ssid.trim()}\" will match."
-                        } else {
-                            "Derived from the SSID, the way hostapd does it. Every AP or mesh node named \"${ssid.trim()}\" with the same password lands in this domain and hands clients off to this one."
-                        },
+                        stringResource(
+                            if (current != null && current != derived) R.string.wifi_ap_domain_moves else R.string.wifi_ap_domain_derived,
+                            ssid.trim(),
+                        ),
                         style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                 }
             }
             Text(
-                if (editing) "$ uci set wireless.${existing?.section ?: "<new>"}.…"
-                else "$ uci set wireless.<name>=wifi-iface · mode='ap'",
+                if (editing) "$ uci set wireless.${existing?.section ?: "<new>"}.…" // i18n-keep-all: the command
+                else "$ uci set wireless.<name>=wifi-iface · mode='ap'", // i18n-keep: the command
                 style = mono(10f, 500, Wrt.TextDim),
             )
             problem?.let {
-                Text(it, style = sans(11.5f, 500, Wrt.Amber), modifier = Modifier.padding(top = 2.dp))
+                Text(stringResource(it), style = sans(11.5f, 500, Wrt.Amber), modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.height(4.dp))
         }
         FormActionBar(
             pendingCount = store.pendingCount,
-            countLabel = if (store.pendingCount == 1) "1 pending change" else "${store.pendingCount} pending changes",
-            saveLabel = if (editing) "Save" else "Add",
+            countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
+            saveLabel = stringResource(if (editing) R.string.common_save else R.string.common_add),
             saveEnabled = problem == null,
             onCancel = onBack,
             onSave = {
                 if (enableRadios) {
                     devices.filter { !store.radioEnabled(it) }
-                        .forEach { store.stage(it, "disabled", "1", "0") }
+                        .forEach { store.stage(it, "disabled", "1", "0") } // i18n-keep: uci option
                 }
                 if (soleRadio != null) {
-                    store.stage(soleRadio.section, "channel", soleRadio.channel, channel)
-                    if (width.isNotEmpty()) store.stage(soleRadio.section, "htmode", soleRadio.htmode, width)
+                    store.stage(soleRadio.section, "channel", soleRadio.channel, channel) // i18n-keep: uci option
+                    if (width.isNotEmpty()) store.stage(soleRadio.section, "htmode", soleRadio.htmode, width) // i18n-keep: uci option
                 }
                 when {
                     existing != null -> {
-                        store.stage(existing.section, "ssid", existing.ssid, ssid)
-                        store.stage(existing.section, "encryption", existing.encryption, security)
-                        store.stage(existing.section, "key", existing.key, if (open) "" else password)
-                        store.stage(existing.section, "network", existing.network, network)
-                        store.stage(existing.section, "hidden", if (existing.hidden) "1" else "0", if (hidden) "1" else "0")
-                        store.stage(existing.section, "isolate", if (existing.isolate) "1" else "0", if (isolate) "1" else "0")
+                        store.stage(existing.section, "ssid", existing.ssid, ssid) // i18n-keep: uci option
+                        store.stage(existing.section, "encryption", existing.encryption, security) // i18n-keep: uci option
+                        store.stage(existing.section, "key", existing.key, if (open) "" else password) // i18n-keep: uci option
+                        store.stage(existing.section, "network", existing.network, network) // i18n-keep: uci option
+                        store.stage(existing.section, "hidden", if (existing.hidden) "1" else "0", if (hidden) "1" else "0") // i18n-keep: uci option
+                        store.stage(existing.section, "isolate", if (existing.isolate) "1" else "0", if (isolate) "1" else "0") // i18n-keep: uci option
                         // Only touched when it changes, or when a renamed SSID moves its domain.
                         if (ft != existing.ieee80211r || (ft && ssid != existing.ssid)) {
                             store.stageFastTransition(existing, ft, ssid)
@@ -1064,7 +1085,8 @@ fun ApFormScreen(
                         draft?.let { store.removeDraft(it.id) }
                         store.addDraft(
                             devices = devices.toList(),
-                            mode = "ap",
+                            mode = "ap", // i18n-keep: uci mode
+
                             ssid = ssid,
                             encryption = security,
                             key = password,
@@ -1089,8 +1111,7 @@ fun ApFormScreen(
 @Composable
 fun RadioOffNotice(radios: List<String>, enable: Boolean, editing: Boolean, onToggle: () -> Unit) {
     if (radios.isEmpty()) return
-    val names = radios.joinToString(" and ")
-    val verb = if (radios.size == 1) "is" else "are"
+    val names = WifiStore.names(radios).resolve()
     Column(
         Modifier
             .fillMaxWidth()
@@ -1101,8 +1122,7 @@ fun RadioOffNotice(radios: List<String>, enable: Boolean, editing: Boolean, onTo
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Amber)
             Text(
-                "$names $verb switched off. A network on ${if (radios.size == 1) "it" else "them"} " +
-                    "is saved but never broadcasts — this is what LuCI calls \"Wireless is disabled\".",
+                pluralStringResource(R.plurals.wifi_radio_off_notice, radios.size, names),
                 style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp),
             )
         }
@@ -1112,9 +1132,9 @@ fun RadioOffNotice(radios: List<String>, enable: Boolean, editing: Boolean, onTo
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Turn $names on", style = sans(13f, 600))
+                Text(stringResource(R.string.wifi_radio_off_turn_on, names), style = sans(13f, 600))
                 Text(
-                    if (editing) "Adds it to this change" else "Included in this change",
+                    stringResource(if (editing) R.string.wifi_radio_off_adds else R.string.wifi_radio_off_included),
                     style = sans(10.5f, 400, Wrt.TextDim),
                 )
             }
@@ -1132,7 +1152,7 @@ private fun ChannelAdviceStrip(
     onScan: () -> Unit,
 ) {
     val cells = store.scans[radio.section]
-    val width = ChannelPlan.widthOf(store.value(radio.section, "htmode", radio.htmode))
+    val width = ChannelPlan.widthOf(store.value(radio.section, "htmode", radio.htmode)) // i18n-keep: uci option
     val advice = cells?.let { ChannelPlan.advise(radio.band, it, width) }
     Row(
         Modifier
@@ -1146,10 +1166,10 @@ private fun ChannelAdviceStrip(
         StatusDot(if (store.scanning) Wrt.Amber else Wrt.AccentInk, 6.dp, pulse = store.scanning)
         Text(
             when {
-                store.scanning -> "Surveying ${radio.band}…"
-                advice != null -> advice.headline
-                cells != null -> "Nothing heard — any channel is clear."
-                else -> "Survey ${radio.band} to find the clearest channel."
+                store.scanning -> stringResource(R.string.wifi_advice_surveying, radio.band)
+                advice != null -> advice.headline.resolve()
+                cells != null -> stringResource(R.string.wifi_advice_nothing_heard)
+                else -> stringResource(R.string.wifi_advice_survey_hint, radio.band)
             },
             style = sans(11.5f, 400, Wrt.TextPrimary.copy(alpha = 0.85f), lineHeight = 16.sp),
             modifier = Modifier.weight(1f),
@@ -1161,11 +1181,11 @@ private fun ChannelAdviceStrip(
                     .clickable { onUseBest(advice.channel) }
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
-                Text("Use best", style = sans(11f, 650, Wrt.OnAccent))
+                Text(stringResource(R.string.wifi_use_best), style = sans(11f, 650, Wrt.OnAccent))
             }
         }
         Text(
-            if (cells == null) "Scan" else "Rescan",
+            stringResource(if (cells == null) R.string.common_scan else R.string.common_rescan),
             style = sans(11f, 600, if (store.scanning) Wrt.TextDim else Wrt.AccentInk),
             modifier = Modifier.clickable(enabled = !store.scanning, onClick = onScan),
         )
@@ -1183,13 +1203,11 @@ fun PartialSurveyNote(store: WifiStore, radio: WifiRadio) {
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Text(
-            "Only ${radio.band}'s own channel was heard. This driver may not leave its channel " +
-                "while the AP is up, so the rating covers one channel. A survey with the radio " +
-                "off hears everything.",
+            stringResource(R.string.wifi_partial_note, radio.band),
             style = sans(10.5f, 400, Wrt.Amber, lineHeight = 15.sp),
         )
         Text(
-            "Survey with radio off (~20 s)",
+            stringResource(R.string.wifi_partial_survey),
             style = sans(11f, 600, Wrt.AccentInk),
             modifier = Modifier.padding(top = 6.dp).clickable { confirm = true },
         )
@@ -1203,20 +1221,19 @@ fun PartialSurveyNote(store: WifiStore, radio: WifiRadio) {
                     .background(Wrt.BgBar, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
-                Text("Take ${radio.section} down to survey?", style = sans(15f, 650))
+                Text(stringResource(R.string.wifi_partial_confirm_title, radio.section), style = sans(15f, 650))
                 Text(
-                    "Every device on ${radio.band} drops for about 20 seconds and rejoins by itself. " +
-                        "If this phone is on it, the app reconnects when the radio is back. " +
-                        "Nothing is saved to the router.",
+                    stringResource(R.string.wifi_partial_confirm_body, radio.band),
                     style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
                     modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
                 )
-                PrimaryButton("Survey now") {
+                PrimaryButton(stringResource(R.string.wifi_partial_survey_now)) {
                     confirm = false
                     scope.launch { store.surveyWithRadioDown(radio.section) }
                 }
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Cancel", onClick = { confirm = false })
+                GhostButton(stringResource(R.string.common_cancel), onClick = { confirm = false })
+
             }
         }
     }
@@ -1245,9 +1262,9 @@ fun ClientJoinScreen(
     var security by remember(picked?.ssid) {
         mutableStateOf(
             existing?.encryption ?: draft?.encryption ?: when (picked?.encryption) {
-                "OPEN" -> "none"
-                "WPA3" -> "sae"
-                else -> "psk2"
+                "OPEN" -> "none" // i18n-keep-all: scan value to uci value
+                "WPA3" -> "sae" // i18n-keep-all: scan value to uci value
+                else -> "psk2" // i18n-keep: uci value
             }
         )
     }
@@ -1255,7 +1272,7 @@ fun ClientJoinScreen(
     // Defaulting to a bare "wwan" would rewrite the uplink interface a router that already
     // has one is reaching the internet through.
     var ifaceName by remember {
-        mutableStateOf(existing?.network?.ifEmpty { "wwan" } ?: draft?.network ?: store.freeUplinkName())
+        mutableStateOf(existing?.network?.ifEmpty { "wwan" } ?: draft?.network ?: store.freeUplinkName()) // i18n-keep: uci network
     }
     val zoneNames = store.zones.map { it.name }.filter { it.isNotEmpty() }.distinct()
     // For an existing uplink this reports where it actually sits — claiming "wan" for a
@@ -1263,7 +1280,7 @@ fun ClientJoinScreen(
     var zone by remember {
         mutableStateOf(
             existing?.let { store.zoneFor(it.network) }
-                ?: draft?.zone?.ifEmpty { "wan" } ?: "wan"
+                ?: draft?.zone?.ifEmpty { "wan" } ?: "wan" // i18n-keep-all: zone name
         )
     }
     var uplink by remember { mutableStateOf(draft?.zone?.isNotEmpty() ?: true) }
@@ -1271,27 +1288,35 @@ fun ClientJoinScreen(
     var reveal by remember { mutableStateOf(false) }
     var enableRadio by remember { mutableStateOf(existing == null) }
 
-    val open = security == "none"
+    val open = security == "none" // i18n-keep: uci value
     val problem = when {
-        ssid.isBlank() -> "Pick a network to join."
-        !open && password.length !in 8..63 -> "A WPA password must be 8–63 characters."
-        ifaceName.isBlank() -> "The uplink needs an interface name."
+        ssid.isBlank() -> R.string.wifi_client_problem_no_network
+        !open && password.length !in 8..63 -> R.string.wifi_problem_wpa_length
+        ifaceName.isBlank() -> R.string.wifi_client_problem_no_name
         else -> null
     }
     val previewOps = remember(ssid, security, password, ifaceName, uplink, zone) {
         buildList {
-            add("+ wireless.$ifaceName=wifi-iface")
-            add("+ wireless.$ifaceName.mode='sta'")
-            add("+ wireless.$ifaceName.ssid='$ssid'")
-            add("+ wireless.$ifaceName.encryption='$security'")
-            if (!open) add("+ wireless.$ifaceName.key='••••'")
-            add("+ network.$ifaceName.proto='dhcp'")
-            if (uplink) add("+ firewall.@zone[$zone].network += '$ifaceName'")
+            add("+ wireless.$ifaceName=wifi-iface") // i18n-keep: uci diff
+            add("+ wireless.$ifaceName.mode='sta'") // i18n-keep: uci diff
+            add("+ wireless.$ifaceName.ssid='$ssid'") // i18n-keep: uci diff
+            add("+ wireless.$ifaceName.encryption='$security'") // i18n-keep: uci diff
+            if (!open) add("+ wireless.$ifaceName.key='••••'") // i18n-keep: uci diff
+            add("+ network.$ifaceName.proto='dhcp'") // i18n-keep: uci diff
+            if (uplink) add("+ firewall.@zone[$zone].network += '$ifaceName'") // i18n-keep: uci diff
         }
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar(if (editing) "Edit ${ssid.ifBlank { "client" }}" else "Join ${ssid.ifBlank { "a network" }}", onBack) {
+        FormTopBar(
+            when {
+                editing && ssid.isNotBlank() -> stringResource(R.string.wifi_client_edit_title, ssid)
+                editing -> stringResource(R.string.wifi_client_edit_title_blank)
+                ssid.isNotBlank() -> stringResource(R.string.wifi_client_join_title, ssid)
+                else -> stringResource(R.string.wifi_join_title)
+            },
+            onBack,
+        ) {
             MonoTag("${radio.section} · ${radio.band}", size = 10.5f)
         }
         Column(
@@ -1309,17 +1334,20 @@ fun ClientJoinScreen(
             ) {
                 picked?.let { SignalBars(it.bars, if (it.bars >= 2) Wrt.Green else Wrt.Amber) }
                 Column(Modifier.weight(1f)) {
-                    Text(ssid.ifBlank { "No network chosen" }, style = sans(14f, 650))
+                    Text(ssid.ifBlank { stringResource(R.string.wifi_client_none_chosen) }, style = sans(14f, 650))
+                    val securityLabel = securityLabelOf(security)
                     Text(
-                        picked?.let { "ch ${it.channel} · ${it.signalDbm} dBm · ${securityLabelOf(security)}" }
-                            ?: securityLabelOf(security),
+                        picked?.let {
+                            listOf(stringResource(R.string.wifi_channel_short, "${it.channel}"), "${it.signalDbm} dBm", securityLabel) // i18n-keep: the unit
+                                .joinToString(" · ")
+                        } ?: securityLabel,
                         style = mono(10.5f, 500, Wrt.TextDim),
                         modifier = Modifier.padding(top = 3.dp),
                     )
                 }
                 if (existing == null) {
                     Text(
-                        "Change",
+                        stringResource(R.string.wifi_client_change),
                         style = sans(11.5f, 600, Wrt.AccentInk),
                         modifier = Modifier.clickable(onClick = onChangeNetwork),
                     )
@@ -1327,7 +1355,7 @@ fun ClientJoinScreen(
             }
             if (!open) {
                 Column {
-                    FieldLabel("PASSWORD")
+                    FieldLabel(stringResource(R.string.common_label_password))
                     FormTextField(
                         value = password,
                         onChange = { password = it },
@@ -1336,7 +1364,7 @@ fun ClientJoinScreen(
                     ) {
                         Icon(
                             WrtIcons.Eye,
-                            if (reveal) "hide" else "show",
+                            stringResource(if (reveal) R.string.common_cd_hide else R.string.common_cd_show),
                             Modifier.size(17.dp).clickable { reveal = !reveal },
                             tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                         )
@@ -1345,7 +1373,7 @@ fun ClientJoinScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("INTERFACE NAME")
+                    FieldLabel(stringResource(R.string.wifi_label_interface_name))
                     if (existing == null) {
                         FormTextField(ifaceName, { ifaceName = it.filter { c -> c.isLetterOrDigit() || c == '_' } })
                     } else {
@@ -1353,38 +1381,37 @@ fun ClientJoinScreen(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("FIREWALL ZONE")
+                    FieldLabel(stringResource(R.string.wifi_label_firewall_zone))
                     if (existing == null) {
-                        FormSelect(zone, zoneNames.ifEmpty { listOf("wan") }) { zone = it }
+                        FormSelect(zone, zoneNames.ifEmpty { listOf("wan") }) { zone = it } // i18n-keep: zone name
                     } else {
-                        ReadOnlyBox(zone.ifEmpty { "none" })
+                        ReadOnlyBox(zone.ifEmpty { stringResource(R.string.wifi_client_no_zone) })
                     }
                 }
             }
             if (existing == null && store.networkExists(ifaceName)) {
                 Text(
-                    "$ifaceName already exists — applying this rewrites that interface.",
+                    stringResource(R.string.wifi_client_exists, ifaceName),
                     style = sans(11.5f, 500, Wrt.Amber),
                 )
             }
             if (existing != null) {
                 Text(
-                    "The interface and its zone are set up already — changing where an active " +
-                        "uplink is bridged is a move, not an edit, so it isn't offered here.",
+                    stringResource(R.string.wifi_client_no_move),
                     style = sans(10.5f, 400, Wrt.TextDim, lineHeight = 15.sp),
                 )
             }
             if (existing == null) {
                 ToggleCard {
                     ToggleRow(
-                        "Use as internet uplink",
-                        "Route WAN traffic through this network",
+                        stringResource(R.string.wifi_client_uplink),
+                        stringResource(R.string.wifi_client_uplink_body),
                         uplink,
                         divider = true,
                     ) { uplink = !uplink }
                     ToggleRow(
-                        "Rebroadcast as repeater",
-                        "Also serve this SSID from ${radio.section}",
+                        stringResource(R.string.wifi_client_repeater),
+                        stringResource(R.string.wifi_client_repeater_body, radio.section),
                         repeater,
                         divider = false,
                     ) { repeater = !repeater }
@@ -1396,13 +1423,13 @@ fun ClientJoinScreen(
                         .background(Wrt.BgCode, RoundedCornerShape(12.dp))
                         .padding(horizontal = 13.dp, vertical = 11.dp)
                 ) {
-                    Text("# this will run", style = mono(10.5f, 500, Wrt.TextDim, lineHeight = 18.sp))
+                    Text(stringResource(R.string.wifi_client_will_run), style = mono(10.5f, 500, Wrt.TextDim, lineHeight = 18.sp))
                     previewOps.take(3).forEach {
                         Text(it, style = mono(10.5f, 500, Wrt.Green, lineHeight = 18.sp))
                     }
                     if (previewOps.size > 3) {
                         Text(
-                            "… ${previewOps.size - 3} more · shown in full when you review",
+                            pluralStringResource(R.plurals.wifi_client_more_ops, previewOps.size - 3, previewOps.size - 3),
                             style = mono(10.5f, 500, Wrt.TextDim, lineHeight = 18.sp),
                         )
                     }
@@ -1419,9 +1446,8 @@ fun ClientJoinScreen(
                 ) {
                     Icon(WrtIcons.Warning, null, Modifier.padding(top = 1.dp).size(15.dp), tint = Wrt.Amber)
                     Text(
-                        "${radio.section} follows this network's channel, so any AP on it moves too. " +
-                            "If ${ssid.ifBlank { "it" }} can't be reached the station just stays down — " +
-                            "the router won't undo this on its own.",
+                        if (ssid.isBlank()) stringResource(R.string.wifi_client_channel_warning_blank, radio.section)
+                        else stringResource(R.string.wifi_client_channel_warning, radio.section, ssid),
                         style = sans(11.5f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     )
                 }
@@ -1431,28 +1457,28 @@ fun ClientJoinScreen(
                 enable = enableRadio,
                 editing = existing != null,
             ) { enableRadio = !enableRadio }
-            problem?.let { Text(it, style = sans(11.5f, 500, Wrt.Amber)) }
+            problem?.let { Text(stringResource(it), style = sans(11.5f, 500, Wrt.Amber)) }
             Spacer(Modifier.height(4.dp))
         }
         FormActionBar(
             pendingCount = store.pendingCount,
-            countLabel = if (store.pendingCount == 1) "1 pending change" else "${store.pendingCount} pending changes",
-            saveLabel = if (editing) "Save" else "Add",
+            countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
+            saveLabel = stringResource(if (editing) R.string.common_save else R.string.common_add),
             saveEnabled = problem == null,
             onCancel = onBack,
             onSave = {
                 if (enableRadio && !store.radioEnabled(radio.section)) {
-                    store.stage(radio.section, "disabled", "1", "0")
+                    store.stage(radio.section, "disabled", "1", "0") // i18n-keep: uci option
                 }
                 if (existing != null) {
-                    store.stage(existing.section, "ssid", existing.ssid, ssid)
-                    store.stage(existing.section, "encryption", existing.encryption, security)
-                    store.stage(existing.section, "key", existing.key, if (open) "" else password)
+                    store.stage(existing.section, "ssid", existing.ssid, ssid) // i18n-keep: uci option
+                    store.stage(existing.section, "encryption", existing.encryption, security) // i18n-keep: uci option
+                    store.stage(existing.section, "key", existing.key, if (open) "" else password) // i18n-keep: uci option
                 } else {
                     draft?.let { store.removeDraft(it.id) }
                     store.addDraft(
                         devices = listOf(radio.section),
-                        mode = "sta",
+                        mode = "sta", // i18n-keep: uci mode
                         ssid = ssid,
                         encryption = security,
                         key = password,
@@ -1462,11 +1488,12 @@ fun ClientJoinScreen(
                     if (repeater) {
                         store.addDraft(
                             devices = listOf(radio.section),
-                            mode = "ap",
+                            mode = "ap", // i18n-keep: uci mode
                             ssid = ssid,
                             encryption = security,
                             key = password,
-                            network = "lan",
+                            network = "lan", // i18n-keep: uci network
+
                         )
                     }
                 }
@@ -1503,9 +1530,9 @@ fun UciSheetContent(section: String, text: String?, onDismiss: () -> Unit) {
     val hasSecret = text.orEmpty().lineSequence().any { it.isSecret() }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("UCI config", style = sans(16f, 650))
+            Text(stringResource(R.string.wifi_uci_title), style = sans(16f, 650))
             FlexSpacer()
-            Text("wireless.$section", style = mono(10.5f, 500, Wrt.TextDim))
+            Text("wireless.$section", style = mono(10.5f, 500, Wrt.TextDim)) // i18n-keep: uci path
         }
         Column(
             Modifier
@@ -1516,7 +1543,7 @@ fun UciSheetContent(section: String, text: String?, onDismiss: () -> Unit) {
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             if (text == null) {
-                Text("reading…", style = mono(11f, 500, Wrt.TextDim))
+                Text(stringResource(R.string.wifi_uci_reading), style = mono(11f, 500, Wrt.TextDim))
             } else {
                 text.trim().lines().forEach { line ->
                     Text(
@@ -1539,17 +1566,17 @@ fun UciSheetContent(section: String, text: String?, onDismiss: () -> Unit) {
                     tint = if (reveal) Wrt.AccentInk else Wrt.TextTertiary,
                 )
                 Text(
-                    if (reveal) "Hide passphrase" else "Show passphrase",
+                    stringResource(if (reveal) R.string.wifi_uci_hide_key else R.string.wifi_uci_show_key),
                     style = sans(12f, 600, if (reveal) Wrt.AccentInk else Wrt.TextSecondary),
                 )
             }
         }
         Spacer(Modifier.height(14.dp))
-        com.vivekkaushik.wrtpulse.ui.GhostButton("Close", onClick = onDismiss)
+        com.vivekkaushik.wrtpulse.ui.GhostButton(stringResource(R.string.common_close), onClick = onDismiss)
     }
 }
 
-private fun String.isSecret() = Regex("\\.(key|password|passphrase)=").containsMatchIn(this)
+private fun String.isSecret() = Regex("\\.(key|password|passphrase)=").containsMatchIn(this) // i18n-keep: uci option names
 
 private fun String.masked(): String {
     if (!isSecret()) return this
@@ -1633,9 +1660,9 @@ fun NetworkHomeScreen(
                         Icon(WrtIcons.Lan, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("LAN & local network", style = sans(14.5f, 650))
+                        Text(stringResource(R.string.lan_title), style = sans(14.5f, 650))
                         Text(
-                            "Subnet · DHCP · leases · VLANs",
+                            stringResource(R.string.network_hub_lan_body),
                             style = sans(11f, 400, Wrt.TextDim),
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -1650,21 +1677,23 @@ fun NetworkHomeScreen(
                     val subnet = lan?.let { store ->
                         store.net?.ipaddr?.takeIf { it.isNotEmpty() }?.let { "$it/${store.prefix}" }
                     }
-                    InfoChip(subnet ?: "reading…")
+                    InfoChip(subnet ?: stringResource(R.string.network_hub_reading))
                     if (lan != null && lan.loaded) {
                         val healthy = lan.dhcpOn && lan.dnsmasqRunning
                         val tone = if (healthy) Wrt.Green else Wrt.Amber
                         InfoChip(
-                            text = when {
-                                !lan.dhcpOn -> "DHCP off"
-                                !lan.dnsmasqRunning -> "dnsmasq stopped"
-                                else -> "DHCP active"
-                            },
+                            text = stringResource(
+                                when {
+                                    !lan.dhcpOn -> R.string.network_hub_dhcp_off
+                                    !lan.dnsmasqRunning -> R.string.network_hub_dnsmasq_stopped
+                                    else -> R.string.network_hub_dhcp_active
+                                },
+                            ),
                             color = tone,
                             border = tone.copy(alpha = 0.4f),
                             dot = tone,
                         )
-                        InfoChip("${lan.leases.size} leases")
+                        InfoChip(pluralStringResource(R.plurals.network_hub_leases, lan.leases.size, lan.leases.size))
                     }
                 }
             }
@@ -1692,7 +1721,7 @@ fun NetworkHomeScreen(
                         Icon(WrtIcons.Network, null, Modifier.size(20.dp), tint = Wrt.AccentInk)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Internet & WAN gateways", style = sans(14.5f, 650))
+                        Text(stringResource(R.string.wan_title), style = sans(14.5f, 650))
                         Text(
                             wanSummary(wan, wanRows.size),
                             style = sans(11f, 400, Wrt.TextDim),
@@ -1711,14 +1740,14 @@ fun NetworkHomeScreen(
                     ) {
                         val tone = if (upstream.up) Wrt.Green else Wrt.Amber
                         InfoChip(
-                            text = if (upstream.up) "Connected" else "Down",
+                            text = stringResource(if (upstream.up) R.string.network_hub_wan_connected else R.string.network_hub_wan_down),
                             color = tone,
                             border = tone.copy(alpha = 0.4f),
                             dot = tone,
                         )
                         upstream.address.takeIf { it.isNotEmpty() }?.let { InfoChip(it) }
                         upstream.v6Prefix.takeIf { it.isNotEmpty() }?.let {
-                            InfoChip("PD ${it.substringAfter("::")}".ifBlank { "PD" })
+                            InfoChip("PD ${it.substringAfter("::")}".ifBlank { "PD" }) // i18n-keep-all: IPv6 prefix delegation, the standard's abbreviation
                         }
                     }
                     live?.rates?.get(upstream.device)?.let { (down, up) ->
@@ -1736,7 +1765,7 @@ fun NetworkHomeScreen(
                                 // for, so it scales to its own peak.
                                 maxY = 0f,
                             )
-                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.AccentInk))
+                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.AccentInk)) // i18n-keep-all: the unit
                         }
                     }
                 }
@@ -1753,7 +1782,7 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.RadioWaves, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("Wireless", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.wifi_title), style = sans(14.5f, 650))
                     Text(
                         wirelessSummary(store),
                         style = mono(10.5f, 500, if (store?.radios?.any { !store.radioEnabled(it.section) } == true) Wrt.Amber else Wrt.TextDim),
@@ -1775,7 +1804,7 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.Shield, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("Firewall & security", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.firewall_title), style = sans(14.5f, 650))
                     Text(
                         firewallSummary(firewall),
                         style = mono(10.5f, 500, Wrt.TextDim),
@@ -1799,7 +1828,7 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.Funnel, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("DNS ad-blocking", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.adblock_title), style = sans(14.5f, 650))
                     val abState = adblock?.state?.takeIf { adblock.loaded }
                     Text(
                         adblockSummary(adblock),
@@ -1826,7 +1855,7 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.Key, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("VPN · WireGuard", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.wireguard_title), style = sans(14.5f, 650))
                     val wgState = wireguard?.state?.takeIf { wireguard.loaded }
                     Text(
                         wireguardSummary(wireguard),
@@ -1853,7 +1882,7 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.Forwarding, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("Static routes", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.routes_title), style = sans(14.5f, 650))
                     Text(
                         routesSummary(routes),
                         style = mono(10.5f, 500, Wrt.TextDim),
@@ -1877,7 +1906,8 @@ fun NetworkHomeScreen(
             ) {
                 Icon(WrtIcons.Mesh, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
                 Column(Modifier.weight(1f)) {
-                    Text("Mesh", style = sans(14.5f, 650))
+                    Text(stringResource(R.string.mesh_title), style = sans(14.5f, 650))
+
                     Text(
                         meshSummary(mesh, meshRow, meshNodeCount),
                         style = mono(10.5f, 500, Wrt.TextDim),
@@ -1893,84 +1923,100 @@ fun NetworkHomeScreen(
 }
 
 /** "node of Attic" / "2 nodes · hand-off on" — the section's shape before going in. */
+@Composable
 private fun meshSummary(
     mesh: com.vivekkaushik.wrtpulse.data.MeshStore?,
     row: com.vivekkaushik.wrtpulse.db.RouterEntity?,
     nodes: Int,
 ): String {
-    if (mesh == null) return "not connected"
-    if (row?.isMeshNode == true) return "this router is a node · ${row.meshBackhaul ?: ""} backhaul".trim()
-    if (!mesh.loaded) return mesh.error ?: "nodes · hand-off · mesh link"
+    if (mesh == null) return stringResource(R.string.network_hub_not_connected)
+    if (row?.isMeshNode == true) {
+        return com.vivekkaushik.wrtpulse.ops.Backhaul.of(row.meshBackhaul)?.let { stringResource(R.string.network_hub_mesh_node, stringResource(it.inline)) }
+            ?: stringResource(R.string.network_hub_mesh_node_unknown)
+    }
+    if (!mesh.loaded) return mesh.error?.resolve() ?: stringResource(R.string.network_hub_mesh_idle)
     val parts = mutableListOf<String>()
-    parts += if (nodes == 0) "no nodes" else "$nodes node${if (nodes == 1) "" else "s"}"
-    parts += if (mesh.roamingOn) "hand-off on" else "hand-off off"
-    if (mesh.meshIface != null) parts += if (mesh.meshUp) "mesh link up" else "mesh link down"
+    parts += if (nodes == 0) stringResource(R.string.network_hub_mesh_no_nodes)
+        else pluralStringResource(R.plurals.network_hub_mesh_nodes, nodes, nodes)
+    parts += stringResource(if (mesh.roamingOn) R.string.network_hub_mesh_handoff_on else R.string.network_hub_mesh_handoff_off)
+    if (mesh.meshIface != null) {
+        parts += stringResource(if (mesh.meshUp) R.string.network_hub_mesh_link_up else R.string.network_hub_mesh_link_down)
+    }
     return parts.joinToString(" · ")
 }
 
 /** "adblock · on · 76,412 names", "AdGuard Home · running", or that there is no blocker. */
+@Composable
 private fun adblockSummary(ab: com.vivekkaushik.wrtpulse.data.AdblockStore?): String {
-    if (ab == null) return "not connected"
+    if (ab == null) return stringResource(R.string.network_hub_not_connected)
     val state = ab.state
-    if (!ab.loaded || state == null) return ab.error ?: "reading…"
-    return com.vivekkaushik.wrtpulse.ops.Adblock.hubSummary(state)
+    if (!ab.loaded || state == null) return ab.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+    return com.vivekkaushik.wrtpulse.ops.Adblock.hubSummary(state).resolve()
 }
 
 /** "wg0 up · 2 of 3 peers seen in 24 h", or that there is no WireGuard at all. */
+@Composable
 private fun wireguardSummary(wg: com.vivekkaushik.wrtpulse.data.WireGuardStore?): String {
     // No router: the demo router's wg0, which the page shows too.
-    if (wg == null) return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.wg)
+    if (wg == null) return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(com.vivekkaushik.wrtpulse.data.Demo.wg).resolve()
     val state = wg.state
-    if (!wg.loaded || state == null) return wg.error ?: "reading…"
-    return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(state)
+    if (!wg.loaded || state == null) return wg.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+    return com.vivekkaushik.wrtpulse.ops.WireGuard.hubSummary(state).resolve()
 }
 
 /** "3 routes · 2 in kernel" — the section's shape before going in. */
+@Composable
 private fun routesSummary(routes: com.vivekkaushik.wrtpulse.data.RouteStore?): String {
-    if (routes == null) return "not connected"
-    if (!routes.loaded) return routes.error ?: "opens to read"
+    if (routes == null) return stringResource(R.string.network_hub_not_connected)
+    if (!routes.loaded) return routes.error?.resolve() ?: stringResource(R.string.network_hub_opens_to_read)
     val rows = routes.rows().filter { !it.deleting }
-    if (rows.isEmpty()) return "none configured · ${routes.kernel.size} in kernel table"
+    if (rows.isEmpty()) {
+        return pluralStringResource(R.plurals.network_hub_routes_none, routes.kernel.size, routes.kernel.size)
+    }
     val live = rows.count { it.live != null }
-    return "${rows.size} route${if (rows.size == 1) "" else "s"} · $live in kernel"
+    return pluralStringResource(R.plurals.network_hub_routes, rows.size, rows.size, live)
 }
 
 /** "fw4 · 3 forwards · 12 rules" — the section's shape before going in. */
+@Composable
 private fun firewallSummary(fw: com.vivekkaushik.wrtpulse.data.FirewallStore?): String {
-    if (fw == null) return "not connected"
-    if (!fw.loaded) return fw.error ?: "opens to read"
+    if (fw == null) return stringResource(R.string.network_hub_not_connected)
+    if (!fw.loaded) return fw.error?.resolve() ?: stringResource(R.string.network_hub_opens_to_read)
     val f = fw.forwardRows().count { it.enabled }
     val r = fw.ruleRows().size
     return listOfNotNull(
         fw.engine?.engine,
-        "$f forward${if (f == 1) "" else "s"}",
-        "$r rule${if (r == 1) "" else "s"}",
-        if (fw.dmz().enabled) "DMZ on" else null,
+        pluralStringResource(R.plurals.network_hub_forwards, f, f),
+        pluralStringResource(R.plurals.network_hub_rules, r, r),
+        if (fw.dmz().enabled) stringResource(R.string.network_hub_dmz_on) else null,
     ).joinToString(" · ")
 }
 
 /** "wan pppoe · wan6 dhcpv6" — which uplinks exist, without opening the screen. */
+@Composable
 private fun wanSummary(wan: com.vivekkaushik.wrtpulse.data.WanStore?, count: Int): String {
-    if (wan == null) return "not connected"
-    if (!wan.loaded) return wan.error ?: "reading…"
+    if (wan == null) return stringResource(R.string.network_hub_not_connected)
+    if (!wan.loaded) return wan.error?.resolve() ?: stringResource(R.string.network_hub_reading)
     val rows = wan.wanRows()
-    if (rows.isEmpty()) return "no uplink of its own"
-    return rows.joinToString(" · ") { row ->
-        row.section + " " + com.vivekkaushik.wrtpulse.data.WanStore.protoLabel(row.proto).lowercase() +
-            if (row.primary && count > 1) " (primary)" else ""
-    }
+    if (rows.isEmpty()) return stringResource(R.string.network_hub_wan_none)
+    return rows.map { row ->
+        // The section and its protocol's name, both OpenWrt's.
+        val line = row.section + " " + com.vivekkaushik.wrtpulse.data.WanStore.protoLabel(row.proto).resolve().lowercase()
+        if (row.primary && count > 1) stringResource(R.string.network_hub_wan_primary, line) else line
+    }.joinToString(" · ")
 }
 
 /** "3 interfaces · 2 radios · radio0 off" — enough to know whether to go in. */
+@Composable
 private fun wirelessSummary(store: WifiStore?): String {
-    if (store == null) return "not connected"
-    if (!store.loaded) return store.error ?: "reading…"
+    if (store == null) return stringResource(R.string.network_hub_not_connected)
+    if (!store.loaded) return store.error?.resolve() ?: stringResource(R.string.network_hub_reading)
     val ifaces = store.networks.size + store.drafts.size
     val off = store.radios.filter { !store.radioEnabled(it.section) }.map { it.section }
     return listOfNotNull(
-        "$ifaces interface${if (ifaces == 1) "" else "s"}",
-        "${store.radios.size} radio${if (store.radios.size == 1) "" else "s"}",
-        if (off.isEmpty()) null else "${off.joinToString(", ")} off",
+        pluralStringResource(R.plurals.network_hub_wifi_interfaces, ifaces, ifaces),
+        pluralStringResource(R.plurals.network_hub_wifi_radios, store.radios.size, store.radios.size),
+        if (off.isEmpty()) null else stringResource(R.string.network_hub_wifi_off, off.joinToString(", ")),
     ).joinToString(" · ")
 }
 
@@ -1978,7 +2024,7 @@ private fun wirelessSummary(store: WifiStore?): String {
 @Composable
 private fun RadioRow(store: WifiStore, radio: WifiRadio, onClick: () -> Unit) {
     val on = store.radioEnabled(radio.section)
-    val channel = store.value(radio.section, "channel", radio.channel)
+    val channel = store.value(radio.section, "channel", radio.channel) // i18n-keep: uci option
     val nets = store.networks.count { it.device == radio.section }
     Row(
         Modifier
@@ -1998,18 +2044,18 @@ private fun RadioRow(store: WifiStore, radio: WifiRadio, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(radio.section, style = sans(13.5f, 650, if (on) Wrt.TextPrimary else Wrt.TextSecondary))
                 MonoTag(radio.band, size = 9f)
-                if (!on) Badge("OFF", Wrt.Amber)
+                if (!on) Badge(stringResource(R.string.wifi_badge_off), Wrt.Amber)
             }
             Text(
-                if (on) "ch $channel · ${ChannelPlan.widthLabel(radio.htmode)} · $nets network${if (nets == 1) "" else "s"}"
-                else "switched off · $nets network${if (nets == 1) "" else "s"} silent",
+                if (on) pluralStringResource(R.plurals.wifi_radio_row_on, nets, channel, ChannelPlan.widthLabel(radio.htmode), nets)
+                else pluralStringResource(R.plurals.wifi_radio_row_off, nets, nets),
                 style = mono(10.5f, 500, if (on) Wrt.TextDim else Wrt.Amber),
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
         // The toggle that was missing when an SSID sat on a dead radio looking healthy.
         WToggle(on) {
-            store.stage(radio.section, "disabled", if (radio.disabled) "1" else "0", if (on) "1" else "0")
+            store.stage(radio.section, "disabled", if (radio.disabled) "1" else "0", if (on) "1" else "0") // i18n-keep: uci option
         }
         Icon(WrtIcons.ChevronRight, null, Modifier.size(13.dp), tint = Wrt.TextDim)
     }
@@ -2089,7 +2135,7 @@ fun WifiSection(
     fun resetTo(next: WifiRoute) { stack.clear(); stack.add(next) }
     var addingOn by remember { mutableStateOf<String?>(null) }
     var uciSection by remember { mutableStateOf<String?>(null) }
-    var uciText by remember { mutableStateOf<String?>(null) }
+    var uciText by remember { mutableStateOf<com.vivekkaushik.wrtpulse.text.UiText?>(null) }
     // The access point on the share sheet. The section outlives the sheet's closing so the
     // sheet slides away with its content still in it.
     var shareSection by remember { mutableStateOf<String?>(null) }
@@ -2280,7 +2326,7 @@ fun WifiSection(
         is WifiRoute.Interfaces -> Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
             // On-air status and client counts go stale the same way the WAN chip did.
             com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WIFI_REFRESH_MS)
-            FormTopBar("Wireless", { pop() }) { MonoTag(routerName, size = 10.5f) }
+            FormTopBar(stringResource(R.string.wifi_title), { pop() }) { MonoTag(routerName, size = 10.5f) }
             if (store != null) {
                 Box(Modifier.weight(1f)) {
                     InterfacesScreen(
@@ -2295,8 +2341,8 @@ fun WifiSection(
                 if (store.pendingCount > 0) {
                     FormActionBar(
                         pendingCount = store.pendingCount,
-                        countLabel = if (store.pendingCount == 1) "1 pending change" else "${store.pendingCount} pending changes",
-                        saveLabel = "Review & Apply",
+                        countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
+                        saveLabel = stringResource(R.string.common_review_apply),
                         saveEnabled = true,
                         onCancel = onRevert,
                         onSave = onReviewApply,
@@ -2345,12 +2391,13 @@ fun WifiSection(
             onCancel = { addingOn = null },
             onContinue = { radio, mode ->
                 addingOn = null
-                push(if (mode == "sta") WifiRoute.ClientScan(radio) else WifiRoute.ApForm(radio, null, null))
+                push(if (mode == "sta") WifiRoute.ClientScan(radio) else WifiRoute.ApForm(radio, null, null)) // i18n-keep: uci mode
+
             },
         )
     }
     SheetHost(visible = uciSection != null, onDismiss = { uciSection = null }) {
-        UciSheetContent(uciSection.orEmpty(), uciText) { uciSection = null }
+        UciSheetContent(uciSection.orEmpty(), uciText?.resolve()) { uciSection = null }
     }
     SheetHost(visible = shareOpen, onDismiss = { shareOpen = false }) {
         shareSection?.let { section -> store?.share(section) }?.let { share ->
