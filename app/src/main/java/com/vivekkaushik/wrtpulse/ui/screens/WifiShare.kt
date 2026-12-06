@@ -276,7 +276,7 @@ private fun copySecret(context: Context, secret: String) {
 }
 
 /** One pixel per module, quiet zone included. */
-private fun BitMatrix.toBitmap(): Bitmap {
+internal fun BitMatrix.toBitmap(): Bitmap {
     val pixels = IntArray(width * height) { i -> if (get(i % width, i / width)) QR_INK else QR_PAPER }
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 }

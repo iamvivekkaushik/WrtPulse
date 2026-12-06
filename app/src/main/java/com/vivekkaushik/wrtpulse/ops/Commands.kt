@@ -2732,6 +2732,106 @@ object Commands {
             "else opkg update >/dev/null 2>&1; opkg install $WG_PACKAGE >/dev/null; fi; " +
             "command -v wg"
 
+    // ---- Add peer (#20) ----
+
+    /** Where Add peer keeps a new peer's private key on the router, from the form until Apply fetches it. */
+    const val WG_PEER_DIR_PREFIX = "/tmp/wrtpulse-wg."
+
+    /** A key folder [wgPeerPrepare] made: mktemp's six letters and digits, and nothing else. */
+    private val WG_PEER_DIR = Regex("^/tmp/wrtpulse-wg\\.[A-Za-z0-9]{6}$")
+
+    fun safePeerDir(dir: String): Boolean = WG_PEER_DIR.matches(dir)
+
+    /** The key folders the generator itself leaves out: an hour after a form opened, it was closed long ago. */
+    private const val WG_PEER_SWEEP =
+        "find /tmp -maxdepth 1 -type d -name 'wrtpulse-wg.*' -mmin +60 -exec rm -rf {} \\; 2>/dev/null"
+
+    /**
+     * Add peer's keys, made when the form opens, and what the form offers. With umask 077 the
+     * folder is the owner's alone and the key file 0600. `wg genkey` writes the private key into
+     * the file and `wg pubkey` reads it from there, so the key is never on a command line, in a
+     * process list or in the shell's history, and it doesn't leave the router: only the folder's
+     * name and the public key are printed. Folders left by forms an hour old or more go first.
+     *
+     * Then what the form fills in: the interface's public key (from uci's private key, piped
+     * into `wg pubkey` on the router, so it is known while the interface is down), the names
+     * dynamic DNS keeps registered ([DDNS_HOSTS], #21), netifd's interfaces for the LAN subnet
+     * and the WAN address, how many network changes uci holds uncommitted (only the count), and
+     * the WireGuard part of uci ([WG_UCI]).
+     */
+    fun wgPeerPrepare(iface: String): String {
+        require(safeIfaceName(iface)) { "not an interface name: $iface" }
+        return "umask 077; $WG_PEER_SWEEP; " +
+            "d=\$(mktemp -d ${WG_PEER_DIR_PREFIX}XXXXXX) || exit 1; " +
+            "if ! { wg genkey > \"\$d/key\" && wg pubkey < \"\$d/key\" > \"\$d/pub\"; }; then rm -rf \"\$d\"; exit 1; fi; " +
+            sectioned(
+                listOf(
+                    "dir" to "echo \"\$d\"",
+                    "pub" to "cat \"\$d/pub\"",
+                    "server" to "{ uci -q get network.'${escapeValue(iface)}'.private_key | wg pubkey; } 2>/dev/null || true",
+                    "hosts" to DDNS_HOSTS,
+                    "dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
+                    "changes" to "uci -q changes network | wc -l",
+                    "uci" to WG_UCI,
+                )
+            )
+    }
+
+    /** What the form shows of [wgPeerPrepare]: the key pipeline; the whole command is a tap away. */
+    const val WG_PEER_KEYGEN_SHOWN = "umask 077; wg genkey > \$d/key; wg pubkey < \$d/key"
+
+    /** The only lines an Add peer batch may hold: one named `wireguard_<iface>` section and its four options. */
+    private val WG_PEER_OP = Regex(
+        "^set network\\.wgpeer_[a-z0-9_]{1,57}(?:=wireguard_[A-Za-z0-9_]{1,64}" +
+            "|\\.description='[A-Za-z0-9][A-Za-z0-9._-]{0,31}'" +
+            "|\\.public_key='[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]='" +
+            "|\\.allowed_ips='(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32')$"
+    )
+
+    fun wgPeerOpAllowed(op: String): Boolean = WG_PEER_OP.matches(op)
+
+    /**
+     * Writes the new peer: the batch on stdin ([wgPeerBatch]), then the commit. Every line is
+     * a `set` of a named section, so running it twice writes the same peer, not two. No key is
+     * in it but the peer's public one.
+     */
+    fun wgPeerApply(ops: List<String>): String {
+        require(ops.isNotEmpty() && ops.all { wgPeerOpAllowed(it) }) { "not an Add peer line: $ops" }
+        return "uci batch && uci commit network"
+    }
+
+    fun wgPeerBatch(ops: List<String>): ByteArray = (ops.joinToString("\n") + "\n").toByteArray()
+
+    /** [wgPeerApply] as the review shows it, then the restart when [restart]. */
+    fun wgPeerApplyShown(ops: List<String>, iface: String, restart: Boolean): List<String> = buildList {
+        add("uci batch <<'EOF'   # on stdin")
+        addAll(ops)
+        add("EOF")
+        add("uci commit network")
+        if (restart) add(wgUp(iface))
+    }
+
+    /**
+     * Brings the new peer's private key to the phone: whether the file was there, then the key.
+     * It deletes nothing: a reply lost on the way leaves the key for the retry. The phone checks
+     * the key against the public key uci was given, and only then deletes the router's copy
+     * with [wgPeerDiscard], a second command.
+     */
+    fun wgPeerFetch(dir: String): String {
+        require(safePeerDir(dir)) { "not a key folder: $dir" }
+        return "d='$dir'; if [ ! -s \"\$d/key\" ]; then echo $SECTION missing; exit 3; fi; " +
+            "echo $SECTION key; cat \"\$d/key\""
+    }
+
+    /** What the QR page shows of [wgPeerFetch], then of the [wgPeerDiscard] after it. */
+    fun wgPeerFetchShown(dir: String): List<String> = listOf("cat $dir/key", "rm -rf $dir")
+
+    /** Cancel, or a fetched key checked: the folder goes. */
+    fun wgPeerDiscard(dir: String): String {
+        require(safePeerDir(dir)) { "not a key folder: $dir" }
+        return "rm -rf '$dir'; if [ -e '$dir' ]; then echo left; else echo gone; fi"
+    }
+
     // -----------------------------------------------------------------------
     // UPnP & NAT-PMP — Firewall & security › UPnP & NAT-PMP
     // -----------------------------------------------------------------------
