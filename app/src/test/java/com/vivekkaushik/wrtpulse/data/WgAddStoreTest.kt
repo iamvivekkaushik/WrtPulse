@@ -307,6 +307,31 @@ class WgAddStoreTest {
         assertFalse(router.sent().contains(WgAddKeys.PRIV))
     }
 
+    /**
+     * The change journal (#25) gets the add, as the review showed it, with its verdict. The new
+     * peer's private key never reaches it: not on a clean add, not when the fetch drops and is
+     * retried, not when the batch is refused.
+     */
+    @Test
+    fun `the change journal lists the add and never the private key`() = runTest {
+        val setups: List<(WgAddRouter) -> Unit> = listOf({}, { it.dropOnFetch = true }, { it.batchFails = true }, { it.dropOnIfup = true })
+        setups.forEach { setup ->
+            val router = WgAddRouter(target).apply(setup)
+            val sink = ListSink()
+            val session = session(router).also { it.journal = testJournal(sink) }
+            val s = WireGuardStore(session, settleStepMs = 1, settleTries = 3).also { it.load() }
+            s.fill()
+            s.applyAdd()
+            s.retryFetch()
+            s.finishAdd()
+            val e = sink.entries.single()
+            assertEquals(JournalArea.Vpn, e.area)
+            assertEquals("Add peer vivek-phone to wg0", e.title)
+            assertTrue(e.diff.contains("+ network.wgpeer_vivek_phone.allowed_ips='10.8.0.3/32'"))
+            assertFalse("journal carried the key: ${e.everything()}", e.everything().contains(WgAddKeys.PRIV))
+        }
+    }
+
     @Test
     fun `Done without the key deletes the router's copy`() = runTest {
         val router = WgAddRouter(target).apply { dropOnFetch = true }

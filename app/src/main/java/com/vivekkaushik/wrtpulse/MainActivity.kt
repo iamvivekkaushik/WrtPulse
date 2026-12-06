@@ -87,6 +87,7 @@ import com.vivekkaushik.wrtpulse.data.SshKeyStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.TerminalSessions
 import com.vivekkaushik.wrtpulse.data.WifiStore
+import com.vivekkaushik.wrtpulse.data.closeOnCancel
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.SshKeys
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -244,6 +245,16 @@ private fun WrtPulseApp() {
 
     // Live feeds exist only while the main scaffold is on screen and a session is live.
     val session = if (dest == Dest.Main) WrtRuntime.session else null
+    // This router's change journal (#25): every store writes its applies here. Set before any
+    // store below can apply; the insert runs in the app's scope, so leaving a page never loses one.
+    val journalSink = remember { com.vivekkaushik.wrtpulse.data.RoomJournalSink(WrtRuntime.db.journal()) }
+    @Suppress("UNUSED_VARIABLE")
+    val sessionJournal = remember(session) {
+        session?.let { s ->
+            s.journal ?: com.vivekkaushik.wrtpulse.data.Journal(s.target.pinScope, journalSink, WrtRuntime.io)
+                .also { s.journal = it }
+        }
+    }
     val telemetry = remember(session) { session?.let { Telemetry(it) } }
     val inventory = remember(session) { session?.let { Inventory(it) } }
     val wifiStore = remember(session) { session?.let { WifiStore(it) } }
@@ -535,6 +546,11 @@ private fun WrtPulseApp() {
     var servicesOpen by remember { mutableStateOf(false) }
     var ledsOpen by remember { mutableStateOf(false) }
     var schedulesOpen by remember { mutableStateOf(false) }
+    var journalOpen by remember { mutableStateOf(false) }
+    // This router's change journal (#25), newest first; the demo router's when there is no session.
+    val journalEntries by remember(session) {
+        session?.let { journalSink.entries(it.target.pinScope) } ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsState(initial = null)
     var firmwareOpen by remember { mutableStateOf(false) }
     var resetOpen by remember { mutableStateOf(false) }
     var countryOpen by remember { mutableStateOf(false) }
@@ -744,6 +760,7 @@ private fun WrtPulseApp() {
                             runCatching { WrtRuntime.db.routers().delete(e.id) }
                             runCatching { WrtRuntime.hostKeys.forget(e.sshTarget) }
                             runCatching { snippetStore.forgetRouter(e.identity) }
+                            runCatching { WrtRuntime.db.journal().deleteForRouter(e.identity) }
                         }
                         prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },
@@ -1169,6 +1186,14 @@ private fun WrtPulseApp() {
                                         latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
                                         onBack = { servicesOpen = false },
                                     )
+                                } else if (journalOpen) {
+                                    com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
+                                        entries = if (session == null) remember { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) } else journalEntries,
+                                        routerName = currentRouter,
+                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                        demo = session == null,
+                                        onBack = { journalOpen = false },
+                                    )
                                 } else if (schedulesOpen && !timeOpen) {
                                     CronScreen(
                                         store = cronStore,
@@ -1250,6 +1275,8 @@ private fun WrtPulseApp() {
                                         onOpenServices = { servicesOpen = true },
                                         onOpenLeds = { ledsOpen = true },
                                         onOpenSchedules = { schedulesOpen = true },
+                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0).size else journalEntries?.size,
+                                        onOpenJournal = { journalOpen = true },
                                         onOpenFirmware = { firmwareOpen = true },
                                         onOpenReset = { resetOpen = true },
                                         onOpenCountry = { countryOpen = true },
@@ -1262,12 +1289,20 @@ private fun WrtPulseApp() {
                                         onSetHostname = { hostname ->
                                             val session = WrtRuntime.session
                                             if (session == null) "Not connected." else {
+                                                val command = com.vivekkaushik.wrtpulse.ops.Commands.setHostname(hostname)
+                                                val journal = session.journal?.begin(
+                                                    com.vivekkaushik.wrtpulse.data.JournalArea.System, "System",
+                                                    "Hostname ${flow.board?.hostname ?: "?"} → $hostname", commands = listOf(command),
+                                                ).closeOnCancel()
+                                                // A cancel is passed on, so the journal says the screen was left, not refused.
                                                 val out = runCatching {
-                                                    session.exec(com.vivekkaushik.wrtpulse.ops.Commands.setHostname(hostname), timeoutMs = 20_000)
-                                                }.getOrNull()
+                                                    session.exec(command, timeoutMs = 20_000)
+                                                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
                                                 if (out == null || !out.ok) {
-                                                    "The router did not take it" + (out?.stderr?.trim()?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ".")
+                                                    ("The router did not take it" + (out?.stderr?.trim()?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: "."))
+                                                        .also { journal?.failed(it, exitCode = out?.exitCode) }
                                                 } else {
+                                                    journal?.kept(readBack = "the router took it", rollback = "none armed")
                                                     val old = flow.board?.hostname
                                                     flow.hostnameChanged(hostname)
                                                     // The list's name for it follows only while it still is the old
@@ -1293,7 +1328,7 @@ private fun WrtPulseApp() {
                                 if (picked != MainTab.System) {
                                     logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
                                     servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
-                                    schedulesOpen = false
+                                    schedulesOpen = false; journalOpen = false
                                     countryOpen = false; sshKeysOpen = false; backupOpen = false
                                     rootPwOpen = false
                                     aboutOpen = false
@@ -1423,6 +1458,7 @@ private fun WrtPulseApp() {
             dest == Dest.Main && tab == MainTab.System && diagnosticsOpen -> diagnosticsOpen = false
             dest == Dest.Main && tab == MainTab.System && timeOpen -> timeOpen = false
             dest == Dest.Main && tab == MainTab.System && schedulesOpen -> schedulesOpen = false
+            dest == Dest.Main && tab == MainTab.System && journalOpen -> journalOpen = false
             dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }

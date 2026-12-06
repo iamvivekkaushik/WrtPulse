@@ -336,6 +336,8 @@ class SqmStore(
             } catch (e: SshException) {
                 return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
             }
+            val diff = JournalTitles.diff(diffLines())
+            journal = session.journal?.begin(JournalArea.Network, "Network › Smart queue (SQM)", JournalTitles.of("Smart queue", diff), diff, listOf(command)).closeOnCancel()
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -372,8 +374,13 @@ class SqmStore(
         return done
     }
 
+    /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
+    private var journal: JournalHandle? = null
+
     private fun applied(kept: Boolean, message: String): Boolean {
         outcome = SqmOutcome(kept, message)
+        journal?.let { if (kept) it.kept(readBack = message, rollback = "none armed") else it.failed(message) }
+        journal = null
         afterApply?.invoke(kept)
         return kept
     }
@@ -423,7 +430,11 @@ class SqmStore(
      * Runs the install the user approved, then re-reads: run.sh and the init script have to be
      * on the router now, not just a clean exit. It shapes nothing itself.
      */
-    suspend fun install(): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(): String =
+        session.journal.action(JournalArea.System, "Network › Smart queue (SQM)", "Install sqm-scripts", listOf(Commands.SQM_INSTALL)) { installRun() }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {

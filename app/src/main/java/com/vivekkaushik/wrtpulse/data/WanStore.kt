@@ -1062,12 +1062,18 @@ class WanStore(private val session: RouterSession) : Refreshable {
         cycling = section
         error = null
         notice = null
+        val journal = session.journal?.begin(
+            JournalArea.Network, "Network › Internet & WAN",
+            "${if (command.startsWith("ifdown")) "Stop" else "Restart"} $section", commands = listOf(command),
+        ).closeOnCancel()
         try {
             session.exec(command, timeoutMs = 30_000).requireOk(command.substringBefore(' '))
             load()
             notice = done
+            journal?.kept(readBack = done, rollback = "none armed")
         } catch (e: SshException) {
             error = "${command.substringBefore(' ')} $section failed: ${e.message}"
+            journal?.failed(error)
         } finally {
             cycling = null
         }
@@ -1195,6 +1201,10 @@ class WanStore(private val session: RouterSession) : Refreshable {
             if ("firewall" in packages) append("; ").append(Commands.FIREWALL_RELOAD).append(" >/dev/null 2>&1; :")
         }
     }
+
+    /** The PPPoE passwords staged in this batch, old and new, for the journal to mask (#25). */
+    private fun secretsStaged(): List<String> =
+        staged.filterKeys { it.endsWith(".password") }.values.flatMap { listOf(it.first, it.second) }
 
     fun commitLine(): String {
         val packages = packages().ifEmpty { listOf("network") }
@@ -1431,21 +1441,36 @@ class WanStore(private val session: RouterSession) : Refreshable {
         // fine, but the router's own reload is slower, so the app gets longer to come back.
         val window = if (touchesSwitch()) maxOf(seconds, SWITCH_ROLLBACK_SECONDS) else seconds
         val script = Commands.wanApply(ops(), packages(), reloadCommand(), window)
+        val diff = JournalTitles.diff(diffLines())
+        val journal = session.journal?.begin(
+            JournalArea.Network, "Network › Internet & WAN", JournalTitles.of("Internet & WAN", diff), diff,
+            listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
+            secrets = secretsStaged(),
+        )
+        // What a cancel finds armed: until the confirm has answered, the router's watcher puts
+        // the old config back by itself.
+        var armed = "armed $window s · not confirmed; the router's watcher puts the old config back"
         return try {
             beforeApply?.invoke()
+            // Armed only now: leaving during the snapshot sent nothing, and writes no entry.
+            journal.closeOnCancel { armed }
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             // Re-reading is the confirmation. If the link went with the change, this throws,
             // and the router puts the old config back on its own.
             load()
             session.exec(Commands.WAN_CONFIRM, timeoutMs = 15_000)
+            armed = "armed $window s · disarmed"
             revert()
             load()
             notice = "Applied — rollback disarmed"
+            journal?.kept(readBack = "re-read after the reload, as staged", rollback = "armed $window s · disarmed")
             afterApply?.invoke(true)
             true
         } catch (e: SshException) {
             error = e.message
             checkRollback()
+            if (rolledBack) journal?.rolledBack(e.message, rollback = "armed $window s · the router put the old config back")
+            else journal?.failed(e.message, rollback = "armed $window s")
             afterApply?.invoke(false)
             false
         } finally {

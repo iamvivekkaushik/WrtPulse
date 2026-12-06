@@ -149,8 +149,21 @@ class WireGuardStore(
         applying = true
         acting = iface to action
         outcome = null
+        val journal = session.journal?.begin(
+            JournalArea.Vpn, "Network › VPN · WireGuard", "${action.label} $iface",
+            commands = listOf(if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)),
+        ).closeOnCancel()
         try {
-            return withContext(NonCancellable) { finish(send(iface, action, rides)) }
+            return withContext(NonCancellable) {
+                finish(send(iface, action, rides)).also { o ->
+                    when (o.tone) {
+                        WgOutcome.Tone.OK -> journal?.kept(readBack = o.message, rollback = "none armed")
+                        // The stop took this app's own connection, as the page warned: it ran.
+                        WgOutcome.Tone.CUT_OFF -> journal?.kept(readBack = o.message, rollback = "none armed", exitCode = null)
+                        else -> journal?.failed(o.message)
+                    }
+                }
+            }
         } finally {
             applying = false
             acting = null
@@ -404,6 +417,14 @@ class WireGuardStore(
             return false
         }
         val warnings = mutableListOf<String>()
+        // The journal (#25) gets the batch and the commands as the review shows them. Never the
+        // private key: it is fetched below and goes only into the QR page's WgPrivateKey, and the
+        // journal is told what ran, never what came back.
+        val journal = session.journal?.begin(
+            JournalArea.Vpn, "Network › VPN · WireGuard › Add peer", "Add peer ${f.draft.name} to $iface",
+            diff = JournalTitles.batch(ops),
+            commands = Commands.wgPeerApplyShown(ops, iface, f.prep.up) + Commands.wgPeerFetchShown(f.prep.dir),
+        ).closeOnCancel()
         val wrote = try {
             session.execWithInput(command, Commands.wgPeerBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
         } catch (e: SshException) {
@@ -412,6 +433,7 @@ class WireGuardStore(
         if (wrote != null && !wrote.ok) {
             addOutcome = "uci refused the batch (exit ${wrote.exitCode})" + (said(wrote)?.let { ": $it" } ?: ".") +
                 " The keys are still on the router; Cancel deletes them."
+            journal?.failed(addOutcome, exitCode = wrote.exitCode)
             read()
             return false
         }
@@ -469,6 +491,7 @@ class WireGuardStore(
         if (released) {
             addOutcome = "The peer was written, but the app disconnected from the router before the re-reads showed " +
                 "whether it took. Its key is still on the router, in /tmp, until the next Add peer there or a reboot."
+            journal?.failed(addOutcome, exitCode = wrote?.exitCode)
             return false
         }
         if (got == null || !got.inUci) {
@@ -480,6 +503,7 @@ class WireGuardStore(
                     "are still on the router, and Cancel deletes them."
             }
             addOutcome = why + warnings.joinToString("") { " $it" }
+            journal?.failed(addOutcome, exitCode = wrote?.exitCode)
             return false
         }
         if (f.prep.up && !got.live) {
@@ -506,6 +530,11 @@ class WireGuardStore(
             routerCopyGone = false,
             fetchError = null,
             canRetry = true,
+        )
+        journal?.kept(
+            readBack = (listOf(added.readBack) + warnings).joinToString(" "),
+            rollback = "none armed",
+            exitCode = wrote?.exitCode,
         )
         if (released(live)) {
             addStep = WgAddStep.Added(
@@ -602,7 +631,11 @@ class WireGuardStore(
      * Runs the install the user approved, then re-reads: `wg` has to be on the router now, not
      * just a clean exit. Nothing is configured or brought up.
      */
-    suspend fun install(): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(): String =
+        session.journal.action(JournalArea.System, "Network › VPN · WireGuard", "Install ${Commands.WG_PACKAGE}", listOf(Commands.WG_INSTALL)) { installRun() }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {

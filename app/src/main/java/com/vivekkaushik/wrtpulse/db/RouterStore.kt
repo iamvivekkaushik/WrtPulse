@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.vivekkaushik.wrtpulse.net.SshTarget
@@ -173,6 +174,57 @@ interface SnippetDao {
     suspend fun deleteForRouter(identity: String)
 }
 
+/**
+ * One entry of System › Change journal (#25), masked before it gets here. On this phone only;
+ * [JournalDao.add] keeps the newest [com.vivekkaushik.wrtpulse.data.Journal.CAP] per router.
+ * [diff] and [commands] are JSON arrays of lines.
+ */
+@Entity(tableName = "journal")
+data class JournalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** [RouterEntity.identity], as snippets key on it. */
+    val router: String,
+    val epochMs: Long,
+    val area: String,
+    val title: String,
+    val screen: String,
+    val result: String,
+    val why: String?,
+    val exitCode: Int?,
+    val readBack: String?,
+    val rollback: String?,
+    val diff: String,
+    val commands: String,
+)
+
+@Dao
+interface JournalDao {
+    /** Newest first. */
+    @Query("SELECT * FROM journal WHERE router = :router ORDER BY epochMs DESC, id DESC")
+    fun forRouter(router: String): Flow<List<JournalEntity>>
+
+    @Insert
+    suspend fun insert(entry: JournalEntity): Long
+
+    /** Everything past the newest [keep] of one router. */
+    @Query(
+        "DELETE FROM journal WHERE router = :router AND id NOT IN " +
+            "(SELECT id FROM journal WHERE router = :router ORDER BY epochMs DESC, id DESC LIMIT :keep)"
+    )
+    suspend fun trim(router: String, keep: Int)
+
+    /** The insert and the cap together, so the table never holds more than [keep] for a router. */
+    @Transaction
+    suspend fun add(entry: JournalEntity, keep: Int) {
+        insert(entry)
+        trim(entry.router, keep)
+    }
+
+    /** A forgotten router's journal goes with it. */
+    @Query("DELETE FROM journal WHERE router = :router")
+    suspend fun deleteForRouter(router: String)
+}
+
 @Dao
 interface RouterDao {
     @Query("SELECT * FROM routers ORDER BY lastSeenEpoch DESC")
@@ -244,11 +296,16 @@ interface RouterDao {
     suspend fun setGroup(id: Long, group: String?)
 }
 
-@Database(entities = [RouterEntity::class, ClientName::class, SnippetEntity::class], version = 8, exportSchema = false)
+@Database(
+    entities = [RouterEntity::class, ClientName::class, SnippetEntity::class, JournalEntity::class],
+    version = 9,
+    exportSchema = false,
+)
 abstract class WrtDb : RoomDatabase() {
     abstract fun routers(): RouterDao
     abstract fun clientNames(): ClientNameDao
     abstract fun snippets(): SnippetDao
+    abstract fun journal(): JournalDao
 
     companion object {
         /**
@@ -260,6 +317,13 @@ abstract class WrtDb : RoomDatabase() {
         internal const val CREATE_SNIPPETS =
             "CREATE TABLE IF NOT EXISTS `snippets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`title` TEXT NOT NULL, `command` TEXT NOT NULL, `routerIdentity` TEXT)"
+
+        /** The change journal's table exactly as Room creates it; `MigrationSqlTest` holds the two together. */
+        internal const val CREATE_JOURNAL =
+            "CREATE TABLE IF NOT EXISTS `journal` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`router` TEXT NOT NULL, `epochMs` INTEGER NOT NULL, `area` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`screen` TEXT NOT NULL, `result` TEXT NOT NULL, `why` TEXT, `exitCode` INTEGER, `readBack` TEXT, " +
+                "`rollback` TEXT, `diff` TEXT NOT NULL, `commands` TEXT NOT NULL)"
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -332,11 +396,18 @@ abstract class WrtDb : RoomDatabase() {
             }
         }
 
+        /** The change journal: one new table, nothing else touched. */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_JOURNAL)
+            }
+        }
+
         fun build(context: Context): WrtDb =
             Room.databaseBuilder(context, WrtDb::class.java, "wrtpulse.db")
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8,
+                    MIGRATION_7_8, MIGRATION_8_9,
                 )
                 .build()
     }

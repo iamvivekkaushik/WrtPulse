@@ -179,13 +179,17 @@ class LedStore(private val session: RouterSession) {
         applying = true
         error = null
         notice = null
+        // Journaled (#25) under what it does; the flash preview writes nothing and is left out.
+        val journal = session.journal?.begin(JournalArea.System, "System › LEDs", done.removeSuffix("."), commands = listOf(command)).closeOnCancel()
         return try {
             session.exec(command, timeoutMs = timeoutMs).requireOk("led apply")
             load()
             notice = done
+            journal?.kept(readBack = "LEDs re-read", rollback = "none armed")
             true
         } catch (e: SshException) {
             error = e.message
+            journal?.failed(e.message)
             false
         } finally {
             applying = false

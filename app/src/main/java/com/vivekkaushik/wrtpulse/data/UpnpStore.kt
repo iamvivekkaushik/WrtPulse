@@ -196,6 +196,11 @@ class UpnpStore(
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
         val command = if (onlyCommit) Commands.upnpCommit(want.service) else Commands.upnpApply(ops, want.service)
+        val diff = JournalTitles.diff(diffLines())
+        journal = session.journal?.begin(
+            JournalArea.Network, "Network › UPnP & NAT-PMP",
+            if (onlyCommit) "UPnP: commit what uci already holds" else JournalTitles.of("UPnP", diff), diff, listOf(command),
+        ).closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -234,8 +239,13 @@ class UpnpStore(
         return "Re-read: ${readBack(now)}, so uci has the change; $daemon."
     }
 
+    /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
+    private var journal: JournalHandle? = null
+
     private fun applied(kept: Boolean, o: UpnpOutcome): Boolean {
         outcome = o
+        journal?.let { if (kept) it.kept(readBack = o.message, rollback = "none armed") else it.failed(o.message) }
+        journal = null
         afterApply?.invoke(kept)
         return kept
     }
@@ -316,6 +326,11 @@ class UpnpStore(
         removing = lease.key
         outcome = null
         val pidBefore = s.pid
+        removeJournal = session.journal?.begin(
+            JournalArea.Network, "Network › UPnP & NAT-PMP",
+            "Remove mapping ${lease.proto} ${lease.extPort} → ${lease.intAddr}:${lease.intPort}",
+            commands = listOf(Commands.upnpRemove(lease)),
+        ).closeOnCancel()
         try {
             val result = try {
                 session.exec(Commands.upnpRemove(lease), timeoutMs = REMOVE_TIMEOUT_MS)
@@ -365,7 +380,16 @@ class UpnpStore(
         }
     }
 
-    private fun finish(o: UpnpOutcome): UpnpOutcome = o.also { outcome = it }
+    /** The journal entry (#25) of the removal in flight, closed by [finish]. */
+    private var removeJournal: JournalHandle? = null
+
+    private fun finish(o: UpnpOutcome): UpnpOutcome = o.also {
+        outcome = it
+        removeJournal?.let { j ->
+            if (o.tone == UpnpOutcome.Tone.FAILED) j.failed(o.message) else j.kept(readBack = o.message, rollback = "none armed")
+        }
+        removeJournal = null
+    }
 
     private suspend fun settleRemove(lease: UpnpLease, pidBefore: Int?): UpnpOutcome {
         repeat(settleTries) {
@@ -458,7 +482,11 @@ class UpnpStore(
      * Runs the install the user approved, then re-reads: miniupnpd has to be on the router now,
      * not just a clean exit. It turns nothing on; the re-read says whether an older config did.
      */
-    suspend fun install(): String {
+    /** Journaled (#25) as an install; the body is [installRun]. */
+    suspend fun install(): String =
+        session.journal.action(JournalArea.System, "Network › UPnP & NAT-PMP", "Install ${packageName()}", listOf(Commands.upnpInstall(packageName()))) { installRun() }
+
+    private suspend fun installRun(): String {
         if (applying) return "Failed: another change is still running."
         applying = true
         try {

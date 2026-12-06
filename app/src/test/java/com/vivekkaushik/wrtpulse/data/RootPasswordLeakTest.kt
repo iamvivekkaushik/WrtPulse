@@ -28,17 +28,19 @@ class RootPasswordLeakTest {
 
     private val target = SshTarget("192.168.1.1", identity = "home-gw")
 
-    private class Run(val router: FakeRootRouter, val store: RootPasswordStore)
+    private class Run(val router: FakeRootRouter, val store: RootPasswordStore, val journal: ListSink)
 
     private fun run(router: FakeRootRouter, prepare: (FakeRootRouter) -> Unit = {}): Run = runBlocking {
         val client = FakeRootClient(router)
         val signedInWith = router.password.toCharArray()
         val live = RouterSession(target, client, { SshAuth.Password(signedInWith.copyOf()) })
+        val journal = ListSink()
+        live.journal = testJournal(journal)
         val store = RootPasswordStore(live, client, signsInWithKey = false) { true }
         store.load()
         prepare(router)
         store.change(CANARY.toCharArray())
-        Run(router, store)
+        Run(router, store, journal)
     }
 
     /** Every scenario the screen can end in, including a passwd that echoes what it read. */
@@ -99,6 +101,18 @@ class RootPasswordLeakTest {
             assertTrue(shown.isNotEmpty())
             for (text in shown) assertFalse("shown text carried it: $text", text.contains(CANARY))
         }
+    }
+
+    /** The change journal (#25) lists every change, the command and the verdict; never the password. */
+    @Test
+    fun `the change journal has the change and never the password`() {
+        for (r in scenarios()) {
+            val e = r.journal.entries.single()
+            assertEquals("Change root password", e.title)
+            assertTrue(e.commands.single().startsWith(Commands.PASSWD_ROOT))
+            assertFalse("journal carried it: ${e.everything()}", e.everything().contains(CANARY))
+        }
+        assertEquals(JournalResult.Kept, scenarios().first().journal.entries.single().result)
     }
 
     @Test

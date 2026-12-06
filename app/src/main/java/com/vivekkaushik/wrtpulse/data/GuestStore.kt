@@ -230,7 +230,10 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
      * taken since, by the other kind's network made in between.
      */
     suspend fun create(cfg: GuestConfig): Boolean =
-        run(createOps(cfg.copy(routerIp = freeSubnet), kind), "${sentence(kind.noun)} is up.")
+        run(
+            createOps(cfg.copy(routerIp = freeSubnet), kind), "${sentence(kind.noun)} is up.",
+            title = "Create the ${kind.noun}", secrets = listOf(cfg.key),
+        )
 
     suspend fun remove(): Boolean {
         // Read again first: anonymous firewall sections are addressed by index, and an index
@@ -238,7 +241,10 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         load()
         if (error != null) return false
         val net = existing ?: return true
-        return run(removeOps(net, kind, networkUci, firewallCfg), "${sentence(kind.noun)} removed.", reload = removeReload(kind))
+        return run(
+            removeOps(net, kind, networkUci, firewallCfg), "${sentence(kind.noun)} removed.", reload = removeReload(kind),
+            title = "Remove the ${kind.noun}",
+        )
     }
 
     /** Enable/disable without tearing anything down — just the APs' `disabled` flag. */
@@ -246,7 +252,10 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         val net = existing ?: return false
         val ops = net.apSections.map { "set wireless.$it.disabled='${if (on) "0" else "1"}'" }
         val what = sentence(kind.noun)
-        return run(ops, if (on) "$what switched on." else "$what switched off.", listOf("wireless"), "wifi reload")
+        return run(
+            ops, if (on) "$what switched on." else "$what switched off.", listOf("wireless"), "wifi reload",
+            title = "${if (on) "Switch on" else "Switch off"} the ${kind.noun}",
+        )
     }
 
     private fun sentence(noun: String): String = noun.replaceFirstChar { it.uppercase() }
@@ -256,25 +265,34 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         done: String,
         packages: List<String> = listOf("wireless", "network", "dhcp", "firewall"),
         reload: String = RELOAD,
+        title: String,
+        secrets: List<String> = emptyList(),
     ): Boolean {
         if (ops.isEmpty() || applying) return true
         applying = true
         error = null
         notice = null
+        val journal = session.journal?.begin(
+            JournalArea.Wireless, "Network › Wireless › ${sentence(kind.noun)}", title, JournalTitles.batch(ops),
+            listOf(packages.joinToString(" && ") { "uci commit $it" } + " && $reload"), secrets,
+        ).closeOnCancel()
         return try {
             session.exec(Commands.uciBatch(ops, packages, reload), timeoutMs = 60_000)
                 .requireOk("uci batch")
             load()
             notice = done
+            journal?.kept(readBack = done, rollback = "none armed")
             true
         } catch (e: SshException) {
             // A wifi reload can drop the app's own Wi-Fi for a moment; a lost link right after
             // a committed batch is the reload biting, not a failure to apply.
             if (e is SshException.Disconnected || e is SshException.Timeout) {
                 notice = "$done The link dropped during the reload, which is expected on Wi-Fi."
+                journal?.kept(readBack = notice, rollback = "none armed", exitCode = null)
                 true
             } else {
                 error = e.message
+                journal?.failed(e.message)
                 false
             }
         } finally {

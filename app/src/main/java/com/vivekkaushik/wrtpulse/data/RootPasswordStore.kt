@@ -131,6 +131,13 @@ class RootPasswordStore(
         var ran: ExecResult? = null
         var lost: SshException? = null
         val stdin = Commands.passwdStdin(secret)
+        // The journal (#25) is told the command and the verdict, never the password: it goes on
+        // stdin, and every message this store writes is scrubbed of it already.
+        // Not closeOnCancel: the change runs NonCancellable to its end and closes it there.
+        journal = session.journal?.begin(
+            JournalArea.System, "System › Root password", "Change root password",
+            commands = listOf("${Commands.PASSWD_ROOT}   # the new password on stdin, never on a command line"),
+        )
         try {
             ran = session.execWithInput(Commands.PASSWD_ROOT, stdin, timeoutMs = 30_000)
         } catch (e: SshException) {
@@ -153,7 +160,7 @@ class RootPasswordStore(
             }
             return finish(PasswordChange.Failed(RootPassword.scrub(why, secret)), secret)
         }
-        return finish(verify(secret, moved), secret)
+        return finish(verify(secret, moved), secret, moved)
     }
 
     /** The router did not answer the fresh login last time: try it again with the same password. */
@@ -259,9 +266,35 @@ class RootPasswordStore(
             ran.stdout.trim().lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
         }.ifEmpty { "exit ${ran.exitCode}" }
 
-    /** Records the outcome. The password is kept only while a retry could use it. */
-    private fun finish(result: PasswordChange, secret: CharArray?): PasswordChange {
+    /** The journal entry of the change in flight, closed by [finish]. */
+    private var journal: JournalHandle? = null
+
+    /**
+     * Records the outcome. The password is kept only while a retry could use it. [moved]: root's
+     * entry changed, so a change not proven by a fresh login yet still landed, and is journaled
+     * kept while Check again can prove it; one the fresh login refused is journaled failed.
+     */
+    private fun finish(result: PasswordChange, secret: CharArray?, moved: Boolean? = null): PasswordChange {
         outcome = result
+        val j = journal
+        journal = null
+        if (j != null) {
+            when (result) {
+                is PasswordChange.Verified -> j.kept(
+                    readBack = if (result.byLogin) "root's entry changed, and a fresh login with the new password worked"
+                    else "root's entry in /etc/shadow changed; this router refuses root password logins, so that is the proof",
+                )
+                is PasswordChange.Unproven -> when {
+                    // Landed, and a retry can still prove it (the login timed out, say).
+                    moved == true && result.canRetry ->
+                        j.kept(readBack = "root's entry changed; not proven by a fresh login yet: ${result.message}")
+                    // Landed, but the fresh login with it was refused: nothing to retry, set it again.
+                    moved == true -> j.failed(result.message, exitCode = null)
+                    else -> j.failed("Not proven yet: ${result.message}", exitCode = null)
+                }
+                is PasswordChange.Failed -> j.failed(result.message, exitCode = null)
+            }
+        }
         if (result is PasswordChange.Unproven && result.canRetry && secret != null) {
             forget()
             pending = secret.copyOf()

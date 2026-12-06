@@ -195,6 +195,7 @@ class Inventory(private val session: RouterSession) {
             Commands.NLBW_INSTALL,
             "Installed — usage appears within a tick or two",
             timeoutMs = 120_000,
+            journal = Triple(JournalArea.System, "Clients", "Install nlbwmon"),
         )
         if (!msg.startsWith("Failed")) nlbwPresent = true
         return msg
@@ -209,27 +210,51 @@ class Inventory(private val session: RouterSession) {
     }
 
     suspend fun installWol(): String {
-        val msg = action(Commands.WOL_INSTALL, "Installed etherwake", timeoutMs = 120_000)
+        val msg = action(
+            Commands.WOL_INSTALL, "Installed etherwake", timeoutMs = 120_000,
+            journal = Triple(JournalArea.System, "Clients", "Install etherwake"),
+        )
         if (!msg.startsWith("Failed")) wolPresent = true
         return msg
     }
 
-    /** Runs one action command, then refreshes the list so the UI shows the router's truth. */
-    private suspend fun action(command: String, okMessage: String, timeoutMs: Long = 15_000): String = try {
-        val result = session.exec(command, timeoutMs = timeoutMs)
-        if (result.exitCode == 0) {
-            tickOnce()
-            okMessage
-        } else {
-            "Failed: ${result.stderr.trim().ifEmpty { "exit ${result.exitCode}" }}"
+    /**
+     * Runs one action command, then refreshes the list so the UI shows the router's truth. A
+     * [journal] (area, screen, title) puts it in the change journal (#25); Wake on LAN has none,
+     * as it changes nothing on the router.
+     */
+    private suspend fun action(
+        command: String,
+        okMessage: String,
+        timeoutMs: Long = 15_000,
+        journal: Triple<JournalArea, String, String>? = null,
+    ): String {
+        val run: suspend () -> String = {
+            try {
+                val result = session.exec(command, timeoutMs = timeoutMs)
+                if (result.exitCode == 0) {
+                    tickOnce()
+                    okMessage
+                } else {
+                    "Failed: ${result.stderr.trim().ifEmpty { "exit ${result.exitCode}" }}"
+                }
+            } catch (e: SshException) {
+                "Failed: ${e.message}"
+            }
         }
-    } catch (e: SshException) {
-        "Failed: ${e.message}"
+        return if (journal == null) run()
+        else session.journal.action(journal.first, journal.second, journal.third, listOf(command)) { run() }
     }
+
+    /** A client as the journal names it: its name when the list has one, and its MAC. */
+    private fun who(mac: String): String =
+        clients.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name?.takeIf { it.isNotBlank() && it != mac }
+            ?.let { "$it ($mac)" } ?: mac
 
     suspend fun setBlocked(mac: String, blocked: Boolean): String = action(
         if (blocked) Commands.blockClient(mac) else Commands.unblockClient(mac),
         if (blocked) "Blocked — firewall reloaded" else "Unblocked — firewall reloaded",
+        journal = Triple(JournalArea.Clients, "Clients", "${if (blocked) "Block" else "Unblock"} ${who(mac)}"),
     )
 
     /** The router's clock, zone, and firewall engine, for the pause sheet. */
@@ -239,7 +264,12 @@ class Inventory(private val session: RouterSession) {
      * Writes the pause [Commands.pauseClient] builds and reports the end as the live ruleset
      * holds it — the line nft printed, not the time the app asked for.
      */
-    suspend fun pause(mac: String, until: String): String = try {
+    suspend fun pause(mac: String, until: String): String =
+        session.journal.action(JournalArea.Clients, "Clients", "Pause ${who(mac)} until $until", listOf(Commands.pauseClient(mac, until))) {
+            pauseRun(mac, until)
+        }
+
+    private suspend fun pauseRun(mac: String, until: String): String = try {
         val result = session.exec(Commands.pauseClient(mac, until), timeoutMs = 45_000)
         if (result.exitCode == 0) {
             tickOnce()
@@ -253,8 +283,10 @@ class Inventory(private val session: RouterSession) {
         "Failed: ${e.message}"
     }
 
-    suspend fun resume(mac: String): String =
-        action(Commands.resumeClient(mac), "Resumed — the rule is gone from the live firewall")
+    suspend fun resume(mac: String): String = action(
+        Commands.resumeClient(mac), "Resumed — the rule is gone from the live firewall",
+        journal = Triple(JournalArea.Clients, "Clients", "Resume ${who(mac)}"),
+    )
 
     /** Deletes pause rules whose end has passed, once per rule; the next tick shows the result. */
     private suspend fun clearExpiredPauses() {
@@ -272,11 +304,15 @@ class Inventory(private val session: RouterSession) {
     suspend fun wake(mac: String): String =
         action(Commands.wake(mac), "Magic packet sent")
 
-    suspend fun reserve(mac: String, ip: String, name: String): String =
-        action(Commands.reserveIp(mac, ip, name), "Reserved $ip — reconnect the device to pick it up")
+    suspend fun reserve(mac: String, ip: String, name: String): String = action(
+        Commands.reserveIp(mac, ip, name), "Reserved $ip — reconnect the device to pick it up",
+        journal = Triple(JournalArea.Clients, "Clients", "Reserve $ip for ${who(mac)}"),
+    )
 
-    suspend fun release(mac: String): String =
-        action(Commands.releaseIp(mac), "Back to DHCP — reconnect the device to pick it up")
+    suspend fun release(mac: String): String = action(
+        Commands.releaseIp(mac), "Back to DHCP — reconnect the device to pick it up",
+        journal = Triple(JournalArea.Clients, "Clients", "Release the reserved address of ${who(mac)}"),
+    )
 
     internal fun ingest(sections: Map<String, String>, nowEpoch: Long, updateRates: Boolean = true) {
         lastSections = sections
