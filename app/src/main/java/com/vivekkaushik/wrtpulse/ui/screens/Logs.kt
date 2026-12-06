@@ -330,7 +330,7 @@ fun LogsScreen(
                 Text(ln.raw, style = mono(9.5f, 500, Wrt.TextDim), maxLines = 3)
                 Text(
                     if (dmesg) "${ln.src.ifEmpty { "kernel" }} · ${ln.time.removeSurrounding("[", "]").trim().ifEmpty { "no timestamp" }}" +
-                        (if (ln.time.isNotEmpty()) " s after boot" else "") + " · from ${Commands.DMESG}"
+                        (if (ln.time.isNotEmpty()) " s after boot" else "") + " · from dmesg"
                     else "${ln.src} · ${ln.time}",
                     style = sans(12.5f, 400, Wrt.TextPrimary, lineHeight = 19.sp),
                     modifier = Modifier.padding(top = 6.dp),
@@ -390,7 +390,7 @@ private fun SourceSwitch(source: LogSource, onSelect: (LogSource) -> Unit) {
     ) {
         listOf(
             Triple(LogSource.System, "System log", "logread"),
-            Triple(LogSource.Kernel, "Kernel buffer", Commands.DMESG),
+            Triple(LogSource.Kernel, "Kernel buffer", "dmesg"),
         ).forEach { (s, label, cmd) ->
             val on = s == source
             Row(

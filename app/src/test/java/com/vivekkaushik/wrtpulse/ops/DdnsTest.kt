@@ -356,6 +356,28 @@ class DdnsTest {
     }
 
     @Test
+    fun `switching a service on still needs what it runs with`() {
+        val (s, cf) = luciCloudflare()
+        val on = Ddns.saved(cf.copy(enabled = "0")).copy(on = true)
+        val off = s.copy(services = s.services.map { if (it.section == "cfapex") it.copy(enabled = "0") else it })
+        assertEquals(emptyList<String>(), Ddns.problems(off, on))
+        // ddns-scripts came back after a sysupgrade without its Cloudflare provider file.
+        val noFile = off.copy(providers = off.providers - "cloudflare.com-v4")
+        val p = Ddns.problems(noFile, on)
+        assertTrue(p.toString(), p.single().startsWith("This router has no cloudflare.com-v4 provider file"))
+        assertTrue(Ddns.problems(off.copy(installed = false), on).contains("ddns-scripts isn't installed."))
+        // Switching it off is never held up.
+        assertEquals(emptyList<String>(), Ddns.problems(noFile, Ddns.saved(cf).copy(on = false)))
+        // The CA bundle only when the service checks certificates against it.
+        val noCa = off.copy(caBundle = false)
+        assertEquals(emptyList<String>(), Ddns.problems(noCa, on))
+        val httpsSvc = cf.copy(enabled = "0", useHttps = "1", cacert = Ddns.CA_FILE)
+        val httpsState = noCa.copy(services = noCa.services.map { if (it.section == "cfapex") httpsSvc else it })
+        val q = Ddns.problems(httpsState, Ddns.saved(httpsSvc).copy(on = true))
+        assertTrue(q.toString(), q.single().contains("ca-bundle"))
+    }
+
+    @Test
     fun `a new host on an existing service writes the name options, the interface its own`() {
         val s = Ddns.state(stateOutput())
         val duck = Ddns.saved(s.services[0])

@@ -313,7 +313,8 @@ class WireGuardStore(
                 return@withContext
             }
             if (released(live)) {
-                // A discard would dial the router again; the prepare's own sweep deletes the folder within the hour.
+                // A discard would dial the router again. The folder stays in /tmp until the sweep in the
+                // next Add peer on this router (once it is an hour old) or a reboot deletes it.
                 addStep = WgAddStep.Failed(iface, "The app disconnected from the router while the keys were made, so the form wasn't opened.")
                 return@withContext
             }
@@ -489,7 +490,7 @@ class WireGuardStore(
         }
         if (released) {
             addOutcome = "The peer was written, but the app disconnected from the router before the re-reads showed " +
-                "whether it took. Its key is still on the router."
+                "whether it took. Its key is still on the router, in /tmp, until the next Add peer there or a reboot."
             journal?.failed(addOutcome, exitCode = wrote?.exitCode)
             return false
         }
@@ -612,7 +613,7 @@ class WireGuardStore(
         addStep = null
         addOutcome = null
         if (a == null) return
-        val leftOnRouter = if (a.key == null) a.canRetry else !a.routerCopyGone
+        val leftOnRouter = !a.routerCopyGone
         if (leftOnRouter) withContext(NonCancellable) { discard(a.prep.dir) }
     }
 
