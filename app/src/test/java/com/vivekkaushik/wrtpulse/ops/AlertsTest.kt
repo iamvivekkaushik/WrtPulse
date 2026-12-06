@@ -179,6 +179,8 @@ class HomeCheckTest {
     fun `another network with the same gateway address is not home`() {
         val p = Alerts.plan(on, atHotel, setOf(homeKey)) as CheckPlan.Dial
         assertFalse(p.silenceIsDown)
+        // Which may be the home Wi-Fi rejoined: the line doesn't claim the phone is away.
+        assertTrue(p.away!!.startsWith("not the network it last answered on"))
     }
 
     @Test
