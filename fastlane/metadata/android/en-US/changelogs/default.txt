@@ -1,5 +1,6 @@
-• New screens: WireGuard VPN, SQM bufferbloat control, ad blocking, UPnP, bedtime schedules, network diagnostics, router time & NTP, SSH key import, terminal snippets.
-• Clients: pause a device's internet until a set time, or block it from the network entirely.
-• Share a Wi-Fi network as a QR code.
-• Set or change the router's root password, with a nudge while it is blank.
-• Light theme, following the system or set by hand.
+• New screens: Dynamic DNS, upstream DNS with DNS over HTTPS, scheduled reboot and Wi-Fi off at night, change journal, usage history per device.
+• Background alerts: router not answering, new device, flash nearly full, firmware update.
+• Home-screen widget: throughput, clients, router status.
+• WireGuard: add a peer and share its config as a QR code.
+• Router temperature on the dashboard; kernel log (dmesg) and search in Live logs.
+• Fixed: keyboard covering fields, long names in Leases.

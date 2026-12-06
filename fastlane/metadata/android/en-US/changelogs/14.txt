@@ -1,0 +1,6 @@
+• New screens: Dynamic DNS, upstream DNS with DNS over HTTPS, scheduled reboot and Wi-Fi off at night, change journal, usage history per device.
+• Background alerts: router not answering, new device, flash nearly full, firmware update.
+• Home-screen widget: throughput, clients, router status.
+• WireGuard: add a peer and share its config as a QR code.
+• Router temperature on the dashboard; kernel log (dmesg) and search in Live logs.
+• Fixed: keyboard covering fields, long names in Leases.
