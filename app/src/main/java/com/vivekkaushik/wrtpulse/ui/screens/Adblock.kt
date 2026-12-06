@@ -371,8 +371,8 @@ private fun AllowCard(store: AdblockStore, s: AdblockState, field: String, onFie
     val ok = check as? DomainCheck.Ok
     val ready = blocking && s.bootEnabled && ok != null && !store.applying
     // The whole card comes into view above the keyboard, since what the field has to say (the
-    // reason a name is refused, the command for a good one) appears under it while typing. In
-    // a window too short for the card, the row with the field and its button does instead.
+    // reason a name is refused, the command for a good one) appears under it while typing. The
+    // row with the field and its button asks too, for a window too short for the card.
     Card(modifier = Modifier.keepInViewWhileTyping()) {
         Text(stringResource(R.string.adblock_allow_title), style = sans(13f, 600))
         Dim(stringResource(R.string.adblock_allow_about), Modifier.padding(top = 2.dp))

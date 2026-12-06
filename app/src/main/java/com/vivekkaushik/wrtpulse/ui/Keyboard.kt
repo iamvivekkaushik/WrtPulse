@@ -1,10 +1,8 @@
 package com.vivekkaushik.wrtpulse.ui
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -17,11 +15,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -33,15 +34,33 @@ import kotlinx.coroutines.flow.collectLatest
  * leaves the keyboard's inset to Compose, so a page that does not ask for this keeps its full
  * height and the keyboard simply covers its lower part.
  *
+ * For an element inside the app's root, which has already padded for the system bars.
  * [alreadyCovered] is the height of what sits under this element and stays put: the bottom
- * nav. The keyboard covers that row first, so only the rest of its height is taken from here;
- * without it the page would stop a nav's height short of the keyboard.
+ * nav. The keyboard covers the bars' strip and that row first, so only the rest of its height
+ * is taken from here; without it the page would stop a nav's height short of the keyboard.
  *
- * The inset is read while measuring, not while composing, so nothing recomposes as the
+ * The height is worked out from the insets themselves rather than with consumeWindowInsets()
+ * and imePadding(). That pair lost the consumed part whenever it was put back on an element
+ * that had been without it (coming back from the Terminal), and the page then stopped a nav's
+ * height short. Nothing is consumed here either, so nothing under this element should add an
+ * imePadding() of its own.
+ *
+ * The insets are read while measuring, not while composing, so nothing recomposes as the
  * keyboard slides.
  */
-fun Modifier.makeRoomForKeyboard(alreadyCovered: Dp = 0.dp): Modifier =
-    consumeWindowInsets(PaddingValues(bottom = alreadyCovered)).imePadding()
+@Composable
+fun Modifier.makeRoomForKeyboard(alreadyCovered: Dp = 0.dp): Modifier {
+    val keyboard = WindowInsets.ime
+    val bars = WindowInsets.systemBars
+    return layout { measurable, constraints ->
+        // Both insets are measured up from the window's bottom edge.
+        val room = (keyboard.getBottom(this) - bars.getBottom(this) - alreadyCovered.roundToPx()).coerceAtLeast(0)
+        val placeable = measurable.measure(constraints.offset(vertical = -room))
+        layout(placeable.width, constraints.constrainHeight(placeable.height + room)) {
+            placeable.place(0, 0)
+        }
+    }
+}
 
 /** Left between what is brought into view and the keyboard's top edge. */
 private val KeyboardGap = 12.dp
@@ -55,9 +74,9 @@ private val KeyboardGap = 12.dp
  * changes, so the last one is made against the settled height, and again when the element
  * changes height, so a message that appears under a field while typing comes into view too.
  *
- * On a wrapper (a field with its button, a whole card) the page shows all of it when it fits.
- * Two of these may nest: the scroll container takes the largest request that fits its
- * viewport, so a card too tall for a short window falls back to the row inside it.
+ * On a wrapper (a field with its button, a whole card) the page shows all of it when it fits,
+ * and its top when it does not. One of these may sit inside another, a row inside its card:
+ * both ask, so a window too short for the card still has the row's request to go by.
  */
 @Composable
 fun Modifier.keepInViewWhileTyping(): Modifier {
