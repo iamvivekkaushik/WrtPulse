@@ -671,6 +671,9 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
                     style = sans(13.5f, 600, if (client.name.isBlank()) Wrt.TextSecondary else Wrt.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // Weighted, so the Row measures the chip first and the name takes what is
+                    // left. Unweighted, a long hostname left the chip a one-character sliver.
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (client.reserved) ReservedBadge()
                 else MonoTag(LanStore.leaseLeft(client.expiry, nowS).resolve(), size = 8.5f, border = Wrt.BorderFaint)
@@ -742,6 +745,8 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
                         style = sans(13.5f, 600, if (row.deleting) Wrt.TextDim else Wrt.TextPrimary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Weighted for the badge's sake, as in ClientLeaseRow.
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     when {
                         row.deleting -> MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
@@ -772,7 +777,13 @@ private fun ReservedBadge() {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(WrtIcons.Lock, null, Modifier.size(8.dp), tint = Wrt.AccentInk)
-        Text(stringResource(R.string.lan_badge_reserved), style = mono(8.5f, 600, Wrt.AccentInk))
+        Text(
+            stringResource(R.string.lan_badge_reserved),
+            style = mono(8.5f, 600, Wrt.AccentInk),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

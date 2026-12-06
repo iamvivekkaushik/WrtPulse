@@ -270,7 +270,15 @@ fun MonoTag(text: String, color: Color = Wrt.TextTertiary, border: Color = Wrt.B
             .border(1.dp, border, RoundedCornerShape(4.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp)
     ) {
-        Text(text, style = mono(size, 600, color, letterSpacing = 0.08.em))
+        // Always one line: a tag squeezed by a wide neighbour used to wrap a character per
+        // line and turn into a column. Now it ends in an ellipsis instead.
+        Text(
+            text,
+            style = mono(size, 600, color, letterSpacing = 0.08.em),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
