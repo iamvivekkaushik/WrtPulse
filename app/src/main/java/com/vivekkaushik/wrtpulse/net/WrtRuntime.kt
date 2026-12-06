@@ -31,6 +31,8 @@ object WrtRuntime {
     /** The connection the app is currently driving. Replaced on router switch. */
     var session: RouterSession? = null
 
+    /** Synchronized: the alerts' worker (#17) can start the process and get here before any screen does. */
+    @Synchronized
     fun init(context: Context) {
         if (::hostKeys.isInitialized) return
         hostKeys = HostKeyStore(File(context.filesDir, "known_hosts"))

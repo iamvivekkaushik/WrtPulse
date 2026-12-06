@@ -294,6 +294,12 @@ object WrtIcons {
 
     /** DNS ad-blocking on the Network tab: a funnel, for what gets filtered out. */
     val Funnel = stroked("funnel", 1.7f, "M4 5.5h16l-6 7.2V18l-4 2v-7.3z")
+    /** System › Alerts (#17) and the notification permission row. */
+    val Bell = stroked("bell", 1.6f, "M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14Z", "M10 20.5a2 2 0 0 0 4 0")
+    val Wifi = stroked(
+        "wifi", 1.7f,
+        "M3 9.5a13 13 0 0 1 18 0", "M6 12.8a8.6 8.6 0 0 1 12 0", "M9 16a4.2 4.2 0 0 1 6 0", "M12 19.2v.1",
+    )
     val Info = stroked("info", 1.7f, "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z", "M12 11v5.5", "M12 7.8v.2")
 
     // Logs

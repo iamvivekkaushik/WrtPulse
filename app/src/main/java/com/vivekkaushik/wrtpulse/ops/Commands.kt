@@ -119,6 +119,38 @@ object Commands {
         "if command -v iw >/dev/null 2>&1; then iw dev \"\$i\" station dump 2>/dev/null; " +
         "else iwinfo \$i assoclist 2>/dev/null; fi; done"
 
+    /**
+     * A sed that empties the value of every `key`, `*password`, `*passwd`, `*pwd` (an EAP-TLS
+     * `priv_key_pwd`), `*secret` and `*psk*` field in ubus's JSON.
+     */
+    const val BLANK_WIFI_SECRETS =
+        "sed -E 's/^([[:space:]]*\"(key[0-9]?|[a-z_]*password|[a-z_]*passwd|[a-z0-9_]*pwd|[a-z_]*secret|[a-z_]*psk[a-z_]*)\":[[:space:]]*)\".*\"(,?)[[:space:]]*\$/\\1\"\"\\3/'"
+
+    /**
+     * The background alert check (#17), and what the home-screen widget (#22) will reuse: one
+     * read-only round trip, a few kB. Uptime from `ubus call system info`, overlay use, the
+     * client sources [com.vivekkaushik.wrtpulse.data.Inventory.merge] already reads (leases,
+     * neighbours, wireless status, stations), the upstream's byte counters (the default
+     * route's device in /proc/net/dev, for an average rate between two checks), and whether
+     * owut is there for the firmware alert. Nothing typed by anyone reaches it; it is a
+     * constant. [com.vivekkaushik.wrtpulse.ops.Alerts.snapshot] reads it.
+     */
+    val ALERT_POLL = listOf(
+        "echo $SECTION info" to "ubus call system info",
+        "echo $SECTION overlay" to "df -k /overlay 2>/dev/null | tail -n1",
+        "echo $SECTION leases" to "cat /tmp/dhcp.leases 2>/dev/null",
+        "echo $SECTION neigh" to "ip neigh show",
+        // Wireless status carries each network's config, passphrases included. Only the SSID
+        // and band are wanted here, so every key/password/secret value is blanked on the router
+        // and never reaches the phone (ubus prints one field per line).
+        "echo $SECTION wifi" to "{ ubus call network.wireless status 2>/dev/null || echo '{}'; } | $BLANK_WIFI_SECRETS",
+        "echo $SECTION assoc" to ASSOC_COUNTS,
+        "echo $SECTION wan" to
+            "d=\$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if(\$i==\"dev\"){print \$(i+1); exit}}'); " +
+            "[ -n \"\$d\" ] && grep \"^ *\$d:\" /proc/net/dev || true",
+        "echo $SECTION tool" to DETECT_UPGRADE_TOOL,
+    ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
+
     /** The raw uci lines behind one wifi-iface — what a long-press reveals. */
     fun showSection(section: String) = "uci show wireless.$section 2>/dev/null"
 

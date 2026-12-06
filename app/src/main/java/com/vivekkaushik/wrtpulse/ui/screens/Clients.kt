@@ -95,6 +95,16 @@ fun ClientsScreen(
      * false when an earlier read still holds (only read if there was none).
      */
     loadPeriodBase: suspend (reread: Boolean) -> Unit = {},
+    /** A device to open the card of: a new-device alert's tap (#17). */
+    focusMac: String? = null,
+    /** Called once [focusMac] has opened its card, so a later return to the list keeps the user's own. */
+    onFocusConsumed: () -> Unit = {},
+    /**
+     * A device to review blocking: a new-device alert's Block (#17). The alert never changes the
+     * firewall itself; this sheet shows the device and the exact command, and Block here applies it.
+     */
+    blockReviewMac: String? = null,
+    onBlockReviewClosed: () -> Unit = {},
 ) {
     // Saveable, so that a trip into a client's schedule and back finds the card, the filter and
     // the sort as they were (MainActivity holds them only for that trip).
@@ -143,6 +153,13 @@ fun ClientsScreen(
     // one. Either way it is pinned, so a refresh that changes who comes first cannot fold it.
     val expandKey = expandedMac?.takeIf { mac -> shown.any { it.mac == mac } } ?: defaultExpand
     LaunchedEffect(expandKey) { if (expandKey != null) expandedMac = expandKey }
+    LaunchedEffect(focusMac) {
+        if (focusMac != null) {
+            filter = 0
+            expandedMac = focusMac
+            onFocusConsumed()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
@@ -235,6 +252,21 @@ fun ClientsScreen(
                     }
                     if (filter == 3 && shown.isNotEmpty()) PausesEndOnTheirOwnNote()
                     Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+        // The review an alert's Block opens. Kept while it slides away, like the pause sheet.
+        var reviewing by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(blockReviewMac) { if (blockReviewMac != null) reviewing = blockReviewMac }
+        SheetHost(visible = blockReviewMac != null, onDismiss = onBlockReviewClosed) {
+            reviewing?.let { mac ->
+                key(mac) {
+                    BlockReviewSheet(
+                        mac = mac,
+                        client = (if (live != null) live.clients.toList() else Demo.clients).firstOrNull { it.mac.equals(mac, ignoreCase = true) },
+                        live = live,
+                        onDone = onBlockReviewClosed,
+                    )
                 }
             }
         }
@@ -1342,5 +1374,93 @@ private fun PauseSheet(
             Spacer(Modifier.height(6.dp))
         }
         GhostButton(if (c != null && !c.fw4) "Close" else "Cancel", enabled = !busy, onClick = onCancel)
+    }
+}
+
+/**
+ * Block review (#17): where a new-device alert's Block lands. The device as the router lists it
+ * now, what blocking does, and the exact command (rule 1); Block here runs it through the same
+ * journaled path as the card's Block, which reads the list back afterwards (rule 3). Nothing
+ * reaches the router until Block is pressed on this sheet.
+ */
+@Composable
+private fun BlockReviewSheet(mac: String, client: Client?, live: Inventory?, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val command = Commands.blockClient(mac)
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp)) {
+        Text(
+            "Block ${client?.name ?: mac}?",
+            style = sans(16f, 650),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "Cuts this device off the internet: a firewall rule rejects everything from its MAC to wan. It can still " +
+                "reach the LAN. Unblock it from its card in Clients.",
+            style = sans(12f, 400, Wrt.TextSecondary, lineHeight = 17.sp),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
+                .background(Wrt.BgDeep, RoundedCornerShape(11.dp))
+                .padding(horizontal = 13.dp, vertical = 10.dp)
+        ) {
+            PlanRow("MAC", mac)
+            PlanRow("Address", client?.ip ?: "—")
+            PlanRow("Network", client?.network?.ifBlank { null } ?: if (client?.offline == true) "offline" else "—")
+            if (client == null) {
+                Text(
+                    if (live == null || live.stale) "Reading the client list…"
+                    else "Not on the router's client list right now. Blocking still works when it comes back.",
+                    style = sans(11f, 400, Wrt.TextDim, lineHeight = 16.sp),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+                .border(1.dp, Wrt.BorderHair, RoundedCornerShape(11.dp))
+                .background(Wrt.BgCode, RoundedCornerShape(11.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            command.split(" && ").forEach { line ->
+                Text(line, style = mono(10f, 500, Wrt.TextSecondary, lineHeight = 15.sp))
+            }
+        }
+        result?.let {
+            Text(
+                it,
+                style = mono(10.5f, 500, if (it.startsWith("Failed")) Wrt.Red else Wrt.Green, lineHeight = 15.sp),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        when {
+            client?.blocked == true -> Text("Already blocked.", style = mono(11f, 500, Wrt.TextDim))
+            live == null -> Text("Demo router: nothing to block.", style = mono(11f, 500, Wrt.TextDim))
+            else -> PrimaryButton(
+                if (busy) "Blocking…" else "Block",
+                color = Wrt.Red,
+                enabled = !busy && result?.startsWith("Failed") != true,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val msg = live.setBlocked(mac, true)
+                        busy = false
+                        result = msg
+                        if (!msg.startsWith("Failed")) onDone()
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        GhostButton(if (client?.blocked == true || live == null) "Close" else "Cancel", enabled = !busy, onClick = onDone)
     }
 }
