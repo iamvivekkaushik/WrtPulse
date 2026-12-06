@@ -62,6 +62,31 @@ class Telemetry(private val session: RouterSession) {
     var load5 by mutableFloatStateOf(0f); private set
     var load15 by mutableFloatStateOf(0f); private set
     var uptimeLabel by mutableStateOf("—"); private set
+
+    /**
+     * Every temperature sensor the router exposes, hottest first. Null until a tick has
+     * answered the question; empty when the router has none, which hides the tile.
+     */
+    var temps by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>?>(null); private set
+
+    /**
+     * Each sensor's own last [SPARK] readings, by sysfs path. A sensor seen for the first time
+     * starts flat at its first reading; one that stops answering (a radio taken down) is dropped.
+     */
+    private val tempBy = mutableMapOf<String, MutableList<Float>>()
+
+    /**
+     * The hottest sensor's own history, °C — the same sensor as the tile's number and colour.
+     * When another sensor becomes the hottest, the line shows that sensor's readings, so the
+     * change isn't drawn as a step from one sensor's value to another's.
+     */
+    val tempSpark = mutableStateListOf<Float>().apply { repeat(SPARK) { add(0f) } }
+
+    /**
+     * The disk (`drivetemp`) sensors of a router that has no other sensor, read once by
+     * [readDisksOnly] so such a router still gets a tile. Empty otherwise.
+     */
+    var disksOnly by mutableStateOf<List<com.vivekkaushik.wrtpulse.ops.TempSensor>>(emptyList()); private set
     /** Every link with a default route, best first — usually one, two on a failover setup. */
     val upstreams = mutableStateListOf<com.vivekkaushik.wrtpulse.ops.Upstream>()
 
@@ -177,6 +202,24 @@ class Telemetry(private val session: RouterSession) {
                 upstreams.addAll(Parsers.upstreams(json, essids))
             }
         }
+        // Absent only when the tick was cut short; holding the last reading beats a tile that
+        // blinks out. Present but empty means the router has no sensors.
+        sections["temp"]?.let { text ->
+            val bands = sections["essid"]?.takeIf { it.trimStart().startsWith("{") }
+                ?.let { Parsers.wirelessStatus(it) }
+                ?.filter { it.ifname.isNotEmpty() }
+                ?.associate { it.ifname to it.band }
+                .orEmpty()
+            val list = com.vivekkaushik.wrtpulse.ops.Thermal.parse(text, bands)
+            temps = list
+            tempBy.keys.retainAll(list.map { it.path }.toSet())
+            list.forEach { sensor ->
+                // A new sensor fills its line rather than climbing up from zero.
+                val line = tempBy[sensor.path]
+                if (line == null) tempBy[sensor.path] = MutableList(SPARK) { sensor.celsius } else shift(line, sensor.celsius)
+            }
+            list.firstOrNull()?.let { hottest -> tempBy.getValue(hottest.path).forEachIndexed { i, v -> tempSpark[i] = v } }
+        }
         sections["overlay"]?.let { line ->
             flashPct = Parsers.overlayUsedPercent(line)
             flashFree = Parsers.overlayAvailKb(line)?.let { "${bytesLabel(it * 1024)} free" }
@@ -217,6 +260,31 @@ class Telemetry(private val session: RouterSession) {
 
     private fun window(): SnapshotStateList<Float> =
         mutableStateListOf<Float>().apply { repeat(WINDOW) { add(0f) } }
+
+    /**
+     * When a tick has answered that the router has no other sensor, reads its disks once into
+     * [disksOnly] (never again while one is known: polling can keep a disk from spinning down).
+     * [fresh] is a reading the sheet just made, taken instead of a read of its own when it found disks.
+     */
+    suspend fun readDisksOnly(fresh: List<com.vivekkaushik.wrtpulse.ops.TempSensor>? = null) {
+        if (temps?.isEmpty() != true) return
+        if (!fresh.isNullOrEmpty()) disksOnly = fresh
+        else if (disksOnly.isEmpty()) disksOnly = readDiskTemps().sortedByDescending { it.celsius }
+    }
+
+    /**
+     * The disk (`drivetemp`) sensors the tick leaves out ([Commands.DISK_TEMPS]), read once on
+     * request. Empty when there are none or the read fails.
+     */
+    suspend fun readDiskTemps(): List<com.vivekkaushik.wrtpulse.ops.TempSensor> = try {
+        val r = session.exec(Commands.DISK_TEMPS, timeoutMs = 8_000)
+        com.vivekkaushik.wrtpulse.ops.Thermal.parse(r.stdout)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Not only SshException: JSch or an I/O exception from the channel must not crash the sheet.
+        emptyList()
+    }
 
     private fun shift(list: MutableList<Float>, v: Float) {
         list.removeAt(0)

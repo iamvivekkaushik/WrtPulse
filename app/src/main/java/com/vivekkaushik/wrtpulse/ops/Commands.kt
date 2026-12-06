@@ -21,6 +21,30 @@ object Commands {
     const val FAILSAFE_WIPE =
         "mount_root >/dev/null 2>&1; firstboot -y >/dev/null 2>&1; (sleep 1; reboot -f) >/dev/null 2>&1 & echo wiped"
 
+    /**
+     * Every temperature sensor, read by one `grep` (a subshell lists the hwmon inputs): `grep -H .` prints `path:value` for each
+     * readable file and skips one whose driver refuses the read (an mt76 radio that is down).
+     * Values are millidegrees; names come from `type` (thermal zones) and `name` (hwmon).
+     * The last three globs only label: which hwmon is a thermal zone's own mirror, which hangs
+     * off a Wi-Fi phy, and which netdev runs on which phy, so a radio's sensor can be given its
+     * band. [Thermal.parse] reads it.
+     *
+     * A `drivetemp` chip (a SATA disk) is left out: reading it sends the drive a SMART command,
+     * which on some drives resets the spin-down timer, so a 1 Hz poll would keep the disk awake.
+     * Its name is still read; its temperatures come from [DISK_TEMPS], once, when the sheet opens.
+     */
+    const val TEMPS =
+        "grep -H . /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp " +
+            "/sys/class/hwmon/hwmon*/name \$(for d in /sys/class/hwmon/hwmon*; do n=; read -r n < \$d/name; " +
+            "[ \"\$n\" = drivetemp ] || echo \$d/temp*_input \$d/temp*_label; done 2>/dev/null) " +
+            "/sys/class/thermal/thermal_zone*/hwmon*/name /sys/class/ieee80211/*/hwmon*/name " +
+            "/sys/class/ieee80211/*/device/hwmon/hwmon*/name /sys/class/net/*/phy80211/name 2>/dev/null || true"
+
+    /** The `drivetemp` (disk) sensors [TEMPS] skips, in the same `path:value` form. */
+    const val DISK_TEMPS =
+        "for d in /sys/class/hwmon/hwmon*; do n=; read -r n < \$d/name; [ \"\$n\" = drivetemp ] && " +
+            "grep -H . \$d/name \$d/temp*_input \$d/temp*_label; done 2>/dev/null; true"
+
     /** One tick of dashboard state. Sections are delimited so the parser can split cheaply. */
     val DASHBOARD_TICK = listOf(
         "echo $SECTION info" to "ubus call system info",
@@ -36,6 +60,8 @@ object Commands {
         "echo $SECTION essid" to
             "ubus call network.wireless status 2>/dev/null || iw dev 2>/dev/null | grep -E 'Interface|ssid' || " +
             "iwinfo 2>/dev/null | grep ESSID || true",
+        // A few sysfs reads in one process; a router with no sensors answers nothing.
+        "echo $SECTION temp" to TEMPS,
     ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
 
     /** Wireless config as UCI key=value lines. */
