@@ -420,9 +420,10 @@ object Commands {
     /**
      * The kernel's ring buffer, back to boot: busybox `dmesg` with no options. It only reads;
      * `-c` (read and clear) must never be added — the Logs screen re-reads this every few
-     * seconds and keeps what is new (see `Dmesg.merge`).
+     * seconds and keeps what is new (see `Dmesg.merge`). The boot id printed first tells a
+     * reboot apart from a buffer that simply moved on (see `Dmesg.read`).
      */
-    const val DMESG = "dmesg"
+    const val DMESG = "cat /proc/sys/kernel/random/boot_id; dmesg"
 
     /** Snapshot of the current wireless config, used as the "before" side of the diff. */
     const val WIRELESS_EXPORT = "uci export wireless"
