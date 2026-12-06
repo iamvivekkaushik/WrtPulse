@@ -2777,7 +2777,7 @@ object Commands {
             )
     }
 
-    /** What the form shows of [wgPeerPrepare]: the key pipeline, the rest a tap away. */
+    /** What the form shows of [wgPeerPrepare]: the key pipeline; the whole command is a tap away. */
     const val WG_PEER_KEYGEN_SHOWN = "umask 077; wg genkey > \$d/key; wg pubkey < \$d/key"
 
     /** The only lines an Add peer batch may hold: one named `wireguard_<iface>` section and its four options. */
@@ -2812,21 +2812,21 @@ object Commands {
     }
 
     /**
-     * Brings the new peer's private key to the phone, once, and deletes the router's copy:
-     * whether the file was there, the key, then whether the folder is gone. The phone checks
-     * the key against the public key uci was given before it shows anything.
+     * Brings the new peer's private key to the phone: whether the file was there, then the key.
+     * It deletes nothing: a reply lost on the way leaves the key for the retry. The phone checks
+     * the key against the public key uci was given, and only then deletes the router's copy
+     * with [wgPeerDiscard], a second command.
      */
     fun wgPeerFetch(dir: String): String {
         require(safePeerDir(dir)) { "not a key folder: $dir" }
         return "d='$dir'; if [ ! -s \"\$d/key\" ]; then echo $SECTION missing; exit 3; fi; " +
-            "echo $SECTION key; cat \"\$d/key\"; rm -rf \"\$d\"; " +
-            "echo $SECTION left; if [ -e \"\$d\" ]; then echo yes; else echo no; fi"
+            "echo $SECTION key; cat \"\$d/key\""
     }
 
-    /** What the QR page shows of [wgPeerFetch]. */
-    fun wgPeerFetchShown(dir: String): String = "cat $dir/key; rm -rf $dir"
+    /** What the QR page shows of [wgPeerFetch], then of the [wgPeerDiscard] after it. */
+    fun wgPeerFetchShown(dir: String): List<String> = listOf("cat $dir/key", "rm -rf $dir")
 
-    /** Cancel: the form's keys go, unused. */
+    /** Cancel, or a fetched key checked: the folder goes. */
     fun wgPeerDiscard(dir: String): String {
         require(safePeerDir(dir)) { "not a key folder: $dir" }
         return "rm -rf '$dir'; if [ -e '$dir' ]; then echo left; else echo gone; fi"
