@@ -179,7 +179,7 @@ class DnsStore(
             val diff = JournalTitles.batch(steps.ops)
             journal = session.journal?.begin(
                 JournalArea.Network, "Network › Internet & WAN › DNS", JournalTitles.of("DNS", diff), diff, Commands.dnsApplyShown(steps),
-            )
+            ).closeOnCancel()
             val result = try {
                 if (steps.ops.isEmpty()) session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
                 else session.execWithInput(command, Commands.dnsBatch(steps.ops), timeoutMs = WRITE_TIMEOUT_MS)

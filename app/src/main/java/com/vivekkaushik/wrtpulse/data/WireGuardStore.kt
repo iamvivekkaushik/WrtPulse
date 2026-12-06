@@ -152,7 +152,7 @@ class WireGuardStore(
         val journal = session.journal?.begin(
             JournalArea.Vpn, "Network › VPN · WireGuard", "${action.label} $iface",
             commands = listOf(if (action == WgAction.STOP) Commands.wgDown(iface) else Commands.wgUp(iface)),
-        )
+        ).closeOnCancel()
         try {
             return withContext(NonCancellable) {
                 finish(send(iface, action, rides)).also { o ->
@@ -423,7 +423,7 @@ class WireGuardStore(
             JournalArea.Vpn, "Network › VPN · WireGuard › Add peer", "Add peer ${f.draft.name} to $iface",
             diff = JournalTitles.batch(ops),
             commands = Commands.wgPeerApplyShown(ops, iface, f.prep.up) + Commands.wgPeerFetchShown(f.prep.dir),
-        )
+        ).closeOnCancel()
         val wrote = try {
             session.execWithInput(command, Commands.wgPeerBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
         } catch (e: SshException) {

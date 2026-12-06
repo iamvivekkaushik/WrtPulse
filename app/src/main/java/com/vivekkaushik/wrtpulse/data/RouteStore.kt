@@ -465,7 +465,7 @@ class RouteStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             JournalArea.Network, "Network › Static routes", JournalTitles.of("Static routes", diff), diff,
             listOf(commitLine().removePrefix("$ "), Commands.WAN_CONFIRM),
-        )
+        ).closeOnCancel()
         return try {
             beforeApply?.invoke()
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")

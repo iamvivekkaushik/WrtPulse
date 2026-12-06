@@ -275,7 +275,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         val journal = session.journal?.begin(
             JournalArea.Wireless, "Network › Wireless › ${sentence(kind.noun)}", title, JournalTitles.batch(ops),
             listOf(packages.joinToString(" && ") { "uci commit $it" } + " && $reload"), secrets,
-        )
+        ).closeOnCancel()
         return try {
             session.exec(Commands.uciBatch(ops, packages, reload), timeoutMs = 60_000)
                 .requireOk("uci batch")

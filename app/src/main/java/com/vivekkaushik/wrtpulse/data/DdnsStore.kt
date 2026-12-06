@@ -239,7 +239,7 @@ class DdnsStore(
                 JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", JournalTitles.of("Dynamic DNS", diff), diff,
                 Commands.ddnsApplyShown(ops, enable),
                 secrets = staged.values.filterIsInstance<DdnsChange.Upsert>().flatMap { listOf(it.draft.secret, it.draft.url) },
-            )
+            ).closeOnCancel()
             val result = try {
                 session.execWithInput(command, Commands.ddnsBatch(ops), timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
@@ -393,7 +393,7 @@ class DdnsStore(
             updateJournal = session.journal?.begin(
                 JournalArea.Network, "Network › Internet & WAN › Dynamic DNS", "Dynamic DNS: update $section now",
                 commands = listOf(Commands.ddnsUpdateNow(section)),
-            )
+            ).closeOnCancel()
             // The updater that ran before the restart is stopped with SIGTERM and logs it; nothing
             // it logs is this update's outcome.
             val oldTag = before.runs[section]?.pid?.let { "ddns-scripts[$it]" }

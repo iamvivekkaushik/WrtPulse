@@ -151,7 +151,7 @@ class UsageStore(
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
         val diff = JournalTitles.diff(diffLines())
-        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command))
+        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command)).closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
