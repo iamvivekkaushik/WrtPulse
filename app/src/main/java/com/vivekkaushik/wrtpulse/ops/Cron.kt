@@ -295,11 +295,19 @@ object Cron {
 
     // ---- writing ----
 
-    /** The id the next job gets: one past the highest the file has, tagged lines and switched-off ones alike. */
+    /**
+     * The id the next job gets: one past the highest the file has, tagged lines and switched-off
+     * ones alike, and any line that merely ends in a tag (a hand-written `@reboot … # wrtpulse:s1`,
+     * say), since [Commands.cronAdd]'s guard would refuse that id.
+     */
     fun nextId(lines: List<String>): String {
-        val used = lines.mapNotNull { parseLine(it).tag?.substringBefore('-')?.removePrefix("s")?.toIntOrNull() }
+        val used = lines.mapNotNull { parseLine(it).tag?.substringBefore('-')?.removePrefix("s")?.toIntOrNull() } +
+            lines.mapNotNull { RAW_TAG.find(it)?.groupValues?.get(1)?.toIntOrNull() }
         return "s${(used.maxOrNull() ?: 0) + 1}"
     }
+
+    /** A tag at the end of any line, as cronAdd's grep finds it. */
+    private val RAW_TAG = Regex("""\s# wrtpulse:s([0-9]{1,4})(?:-(?:off|on))?\s*$""")
 
     fun wifiCommand(section: String, off: Boolean): String {
         require(validSection(section)) { "not a section name" }

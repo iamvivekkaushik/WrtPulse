@@ -8,6 +8,9 @@ package com.vivekkaushik.wrtpulse.ops
  */
 data class DmesgLine(val time: String, val seconds: Double?, val prefix: String, val msg: String, val raw: String)
 
+/** One read of [Commands.DMESG]: the boot id (null when the router did not print one) and the buffer's lines. */
+data class DmesgRead(val bootId: String?, val lines: List<String>)
+
 /** What a fresh `dmesg` read does to the lines already held. */
 sealed interface DmesgMerge {
     /** These lines are new since the last read; add them at the end. */
@@ -26,6 +29,19 @@ object Dmesg {
 
     /** How many of the held lines' last lines must line up with the fresh read to call it the same buffer. */
     private const val WINDOW = 32
+
+    private val BOOT_ID = Regex("""^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$""")
+
+    /**
+     * Splits [Commands.DMESG]'s output into the boot id on its first line and the buffer after
+     * it. When the first line is not a boot id (the file could not be read), every line is kept
+     * as a buffer line and the boot id is null.
+     */
+    fun read(stdout: String): DmesgRead {
+        val all = lines(stdout)
+        val first = all.firstOrNull()?.trim()
+        return if (first != null && BOOT_ID.matches(first)) DmesgRead(first, all.drop(1)) else DmesgRead(null, all)
+    }
 
     /** `dmesg`'s output as lines, without the trailing empty one or stray carriage returns. */
     fun lines(stdout: String): List<String> =
@@ -58,9 +74,14 @@ object Dmesg {
      * after the last held line is newer (append all of it — a gap, nothing else to do); one that
      * starts at or before it is a new boot, which replaces the list. Without timestamps there is
      * no telling, so the fresh read replaces the list.
+     *
+     * A boot id that differs from the held one ([heldBoot], [freshBoot]) settles it first: the
+     * router rebooted, so the fresh read replaces the list even when its lines happen to line up
+     * or start after the last held one (a new boot whose ring has already wrapped).
      */
-    fun merge(held: List<String>, fresh: List<String>): DmesgMerge {
+    fun merge(held: List<String>, fresh: List<String>, heldBoot: String? = null, freshBoot: String? = null): DmesgMerge {
         if (held.isEmpty()) return DmesgMerge.Replace(fresh)
+        if (heldBoot != null && freshBoot != null && heldBoot != freshBoot) return DmesgMerge.Replace(fresh.toList())
         if (fresh.isEmpty()) return DmesgMerge.Append(emptyList())
         // The latest place where the newest held lines end in the fresh read, matching as many
         // of them as line up: all [WINDOW] normally, fewer when only the newest few survive (the
