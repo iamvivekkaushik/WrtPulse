@@ -1129,13 +1129,13 @@ class FirewallStore(private val session: RouterSession) {
     }
 
     suspend fun checkRollback() {
-        rolledBack = runCatching {
+        rolledBack = runCatchingUnlessCancelled {
             session.exec(Commands.FIREWALL_LAST, timeoutMs = 15_000).stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
             notice = UiText.res(R.string.firewall_notice_rolled_back)
             revert()
-            runCatching { load() }
+            runCatchingUnlessCancelled { load() }
         }
     }
 

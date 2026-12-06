@@ -61,7 +61,7 @@ object AlertNotifier {
             .setSmallIcon(R.drawable.ic_stat_router)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-        var tag = note.kind.key
+        val tag = Alerts.notificationKey(note)
         val dot = { a: String, b: String -> context.getString(R.string.common_list_dot, a, b) }
         when (note) {
             is AlertNote.NotAnswering -> b
@@ -92,7 +92,6 @@ object AlertNotifier {
             is AlertNote.NewDevices -> {
                 val one = note.clients.singleOrNull()
                 if (one != null) {
-                    tag = "${note.kind.key}:${one.mac}"
                     val network = one.network.ifBlank { context.getString(R.string.alerts_notify_device_offline) }
                     b.setContentTitle(context.getString(R.string.alerts_notify_device_title, name))
                         .setContentText(dot(one.name, one.ip))
@@ -101,7 +100,6 @@ object AlertNotifier {
                         .addAction(0, context.getString(R.string.alerts_notify_open_clients), link(context, id, LinkTarget.Clients, one.mac))
                         .addAction(0, context.getString(R.string.alerts_notify_block), link(context, id, LinkTarget.Block, one.mac))
                 } else {
-                    tag = "${note.kind.key}:${note.clients.joinToString(",") { it.mac }.hashCode()}"
                     val more = note.clients.size - Alerts.MAX_NAMED
                     val lines = note.clients.take(Alerts.MAX_NAMED).map { dot(dot(it.name, it.ip), it.mac) } +
                         listOfNotNull(more.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.alerts_notify_devices_more, it, it) })
@@ -133,9 +131,12 @@ object AlertNotifier {
         notify(context, id, tag, b)
     }
 
-    /** Takes back what a condition that ended had posted: "not answering" once it answers again. */
+    /**
+     * Takes back what a condition that ended had posted: "not answering" once it answers again.
+     * Only the kind's own notification; the off-home key alert stays ([Alerts.notificationKey]).
+     */
     fun clear(context: Context, router: String, kind: AlertKind) {
-        NotificationManagerCompat.from(context).cancel(router, notificationId(kind.key))
+        NotificationManagerCompat.from(context).cancel(router, notificationId(Alerts.clearKey(kind)))
     }
 
     private fun notify(context: Context, router: String, tag: String, b: NotificationCompat.Builder) {

@@ -512,13 +512,13 @@ class RouteStore(private val session: RouterSession) : Refreshable {
     }
 
     suspend fun checkRollback() {
-        rolledBack = runCatching {
+        rolledBack = runCatchingUnlessCancelled {
             session.exec(Commands.WAN_ROLLBACK_STATE, timeoutMs = 15_000).stdout.contains("rolled-back")
         }.getOrDefault(false)
         if (rolledBack) {
             notice = UiText.res(R.string.routes_notice_rolled_back)
             revert()
-            runCatching { load() }
+            runCatchingUnlessCancelled { load() }
         }
     }
 

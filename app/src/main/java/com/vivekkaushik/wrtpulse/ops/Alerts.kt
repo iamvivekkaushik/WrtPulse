@@ -336,6 +336,23 @@ object Alerts {
     const val MAX_STRANGER_KEYS = 8
 
     /**
+     * Which notification a note posts as, within its router: a later note under the same key
+     * replaces it, and [clearKey] takes a kind's back. "Not answering", "sign-in refused" and
+     * the key change at home share the kind's key (they exclude each other, and an answer ends
+     * all three). The off-home key alert gets its own: it is not a down state, so it must not
+     * replace "not answering" while that is still true, nor go when the router answers.
+     */
+    fun notificationKey(note: AlertNote): String = when {
+        note is AlertNote.KeyChanged && !note.atHome -> "${note.kind.key}:key" // i18n-keep: a notification id, not words
+        note is AlertNote.NewDevices -> note.clients.singleOrNull()?.let { "${note.kind.key}:${it.mac}" }
+            ?: "${note.kind.key}:${note.clients.joinToString(",") { it.mac }.hashCode()}"
+        else -> note.kind.key
+    }
+
+    /** The notification a kind's ended condition takes back ([Evaluation.clears]): only the kind's own key. */
+    fun clearKey(kind: AlertKind): String = kind.key
+
+    /**
      * The routers the periodic job checks: every one with an alert on, and every one a home-
      * screen widget (#22) shows. [widgetRouters] are identities with a widget placed now.
      */

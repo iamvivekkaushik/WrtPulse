@@ -279,6 +279,20 @@ suspend fun JournalHandle?.closeOnCancel(rollback: () -> UiText? = { null }): Jo
 }
 
 /**
+ * [runCatching] for a command whose answer the journal entry reports, as a confirm or a rollback
+ * is: a [CancellationException] is passed on, not caught as the command's failure. Caught, the
+ * caller would go on as if the command had run or failed, and write that, while the router
+ * never heard it; passed on, [closeOnCancel] writes what was armed when the cancel landed.
+ */
+inline fun <T> runCatchingUnlessCancelled(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Result.failure(e)
+}
+
+/**
  * An action that returns an [Outcome], journaled: [block] runs it; the outcome's kind, not its
  * wording, decides the entry (#18). A throw is a failure and is passed on. A null journal (demo
  * mode, tests) runs [block] alone. [screen] and [title] are stored in the language shown.

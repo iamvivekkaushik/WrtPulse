@@ -13,6 +13,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.net.ExecResult
+import com.vivekkaushik.wrtpulse.net.SshException
+import com.vivekkaushik.wrtpulse.ops.Commands
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 /** The user's Deco as primary: one WPA2 SSID per band, plus the mesh point the app wrote. */
@@ -143,8 +152,9 @@ class MeshStoreTest {
         nodes: List<RouterEntity> = listOf(node("Bedroom", "192.168.0.2", "de:ad:be:ef:00:01"), node("Garage", "192.168.0.3")),
         /** The probe's answer; by default hostapd knows every roaming option. */
         hostapd: String = "wrtpulse_probe_end",
+        session: RouterSession = RouterSession(SshTarget("192.168.0.1", identity = "primary-uuid"), unusedClient, { error("unused") }),
     ): MeshStore =
-        MeshStore(RouterSession(SshTarget("192.168.0.1", identity = "primary-uuid"), unusedClient, { error("unused") })).apply {
+        MeshStore(session).apply {
             nodeEntities = nodes
             ingest(
                 mapOf(
@@ -167,6 +177,8 @@ class MeshStoreTest {
                 )
             )
         }
+
+    internal fun storeFor(session: RouterSession): MeshStore = store(session = session)
 
     /** An SSID renamed after hand-off went on keeps the old name's domain, which the store flags. */
     @Test
@@ -352,4 +364,116 @@ class MeshStoreTest {
         assertTrue(p.primaryMacs.contains("9c:a2:f4:00:00:01"))
         assertEquals("192.168.0.4", MeshOps.freeNodeAddress(p))
     }
+}
+
+/**
+ * The guarded wireless apply's journal entry (#25): what it says was armed is what the router
+ * was told, including when the screen is left while the confirm or the rollback is on the wire.
+ */
+class MeshGuardedWifiJournalTest {
+
+    /** The primary: the batch lands, the APs answer as [apsUp] says, and the confirm and rollback as their handlers do. */
+    private class Primary(
+        val apsUp: Boolean = true,
+        val confirm: suspend () -> ExecResult = { ExecResult("confirmed", "", 0) },
+        val rollback: suspend () -> ExecResult = { ExecResult("rolled-back", "", 0) },
+    ) : RouterSession(SshTarget("192.168.0.1", identity = "primary-uuid"), NoDial, { error("unused") }) {
+        val sent = mutableListOf<String>()
+        override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+            sent += command
+            return when {
+                command.startsWith("mkdir -p ${Commands.WIFI_ROLLBACK_DIR}") -> ExecResult("applied", "", 0)
+                command == Commands.AP_HEALTH -> ExecResult(
+                    if (apsUp) listOf("wlan0", "wlan1", "wlan1-1").joinToString("\n") { "Interface $it\n\ttype AP\n\tchannel 36" } else "",
+                    "", 0,
+                )
+                command == Commands.WIFI_CONFIRM -> confirm()
+                command == Commands.HOSTAPD_REJECTIONS -> ExecResult("", "", 0)
+                command == Commands.WIFI_ROLLBACK_NOW -> rollback()
+                // The re-read: not what these tests are about.
+                else -> ExecResult("", "", 1)
+            }
+        }
+    }
+
+    private fun roamingStore(session: RouterSession, sink: ListSink): MeshStore {
+        session.journal = testJournal(sink)
+        return MeshStoreTest().storeFor(session).also { assertTrue(it.roamingOps().isNotEmpty()) }
+    }
+
+    @Test
+    fun `left while the confirm is in flight, the entry says the confirm never answered`() = runTest {
+        val sink = ListSink()
+        val reached = CompletableDeferred<Unit>()
+        val primary = Primary(confirm = { reached.complete(Unit); awaitCancellation() })
+        val s = roamingStore(primary, sink)
+        val job = launch { s.enableRoaming() }
+        reached.await()
+        job.cancelAndJoin()
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(R.string.journal_left_early.en(), e.why)
+        assertEquals(R.string.mesh_journal_rollback_unconfirmed.en(), e.rollback)
+        assertEquals("nothing is sent past the cancel", Commands.WIFI_CONFIRM, primary.sent.last())
+    }
+
+    @Test
+    fun `a confirm the router did not take leaves the rollback armed in the entry`() = runTest {
+        val sink = ListSink()
+        val s = roamingStore(Primary(confirm = { throw SshException.Timeout("confirm") }), sink)
+        assertTrue(s.enableRoaming())
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Kept, e.result)
+        assertEquals(R.string.mesh_journal_rollback_unconfirmed.en(), e.rollback)
+    }
+
+    @Test
+    fun `a confirmed apply is kept with the rollback disarmed`() = runTest {
+        val sink = ListSink()
+        val s = roamingStore(Primary(), sink)
+        assertTrue(s.enableRoaming())
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Kept, e.result)
+        assertEquals(R.string.mesh_journal_rollback_disarmed.en(), e.rollback)
+    }
+
+    @Test
+    fun `left while the app's rollback is in flight, the entry leaves it to the router's watcher`() = runTest {
+        val sink = ListSink()
+        val reached = CompletableDeferred<Unit>()
+        val s = roamingStore(Primary(apsUp = false, rollback = { reached.complete(Unit); awaitCancellation() }), sink)
+        val job = launch { s.enableRoaming() }
+        reached.await()
+        job.cancelAndJoin()
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(R.string.journal_left_early.en(), e.why)
+        assertEquals(R.string.mesh_journal_rollback_unconfirmed.en(), e.rollback)
+    }
+
+    @Test
+    fun `the app's rollback is recorded as put back when the router says so or its reload takes the link`() = runTest {
+        for (reply in listOf<suspend () -> ExecResult>({ ExecResult("rolled-back", "", 0) }, { throw SshException.Disconnected() })) {
+            val sink = ListSink()
+            val s = roamingStore(Primary(apsUp = false, rollback = reply), sink)
+            assertFalse(s.enableRoaming())
+            val e = sink.entries.single()
+            assertEquals(JournalResult.RolledBack, e.result)
+            assertEquals(R.string.mesh_journal_rollback_app.en(), e.rollback)
+        }
+    }
+
+    @Test
+    fun `a rollback the router refused leaves it to the watcher in the entry`() = runTest {
+        val sink = ListSink()
+        val s = roamingStore(Primary(apsUp = false, rollback = { ExecResult("", "cp: can't stat", 1) }), sink)
+        assertFalse(s.enableRoaming())
+        assertEquals(R.string.mesh_journal_rollback_unconfirmed.en(), sink.entries.single().rollback)
+    }
+}
+
+/** A client the scripted sessions above never reach: they answer every command themselves. */
+private object NoDial : SshClient {
+    override suspend fun probeHostKey(target: SshTarget) = error("unused")
+    override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection = error("unused")
 }
