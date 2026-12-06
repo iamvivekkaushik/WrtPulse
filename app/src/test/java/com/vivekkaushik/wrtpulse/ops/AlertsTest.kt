@@ -57,6 +57,7 @@ class AlertSettingsTest {
         val st = AlertState(
             lastAnswerMs = 5, downAlerted = true, keyAlerted = "SHA256:x", seeded = true, firmwareAlerted = "26.03.1", lastLine = "a · b",
             homeKeys = setOf("net=1;gw=192.168.1.1;dhcp=;dns=lan", "net=2;gw=;dhcp=;dns="),
+            strangerKeys = listOf("SHA256:b", "SHA256:a"),
         )
         assertEquals(st, AlertState.fromJson(st.toJson()))
         val snap = RouterSnapshot(10, true, uptimeS = 3, clientCount = 2, flashPct = 92, rxBps = null, owut = false, bytesRead = 3100)
@@ -343,11 +344,48 @@ class AlertEvaluateTest {
     }
 
     @Test
-    fun `a different key on a network that is not home is a stranger, not news`() {
+    fun `a different key off the home connection alerts once, worded for both, and an answer home doesn't re-arm it`() {
         val e = eval(AlertState(), DialOutcome.KeyChanged("SHA256:stranger"), plan = away)
-        assertTrue(e.notes.isEmpty())
-        assertNull("nothing remembered, so the real router changing its key still alerts", e.state.keyAlerted)
+        assertEquals(AlertNote.KeyChanged("SHA256:stranger", atHome = false), e.notes.single())
+        assertNull("the home alert's memory is untouched, so the router changing its key still alerts", e.state.keyAlerted)
         assertTrue(e.state.lastLine!!.contains("not the network it last answered on"))
+        // The same device on the next visit, after the router answered at home in between: quiet.
+        val home = eval(e.state, answered()).state
+        assertTrue(eval(home, DialOutcome.KeyChanged("SHA256:stranger"), plan = away).notes.isEmpty())
+        // A different key there is news again; and at home the same key is the router's: a home alert.
+        assertEquals(1, eval(home, DialOutcome.KeyChanged("SHA256:other"), plan = away).notes.size)
+        assertEquals(AlertNote.KeyChanged("SHA256:stranger"), eval(home, DialOutcome.KeyChanged("SHA256:stranger")).notes.single())
+        // With the alert off, nothing, and nothing remembered.
+        val off = eval(AlertState(), DialOutcome.KeyChanged("SHA256:x"), plan = away, settings = all.with(AlertKind.Offline, false))
+        assertTrue(off.notes.isEmpty())
+        assertTrue(off.state.strangerKeys.isEmpty())
+    }
+
+    /**
+     * The router is the access point and is reflashed: its reboot drops the phone's Wi-Fi, the
+     * rejoin is a new connection, so the plan is not home, and no pinned answer will make it home
+     * again. The changed key still alerts, and a key alerted at home doesn't alert twice.
+     */
+    @Test
+    fun `a router reflashed while it is the access point still raises the key alert after the rejoin`() {
+        val wifi = NetView(onLocalNetwork = true, keys = setOf("net=101;gw=192.168.1.1;dhcp=192.168.1.1;dns=lan"))
+        val home = eval(AlertState(), answered(), plan = away, net = wifi).state
+        val rejoined = wifi.copy(keys = setOf("net=102;gw=192.168.1.1;dhcp=192.168.1.1;dns=lan"))
+        val plan = Alerts.plan(all, rejoined, home.homeKeys)
+        assertEquals(false, (plan as CheckPlan.Dial).silenceIsDown)
+        val e = eval(home, DialOutcome.KeyChanged("SHA256:reflashed"), plan = plan, net = rejoined)
+        assertEquals(AlertNote.KeyChanged("SHA256:reflashed", atHome = false), e.notes.single())
+        assertTrue(eval(e.state, DialOutcome.KeyChanged("SHA256:reflashed"), plan = plan, net = rejoined).notes.isEmpty())
+        val alertedHome = eval(AlertState(), DialOutcome.KeyChanged("SHA256:k")).state
+        assertTrue(eval(alertedHome, DialOutcome.KeyChanged("SHA256:k"), plan = away).notes.isEmpty())
+    }
+
+    @Test
+    fun `remembered stranger keys are capped`() {
+        var st = AlertState()
+        repeat(Alerts.MAX_STRANGER_KEYS + 3) { st = eval(st, DialOutcome.KeyChanged("SHA256:k$it"), plan = away).state }
+        assertEquals(Alerts.MAX_STRANGER_KEYS, st.strangerKeys.size)
+        assertEquals("SHA256:k${Alerts.MAX_STRANGER_KEYS + 2}", st.strangerKeys.last())
     }
 
     @Test
