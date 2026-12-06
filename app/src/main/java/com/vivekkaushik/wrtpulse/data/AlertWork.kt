@@ -26,6 +26,7 @@ import com.vivekkaushik.wrtpulse.ops.DialOutcome
 import com.vivekkaushik.wrtpulse.ops.NetView
 import com.vivekkaushik.wrtpulse.ops.RouterSnapshot
 import kotlinx.coroutines.CancellationException
+import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 
 /**
@@ -159,7 +160,8 @@ class AlertRunner(private val context: Context, private val now: () -> Long = Sy
         val id = row.identity
         val state = store.state(id)
         val previous = store.snapshot(id)
-        val plan = Alerts.plan(settings, AlertNet.view(context, row.host))
+        val net = AlertNet.view(context)
+        val plan = Alerts.plan(settings, net, state.homeKeys)
         val polled = if (plan is CheckPlan.Dial) {
             poller.poll(row.sshTarget, auth(row), previous, now) { snap -> Alerts.firmwareDue(settings, state, snap, now()) }
         } else null
@@ -168,13 +170,13 @@ class AlertRunner(private val context: Context, private val now: () -> Long = Sy
         val at = now()
         val ev = Alerts.evaluate(
             row.name, settings, state, plan, outcome, known, at,
-            firmware = polled?.firmware, firmwareAsked = polled?.firmwareAsked == true,
+            firmware = polled?.firmware, firmwareAsked = polled?.firmwareAsked == true, net = net,
         )
         if (ev.newMacs.isNotEmpty()) WrtRuntime.db.knownMacs().addAll(ev.newMacs.map { KnownMacEntity(id, it, at) })
         when {
             outcome is DialOutcome.Answered -> store.setSnapshot(id, outcome.read.snapshot)
             outcome is DialOutcome.Silent && (plan as CheckPlan.Dial).silenceIsDown ->
-                store.setSnapshot(id, (previous ?: RouterSnapshot(at, false)).copy(epochMs = at, reachable = false, rxBps = null, txBps = null))
+                store.setSnapshot(id, Alerts.silentSnapshot(previous, at))
         }
         store.setState(id, ev.state)
         ev.clears.forEach { AlertNotifier.clear(context, id, it) }
@@ -198,24 +200,27 @@ object AlertNet {
 
     /**
      * Walks every network rather than the active one: with a VPN up, the active network is the
-     * VPN and its routes say nothing about which Wi-Fi the phone is on.
+     * VPN and its routes say nothing about which Wi-Fi the phone is on. No name lookups, so it
+     * is safe on the main thread (the settings screen calls it there).
      */
     @Suppress("DEPRECATION") // allNetworks: the callback API would need a listener for a one-shot read.
-    fun view(context: Context, routerHost: String): NetView {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return NetView(false, false)
+    fun view(context: Context): NetView {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return NetView(false)
         var local = false
-        var gateway = false
+        var vpn = false
+        val keys = mutableSetOf<String>()
         for (n in cm.allNetworks) {
             val caps = cm.getNetworkCapabilities(n) ?: continue
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) { vpn = true; continue }
             val isLocal = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
             if (!isLocal) continue
             local = true
             val lp = cm.getLinkProperties(n) ?: continue
-            if (lp.routes.any { it.gateway?.hostAddress == routerHost }) gateway = true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && lp.dhcpServerAddress?.hostAddress == routerHost) gateway = true
+            val gateways = lp.routes.filter { it.isDefaultRoute }.mapNotNull { (it.gateway as? Inet4Address)?.hostAddress }
+            val dhcp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lp.dhcpServerAddress?.hostAddress else null
+            keys += Alerts.netKey(n.networkHandle, gateways, dhcp, lp.domains)
         }
-        return NetView(onLocalNetwork = local, gatewayIsRouter = gateway)
+        return NetView(onLocalNetwork = local, keys = keys, vpn = vpn)
     }
 }

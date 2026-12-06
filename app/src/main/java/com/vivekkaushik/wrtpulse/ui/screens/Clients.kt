@@ -97,6 +97,8 @@ fun ClientsScreen(
     loadPeriodBase: suspend (reread: Boolean) -> Unit = {},
     /** A device to open the card of: a new-device alert's tap (#17). */
     focusMac: String? = null,
+    /** Called once [focusMac] has opened its card, so a later return to the list keeps the user's own. */
+    onFocusConsumed: () -> Unit = {},
     /**
      * A device to review blocking: a new-device alert's Block (#17). The alert never changes the
      * firewall itself; this sheet shows the device and the exact command, and Block here applies it.
@@ -151,7 +153,13 @@ fun ClientsScreen(
     // one. Either way it is pinned, so a refresh that changes who comes first cannot fold it.
     val expandKey = expandedMac?.takeIf { mac -> shown.any { it.mac == mac } } ?: defaultExpand
     LaunchedEffect(expandKey) { if (expandKey != null) expandedMac = expandKey }
-    LaunchedEffect(focusMac) { if (focusMac != null) { filter = 0; expandedMac = focusMac } }
+    LaunchedEffect(focusMac) {
+        if (focusMac != null) {
+            filter = 0
+            expandedMac = focusMac
+            onFocusConsumed()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {

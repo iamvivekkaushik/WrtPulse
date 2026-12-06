@@ -119,9 +119,12 @@ object Commands {
         "if command -v iw >/dev/null 2>&1; then iw dev \"\$i\" station dump 2>/dev/null; " +
         "else iwinfo \$i assoclist 2>/dev/null; fi; done"
 
-    /** A sed that empties the value of every `key`, `*password`, `*secret` and `*psk*` field in ubus's JSON. */
+    /**
+     * A sed that empties the value of every `key`, `*password`, `*passwd`, `*pwd` (an EAP-TLS
+     * `priv_key_pwd`), `*secret` and `*psk*` field in ubus's JSON.
+     */
     const val BLANK_WIFI_SECRETS =
-        "sed -E 's/^([[:space:]]*\"(key[0-9]?|[a-z_]*password|[a-z_]*secret|[a-z_]*psk[a-z_]*)\":[[:space:]]*)\".*\"(,?)[[:space:]]*\$/\\1\"\"\\3/'"
+        "sed -E 's/^([[:space:]]*\"(key[0-9]?|[a-z_]*password|[a-z_]*passwd|[a-z0-9_]*pwd|[a-z_]*secret|[a-z_]*psk[a-z_]*)\":[[:space:]]*)\".*\"(,?)[[:space:]]*\$/\\1\"\"\\3/'"
 
     /**
      * The background alert check (#17), and what the home-screen widget (#22) will reuse: one

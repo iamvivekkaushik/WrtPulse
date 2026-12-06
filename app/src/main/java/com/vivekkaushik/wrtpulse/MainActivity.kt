@@ -169,6 +169,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity (process death) re-delivers the old intent; act on it only the first time.
         if (savedInstanceState == null) AlertInbox.take(intent)
+        // Alerts switched on in restored settings (a backup on a new phone) find no job, which
+        // WorkManager keeps out of backups: schedule what the settings say. Idempotent.
+        WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(applicationContext) } }
         // The palette is settled before the first frame, so a light phone never flashes dark.
         WrtTheme.choice = ThemePrefs.load(getSharedPreferences(PREFS, MODE_PRIVATE))
         WrtTheme.systemDark = isNightMode(resources.configuration.uiMode)
@@ -671,7 +674,13 @@ private fun WrtPulseApp() {
         return RouterSession(entity.sshTarget, WrtRuntime.client, auth, maxAttempts = 1, connectTimeoutMs = 6_000)
     }
 
-    fun connectSaved(entity: RouterEntity) {
+    /**
+     * [fromAlert]: the dial a notification's tap started. Any other connect is the user's own
+     * choice of router, so a tap still waiting (its dial failed, or the screen-lock prompt was
+     * cancelled) is dropped and can't take over a later, unrelated connect.
+     */
+    fun connectSaved(entity: RouterEntity, fromAlert: Boolean = false) {
+        if (!fromAlert) AlertInbox.pending = null
         if (unlocked || !biometricEnabled || (entity.credential == null && entity.privateKey == null)) {
             doConnect(entity)
         } else {
@@ -722,7 +731,7 @@ private fun WrtPulseApp() {
                 pendingJoinPrimary = null
                 // As the switcher does before connecting to another router.
                 if (dest == Dest.Main) dest = Dest.RouterList
-                connectSaved(row)
+                connectSaved(row, fromAlert = true)
                 if (link.target == com.vivekkaushik.wrtpulse.ops.LinkTarget.Router) AlertInbox.pending = null
             }
         }
@@ -817,14 +826,19 @@ private fun WrtPulseApp() {
                     error = flow.error,
                     onOpenRouter = { r ->
                         when (r.status) {
-                            RouterStatus.Online -> { currentRouter = r.name; tab = MainTab.Dashboard; dest = Dest.Main }
+                            RouterStatus.Online -> {
+                                AlertInbox.pending = null
+                                currentRouter = r.name; tab = MainTab.Dashboard; dest = Dest.Main
+                            }
                             RouterStatus.Reconnecting -> { hostKeyRouter = r.name; dest = Dest.HostKey }
                             RouterStatus.Offline, RouterStatus.Saved -> {}
                         }
                     },
                     onOpenSaved = { e ->
-                        // A tap on the list is the user's own choice of router, not the guide's.
+                        // A tap on the list is the user's own choice of router, not the guide's
+                        // and not an earlier alert's.
                         pendingJoinPrimary = null
+                        AlertInbox.pending = null
                         if (WrtRuntime.session?.isConnected == true && WrtRuntime.session?.target?.identity == e.identity) {
                             currentRouter = e.name
                             tab = MainTab.Dashboard
@@ -1204,6 +1218,7 @@ private fun WrtPulseApp() {
                                     onUsage = { usageOpen = true },
                                     loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
                                     focusMac = clientFocusMac,
+                                    onFocusConsumed = { clientFocusMac = null },
                                     blockReviewMac = blockReviewMac,
                                     onBlockReviewClosed = { blockReviewMac = null },
                                 ) }
@@ -1308,7 +1323,7 @@ private fun WrtPulseApp() {
                                             ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" }
                                     }
                                     val net = remember(alertTick, session) {
-                                        session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context, it.target.host) }
+                                        session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context) }
                                     }
                                     com.vivekkaushik.wrtpulse.ui.screens.AlertsScreen(
                                         routerName = currentRouter,
