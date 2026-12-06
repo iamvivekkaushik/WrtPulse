@@ -99,6 +99,32 @@ class WidgetModelTest {
         assertEquals("not answering", Widget.model("h", silent, st(answer, null), now).note)
     }
 
+    /** A silence at home, then a check that couldn't reach it (within 20 min of the answer): never green. */
+    @Test
+    fun `a skipped or away check after a silence is amber and dimmed, not green`() {
+        val answer = now - 10 * min
+        val silent = answered(answer).copy(epochMs = now - 6 * min, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null)
+        for ((outcome, note) in listOf(CheckOutcome.Skipped to "not on Wi-Fi", CheckOutcome.Away to "no answer on this network")) {
+            val m = Widget.model("h", silent, st(answer, outcome, check = now - 2 * min), now)
+            assertFalse(m.stale)
+            assertEquals(WidgetDot.Amber, m.dot)
+            assertTrue(m.dim)
+            assertEquals(note, m.note)
+            assertFalse(m.noteAlarm)
+        }
+        // After an answer, the same checks keep the tile green.
+        assertEquals(WidgetDot.Green, Widget.model("h", answered(answer), st(answer, CheckOutcome.Skipped), now).dot)
+    }
+
+    @Test
+    fun `a different key off the home connection is amber, not the red key alarm`() {
+        val at = now - 2 * min
+        val m = Widget.model("h", answered(at), st(at, CheckOutcome.KeyElsewhere), now)
+        assertEquals(WidgetDot.Amber, m.dot)
+        assertEquals("a different key answers here · open the app", m.note)
+        assertTrue(m.noteAlarm)
+    }
+
     @Test
     fun `an unconfirmed network says so, without claiming the phone is away`() {
         val m = Widget.model("h", null, st(null, CheckOutcome.Away, now - min), now)
