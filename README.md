@@ -1,9 +1,10 @@
 # WrtPulse roadmap designs
 
-This branch holds design mock-ups for the roadmap issues, and nothing else. It shares no history with `master` and is never merged.
+This branch holds design mock-ups for the roadmap issues and screenshots for bug reports, and nothing else. It shares no history with `master` and is never merged.
 
 - `img/` — the screens as PNG, embedded in the issues. File names start with the issue number (`04-pause-2-sheet.png` belongs to #4).
 - `src/` — each screen's HTML source, `wrt.css` (the stylesheet they share) and the two example QR codes.
+- `screenshots/` — screenshots from a real device, embedded in bug reports. File names start with the issue number, and IP and MAC addresses are masked.
 
 The mock-ups are drawn at the app's 360 dp design width with its own colours (`ui/theme/Color.kt`), fonts (Instrument Sans, Red Hat Mono), icons (`ui/WrtIcons.kt`) and component sizes (`ui/Components.kt`), using example data. A dashed blue outline marked `NEW` shows what a screen adds to one that already exists.
 
