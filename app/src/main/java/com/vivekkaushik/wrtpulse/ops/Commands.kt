@@ -3430,7 +3430,7 @@ object Commands {
                 "\"^dhcp\\.[^.=]+=dnsmasq\\\$|^dhcp\\.[^.=]+\\.(noresolv|server|doh_server|doh_backup_server|doh_backup_noresolv|resolvfile)=\" || true",
             "resolv" to "for f in \$(uci -q get dhcp.@dnsmasq[0].resolvfile) $RESOLV_AUTO $RESOLV_AUTO_OLD; do " +
                 "[ -f \"\$f\" ] && { echo \"# file \$f\"; grep -E '^(# Interface |nameserver )' \"\$f\"; break; }; done; true",
-            "changes" to "{ uci -q changes network; uci -q changes https-dns-proxy; uci -q changes dhcp; } | wc -l",
+            "changes" to "for p in network https-dns-proxy dhcp; do echo \"\$p \$(uci -q changes \$p | wc -l)\"; done",
             "dump" to "ubus call network.interface dump 2>/dev/null || echo '{}'",
             "fw" to "uci -q show firewall | grep -E '^firewall\\.[^.]+=zone\$|^firewall\\.[^.]+\\.(name|network)=' || true",
         )
