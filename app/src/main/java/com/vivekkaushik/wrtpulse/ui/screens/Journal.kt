@@ -42,6 +42,7 @@ import com.vivekkaushik.wrtpulse.data.Journal
 import com.vivekkaushik.wrtpulse.data.JournalArea
 import com.vivekkaushik.wrtpulse.data.JournalEntry
 import com.vivekkaushik.wrtpulse.data.JournalResult
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
@@ -156,6 +157,7 @@ private fun EntryRow(e: JournalEntry, onClick: () -> Unit) {
         }
         Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(JournalDays.time(e.epochMs, ZoneId.systemDefault()), style = mono(10.5f, 500, Wrt.TextTertiary))
+            // Capitals are the tag's style, as on every MonoTag; the label itself is the translator's.
             MonoTag(stringResource(e.area.label).uppercase())
             Text(e.meta.resolve(), style = mono(10.5f, 500, resultText(e.result)), maxLines = 1)
         }
@@ -279,8 +281,8 @@ private fun Fact(label: String, value: String, color: Color = Wrt.TextPrimary) {
 
 /** Day headers and times for the list, on this phone's clock. */
 internal object JournalDays {
-    private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH) // i18n-keep: a date pattern
-    private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH) // i18n-keep: a date pattern
+    private val DAY = TextDates.pattern("d MMM") // i18n-keep: a date pattern
+    private val WEEKDAY = TextDates.pattern("EEE") // i18n-keep: a date pattern
     private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) // i18n-keep: a time pattern
     private val SECONDS = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ENGLISH) // i18n-keep: a time pattern
 

@@ -105,7 +105,7 @@ fun LogsScreen(
     }
     val demoKernel = remember { Demo.dmesg.map { Dmesg.parse(it).toLogLine() } }
     // Process names, matched against each line's source.
-    val sources = listOf("kernel", "hostapd", "dnsmasq", "firewall") // i18n-keep: process names
+    val sources = listOf("kernel", "hostapd", "dnsmasq", "firewall") // i18n-keep-all: process names
     // Per-process filters mean nothing for kernel lines, which carry no process name.
     val filtering = live != null && !dmesg && sourceFilter >= 0
     val allLogs = when {

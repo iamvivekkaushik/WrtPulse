@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.net.HostKey
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -410,6 +411,19 @@ class SqmStoreTest {
         assertTrue(o.message.en(), o.message.en().startsWith("After 4 s, uci changes sqm still lists 2 lines, so the commit didn't take; "))
         assertTrue(o.message.en(), o.message.en().contains("The command exited 1: uci: I/O error"))
         assertTrue(store.staged!!.on)
+    }
+
+    @Test
+    fun `a batch that exits non-zero is journaled with its exit code`() = runTest {
+        val sink = ListSink()
+        session.journal = testJournal(sink)
+        router.commitFails = true
+        store.load()
+        store.setOn(true)
+        assertFalse(store.apply())
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(1, e.exitCode)
     }
 
     @Test
@@ -834,6 +848,28 @@ class SqmStoreTest {
         )
         assertTrue(store.state!!.installed)
         assertEquals(Commands.SQM_INSTALL, router.execs.single { it.startsWith("if command -v apk") })
+    }
+
+    @Test
+    fun `an install refused while Apply runs sends nothing and leaves no journal entry`() = runTest {
+        val sink = ListSink()
+        session.journal = testJournal(sink)
+        router.commitFails = true
+        store.load()
+        store.setOn(true)
+        router.gate = CompletableDeferred()
+        val applying = launch { store.apply() }
+        runCurrent()
+        assertTrue(store.applying)
+        val refused = store.install()
+        assertEquals(Outcome.Kind.NotSent, refused.kind)
+        assertFalse(refused.ok)
+        assertTrue(router.execs.none { it == Commands.SQM_INSTALL })
+        router.gate!!.complete(Unit)
+        applying.join()
+        // Only the Apply's own entry: the refused install left none.
+        assertEquals(1, sink.entries.size)
+        assertTrue(sink.entries.single().title, "install" !in sink.entries.single().title.lowercase())
     }
 
     @Test

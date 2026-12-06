@@ -9,8 +9,9 @@ import org.junit.Test
  * No new English in the screens (#18). Every string literal with a letter in it, in the UI
  * sources ([SCOPE]), is a failure unless
  *  - its line carries `// i18n-keep: <why>` — a technical token that is the same in every
- *    language (`procd`, `START`, a uci key, a route, an animation label), or
- *  - its file says `i18n-keep-file` (icon path data), or
+ *    language (`procd`, `START`, a uci key, a route, an animation label) — and no other
+ *    literal that counts, or `// i18n-keep-all: <why>` when every literal on it is one, or
+ *  - its file has a `// i18n-keep-file: <why>` comment line (icon path data), or
  *  - the file is in [ALLOWLIST] with exactly that many literals: a screen not converted yet.
  *
  * The allowlist only shrinks. Each batch of the sweep converted its files and deleted their
@@ -53,6 +54,54 @@ class HardcodedTextGuardTest {
         }
     }
 
+    /**
+     * Stores, ops and the transport are not scanned literal by literal (their leftovers are
+     * commands, uci words and router-output patterns); what keeps English out of them is the
+     * [UiText] type. This holds its two doors shut tree-wide: no sentence typed into
+     * `verbatim(…)`, and none passed as an argument of a resource.
+     */
+    @Test
+    fun `no English sentence enters a UiText as a literal, anywhere in the app`() {
+        val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+        val root = File(src, PACKAGE)
+        val found = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            proseIntoUiText(f.readText()).map { (line, text) -> "${f.relativeTo(root).invariantSeparatorsPath}:$line: \"${text.trim()}\"" }
+        }.toList()
+        if (found.isNotEmpty()) {
+            fail("English written into a UiText (#18): give it a resource.\n" + found.joinToString("\n"))
+        }
+    }
+
+    @Test
+    fun `a sentence passed to verbatim or as a resource argument is caught, a token is not`() {
+        val src = """
+            UiText.verbatim("Couldn't reach the router")
+            UiText.verbatim("WAN")
+            UiText.verbatim("${'$'}it dBm")
+            UiText.res(R.string.x, "dmesg", UiText.res(R.string.y, "the link dropped"))
+            UiText.plural(R.plurals.z, n, n, "sqm.${'$'}section")
+            UiText.verbatim("server") // a dnsmasq option
+            UiText.res(R.string.x, "kept as is") // i18n-keep: a test
+        """.trimIndent()
+        assertEquals(
+            listOf("Couldn't reach the router", "the link dropped"),
+            proseIntoUiText(src).map { it.second },
+        )
+    }
+
+    @Test
+    fun `a keep marker covers one literal on its own line, and only a leading comment exempts a file`() {
+        val src = """
+            MonoTag("PROCD") // i18n-keep: OpenWrt's word
+            Text("Stopped" + " START") // i18n-keep: START value
+            Text("i18n-keep: not a marker")
+            // unlike WrtIcons (i18n-keep-file), this screen has text
+            val bands = mapOf("2g" to "2.4 GHz", "5g" to "5 GHz") // i18n-keep-all: band names
+        """.trimIndent()
+        assertEquals(listOf("Stopped", "START", "i18n-keep: not a marker"), flagged(src).map { it.second.trim() })
+        assertEquals(emptyList<Pair<Int, String>>(), flagged("// i18n-keep-file: path data\nval p = \"M0 0h24\""))
+    }
+
     @Test
     fun `the lexer finds the text in templates and skips code, comments and chars`() {
         val src = """
@@ -92,16 +141,66 @@ class HardcodedTextGuardTest {
             }
         }
 
-        /** (line, constant text) of every literal that counts, in source order. */
+        /**
+         * (line, constant text) of every literal that counts, in source order. A file is exempt
+         * only by a comment line of its own that starts `// i18n-keep-file:`. A line marker
+         * `// i18n-keep:` covers one literal, so a marked line with two that count is flagged
+         * whole; a line that is all tokens (a map, a list of uci values) says so with
+         * `// i18n-keep-all:`, and then covers every literal on it.
+         */
         fun flagged(source: String): List<Pair<Int, String>> {
-            if ("i18n-keep-file" in source) return emptyList()
             val lines = source.lines()
-            return KotlinLiterals(source).all().filter { (line, text) ->
-                text.any { it.isLetter() } &&
-                    "i18n-keep" !in lines[line - 1] &&
-                    !lines[line - 1].trimStart().startsWith("@")
+            if (lines.any { it.trimStart().startsWith("// i18n-keep-file:") }) return emptyList()
+            val counted = KotlinLiterals(source).all().filter { (line, text) ->
+                text.any { it.isLetter() } && !lines[line - 1].trimStart().startsWith("@")
+            }
+            val perLine = counted.groupingBy { it.first }.eachCount()
+            return counted.filter { (line, _) ->
+                val l = lines[line - 1]
+                !(marked(l, "// i18n-keep-all:") || (marked(l, "// i18n-keep:") && perLine.getValue(line) == 1))
             }
         }
+
+        /** The line's own comment is [marker] (not the words inside a string). */
+        private fun marked(line: String, marker: String): Boolean {
+            val at = line.indexOf(marker)
+            // Outside a string: an even number of unescaped quotes before it.
+            return at >= 0 && Regex("""(?<!\\)"""").findAll(line.substring(0, at)).count() % 2 == 0
+        }
+
+        private fun keepMarked(line: String): Boolean = marked(line, "// i18n-keep:") || marked(line, "// i18n-keep-all:")
+
+        /**
+         * Literals that put English into a [UiText] from outside the resources: the argument of
+         * `verbatim(`, or an argument of `UiText.res(` / `UiText.plural(`, whose constant text
+         * reads as prose (a word followed by a lower-case word). Tokens pass: "WAN", "dBm",
+         * "server", "sqm.$section". (line, text) in source order.
+         */
+        fun proseIntoUiText(source: String): List<Pair<Int, String>> {
+            val lexed = KotlinLiterals(source)
+            val literals = lexed.all()
+            val spans = lexed.spans()
+            val lines = source.lines()
+            val inCall = mutableSetOf<Int>()
+            Regex("""\bverbatim\(\s*"""").findAll(source).forEach { m -> inCall += m.range.last }
+            Regex("""\bUiText\.(?:res|plural)\(""").findAll(source).forEach { m ->
+                var i = m.range.last + 1
+                var depth = 1
+                while (i < source.length && depth > 0) {
+                    val span = spans.firstOrNull { it.first == i }
+                    when {
+                        span != null -> { inCall += i; i = span.last + 1 }
+                        source[i] == '(' -> { depth++; i++ }
+                        source[i] == ')' -> { depth--; i++ }
+                        else -> i++
+                    }
+                }
+            }
+            return literals.indices.filter { spans[it].first in inCall }.map { literals[it] }
+                .filter { (line, text) -> PROSE.containsMatchIn(text) && !keepMarked(lines[line - 1]) }
+        }
+
+        private val PROSE = Regex("""\p{L}{2,}[ ,;:]+\p{Ll}{2,}""")
     }
 }
 
@@ -112,11 +211,19 @@ class HardcodedTextGuardTest {
  */
 private class KotlinLiterals(private val src: String) {
     private val out = mutableListOf<Pair<Int, String>>()
+    private val ranges = mutableListOf<IntRange>()
     private var i = 0
+    private var lexed = false
 
-    fun all(): List<Pair<Int, String>> {
-        code(stopAtBrace = false)
-        return out.sortedBy { it.first }
+    /** (line, constant text) of every literal, nested ones included, in source order. */
+    fun all(): List<Pair<Int, String>> = order().map { out[it] }
+
+    /** Where each literal of [all] sits in the source, quotes included, in the same order. */
+    fun spans(): List<IntRange> = order().map { ranges[it] }
+
+    private fun order(): List<Int> {
+        if (!lexed) { code(stopAtBrace = false); lexed = true }
+        return out.indices.sortedWith(compareBy({ out[it].first }, { ranges[it].first }))
     }
 
     private val newlines = src.indices.filter { src[it] == '\n' }
@@ -172,5 +279,6 @@ private class KotlinLiterals(private val src: String) {
             }
         }
         out += line(start) to text.toString()
+        ranges += start until i
     }
 }

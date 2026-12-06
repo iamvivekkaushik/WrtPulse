@@ -88,6 +88,14 @@ object TestStrings {
         while (i < raw.length) {
             val c = raw[i]
             when {
+                // \uXXXX, as aapt reads it: four hex digits, one character.
+                c == '\\' && raw.getOrNull(i + 1) == 'u' && i + 6 <= raw.length &&
+                    raw.substring(i + 2, i + 6).all { it.isDigit() || it.lowercaseChar() in 'a'..'f' } -> {
+                    out.append(raw.substring(i + 2, i + 6).toInt(16).toChar())
+                    space = false
+                    i += 6
+                    continue
+                }
                 c == '\\' && i + 1 < raw.length -> {
                     out.append(
                         when (val n = raw[i + 1]) {

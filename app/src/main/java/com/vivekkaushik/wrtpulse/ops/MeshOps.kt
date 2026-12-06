@@ -673,16 +673,24 @@ object MeshOps {
         return wpadSwap(installed, meshCapable)
     }
 
-    /** A hostname the kernel and every neighbour will accept: letters, digits and dashes. */
+    /**
+     * A hostname the kernel and every neighbour will accept: ASCII letters, digits and dashes.
+     * A name with no ASCII letter left (a translated default, "Узел 2" or "节点 2") becomes
+     * `node-2`, never the bare number: the hostname doesn't follow the app's language.
+     */
     fun hostnameOf(name: String): String {
         val cleaned = name.trim().replace(Regex("[^A-Za-z0-9-]+"), "-").trim('-')
-        return cleaned.take(63).ifEmpty { "node" }
+        if (cleaned.none { it in 'A'..'Z' || it in 'a'..'z' }) {
+            val digits = cleaned.split('-').filter { it.isNotEmpty() }.joinToString("-")
+            return if (digits.isEmpty()) "node" else "node-$digits".take(63)
+        }
+        return cleaned.take(63)
     }
 
     /**
      * The number in the default name, "Node 2" for a primary with one node already. The words
      * are a resource the caller resolves (#18); the name only reaches the router through
-     * [hostnameOf], which keeps letters, digits and dashes whatever the language.
+     * [hostnameOf], which keeps ASCII letters, digits and dashes, and falls back to `node-N`.
      */
     fun defaultNodeNumber(existing: Int): Int = existing + 2
 

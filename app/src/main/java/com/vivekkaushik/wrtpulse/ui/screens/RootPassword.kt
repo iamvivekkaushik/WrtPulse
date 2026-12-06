@@ -42,6 +42,7 @@ import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.RootPassword
 import com.vivekkaushik.wrtpulse.ops.RootPasswordInfo
 import com.vivekkaushik.wrtpulse.ops.RootPasswordStatus
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
@@ -50,8 +51,6 @@ import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * System › Root password: set or change it, typed twice.
@@ -327,7 +326,7 @@ private fun StateNote(store: RootPasswordStore, info: RootPasswordInfo?, outcome
 private fun dayLabel(day: Long): String {
     val date = LocalDate.ofEpochDay(day)
     return if (date.year < 2015) stringResource(R.string.rootpw_day_unknown)
-    else date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())) // i18n-keep: a date pattern
+    else date.format(TextDates.pattern("d MMM yyyy")) // i18n-keep: a date pattern
 }
 
 /** One of the design's notes: a tinted, bordered line with an icon. Amber warns, accent confirms. */

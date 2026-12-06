@@ -17,6 +17,7 @@ import com.vivekkaushik.wrtpulse.ops.SqmState
 import com.vivekkaushik.wrtpulse.ops.SqmTarget
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -354,7 +355,7 @@ class SqmStore(
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return applied(false, UiText.res(R.string.sqm_outcome_exec_failed, e.uiText()))
+                return applied(false, UiText.res(R.string.sqm_outcome_exec_failed, e.uiText()), exitCode = e.exitCode())
             }
             var last: SqmState? = null
             for (i in 0 until settleTries) {
@@ -369,7 +370,7 @@ class SqmStore(
             val after = last
             // uci holding the change decides whether it stays staged; the queue is told apart.
             if (after != null && Sqm.uciMissing(after, section, want).isEmpty()) staged = null
-            return applied(false, notApplied(after, section, want, result))
+            return applied(false, notApplied(after, section, want, result), exitCode = result.exitCode.takeIf { it != 0 })
         } finally {
             applying = false
         }
@@ -389,9 +390,13 @@ class SqmStore(
     /** The journal entry (#25) of the Apply in flight, closed by [applied]. */
     private var journal: JournalHandle? = null
 
-    private fun applied(kept: Boolean, message: UiText): Boolean {
+    /** [exitCode]: the batch's, when it exited non-zero; the journal keeps it beside the words. */
+    private fun applied(kept: Boolean, message: UiText, exitCode: Int? = null): Boolean {
         outcome = SqmOutcome(kept, message)
-        journal?.let { if (kept) it.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none)) else it.failed(message) }
+        journal?.let {
+            if (kept) it.kept(readBack = message, rollback = UiText.res(R.string.common_rollback_none))
+            else it.failed(message, exitCode = exitCode)
+        }
         journal = null
         afterApply?.invoke(kept)
         return kept
@@ -453,7 +458,7 @@ class SqmStore(
 
     /**
      * What installing sqm-scripts would take, for the consent dialog. [InstallPlan.problem] is a
-     * String every install offer shares (ops/Parsers.kt): it stays English until that type moves.
+     * [UiText] the dialog resolves, like every install offer's (ops/Parsers.kt).
      */
     suspend fun planInstall(): InstallPlan = try {
         val out = session.exec(Commands.SQM_PLAN, timeoutMs = PLAN_TIMEOUT_MS)
@@ -474,7 +479,8 @@ class SqmStore(
         ) { installRun() }
 
     private suspend fun installRun(): Outcome {
-        if (applying) return Outcome.failed(failed(UiText.res(R.string.sqm_install_busy)))
+        // Refused before anything is sent: NotSent leaves no journal entry, as in the sibling stores.
+        if (applying) return Outcome.notSent(failed(UiText.res(R.string.sqm_install_busy)))
         applying = true
         try {
             val result = try {

@@ -70,13 +70,12 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -96,8 +95,8 @@ class RateAsk(
     companion object {
         /** "In use since 12 Sep · 2 routers"; the year only once it is not this one. */
         fun meta(since: LocalDate, routers: Int, today: LocalDate = LocalDate.now()): UiText {
-            val pattern = if (since.year == today.year) "d MMM" else "d MMM yyyy" // i18n-keep: date patterns
-            val date = since.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+            val pattern = if (since.year == today.year) "d MMM" else "d MMM yyyy" // i18n-keep-all: date patterns
+            val date = since.format(TextDates.pattern(pattern))
             return if (routers > 0) UiText.plural(R.plurals.dashboard_rate_meta_routers, routers, date, routers)
             else UiText.res(R.string.dashboard_rate_meta, date)
         }
@@ -666,7 +665,7 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
             FlexSpacer()
             Text(
                 live?.totals?.resolve()
-                    ?: (if (live != null) "" else stringResource(R.string.dashboard_totals_since, "09:12", "214 GB", "38 GB")), // i18n-keep: the demo's sizes
+                    ?: (if (live != null) "" else stringResource(R.string.dashboard_totals_since, "09:12", "214 GB", "38 GB")), // i18n-keep-all: the demo's sizes
                 style = mono(10f, 500, Wrt.TextDim),
             )
         }

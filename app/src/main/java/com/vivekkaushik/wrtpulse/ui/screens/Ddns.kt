@@ -551,7 +551,7 @@ private fun EditForm(
     }
 
     store.problems(d.section).forEach { ProblemCard(it.resolve()) }
-    val lines = store.shownOps().filter { it.contains("ddns.${d.section}.") || it.contains("ddns.${d.section}=") || it == "delete ddns.${d.section}" } // i18n-keep: uci lines
+    val lines = store.shownOps().filter { it.contains("ddns.${d.section}.") || it.contains("ddns.${d.section}=") || it == "delete ddns.${d.section}" } // i18n-keep-all: uci lines
     if (lines.isNotEmpty()) {
         Column(
             Modifier

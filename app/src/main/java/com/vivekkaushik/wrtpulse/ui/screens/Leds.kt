@@ -216,7 +216,7 @@ private fun WatchCard(store: LedStore) {
                 (if (coloured.isEmpty()) store.leds else coloured).forEach { led ->
                     val name = led.labelText.resolve()
                     FilterChip(
-                        led.colour?.let { stringResource(R.string.leds_lens_chip, name, it) } ?: stringResource(R.string.leds_lens_chip_no_colour, name),
+                        led.colour?.let { stringResource(R.string.leds_lens_chip, name, LedOps.colourText(it).resolve()) } ?: stringResource(R.string.leds_lens_chip_no_colour, name),
                         led.sysfs in store.lens,
                         size = 11f,
                     ) {
@@ -380,7 +380,7 @@ private fun LedCard(store: LedStore, onEdit: (String) -> Unit) {
                         listOfNotNull(
                             led.sysfs,
                             if (watched) stringResource(R.string.leds_driven) else LedOps.describe(mode).resolve(),
-                            if (mode is LedMode.BoardDefault && !watched) stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve().lowercase()) else null,
+                            if (mode is LedMode.BoardDefault && !watched) stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve()) else null,
                         ).joinToString(" · "),
                         style = mono(10f, 500, Wrt.TextDim),
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -444,7 +444,7 @@ private fun LedModeDialog(store: LedStore, led: RouterLed, onDismiss: () -> Unit
             Text(
                 listOfNotNull(
                     led.sysfs,
-                    stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve().lowercase()),
+                    stringResource(R.string.leds_now, LedOps.liveLabel(led).resolve()),
                     stringResource(R.string.leds_max, led.maxBrightness),
                     store.dtOf(led.sysfs)?.let { dt ->
                         when {

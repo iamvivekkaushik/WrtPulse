@@ -1367,7 +1367,7 @@ private fun AddWiredUplinkSheet(
         Column(Modifier.padding(top = 14.dp)) {
             FieldLabel(stringResource(R.string.wan_label_proto))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                store.protoChoices().filter { it.first in setOf("dhcp", "pppoe", "static") } // i18n-keep: uci values
+                store.protoChoices().filter { it.first in setOf("dhcp", "pppoe", "static") } // i18n-keep-all: uci values
                     .forEach { (p, available) ->
                         ProtoChip(p, p == proto, available) { if (available) proto = p }
                     }

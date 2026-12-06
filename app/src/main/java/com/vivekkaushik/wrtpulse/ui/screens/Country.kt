@@ -252,7 +252,7 @@ private fun PendingCard(
                 .padding(horizontal = 11.dp, vertical = 9.dp)
         ) {
             Text(
-                (countryOps + listOf("uci commit wireless", "wifi reload")).joinToString("\n"), // i18n-keep: the commands that run
+                (countryOps + listOf("uci commit wireless", "wifi reload")).joinToString("\n"), // i18n-keep-all: the commands that run
                 style = mono(9.5f, 500, Wrt.TextSecondary),
             )
         }

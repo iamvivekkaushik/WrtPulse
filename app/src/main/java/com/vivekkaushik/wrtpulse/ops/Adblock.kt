@@ -1,9 +1,9 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // DNS ad-blocking on the Network hub: adblock (the package), read, switched and allow-listed;
@@ -354,7 +354,7 @@ object Adblock {
         val month = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return date
         val d = parts.getOrNull(2)?.toIntOrNull() ?: return date
         val at = runCatching { LocalDate.of(year, month, d) }.getOrNull() ?: return date
-        return at.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        return at.format(TextDates.pattern("d MMM"))
     }
 
     /** "21:40" of a `YYYY-MM-DD HH:MM:SS`. */

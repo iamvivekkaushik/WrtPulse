@@ -233,6 +233,19 @@ class UsageTest {
         assertEquals("1 – 30 Nov · 30 days", Usage.rangeLabel(last.from, last.to).en())
     }
 
+    /** Dates are in the strings' language, not the build machine's or the phone's (#18). */
+    @Test
+    fun `a day label is in the strings' language whatever the default locale`() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.FRENCH)
+            assertEquals("30 Nov", Usage.dayLabel(20261130))
+            assertEquals("Wed 2 Dec", com.vivekkaushik.wrtpulse.text.TextDates.pattern("EEE d MMM").format(LocalDate.of(2026, 12, 2)))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
     @Test
     fun `daily mode - bars per day, a pre-switch month as a block, unread files left out`() {
         val s = Usage.state(

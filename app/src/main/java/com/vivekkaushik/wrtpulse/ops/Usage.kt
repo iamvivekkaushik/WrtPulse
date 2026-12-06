@@ -1,11 +1,10 @@
 package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // Clients › Usage: per-device totals by nlbwmon period, read with `nlbw -c csv -g mac`.
 //
@@ -525,7 +524,7 @@ object Usage {
     }
 
     /** "5 Dec", in the language shown. */
-    fun dayLabel(stamp: Int): String = date(stamp).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+    fun dayLabel(stamp: Int): String = date(stamp).format(TextDates.pattern("d MMM"))
 
     /** The date `nlbw -t` takes: 2026-11-01. */
     fun isoDate(stamp: Int): String = "%04d-%02d-%02d".format(stamp / 10000, stamp / 100 % 100, stamp % 100)

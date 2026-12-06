@@ -913,6 +913,9 @@ class ScheduleStoreTest {
         )
         assertFalse(s.scheduleOutcome!!.unsettled)
         assertEquals(JournalResult.Failed, sink.entries.single().result)
+        // The failed undo's exit code goes with the entry, as the old journal read it from the words.
+        assertEquals(1, sink.entries.single().exitCode)
+        assertEquals("armed ${FirewallStore.ROLLBACK_SECONDS} s · the router kept the new rules", sink.entries.single().rollback)
     }
 
     @Test

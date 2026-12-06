@@ -46,6 +46,7 @@ import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.BackupStore
 import com.vivekkaushik.wrtpulse.data.LocalBackup
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
@@ -706,7 +707,7 @@ private fun ResultLine(outcome: Outcome?) {
     }
 }
 
-private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm") // i18n-keep: a date pattern
+private val STAMP: DateTimeFormatter = TextDates.pattern("d MMM yyyy · HH:mm") // i18n-keep: a date pattern
 
 private fun stamp(epochSeconds: Long): String =
     Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()).format(STAMP)

@@ -531,7 +531,9 @@ object Alerts {
      */
     fun lastLine(state: AlertState, name: String): UiText? = when (state.lastOutcome) {
         null -> null
-        CheckOutcome.Answered -> UiText.res(R.string.alerts_line_answered, name, kb(state.lastReadBytes ?: 0))
+        // No size from a state stored before lastReadBytes (#18): say it answered, not "0 B".
+        CheckOutcome.Answered -> state.lastReadBytes?.let { UiText.res(R.string.alerts_line_answered, name, kb(it)) }
+            ?: UiText.res(R.string.alerts_line_answered_plain, name)
         CheckOutcome.Skipped -> UiText.res(R.string.alerts_line_skipped)
         CheckOutcome.Away -> when (state.lastAway) {
             AwayWhy.Vpn -> UiText.res(R.string.alerts_line_away_vpn)

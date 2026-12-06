@@ -129,6 +129,9 @@ object Widget {
         else -> null
     }
 
+    /** What the published widget-picker preview was drawn for: the build and the languages shown. */
+    fun previewMark(versionCode: Int, languageTags: String): String = "$versionCode|$languageTags"
+
     const val DASH = "—"
 
     /** Bytes per second as the design's Mbps figure: "42.6", "312", "0.0"; a dash for none. */

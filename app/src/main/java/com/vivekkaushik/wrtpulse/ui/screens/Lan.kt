@@ -402,7 +402,7 @@ private fun DhcpTab(store: LanStore) {
                 ) {
                     LanStore.LEASE_CHOICES.forEach { choice ->
                         MaskChip(
-                            if (choice == "infinite") "∞" else choice.replace("h", " h").replace("d", " d"), // i18n-keep: dnsmasq's lease units
+                            if (choice == "infinite") "∞" else choice.replace("h", " h").replace("d", " d"), // i18n-keep-all: dnsmasq's lease units
                             store.leaseTime == choice,
                         ) { store.stageLeaseTime(choice) }
                     }
@@ -878,7 +878,7 @@ private fun ReservationSheet(
             }
         }
         Text(
-            "$ uci ${if (row?.section != null) "set dhcp.${row.section}.ip" else "add dhcp host"}", // i18n-keep: the command shown
+            "$ uci ${if (row?.section != null) "set dhcp.${row.section}.ip" else "add dhcp host"}", // i18n-keep-all: the command shown
             style = mono(10f, 500, Wrt.TextDim),
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -1038,7 +1038,7 @@ private fun PortsCard(ports: List<NetDev>, swconfig: Boolean) {
                         maxLines = 1,
                     )
                     Text(
-                        port.speedMbps?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep: link speed units
+                        port.speedMbps?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep-all: link speed units
                         style = mono(8.5f, 500, if (port.carrier) Wrt.TextDim else Wrt.DotOff),
                     )
                 }
@@ -1126,7 +1126,7 @@ private fun SwitchPortsCard(store: LanStore, dev: SwitchDev?) {
                         maxLines = 1,
                     )
                     Text(
-                        store.socketSpeed(port, chip)?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep: link speed units
+                        store.socketSpeed(port, chip)?.let { if (it >= 1000) "${it / 1000}G" else "${it}M" } ?: "—", // i18n-keep-all: link speed units
                         style = mono(8.5f, 500, if (up) Wrt.TextDim else Wrt.DotOff),
                     )
                 }
@@ -1343,7 +1343,7 @@ private fun VlanCard(store: LanStore, row: VlanRow, ports: List<NetDev>) {
         ) {
             ports.forEach { port ->
                 val state = store.stateOf(row, port.name)
-                val label = port.name.uppercase().replace("LAN", "L") + " " + portMark(state) // i18n-keep: netdev names, shortened
+                val label = port.name.uppercase().replace("LAN", "L") + " " + portMark(state) // i18n-keep-all: netdev names, shortened
                 Box(
                     Modifier
                         .weight(1f)

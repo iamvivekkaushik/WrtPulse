@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.data
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.Parsers
+import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.UiText
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -136,7 +137,7 @@ object Pause {
         return when (days) {
             0L -> if (bareToday) UiText.verbatim(clock(stop)) else UiText.res(R.string.pause_when_today, clock(stop))
             1L -> UiText.res(R.string.pause_when_tomorrow, clock(stop))
-            else -> UiText.res(R.string.pause_when_day, clock(stop), stop.format(DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())))
+            else -> UiText.res(R.string.pause_when_day, clock(stop), stop.format(TextDates.pattern("EEE d MMM")))
         }
     }
 

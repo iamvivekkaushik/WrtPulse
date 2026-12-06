@@ -335,7 +335,7 @@ private fun PrimaryView(
             stringResource(R.string.mesh_held_title),
             stringResource(
                 R.string.mesh_held_body,
-                if (held.startsWith("sw:")) stringResource(R.string.mesh_held_port, held.removePrefix("sw:")) else held, // i18n-keep: the app's id for a switch port
+                if (held.startsWith("sw:")) stringResource(R.string.mesh_held_port, held.removePrefix("sw:")) else held, // i18n-keep-all: the app's id for a switch port
             ),
             stringResource(R.string.mesh_held_release), note = store.setupNotice?.resolve(),
         ) { scope.launch { store.releaseSetupPort() } }
@@ -1141,7 +1141,7 @@ private fun ReviewStep(join: MeshJoin, onApply: () -> Unit) {
                     listOfNotNull(
                         ssid.ssid,
                         if (ssid.encryption == "none") stringResource(R.string.mesh_review_open) else ssid.encryption, // i18n-keep: uci value
-                        if (MeshOps.roamingCapable(ssid.encryption)) "802.11r/k/v" else "802.11k/v", // i18n-keep: standard names
+                        if (MeshOps.roamingCapable(ssid.encryption)) "802.11r/k/v" else "802.11k/v", // i18n-keep-all: standard names
                         if (r.section == plan.meshRadio) {
                             stringResource(
                                 R.string.mesh_review_mesh_point,

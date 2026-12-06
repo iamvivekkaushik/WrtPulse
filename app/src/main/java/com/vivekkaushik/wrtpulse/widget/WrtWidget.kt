@@ -124,17 +124,20 @@ class WrtWidget : GlanceAppWidget() {
         suspend fun publishPreviewOnce(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
             val prefs = context.getSharedPreferences(PREVIEW_PREFS, Context.MODE_PRIVATE)
-            if (prefs.getInt(PREVIEW_VERSION, 0) == BuildConfig.VERSION_CODE) return
+            // The preview is drawn in the language shown: published again for a new build or a new language.
+            val mark = Widget.previewMark(BuildConfig.VERSION_CODE, context.resources.configuration.locales.toLanguageTags())
+            if (prefs.getString(PREVIEW_MARK, null) == mark) return
             val result = runCatching {
                 GlanceAppWidgetManager(context).setWidgetPreviews(WrtWidgetReceiver::class)
             }.getOrNull()
             if (result == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS) {
-                prefs.edit { putInt(PREVIEW_VERSION, BuildConfig.VERSION_CODE) }
+                prefs.edit { putString(PREVIEW_MARK, mark) }
             }
         }
 
         private const val PREVIEW_PREFS = "wrtpulse.widgets.preview" // i18n-keep: a preferences file name
-        private const val PREVIEW_VERSION = "version" // i18n-keep: a preferences key
+        // A new key: the build before this one kept an Int under "version".
+        private const val PREVIEW_MARK = "published" // i18n-keep: a preferences key
 
         /** The demo router's tile, as the app's demo dashboard shows it. */
         fun demoModel(): WidgetModel = WidgetModel(

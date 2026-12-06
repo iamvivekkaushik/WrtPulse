@@ -314,6 +314,10 @@ class MeshAddressTest {
         assertEquals("Node-2", MeshOps.hostnameOf("Node 2"))
         assertEquals("Attic-Node", MeshOps.hostnameOf("  Attic / Node! "))
         assertEquals("node", MeshOps.hostnameOf("***"))
+        // A translated default name with no ASCII letter keeps a name, not the bare number.
+        assertEquals("node-2", MeshOps.hostnameOf("Узел 2"))
+        assertEquals("node-2", MeshOps.hostnameOf("节点 2"))
+        assertEquals("N-ud-2", MeshOps.hostnameOf("Nœud 2"))
         assertEquals("Node 2", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(0)).en())
         assertEquals("Node 4", UiText.res(R.string.addnode_default_name, MeshOps.defaultNodeNumber(2)).en())
     }

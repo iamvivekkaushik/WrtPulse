@@ -78,6 +78,17 @@ class GuestStoreMessagesTest {
     }
 
     @Test
+    fun `a batch the router refuses is journaled with its exit code`() = runBlocking {
+        val sink = ListSink()
+        val session = Scripted { if ("uci commit" in it || "uci batch" in it) ExecResult("", "uci: Invalid argument", 1) else ExecResult("", "", 0) }
+        session.journal = testJournal(sink)
+        assertFalse(GuestStore(session, NetworkKind.GUEST).create(cfg))
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(1, e.exitCode)
+    }
+
+    @Test
     fun `every kind's sentences are whole`() {
         listOf(NetworkKind.GUEST to "guest network", NetworkKind.IOT to "IoT network").forEach { (kind, noun) ->
             val w = kind.words

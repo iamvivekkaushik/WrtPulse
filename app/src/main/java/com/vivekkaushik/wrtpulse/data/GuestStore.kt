@@ -16,6 +16,7 @@ import com.vivekkaushik.wrtpulse.ops.WifiQr
 import com.vivekkaushik.wrtpulse.ops.WifiRadio
 import com.vivekkaushik.wrtpulse.ops.WifiShare
 import com.vivekkaushik.wrtpulse.text.UiText
+import com.vivekkaushik.wrtpulse.text.exitCode
 import com.vivekkaushik.wrtpulse.text.uiText
 
 /** A guest network the router already has — enough to show it, toggle it, or take it down. */
@@ -362,7 +363,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 true
             } else {
                 error = e.uiText()
-                journal?.failed(e.uiText())
+                journal?.failed(e.uiText(), exitCode = e.exitCode())
                 false
             }
         } finally {

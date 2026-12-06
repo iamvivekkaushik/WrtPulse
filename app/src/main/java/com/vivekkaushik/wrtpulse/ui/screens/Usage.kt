@@ -480,7 +480,7 @@ private fun Switches(store: UsageStore?, s: UsageState) {
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
             ops.forEach { Text("$ uci $it", style = mono(9.5f, 500, Wrt.TextSecondary, lineHeight = 14.sp)) } // i18n-keep: the command shown
-            Text("$ uci commit nlbwmon; nlbwmon stop, ${if (shown.flash != saved.flash) "copy, " else ""}start", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)) // i18n-keep: the steps, as commands
+            Text("$ uci commit nlbwmon; nlbwmon stop, ${if (shown.flash != saved.flash) "copy, " else ""}start", style = mono(9.5f, 500, Wrt.TextDim, lineHeight = 14.sp)) // i18n-keep-all: the steps, as commands
         }
     }
     if (shown.flash) {
@@ -498,7 +498,7 @@ private fun avgSize(s: UsageState): String? {
     val sized = s.files.mapNotNull { it.bytes }
     if (sized.isEmpty()) return null
     val avg = sized.sum() / sized.size
-    return if (avg >= 1_000_000) "%.1f MB".format(avg / 1e6) else "${(avg / 1000).coerceAtLeast(1)} KB" // i18n-keep: unit symbols
+    return if (avg >= 1_000_000) "%.1f MB".format(avg / 1e6) else "${(avg / 1000).coerceAtLeast(1)} KB" // i18n-keep-all: unit symbols
 }
 
 @Composable
@@ -700,7 +700,7 @@ internal fun reviewNotes(
         }
     }
     val bytes = Usage.filesBytes(s)
-    val size = if (bytes >= 1_000_000) "%.1f MB".format(bytes / 1e6) else "${(bytes / 1000).coerceAtLeast(if (bytes > 0) 1 else 0)} KB" // i18n-keep: unit symbols
+    val size = if (bytes >= 1_000_000) "%.1f MB".format(bytes / 1e6) else "${(bytes / 1000).coerceAtLeast(if (bytes > 0) 1 else 0)} KB" // i18n-keep-all: unit symbols
     if (want.flash && !saved.flash) {
         val n = s.fileCount
         add(

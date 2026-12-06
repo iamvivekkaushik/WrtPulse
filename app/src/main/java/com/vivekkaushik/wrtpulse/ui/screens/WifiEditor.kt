@@ -170,9 +170,9 @@ fun RadioScreen(store: WifiStore, radio: WifiRadio, onBack: () -> Unit) {
 
 
 private fun bandHeader(band: String) = when (band) {
-    "2.4G" -> "2.4 GHZ" // i18n-keep: band name
-    "5G" -> "5 GHZ" // i18n-keep: band name
-    "6G" -> "6 GHZ" // i18n-keep: band name
+    "2.4G" -> "2.4 GHZ" // i18n-keep-all: band name
+    "5G" -> "5 GHZ" // i18n-keep-all: band name
+    "6G" -> "6 GHZ" // i18n-keep-all: band name
     else -> band
 }
 
@@ -222,8 +222,8 @@ private fun TxPowerRow(store: WifiStore, radio: WifiRadio, txpower: String) {
 }
 
 private fun channelsFor(band: String) = when (band) {
-    "5G" -> listOf("auto", "36", "40", "44", "48", "149", "153", "157", "161") // i18n-keep: uci values
-    "6G" -> listOf("auto", "1", "33", "65", "97", "129", "161", "193") // i18n-keep: uci values
+    "5G" -> listOf("auto", "36", "40", "44", "48", "149", "153", "157", "161") // i18n-keep-all: uci values
+    "6G" -> listOf("auto", "1", "33", "65", "97", "129", "161", "193") // i18n-keep-all: uci values
     else -> listOf("auto", "1", "6", "11", "13") // i18n-keep: uci values
 }
 

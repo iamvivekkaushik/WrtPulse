@@ -759,7 +759,7 @@ private fun FlashGate(store: FirmwareStore, message: Outcome?, onOpenConfirm: ()
             Text(
                 stringResource(
                     R.string.common_list_dot,
-                    "$ sysupgrade ${if (store.keepSettings) "" else "-n "}…", // i18n-keep: the command
+                    "$ sysupgrade ${if (store.keepSettings) "" else "-n "}…", // i18n-keep-all: the command
                     stringResource(
                         if (store.check?.sameVersion == true && store.image == null) R.string.firmware_gate5_after_rebuild
                         else R.string.firmware_gate5_when_green

@@ -373,7 +373,7 @@ fun AddModeSheetContent(
         )
         Spacer(Modifier.height(12.dp))
         com.vivekkaushik.wrtpulse.ui.PrimaryButton(stringResource(R.string.common_continue)) {
-            onContinue(radio, if (client) "sta" else "ap") // i18n-keep: uci modes
+            onContinue(radio, if (client) "sta" else "ap") // i18n-keep-all: uci modes
         }
         Spacer(Modifier.height(6.dp))
         com.vivekkaushik.wrtpulse.ui.GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
@@ -769,9 +769,9 @@ fun FormActionBar(
 
 /** The security a form offers: its label (null: [R.string.wifi_security_open]) and the uci value. */
 private val SECURITY_CHOICES = listOf(
-    "WPA2-PSK" to "psk2", // i18n-keep: standard name and uci value
-    "WPA2/WPA3" to "sae-mixed", // i18n-keep: standard name and uci value
-    "WPA3-SAE" to "sae", // i18n-keep: standard name and uci value
+    "WPA2-PSK" to "psk2", // i18n-keep-all: standard name and uci value
+    "WPA2/WPA3" to "sae-mixed", // i18n-keep-all: standard name and uci value
+    "WPA3-SAE" to "sae", // i18n-keep-all: standard name and uci value
     null to "none", // i18n-keep: uci value
 )
 
@@ -789,9 +789,9 @@ fun securityLabelOf(value: String) =
 /** Readable and long enough for WPA — four words beats a wall of base64 nobody can retype. */
 fun generatePassphrase(): String {
     val words = listOf(
-        "amber", "basalt", "cedar", "delta", "ember", "fjord", "granite", "harbor", // i18n-keep: passphrase words, not shown as text
-        "indigo", "juniper", "kestrel", "lumen", "meadow", "nimbus", "onyx", "pewter", // i18n-keep: passphrase words
-        "quarry", "rowan", "slate", "thistle", "umber", "verdant", "willow", "zephyr", // i18n-keep: passphrase words
+        "amber", "basalt", "cedar", "delta", "ember", "fjord", "granite", "harbor", // i18n-keep-all: passphrase words, not shown as text
+        "indigo", "juniper", "kestrel", "lumen", "meadow", "nimbus", "onyx", "pewter", // i18n-keep-all: passphrase words
+        "quarry", "rowan", "slate", "thistle", "umber", "verdant", "willow", "zephyr", // i18n-keep-all: passphrase words
     )
 
     val random = java.security.SecureRandom()
@@ -834,7 +834,7 @@ fun ApFormScreen(
     }
     var security by remember { mutableStateOf(existing?.encryption ?: draft?.encryption ?: "psk2") } // i18n-keep: uci value
     var password by remember { mutableStateOf(existing?.key ?: draft?.key ?: "") }
-    var network by remember { mutableStateOf(existing?.network?.ifEmpty { "lan" } ?: draft?.network ?: "lan") } // i18n-keep: uci network
+    var network by remember { mutableStateOf(existing?.network?.ifEmpty { "lan" } ?: draft?.network ?: "lan") } // i18n-keep-all: uci network
     var hidden by remember { mutableStateOf(existing?.hidden ?: draft?.hidden ?: false) }
     var isolate by remember { mutableStateOf(existing?.isolate ?: draft?.isolate ?: false) }
     var ft by remember { mutableStateOf(existing?.ieee80211r ?: draft?.ft ?: false) }
@@ -847,7 +847,7 @@ fun ApFormScreen(
     // exactly one radio is in play — there is no single answer for two.
     val soleRadio = devices.singleOrNull()?.let { section -> radios.firstOrNull { it.section == section } }
     var channel by remember(soleRadio?.section) {
-        mutableStateOf(soleRadio?.let { store.value(it.section, "channel", it.channel) } ?: "auto") // i18n-keep: uci option and value
+        mutableStateOf(soleRadio?.let { store.value(it.section, "channel", it.channel) } ?: "auto") // i18n-keep-all: uci option and value
     }
     var width by remember(soleRadio?.section) { mutableStateOf(soleRadio?.htmode.orEmpty()) }
 
@@ -1044,7 +1044,7 @@ fun ApFormScreen(
                 }
             }
             Text(
-                if (editing) "$ uci set wireless.${existing?.section ?: "<new>"}.…" // i18n-keep: the command
+                if (editing) "$ uci set wireless.${existing?.section ?: "<new>"}.…" // i18n-keep-all: the command
                 else "$ uci set wireless.<name>=wifi-iface · mode='ap'", // i18n-keep: the command
                 style = mono(10f, 500, Wrt.TextDim),
             )
@@ -1262,8 +1262,8 @@ fun ClientJoinScreen(
     var security by remember(picked?.ssid) {
         mutableStateOf(
             existing?.encryption ?: draft?.encryption ?: when (picked?.encryption) {
-                "OPEN" -> "none" // i18n-keep: scan value to uci value
-                "WPA3" -> "sae" // i18n-keep: scan value to uci value
+                "OPEN" -> "none" // i18n-keep-all: scan value to uci value
+                "WPA3" -> "sae" // i18n-keep-all: scan value to uci value
                 else -> "psk2" // i18n-keep: uci value
             }
         )
@@ -1280,7 +1280,7 @@ fun ClientJoinScreen(
     var zone by remember {
         mutableStateOf(
             existing?.let { store.zoneFor(it.network) }
-                ?: draft?.zone?.ifEmpty { "wan" } ?: "wan" // i18n-keep: zone name
+                ?: draft?.zone?.ifEmpty { "wan" } ?: "wan" // i18n-keep-all: zone name
         )
     }
     var uplink by remember { mutableStateOf(draft?.zone?.isNotEmpty() ?: true) }
@@ -1747,7 +1747,7 @@ fun NetworkHomeScreen(
                         )
                         upstream.address.takeIf { it.isNotEmpty() }?.let { InfoChip(it) }
                         upstream.v6Prefix.takeIf { it.isNotEmpty() }?.let {
-                            InfoChip("PD ${it.substringAfter("::")}".ifBlank { "PD" }) // i18n-keep: IPv6 prefix delegation, the standard's abbreviation
+                            InfoChip("PD ${it.substringAfter("::")}".ifBlank { "PD" }) // i18n-keep-all: IPv6 prefix delegation, the standard's abbreviation
                         }
                     }
                     live?.rates?.get(upstream.device)?.let { (down, up) ->
@@ -1765,7 +1765,7 @@ fun NetworkHomeScreen(
                                 // for, so it scales to its own peak.
                                 maxY = 0f,
                             )
-                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.AccentInk)) // i18n-keep: the unit
+                            Text("↓ ${"%.1f".format(down)} Mbps", style = mono(11f, 600, Wrt.AccentInk)) // i18n-keep-all: the unit
                         }
                     }
                 }
@@ -1931,7 +1931,7 @@ private fun meshSummary(
 ): String {
     if (mesh == null) return stringResource(R.string.network_hub_not_connected)
     if (row?.isMeshNode == true) {
-        return row.meshBackhaul?.let { stringResource(R.string.network_hub_mesh_node, it) }
+        return com.vivekkaushik.wrtpulse.ops.Backhaul.of(row.meshBackhaul)?.let { stringResource(R.string.network_hub_mesh_node, stringResource(it.inline)) }
             ?: stringResource(R.string.network_hub_mesh_node_unknown)
     }
     if (!mesh.loaded) return mesh.error?.resolve() ?: stringResource(R.string.network_hub_mesh_idle)

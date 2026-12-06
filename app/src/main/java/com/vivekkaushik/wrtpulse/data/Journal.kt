@@ -138,8 +138,10 @@ class Journal(
     val router: String,
     private val sink: JournalSink,
     private val scope: CoroutineScope,
+    // Required, with no default: a fallback would store a resource's toString ("Res(id=…)")
+    // for every title and reason, and nothing would fail until someone read the entries.
+    internal val text: (UiText) -> String,
     private val clock: () -> Long = System::currentTimeMillis,
-    internal val text: (UiText) -> String = { (it as? UiText.Verbatim)?.text ?: it.toString() },
 ) {
     /**
      * Opens an entry for a change that is about to be sent. [diff] and [commands] are what the

@@ -563,7 +563,7 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
         ) {
             lines.forEach { line ->
                 val color = when {
-                    line.startsWith("set ") || line.startsWith("add") -> Wrt.Green // i18n-keep: uci verbs
+                    line.startsWith("set ") || line.startsWith("add") -> Wrt.Green // i18n-keep-all: uci verbs
                     line.startsWith("delete ") -> Wrt.Red // i18n-keep: uci verb
                     else -> Wrt.TextDim
                 }

@@ -12,6 +12,9 @@ class TestStringsTest {
         assertEquals("a b", TestStrings.unescape("  a\n      b  "))
         assertEquals("line\nnext", TestStrings.unescape("line\\nnext"))
         assertEquals("  kept  ", TestStrings.unescape("\"  kept  \""))
+        // \u escapes, as aapt decodes them: a non-breaking space, and time_zone_uci_staged's indent.
+        assertEquals("5\u00A0ms", TestStrings.unescape("5\\u00A0ms"))
+        assertEquals("\n   was", TestStrings.unescape("\\n\\u0020\\u0020\\u0020was"))
     }
 
     @Test

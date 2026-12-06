@@ -297,7 +297,7 @@ private fun KernelTab(store: RouteStore) {
             if (family != k.ipv6) {
                 family = k.ipv6
                 Text(
-                    if (k.ipv6) "IPV6" else "IPV4", // i18n-keep: protocol names
+                    if (k.ipv6) "IPV6" else "IPV4", // i18n-keep-all: protocol names
                     style = mono(9.5f, 600, Wrt.TextDim),
                     modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                 )
@@ -490,7 +490,7 @@ private fun EditRouteScreen(store: RouteStore, initial: RouteDraft, onBack: () -
             }
             if (attempted && problem != null) ProblemCard(problem.resolve(), top = 10.dp)
             Text(
-                "$ uci set network.${draft.replaces ?: "wrtpulse_route${if (draft.ipv6) "6" else ""}_${draft.id}"}.target='${draft.target}'", // i18n-keep: the command shown
+                "$ uci set network.${draft.replaces ?: "wrtpulse_route${if (draft.ipv6) "6" else ""}_${draft.id}"}.target='${draft.target}'", // i18n-keep-all: the command shown
                 style = mono(10f, 500, Wrt.TextDim),
                 modifier = Modifier.padding(top = 10.dp),
                 maxLines = 1,

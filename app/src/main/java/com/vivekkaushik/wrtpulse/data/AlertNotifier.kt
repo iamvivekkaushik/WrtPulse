@@ -32,9 +32,12 @@ object AlertNotifier {
 
     const val CHANNEL = "alerts" // i18n-keep: the channel's id, not its name
 
+    /**
+     * Creates the channel, or renames it: on an existing id, createNotificationChannel updates
+     * the name and description (in the language shown now) and keeps the user's importance.
+     */
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.alerts_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = context.getString(R.string.alerts_channel_description)

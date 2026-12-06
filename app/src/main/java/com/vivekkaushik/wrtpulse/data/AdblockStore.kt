@@ -214,14 +214,18 @@ class AdblockStore(
                 session.exec(Commands.adblockSwitch(want), timeoutMs = SWITCH_TIMEOUT_MS)
             } catch (e: SshException) {
                 read()
-                return finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(R.string.adblock_switch_lost, want.action, e.uiText()))
+                return finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(if (on) R.string.adblock_switch_lost_resume else R.string.adblock_switch_lost_suspend, e.uiText()))
             }
             if (!result.ok) {
                 // The init's own refusal: exit 1, nothing printed, while another adblock run is alive.
                 val now = read()
                 if (now?.status == target) return finish(AdblockOutcome.Task.SWITCH, OK, switched(now, on))
-                val refused = said(result)?.let { UiText.res(R.string.adblock_switch_refused_said, want.action, result.exitCode, UiText.verbatim(it)) }
-                    ?: UiText.res(R.string.adblock_switch_refused, want.action, result.exitCode)
+                val refused = said(result)?.let {
+                    UiText.res(
+                        if (on) R.string.adblock_switch_refused_said_resume else R.string.adblock_switch_refused_said_suspend,
+                        result.exitCode, UiText.verbatim(it),
+                    )
+                } ?: UiText.res(if (on) R.string.adblock_switch_refused_resume else R.string.adblock_switch_refused_suspend, result.exitCode)
                 val reads = now?.let { UiText.res(R.string.adblock_it_reads, Adblock.reads(it.runtime)) }
                     ?: UiText.res(R.string.adblock_reread_failed, errorText())
                 return finish(
@@ -250,7 +254,7 @@ class AdblockStore(
                     target -> return finish(AdblockOutcome.Task.SWITCH, OK, switched(now, on))
                     AdblockStatus.ERROR -> return finish(
                         AdblockOutcome.Task.SWITCH, FAILED,
-                        UiText.res(R.string.adblock_switch_error, want.action),
+                        UiText.res(if (on) R.string.adblock_switch_error_resume else R.string.adblock_switch_error_suspend),
                     )
                     else -> Unit
                 }
@@ -259,7 +263,7 @@ class AdblockStore(
             val after = last
             return when {
                 after == null ->
-                    finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(R.string.adblock_switch_lost_reread, want.action, errorText()))
+                    finish(AdblockOutcome.Task.SWITCH, FAILED, UiText.res(if (on) R.string.adblock_switch_lost_reread_resume else R.string.adblock_switch_lost_reread_suspend, errorText()))
                 on && after.status == AdblockStatus.PROCESSING -> finish(
                     AdblockOutcome.Task.SWITCH, NOTE,
                     UiText.res(R.string.adblock_switch_still_resuming, waited.toInt(), Adblock.reads(after.runtime)),

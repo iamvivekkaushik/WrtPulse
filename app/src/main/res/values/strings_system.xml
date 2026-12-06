@@ -76,8 +76,10 @@
     <string name="services_failed_not_enabled">%1$s still isn\'t set to start at boot.</string>
     <string name="services_failed_still_enabled">%1$s is still set to start at boot.</string>
 
-    <!-- Why an action is refused. %1$s is the action's verb (services_action_*). -->
-    <string name="services_block_dropbear">dropbear is the SSH server this app is connected through. %1$s would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <!-- Why an action is refused: one sentence per action on dropbear (Stop, Restart, Disable at boot). -->
+    <string name="services_block_dropbear_stop">dropbear is the SSH server this app is connected through. Stop would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_dropbear_restart">dropbear is the SSH server this app is connected through. Restart would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
+    <string name="services_block_dropbear_disable">dropbear is the SSH server this app is connected through. Disable at boot would cut the connection carrying the command — and a disabled dropbear stays gone after the next reboot.</string>
     <string name="services_block_network">Restarting network takes the router\'s addresses down and this session with them. Reload applies configuration changes without dropping the link.</string>
     <string name="services_block_firewall">A stopped firewall leaves the router\'s own services reachable from the WAN side.</string>
 
@@ -1197,7 +1199,7 @@
     <string name="leds_lens">Lens</string>
     <string name="leds_lens_none">No LEDs picked</string>
     <string name="leds_lens_about">The LEDs that share one window. Colours below are what they can make together — a red, green and blue LED behind one lens give seven.</string>
-    <!-- %1$s: an LED; %2$s: its colour word as the kernel names it (red, green). -->
+    <!-- %1$s: an LED; %2$s: its colour (leds_colour_*). -->
     <string name="leds_lens_chip">%1$s · %2$s</string>
     <string name="leds_lens_chip_no_colour">%1$s · no colour</string>
     <string name="leds_lens_too_few">This lens cannot tell three states apart. Pick more LEDs, or a multicolour one.</string>
@@ -1213,7 +1215,7 @@
     <string name="leds_tag_watch">WATCH</string>
     <string name="leds_driven">driven by the connectivity watch</string>
     <!-- %1$s: what the LED does now. -->
-    <string name="leds_now">now %1$s</string>
+    <string name="leds_now">now: %1$s</string>
     <!-- %1$d: the LED's max_brightness. -->
     <string name="leds_max">max %1$d</string>
     <!-- What the device tree sets the LED to. %1$s: a trigger. -->
@@ -2316,6 +2318,8 @@
     <string name="alerts_command_daily">Once a day, with the firmware alert on:</string>
     <!-- System › Alerts: the last check, one line. %1$s: the router's name; %2$s: what it read, "3.1 kB". -->
     <string name="alerts_line_answered">%1$s answered · %2$s</string>
+    <!-- As alerts_line_answered, with no size known (a check saved by an older version). -->
+    <string name="alerts_line_answered_plain">%1$s answered</string>
     <string name="alerts_line_key_changed">%1$s presented a different host key · not signed in</string>
     <string name="alerts_line_not_pinned">%1$s offered a key type with no pin · open the app to confirm it</string>
     <string name="alerts_line_no_credential">no saved sign-in for %1$s</string>

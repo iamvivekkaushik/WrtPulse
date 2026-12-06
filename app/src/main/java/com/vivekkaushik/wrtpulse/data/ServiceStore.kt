@@ -93,8 +93,9 @@ class ServiceStore(private val session: RouterSession) {
      * respawn looks identical to one that worked until the list is read again.
      */
     suspend fun act(name: String, action: ServiceAction): Outcome {
-        if (!Commands.safeServiceName(name)) return Outcome.failed(failed(UiText.res(R.string.services_error_bad_name)))
-        actionBlock(name, action)?.let { return Outcome.failed(failed(it)) }
+        // Refusals before anything is sent: NotSent, so a journaled caller leaves no entry.
+        if (!Commands.safeServiceName(name)) return Outcome.notSent(failed(UiText.res(R.string.services_error_bad_name)))
+        actionBlock(name, action)?.let { return Outcome.notSent(failed(it)) }
         return session.journal.action(
             JournalArea.System,
             UiText.res(R.string.services_journal_screen),
@@ -169,8 +170,10 @@ class ServiceStore(private val session: RouterSession) {
          * is that it can't happen from a row in a list.
          */
         fun actionBlock(name: String, action: ServiceAction): UiText? = when {
-            name == "dropbear" && action in SESSION_ENDING ->
-                UiText.res(R.string.services_block_dropbear, UiText.res(action.label))
+            // One whole sentence per action: the verb is its subject, in a form a button label can't give.
+            name == "dropbear" && action == ServiceAction.Stop -> UiText.res(R.string.services_block_dropbear_stop)
+            name == "dropbear" && action == ServiceAction.Restart -> UiText.res(R.string.services_block_dropbear_restart)
+            name == "dropbear" && action == ServiceAction.Disable -> UiText.res(R.string.services_block_dropbear_disable)
             name == "network" && action in SESSION_ENDING ->
                 UiText.res(R.string.services_block_network)
             name == "firewall" && (action == ServiceAction.Stop || action == ServiceAction.Disable) ->

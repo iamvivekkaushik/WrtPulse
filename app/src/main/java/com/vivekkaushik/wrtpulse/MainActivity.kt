@@ -1149,7 +1149,7 @@ private fun WrtPulseApp() {
                                                 if (!outcome.joined) {
                                                     // Rolled back: it is a factory router on a cable again, not a saved one.
                                                     existing?.let { dao.delete(it.id) }
-                                                    WrtRuntime.hostKeys.forget(com.vivekkaushik.wrtpulse.net.SshTarget("x", 22, "root", setup.identity)) // i18n-keep: a host and login, never shown
+                                                    WrtRuntime.hostKeys.forget(com.vivekkaushik.wrtpulse.net.SshTarget("x", 22, "root", setup.identity)) // i18n-keep-all: a host and login, never shown
                                                     return@runCatching
                                                 }
                                                 val id = existing?.id ?: dao.upsert(

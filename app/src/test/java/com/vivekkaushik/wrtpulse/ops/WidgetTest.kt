@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.ops
 
 import com.vivekkaushik.wrtpulse.text.en
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,6 +20,14 @@ class WidgetModelTest {
 
     private fun st(answer: Long?, outcome: CheckOutcome?, check: Long? = answer) =
         AlertState(lastAnswerMs = answer, lastOutcome = outcome, lastCheckMs = check)
+
+    @Test
+    fun `the picker preview is published again for a new build or a new language`() {
+        val now = Widget.previewMark(42, "en-GB")
+        assertEquals(now, Widget.previewMark(42, "en-GB"))
+        assertNotEquals(now, Widget.previewMark(42, "de-DE"))
+        assertNotEquals(now, Widget.previewMark(43, "en-GB"))
+    }
 
     @Test
     fun `a fresh answer is green, bright, in Mbps`() {

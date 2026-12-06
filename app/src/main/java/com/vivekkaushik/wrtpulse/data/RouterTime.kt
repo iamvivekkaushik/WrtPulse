@@ -258,7 +258,7 @@ object TimeText {
         }
     }
 
-    private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
+    private val DAY = com.vivekkaushik.wrtpulse.text.TextDates.pattern("EEE d MMM")
 
     /** `22:00` on [reference]'s date, `05:00 Thu 3 Dec` on another. */
     fun clockOn(t: LocalDateTime, reference: LocalDateTime): String =

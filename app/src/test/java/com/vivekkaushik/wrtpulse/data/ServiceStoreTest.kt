@@ -12,6 +12,7 @@ import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,9 +77,19 @@ class ServiceStoreTest {
     fun `a blocked action never reaches the router`() = runBlocking {
         val session = Scripted("dropbear|19|enabled|procd")
         val outcome = ServiceStore(session).act("dropbear", ServiceAction.Stop)
-        assertEquals(Outcome.Kind.Failed, outcome.kind)
+        // Refused before anything was sent: NotSent, still shown as a failure (ok is false).
+        assertEquals(Outcome.Kind.NotSent, outcome.kind)
+        assertFalse(outcome.ok)
         assertTrue(outcome.text.en().startsWith("Failed: dropbear is the SSH server this app is connected through. Stop would cut"))
         assertTrue(session.execs.isEmpty())
+        assertTrue(
+            ServiceStore.actionBlock("dropbear", ServiceAction.Restart)!!.en()
+                .startsWith("dropbear is the SSH server this app is connected through. Restart would cut"),
+        )
+        assertTrue(
+            ServiceStore.actionBlock("dropbear", ServiceAction.Disable)!!.en()
+                .startsWith("dropbear is the SSH server this app is connected through. Disable at boot would cut"),
+        )
     }
 
     @Test

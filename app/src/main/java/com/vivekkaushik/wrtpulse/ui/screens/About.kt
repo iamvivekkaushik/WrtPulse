@@ -64,7 +64,7 @@ object AppLibraries {
             "https://github.com/Kotlin/kotlinx.coroutines", R.string.about_lib_coroutines, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Jetpack Compose", "BOM ${BuildConfig.LIB_COMPOSE_BOM}", APACHE, // i18n-keep: the library's name and licence
+            "Jetpack Compose", "BOM ${BuildConfig.LIB_COMPOSE_BOM}", APACHE, // i18n-keep-all: the library's name and licence
             "https://developer.android.com/jetpack/compose", R.string.about_lib_compose, // i18n-keep: its project page
         ),
         AppLibrary(
@@ -88,11 +88,11 @@ object AppLibraries {
             "https://developer.android.com/jetpack/androidx/releases/biometric", R.string.about_lib_biometric, // i18n-keep: its project page
         ),
         AppLibrary(
-            "JSch (mwiede fork)", BuildConfig.LIB_JSCH, "BSD-3-Clause", // i18n-keep: the library's name and licence
+            "JSch (mwiede fork)", BuildConfig.LIB_JSCH, "BSD-3-Clause", // i18n-keep-all: the library's name and licence
             "https://github.com/mwiede/jsch", R.string.about_lib_jsch, // i18n-keep: its project page
         ),
         AppLibrary(
-            "Bouncy Castle", BuildConfig.LIB_BOUNCYCASTLE, "MIT", // i18n-keep: the library's name and licence
+            "Bouncy Castle", BuildConfig.LIB_BOUNCYCASTLE, "MIT", // i18n-keep-all: the library's name and licence
             "https://www.bouncycastle.org/java.html", R.string.about_lib_bouncycastle, // i18n-keep: its project page
         ),
         AppLibrary(

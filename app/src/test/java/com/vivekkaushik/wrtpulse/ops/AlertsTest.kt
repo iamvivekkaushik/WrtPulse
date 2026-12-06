@@ -386,6 +386,8 @@ class AlertEvaluateTest {
         fun line(o: CheckOutcome?, bytes: Int? = null) = Alerts.lastLine(AlertState(lastOutcome = o, lastReadBytes = bytes), "home-gw")?.en()
         assertNull(line(null))
         assertEquals("home-gw answered · 812 B", line(CheckOutcome.Answered, 812))
+        // A state saved before the size was kept: no "0 B".
+        assertEquals("home-gw answered", line(CheckOutcome.Answered))
         assertEquals("home-gw did not answer", line(CheckOutcome.Silent))
         assertEquals("away from home · home-gw not on this network", line(CheckOutcome.Away))
         fun away(why: AwayWhy) = Alerts.lastLine(AlertState(lastOutcome = CheckOutcome.Away, lastAway = why), "home-gw")?.en()

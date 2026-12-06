@@ -684,7 +684,7 @@ private fun PingStatsPanel(stats: PingStats, phase: DiagPhase) {
 
 /** A tenth of a millisecond where it matters; past 100 ms the tile has no room for it, nor use. */
 private fun ms(value: Double): String =
-    if (value >= 100) String.format(Locale.US, "%.0f", value) else String.format(Locale.US, "%.1f", value) // i18n-keep: number formats
+    if (value >= 100) String.format(Locale.US, "%.0f", value) else String.format(Locale.US, "%.1f", value) // i18n-keep-all: number formats
 
 @Composable
 private fun StatTile(label: String, value: String?, unit: String, color: Color, modifier: Modifier) {

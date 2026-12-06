@@ -239,7 +239,7 @@ private fun EngineCard(store: FirewallStore) {
                 ),
                 style = sans(13.5f, 650),
             )
-            engine?.let { MonoTag(if (it.engine == "fw4") "fw4 · nftables" else "fw3 · iptables", size = 9f) } // i18n-keep: OpenWrt's names
+            engine?.let { MonoTag(if (it.engine == "fw4") "fw4 · nftables" else "fw3 · iptables", size = 9f) } // i18n-keep-all: OpenWrt's names
             FlexSpacer()
             engine?.reloadedAgoSec?.let { Text(reloadAgo(it), style = mono(9.5f, 500, Wrt.TextDim)) }
         }
@@ -467,7 +467,7 @@ private fun AddForwardScreen(store: FirewallStore, initial: ForwardDraft, onBack
                         draft = draft.copy(
                             srcPort = "$port", destPort = "",
                             name = draft.name.ifEmpty { name.lowercase() },
-                            proto = if (name == "WireGuard") "udp" else "tcp", // i18n-keep: the preset's name
+                            proto = if (name == "WireGuard") "udp" else "tcp", // i18n-keep-all: the preset's name
                         )
                     }
                 }
@@ -610,8 +610,8 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
     val rows = all.filter {
         when (filter) {
             RuleFilter.WanIn -> it.src == "wan" && it.dest.isEmpty() // i18n-keep: zone names
-            RuleFilter.LanOut -> it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan") // i18n-keep: zone names
-            RuleFilter.Custom -> !(it.src == "wan" && it.dest.isEmpty()) && !(it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan")) // i18n-keep: zone names
+            RuleFilter.LanOut -> it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan") // i18n-keep-all: zone names
+            RuleFilter.Custom -> !(it.src == "wan" && it.dest.isEmpty()) && !(it.src == "lan" || (it.src.isNotEmpty() && it.src != "wan" && it.dest == "wan")) // i18n-keep-all: zone names
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -627,7 +627,7 @@ private fun RulesTab(store: FirewallStore, onAdd: () -> Unit) {
                 val n = all.count { r ->
                     when (f) {
                         RuleFilter.WanIn -> r.src == "wan" && r.dest.isEmpty() // i18n-keep: zone names
-                        RuleFilter.LanOut -> r.src == "lan" || (r.src.isNotEmpty() && r.src != "wan" && r.dest == "wan") // i18n-keep: zone names
+                        RuleFilter.LanOut -> r.src == "lan" || (r.src.isNotEmpty() && r.src != "wan" && r.dest == "wan") // i18n-keep-all: zone names
                         RuleFilter.Custom -> true
                     }
                 }
@@ -812,7 +812,7 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
     var draft by remember(initial.id) { mutableStateOf(initial) }
     var attempted by remember { mutableStateOf(false) }
     var scheduled by remember { mutableStateOf(initial.startTime.isNotEmpty() || initial.weekdays.isNotEmpty()) }
-    val zones = store.zoneRows().map { it.name }.ifEmpty { listOf("lan", "wan") } // i18n-keep: zone names
+    val zones = store.zoneRows().map { it.name }.ifEmpty { listOf("lan", "wan") } // i18n-keep-all: zone names
     val problem = store.ruleProblem(draft)
     // The router itself, offered beside the zones: picked, it leaves the zone empty.
     val device = stringResource(R.string.firewall_device)
@@ -833,7 +833,7 @@ private fun AddRuleScreen(store: FirewallStore, initial: RuleDraft, onBack: () -
                             "REJECT" to R.string.firewall_action_reject, // i18n-keep: fw4's target
                             "DROP" to R.string.firewall_action_block, // i18n-keep: fw4's target
                         ).forEach { (v, l) ->
-                            SegmentCell(stringResource(l), draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.GreenFill; "REJECT" -> Wrt.AmberFill; else -> Wrt.RedFill }) { draft = draft.copy(target = v) } // i18n-keep: fw4's targets
+                            SegmentCell(stringResource(l), draft.target == v, Modifier.weight(1f), when (v) { "ACCEPT" -> Wrt.GreenFill; "REJECT" -> Wrt.AmberFill; else -> Wrt.RedFill }) { draft = draft.copy(target = v) } // i18n-keep-all: fw4's targets
                         }
                     }
                 }
@@ -960,7 +960,7 @@ private fun ZonesTab(store: FirewallStore) {
     ) {
         if (zones.isEmpty() && store.loaded) EmptyCard(stringResource(R.string.firewall_zones_empty))
         zones.forEach { z ->
-            ZoneCard(store, z, expanded = open == z.section || z.name == "lan" || z.name == "wan") { // i18n-keep: zone names
+            ZoneCard(store, z, expanded = open == z.section || z.name == "lan" || z.name == "wan") { // i18n-keep-all: zone names
                 open = if (open == z.section) null else z.section
             }
         }
@@ -990,7 +990,7 @@ private fun ZoneCard(store: FirewallStore, z: FwZone, expanded: Boolean, onExpan
         }
         if (expanded) {
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("input" to z.input, "output" to z.output, "forward" to z.forward).forEach { (dir, policy) -> // i18n-keep: uci options, shown as fw4's chains
+                listOf("input" to z.input, "output" to z.output, "forward" to z.forward).forEach { (dir, policy) -> // i18n-keep-all: uci options, shown as fw4's chains
                     PolicyTile(dir.uppercase(), policy, Modifier.weight(1f), changed = "firewall.${z.section}.$dir" in store.staged) { // i18n-keep: a uci path
                         store.setZonePolicy(z.section, dir, nextPolicy(policy))
                     }
@@ -1042,8 +1042,8 @@ private fun PolicyTile(label: String, policy: String, modifier: Modifier = Modif
 private fun ForwardingMatrix(store: FirewallStore, zones: List<FwZone>) {
     val names = zones.map { it.name }.filter { it.isNotEmpty() }
     // Destinations across, sources down — "from ↓ to →", with wan first as the design has it.
-    val cols = names.sortedBy { if (it == "wan") 0 else if (it == "lan") 1 else 2 }.take(4) // i18n-keep: zone names
-    val rows = names.sortedBy { if (it == "lan") 0 else if (it == "wan") 3 else 1 } // i18n-keep: zone names
+    val cols = names.sortedBy { if (it == "wan") 0 else if (it == "lan") 1 else 2 }.take(4) // i18n-keep-all: zone names
+    val rows = names.sortedBy { if (it == "lan") 0 else if (it == "wan") 3 else 1 } // i18n-keep-all: zone names
     Column(
         Modifier
             .fillMaxWidth()
@@ -1229,9 +1229,9 @@ private fun DefaultsTab(store: FirewallStore) {
         ) {
             SectionLabel(stringResource(R.string.firewall_default_policies), size = 9.5f)
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PolicyTile("INPUT", d.input, Modifier.weight(1f), changed = "firewall.${d.section}.input" in store.staged, recommended = true) { store.setDefault("input", nextPolicy(d.input)) } // i18n-keep: fw4's chain
-                PolicyTile("OUTPUT", d.output, Modifier.weight(1f), changed = "firewall.${d.section}.output" in store.staged) { store.setDefault("output", nextPolicy(d.output)) } // i18n-keep: fw4's chain
-                PolicyTile("FORWARD", d.forward, Modifier.weight(1f), changed = "firewall.${d.section}.forward" in store.staged, recommended = true) { store.setDefault("forward", nextPolicy(d.forward)) } // i18n-keep: fw4's chain
+                PolicyTile("INPUT", d.input, Modifier.weight(1f), changed = "firewall.${d.section}.input" in store.staged, recommended = true) { store.setDefault("input", nextPolicy(d.input)) } // i18n-keep-all: fw4's chain
+                PolicyTile("OUTPUT", d.output, Modifier.weight(1f), changed = "firewall.${d.section}.output" in store.staged) { store.setDefault("output", nextPolicy(d.output)) } // i18n-keep-all: fw4's chain
+                PolicyTile("FORWARD", d.forward, Modifier.weight(1f), changed = "firewall.${d.section}.forward" in store.staged, recommended = true) { store.setDefault("forward", nextPolicy(d.forward)) } // i18n-keep-all: fw4's chain
             }
             Text(stringResource(R.string.firewall_default_recommended), style = sans(10.5f, 400, Wrt.TextDim), modifier = Modifier.padding(top = 8.dp))
         }
@@ -1287,7 +1287,8 @@ internal fun FirewallReviewSheet(store: FirewallStore?, onApply: () -> Unit, onR
     val exposes = store.dmzDraft?.enabled == true
     var typed by remember { mutableStateOf("") }
     // The word typed to confirm a DMZ, in the language shown: compared, and shown in two labels.
-    val word = stringResource(R.string.firewall_expose_word)
+    // In capitals, as the field upper-cases what is typed, whatever case a translation uses.
+    val word = stringResource(R.string.firewall_expose_word).uppercase()
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp)) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.common_review_changes), style = sans(16f, 650))
@@ -1473,15 +1474,15 @@ private fun SegmentCell(label: String, selected: Boolean, modifier: Modifier = M
 
 @Composable
 private fun protoLabel(proto: String): String = when (proto.trim().lowercase()) {
-    "tcp" -> "TCP" // i18n-keep: the protocol
-    "udp" -> "UDP" // i18n-keep: the protocol
-    "tcp udp", "udp tcp", "tcpudp" -> "TCP+UDP" // i18n-keep: the protocols
+    "tcp" -> "TCP" // i18n-keep-all: the protocol
+    "udp" -> "UDP" // i18n-keep-all: the protocol
+    "tcp udp", "udp tcp", "tcpudp" -> "TCP+UDP" // i18n-keep-all: the protocols
     "" -> stringResource(R.string.firewall_proto_any_tag)
     else -> proto.uppercase()
 }
 
 private fun policyColor(policy: String): Color = when (policy.uppercase()) {
-    "ACCEPT" -> Wrt.Green; "REJECT" -> Wrt.Red; "DROP" -> Wrt.Red; else -> Wrt.TextSecondary // i18n-keep: fw4's targets
+    "ACCEPT" -> Wrt.Green; "REJECT" -> Wrt.Red; "DROP" -> Wrt.Red; else -> Wrt.TextSecondary // i18n-keep-all: fw4's targets
 }
 
 private fun nextPolicy(policy: String): String {
@@ -1490,7 +1491,7 @@ private fun nextPolicy(policy: String): String {
 }
 
 private fun zoneColor(name: String): Color = when (name) {
-    "lan" -> Wrt.AccentInk; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Wrt.Blue // i18n-keep: zone names
+    "lan" -> Wrt.AccentInk; "wan" -> Wrt.Red; "guest" -> Wrt.Amber; else -> Wrt.Blue // i18n-keep-all: zone names
 }
 
 @Composable

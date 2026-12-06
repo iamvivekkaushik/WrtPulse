@@ -517,7 +517,7 @@
         <item quantity="one">%1$d route · %2$d in kernel</item>
         <item quantity="other">%1$d routes · %2$d in kernel</item>
     </plurals>
-    <!-- %1$s: how the node reaches its primary, as the router list saved it (wired, wireless). -->
+    <!-- %1$s: how the node reaches its primary (mesh_backhaul_wired_inline, mesh_backhaul_wireless_inline). -->
     <string name="network_hub_mesh_node">this router is a node · %1$s backhaul</string>
     <string name="network_hub_mesh_node_unknown">this router is a node</string>
     <string name="network_hub_mesh_idle">nodes · hand-off · mesh link</string>
@@ -2223,7 +2223,7 @@
     <!-- Comments in the review's code box, after a command. %1$s: a device's MAC. -->
     <string name="firewall_review_readback_comment"># read back: each rule loaded with its hours and days, or the old file goes back</string>
     <string name="firewall_review_drop_comment"># if %1$s is in a window as this lands, its open connections go:</string>
-    <!-- A DMZ is confirmed by typing a word: firewall_expose_word, typed in capitals. %1$s: that word. -->
+    <!-- A DMZ is confirmed by typing a word: firewall_expose_word, shown and compared in capitals (the app upper-cases it). %1$s: that word. -->
     <string name="firewall_expose_word">EXPOSE</string>
     <string name="firewall_expose_label">TYPE %1$s TO CONFIRM</string>
     <string name="firewall_expose_hint">Type %1$s above</string>
@@ -3000,15 +3000,22 @@
     <!-- %1$s: what adblock reads (its status word). -->
     <string name="adblock_switch_nothing_resume">adblock isn\'t suspended (it reads %1$s), so there is nothing to resume.</string>
     <string name="adblock_switch_nothing_suspend">adblock isn\'t blocking (it reads %1$s), so there is nothing to suspend.</string>
-    <!-- %1$s: suspend or resume, %2$s: why. -->
-    <string name="adblock_switch_lost">Couldn\'t %1$s adblock: %2$s</string>
-    <!-- %1$s: suspend or resume, %2$d: the exit code, %3$s: what the router printed. -->
-    <string name="adblock_switch_refused_said">adblock\'s init script refused the %1$s (exit %2$d): %3$s.</string>
-    <string name="adblock_switch_refused">adblock\'s init script refused the %1$s (exit %2$d), as it does while another adblock run is going.</string>
+    <!-- One sentence per switch: suspend (blocking off) or resume (blocking on). %1$s: why. -->
+    <string name="adblock_switch_lost_suspend">Couldn\'t suspend adblock: %1$s</string>
+    <string name="adblock_switch_lost_resume">Couldn\'t resume adblock: %1$s</string>
+    <!-- %1$d: the exit code, %2$s: what the router printed. -->
+    <string name="adblock_switch_refused_said_suspend">adblock\'s init script refused the suspend (exit %1$d): %2$s.</string>
+    <string name="adblock_switch_refused_said_resume">adblock\'s init script refused the resume (exit %1$d): %2$s.</string>
+    <!-- %1$d: the exit code. -->
+    <string name="adblock_switch_refused_suspend">adblock\'s init script refused the suspend (exit %1$d), as it does while another adblock run is going.</string>
+    <string name="adblock_switch_refused_resume">adblock\'s init script refused the resume (exit %1$d), as it does while another adblock run is going.</string>
     <string name="adblock_it_reads">It reads %1$s.</string>
     <string name="adblock_reread_failed">The router couldn\'t be re-read: %1$s.</string>
-    <string name="adblock_switch_error">adblock\'s %1$s ended in an error, and it isn\'t blocking: logread -e adblock says why.</string>
-    <string name="adblock_switch_lost_reread">The %1$s ran, but the router couldn\'t be re-read: %2$s.</string>
+    <string name="adblock_switch_error_suspend">adblock\'s suspend ended in an error, and it isn\'t blocking: logread -e adblock says why.</string>
+    <string name="adblock_switch_error_resume">adblock\'s resume ended in an error, and it isn\'t blocking: logread -e adblock says why.</string>
+    <!-- %1$s: why the re-read failed. -->
+    <string name="adblock_switch_lost_reread_suspend">The suspend ran, but the router couldn\'t be re-read: %1$s.</string>
+    <string name="adblock_switch_lost_reread_resume">The resume ran, but the router couldn\'t be re-read: %1$s.</string>
     <!-- %1$d: seconds waited, %2$s: what adblock reads. -->
     <string name="adblock_switch_still_resuming">After %1$d s adblock was still resuming (it reads %2$s); pull to refresh to see it finish.</string>
     <!-- %1$d: seconds waited, %2$s: what adblock reads, %3$s: the status asked for (enabled, paused). -->

@@ -681,8 +681,8 @@ internal fun heldSocketIndex(label: String): Int =
 
 /** The router nobody has read yet: one WAN and four LANs, as the design drew it. */
 internal fun stockSockets(): List<CaseSocket> =
-    listOf(CaseSocket("wan", UiText.verbatim("WAN"), SocketRole.Wan)) + // i18n-keep: interface names on the case
-        (1..4).map { CaseSocket("lan$it", UiText.verbatim("lan$it"), SocketRole.Lan) } // i18n-keep: interface names on the case
+    listOf(CaseSocket("wan", UiText.verbatim("WAN"), SocketRole.Wan)) + // i18n-keep-all: interface names on the case
+        (1..4).map { CaseSocket("lan$it", UiText.verbatim("lan$it"), SocketRole.Lan) } // i18n-keep-all: interface names on the case
 
 /**
  * The socket the plug goes into. On a real socket list it is the held one; on the stock
@@ -753,7 +753,7 @@ private fun BigRouter(name: String, isPrimary: Boolean, sockets: List<CaseSocket
             drawRect(c, Offset(nx * u, sy * u), Size(nw * u, 5f * u), style = Stroke(1.3.dp.toPx()))
             drawLine(c.copy(alpha = op * 0.6f), Offset(lx0 * u, (sy + 20f) * u), Offset(lx1 * u, (sy + 20f) * u), 1.dp.toPx())
             if (!tgt) {
-                val label = if (wan) "WAN" else if (isPrimary) socketLabels[i] else "LAN" // i18n-keep: socket names printed on routers
+                val label = if (wan) "WAN" else if (isPrimary) socketLabels[i] else "LAN" // i18n-keep-all: socket names printed on routers
                 text(measurer, label, (x + sw / 2f) * u, (sy + sh + 14f) * u, labelStyle.copy(color = if (wan) Wrt.Blue else Wrt.TextDim))
             }
             if (wan && !isPrimary) {

@@ -1342,7 +1342,7 @@ private fun TerminalKeyboard(
             symbols -> "1234567890"
             else -> "qwertyuiop" // i18n-keep: keyboard layout
         }
-        val row2 = if (symbols) "-/:;()$&@\"" else "asdfghjkl" // i18n-keep: keyboard layout
+        val row2 = if (symbols) "-/:;()$&@\"" else "asdfghjkl" // i18n-keep-all: keyboard layout
         val row3 = if (symbols) "#+='*<>!?~" else "zxcvbnm" // i18n-keep: keyboard layout
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             row1.forEach { c -> TermKey(shown(c, shift), 1f, h) { onKey(c.toString()) } }
