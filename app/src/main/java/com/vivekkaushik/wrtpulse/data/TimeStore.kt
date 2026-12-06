@@ -530,6 +530,7 @@ class TimeStore(
             zone?.let { "Timezone → ${it.name}" } ?: JournalTitles.of("Time", diff), diff,
             listOf(commitLine().removePrefix("$ ")),
         )
+        // Not closeOnCancel: the Apply runs in the store's scope, past the caller's.
         return scope.async {
             try {
                 beforeApply?.invoke()
@@ -744,6 +745,7 @@ class TimeStore(
         val restart = daemon != null && command == Commands.ntpRestart(daemon)
         val retries = if (daemon == NtpDaemon.ISC) SYNC_RETRIES_ISC else SYNC_RETRIES
         val journal = session.journal?.begin(JournalArea.System, "System › Time", "Sync the clock now", commands = listOf(command))
+        // Not closeOnCancel: the sync runs in the store's scope, past the caller's.
         scope.launch {
             try {
                 val result = session.exec(command, timeoutMs = if (restart) 30_000 else Commands.NTP_ONCE_TIMEOUT_MS)

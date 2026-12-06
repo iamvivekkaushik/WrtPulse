@@ -151,7 +151,7 @@ class UsageStore(
         outcome = null
         val pidBefore = s.pid.takeIf { s.running }
         val diff = JournalTitles.diff(diffLines())
-        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command))
+        journal = session.journal?.begin(JournalArea.Clients, "Clients › Usage", JournalTitles.of("Usage counting", diff), diff, listOf(command)).closeOnCancel()
         try {
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
@@ -163,12 +163,19 @@ class UsageStore(
             val copied = result.stdout.lines().count { it.startsWith(Commands.USAGE_COPIED) }
             val failed = result.stdout.lines().filter { it.startsWith(Commands.USAGE_COPY_FAILED) }
                 .map { it.removePrefix(Commands.USAGE_COPY_FAILED).trim() }
+            // A failed copy put the directory back: the router settles on the old one, and the
+            // directory switch stays staged.
+            val rolledBackTo = result.stdout.lines().firstOrNull { it.startsWith(Commands.USAGE_ROLLED_BACK) }
+                ?.removePrefix(Commands.USAGE_ROLLED_BACK)?.trim()
+            val target = if (rolledBackTo != null) want.copy(flash = Usage.switches(s).flash) else want
+            val copyNote = if (rolledBackTo != null) rolledBackLines(failed, rolledBackTo) else null
             var last: UsageState? = null
             repeat(settleTries) {
                 delay(settleStepMs)
                 val now = read() ?: return@repeat
                 last = now
-                if (Usage.holds(now, want) && Usage.runsWith(now) && (pidBefore == null || now.pid != pidBefore)) {
+                if (Usage.holds(now, target) && Usage.runsWith(now) && (pidBefore == null || now.pid != pidBefore)) {
+                    if (copyNote != null) return finish(false, copyNote + readBack(now))
                     staged = null
                     return finish(
                         failed.isEmpty(),
@@ -178,7 +185,11 @@ class UsageStore(
             }
             val after = last
             if (after != null && Usage.holds(after, want)) staged = null
-            return finish(false, notApplied(after, want, pidBefore, result) + copyLines(copied, failed, after))
+            return finish(
+                false,
+                copyNote.orEmpty() + notApplied(after, target, pidBefore, result) +
+                    if (copyNote == null) copyLines(copied, failed, after) else emptyList(),
+            )
         } finally {
             applying = false
         }
@@ -214,6 +225,11 @@ class UsageStore(
         if (copied > 0) add("Copied $copied period file${if (copied == 1) "" else "s"} to ${now?.directory ?: "the new directory"}.")
         if (failed.isNotEmpty()) add("Couldn't copy ${failed.joinToString(", ")}: still only in the old directory.")
     }
+
+    private fun rolledBackLines(failed: List<String>, dir: String): List<String> = listOf(
+        "Couldn't copy ${failed.joinToString(", ").ifEmpty { "a period file" }} to the new directory, so the directory " +
+            "was put back to $dir and nlbwmon restarted there with all its files. Free space under /etc and try again.",
+    )
 
     private fun notApplied(after: UsageState?, want: UsageSwitches, pidBefore: Int?, result: ExecResult): List<String> {
         val waited = settleTries * settleStepMs / 1000

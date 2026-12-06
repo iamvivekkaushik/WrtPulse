@@ -325,6 +325,39 @@ class NlbwTest {
     }
 
     @Test
+    fun `a failed nlbw read on a tick is not a new day`() {
+        val inv = inventory()
+        inv.ingest(tick(1_000, 100) + ("nlbwint" to "2026-12-05/1"), 1_000_000L)
+        // nlbwmon restarting: the section is there but empty.
+        inv.ingest(tick(1_000, 100) + ("nlbw" to "") + ("nlbwint" to "2026-12-05/1"), 1_000_005L)
+        assertEquals(0, inv.periodRolls)
+        inv.ingest(tick(1_200, 120) + ("nlbwint" to "2026-12-05/1"), 1_000_010L)
+        assertEquals(0, inv.periodRolls)
+        inv.ingest(tick(10, 1) + ("nlbwint" to "2026-12-05/1"), 1_000_015L)
+        assertEquals(1, inv.periodRolls)
+    }
+
+    @Test
+    fun `the strip reads the base again only after a roll or while it has none`() {
+        val inv = inventory()
+        val base = mapOf("aa:5c:1e:88:04:2b" to com.vivekkaushik.wrtpulse.ops.UsageHost("aa:5c:1e:88:04:2b", 50_000, 5_000))
+        inv.ingest(tick(1_000, 100) + ("nlbwint" to "2026-12-05/1"), 1_000_000L)
+        // No base yet: read. Asking doesn't settle it; only a base landing does.
+        assertTrue(inv.periodBaseStale)
+        assertTrue(inv.periodBaseStale)
+        inv.usePeriodBase(base)
+        // Each later visit the same day: the read still holds.
+        assertFalse(inv.periodBaseStale)
+        // A day rolls: stale until a read after the roll lands (a read cut off by leaving the
+        // tab lands nothing, and the next visit asks again).
+        inv.ingest(tick(10, 1) + ("nlbwint" to "2026-12-05/1"), 1_000_005L)
+        assertTrue(inv.periodBaseStale)
+        assertTrue(inv.periodBaseStale)
+        inv.usePeriodBase(base)
+        assertFalse(inv.periodBaseStale)
+    }
+
+    @Test
     fun `monthly periods ignore a base and keep the counters as they are`() {
         val inv = inventory()
         inv.ingest(tick(1_000, 100) + ("nlbwint" to ""), 1_000_000L)

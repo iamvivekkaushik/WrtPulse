@@ -4,6 +4,8 @@ import com.vivekkaushik.wrtpulse.db.JournalDao
 import com.vivekkaushik.wrtpulse.db.JournalEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -255,6 +257,24 @@ class JournalHandle internal constructor(
     }
 }
 
+/** What an entry says when the coroutine that applied it was cancelled before it had a verdict. */
+const val LEFT_BEFORE_ANSWER = "Left before the router answered; the change may still have landed."
+
+/**
+ * For a store that opens its handle itself, as [action] does for its own: if the coroutine
+ * that opened it is cancelled before the entry is closed (a tab tap cancels the screen's scope,
+ * and a [CancellationException] passes every `catch (e: SshException)`), the entry is closed as
+ * [LEFT_BEFORE_ANSWER] instead of dropped. An entry already closed stays as it is; so does a
+ * handle a store keeps in a field, which a later task then cannot close under its own text.
+ */
+suspend fun JournalHandle?.closeOnCancel(): JournalHandle? {
+    val handle = this ?: return null
+    currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+        if (cause is CancellationException) handle.failed(LEFT_BEFORE_ANSWER, exitCode = null)
+    }
+    return handle
+}
+
 /**
  * A message-returning action, journaled: [block] runs the action; its message decides the
  * result ([JournalHandle.judge]). A throw is a failure and is passed on. A null journal (demo
@@ -273,7 +293,7 @@ suspend fun Journal?.action(
     val message = try {
         block()
     } catch (e: CancellationException) {
-        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        handle.failed(LEFT_BEFORE_ANSWER, exitCode = null)
         throw e
     } catch (e: Exception) {
         handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))
@@ -299,7 +319,7 @@ suspend fun Journal?.actionOk(
     val ok = try {
         block()
     } catch (e: CancellationException) {
-        handle.failed("Left before the router answered; the change may still have landed.", exitCode = null)
+        handle.failed(LEFT_BEFORE_ANSWER, exitCode = null)
         throw e
     } catch (e: Exception) {
         handle.failed(e.message, exitCode = JournalHandle.exitIn(e.message))

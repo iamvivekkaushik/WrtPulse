@@ -312,7 +312,7 @@ class KeyImportStore(
                 JournalArea.System, "System › SSH keys › Use my own key", "Switch to the imported key ${nameOf(key)}",
                 commands = listOfNotNull(plan.add, Commands.KEY_PROOF, plan.removeOld?.let { Commands.removeKey(it.blob) }),
                 secrets = listOfNotNull(key.blob, plan.removeOld?.blob),
-            )
+            ).closeOnCancel()
         }
 
         if (plan.add != null && addAt != null) {
@@ -420,7 +420,7 @@ class KeyImportStore(
         journal = session.journal?.begin(
             JournalArea.System, "System › SSH keys › Use my own key", "Remove the app's old key ${nameOf(old)}",
             commands = listOf(Commands.removeKey(old.blob)), secrets = listOf(old.blob),
-        )
+        ).closeOnCancel()
         val ran = execOrNull(Commands.removeKey(old.blob))
         val after = readRouter() ?: return "Failed: couldn't re-read authorized_keys."
         router = after

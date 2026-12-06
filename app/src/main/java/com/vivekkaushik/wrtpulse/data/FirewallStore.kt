@@ -903,7 +903,7 @@ class FirewallStore(private val session: RouterSession) {
                     add("uci commit firewall && ${Commands.FIREWALL_RELOAD}")
                     add(Commands.FIREWALL_CONFIRM)
                 },
-            )
+            ).closeOnCancel()
         }
         // It runs to its end even if the screen that started it goes: a tap on another tab
         // disposes the schedule editor and cancels its scope, and stopping between the commit
@@ -944,14 +944,22 @@ class FirewallStore(private val session: RouterSession) {
         val before = expected.keys.associateWith { savedSchedule(it) }
         val script = Commands.firewallApply(ops(), seconds, check = true)
         val name: (String) -> String = { mac -> clientName(mac) ?: mac }
-        fun failed(lines: List<String>, unsettled: Boolean = false): Boolean {
+        // [oldBack]: a read found the old firewall in place (the app's rollback said so, or uci
+        // holds the windows as they were). Said by the caller, never guessed from the sentences:
+        // "could not put the old firewall back" and "nothing put the old firewall back" are not.
+        fun failed(lines: List<String>, unsettled: Boolean = false, oldBack: Boolean = false, kept: Boolean = false): Boolean {
             error = lines.first()
             scheduleOutcome = ScheduleOutcome(false, lines, expected.keys, unsettled)
             val why = lines.joinToString(" ")
-            if (rolledBack || lines.any { "old firewall back" in it || "has the old firewall" in it }) {
+            if (oldBack) {
                 journal?.rolledBack(why, rollback = "armed $seconds s · the old firewall is back")
             } else {
-                journal?.failed(why, exitCode = null, rollback = if (unsettled) "armed $seconds s · outcome unknown" else "armed $seconds s")
+                val rollback = when {
+                    unsettled -> "armed $seconds s · outcome unknown"
+                    kept -> "armed $seconds s · the router kept the new rules"
+                    else -> "armed $seconds s"
+                }
+                journal?.failed(why, exitCode = null, rollback = rollback)
             }
             afterApply?.invoke(false)
             return false
@@ -999,11 +1007,11 @@ class FirewallStore(private val session: RouterSession) {
                             "found wrong above are still loaded."
                     }
                     revert()
-                    failed(lead + unchecked)
+                    failed(lead + unchecked, kept = true)
                 }
                 read && windowsHeld(expected, before, want = before) -> {
                     val who = if (rolledBack) "The router's watcher put the old firewall back" else "The router has the old firewall"
-                    failed(lead + "$who, so nothing changed. The schedule stays staged, to apply again.")
+                    failed(lead + "$who, so nothing changed. The schedule stays staged, to apply again.", oldBack = true)
                 }
                 else -> {
                     val unknown = "The app cannot tell yet whether the router kept the change. The schedule stays staged; " +
@@ -1047,7 +1055,7 @@ class FirewallStore(private val session: RouterSession) {
                 load()
                 // The drafts are still staged, to try again: ingest leaves them while applying.
                 if (undo.ok && undo.stdout.lines().any { it.trim() == "rolled-back" }) {
-                    return failed(problems + "The router put the old firewall back, so nothing changed.")
+                    return failed(problems + "The router put the old firewall back, so nothing changed.", oldBack = true)
                 }
                 val why = undo.stderr.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit ${undo.exitCode}"
                 // `confirm` is gone again, so a watcher still asleep tries the copy itself when it

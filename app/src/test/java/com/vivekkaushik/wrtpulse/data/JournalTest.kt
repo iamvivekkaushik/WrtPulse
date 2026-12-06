@@ -23,6 +23,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -44,6 +48,44 @@ internal fun testJournal(sink: ListSink, router: String = "home"): Journal =
 internal fun JournalEntry.everything(): String =
     listOf(title, screen, why, readBack, rollback, diff.joinToString("\n"), commands.joinToString("\n"), asText("Today 20:12:04"), toString())
         .joinToString("\n") { it ?: "" }
+
+/** A direct-begin apply cancelled before its verdict (a tab tap cancels the screen's scope). */
+class JournalCancelTest {
+
+    @Test
+    fun `an entry left open by a cancelled apply is closed as left, and a later finish cannot relabel it`() = runBlocking {
+        val sink = ListSink()
+        val journal = testJournal(sink)
+        var handle: JournalHandle? = null
+        val job = launch {
+            handle = journal.begin(JournalArea.Network, "Network", "Switch", commands = listOf("x")).closeOnCancel()
+            awaitCancellation()
+        }
+        yield()
+        job.cancelAndJoin()
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(LEFT_BEFORE_ANSWER, e.why)
+        assertNull(e.exitCode)
+        // Another task's finish on the stale handle (a store field) writes nothing.
+        handle!!.failed("adblock isn't installed.")
+        assertEquals(1, sink.entries.size)
+    }
+
+    @Test
+    fun `an entry closed before the cancel keeps its verdict, and one never cancelled is not touched`() = runBlocking {
+        val sink = ListSink()
+        val journal = testJournal(sink)
+        val job = launch {
+            journal.begin(JournalArea.Network, "Network", "Kept", commands = listOf("x")).closeOnCancel()!!.kept(readBack = "ok")
+            awaitCancellation()
+        }
+        yield()
+        job.cancelAndJoin()
+        launch { journal.begin(JournalArea.Network, "Network", "Open", commands = listOf("x")).closeOnCancel() }.join()
+        assertEquals(listOf(JournalResult.Kept), sink.entries.map { it.result })
+    }
+}
 
 class JournalMaskTest {
 
@@ -332,11 +374,21 @@ class JournalDaysTest {
  * A router that answers every read with nothing and the Wi-Fi batch with [batch]: what a store
  * apply sends, end to end through [RouterSession], with the journal on.
  */
-private class QuietRouter(override val target: SshTarget, val batch: ExecResult) : SshConnection {
+private class QuietRouter(
+    override val target: SshTarget,
+    val batch: ExecResult,
+    /** The batch never answers: the apply waits in it until cancelled. */
+    val hang: Boolean = false,
+) : SshConnection {
     override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
     override val isConnected = true
-    override suspend fun exec(command: String, timeoutMs: Long): ExecResult =
-        if (command.contains("uci batch")) batch else ExecResult("", "", 0)
+    var batchSent = false
+    override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
+        if (!command.contains("uci batch")) return ExecResult("", "", 0)
+        batchSent = true
+        if (hang) awaitCancellation()
+        return batch
+    }
     override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = exec(command, timeoutMs)
     override suspend fun ping(): Long = 1
     override fun stream(command: String): Flow<String> = emptyFlow()
@@ -378,6 +430,26 @@ class JournalStoreTest {
             assertFalse(e.everything(), e.everything().contains("WifiKey42"))
             assertFalse(e.everything(), e.everything().contains("Passphrase-1"))
         }
+    }
+
+    /**
+     * The screen that started an Apply goes while the batch is out (a tab tap cancels its
+     * scope): the store's `catch (e: SshException)` doesn't see the cancel, and the entry is
+     * closed as left instead of dropped.
+     */
+    @Test
+    fun `an Apply cancelled while the router has the batch is journaled as left`() = runBlocking {
+        val sink = ListSink()
+        val router = QuietRouter(SshTarget("192.168.1.1", identity = "home"), ExecResult("", "", 0), hang = true)
+        val store = WifiStore(session(router).also { it.journal = testJournal(sink) })
+        store.stage("radio0", "channel", "6", "11")
+        val job = launch { store.apply() }
+        while (!router.batchSent) yield()
+        job.cancelAndJoin()
+        val e = sink.entries.single()
+        assertEquals(JournalResult.Failed, e.result)
+        assertEquals(LEFT_BEFORE_ANSWER, e.why)
+        assertNull(e.exitCode)
     }
 
     /** A demo or test session has no journal, and an apply runs as before. */

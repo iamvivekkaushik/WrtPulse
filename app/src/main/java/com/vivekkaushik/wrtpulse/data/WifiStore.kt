@@ -816,7 +816,7 @@ class WifiStore(private val session: RouterSession) : Refreshable {
             listOf(commitLine().removePrefix("$ ")),
             secrets = staged.filterKeys { it.endsWith(".key") }.values.flatMap { listOf(it.first, it.second) } +
                 drafts.map { it.key },
-        )
+        ).closeOnCancel()
         return try {
             beforeApply?.invoke()
             val netOps = networkOps()

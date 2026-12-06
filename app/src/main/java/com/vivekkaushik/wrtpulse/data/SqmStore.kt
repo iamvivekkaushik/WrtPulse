@@ -337,7 +337,7 @@ class SqmStore(
                 return applied(false, "The snapshot before Apply failed, so nothing was applied: ${e.message}")
             }
             val diff = JournalTitles.diff(diffLines())
-            journal = session.journal?.begin(JournalArea.Network, "Network › Smart queue (SQM)", JournalTitles.of("Smart queue", diff), diff, listOf(command))
+            journal = session.journal?.begin(JournalArea.Network, "Network › Smart queue (SQM)", JournalTitles.of("Smart queue", diff), diff, listOf(command)).closeOnCancel()
             val result = try {
                 session.exec(command, timeoutMs = WRITE_TIMEOUT_MS)
             } catch (e: SshException) {

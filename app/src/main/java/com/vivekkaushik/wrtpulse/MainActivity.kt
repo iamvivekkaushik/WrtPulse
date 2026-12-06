@@ -87,6 +87,7 @@ import com.vivekkaushik.wrtpulse.data.SshKeyStore
 import com.vivekkaushik.wrtpulse.data.Telemetry
 import com.vivekkaushik.wrtpulse.data.TerminalSessions
 import com.vivekkaushik.wrtpulse.data.WifiStore
+import com.vivekkaushik.wrtpulse.data.closeOnCancel
 import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.SshKeys
 import com.vivekkaushik.wrtpulse.net.RouterSession
@@ -1201,7 +1202,7 @@ private fun WrtPulseApp() {
                                     },
                                     onSchedule = { scheduleMac = it.mac },
                                     onUsage = { usageOpen = true },
-                                    loadPeriodBase = { usageStore?.load() },
+                                    loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
                                     focusMac = clientFocusMac,
                                     blockReviewMac = blockReviewMac,
                                     onBlockReviewClosed = { blockReviewMac = null },
@@ -1440,10 +1441,11 @@ private fun WrtPulseApp() {
                                                 val journal = session.journal?.begin(
                                                     com.vivekkaushik.wrtpulse.data.JournalArea.System, "System",
                                                     "Hostname ${flow.board?.hostname ?: "?"} → $hostname", commands = listOf(command),
-                                                )
+                                                ).closeOnCancel()
+                                                // A cancel is passed on, so the journal says the screen was left, not refused.
                                                 val out = runCatching {
                                                     session.exec(command, timeoutMs = 20_000)
-                                                }.getOrNull()
+                                                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
                                                 if (out == null || !out.ok) {
                                                     ("The router did not take it" + (out?.stderr?.trim()?.takeIf { it.isNotEmpty() }?.let { ": $it" } ?: "."))
                                                         .also { journal?.failed(it, exitCode = out?.exitCode) }

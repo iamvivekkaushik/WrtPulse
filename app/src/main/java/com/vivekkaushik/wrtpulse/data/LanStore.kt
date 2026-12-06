@@ -1383,7 +1383,7 @@ class LanStore(private val session: RouterSession) : Refreshable {
         val journal = session.journal?.begin(
             JournalArea.Network, "Network › LAN & local network", JournalTitles.of("LAN", diff), diff,
             listOf(commitLine().removePrefix("$ ")),
-        )
+        ).closeOnCancel()
         return try {
             session.exec(script, timeoutMs = 60_000).requireOk("uci batch")
             settleNodes(following)
