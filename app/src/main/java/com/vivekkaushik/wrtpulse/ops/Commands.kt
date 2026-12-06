@@ -2172,7 +2172,7 @@ object Commands {
         val f = escapeValue(path)
         return buildString {
             append("f='$f'; mkdir -p \"\${f%/*}\" && touch \"\$f\" || exit 1; ")
-            ids.forEach { id -> append("grep -q ' ${Cron.TAG}$id\$' \"\$f\" && { echo 'wrtpulse:$id is in the crontab already' >&2; exit 3; }; ") }
+            ids.forEach { id -> append("grep -q '[[:space:]]${Cron.TAG}$id[[:space:]]*\$' \"\$f\" && { echo 'wrtpulse:$id is in the crontab already' >&2; exit 3; }; ") }
             append("[ -s \"\$f\" ] && [ -n \"\$(tail -c 1 \"\$f\")\" ] && echo >> \"\$f\"; ")
             append("printf '%s\\n' ")
             append(lines.joinToString(" ") { "'${escapeValue(it)}'" })
@@ -2183,21 +2183,23 @@ object Commands {
 
     /**
      * Switches the job's lines off (a leading `#`, which crond skips) or back on. Only lines
-     * ending in their exact tag are touched; sed -i keeps the rest of the file as it is.
+     * ending in their exact tag are touched; sed -i keeps the rest of the file as it is. The
+     * patterns take what [Cron.parseLine] takes: indent, any blank before the tag, and trailing
+     * blanks or a CR after it (switching off drops those).
      */
     fun cronSetEnabled(ids: List<String>, on: Boolean, path: String = Cron.CRONTAB, init: String = Cron.INIT): String {
         require(ids.isNotEmpty() && ids.all { Cron.validId(it) }) { "not an id" }
         val exprs = ids.joinToString(" ") { id ->
-            if (on) "-e 's/^[[:space:]]*#[[:space:]]*\\(.* ${Cron.TAG}$id\\)\$/\\1/'"
-            else "-e 's/^\\([^#[:space:]].* ${Cron.TAG}$id\\)\$/#\\1/'"
+            if (on) "-e 's/^[[:space:]]*#[[:space:]]*\\(.*[[:space:]]${Cron.TAG}$id\\)[[:space:]]*\$/\\1/'"
+            else "-e 's/^[[:space:]]*\\([^#[:space:]].*[[:space:]]${Cron.TAG}$id\\)[[:space:]]*\$/#\\1/'"
         }
         return "sed -i $exprs '${escapeValue(path)}' || exit 1; " + cronRestart(init)
     }
 
-    /** Deletes the job's lines, by their exact tag, and nothing else. */
+    /** Deletes the job's lines, by their exact tag (trailing blanks or a CR allowed, as the parser allows), and nothing else. */
     fun cronDelete(ids: List<String>, path: String = Cron.CRONTAB, init: String = Cron.INIT): String {
         require(ids.isNotEmpty() && ids.all { Cron.validId(it) }) { "not an id" }
-        val exprs = ids.joinToString(" ") { id -> "-e '/ ${Cron.TAG}$id\$/d'" }
+        val exprs = ids.joinToString(" ") { id -> "-e '/[[:space:]]${Cron.TAG}$id[[:space:]]*\$/d'" }
         return "sed -i $exprs '${escapeValue(path)}' || exit 1; " + cronRestart(init)
     }
 
