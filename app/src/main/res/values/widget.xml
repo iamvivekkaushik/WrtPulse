@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The home-screen widget (#22), as the launcher's widget picker lists it. -->
+    <string name="widget_label">Router status</string>
+    <string name="widget_description">Down/up rate, clients and uptime of one saved router, refreshed every 15 minutes while you\'re on Wi-Fi.</string>
+</resources>

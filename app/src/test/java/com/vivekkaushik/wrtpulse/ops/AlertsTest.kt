@@ -77,7 +77,7 @@ class AlertScheduleTest {
     @Test
     fun `every alert off on every router cancels the job`() {
         val f = FakeScheduler()
-        Alerts.sync(listOf(AlertSettings(), AlertSettings(anyNetwork = true)), f)
+        Alerts.sync(mapOf("a" to AlertSettings(), "b" to AlertSettings(anyNetwork = true)), emptySet(), f)
         assertEquals(1, f.cancelled)
         assertEquals(0, f.scheduled)
     }
@@ -85,14 +85,14 @@ class AlertScheduleTest {
     @Test
     fun `no routers with settings at all cancels the job`() {
         val f = FakeScheduler()
-        Alerts.sync(emptyList(), f)
+        Alerts.sync(emptyMap(), emptySet(), f)
         assertEquals(1, f.cancelled)
     }
 
     @Test
     fun `one alert on anywhere keeps it scheduled`() {
         val f = FakeScheduler()
-        Alerts.sync(listOf(AlertSettings(), AlertSettings(setOf(AlertKind.Flash))), f)
+        Alerts.sync(mapOf("a" to AlertSettings(), "b" to AlertSettings(setOf(AlertKind.Flash))), emptySet(), f)
         assertEquals(1, f.scheduled)
         assertEquals(0, f.cancelled)
     }
@@ -101,11 +101,60 @@ class AlertScheduleTest {
     fun `switching the last alert off cancels after it was scheduled`() {
         val f = FakeScheduler()
         var s = AlertSettings().with(AlertKind.NewDevice, true)
-        Alerts.sync(listOf(s), f)
+        Alerts.sync(mapOf("a" to s), emptySet(), f)
         s = s.with(AlertKind.NewDevice, false)
-        Alerts.sync(listOf(s), f)
+        Alerts.sync(mapOf("a" to s), emptySet(), f)
         assertEquals(1, f.scheduled)
         assertEquals(1, f.cancelled)
+    }
+
+    // The home-screen widget (#22) refreshes through the same job.
+
+    @Test
+    fun `a widget with every alert off keeps the job scheduled`() {
+        val f = FakeScheduler()
+        Alerts.sync(mapOf("home" to AlertSettings()), setOf("home"), f)
+        assertEquals(1, f.scheduled)
+        assertEquals(0, f.cancelled)
+    }
+
+    @Test
+    fun `a widget for a router with no alert settings at all keeps it scheduled`() {
+        val f = FakeScheduler()
+        Alerts.sync(emptyMap(), setOf("cabin"), f)
+        assertEquals(1, f.scheduled)
+    }
+
+    @Test
+    fun `removing the last widget with every alert off cancels the job`() {
+        val f = FakeScheduler()
+        val off = mapOf("home" to AlertSettings())
+        Alerts.sync(off, setOf("home"), f)
+        Alerts.sync(off, emptySet(), f)
+        assertEquals(1, f.scheduled)
+        assertEquals(1, f.cancelled)
+    }
+
+    @Test
+    fun `removing the last widget with an alert on keeps the job`() {
+        val f = FakeScheduler()
+        val on = mapOf("home" to AlertSettings(setOf(AlertKind.Offline)))
+        Alerts.sync(on, setOf("home"), f)
+        Alerts.sync(on, emptySet(), f)
+        assertEquals(2, f.scheduled)
+        assertEquals(0, f.cancelled)
+    }
+
+    @Test
+    fun `targets are routers with an alert on plus routers with a widget`() {
+        val all = mapOf(
+            "home" to AlertSettings(setOf(AlertKind.Flash)),
+            "office" to AlertSettings(),
+            "lab" to AlertSettings(anyNetwork = true),
+        )
+        assertEquals(setOf("home", "cabin"), Alerts.targets(all, setOf("cabin")))
+        assertEquals(setOf("home", "office"), Alerts.targets(all, setOf("office")))
+        assertEquals(setOf("home"), Alerts.targets(all, emptySet()))
     }
 }
 
@@ -211,6 +260,7 @@ class AlertSnapshotTest {
         assertNull(silent.rxBytes)
         assertNull(silent.txBytes)
         assertNull(silent.rxBps)
+        assertNull(silent.rateWindowS)
         assertEquals(3, silent.clientCount)
         val next = Alerts.snapshot(pollOutput(now), now, silent).snapshot
         assertNull(next.rxBps)
@@ -483,6 +533,55 @@ class AlertEvaluateTest {
     @Test
     fun `an owut that said nothing readable alerts nothing`() {
         assertNull(Alerts.firmwareNews(Parsers.upgradeCheck("owut: command failed")))
+    }
+}
+
+/** A router checked only because a home-screen widget (#22) shows it: every alert off. */
+class WidgetOnlyCheckTest {
+    private val now = 1_764_950_000_000L
+    private val none = AlertSettings()
+    private val snap = RouterSnapshot(now, true, flashPct = 99, owut = true)
+    private val answered = DialOutcome.Answered(PollRead(snap, listOf(SeenClient("ec:da:3b:41:9f:20", "esp", "192.168.2.7", "home · 2.4G"))))
+
+    @Test
+    fun `no outcome posts a notification when nothing is switched on, and each is recorded`() {
+        val cases = listOf(
+            CheckPlan.Dial(true) to answered to CheckOutcome.Answered,
+            CheckPlan.Dial(true) to DialOutcome.Silent("timeout") to CheckOutcome.Silent,
+            CheckPlan.Dial(false) to DialOutcome.Silent("no route") to CheckOutcome.Away,
+            CheckPlan.Dial(true) to DialOutcome.KeyChanged("SHA256:x") to CheckOutcome.KeyChanged,
+            CheckPlan.Dial(false) to DialOutcome.KeyChanged("SHA256:stranger") to CheckOutcome.KeyElsewhere,
+            CheckPlan.Dial(true) to DialOutcome.NotPinned to CheckOutcome.NotPinned,
+            CheckPlan.Dial(true) to DialOutcome.AuthRejected to CheckOutcome.AuthRejected,
+            CheckPlan.Dial(true) to DialOutcome.NoCredential to CheckOutcome.NoCredential,
+            CheckPlan.Skip("not on Wi-Fi") to null to CheckOutcome.Skipped,
+        )
+        for ((po, expected) in cases) {
+            val (plan, outcome) = po
+            // Seeded, flash over any threshold, firmware asked: still nothing, since nothing is on.
+            val e = Alerts.evaluate("home", none, AlertState(seeded = true), plan, outcome, emptySet(), now,
+                firmware = UpgradeCheck(mapOf("Version-from" to "25.12.5 r1", "Version-to" to "26.03.1 r2"), safe = true),
+                firmwareAsked = outcome is DialOutcome.Answered)
+            assertTrue("$expected posted ${e.notes}", e.notes.isEmpty())
+            assertFalse(e.state.downAlerted)
+            assertEquals(expected, e.state.lastOutcome)
+        }
+    }
+
+    @Test
+    fun `the outcome survives the state's round trip`() {
+        val st = AlertState(lastOutcome = CheckOutcome.KeyChanged)
+        assertEquals(CheckOutcome.KeyChanged, AlertState.fromJson(st.toJson()).lastOutcome)
+        assertNull(AlertState.fromJson("{\"lastOutcome\":\"nonsense\"}").lastOutcome)
+    }
+
+    @Test
+    fun `a rate carries the window it was averaged over`() {
+        val prev = RouterSnapshot(now - 42_000, true, rxBytes = 100_000, txBytes = 50_000)
+        val s = Alerts.snapshot(pollOutput(now), now, prev).snapshot
+        assertEquals(42L, s.rateWindowS)
+        assertEquals(s, RouterSnapshot.fromJson(s.toJson()))
+        assertNull(Alerts.snapshot(pollOutput(now), now, null).snapshot.rateWindowS)
     }
 }
 

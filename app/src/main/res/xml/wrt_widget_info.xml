@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget (#22). One resizable widget: 4x2 by default, down to 2x2, each
+     drawn by its own layout (WrtWidget's SizeMode.Responsive). Its numbers come from the
+     same 15-minute background check as the alerts (#17), which redraws it, as does its refresh
+     button. updatePeriodMillis (30 minutes, the floor) only redraws from what is stored, so
+     that if the checks stop (app force-stopped, battery Restricted) the tile still turns
+     amber and dim, and a "refreshing…" that never came back clears. The router is picked when it is placed (configure) and can be changed later from
+     the launcher's long-press menu (reconfigurable, Android 12+). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.vivekkaushik.wrtpulse.widget.WidgetConfigActivity"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="100dp"
+    android:previewImage="@drawable/widget_preview_image"
+    android:previewLayout="@layout/widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />
