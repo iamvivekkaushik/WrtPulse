@@ -29,10 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -665,19 +667,20 @@ private fun ClientLeaseRow(client: LanClient, nowS: Long, onReserve: () -> Unit)
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(
-                    client.name.ifBlank { stringResource(R.string.lan_client_unknown) },
-                    style = sans(13.5f, 600, if (client.name.isBlank()) Wrt.TextSecondary else Wrt.TextPrimary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // Weighted, so the Row measures the chip first and the name takes what is
-                    // left. Unweighted, a long hostname left the chip a one-character sliver.
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (client.reserved) ReservedBadge()
-                else MonoTag(LanStore.leaseLeft(client.expiry, nowS).resolve(), size = 8.5f, border = Wrt.BorderFaint)
-            }
+            NameWithTag(
+                name = {
+                    Text(
+                        client.name.ifBlank { stringResource(R.string.lan_client_unknown) },
+                        style = sans(13.5f, 600, if (client.name.isBlank()) Wrt.TextSecondary else Wrt.TextPrimary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                tag = {
+                    if (client.reserved) ReservedBadge()
+                    else MonoTag(LanStore.leaseLeft(client.expiry, nowS).resolve(), size = 8.5f, border = Wrt.BorderFaint)
+                },
+            )
             Text(
                 "${client.ip} · ${client.mac}",
                 style = mono(10.5f, 500, Wrt.TextDim),
@@ -739,22 +742,24 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(
-                        row.name.ifBlank { row.mac.ifBlank { stringResource(R.string.lan_resv_name_unnamed) } },
-                        style = sans(13.5f, 600, if (row.deleting) Wrt.TextDim else Wrt.TextPrimary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        // Weighted for the badge's sake, as in ClientLeaseRow.
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    when {
-                        row.deleting -> MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
-                        row.isNew -> MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
-                        row.changed -> MonoTag(stringResource(R.string.common_tag_edited), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
-                        else -> ReservedBadge()
-                    }
-                }
+                NameWithTag(
+                    name = {
+                        Text(
+                            row.name.ifBlank { row.mac.ifBlank { stringResource(R.string.lan_resv_name_unnamed) } },
+                            style = sans(13.5f, 600, if (row.deleting) Wrt.TextDim else Wrt.TextPrimary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    tag = {
+                        when {
+                            row.deleting -> MonoTag(stringResource(R.string.common_tag_deleting), Wrt.Red, Wrt.Red.copy(alpha = 0.5f), 8.5f)
+                            row.isNew -> MonoTag(stringResource(R.string.common_tag_new), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+                            row.changed -> MonoTag(stringResource(R.string.common_tag_edited), Wrt.AccentInk, Wrt.AccentInk.copy(alpha = 0.5f), 8.5f)
+                            else -> ReservedBadge()
+                        }
+                    },
+                )
                 Text(
                     "${row.ip} · ${row.mac}",
                     style = mono(10.5f, 500, Wrt.TextDim),
@@ -765,6 +770,54 @@ private fun ReservationRow(store: LanStore, row: ResvRow, onEdit: () -> Unit) {
         }
     }
     com.vivekkaushik.wrtpulse.ui.HorizontalHairline(Wrt.BorderRow)
+}
+
+/**
+ * Below this column width a lease row's chip or badge sits under the name, not beside it.
+ * The Active clients column is 211 dp at font scale 1.0 and stays side by side; at 1.15 it
+ * is about 164 dp and at 1.3 about 128 dp (the theme spends the font scale on the density,
+ * so a larger font shows up here as a narrower column), and both stack.
+ */
+private val StackTagBelow = 180.dp
+
+/**
+ * A lease row's name with its chip or badge. Each slot emits exactly one element.
+ *
+ * With room they sit side by side: the tag is measured first and the name takes what is
+ * left, ending in an ellipsis. (As plain siblings in a Row the name was measured first, and
+ * a long hostname left the chip a one-character sliver.) In a column narrower than
+ * [StackTagBelow] the tag moves to its own line and the name gets the full width: side by
+ * side at font scale 1.3 the name was down to six characters. The width decides, not the
+ * name, so every row of a list is the same height.
+ */
+@Composable
+private fun NameWithTag(name: @Composable () -> Unit, tag: @Composable () -> Unit) {
+    Layout(content = { name(); tag() }) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val tagPlaceable = measurables[1].measure(loose)
+        val stacked = constraints.hasBoundedWidth && constraints.maxWidth < StackTagBelow.roundToPx()
+        if (stacked) {
+            val namePlaceable = measurables[0].measure(loose)
+            val gap = 4.dp.roundToPx()
+            layout(maxOf(namePlaceable.width, tagPlaceable.width), namePlaceable.height + gap + tagPlaceable.height) {
+                namePlaceable.placeRelative(0, 0)
+                tagPlaceable.placeRelative(0, namePlaceable.height + gap)
+            }
+        } else {
+            val gap = 7.dp.roundToPx()
+            val room = if (constraints.hasBoundedWidth) {
+                (constraints.maxWidth - tagPlaceable.width - gap).coerceAtLeast(0)
+            } else {
+                Constraints.Infinity
+            }
+            val namePlaceable = measurables[0].measure(loose.copy(maxWidth = room))
+            val height = maxOf(namePlaceable.height, tagPlaceable.height)
+            layout(namePlaceable.width + gap + tagPlaceable.width, height) {
+                namePlaceable.placeRelative(0, (height - namePlaceable.height) / 2)
+                tagPlaceable.placeRelative(namePlaceable.width + gap, (height - tagPlaceable.height) / 2)
+            }
+        }
+    }
 }
 
 @Composable
