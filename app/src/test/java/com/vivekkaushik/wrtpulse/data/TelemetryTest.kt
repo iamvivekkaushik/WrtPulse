@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -290,6 +291,57 @@ class TelemetryTest {
 
         t.ingest(mapOf("essid" to essid, "temp" to ""), 2L)
         assertTrue(t.temps!!.isEmpty())
+    }
+
+    /** The line follows one sensor by path, so a change of hottest sensor isn't drawn as a step. */
+    @Test
+    fun `the temperature line follows one sensor and restarts when it goes`() {
+        val t = telemetry()
+        val both = """
+            /sys/class/thermal/thermal_zone0/type:cpu-thermal
+            /sys/class/thermal/thermal_zone0/temp:54000
+            /sys/class/hwmon/hwmon2/name:mt7915_phy1
+            /sys/class/hwmon/hwmon2/temp1_input:61000
+        """.trimIndent()
+        t.ingest(mapOf("temp" to both), 0L)
+        assertEquals("/sys/class/hwmon/hwmon2/temp1_input", t.tempTracked!!.path)
+        // The CPU gets hotter than the radio: the line still follows the radio.
+        t.ingest(mapOf("temp" to both.replace("54000", "70000").replace("61000", "62000")), 1L)
+        assertEquals("/sys/class/hwmon/hwmon2/temp1_input", t.tempTracked!!.path)
+        assertEquals(62f, t.tempSpark.last(), 0.001f)
+        assertEquals(61f, t.tempSpark[t.tempSpark.size - 2], 0.001f)
+        // The radio goes down and stops answering: the line starts again, flat, from the CPU.
+        val cpuOnly = both.lines().filterNot { "hwmon2/temp1_input" in it }.joinToString("\n")
+        t.ingest(mapOf("temp" to cpuOnly), 2L)
+        assertEquals("/sys/class/thermal/thermal_zone0/temp", t.tempTracked!!.path)
+        assertTrue(t.tempSpark.all { it == 54f })
+        // No sensors at all: nothing to follow.
+        t.ingest(mapOf("temp" to ""), 3L)
+        assertNull(t.tempTracked)
+    }
+
+    @Test
+    fun `disk sensors are read on request, and a failed read is just no disks`() = runTest {
+        val sent = mutableListOf<String>()
+        var fail: Exception? = null
+        val session = object : RouterSession(SshTarget("router.test"), unusedClient, { error("unused") }) {
+            override suspend fun exec(command: String, timeoutMs: Long): com.vivekkaushik.wrtpulse.net.ExecResult {
+                sent += command
+                fail?.let { throw it }
+                return com.vivekkaushik.wrtpulse.net.ExecResult(
+                    "/sys/class/hwmon/hwmon3/name:drivetemp\n/sys/class/hwmon/hwmon3/temp1_input:38000\n", "", 0,
+                )
+            }
+        }
+        val t = Telemetry(session)
+        val disk = t.readDiskTemps().single()
+        assertEquals(listOf(com.vivekkaushik.wrtpulse.ops.Commands.DISK_TEMPS), sent)
+        assertEquals("Disk", disk.label)
+        assertEquals(38f, disk.celsius, 0.001f)
+        fail = java.io.IOException("channel is not opened")
+        assertTrue(t.readDiskTemps().isEmpty())
+        fail = com.vivekkaushik.wrtpulse.net.SshException.Disconnected()
+        assertTrue(t.readDiskTemps().isEmpty())
     }
 
     @Test
