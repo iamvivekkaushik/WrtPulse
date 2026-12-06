@@ -53,7 +53,7 @@ class WidgetModelTest {
         assertTrue(m.stale)
         assertEquals("not on Wi-Fi", m.note)
         assertEquals(at, m.readAtMs)
-        assertEquals("not on its network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note)
+        assertEquals("no answer on this network", Widget.model("h", answered(at), st(at, CheckOutcome.Away), now).note)
     }
 
     @Test
@@ -91,12 +91,20 @@ class WidgetModelTest {
         assertEquals(WidgetDot.Red, key.dot)
         assertEquals("sign-in refused", Widget.model("h", silent, st(answer, CheckOutcome.AuthRejected, check = now - min), now).note)
         val away = Widget.model("h", silent, st(answer, CheckOutcome.Away, check = now - min), now)
-        assertEquals("not on its network", away.note)
+        assertEquals("no answer on this network", away.note)
         assertFalse(away.noteAlarm)
         assertEquals("not on Wi-Fi", Widget.model("h", silent, st(answer, CheckOutcome.Skipped, check = now - min), now).note)
         assertEquals("the rate stays hidden after the silence", Widget.DASH, away.down)
         // A state from before outcomes were kept: the snapshot's silence still reads as down.
         assertEquals("not answering", Widget.model("h", silent, st(answer, null), now).note)
+    }
+
+    @Test
+    fun `an unconfirmed network says so, without claiming the phone is away`() {
+        val m = Widget.model("h", null, st(null, CheckOutcome.Away, now - min), now)
+        assertEquals("waiting for it to answer", m.note)
+        assertEquals(WidgetDot.Grey, m.dot)
+        assertFalse(m.noteAlarm)
     }
 
     @Test

@@ -69,7 +69,10 @@ object Widget {
                 note = problem(outcome)?.first ?: when (outcome) {
                     // Checks have run and found it silent: never answered is not "not checked yet".
                     CheckOutcome.Silent -> "not answering"
-                    CheckOutcome.Skipped, CheckOutcome.Away -> "waiting for its Wi-Fi"
+                    CheckOutcome.Skipped -> "waiting for its Wi-Fi"
+                    // No answer on a network it hasn't answered on: maybe away, maybe the home
+                    // Wi-Fi rejoined. Neither is claimed.
+                    CheckOutcome.Away -> "waiting for it to answer"
                     else -> "waiting for the first check"
                 },
                 noteAlarm = silent || problem(outcome) != null,
@@ -93,7 +96,8 @@ object Widget {
             down -> "not answering"
             // The last check didn't dial or got no answer away from home: say so, whatever the age.
             outcome == CheckOutcome.Skipped -> "not on Wi-Fi"
-            outcome == CheckOutcome.Away -> "not on its network"
+            // No answer on a network it hasn't answered on (away, or the home Wi-Fi rejoined).
+            outcome == CheckOutcome.Away -> "no answer on this network"
             rateOk && snapshot.rxBps != null -> snapshot.rateWindowS?.let { "avg over ${window(it)}" }
             rateOk -> "rate after the next check"
             else -> null
