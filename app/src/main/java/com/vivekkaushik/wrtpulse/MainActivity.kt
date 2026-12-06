@@ -169,6 +169,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity (process death) re-delivers the old intent; act on it only the first time.
         if (savedInstanceState == null) AlertInbox.take(intent)
+        // The widget picker's drawn preview (#22, Android 15+), once per app version.
+        WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.publishPreviewOnce(applicationContext) } }
         // Alerts switched on in restored settings (a backup on a new phone) find no job, which
         // WorkManager keeps out of backups: schedule what the settings say. Idempotent.
         WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(applicationContext) } }
@@ -878,7 +880,10 @@ private fun WrtPulseApp() {
                             runCatching { WrtRuntime.db.knownMacs().deleteForRouter(e.identity) }
                             // Its alerts go too; with none left anywhere, the background job stops.
                             alertStore.forget(e.identity)
+                            // Its widgets (#22) fall back to "no router"; with no alert and no widget left, the job stops.
+                            com.vivekkaushik.wrtpulse.widget.WidgetStore.of(context).forgetRouter(e.identity)
                             com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
+                            WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.redraw(context.applicationContext) } }
                         }
                         prefs.edit { remove(RecentTargets.key(e.sshTarget.pinScope)) }
                     },

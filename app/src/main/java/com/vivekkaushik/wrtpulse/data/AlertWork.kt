@@ -25,7 +25,12 @@ import com.vivekkaushik.wrtpulse.ops.CheckPlan
 import com.vivekkaushik.wrtpulse.ops.DialOutcome
 import com.vivekkaushik.wrtpulse.ops.NetView
 import com.vivekkaushik.wrtpulse.ops.RouterSnapshot
+import androidx.work.workDataOf
+import com.vivekkaushik.wrtpulse.widget.WidgetStore
+import com.vivekkaushik.wrtpulse.widget.WrtWidget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 
@@ -84,7 +89,7 @@ class AlertStore(private val prefs: SharedPreferences) {
     }
 }
 
-/** The one periodic job behind every router's alerts. */
+/** The one periodic job behind every router's alerts and every home-screen widget (#22). */
 class WorkAlertScheduler(context: Context) : AlertScheduler {
     private val app = context.applicationContext
 
@@ -100,6 +105,7 @@ class WorkAlertScheduler(context: Context) : AlertScheduler {
     override fun cancel() {
         WorkManager.getInstance(app).cancelUniqueWork(NAME)
         WorkManager.getInstance(app).cancelUniqueWork(NOW)
+        WorkManager.getInstance(app).cancelAllWorkByTag(REFRESH_TAG)
     }
 
     /** One check now, outside the period: the settings screen's Check now. Same worker, same rules. */
@@ -108,12 +114,30 @@ class WorkAlertScheduler(context: Context) : AlertScheduler {
         WorkManager.getInstance(app).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /**
+     * A widget's refresh button (#22): one check of [router] now, through the same worker and
+     * the same home rules. A second tap while one is queued or running is dropped.
+     */
+    fun refreshNow(router: String) {
+        val request = OneTimeWorkRequestBuilder<AlertWorker>()
+            .setInputData(workDataOf(KEY_ROUTER to router))
+            .addTag(REFRESH_TAG)
+            .build()
+        WorkManager.getInstance(app).enqueueUniqueWork("$REFRESH_TAG:$router", ExistingWorkPolicy.KEEP, request)
+    }
+
     companion object {
         const val NAME = "wrtpulse-alerts"
         const val NOW = "wrtpulse-alerts-now"
+        const val REFRESH_TAG = "wrtpulse-widget-refresh"
+        const val KEY_ROUTER = "router"
 
-        /** Schedules or cancels to match what is switched on now. */
-        fun sync(context: Context) = Alerts.sync(AlertStore.of(context).allSettings().values, WorkAlertScheduler(context))
+        /**
+         * Schedules or cancels to match what is switched on and placed now: alerts on any
+         * router, or a widget on the home screen.
+         */
+        fun sync(context: Context) =
+            Alerts.sync(AlertStore.of(context).allSettings(), WidgetStore.of(context).liveRouters(context), WorkAlertScheduler(context))
     }
 }
 
@@ -121,7 +145,7 @@ class WorkAlertScheduler(context: Context) : AlertScheduler {
 class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         try {
-            AlertRunner(applicationContext).runOnce()
+            AlertRunner(applicationContext).runOnce(only = inputData.getString(WorkAlertScheduler.KEY_ROUTER))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -131,28 +155,38 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     }
 }
 
-/** One pass over every router with an alert on. */
+/**
+ * One pass over every router with an alert on or a home-screen widget (#22) showing it; with
+ * [only], just that one (a widget's refresh button). A widget-only router is checked with its
+ * alerts all off: the same dial and home rules, nothing posted.
+ */
 class AlertRunner(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
 
-    suspend fun runOnce() {
+    suspend fun runOnce(only: String? = null) {
         WrtRuntime.init(context)
         val store = AlertStore.of(context)
         val all = store.allSettings()
-        if (all.values.none { it.any }) {
-            // Switched off between scheduling and now: stop, and stop the schedule.
+        val targets = Alerts.targets(all, WidgetStore.of(context).liveRouters(context))
+        if (targets.isEmpty()) {
+            // Switched off (or the last widget removed) between scheduling and now: stop, and stop the schedule.
             WorkAlertScheduler(context).cancel()
             return
         }
-        val poller = AlertPoller(WrtRuntime.client)
-        for (row in WrtRuntime.db.routers().list()) {
-            val settings = all[row.identity]?.takeIf { it.any } ?: continue
-            try {
-                checkOne(row, settings, store, poller)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The next router still gets its check.
+        try {
+            val poller = AlertPoller(WrtRuntime.client)
+            for (row in WrtRuntime.db.routers().list()) {
+                if (row.identity !in targets || (only != null && row.identity != only)) continue
+                try {
+                    checkOne(row, all[row.identity] ?: AlertSettings(), store, poller)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The next router still gets its check.
+                }
             }
+        } finally {
+            // Every pass redraws the widgets, even one that read nothing: their "stale" is judged when drawn.
+            withContext(NonCancellable) { runCatching { WrtWidget.redraw(context) } }
         }
     }
 

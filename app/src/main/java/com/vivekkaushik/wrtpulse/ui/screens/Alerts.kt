@@ -121,7 +121,7 @@ fun AlertsScreen(
                 Text(
                     "Every ${Alerts.PERIOD_MIN} minutes the phone opens a short SSH session to $routerName and reads about 20 kB, " +
                         "signing in with the saved credentials without the screen-lock prompt. It only reads. " +
-                        "Turn every alert off and nothing runs in the background.",
+                        "Turn every alert off, with no home-screen widget placed, and nothing runs in the background.",
                     style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     modifier = Modifier.weight(1f),
                 )

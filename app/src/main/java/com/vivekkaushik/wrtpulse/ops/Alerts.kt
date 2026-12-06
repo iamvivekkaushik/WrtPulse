@@ -78,6 +78,8 @@ data class RouterSnapshot(
     /** Bytes per second, averaged since the previous check; null without two readings. */
     val rxBps: Long? = null,
     val txBps: Long? = null,
+    /** The seconds [rxBps] and [txBps] are averaged over: the time since the previous reading. */
+    val rateWindowS: Long? = null,
     /** Whether owut is installed; null when the check could not tell. */
     val owut: Boolean? = null,
     /** How much the check read off the router, for the "3.1 kB" on the settings screen. */
@@ -94,6 +96,7 @@ data class RouterSnapshot(
         txBytes?.let { put("txBytes", it) }
         rxBps?.let { put("rxBps", it) }
         txBps?.let { put("txBps", it) }
+        rateWindowS?.let { put("rateWindowS", it) }
         owut?.let { put("owut", it) }
         put("bytesRead", bytesRead)
     }.toString()
@@ -113,6 +116,7 @@ data class RouterSnapshot(
                 txBytes = long("txBytes"),
                 rxBps = long("rxBps"),
                 txBps = long("txBps"),
+                rateWindowS = long("rateWindowS"),
                 owut = if (o.has("owut")) o.optBoolean("owut") else null,
                 bytesRead = o.optInt("bytesRead"),
             )
@@ -197,6 +201,8 @@ data class AlertState(
     val lastCheckMs: Long? = null,
     /** One line about the last check, for the settings screen. */
     val lastLine: String? = null,
+    /** How the last check ended, for the home-screen widget (#22) to say why its numbers are old. */
+    val lastOutcome: CheckOutcome? = null,
     /**
      * The [NetView.keys] of the networks the phone was on when the router last answered there
      * with its pinned key, no VPN up: "home". Replaced by every such answer.
@@ -219,6 +225,7 @@ data class AlertState(
         firmwareAlerted?.let { put("firmwareAlerted", it) }
         lastCheckMs?.let { put("lastCheckMs", it) }
         lastLine?.let { put("lastLine", it) }
+        lastOutcome?.let { put("lastOutcome", it.key) }
         if (homeKeys.isNotEmpty()) put("homeKeys", org.json.JSONArray(homeKeys.sorted()))
         if (strangerKeys.isNotEmpty()) put("strangerKeys", org.json.JSONArray(strangerKeys))
     }.toString()
@@ -237,12 +244,37 @@ data class AlertState(
                 firmwareAlerted = str("firmwareAlerted"),
                 lastCheckMs = if (o.has("lastCheckMs")) o.optLong("lastCheckMs") else null,
                 lastLine = str("lastLine"),
+                lastOutcome = CheckOutcome.of(str("lastOutcome")),
                 homeKeys = o.optJSONArray("homeKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet() }
                     ?: emptySet(),
                 strangerKeys = o.optJSONArray("strangerKeys")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } }
                     ?: emptyList(),
             )
         }
+    }
+}
+
+/** How one check ended, kept in [AlertState.lastOutcome]. */
+enum class CheckOutcome(val key: String) {
+    Answered("answered"),
+    /** Not dialled: off Wi-Fi and not set to check from any network. */
+    Skipped("skipped"),
+    /** No answer, but the phone isn't on the router's network, so that says nothing. */
+    Away("away"),
+    /** No answer from home (or from anywhere, with "any network" on): down. */
+    Silent("silent"),
+    KeyChanged("key_changed"),
+    /**
+     * A key other than the pinned one, off the home connection: the router's key changed, or
+     * another network's device at its address. Alerted, but not claimed as either.
+     */
+    KeyElsewhere("key_elsewhere"),
+    NotPinned("not_pinned"),
+    AuthRejected("auth_rejected"),
+    NoCredential("no_credential");
+
+    companion object {
+        fun of(key: String?): CheckOutcome? = entries.firstOrNull { it.key == key }
     }
 }
 
@@ -274,9 +306,19 @@ object Alerts {
     /** Off-home keys remembered so each alerts once ([AlertState.strangerKeys]). */
     const val MAX_STRANGER_KEYS = 8
 
-    /** Every alert off on every router: cancel the job, so nothing runs. Otherwise keep it scheduled. */
-    fun sync(all: Collection<AlertSettings>, scheduler: AlertScheduler) {
-        if (all.any { it.any }) scheduler.schedule() else scheduler.cancel()
+    /**
+     * The routers the periodic job checks: every one with an alert on, and every one a home-
+     * screen widget (#22) shows. [widgetRouters] are identities with a widget placed now.
+     */
+    fun targets(settings: Map<String, AlertSettings>, widgetRouters: Set<String>): Set<String> =
+        settings.filterValues { it.any }.keys + widgetRouters
+
+    /**
+     * Every alert off on every router and no widget on the home screen: cancel the job, so
+     * nothing runs. Otherwise keep it scheduled.
+     */
+    fun sync(all: Map<String, AlertSettings>, widgetRouters: Set<String>, scheduler: AlertScheduler) {
+        if (targets(all, widgetRouters).isNotEmpty()) scheduler.schedule() else scheduler.cancel()
     }
 
     /**
@@ -348,6 +390,7 @@ object Alerts {
                 txBytes = tx,
                 rxBps = rate(rx, previous?.rxBytes),
                 txBps = rate(tx, previous?.txBytes),
+                rateWindowS = if (rate(rx, previous?.rxBytes) != null || rate(tx, previous?.txBytes) != null) dt / 1000 else null,
                 owut = s["tool"]?.trim()?.let { it == "owut" },
                 bytesRead = output.toByteArray().size,
             ),
@@ -362,7 +405,7 @@ object Alerts {
      */
     fun silentSnapshot(previous: RouterSnapshot?, nowMs: Long): RouterSnapshot =
         (previous ?: RouterSnapshot(nowMs, false)).copy(
-            epochMs = nowMs, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null,
+            epochMs = nowMs, reachable = false, rxBps = null, txBps = null, rxBytes = null, txBytes = null, rateWindowS = null,
         )
 
     /** One `/proc/net/dev` line → (rx bytes, tx bytes). */
@@ -414,7 +457,7 @@ object Alerts {
         var newMacs = emptyList<String>()
         when {
             plan is CheckPlan.Skip || outcome == null ->
-                st = st.copy(lastLine = "skipped · ${(plan as? CheckPlan.Skip)?.why ?: "not checked"}")
+                st = st.copy(lastLine = "skipped · ${(plan as? CheckPlan.Skip)?.why ?: "not checked"}", lastOutcome = CheckOutcome.Skipped)
             outcome is DialOutcome.Answered -> {
                 val snap = outcome.read.snapshot
                 if (st.downAlerted) clears += AlertKind.Offline
@@ -450,7 +493,7 @@ object Alerts {
                         st = st.copy(firmwareAlerted = news.to)
                     }
                 }
-                st = st.copy(lastLine = "$name answered · ${kb(snap.bytesRead)}")
+                st = st.copy(lastLine = "$name answered · ${kb(snap.bytesRead)}", lastOutcome = CheckOutcome.Answered)
             }
             outcome is DialOutcome.KeyChanged && !(plan as CheckPlan.Dial).silenceIsDown -> {
                 // Not the connection home was recorded on: another network's device at the
@@ -463,27 +506,30 @@ object Alerts {
                     notes += AlertNote.KeyChanged(outcome.presented, atHome = false)
                     st = st.copy(strangerKeys = (st.strangerKeys + outcome.presented).takeLast(MAX_STRANGER_KEYS))
                 }
-                st = st.copy(lastLine = "a host with a different key answers at $name's address · not the network it last answered on")
+                st = st.copy(
+                    lastLine = "a host with a different key answers at $name's address · not the network it last answered on",
+                    lastOutcome = CheckOutcome.KeyElsewhere,
+                )
             }
             outcome is DialOutcome.KeyChanged -> {
                 if (AlertKind.Offline in on && st.keyAlerted != outcome.presented) notes += AlertNote.KeyChanged(outcome.presented)
-                st = st.copy(keyAlerted = outcome.presented, lastLine = "$name presented a different host key · not signed in")
+                st = st.copy(keyAlerted = outcome.presented, lastLine = "$name presented a different host key · not signed in", lastOutcome = CheckOutcome.KeyChanged)
             }
             outcome is DialOutcome.NotPinned ->
-                st = st.copy(lastLine = "$name offered a key type with no pin · open the app to confirm it")
+                st = st.copy(lastLine = "$name offered a key type with no pin · open the app to confirm it", lastOutcome = CheckOutcome.NotPinned)
             outcome is DialOutcome.NoCredential ->
-                st = st.copy(lastLine = "no saved sign-in for $name")
+                st = st.copy(lastLine = "no saved sign-in for $name", lastOutcome = CheckOutcome.NoCredential)
             outcome is DialOutcome.AuthRejected -> {
                 if (AlertKind.Offline in on && !st.downAlerted) notes += AlertNote.SignInRefused
-                st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name refused the saved sign-in")
+                st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name refused the saved sign-in", lastOutcome = CheckOutcome.AuthRejected)
             }
             outcome is DialOutcome.Silent -> {
                 val down = (plan as CheckPlan.Dial).silenceIsDown
                 if (down) {
                     if (AlertKind.Offline in on && !st.downAlerted) notes += AlertNote.NotAnswering(st.lastAnswerMs)
-                    st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name did not answer")
+                    st = st.copy(downAlerted = AlertKind.Offline in on || st.downAlerted, lastLine = "$name did not answer", lastOutcome = CheckOutcome.Silent)
                 } else {
-                    st = st.copy(lastLine = plan.away ?: "away from home · $name not on this network")
+                    st = st.copy(lastLine = plan.away ?: "away from home · $name not on this network", lastOutcome = CheckOutcome.Away)
                 }
             }
         }
