@@ -209,6 +209,13 @@ pinned. Where an outside authority exists it is used: key fingerprints are check
 Kotlin 2.2.10 · AGP 9.4.0 · Compose BOM 2026.02.01 · Room 2.8.4 · minSdk 28 · targetSdk 36.
 SSH is JSch with BouncyCastle, which Android needs for ed25519.
 
+## Translations
+
+The app ships in English and German, and follows the phone's language (or, on Android 13 and
+later, its own setting under Settings › Apps › WrtPulse › Language). Every word it writes is a
+string resource; [TRANSLATING.md](TRANSLATING.md) covers adding a language, the rules for
+translators, and the Weblate setup.
+
 ## Releasing
 
 Builds, tests and releases go through fastlane, and GitHub Actions calls the same lanes, so
