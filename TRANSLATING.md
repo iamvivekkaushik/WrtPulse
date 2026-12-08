@@ -1,0 +1,89 @@
+# Translating WrtPulse
+
+WrtPulse ships in English and German. Every word the app writes is a string resource under
+`app/src/main/res/values/`; a translation is the same files under `values-<lang>/`
+(`values-de/`, `values-pt-rBR/`). Translations are done on [Weblate](https://weblate.org),
+which reads the English files and sends each language back as a pull request.
+
+## For translators
+
+- **Read the comment above each string.** It says where the text appears and what each
+  placeholder holds. Weblate shows it as the string's explanation.
+- **Placeholders stay:** `%1$s`, `%2$d`, `%%`. You may move them inside the sentence, never
+  drop, add or renumber them.
+- **Text in `backticks` stays as it is:** it is a command, a path or a uci option the router
+  understands. So do OpenWrt's own words: package names (`nlbwmon`, `dnsmasq`), uci sections
+  and values (`radio0`, `wan`), protocol and standard names (DHCP, 802.11s, WPA3), brand names
+  (WireGuard, AdGuard Home) and units (ms, MB, Mbit/s).
+- **Keep it short.** Much of the text sits in chips, tags and one-line rows. When two wordings
+  are both right, take the shorter one.
+- **Plurals:** fill in every form Weblate asks for in your language.
+- **Quotes and apostrophes:** use your language's typographic quotes („…“, «…»). A straight
+  apostrophe must be written `\'`; Weblate warns when one is not.
+- **Dates:** `dates_locale` is your language's tag (`de`, `pt-BR`); the `dates_*` patterns say
+  how your language writes "3 Dec" and "Thu 3 Dec" (`d`, `MMM`, `EEE`, `yyyy`; keep the letters,
+  change the order and punctuation).
+- **German** uses "du", as Android itself does. Its glossary of settled terms
+  (Gerät, Knoten, Hauptrouter, vorgemerkt, Übersicht…) is the existing `values-de/` text:
+  search it on Weblate before coining a new word.
+
+What a translation leaves untranslated shows in English. That is safe, but a language is only
+called complete once it has every string (see below).
+
+## How a language reaches the app
+
+Nothing in the build needs changing for a new language:
+
+- `app/build.gradle.kts` lists every `values-<lang>/` folder that has a `strings.xml` as a
+  shipped language. Library text (Material, AndroidX) ships for those languages only.
+- Android 13 and later offer the app's own language under Settings › Apps › WrtPulse ›
+  Language, from the same folders (`generateLocaleConfig`; `res/resources.properties` names
+  English as the default).
+- `TranslationParityTest` checks every translation against the English: each name exists in
+  English and in the file of the same name, placeholders and `backtick` text match, plurals are
+  well-formed, and the date patterns work. Languages in its `COMPLETE` set (German so far) must
+  also have every string. Add a language there once it is finished.
+- Lint's `MissingTranslation` is a warning, not an error, so a partial language does not block a
+  release.
+
+Debug builds include the pseudo-locales `en-XA` (longer, accented text) and `ar-XB` (right to
+left). Pick one under Developer options › Languages to see any text still hard-coded, and rows
+that break on longer words.
+
+## Setting up Weblate (the maintainer, once)
+
+Hosted Weblate is free for libre projects (the repository is MIT and public): apply at
+<https://hosted.weblate.org/hosting/>. Then create one component per string file, all in one
+project, with these settings:
+
+| Setting | Value |
+|---|---|
+| Source code repository | `https://github.com/iamvivekkaushik/WrtPulse` |
+| Repository branch | `master` |
+| File format | Android String Resource |
+| File mask | `app/src/main/res/values-*/strings_network.xml` (and so on) |
+| Monolingual base language file | `app/src/main/res/values/strings_network.xml` |
+| Edit base file | off |
+| Language code style | Android style (`pt-rBR`) |
+| Repository push URL | Weblate's fork, with pull requests to this repository |
+
+The components, one per file in `app/src/main/res/values/`:
+
+| Component | File | What it holds |
+|---|---|---|
+| Common | `strings.xml` | shared words, the bottom tabs, the app shell, connection errors, date patterns |
+| Dashboard | `strings_dashboard.xml` | the Dashboard |
+| Network | `strings_network.xml` | Mesh, LAN, WAN, DNS, firewall, UPnP, WireGuard, DDNS, SQM, add node, ad-blocking |
+| Wi-Fi | `strings_wifi.xml` | Wireless, guest and IoT networks, Wi-Fi sharing, country |
+| Clients | `strings_clients.xml` | Clients, package installs, pause, usage |
+| System | `strings_system.xml` | the System screens, the journal, About, alerts |
+| Routers | `strings_onboarding.xml` | the router list, onboarding, host keys |
+| Terminal | `strings_terminal.xml` | the Terminal and snippets |
+| Widget | `widget.xml` | the home-screen widget |
+
+Install the Weblate GitHub app (or add Weblate's webhook) so new English strings reach
+Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per
+language per pull request) and "Customize XML output" with the existing indentation.
+
+The first `values-de/` was drafted by an AI model (Claude) to a fixed glossary and checked by
+`TranslationParityTest`. A native speaker's review on Weblate is welcome.

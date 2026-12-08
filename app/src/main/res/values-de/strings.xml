@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/strings.xml. -->
+<resources>
+    <string name="common_working">Läuft…</string>
+    <string name="common_close">Schließen</string>
+    <string name="common_back">Zurück</string>
+    <string name="common_reread">Neu lesen</string>
+    <string name="common_cancel">Abbrechen</string>
+    <string name="common_done">Fertig</string>
+    <string name="common_continue">Weiter</string>
+    <string name="common_add">Hinzufügen</string>
+    <string name="common_save">Speichern</string>
+    <string name="common_saving">Wird gespeichert…</string>
+    <string name="common_remove">Entfernen</string>
+    <string name="common_removing">Wird entfernt…</string>
+    <string name="common_run">Ausführen</string>
+    <string name="common_scan">Scannen</string>
+    <string name="common_rescan">Neu scannen</string>
+    <string name="common_label_password">PASSWORT</string>
+    <string name="common_cd_show">anzeigen</string>
+    <string name="common_cd_hide">ausblenden</string>
+    <string name="common_cd_paste">einfügen</string>
+    <string name="common_share">Teilen</string>
+    <string name="common_copied">In die Zwischenablage kopiert.</string>
+    <string name="common_applying">Wird angewendet…</string>
+    <string name="common_review_apply">Prüfen &amp; anwenden</string>
+    <string name="common_review_changes">Änderungen prüfen</string>
+    <string name="common_discard_all">Alle verwerfen</string>
+    <string name="common_tag_edited">GEÄNDERT</string>
+    <string name="common_action_edit">Bearbeiten</string>
+    <string name="common_action_delete">Löschen</string>
+    <string name="common_action_undo">Rückgängig</string>
+    <string name="common_tag_new">NEU</string>
+    <string name="common_tag_deleting">WIRD GELÖSCHT</string>
+    <plurals name="common_review_ops">
+        <item quantity="one">uci-Batch · %1$d Operation</item>
+        <item quantity="other">uci-Batch · %1$d Operationen</item>
+    </plurals>
+    <string name="common_uci_empty">In %1$s sind keine Optionen gesetzt.</string>
+    <string name="common_uci_unreadable">%1$s konnte nicht gelesen werden</string>
+    <plurals name="common_apply_changes">
+        <item quantity="one">%1$d Änderung anwenden</item>
+        <item quantity="other">%1$d Änderungen anwenden</item>
+    </plurals>
+    <string name="common_rollback_none">nicht scharf</string>
+    <string name="common_latency_ms">%1$d ms</string>
+    <string name="common_failed">Fehlgeschlagen: %1$s</string>
+    <string name="common_exit_code">Exit-Code %1$d</string>
+    <string name="common_sentences_2">%1$s %2$s</string>
+    <string name="common_list_comma">%1$s, %2$s</string>
+    <string name="common_list_and">%1$s und %2$s</string>
+    <string name="common_list_semicolon">%1$s; %2$s</string>
+    <string name="common_list_dot">%1$s · %2$s</string>
+    <string name="common_run_test">Test starten</string>
+    <string name="common_no_match">Kein Treffer für „%1$s“</string>
+    <string name="common_view_command">· Befehl ansehen</string>
+    <string name="common_applied_disarmed">Angewendet — Rollback entschärft</string>
+    <string name="common_journal_reread">nach dem Neuladen neu gelesen, wie vorgemerkt</string>
+    <string name="common_rollback_disarmed">%1$d s scharf · entschärft</string>
+    <string name="common_rollback_armed">%1$d s scharf</string>
+    <string name="common_rollback_unconfirmed">%1$d s scharf · nicht bestätigt; der Wächter des Routers stellt die alte Konfiguration wieder her</string>
+    <string name="common_rollback_put_back">%1$d s scharf · der Router hat die alte Konfiguration wiederhergestellt</string>
+    <string name="common_off">aus</string>
+    <string name="common_no_answer">keine Antwort</string>
+    <string name="common_set_up">Einrichten</string>
+    <plurals name="common_age_s">
+        <item quantity="one">vor %1$d s</item>
+        <item quantity="other">vor %1$d s</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="one">vor %1$d min</item>
+        <item quantity="other">vor %1$d min</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="one">vor %1$d h</item>
+        <item quantity="other">vor %1$d h</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="one">vor %1$d T.</item>
+        <item quantity="other">vor %1$d T.</item>
+    </plurals>
+    <plurals name="common_received_bytes">
+        <item quantity="one">der Router hat %1$d von %2$d Byte empfangen.</item>
+        <item quantity="other">der Router hat %1$d von %2$d Bytes empfangen.</item>
+    </plurals>
+    <string name="common_hash_mismatch">der Hash der Datei auf dem Router stimmt nicht mit dem auf dem Smartphone überein.</string>
+    <string name="common_reading">wird gelesen…</string>
+    <string name="common_hold_hint">Zum Bestätigen 3 s halten · zum Abbrechen loslassen</string>
+    <string name="common_runs_on_hold"># läuft beim Halten</string>
+    <string name="common_no_reply">keine Antwort</string>
+    <string name="common_not_connected">Nicht verbunden.</string>
+    <string name="common_revert_all">Alle zurücknehmen</string>
+    <string name="common_nothing_runs">Nichts läuft, bevor du anwendest.</string>
+    <string name="common_copy">Kopieren</string>
+    <string name="common_copied_short">Kopiert</string>
+    <string name="common_run_again">Erneut ausführen</string>
+    <plurals name="common_hold_for">
+        <item quantity="one">%1$d s halten</item>
+        <item quantity="other">%1$d s halten</item>
+    </plurals>
+
+    <string name="dates_locale">de</string>
+    <string name="dates_day_month">d. MMM</string>
+    <string name="dates_day_month_year">d. MMM yyyy</string>
+    <string name="dates_weekday_day_month">EEE, d. MMM</string>
+
+    <string name="tab_dashboard">Übersicht</string>
+    <string name="tab_network">Netzwerk</string>
+    <string name="tab_clients">Geräte</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="tab_system">System</string>
+    <string name="shell_poll_ms">Abfrage %1$d ms</string>
+    <string name="shell_reconnecting_attempt">Verbindet neu mit %1$s — Versuch %2$d von %3$d</string>
+    <string name="shell_reconnecting">Verbindet neu mit %1$s…</string>
+    <plurals name="shell_no_reply_for">
+        <item quantity="one">Keine Antwort von %1$s seit %2$d s — neuer Versuch</item>
+        <item quantity="other">Keine Antwort von %1$s seit %2$d s — neuer Versuch</item>
+    </plurals>
+    <string name="shell_no_reply">Keine Antwort von %1$s — neuer Versuch</string>
+    <string name="shell_switch">Wechseln</string>
+    <string name="switcher_title">Router wechseln</string>
+    <string name="switcher_manage">Verwalten</string>
+    <string name="switcher_retry">Versuch %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">zum Verbinden tippen</string>
+    <string name="switcher_cd_selected">ausgewählt</string>
+    <string name="switcher_add">Router hinzufügen</string>
+    <string name="biometric_title">WrtPulse entsperren</string>
+    <string name="biometric_subtitle">Deine Displaysperre schützt die gespeicherten Router-Zugangsdaten</string>
+
+    <string name="net_unreachable">%1$s nicht erreichbar</string>
+    <string name="net_auth_failed">Anmeldung bei %1$s abgelehnt</string>
+    <string name="net_unknown_host_key">Unbekannter Host-Schlüssel für %1$s</string>
+    <string name="net_host_key_changed">Host-Schlüssel für %1$s hat sich geändert</string>
+    <string name="net_command_failed">`%1$s` endete mit Code %2$d</string>
+    <string name="net_command_failed_said">`%1$s` endete mit Code %2$d: %3$s</string>
+    <string name="net_disconnected">Verbindung verloren</string>
+    <string name="net_timeout">Zeitüberschreitung: %1$s</string>
+    <string name="net_timeout_connecting">Zeitüberschreitung beim Verbinden mit %1$s</string>
+</resources>

@@ -69,7 +69,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * Backup & restore. The top half is reads: what a backup carries, take one, the archives
@@ -707,10 +706,8 @@ private fun ResultLine(outcome: Outcome?) {
     }
 }
 
-private val STAMP: DateTimeFormatter = TextDates.pattern("d MMM yyyy · HH:mm") // i18n-keep: a date pattern
-
 private fun stamp(epochSeconds: Long): String =
-    Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()).format(STAMP)
+    Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()).format(TextDates.dayMonthYearTime)
 
 /**
  * Name and bytes of a picked document, or null. Reads at most [limit] bytes, so a wrong pick

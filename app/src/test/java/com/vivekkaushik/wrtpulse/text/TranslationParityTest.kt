@@ -1,0 +1,169 @@
+package com.vivekkaushik.wrtpulse.text
+
+import java.io.File
+import java.time.LocalDate
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+/**
+ * Every translation against the English it came from (#18). A translation arrives as a
+ * values-<lang>/ folder (Weblate opens a pull request with it); this keeps one from breaking a
+ * screen at runtime, where `String.format` throws on a placeholder that isn't there.
+ *
+ * - Each translated name exists in English, in the file of the same name, with the same kind
+ *   (string or plurals): Weblate maps one file to one component.
+ * - Placeholders (%1$s, %2$d, %%) are the same set, in any order, in every string and plural item.
+ * - Text in `backticks` (a command, a path) is copied, not translated.
+ * - A plural has its "other" item, and only quantities Android knows.
+ * - A language listed in [COMPLETE] has every string; others may be partial, and Android shows
+ *   English for what they lack.
+ * - Its date patterns (`dates_*`) are ones [TextDates] can use.
+ */
+class TranslationParityTest {
+
+    /** Languages the Play listing calls translated: nothing may be missing. */
+    private val COMPLETE = setOf("de")
+
+    private val res: File by lazy {
+        listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
+            ?: error("no res from ${File(".").absolutePath}")
+    }
+
+    private class Item(val file: String, val kind: String, val formatted: Boolean, val texts: Map<String, String>)
+
+    private fun read(dir: File): Map<String, Item> {
+        val factory = DocumentBuilderFactory.newInstance()
+        val out = LinkedHashMap<String, Item>()
+        dir.listFiles { f -> f.extension == "xml" }.orEmpty().sortedBy { it.name }.forEach { file ->
+            val root = factory.newDocumentBuilder().parse(file).documentElement
+            val nodes = root.childNodes
+            for (i in 0 until nodes.length) {
+                val e = nodes.item(i) as? Element ?: continue
+                if (e.getAttribute("translatable") == "false") continue
+                val name = e.getAttribute("name")
+                val formatted = e.getAttribute("formatted") != "false"
+                val item = when (e.tagName) {
+                    "string" -> Item(file.name, "string", formatted, mapOf("" to e.textContent))
+                    "plurals" -> {
+                        val items = e.getElementsByTagName("item")
+                        Item(
+                            file.name, "plurals", formatted,
+                            (0 until items.length).associate {
+                                val q = items.item(it) as Element
+                                q.getAttribute("quantity") to q.textContent
+                            },
+                        )
+                    }
+                    else -> continue
+                }
+                check(out.put(name, item) == null) { "${dir.name}: $name is defined twice" }
+            }
+        }
+        return out
+    }
+
+    private val english by lazy { read(File(res, "values")) }
+
+    /** values-de, values-pt-rBR, …: every values-* folder with string files in it. */
+    private val translations: Map<String, Map<String, Item>> by lazy {
+        res.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.startsWith("values-") && File(it, "strings.xml").isFile }
+            .sortedBy { it.name }
+            .associate { it.name.removePrefix("values-") to read(it) }
+    }
+
+    private val placeholder = Regex("""%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]""")
+    private val backticks = Regex("`[^`]*`")
+
+    @After
+    fun englishDates() = TextDates.reset()
+
+    @Test
+    fun `there is at least the German translation`() {
+        assertTrue(translations.keys.toString(), "de" in translations)
+    }
+
+    @Test
+    fun `every translated string matches its English in name, file, placeholders and commands`() {
+        val problems = mutableListOf<String>()
+        translations.forEach { (lang, items) ->
+            items.forEach { (name, item) ->
+                val en = english[name]
+                when {
+                    en == null -> problems += "$lang: $name is not in English"
+                    en.file != item.file -> problems += "$lang: $name is in ${item.file}, English has it in ${en.file}"
+                    en.kind != item.kind -> problems += "$lang: $name is ${item.kind}, English ${en.kind}"
+                    en.formatted != item.formatted -> problems += "$lang: $name formatted=${item.formatted}, English ${en.formatted}"
+                    else -> {
+                        val enText = en.texts.values.first()
+                        if (item.kind == "plurals") {
+                            if ("other" !in item.texts) problems += "$lang: $name has no \"other\" item"
+                            val unknown = item.texts.keys - setOf("zero", "one", "two", "few", "many", "other")
+                            if (unknown.isNotEmpty()) problems += "$lang: $name has quantities $unknown"
+                        }
+                        item.texts.forEach { (quantity, text) ->
+                            val where = if (quantity.isEmpty()) name else "$name[$quantity]"
+                            // English plural items all carry the same placeholders, so "other" stands for them all.
+                            val source = en.texts[quantity] ?: en.texts["other"] ?: enText
+                            if (en.formatted && placeholder.findAll(source).map { it.value }.sorted().toList() !=
+                                placeholder.findAll(text).map { it.value }.sorted().toList()
+                            ) problems += "$lang: $where placeholders differ from \"$source\""
+                            if (backticks.findAll(source).map { it.value }.sorted().toList() !=
+                                backticks.findAll(text).map { it.value }.sorted().toList()
+                            ) problems += "$lang: $where changes text in `backticks` from \"$source\""
+                            if (text.isBlank()) problems += "$lang: $where is empty"
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(problems.joinToString("\n"), 0, problems.size)
+    }
+
+    @Test
+    fun `a complete translation has every string`() {
+        COMPLETE.forEach { lang ->
+            val items = translations[lang] ?: error("no values-$lang")
+            val missing = english.keys - items.keys
+            assertEquals("values-$lang lacks: ${missing.take(50)}", 0, missing.size)
+        }
+    }
+
+    @Test
+    fun `every translation's date patterns work`() {
+        translations.forEach { (lang, items) ->
+            val tag = items["dates_locale"]?.texts?.values?.single() ?: return@forEach
+            val ok = TextDates.use(
+                tag,
+                items["dates_day_month"]?.texts?.values?.single() ?: "d MMM",
+                items["dates_day_month_year"]?.texts?.values?.single() ?: "d MMM yyyy",
+                items["dates_weekday_day_month"]?.texts?.values?.single() ?: "EEE d MMM",
+            )
+            assertTrue("values-$lang: a dates_* pattern or the tag \"$tag\" can't be used", ok)
+            assertEquals("values-$lang: dates_locale", lang.substringBefore("-r"), TextDates.locale.language)
+        }
+    }
+
+    @Test
+    fun `German dates read as German`() {
+        val de = translations.getValue("de")
+        fun value(name: String) = de.getValue(name).texts.values.single()
+        TextDates.use(value("dates_locale"), value("dates_day_month"), value("dates_day_month_year"), value("dates_weekday_day_month"))
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3. Dez.", TextDates.dayMonth.format(day))
+        assertEquals("3. Dez. 2026", TextDates.dayMonthYear.format(day))
+        assertEquals("Do., 3. Dez.", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `a broken pattern falls back to English instead of throwing`() {
+        assertEquals(false, TextDates.use("de", "d. MMM HH", "d. MMM yyyy", "EEE, d. MMM"))
+        assertEquals("3 Dec", TextDates.dayMonth.format(LocalDate.of(2026, 12, 3)))
+        assertEquals(false, TextDates.use("", "d MMM", "d MMM yyyy", "EEE d MMM"))
+        assertEquals("en", TextDates.locale.language)
+    }
+}

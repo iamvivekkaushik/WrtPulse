@@ -137,7 +137,7 @@ object Pause {
         return when (days) {
             0L -> if (bareToday) UiText.verbatim(clock(stop)) else UiText.res(R.string.pause_when_today, clock(stop))
             1L -> UiText.res(R.string.pause_when_tomorrow, clock(stop))
-            else -> UiText.res(R.string.pause_when_day, clock(stop), stop.format(TextDates.pattern("EEE d MMM")))
+            else -> UiText.res(R.string.pause_when_day, clock(stop), stop.format(TextDates.weekdayDayMonth))
         }
     }
 

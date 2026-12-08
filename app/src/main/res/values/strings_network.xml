@@ -2795,7 +2795,7 @@
         <item quantity="other">The URL is at most %1$d characters.</item>
     </plurals>
     <string name="ddns_problem_url_scheme">The URL starts with https:// or http://.</string>
-    <string name="ddns_problem_url_unsafe">The URL can\'t hold spaces or any of \' \" ` $ \; percent-encode them.</string>
+    <string name="ddns_problem_url_unsafe">The URL can\'t hold spaces or any of \' \" ` $ \\; percent-encode them.</string>
     <string name="ddns_problem_url_ip">The URL needs [IP] where the address goes.</string>
     <string name="ddns_problem_url_password">The URL uses [PASSWORD]: type it.</string>
     <string name="ddns_problem_url_username">The URL uses [USERNAME]: type it.</string>

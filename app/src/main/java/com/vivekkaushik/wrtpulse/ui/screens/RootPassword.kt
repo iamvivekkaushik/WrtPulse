@@ -326,7 +326,7 @@ private fun StateNote(store: RootPasswordStore, info: RootPasswordInfo?, outcome
 private fun dayLabel(day: Long): String {
     val date = LocalDate.ofEpochDay(day)
     return if (date.year < 2015) stringResource(R.string.rootpw_day_unknown)
-    else date.format(TextDates.pattern("d MMM yyyy")) // i18n-keep: a date pattern
+    else date.format(TextDates.dayMonthYear)
 }
 
 /** One of the design's notes: a tinted, bordered line with an icon. Amber warns, accent confirms. */

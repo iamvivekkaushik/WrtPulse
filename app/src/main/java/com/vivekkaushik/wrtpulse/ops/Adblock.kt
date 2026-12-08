@@ -295,8 +295,8 @@ object Adblock {
 
     // ---- what the page and the hub say ----
 
-    /** 76412 → "76,412". */
-    fun grouped(n: Long): String = String.format(Locale.US, "%,d", n)
+    /** 76412 → "76,412" (German "76.412"), in the strings' language. */
+    fun grouped(n: Long): String = String.format(TextDates.locale, "%,d", n)
 
     /** The blocklist size, only while it means one: adblock writes 0 while paused or building. */
     fun names(rt: AdblockRuntime?): Long? =
@@ -327,9 +327,9 @@ object Adblock {
         ),
     )
 
-    /** 4812 of 31460 → "15.3%". */
+    /** 4812 of 31460 → "15.3%" (German "15,3%"), in the strings' language. */
     fun share(r: AdblockReport): String =
-        if (r.total <= 0) "0%" else String.format(Locale.US, "%.1f%%", r.blocked * 100.0 / r.total)
+        if (r.total <= 0) "0%" else String.format(TextDates.locale, "%.1f%%", r.blocked * 100.0 / r.total)
 
     /**
      * "report window 00:04–21:40", with the dates when either end isn't the router's today, so
@@ -354,7 +354,7 @@ object Adblock {
         val month = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return date
         val d = parts.getOrNull(2)?.toIntOrNull() ?: return date
         val at = runCatching { LocalDate.of(year, month, d) }.getOrNull() ?: return date
-        return at.format(TextDates.pattern("d MMM"))
+        return at.format(TextDates.dayMonth)
     }
 
     /** "21:40" of a `YYYY-MM-DD HH:MM:SS`. */

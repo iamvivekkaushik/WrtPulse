@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">Gib den Befehl ein, der eingefügt werden soll.</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="one">Höchstens %1$d Byte: Die Shell des Routers schneidet eine längere Zeile ab. Ein Zeichen außerhalb von ASCII zählt 2 bis 4.</item>
+        <item quantity="other">Höchstens %1$d Bytes: Die Shell des Routers schneidet eine längere Zeile ab. Ein Zeichen außerhalb von ASCII zählt 2 bis 4.</item>
+    </plurals>
+    <string name="snippets_problem_no_title">Gib ihm einen Titel, damit du es wiederfindest.</string>
+    <string name="snippets_cost_reboot">Der Router startet neu. Das ganze Netzwerk fällt für ein, zwei Minuten aus, und diese Sitzung endet.</string>
+    <string name="snippets_cost_wifi_down">Das WLAN des Routers bleibt aus, bis es wieder eingeschaltet wird. Geräte im WLAN verlieren die Verbindung, auch dieses Smartphone, wenn es im WLAN ist.</string>
+    <string name="snippets_cost_network">Das Netzwerk des Routers startet neu. Jedes Gerät darin ist für ein paar Sekunden offline, auch dieses Smartphone, und dieses Terminal kann seine Verbindung verlieren.</string>
+    <string name="snippets_cost_wifi">Jedes WLAN auf dem Router startet neu. Geräte im WLAN sind für ein paar Sekunden offline, auch dieses Smartphone, wenn es im WLAN ist, und dieses Terminal kann seine Verbindung verlieren.</string>
+    <string name="snippets_cost_dnsmasq">DNS und DHCP pausieren, während dnsmasq neu startet: Namensauflösungen im Netzwerk schlagen kurz fehl.</string>
+    <string name="snippets_cost_wireguard_key">Es zeigt einen privaten WireGuard-Schlüssel auf dem Bildschirm, wo ihn jeder lesen kann, der dieses Smartphone sieht.</string>
+    <string name="terminal_cd_snippets">Snippets</string>
+    <string name="terminal_reconnecting">Verbindet neu…</string>
+    <string name="terminal_reconnect">Neu verbinden</string>
+    <string name="terminal_shell_exited">Die Shell wurde beendet.</string>
+    <string name="terminal_new_shell">Neue Shell öffnen</string>
+    <string name="snippets_title">Snippets</string>
+    <string name="snippets_hint">Tippen fügt am Prompt ein. Halten führt es aus.</string>
+    <string name="snippets_section_yours">DEINE</string>
+    <string name="snippets_section_recent">ZULETZT · DIESE SITZUNG</string>
+    <string name="snippets_section_pack">OPENWRT-SAMMLUNG</string>
+    <string name="snippets_search">Snippets suchen</string>
+    <string name="snippets_cd_clear_search">Suche löschen</string>
+    <string name="snippets_cd_insert">einfügen</string>
+    <string name="snippets_cd_run">ausführen</string>
+    <string name="snippets_refused">Nicht am Shell-Prompt, daher wurde nichts ausgeführt.</string>
+    <string name="snippets_new">Neues Snippet</string>
+    <string name="snippets_edit">Snippet bearbeiten</string>
+    <string name="snippets_run_title">Auf %1$s ausführen?</string>
+    <string name="snippets_cost_unknown">Es könnte den Router verändern, daher wird beim Halten erst nachgefragt. Befehle, die nur lesen, laufen sofort.</string>
+    <string name="snippets_label_title">TITEL</string>
+    <string name="snippets_label_command">BEFEHL</string>
+    <string name="snippets_save_failed">Konnte nicht auf diesem Smartphone gespeichert werden. Versuch es noch mal.</string>
+    <string name="snippets_kept_here">Auf diesem Smartphone gespeichert, nicht auf dem Router.</string>
+    <string name="snippets_only_for">Nur für %1$s</string>
+    <string name="snippets_only_on">An: nur auf %1$s angeboten</string>
+    <string name="snippets_only_off">Aus: auf jedem Router angeboten</string>
+    <string name="snippets_delete_title">Dieses Snippet löschen?</string>
+    <string name="snippets_delete_body">Es wird endgültig von diesem Smartphone gelöscht. Auf dem Router ändert sich nichts.</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: %1$s committet · WLAN wird neu geladen…</string>
+    <string name="snippets_pack_restart_wifi">WLAN neu starten</string>
+    <string name="snippets_pack_dhcp_leases">DHCP-Leases anzeigen</string>
+    <string name="snippets_pack_conntrack">conntrack live</string>
+    <string name="snippets_pack_restart_dnsmasq">dnsmasq neu starten</string>
+    <string name="snippets_pack_free_space">Freier Speicher</string>
+</resources>

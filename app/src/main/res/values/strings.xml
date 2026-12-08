@@ -134,6 +134,16 @@
         <item quantity="other">Hold for %1$d s</item>
     </plurals>
 
+    <!-- Dates (text/TextDates.kt). The tag of this translation's language ("de", "pt-BR"):
+         month and weekday names in dates are written in it. -->
+    <string name="dates_locale">en</string>
+    <!-- How a date is written, as a java.time pattern: d is the day, MMM the short month name,
+         EEE the short weekday, yyyy the year. Keep those letters; order and punctuate them the
+         way your language writes dates. In English: "3 Dec", "3 Dec 2026", "Thu 3 Dec". -->
+    <string name="dates_day_month">d MMM</string>
+    <string name="dates_day_month_year">d MMM yyyy</string>
+    <string name="dates_weekday_day_month">EEE d MMM</string>
+
     <!-- App shell: the bottom navigation's tabs. -->
     <string name="tab_dashboard">Dashboard</string>
     <string name="tab_network">Network</string>

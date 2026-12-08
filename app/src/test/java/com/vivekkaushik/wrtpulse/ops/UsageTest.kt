@@ -240,7 +240,7 @@ class UsageTest {
         try {
             java.util.Locale.setDefault(java.util.Locale.FRENCH)
             assertEquals("30 Nov", Usage.dayLabel(20261130))
-            assertEquals("Wed 2 Dec", com.vivekkaushik.wrtpulse.text.TextDates.pattern("EEE d MMM").format(LocalDate.of(2026, 12, 2)))
+            assertEquals("Wed 2 Dec", com.vivekkaushik.wrtpulse.text.TextDates.weekdayDayMonth.format(LocalDate.of(2026, 12, 2)))
         } finally {
             java.util.Locale.setDefault(before)
         }

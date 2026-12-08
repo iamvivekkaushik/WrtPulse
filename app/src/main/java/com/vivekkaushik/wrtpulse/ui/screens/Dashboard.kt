@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,8 +96,8 @@ class RateAsk(
     companion object {
         /** "In use since 12 Sep · 2 routers"; the year only once it is not this one. */
         fun meta(since: LocalDate, routers: Int, today: LocalDate = LocalDate.now()): UiText {
-            val pattern = if (since.year == today.year) "d MMM" else "d MMM yyyy" // i18n-keep-all: date patterns
-            val date = since.format(TextDates.pattern(pattern))
+            val format = if (since.year == today.year) TextDates.dayMonth else TextDates.dayMonthYear
+            val date = since.format(format)
             return if (routers > 0) UiText.plural(R.plurals.dashboard_rate_meta_routers, routers, date, routers)
             else UiText.res(R.string.dashboard_rate_meta, date)
         }
@@ -669,11 +670,14 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
         }
         Row(Modifier.padding(top = 6.dp)) {
             Text(stringResource(R.string.dashboard_window), style = mono(10f, 500, Wrt.TextDim))
+            // A gap the totals can't take, so a longer translation wraps instead of touching.
+            Spacer(Modifier.width(12.dp))
             FlexSpacer()
             Text(
                 live?.totals?.resolve()
                     ?: (if (live != null) "" else stringResource(R.string.dashboard_totals_since, "09:12", "214 GB", "38 GB")), // i18n-keep-all: the demo's sizes
                 style = mono(10f, 500, Wrt.TextDim),
+                textAlign = TextAlign.End,
             )
         }
         // A second link with its own default route is a real thing on a failover setup, and
