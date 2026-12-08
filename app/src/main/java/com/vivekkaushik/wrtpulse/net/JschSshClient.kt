@@ -7,14 +7,15 @@ import com.jcraft.jsch.JSchException
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -25,6 +26,7 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicBoolean
 import com.jcraft.jsch.HostKey as JschHostKey
 import com.jcraft.jsch.HostKeyRepository as JschHostKeyRepository
 
@@ -58,32 +60,45 @@ class JschSshClient(
         target: SshTarget,
         auth: SshAuth,
         connectTimeoutMs: Long,
-    ): SshConnection = withContext(io) {
-        val captor = CapturingRepository(alwaysReject = false, store = hostKeys, target = target)
-        val (jsch, session) = newSession(target, captor)
-        when (auth) {
-            is SshAuth.Password -> {
-                val plain = String(auth.password)
-                session.setPassword(plain)
-                session.userInfo = PasswordUserInfo(plain)
-            }
-            is SshAuth.PrivateKey -> jsch.addIdentity(
-                target.label,
-                auth.pem,
-                null,
-                auth.passphrase?.let { String(it).toByteArray() },
-            )
-        }
+    ): SshConnection {
+        var connected: Session? = null
         try {
-            session.connect(connectTimeoutMs.toInt())
-        } catch (e: JSchException) {
-            runCatching { session.disconnect() }
-            captor.rejection?.let { throw it }
-            throw e.toSshException(target)
+            return withContext(io) {
+                val captor = CapturingRepository(alwaysReject = false, store = hostKeys, target = target)
+                val (jsch, session) = newSession(target, captor)
+                when (auth) {
+                    is SshAuth.Password -> {
+                        val plain = String(auth.password)
+                        session.setPassword(plain)
+                        session.userInfo = PasswordUserInfo(plain)
+                    }
+                    is SshAuth.PrivateKey -> jsch.addIdentity(
+                        target.label,
+                        auth.pem,
+                        null,
+                        auth.passphrase?.let { String(it).toByteArray() },
+                    )
+                }
+                try {
+                    session.connect(connectTimeoutMs.toInt())
+                } catch (e: JSchException) {
+                    runCatching { session.disconnect() }
+                    captor.rejection?.let { throw it }
+                    throw e.toSshException(target)
+                }
+                connected = session
+                val key = captor.presented
+                    ?: error("connected to ${target.label} without a host key")
+                JschConnection(target, key, session, io)
+            }
+        } catch (e: CancellationException) {
+            // Cancelled while it dialled — a tab closed while its reopen dialled, a poll left
+            // with the app. The connect can't be interrupted, and a session it made is dropped
+            // on the way back to the caller: hang it up, or it stays signed in on the router,
+            // kept alive by its keepalive thread, with nothing left that could close it.
+            connected?.let { session -> CoroutineScope(io).launch { runCatching { session.disconnect() } } }
+            throw e
         }
-        val key = captor.presented
-            ?: error("connected to ${target.label} without a host key")
-        JschConnection(target, key, session, io)
     }
 
     private fun newSession(target: SshTarget, repo: JschHostKeyRepository): Pair<JSch, Session> {
@@ -232,13 +247,10 @@ private class JschConnection(
         val channel = session.openChannel("exec") as ChannelExec
         try {
             channel.setCommand(command)
-            val reader = channel.inputStream.bufferedReader()
+            // Call the getter before connecting: JSch builds the pipe on first use.
+            val input = channel.inputStream
             channel.connect(10_000)
-            while (currentCoroutineContext().isActive) {
-                val line = reader.readLine() ?: break
-                currentCoroutineContext().ensureActive()
-                emit(line)
-            }
+            emitAll(lineOutput(input))
         } catch (e: JSchException) {
             throw e.toSshException(target)
         } finally {
@@ -251,26 +263,37 @@ private class JschConnection(
      * shell on its own after a drop and on every return to the app, which is when a channel
      * open is most likely to time out on a dying session.
      */
-    override suspend fun openShell(cols: Int, rows: Int): SshShell = withContext(io) {
-        if (!session.isConnected) throw SshException.Disconnected()
-        var channel: ChannelShell? = null
+    override suspend fun openShell(cols: Int, rows: Int): SshShell {
+        var shell: SshShell? = null
         try {
-            val opened = session.openChannel("shell") as ChannelShell
-            channel = opened
-            opened.setPtyType("xterm-256color", cols, rows, 0, 0)
-            // local -> remote keystrokes
-            val toShell = PipedOutputStream()
-            opened.setInputStream(PipedInputStream(toShell, 8 * 1024))
-            // remote -> local output (call the getter once; JSch builds the pipe on first use)
-            val fromShell = opened.getInputStream()
-            opened.connect(10_000)
-            JschShell(opened, toShell, fromShell, io)
-        } catch (e: JSchException) {
-            runCatching { channel?.disconnect() }
-            throw e.toSshException(target)
-        } catch (e: IOException) {
-            runCatching { channel?.disconnect() }
-            throw SshException.Disconnected(e)
+            return withContext(io) {
+                if (!session.isConnected) throw SshException.Disconnected()
+                var channel: ChannelShell? = null
+                try {
+                    val opened = session.openChannel("shell") as ChannelShell
+                    channel = opened
+                    opened.setPtyType("xterm-256color", cols, rows, 0, 0)
+                    // local -> remote keystrokes
+                    val toShell = PipedOutputStream()
+                    opened.setInputStream(PipedInputStream(toShell, 8 * 1024))
+                    // remote -> local output (call the getter once; JSch builds the pipe on first use)
+                    val fromShell = opened.getInputStream()
+                    opened.connect(10_000)
+                    JschShell(opened, toShell, fromShell, io).also { shell = it }
+                } catch (e: JSchException) {
+                    runCatching { channel?.disconnect() }
+                    throw e.toSshException(target)
+                } catch (e: IOException) {
+                    runCatching { channel?.disconnect() }
+                    throw SshException.Disconnected(e)
+                }
+            }
+        } catch (e: CancellationException) {
+            // Cancelled while the shell came up — its tab was closed while it opened. The
+            // channel connect can't be interrupted, and a shell opened by then is dropped on the
+            // way back to the caller: hang it up rather than leave it running on the router.
+            shell?.close()
+            throw e
         }
     }
 
@@ -282,31 +305,14 @@ private class JschConnection(
 private class JschShell(
     private val channel: ChannelShell,
     private val toShell: PipedOutputStream,
-    private val fromShell: java.io.InputStream,
+    fromShell: java.io.InputStream,
     private val io: CoroutineDispatcher,
 ) : SshShell {
 
-    /**
-     * Ends normally only when the shell itself exited. When the connection under it went
-     * instead — Android closes a backgrounded app's sockets within seconds (#62) — it fails
-     * with [SshException.Disconnected], so the terminal can tell the two apart and open
-     * another shell for a link that dropped.
-     */
-    override val output: Flow<String> = flow {
-        val buffer = ByteArray(4 * 1024)
-        while (currentCoroutineContext().isActive) {
-            val read = try {
-                fromShell.read(buffer)
-            } catch (e: IOException) {
-                currentCoroutineContext().ensureActive()
-                throw SshException.Disconnected(e)
-            }
-            if (read < 0) break
-            if (read > 0) emit(String(buffer, 0, read, Charsets.UTF_8))
-        }
-        currentCoroutineContext().ensureActive()
-        if (!exited()) throw SshException.Disconnected()
-    }.flowOn(io)
+    /** How the output ends, and how a cancel ends it early: see [shellOutput]. */
+    override val output: Flow<String> = shellOutput(fromShell, ::exited).flowOn(io)
+
+    private val closed = AtomicBoolean(false)
 
     /**
      * Whether the output ended because the shell exited. The server reports how it ended — an
@@ -333,9 +339,17 @@ private class JschShell(
         channel.setPtySize(cols, rows, 0, 0)
     }
 
+    /**
+     * Hangs up, from any thread. The channel's close goes out on [io]: JSch writes it to the
+     * socket on the calling thread, and the terminal closes its shells on the main thread,
+     * where Android refuses network I/O. JSch would swallow that refusal and forget the
+     * channel anyway, so the router would never hear of the close and keep the shell and its
+     * pty running until the whole connection ended.
+     */
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         runCatching { toShell.close() }
-        runCatching { channel.disconnect() }
+        CoroutineScope(io).launch { runCatching { channel.disconnect() } }
     }
 
     private companion object {

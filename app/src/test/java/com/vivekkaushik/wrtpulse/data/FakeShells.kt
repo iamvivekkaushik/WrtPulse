@@ -28,11 +28,16 @@ internal class FakeShell : SshShell {
     }
     override suspend fun resize(cols: Int, rows: Int) = Unit
 
+    /** Whether the terminal hung up. */
+    var closed = false
+        private set
+
     /**
      * The terminal hangs up. As with JSch, the channel then closes with no exit status, so
      * output still running ends the way a dropped connection's does.
      */
     override fun close() {
+        closed = true
         out.close(SshException.Disconnected())
     }
 
