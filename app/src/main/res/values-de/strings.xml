@@ -42,7 +42,7 @@
         <item quantity="one">%1$d Änderung anwenden</item>
         <item quantity="other">%1$d Änderungen anwenden</item>
     </plurals>
-    <string name="common_rollback_none">keiner scharf geschaltet</string>
+    <string name="common_rollback_none">nicht scharf</string>
     <string name="common_latency_ms">%1$d ms</string>
     <string name="common_failed">Fehlgeschlagen: %1$s</string>
     <string name="common_exit_code">Exit-Code %1$d</string>
@@ -55,7 +55,7 @@
     <string name="common_no_match">Kein Treffer für „%1$s“</string>
     <string name="common_view_command">· Befehl ansehen</string>
     <string name="common_applied_disarmed">Angewendet — Rollback entschärft</string>
-    <string name="common_journal_reread">nach dem Neuladen gelesen, wie vorgemerkt</string>
+    <string name="common_journal_reread">nach dem Neuladen neu gelesen, wie vorgemerkt</string>
     <string name="common_rollback_disarmed">%1$d s scharf · entschärft</string>
     <string name="common_rollback_armed">%1$d s scharf</string>
     <string name="common_rollback_unconfirmed">%1$d s scharf · nicht bestätigt; der Wächter des Routers stellt die alte Konfiguration wieder her</string>
@@ -85,7 +85,7 @@
     </plurals>
     <string name="common_hash_mismatch">der Hash der Datei auf dem Router stimmt nicht mit dem auf dem Smartphone überein.</string>
     <string name="common_reading">wird gelesen…</string>
-    <string name="common_hold_hint">Zum Bestätigen 3 s halten · loslassen zum Abbrechen</string>
+    <string name="common_hold_hint">Zum Bestätigen 3 s halten · zum Abbrechen loslassen</string>
     <string name="common_runs_on_hold"># läuft beim Halten</string>
     <string name="common_no_reply">keine Antwort</string>
     <string name="common_not_connected">Nicht verbunden.</string>
@@ -110,8 +110,8 @@
     <string name="tab_terminal">Terminal</string>
     <string name="tab_system">System</string>
     <string name="shell_poll_ms">Abfrage %1$d ms</string>
-    <string name="shell_reconnecting_attempt">Verbinde erneut mit %1$s — Versuch %2$d von %3$d</string>
-    <string name="shell_reconnecting">Verbinde erneut mit %1$s…</string>
+    <string name="shell_reconnecting_attempt">Verbindet neu mit %1$s — Versuch %2$d von %3$d</string>
+    <string name="shell_reconnecting">Verbindet neu mit %1$s…</string>
     <plurals name="shell_no_reply_for">
         <item quantity="one">Keine Antwort von %1$s seit %2$d s — neuer Versuch</item>
         <item quantity="other">Keine Antwort von %1$s seit %2$d s — neuer Versuch</item>
@@ -128,7 +128,7 @@
     <string name="biometric_subtitle">Deine Displaysperre schützt die gespeicherten Router-Zugangsdaten</string>
 
     <string name="net_unreachable">%1$s nicht erreichbar</string>
-    <string name="net_auth_failed">Anmeldung von %1$s abgelehnt</string>
+    <string name="net_auth_failed">Anmeldung bei %1$s abgelehnt</string>
     <string name="net_unknown_host_key">Unbekannter Host-Schlüssel für %1$s</string>
     <string name="net_host_key_changed">Host-Schlüssel für %1$s hat sich geändert</string>
     <string name="net_command_failed">`%1$s` endete mit Code %2$d</string>
