@@ -211,7 +211,7 @@ SSH is JSch with BouncyCastle, which Android needs for ed25519.
 
 ## Translations
 
-The app ships in English and German, and follows the phone's language (or, on Android 13 and
+The app ships in English, German and Spanish, and follows the phone's language (or, on Android 13 and
 later, its own setting under Settings › Apps › WrtPulse › Language). Every word it writes is a
 string resource; [TRANSLATING.md](TRANSLATING.md) covers adding a language, the rules for
 translators, and the Weblate setup.
