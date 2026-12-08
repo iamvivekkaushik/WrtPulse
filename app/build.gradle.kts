@@ -15,6 +15,13 @@ val keystoreProps = Properties().apply {
 fun secret(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(name)
 val releaseStoreFile = secret("KEYSTORE_FILE")
 
+// The languages the app is translated into (#18): English, the default, and every
+// values-<lang>/ folder with a strings.xml, as a translation (Weblate) adds them.
+val shippedLocales: List<String> = listOf("en") + file("src/main/res").listFiles().orEmpty()
+    .filter { it.isDirectory && it.name.startsWith("values-") && it.resolve("strings.xml").isFile }
+    .map { it.name.removePrefix("values-") }
+    .sorted()
+
 android {
     namespace = "com.vivekkaushik.wrtpulse"
     compileSdk {
@@ -61,7 +68,22 @@ android {
         }
     }
 
+    androidResources {
+        // Android 13+ offers the app's own language in Settings with every language it has a
+        // values-<lang>/ folder for (#18); res/resources.properties names the default, English.
+        generateLocaleConfig = true
+        // Library text (Material, AndroidX) ships only in the languages the app itself speaks, so a
+        // phone set to a language without a translation reads English throughout, not English
+        // screens with a library's dialog in its own language.
+        localeFilters += shippedLocales
+    }
+
     buildTypes {
+        debug {
+            // en-XA (longer, accented) and ar-XB (right to left) under Developer options ›
+            // Languages: the quick check for text left hard-coded and rows that break on longer words.
+            isPseudoLocalesEnabled = true
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
@@ -74,6 +96,12 @@ android {
                 debugSymbolLevel = "FULL"
             }
         }
+    }
+    lint {
+        // A language still being translated on Weblate shows English for what it lacks, which
+        // is how Android is meant to work, so a gap isn't a release-blocking error.
+        // TranslationParityTest holds the complete languages (German) to every string.
+        warning += "MissingTranslation"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
