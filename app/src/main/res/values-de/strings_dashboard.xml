@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/strings_dashboard.xml. -->
+<resources>
+    <string name="dashboard_stat_uptime">LAUFZEIT</string>
+    <string name="dashboard_stat_load">LAST 1 MIN</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">RAM</string>
+    <string name="dashboard_gauge_flash">FLASH</string>
+    <string name="dashboard_gauge_temp">TEMP</string>
+    <string name="dashboard_upstream">UPLINK · %1$s</string>
+    <string name="dashboard_tag_client">CLIENT</string>
+    <string name="dashboard_waiting">WARTET</string>
+    <string name="dashboard_live">LIVE</string>
+    <string name="dashboard_cd_copy_ip">Uplink-IP kopieren</string>
+    <string name="dashboard_via">über %1$s</string>
+    <string name="dashboard_metric">Metrik %1$d</string>
+    <string name="dashboard_window">60-s-Fenster</string>
+    <string name="dashboard_totals_since_boot">seit Boot · ↓ %1$s · ↑ %2$s</string>
+    <string name="dashboard_totals_since">seit %1$s · ↓ %2$s · ↑ %3$s</string>
+    <string name="dashboard_also_up">AUCH AKTIV</string>
+    <string name="dashboard_ssid_waiting">Warte auf WLAN-Status…</string>
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="one">Ger.</item>
+        <item quantity="other">Ger.</item>
+    </plurals>
+    <string name="dashboard_reboot">Neu starten</string>
+    <string name="dashboard_speedtest">Speedtest</string>
+    <string name="dashboard_temp_title">Temperatur</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="one">%1$d Sensor</item>
+        <item quantity="other">%1$d Sensoren</item>
+    </plurals>
+    <string name="dashboard_temp_body">Der heißeste steht auf der Kachel in der Übersicht. Die Balken reichen von 0 bis 100 °C.</string>
+    <string name="dashboard_temp_note">Wird in derselben gebündelten Abfrage gelesen wie CPU und RAM und daher mit ihnen aktualisiert. Ein Router ohne Sensoren bekommt keine Kachel; einer mit nur Festplattensensoren bekommt eine Kachel aus einer einzigen Messung beim Verbinden. Festplattensensoren werden einmal gelesen, wenn sich diese Ansicht öffnet: Ständiges Abfragen kann verhindern, dass eine Festplatte in den Ruhezustand geht.</string>
+    <string name="dashboard_root_title">root hat kein Passwort</string>
+    <string name="dashboard_root_body">Jeder in deinem Netzwerk kann sich an diesem Router anmelden. Leg zuerst eins fest.</string>
+    <string name="dashboard_root_set">Passwort festlegen</string>
+    <string name="dashboard_root_dismiss">Nicht mehr erinnern</string>
+    <string name="dashboard_root_dismissed">Keine Erinnerung mehr für diesen Router. Das Root-Passwort findest du jederzeit unter System.</string>
+    <string name="dashboard_rate_title">WrtPulse bei Google Play bewerten</string>
+    <string name="dashboard_rate_body">Keine Werbung, kein Tracking, kein Konto. Über Bewertungen finden andere OpenWrt-Nutzer die App.</string>
+    <string name="dashboard_rate_meta">Im Einsatz seit %1$s</string>
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="one">Im Einsatz seit %1$s · %2$d Router</item>
+        <item quantity="other">Im Einsatz seit %1$s · %2$d Router</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">Bei Play bewerten</string>
+    <string name="dashboard_rate_decline">Nein danke</string>
+    <string name="dashboard_rate_declined">Keine weitere Nachfrage. Bewertung und Problemberichte findest du jederzeit unter System.</string>
+    <string name="dashboard_reboot_title">%1$s neu starten?</string>
+    <string name="dashboard_reboot_body">WLAN und Internet fallen für ein, zwei Minuten aus, während er neu startet. Die App verbindet sich von selbst wieder, sobald er zurück ist.</string>
+    <string name="dashboard_reboot_hold">Zum Neustarten halten</string>
+    <string name="dashboard_hold_hint">Zum Bestätigen 3 s halten</string>
+    <string name="dashboard_reboot_sent_down">Neustart gesendet — der Router fährt gleich herunter</string>
+    <string name="dashboard_reboot_sent">Neustart gesendet</string>
+    <string name="dashboard_speed_title">Download-Geschwindigkeit messen</string>
+    <plurals name="dashboard_speed_body">
+        <item quantity="one">Der Router lädt bis zu %1$d MB von %2$s herunter und genauso viel wieder hoch, jeweils höchstens %3$d s. Das verbraucht dein Datenvolumen.</item>
+        <item quantity="other">Der Router lädt bis zu %1$d MB von %2$s herunter und genauso viel wieder hoch, jeweils höchstens %3$d s. Das verbraucht dein Datenvolumen.</item>
+    </plurals>
+    <string name="dashboard_speed_leg">%1$s · %2$s s</string>
+    <string name="dashboard_speed_downloading">Lädt herunter…</string>
+    <string name="dashboard_speed_uploading">Lädt hoch…</string>
+    <string name="dashboard_speed_down_failed">Download fehlgeschlagen — ist der Router online?</string>
+    <string name="dashboard_speed_up_failed">Upload fehlgeschlagen — ist der Router online?</string>
+</resources>

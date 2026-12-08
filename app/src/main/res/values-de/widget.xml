@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Routerstatus</string>
+    <string name="widget_description">Down-/Upload-Rate, Geräte und Laufzeit eines gespeicherten Routers, alle 15 Minuten aktualisiert, solange du im WLAN bist.</string>
+
+    <string name="widget_note_waiting_wifi">wartet auf sein WLAN</string>
+    <string name="widget_note_waiting_first">wartet auf erste Prüfung</string>
+    <string name="widget_note_waiting_answer">wartet auf Antwort</string>
+    <string name="widget_note_down">antwortet nicht</string>
+    <string name="widget_note_off_wifi">nicht im WLAN</string>
+    <string name="widget_note_away">keine Antwort in diesem Netz</string>
+    <string name="widget_note_average">Ø über %1$s</string>
+    <string name="widget_note_rate_next">Rate nach nächster Prüfung</string>
+    <string name="widget_note_key_changed">Host-Schlüssel geändert · App öffnen</string>
+    <string name="widget_note_key_elsewhere">anderer Schlüssel antwortet · App öffnen</string>
+    <string name="widget_note_refused">Anmeldung abgelehnt</string>
+    <string name="widget_note_confirm_key">Schlüssel in der App bestätigen</string>
+    <string name="widget_note_no_sign_in">keine gespeicherte Anmeldung</string>
+    <string name="widget_updated">Stand %1$s</string>
+    <string name="widget_from">von %1$s</string>
+    <string name="widget_preview_updated">Stand 21:07</string>
+    <string name="widget_refreshing">wird aktualisiert…</string>
+    <string name="widget_cd_refresh">%1$s aktualisieren</string>
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d Gerät</item>
+        <item quantity="other">%1$d Geräte</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s Geräte</string>
+    <string name="widget_cell_clients">GERÄTE</string>
+    <string name="widget_cell_uptime">LAUFZEIT</string>
+    <string name="widget_unset_title">Kein Router</string>
+    <string name="widget_unset_body">Sein Router wurde aus WrtPulse entfernt. Halte das Widget gedrückt, um einen anderen zu wählen, oder entferne es.</string>
+
+    <string name="widget_config_title">Router-Widget</string>
+    <string name="widget_config_intro">Down-/Upload-Rate, Geräte und Laufzeit auf dem Startbildschirm. Ein Tipp darauf öffnet die Übersicht dieses Routers.</string>
+    <string name="widget_config_none">Noch keine gespeicherten Router. Füge zuerst einen in WrtPulse hinzu und platziere das Widget dann erneut.</string>
+    <string name="widget_config_section">ANZEIGEN</string>
+    <plurals name="widget_config_cost">
+        <item quantity="one">Damit es aktuell bleibt, öffnet das Smartphone im Abstand von %1$d Minute eine kurze SSH-Sitzung zum Router und liest etwa 20 kB; es meldet sich mit der gespeicherten Anmeldung an, ohne Abfrage der Displaysperre. Es liest nur, und (sofern die Warnungen dieses Routers nicht aus jedem Netz prüfen sollen) nur im WLAN oder per Ethernet, dieselbe Heimprüfung wie bei Warnungen. Der Aktualisieren-Button führt sofort eine Prüfung aus. Entfernst du das Widget und sind alle Warnungen aus, läuft nichts im Hintergrund.</item>
+        <item quantity="other">Damit es aktuell bleibt, öffnet das Smartphone im Abstand von %1$d Minuten eine kurze SSH-Sitzung zum Router und liest etwa 20 kB; es meldet sich mit der gespeicherten Anmeldung an, ohne Abfrage der Displaysperre. Es liest nur, und (sofern die Warnungen dieses Routers nicht aus jedem Netz prüfen sollen) nur im WLAN oder per Ethernet, dieselbe Heimprüfung wie bei Warnungen. Der Aktualisieren-Button führt sofort eine Prüfung aus. Entfernst du das Widget und sind alle Warnungen aus, läuft nichts im Hintergrund.</item>
+    </plurals>
+    <string name="widget_config_add">Widget hinzufügen</string>
+    <string name="widget_config_change">Diesen Router zeigen</string>
+</resources>

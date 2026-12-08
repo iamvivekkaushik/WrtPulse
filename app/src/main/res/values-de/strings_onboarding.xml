@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/strings_onboarding.xml. -->
+<resources>
+    <string name="routers_title">Router</string>
+    <string name="routers_just_now">gerade eben</string>
+    <string name="routers_detail_connected">verbunden</string>
+    <string name="routers_detail_key">Schlüssel</string>
+    <string name="routers_filter_all">Alle</string>
+    <string name="routers_filter_home">Zuhause</string>
+    <string name="routers_filter_office">Büro</string>
+    <string name="routers_filter_parents">Eltern</string>
+    <string name="routers_cd_search">Suche</string>
+    <string name="routers_cd_about">Info zu WrtPulse</string>
+    <string name="routers_cd_add">Router hinzufügen</string>
+    <string name="routers_cd_close_search">Suche schließen</string>
+    <string name="routers_search_hint">Name, Adresse oder Modell</string>
+    <string name="routers_ungrouped">Ohne Gruppe</string>
+    <string name="routers_cd_pin">%1$s anheften</string>
+    <string name="routers_cd_unpin">%1$s lösen</string>
+    <string name="routers_empty">Noch keine Router gespeichert — füge unten einen hinzu.</string>
+    <string name="routers_no_match">Nichts passt zu „%1$s“ — versuch einen Namen, eine Adresse oder ein Modell.</string>
+    <string name="routers_status_online">online</string>
+    <string name="routers_status_connecting">verbindet</string>
+    <string name="routers_status_offline">offline</string>
+    <string name="routers_status_saved">gespeichert</string>
+    <string name="routers_tag_node">KNOTEN</string>
+
+    <string name="routers_edit_title">Router bearbeiten</string>
+    <string name="routers_edit_saved_router">gespeicherter Router</string>
+    <string name="routers_label_name">NAME</string>
+    <string name="routers_label_address">ADRESSE</string>
+    <string name="routers_label_group">GRUPPE</string>
+    <string name="routers_address_hint">Eine IP oder ein Hostname, optional host:port.</string>
+    <string name="routers_group_hint">Optional — Zuhause, Büro, der Name eines Kunden. Leer lässt ihn ohne Gruppe.</string>
+    <string name="routers_group_filed">In der Liste unter %1$s abgelegt.</string>
+    <string name="routers_block_name">Ein Router braucht einen Namen für seine Karte.</string>
+    <string name="routers_block_address">Gib eine Adresse ein — eine IP oder einen Hostnamen.</string>
+    <string name="routers_note_address">Das ändert, wo die App den Router sucht, nicht die Adresse des Routers selbst. Um den Router selbst umzuziehen, nutze Netzwerk · LAN &amp; lokales Netz, während du mit ihm verbunden bist.</string>
+    <string name="routers_note_host_key">Der für diesen Eintrag gespeicherte Host-Schlüssel zieht mit um. Antwortet unter %1$s ein anderer Router, bekommst du die Warnung zum geänderten Schlüssel, keine Abfrage zum Erstkontakt.</string>
+    <string name="routers_note_session">Die Sitzung, die gerade auf %1$s offen ist, bleibt auf %1$s, bis du dich neu verbindest.</string>
+
+    <string name="routers_forget_title">Diesen Router vergessen?</string>
+    <string name="routers_forget">Vergessen</string>
+    <string name="routers_forget_mesh">Dieser Router ist ein Mesh-Knoten. Seine Sicherung von vor dem Mesh ist unter diesem Eintrag abgelegt; löschst du den Eintrag, findet „Mesh verlassen“ sie nicht mehr. Verlasse das Mesh zuerst über Netzwerk · Mesh, wenn du den Router so zurückhaben willst, wie er war.</string>
+    <string name="routers_forget_key">Der SSH-Schlüssel der App bleibt in den authorized_keys dieses Routers. Entferne ihn zuerst unter System · SSH-Schlüssel, wenn er weg soll.</string>
+    <string name="routers_forget_connected">Du bist gerade mit diesem Router verbunden. Die Sitzung bleibt offen, aber der gespeicherte Eintrag wird entfernt.</string>
+    <string name="routers_forget_deleted">Sein gespeichertes Passwort oder sein Schlüssel und sein hinterlegter Host-Schlüssel werden von diesem Smartphone gelöscht. Ebenso sein Journal. Auf dem Router ändert sich nichts.</string>
+    <plurals name="routers_forget_deleted_snippets">
+        <item quantity="one">Sein gespeichertes Passwort oder sein Schlüssel, sein hinterlegter Host-Schlüssel und das für ihn gespeicherte Terminal-Snippet werden von diesem Smartphone gelöscht. Ebenso sein Journal. Auf dem Router ändert sich nichts.</item>
+        <item quantity="other">Sein gespeichertes Passwort oder sein Schlüssel, sein hinterlegter Host-Schlüssel und die %1$d für ihn gespeicherten Terminal-Snippets werden von diesem Smartphone gelöscht. Ebenso sein Journal. Auf dem Router ändert sich nichts.</item>
+    </plurals>
+    <string name="onboarding_connect_title">Mit deinem Router verbinden</string>
+    <string name="onboarding_connect_body">WrtPulse verwaltet OpenWrt über SSH. Auf dem Router wird nichts installiert — Befehle laufen aus der Ferne, die Ergebnisse erscheinen hier.</string>
+    <string name="onboarding_gateway">Gateway gefunden — ist das dein Router?</string>
+    <string name="onboarding_gateway_use">Verwenden</string>
+    <string name="onboarding_label_host">HOST</string>
+    <string name="onboarding_label_port">PORT</string>
+    <string name="onboarding_label_username">BENUTZERNAME</string>
+    <string name="onboarding_password_hint">Leer lassen, wenn root noch kein Passwort hat — so wird OpenWrt ausgeliefert.</string>
+    <string name="onboarding_connecting">Wird verbunden…</string>
+    <string name="onboarding_connect">Verbinden</string>
+    <string name="onboarding_credentials_note">Zugangsdaten bleiben auf diesem Gerät — sie werden nur an den Router gesendet.</string>
+    <string name="onboarding_cd_hide_password">Passwort verbergen</string>
+    <string name="onboarding_cd_show_password">Passwort anzeigen</string>
+    <string name="onboarding_block_address">Gib die Adresse des Routers ein.</string>
+    <string name="onboarding_error_unreachable">%1$s ist nicht erreichbar — prüfe die Adresse und ob du im Netz des Routers bist.</string>
+    <string name="onboarding_error_timeout">Der Router hat nicht rechtzeitig geantwortet.</string>
+    <string name="onboarding_error_auth">Der Router hat dieses Passwort abgelehnt.</string>
+    <string name="onboarding_error_command">Angemeldet, aber ein Einrichtungsbefehl ist fehlgeschlagen: %1$s</string>
+    <string name="onboarding_error_unknown_key">Dieser Router ist noch nicht bekannt.</string>
+    <string name="onboarding_error_key_changed">Der Schlüssel dieses Routers hat sich geändert — bestätige ihn vor dem Verbinden.</string>
+    <string name="onboarding_error_dropped">Die Verbindung brach während der Einrichtung ab.</string>
+
+    <string name="onboarding_found_title">Wir haben diesen Router gefunden</string>
+    <string name="onboarding_found_body">Bestätige, dass er dir gehört, bevor WrtPulse ihm vertraut.</string>
+    <string name="onboarding_found_identity">Details zur Identität werden nach der Anmeldung geladen</string>
+    <string name="onboarding_label_key_type">SCHLÜSSELTYP</string>
+    <string name="onboarding_host_key_label">HOST-SCHLÜSSEL — ERSTKONTAKT</string>
+    <string name="onboarding_host_key_body">Vor der Anmeldung gelesen — es wurde noch kein Passwort gesendet. Wird beim Bestätigen gespeichert. Ändert er sich jemals, blockiert WrtPulse die Verbindung und warnt dich zuerst.</string>
+    <string name="onboarding_quoted">„%1$s“</string>
+    <plurals name="onboarding_same_address">
+        <item quantity="one">%1$s ist ebenfalls unter %2$s gespeichert, mit einem anderen Schlüssel. Ist das dieser Router nach einem Reset oder Neuflashen, geh zurück und öffne ihn stattdessen aus deiner Liste, damit der geänderte Schlüssel geprüft und nicht als neuer Router gespeichert wird.</item>
+        <item quantity="other">%1$s sind ebenfalls unter %2$s gespeichert, mit einem anderen Schlüssel. Ist das einer dieser Router nach einem Reset oder Neuflashen, geh zurück und öffne ihn stattdessen aus deiner Liste, damit der geänderte Schlüssel geprüft und nicht als neuer Router gespeichert wird.</item>
+    </plurals>
+    <string name="onboarding_signing_in">Wird angemeldet…</string>
+    <string name="onboarding_confirm">Ja, das ist mein Router</string>
+    <string name="onboarding_reject">Nicht meiner — zurück</string>
+
+    <string name="onboarding_connected">Verbunden · %1$s</string>
+    <string name="onboarding_key_title">Nächstes Mal ohne Passwort</string>
+    <string name="onboarding_key_body">WrtPulse kann einen eigenen SSH-Schlüssel auf dem Router installieren und sich ab dann damit anmelden.</string>
+    <string name="onboarding_option_key">Schlüssel der App installieren</string>
+    <string name="onboarding_tag_recommended">EMPFOHLEN</string>
+    <string name="onboarding_option_key_body">Dein Passwort wird einmal zum Installieren des Schlüssels verwendet und dann verworfen. Nichts wird gespeichert.</string>
+    <string name="onboarding_option_password">Weiter das Passwort verwenden</string>
+    <string name="onboarding_option_password_body">Verschlüsselt auf diesem Smartphone gespeichert (Android Keystore), entsperrt mit deiner Displaysperre.</string>
+    <string name="onboarding_view_command">ganzen Befehl anzeigen</string>
+    <string name="onboarding_commands_note">Jede Aktion in WrtPulse kann den genauen Shell-Befehl zeigen, den sie ausführt.</string>
+    <string name="onboarding_installing">Schlüssel wird installiert…</string>
+    <string name="onboarding_install_finish">Schlüssel installieren &amp; abschließen</string>
+    <string name="onboarding_finish">Abschließen</string>
+    <string name="onboarding_remove_later">Du kannst den Schlüssel jederzeit unter System → SSH-Schlüssel entfernen.</string>
+
+    <string name="hostkey_blocked">VERBINDUNG BLOCKIERT</string>
+    <string name="hostkey_title">Die Identität dieses Routers hat sich geändert</string>
+    <string name="hostkey_subtitle">%1$s hat einen anderen Schlüssel vorgelegt als den zuvor gespeicherten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
+    <string name="hostkey_subtitle_demo">%1$s hat einen anderen Schlüssel vorgelegt als den am 12. Aug. gespeicherten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
+    <string name="hostkey_saved">GESPEICHERTER SCHLÜSSEL</string>
+    <string name="hostkey_saved_demo">GESPEICHERT · 12. AUG.</string>
+    <string name="hostkey_presented">VORGELEGT · JETZT</string>
+    <string name="hostkey_question">Hast du diesen Router kürzlich zurückgesetzt, neu geflasht oder ersetzt? Wenn nicht, vertrau ihm nicht.</string>
+    <string name="hostkey_disconnect">Trennen</string>
+    <string name="hostkey_hold_hint">3 s halten zum Bestätigen · WrtPulse vertraut einem geänderten Schlüssel nie automatisch</string>
+    <string name="hostkey_trust">Ich habe ihn ersetzt — neuem Schlüssel vertrauen</string>
+
+    <plurals name="routers_demo_clients">
+        <item quantity="one">%1$d Gerät</item>
+        <item quantity="other">%1$d Geräte</item>
+    </plurals>
+    <string name="routers_demo_snapshot">Snapshot %1$s</string>
+    <plurals name="routers_demo_last_seen_days">
+        <item quantity="one">zuletzt gesehen vor %1$d T.</item>
+        <item quantity="other">zuletzt gesehen vor %1$d T.</item>
+    </plurals>
+    <plurals name="routers_demo_last_seen_days_short">
+        <item quantity="one">zuletzt vor %1$d T.</item>
+        <item quantity="other">zuletzt vor %1$d T.</item>
+    </plurals>
+    <string name="routers_demo_reconnecting">verbindet neu…</string>
+</resources>

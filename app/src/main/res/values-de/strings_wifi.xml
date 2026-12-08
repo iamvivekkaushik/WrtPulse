@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German (#18). Translator notes and context are in values/strings_wifi.xml. -->
+<resources>
+    <string name="wifi_title">WLAN</string>
+    <string name="wifi_journal_screen">Netzwerk › WLAN</string>
+    <string name="wifi_journal_subject">WLAN</string>
+    <string name="wifi_journal_reread">wireless nach wifi reload neu gelesen</string>
+    <string name="wifi_journal_no_rollback">keins: WLAN-Änderungen schalten kein Rollback scharf</string>
+    <string name="wifi_interfaces_title">WLAN-Schnittstellen</string>
+    <string name="wifi_interfaces_hint_share">Tippen zum Bearbeiten · lange drücken für UCI · wischen zum Teilen oder Löschen</string>
+    <string name="wifi_interfaces_hint_delete">Tippen zum Bearbeiten · lange drücken für UCI · Netz wischen zum Löschen</string>
+    <string name="wifi_interfaces_hint">Tippen zum Bearbeiten · lange drücken für UCI-Konfiguration</string>
+    <string name="wifi_section_radios">FUNKMODULE</string>
+    <string name="wifi_section_networks">NETZWERKE</string>
+    <string name="wifi_interfaces_none">Dieser Router hat noch keine WLAN-Schnittstellen.</string>
+    <string name="wifi_interfaces_reading">WLAN-Konfiguration wird gelesen…</string>
+    <string name="wifi_cd_edit">bearbeiten</string>
+    <plurals name="wifi_pending_changes">
+        <item quantity="one">%1$d vorgemerkte Änderung</item>
+        <item quantity="other">%1$d vorgemerkte Änderungen</item>
+    </plurals>
+
+    <string name="wifi_row_no_name">(kein Name)</string>
+    <string name="wifi_badge_client">CLIENT</string>
+    <string name="wifi_badge_uplink">UPLINK</string>
+    <string name="wifi_badge_will_delete">WIRD GELÖSCHT</string>
+    <string name="wifi_badge_radio_off">FUNK AUS</string>
+    <string name="wifi_badge_off">AUS</string>
+    <string name="wifi_row_mesh_link">Mesh-Verbindung · %1$s</string>
+    <string name="wifi_row_band_channel">%1$s · Kanal %2$s</string>
+    <string name="wifi_row_radio_off">%1$s ist aus</string>
+    <string name="wifi_row_zone">Zone %1$s</string>
+    <string name="wifi_row_mesh_backhaul">802.11s-Backhaul</string>
+    <string name="wifi_row_not_up">nicht aktiv</string>
+    <plurals name="wifi_row_peers">
+        <item quantity="one">%1$d Peer</item>
+        <item quantity="other">%1$d Peers</item>
+    </plurals>
+    <string name="wifi_row_mesh_managed">verwaltet unter Netzwerk · Mesh</string>
+    <string name="wifi_row_disabled">deaktiviert</string>
+    <plurals name="wifi_row_clients">
+        <item quantity="one">%1$d Gerät</item>
+        <item quantity="other">%1$d Geräte</item>
+    </plurals>
+    <string name="wifi_row_isolated">isoliert</string>
+    <string name="wifi_row_draft_radios_off">%1$s aus</string>
+    <string name="wifi_row_nothing_broadcasts">nichts wird senden</string>
+    <string name="wifi_row_not_applied">noch nicht angewendet</string>
+    <string name="wifi_names_and">%1$s und %2$s</string>
+
+    <plurals name="wifi_radio_row_on">
+        <item quantity="one">Kanal %1$s · %2$s · %3$d Netzwerk</item>
+        <item quantity="other">Kanal %1$s · %2$s · %3$d Netzwerke</item>
+    </plurals>
+    <plurals name="wifi_radio_row_off">
+        <item quantity="one">ausgeschaltet · %1$d Netzwerk stumm</item>
+        <item quantity="other">ausgeschaltet · %1$d Netzwerke stumm</item>
+    </plurals>
+
+    <string name="wifi_add_title">WLAN-Schnittstelle hinzufügen</string>
+    <string name="wifi_add_radio_off">%1$s · %2$s · aus</string>
+    <string name="wifi_add_ap">Access Point</string>
+    <string name="wifi_add_ap_body">Ein neues Netzwerk von diesem Router aussenden.</string>
+    <string name="wifi_add_client">Client (Netzwerk beitreten)</string>
+    <string name="wifi_add_client_body">Mit einem anderen WLAN verbinden — als Internet-Uplink (wwan) nutzen oder erweitern.</string>
+
+    <string name="wifi_join_title">Netzwerk beitreten</string>
+    <string name="wifi_scan_scanning">SCANNT</string>
+    <plurals name="wifi_scan_found">
+        <item quantity="one">%1$d GEFUNDEN</item>
+        <item quantity="other">%1$d GEFUNDEN</item>
+    </plurals>
+    <string name="wifi_scan_nothing">Auf diesem Funkmodul nichts empfangen.</string>
+    <string name="wifi_join_hidden">Verstecktem Netzwerk beitreten</string>
+    <string name="wifi_scan_pulse">%1$s wird gescannt</string>
+    <string name="wifi_channel_short">Kanal %1$s</string>
+    <string name="wifi_scan_no_interface">Dieses Funkmodul hat keine Schnittstelle zum Scannen, und es ließ sich keine anlegen.</string>
+    <string name="wifi_scan_not_up">Die Scan-Schnittstelle ließ sich nicht aktivieren — dieser Treiber kann womöglich keine zweite Schnittstelle neben einem laufenden AP betreiben. Scanne stattdessen über eine SSID auf diesem Funkmodul.</string>
+    <string name="wifi_scan_failed">Scan fehlgeschlagen: %1$s</string>
+    <string name="wifi_survey_too_long">Der Umgebungsscan dauert zu lange. Das Funkmodul kommt von selbst wieder hoch, wenn er fertig ist.</string>
+    <string name="wifi_survey_failed">Umgebungsscan fehlgeschlagen: %1$s</string>
+
+    <string name="wifi_label_broadcast_on">SENDEN AUF</string>
+    <string name="wifi_label_channel">KANAL</string>
+    <string name="wifi_label_width">KANALBREITE</string>
+    <string name="wifi_label_txpower">SENDELEISTUNG</string>
+    <string name="wifi_label_security">SICHERHEIT</string>
+    <string name="wifi_label_network">NETZWERK</string>
+    <string name="wifi_label_interface_name">SCHNITTSTELLENNAME</string>
+    <string name="wifi_label_firewall_zone">FIREWALL-ZONE</string>
+    <string name="wifi_security_open">Offen</string>
+    <string name="wifi_cd_new_password">neues Passwort</string>
+    <string name="wifi_password_generate">Tippe auf den Pfeil, um eins zu erzeugen.</string>
+    <string name="wifi_password_short">Zu kurz — WPA braucht 8 Zeichen.</string>
+    <plurals name="wifi_password_strong">
+        <item quantity="one">Stark — %1$d Zeichen.</item>
+        <item quantity="other">Stark — %1$d Zeichen.</item>
+    </plurals>
+    <plurals name="wifi_password_chars">
+        <item quantity="one">%1$d Zeichen.</item>
+        <item quantity="other">%1$d Zeichen.</item>
+    </plurals>
+    <string name="wifi_password_reveal">Zum Bearbeiten einblenden.</string>
+    <string name="wifi_problem_wpa_length">Ein WPA-Passwort muss 8–63 Zeichen haben.</string>
+    <string name="wifi_problem_no_name">%1$s: Ein Netzwerk braucht einen Namen.</string>
+    <string name="wifi_problem_key_length">%1$s: Ein WPA-Passwort muss 8–63 Zeichen haben.</string>
+
+    <string name="wifi_ap_new_title">Neuer Access Point</string>
+    <string name="wifi_ap_edit_title">Access Point bearbeiten</string>
+    <string name="wifi_ap_problem_no_name">Gib dem Netzwerk einen Namen.</string>
+    <string name="wifi_ap_problem_ssid_long">Eine SSID hat höchstens 32 Byte.</string>
+    <string name="wifi_ap_problem_no_radio">Wähle mindestens ein Funkmodul zum Senden.</string>
+    <string name="wifi_ap_hidden">Versteckte SSID</string>
+    <string name="wifi_ap_isolation">Geräte-Isolierung</string>
+    <string name="wifi_ap_isolation_body">Geräte in dieser SSID sehen einander nicht</string>
+    <string name="wifi_ap_ft">Schnelles Roaming (802.11r)</string>
+    <string name="wifi_ap_ft_body">Übergibt Geräte an jeden anderen AP oder Mesh-Knoten mit dieser SSID und diesem Passwort, statt sie zu trennen. Einige sehr alte Smart-Home-Geräte verweigern eine SSID, auf der es aktiv ist.</string>
+    <string name="wifi_ap_ft_impossible">Braucht WPA2-PSK oder WPA3: Ein offenes oder WPA1-gemischtes Netzwerk kann keine Übergabe.</string>
+    <string name="wifi_ap_mobility_domain">Mobility Domain</string>
+    <string name="wifi_ap_domain_moves">Aus der SSID abgeleitet, so wie hostapd es macht. Dieser AP trägt noch die Domain eines früheren Namens; Speichern verschiebt sie, und jeder andere AP oder Knoten namens „%1$s“ passt dann dazu.</string>
+    <string name="wifi_ap_domain_derived">Aus der SSID abgeleitet, so wie hostapd es macht. Jeder AP oder Mesh-Knoten namens „%1$s“ mit demselben Passwort landet in dieser Domain und übergibt Geräte an diesen.</string>
+
+    <plurals name="wifi_radio_off_notice">
+        <item quantity="one">%1$s ist ausgeschaltet. Ein Netzwerk darauf ist gespeichert, sendet aber nie — das nennt LuCI „Wireless is disabled“.</item>
+        <item quantity="other">%1$s sind ausgeschaltet. Ein Netzwerk darauf ist gespeichert, sendet aber nie — das nennt LuCI „Wireless is disabled“.</item>
+    </plurals>
+    <string name="wifi_radio_off_turn_on">%1$s einschalten</string>
+    <string name="wifi_radio_off_adds">Nimmt es in diese Änderung auf</string>
+    <string name="wifi_radio_off_included">In dieser Änderung enthalten</string>
+
+    <string name="wifi_advice_clear">Kanal %1$s ist frei</string>
+    <string name="wifi_advice_least_busy">Kanal %1$s am wenigsten belegt — %2$s</string>
+    <plurals name="wifi_advice_summary_clean">
+        <item quantity="one">%1$d Nachbar, keine Überlappung</item>
+        <item quantity="other">%1$d Nachbarn, keine Überlappung</item>
+    </plurals>
+    <plurals name="wifi_advice_summary_overlap">
+        <item quantity="one">%1$d Nachbar, %2$d überlappend</item>
+        <item quantity="other">%1$d Nachbarn, %2$d überlappend</item>
+    </plurals>
+    <string name="wifi_advice_surveying">%1$s wird gescannt…</string>
+    <string name="wifi_advice_nothing_heard">Nichts empfangen — jeder Kanal ist frei.</string>
+    <string name="wifi_advice_survey_hint">Scanne %1$s, um den freiesten Kanal zu finden.</string>
+    <string name="wifi_use_best">Besten nehmen</string>
+    <string name="wifi_partial_note">Nur der eigene Kanal von %1$s wurde empfangen. Dieser Treiber verlässt seinen Kanal womöglich nicht, solange der AP läuft, also deckt die Bewertung nur einen Kanal ab. Ein Umgebungsscan mit ausgeschaltetem Funkmodul empfängt alles.</string>
+    <string name="wifi_partial_survey">Scan mit Funk aus (~20 s)</string>
+    <string name="wifi_partial_confirm_title">%1$s für den Scan abschalten?</string>
+    <string name="wifi_partial_confirm_body">Jedes Gerät auf %1$s wird für etwa 20 Sekunden getrennt und verbindet sich von selbst wieder. Ist dieses Smartphone darauf, verbindet sich die App neu, sobald das Funkmodul zurück ist. Auf dem Router wird nichts gespeichert.</string>
+    <string name="wifi_partial_survey_now">Jetzt scannen</string>
+
+    <string name="wifi_client_problem_no_network">Wähle ein Netzwerk zum Beitreten.</string>
+    <string name="wifi_client_problem_no_name">Der Uplink braucht einen Schnittstellennamen.</string>
+    <string name="wifi_client_edit_title">%1$s bearbeiten</string>
+    <string name="wifi_client_edit_title_blank">Client bearbeiten</string>
+    <string name="wifi_client_join_title">%1$s beitreten</string>
+    <string name="wifi_client_none_chosen">Kein Netzwerk gewählt</string>
+    <string name="wifi_client_change">Ändern</string>
+    <string name="wifi_client_no_zone">keine</string>
+    <string name="wifi_client_exists">%1$s gibt es schon — Anwenden schreibt diese Schnittstelle neu.</string>
+    <string name="wifi_client_no_move">Die Schnittstelle und ihre Zone sind schon eingerichtet — zu ändern, wohin ein aktiver Uplink gebrückt ist, ist ein Umzug, keine Bearbeitung, und wird hier daher nicht angeboten.</string>
+    <string name="wifi_client_uplink">Als Internet-Uplink nutzen</string>
+    <string name="wifi_client_uplink_body">WAN-Datenverkehr über dieses Netzwerk leiten</string>
+    <string name="wifi_client_repeater">Als Repeater weitersenden</string>
+    <string name="wifi_client_repeater_body">Diese SSID auch von %1$s aussenden</string>
+    <string name="wifi_client_will_run"># das wird ausgeführt</string>
+    <plurals name="wifi_client_more_ops">
+        <item quantity="one">… %1$d weitere · beim Prüfen vollständig gezeigt</item>
+        <item quantity="other">… %1$d weitere · beim Prüfen vollständig gezeigt</item>
+    </plurals>
+    <string name="wifi_client_channel_warning">%1$s folgt dem Kanal dieses Netzwerks, also wechselt jeder AP darauf mit. Ist %2$s nicht erreichbar, bleibt der Client einfach inaktiv — der Router macht das nicht von selbst rückgängig.</string>
+    <string name="wifi_client_channel_warning_blank">%1$s folgt dem Kanal dieses Netzwerks, also wechselt jeder AP darauf mit. Ist es nicht erreichbar, bleibt der Client einfach inaktiv — der Router macht das nicht von selbst rückgängig.</string>
+
+    <string name="wifi_uci_title">UCI-Konfiguration</string>
+    <string name="wifi_uci_reading">wird gelesen…</string>
+    <string name="wifi_uci_show_key">Passphrase zeigen</string>
+    <string name="wifi_uci_hide_key">Passphrase verbergen</string>
+
+    <string name="wifi_delete_uplink">%1$s ist die Upstream-Verbindung dieses Routers. Löschst du sie, ist das Internet des Routers weg, und alles hinter dem Router verliert den Zugang.</string>
+    <string name="wifi_delete_on_air">%1$s sendet gerade. Löschen entfernt das Netzwerk, und seine Geräte verlieren es — auch dieses Smartphone, falls es in dieser SSID ist.</string>
+    <string name="wifi_delete_connected">%1$s ist gerade verbunden. Löschen trennt diese Verbindung.</string>
+    <string name="wifi_delete_leaves_network">Das Löschen von %1$s lässt %2$s und seine Firewall-Zone zurück — entferne sie von Hand, wenn nichts anderes sie nutzt.</string>
+
+    <string name="wifi_radio_enabled">Funkmodul aktiviert</string>
+    <string name="wifi_radio_enabled_on">Netzwerke auf diesem Funkmodul können senden</string>
+    <string name="wifi_radio_enabled_off">Jedes Netzwerk auf diesem Funkmodul ist gespeichert, aber stumm</string>
+    <string name="wifi_radio_off_warning">Das meldet LuCI als „Wireless is disabled“. Nichts auf %1$s wird gesendet, bis es eingeschaltet ist.</string>
+    <string name="wifi_beamforming">Beamforming</string>
+    <string name="wifi_beamforming_on">Sendungen werden auf jedes Gerät ausgerichtet · su/mu_beamformer, beamformee</string>
+    <string name="wifi_beamforming_off">Aus — jeder Frame wird in alle Richtungen gesendet</string>
+    <string name="wifi_beamforming_restart">Greift, wenn das Funkmodul beim Anwenden neu startet.</string>
+    <plurals name="wifi_radio_networks">
+        <item quantity="one">%1$d Netzwerk auf diesem Funkmodul.</item>
+        <item quantity="other">%1$d Netzwerke auf diesem Funkmodul.</item>
+    </plurals>
+    <string name="wifi_txpower_auto_max">Auto (max)</string>
+    <string name="wifi_txpower_auto">Auto</string>
+    <string name="wifi_txpower_auto_at">Auto · %1$d dBm</string>
+    <string name="wifi_txpower_fixed_later">Feste Werte erscheinen, sobald das Funkmodul läuft.</string>
+    <string name="wifi_txpower_capped">Auf %1$d dBm gesetzt, sendet mit %2$d — die Kalibrierung des Treibers begrenzt es dort.</string>
+    <string name="wifi_chart_title">KANAL — %1$s</string>
+    <string name="wifi_chart_scanning">wird gescannt…</string>
+    <plurals name="wifi_chart_heard_partial">
+        <item quantity="one">%1$d empfangen · teilweise</item>
+        <item quantity="other">%1$d empfangen · teilweise</item>
+    </plurals>
+    <plurals name="wifi_chart_heard">
+        <item quantity="one">%1$d Nachbar empfangen</item>
+        <item quantity="other">%1$d Nachbarn empfangen</item>
+    </plurals>
+    <string name="wifi_chart_not_scanned">noch nicht gescannt</string>
+    <string name="wifi_chart_hint">Scanne Access Points in der Nähe, um zu sehen, wie voll dieser Kanal ist.</string>
+
+    <string name="wifi_qr_no_name">Kein QR-Code: Dieses Netzwerk hat keinen Namen dafür.</string>
+    <string name="wifi_qr_no_key">Kein QR-Code: Der Router hat für dieses Netzwerk kein Passwort gespeichert.</string>
+    <string name="wifi_qr_no_owe">Kein QR-Code: Ein Enhanced-Open-Netzwerk (OWE) hat kein Passwort zum Übertragen, und ein iPhone liest so einen Code als einfaches offenes Netzwerk und scheitert beim Beitreten. Gäste wählen es stattdessen aus der WLAN-Liste.</string>
+    <string name="wifi_qr_no_dpp">Kein QR-Code: Ein DPP-Netzwerk (Wi-Fi Easy Connect) nimmt jedes Gerät über einen Konfigurator auf, es gibt also kein Passwort für einen Code.</string>
+    <string name="wifi_qr_no_eap">Kein QR-Code: WPA-Enterprise meldet jedes Gerät über einen RADIUS-Server mit eigener Anmeldung an, es gibt also kein gemeinsames Passwort für einen Code.</string>
+    <string name="wifi_qr_no_unknown">Kein QR-Code: WrtPulse kennt die Verschlüsselung „%1$s“ nicht und kann daher nicht sagen, wie man beitritt.</string>
+
+    <string name="country_title">Land</string>
+    <string name="country_no_router">Verbinde dich mit einem Router, um die Regulierungsdomäne festzulegen.</string>
+    <string name="country_world">Welt (am strengsten)</string>
+    <string name="country_search_hint">Länder suchen</string>
+    <string name="country_applied">Angewendet · Funkmodule melden jetzt %1$s</string>
+    <string name="country_applied_nothing">Angewendet · Funkmodule melden jetzt nichts</string>
+    <string name="country_failed_refused">der Router hat die Änderung abgelehnt</string>
+    <string name="country_section_now">JETZT AUF DEM ROUTER</string>
+    <string name="country_tag_unset">nicht gesetzt</string>
+    <string name="country_unset_body">Es ist keine Domäne gesetzt. Der Treiber fällt auf die Welt-Domäne zurück, die strengste, die es gibt.</string>
+    <string name="country_no_radios">keine Funkmodule</string>
+    <string name="country_warn_disagree">Die Funkmodule sind sich bei der Domäne nicht einig. Ein Router steht in einem Land, daher lohnt sich die Korrektur, egal welcher Wert stimmt.</string>
+    <string name="country_warn_partial">Einige Funkmodule haben keine Domäne gesetzt. Sie fallen auf die Welt-Domäne zurück und laufen daher eingeschränkter als die anderen — ein Land hier zu wählen setzt sie alle.</string>
+    <string name="country_already_set">Ist schon so gesetzt.</string>
+    <string name="country_section_pending">WÜRDE ANGEWENDET</string>
+    <plurals name="country_other_pending">
+        <item quantity="one">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderung. Anwenden hier übernimmt sie mit — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
+        <item quantity="other">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderungen. Anwenden hier übernimmt sie mit — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
+    </plurals>
+    <string name="country_apply">Anwenden</string>
+    <string name="country_discard">Diese Änderung verwerfen</string>
+    <string name="country_tag_current">AKTUELL</string>
+    <string name="country_warn_channel_illegal">%1$s ist fest auf Kanal %2$d gesetzt, den %3$s nicht erlaubt. Stell es auf auto, sonst kommt das Funkmodul nicht wieder hoch.</string>
+    <string name="country_warn_channel_14">%1$s ist fest auf Kanal 14 gesetzt, den nur Japan erlaubt.</string>
+    <string name="country_warn_channel_pinned">%1$s ist fest auf Kanal %2$d gesetzt. Erlaubt %3$s ihn nicht, bleibt das Funkmodul aus — auto ist beim Wechsel der Domäne die sichere Wahl.</string>
+    <string name="country_warn_world">Die Welt-Domäne ist die Schnittmenge der Regeln aller Länder, also die strengste Einstellung, und kann Kanäle streichen, die du heute nutzt.</string>
+    <string name="country_warn_power">Die Domäne begrenzt auch die Sendeleistung, die Reichweite kann sich also in beide Richtungen ändern.</string>
+    <string name="country_warn_no_database">Diese App hat keine Rechtsdatenbank Kanal für Kanal — der Treiber des Routers entscheidet. Kommt ein Funkmodul nicht zurück, stell seinen Kanal auf auto.</string>
+
+    <string name="guest_label">Gast-WLAN</string>
+    <string name="iot_label">IoT-WLAN</string>
+    <string name="guest_name">Gastnetz</string>
+    <string name="iot_name">IoT-Netz</string>
+    <string name="guest_journal_screen">Netzwerk › WLAN › Gastnetz</string>
+    <string name="iot_journal_screen">Netzwerk › WLAN › IoT-Netz</string>
+    <string name="guest_error_load">Gastnetz konnte nicht gelesen werden: %1$s</string>
+    <string name="iot_error_load">IoT-Netz konnte nicht gelesen werden: %1$s</string>
+    <string name="guest_done_up">Gastnetz ist aktiv.</string>
+    <string name="iot_done_up">IoT-Netz ist aktiv.</string>
+    <string name="guest_done_removed">Gastnetz entfernt.</string>
+    <string name="iot_done_removed">IoT-Netz entfernt.</string>
+    <string name="guest_done_on">Gastnetz eingeschaltet.</string>
+    <string name="iot_done_on">IoT-Netz eingeschaltet.</string>
+    <string name="guest_done_off">Gastnetz ausgeschaltet.</string>
+    <string name="iot_done_off">IoT-Netz ausgeschaltet.</string>
+    <string name="guest_notice_link_dropped">Die Verbindung brach beim Neuladen ab, was im WLAN zu erwarten ist.</string>
+    <string name="guest_title_create">Gastnetz anlegen</string>
+    <string name="iot_title_create">IoT-Netz anlegen</string>
+    <string name="guest_title_remove">Gastnetz entfernen</string>
+    <string name="iot_title_remove">IoT-Netz entfernen</string>
+    <string name="guest_title_on">Gastnetz einschalten</string>
+    <string name="iot_title_on">IoT-Netz einschalten</string>
+    <string name="guest_title_off">Gastnetz ausschalten</string>
+    <string name="iot_title_off">IoT-Netz ausschalten</string>
+    <string name="guest_reading">Router wird gelesen…</string>
+    <string name="guest_create_intro">Eine eigene SSID, die ins Internet kommt, aber nicht in dein LAN — eigenes Subnetz, eigenes DHCP, per Firewall von allem anderen getrennt.</string>
+    <string name="iot_create_intro">Eine eigene SSID für Smart-Home-Geräte. Sie kommen ins Internet, dein LAN erreicht sie, und sie erreichen dein LAN nicht — eigenes Subnetz, eigenes DHCP, per Firewall getrennt.</string>
+    <string name="guest_label_name">NETZWERKNAME</string>
+    <string name="guest_label_open">OFFEN — KEIN PASSWORT</string>
+    <string name="guest_open_note">Jeder in Reichweite kann beitreten. Okay für ein Netz wie im Café; lass die Isolierung an.</string>
+    <string name="guest_label_bands">BÄNDER</string>
+    <string name="guest_label_bands_24">BÄNDER — STANDARDMÄSSIG NUR 2.4 GHz</string>
+    <string name="guest_isolate">Geräte isolieren</string>
+    <string name="guest_isolate_note">Gäste sehen einander nicht — nur das Internet.</string>
+    <string name="iot_isolate_note">Geräte sehen einander nicht. Standardmäßig aus — Hubs, Casting und Lampen brauchen das oft.</string>
+    <string name="guest_create_summary">Gäste bekommen %1$s · nur Internet · angewendet auf wireless, network, dhcp, firewall.</string>
+    <string name="iot_create_summary">Geräte bekommen %1$s · Internet, aus deinem LAN erreichbar · angewendet auf wireless, network, dhcp, firewall.</string>
+    <string name="guest_creating">Wird angelegt…</string>
+    <string name="guest_pick_band">Wähle ein Band</string>
+    <string name="guest_action_create">Gastnetz anlegen</string>
+    <string name="iot_action_create">IoT-Netz anlegen</string>
+    <string name="guest_state_on_air">sendet</string>
+    <string name="guest_state_off">ausgeschaltet</string>
+    <string name="guest_state_open">offen</string>
+    <string name="guest_mirrored">Eine Kopie des Gastnetzes von %1$s. Dieser Router ist ein Mesh-Knoten, daher werden SSID, Passwort und Firewall auf %1$s festgelegt und hierher übertragen; Geräte darin bekommen ihre Adresse von %1$s.</string>
+    <string name="iot_mirrored">Eine Kopie des IoT-Netzes von %1$s. Dieser Router ist ein Mesh-Knoten, daher werden SSID, Passwort und Firewall auf %1$s festgelegt und hierher übertragen; Geräte darin bekommen ihre Adresse von %1$s.</string>
+    <string name="guest_mirrored_unnamed">Eine Kopie des Gastnetzes seines Hauptrouters. Dieser Router ist ein Mesh-Knoten, daher werden SSID, Passwort und Firewall auf seinem Hauptrouter festgelegt und hierher übertragen; Geräte darin bekommen ihre Adresse vom Hauptrouter.</string>
+    <string name="iot_mirrored_unnamed">Eine Kopie des IoT-Netzes seines Hauptrouters. Dieser Router ist ein Mesh-Knoten, daher werden SSID, Passwort und Firewall auf seinem Hauptrouter festgelegt und hierher übertragen; Geräte darin bekommen ihre Adresse vom Hauptrouter.</string>
+    <string name="guest_node_none">Dieser Router ist ein Mesh-Knoten von %1$s und betreibt daher kein eigenes Gastnetz. Leg eins auf %1$s an und übertrage das WLAN von dessen Mesh-Seite an die Knoten; es erscheint hier auf den Bändern, die dieser Router hat.</string>
+    <string name="iot_node_none">Dieser Router ist ein Mesh-Knoten von %1$s und betreibt daher kein eigenes IoT-Netz. Leg eins auf %1$s an und übertrage das WLAN von dessen Mesh-Seite an die Knoten; es erscheint hier auf den Bändern, die dieser Router hat.</string>
+    <string name="guest_node_none_unnamed">Dieser Router ist ein Mesh-Knoten seines Hauptrouters und betreibt daher kein eigenes Gastnetz. Leg eins auf dem Hauptrouter an und übertrage das WLAN von dessen Mesh-Seite an die Knoten; es erscheint hier auf den Bändern, die dieser Router hat.</string>
+    <string name="iot_node_none_unnamed">Dieser Router ist ein Mesh-Knoten seines Hauptrouters und betreibt daher kein eigenes IoT-Netz. Leg eins auf dem Hauptrouter an und übertrage das WLAN von dessen Mesh-Seite an die Knoten; es erscheint hier auf den Bändern, die dieser Router hat.</string>
+    <string name="guest_open_primary">%1$s öffnen</string>
+    <string name="guest_cd_copy">kopieren</string>
+    <string name="guest_action_remove">Gastnetz entfernen</string>
+    <string name="iot_action_remove">IoT-Netz entfernen</string>
+    <string name="guest_remove_hold">Halten — entfernt das ganze Netz</string>
+    <string name="guest_remove_note">Löscht die Gast-SSID, ihr Subnetz, ihren DHCP-Pool und ihre Firewall-Zone.</string>
+    <string name="iot_remove_note">Löscht die IoT-SSID, ihr Subnetz, ihren DHCP-Pool und ihre Firewall-Zone.</string>
+
+    <string name="share_title">%1$s teilen</string>
+    <string name="share_cd_qr">QR-Code für %1$s</string>
+    <string name="share_error_draw">Der Code konnte nicht gezeichnet werden.</string>
+    <string name="share_state_hidden">versteckt</string>
+    <string name="share_cd_copy">Passwort kopieren</string>
+    <string name="share_hint">Richte eine Smartphone-Kamera auf den Code, um beizutreten. Nichts muss getippt werden.</string>
+    <string name="share_image_open">Es ist ein offenes Netzwerk: Das geteilte Bild enthält seinen Namen und kein Passwort.</string>
+    <string name="share_image_key">Das geteilte Bild enthält das Passwort im Klartext.</string>
+    <string name="share_pending">Änderungen an diesem Netzwerk warten aufs Anwenden. Der Code gilt für das Netzwerk, wie es jetzt läuft.</string>
+    <string name="share_making">Bild wird erstellt…</string>
+    <string name="share_as_image">Als Bild teilen</string>
+    <string name="share_error_image">Bild konnte nicht erstellt werden: %1$s</string>
+    <string name="share_error_folder">%1$s kann nicht angelegt werden</string>
+    <string name="share_error_png">PNG-Kodierung fehlgeschlagen</string>
+    <string name="share_clip_label">WLAN-Passwort</string>
+    <string name="share_card_kicker">WLAN</string>
+    <string name="share_card_hidden">VERSTECKT</string>
+    <string name="share_card_open">Offenes Netzwerk, kein Passwort</string>
+    <string name="share_card_hint">Richte eine Smartphone-Kamera auf den Code, um beizutreten.</string>
+
+    <string name="wifi_review_runs_on">Diese Befehle laufen beim Anwenden auf %1$s.</string>
+    <string name="wifi_review_drop">Das WLAN fällt für ~15 s aus, während die Funkmodule neu laden. Geräte verbinden sich von selbst wieder. Ist dieses Smartphone in diesem WLAN, verbindet sich auch die App neu.</string>
+    <plurals name="wifi_review_drop_clients">
+        <item quantity="one">Das WLAN fällt für ~15 s aus, während die Funkmodule neu laden. %1$d Gerät verbindet sich von selbst wieder. Ist dieses Smartphone in diesem WLAN, verbindet sich auch die App neu.</item>
+        <item quantity="other">Das WLAN fällt für ~15 s aus, während die Funkmodule neu laden. %1$d Geräte verbinden sich von selbst wieder. Ist dieses Smartphone in diesem WLAN, verbindet sich auch die App neu.</item>
+    </plurals>
+    <plurals name="wifi_review_mesh_note">
+        <item quantity="one">%1$d Mesh-Knoten trägt das WLAN dieses Routers. Er bekommt diese Änderungen zuerst, dann wendet dieser Router sie an, damit ein Kanalwechsel die Mesh-Verbindung hält.</item>
+        <item quantity="other">%1$d Mesh-Knoten tragen das WLAN dieses Routers. Sie bekommen diese Änderungen zuerst, dann wendet dieser Router sie an, damit ein Kanalwechsel die Mesh-Verbindung hält.</item>
+    </plurals>
+</resources>
