@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish (#18). Translator notes and context are in values/strings_dashboard.xml. -->
+<resources>
+    <string name="dashboard_stat_uptime">TIEMPO ACTIVO</string>
+    <string name="dashboard_stat_load">CARGA 1M</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">RAM</string>
+    <string name="dashboard_gauge_flash">FLASH</string>
+    <string name="dashboard_gauge_temp">TEMP</string>
+    <string name="dashboard_upstream">ENLACE ASCENDENTE · %1$s</string>
+    <string name="dashboard_tag_client">CLIENTE</string>
+    <string name="dashboard_waiting">ESPERANDO</string>
+    <string name="dashboard_live">EN VIVO</string>
+    <string name="dashboard_cd_copy_ip">copiar IP del enlace ascendente</string>
+    <string name="dashboard_via">vía %1$s</string>
+    <string name="dashboard_metric">métrica %1$d</string>
+    <string name="dashboard_window">ventana de 60 s</string>
+    <string name="dashboard_totals_since_boot">desde el arranque · ↓ %1$s · ↑ %2$s</string>
+    <string name="dashboard_totals_since">desde %1$s · ↓ %2$s · ↑ %3$s</string>
+    <string name="dashboard_also_up">TAMBIÉN ACTIVO</string>
+    <string name="dashboard_ssid_waiting">Esperando el estado del Wi-Fi…</string>
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="one">disp.</item>
+        <item quantity="many">disp.</item>
+        <item quantity="other">disp.</item>
+    </plurals>
+    <string name="dashboard_reboot">Reiniciar</string>
+    <string name="dashboard_speedtest">Prueba de velocidad</string>
+    <string name="dashboard_temp_title">Temperatura</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="one">%1$d sensor</item>
+        <item quantity="many">%1$d sensores</item>
+        <item quantity="other">%1$d sensores</item>
+    </plurals>
+    <string name="dashboard_temp_body">El sensor más caliente aparece en el recuadro del panel. Las barras van de 0 a 100 °C.</string>
+    <string name="dashboard_temp_note">Se lee en el mismo sondeo agrupado que la CPU y la RAM, así que se actualiza con ellas. Un router sin sensores no tiene recuadro; uno con solo sensores de disco tiene un recuadro con una única lectura al conectar. Los sensores de disco se leen una vez al abrir esta hoja: consultarlos periódicamente puede impedir que un disco entre en reposo.</string>
+    <string name="dashboard_root_title">root no tiene contraseña</string>
+    <string name="dashboard_root_body">Cualquiera en tu red puede iniciar sesión en este router. Pon una contraseña antes que nada.</string>
+    <string name="dashboard_root_set">Establecer contraseña</string>
+    <string name="dashboard_root_dismiss">No volver a recordar</string>
+    <string name="dashboard_root_dismissed">No te lo volveremos a recordar para este router. La contraseña de root está en Sistema cuando la necesites.</string>
+    <string name="dashboard_rate_title">Valora WrtPulse en Google Play</string>
+    <string name="dashboard_rate_body">Sin anuncios, sin rastreo, sin cuenta. Las valoraciones ayudan a otros usuarios de OpenWrt a encontrar la app.</string>
+    <string name="dashboard_rate_meta">En uso desde el %1$s</string>
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="one">En uso desde el %1$s · %2$d router</item>
+        <item quantity="many">En uso desde el %1$s · %2$d routers</item>
+        <item quantity="other">En uso desde el %1$s · %2$d routers</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">Valorar en Play</string>
+    <string name="dashboard_rate_decline">No, gracias</string>
+    <string name="dashboard_rate_declined">No te lo volveremos a pedir. Las valoraciones y los informes de problemas están en Sistema cuando quieras.</string>
+    <string name="dashboard_reboot_title">¿Reiniciar %1$s?</string>
+    <string name="dashboard_reboot_body">El Wi-Fi e internet se cortan uno o dos minutos mientras se reinicia. La app se vuelve a conectar sola cuando el router vuelva.</string>
+    <string name="dashboard_reboot_hold">Mantén pulsado para reiniciar</string>
+    <string name="dashboard_hold_hint">Mantén 3 s para confirmar</string>
+    <string name="dashboard_reboot_sent_down">Reinicio enviado — el router se desconectará en un momento</string>
+    <string name="dashboard_reboot_sent">Reinicio enviado</string>
+    <string name="dashboard_speed_title">Medir la velocidad de descarga</string>
+    <plurals name="dashboard_speed_body">
+        <item quantity="one">El router descarga hasta %1$d MB de %2$s y sube la misma cantidad, %3$d s como máximo en cada sentido. Esto consume datos de tu conexión a internet.</item>
+        <item quantity="many">El router descarga hasta %1$d MB de %2$s y sube la misma cantidad, %3$d s como máximo en cada sentido. Esto consume datos de tu conexión a internet.</item>
+        <item quantity="other">El router descarga hasta %1$d MB de %2$s y sube la misma cantidad, %3$d s como máximo en cada sentido. Esto consume datos de tu conexión a internet.</item>
+    </plurals>
+    <string name="dashboard_speed_leg">%1$s · %2$s s</string>
+    <string name="dashboard_speed_downloading">Descargando…</string>
+    <string name="dashboard_speed_uploading">Subiendo…</string>
+    <string name="dashboard_speed_down_failed">La descarga falló — ¿está el router conectado a internet?</string>
+    <string name="dashboard_speed_up_failed">La subida falló — ¿está el router conectado a internet?</string>
+</resources>

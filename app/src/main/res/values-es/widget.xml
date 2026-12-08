@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Estado del router</string>
+    <string name="widget_description">Velocidad de bajada/subida, dispositivos y tiempo activo de un router guardado, actualizados cada 15 minutos mientras estás en Wi-Fi.</string>
+    <string name="widget_note_waiting_wifi">esperando su Wi-Fi</string>
+    <string name="widget_note_waiting_first">esperando la primera comprobación</string>
+    <string name="widget_note_waiting_answer">esperando a que responda</string>
+    <string name="widget_note_down">no responde</string>
+    <string name="widget_note_off_wifi">sin Wi-Fi</string>
+    <string name="widget_note_away">sin respuesta en esta red</string>
+    <string name="widget_note_average">media de %1$s</string>
+    <string name="widget_note_rate_next">velocidad tras la próxima comprobación</string>
+    <string name="widget_note_key_changed">la clave de host cambió · abre la app</string>
+    <string name="widget_note_key_elsewhere">aquí responde otra clave · abre la app</string>
+    <string name="widget_note_refused">inicio de sesión rechazado</string>
+    <string name="widget_note_confirm_key">confirma su clave en la app</string>
+    <string name="widget_note_no_sign_in">sin inicio de sesión guardado</string>
+    <string name="widget_updated">actualizado %1$s</string>
+    <string name="widget_from">de %1$s</string>
+    <string name="widget_preview_updated">actualizado 21:07</string>
+    <string name="widget_refreshing">actualizando…</string>
+    <string name="widget_cd_refresh">Actualizar %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivos</item>
+        <item quantity="other">%1$d dispositivos</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s dispositivos</string>
+    <string name="widget_cell_clients">DISPOSITIVOS</string>
+    <string name="widget_cell_uptime">TIEMPO ACTIVO</string>
+    <string name="widget_unset_title">Sin router</string>
+    <string name="widget_unset_body">Su router se quitó de WrtPulse. Mantén pulsado el widget para elegir otro o quitarlo.</string>
+    <string name="widget_config_title">Widget del router</string>
+    <string name="widget_config_intro">Velocidad de bajada/subida, dispositivos y tiempo activo en la pantalla de inicio. Al tocarlo se abre el Panel de ese router.</string>
+    <string name="widget_config_none">Aún no hay routers guardados. Añade uno en WrtPulse primero y luego vuelve a colocar el widget.</string>
+    <string name="widget_config_section">MOSTRAR</string>
+    <plurals name="widget_config_cost">
+        <item quantity="one">Para mantenerlo al día, cada %1$d minuto el teléfono abre una breve sesión SSH con el router y lee unos 20 kB, iniciando sesión con las credenciales guardadas sin pedir el bloqueo de pantalla. Solo lee y (salvo que las alertas de este router estén configuradas para comprobar desde cualquier red) solo en Wi-Fi o Ethernet, la misma comprobación de casa que usan las alertas. El botón de actualizar hace una comprobación ahora. Quita el widget, con todas las alertas desactivadas, y no se ejecuta nada en segundo plano.</item>
+        <item quantity="many">Para mantenerlo al día, cada %1$d minutos el teléfono abre una breve sesión SSH con el router y lee unos 20 kB, iniciando sesión con las credenciales guardadas sin pedir el bloqueo de pantalla. Solo lee y (salvo que las alertas de este router estén configuradas para comprobar desde cualquier red) solo en Wi-Fi o Ethernet, la misma comprobación de casa que usan las alertas. El botón de actualizar hace una comprobación ahora. Quita el widget, con todas las alertas desactivadas, y no se ejecuta nada en segundo plano.</item>
+        <item quantity="other">Para mantenerlo al día, cada %1$d minutos el teléfono abre una breve sesión SSH con el router y lee unos 20 kB, iniciando sesión con las credenciales guardadas sin pedir el bloqueo de pantalla. Solo lee y (salvo que las alertas de este router estén configuradas para comprobar desde cualquier red) solo en Wi-Fi o Ethernet, la misma comprobación de casa que usan las alertas. El botón de actualizar hace una comprobación ahora. Quita el widget, con todas las alertas desactivadas, y no se ejecuta nada en segundo plano.</item>
+    </plurals>
+    <string name="widget_config_add">Añadir widget</string>
+    <string name="widget_config_change">Mostrar este router</string>
+</resources>

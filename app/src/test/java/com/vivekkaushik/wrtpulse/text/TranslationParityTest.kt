@@ -26,7 +26,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de")
+    private val COMPLETE = setOf("de", "es")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -148,15 +148,29 @@ class TranslationParityTest {
         }
     }
 
+    /** Loads [lang]'s dates_* strings into [TextDates]. */
+    private fun useDatesOf(lang: String) {
+        val items = translations.getValue(lang)
+        fun value(name: String) = items.getValue(name).texts.values.single()
+        TextDates.use(value("dates_locale"), value("dates_day_month"), value("dates_day_month_year"), value("dates_weekday_day_month"))
+    }
+
     @Test
     fun `German dates read as German`() {
-        val de = translations.getValue("de")
-        fun value(name: String) = de.getValue(name).texts.values.single()
-        TextDates.use(value("dates_locale"), value("dates_day_month"), value("dates_day_month_year"), value("dates_weekday_day_month"))
+        useDatesOf("de")
         val day = LocalDate.of(2026, 12, 3)
         assertEquals("3. Dez.", TextDates.dayMonth.format(day))
         assertEquals("3. Dez. 2026", TextDates.dayMonthYear.format(day))
         assertEquals("Do., 3. Dez.", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Spanish dates read as Spanish`() {
+        useDatesOf("es")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3 dic", TextDates.dayMonth.format(day))
+        assertEquals("3 dic 2026", TextDates.dayMonthYear.format(day))
+        assertEquals("jue, 3 dic", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test
