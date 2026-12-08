@@ -1,0 +1,5 @@
+• Now in German, Spanish and Brazilian Portuguese, following your phone's language. On Android 13+ you can pick one for this app alone in its system settings.
+• Dates follow the app's language.
+• Terminal: a tab whose connection dropped in the background reconnects, and keys typed meanwhile go to the new shell.
+• Terminal: the caret sits at the cursor; drag the space bar to move it.
+• Fixed: a closed tab's shell kept running on the router; accented characters could garble.
