@@ -339,7 +339,7 @@
     <string name="mesh_journal_aps_back">todos os APs de volta no ar com um canal</string>
     <string name="mesh_journal_rollback_disarmed">armada · desarmada</string>
     <string name="mesh_journal_rollback_app">armada · reversão feita pelo app</string>
-    <string name="mesh_journal_rollback_unconfirmed">armada · não confirmado; o vigia do roteador restaura a configuração Wi-Fi anterior</string>
+    <string name="mesh_journal_rollback_unconfirmed">armada · sem confirmação; o vigia do roteador restaura a configuração Wi-Fi anterior</string>
     <string name="mesh_journal_rollback_none">nenhuma armada</string>
     <string name="mesh_error_rolled_back">Revertido: os SSIDs não voltaram em %1$d s. As configurações Wi-Fi anteriores foram restauradas.</string>
     <string name="mesh_error_rolled_back_rejected">Revertido: os SSIDs não voltaram em %1$d s — o hostapd rejeitou %2$s. As configurações Wi-Fi anteriores foram restauradas.</string>
@@ -1861,7 +1861,7 @@
     <string name="firewall_rollback_kept_new">armada %1$d s · o roteador manteve as novas regras</string>
     <string name="firewall_rollback_watcher_kept">armada %1$d s · o vigia constatou que foi mantido</string>
     <string name="firewall_rollback_not_armed">não armada: nada foi confirmado</string>
-    <string name="firewall_rollback_unconfirmed">armada %1$d s · não confirmado; o vigia do roteador restaura o firewall anterior</string>
+    <string name="firewall_rollback_unconfirmed">armada %1$d s · sem confirmação; o vigia do roteador restaura o firewall anterior</string>
     <string name="firewall_sched_waiting">Aguardando o vigia do roteador, que restaura o firewall anterior %1$d s após Aplicar, a menos que a confirmação tenha chegado; depois, lendo o firewall de novo.</string>
     <string name="firewall_sched_kept">O roteador manteve a alteração: uma leitura feita quando o vigia já devia ter agido encontra o agendamento no uci, e nada restaurou o firewall anterior.</string>
     <string name="firewall_sched_kept_unchecked">O roteador manteve a alteração no uci, e nada restaurou o firewall anterior, mas o conjunto de regras ativo não foi relido, então não está confirmado que o fw4 a carregou.</string>

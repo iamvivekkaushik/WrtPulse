@@ -60,7 +60,7 @@
     <string name="common_journal_reread">relido após o recarregamento, como estava pendente</string>
     <string name="common_rollback_disarmed">armada %1$d s · desarmada</string>
     <string name="common_rollback_armed">armada %1$d s</string>
-    <string name="common_rollback_unconfirmed">armada %1$d s · não confirmada; o vigia do roteador restaura a configuração anterior</string>
+    <string name="common_rollback_unconfirmed">armada %1$d s · sem confirmação; o vigia do roteador restaura a configuração anterior</string>
     <string name="common_rollback_put_back">armada %1$d s · o roteador restaurou a configuração anterior</string>
     <string name="common_off">desativado</string>
     <string name="common_no_answer">sem resposta</string>
