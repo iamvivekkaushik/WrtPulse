@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -269,6 +270,20 @@ class TerminalReconnectTest {
         runCurrent()
         assertEquals(2, client.shells.size)
         assertEquals(1, sessions.tabs.size)
+    }
+
+    @Test
+    fun `closing a tab hangs up its shell, and only its shell`() = runTest {
+        val sessions = openTerminal()
+        sessions.open()
+        runCurrent()
+        sessions.close(0)
+        runCurrent()
+        assertTrue(client.shells[0].closed)
+        assertFalse(client.shells[1].closed)
+        sessions.closeAll()
+        runCurrent()
+        assertTrue(client.shells[1].closed)
     }
 
     /** A router that kills each new shell, or a link that drops each connection, is not spun on. */
