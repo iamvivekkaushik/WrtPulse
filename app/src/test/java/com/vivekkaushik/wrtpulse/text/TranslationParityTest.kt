@@ -26,7 +26,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de", "es")
+    private val COMPLETE = setOf("de", "es", "pt-rBR")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -133,15 +133,24 @@ class TranslationParityTest {
         }
     }
 
+    /**
+     * A string as `getString` returns it: the XML keeps aapt's escapes, so a date pattern's
+     * quoted literal is written `\'de\'` in the file and reaches [TextDates] as `'de'`.
+     */
+    private fun unescaped(text: String) = Regex("""\\(.)""").replace(text) { it.groupValues[1] }
+
+    /** [name]'s text in [items] as the app reads it, or null when the translation lacks it. */
+    private fun dateString(items: Map<String, Item>, name: String) = items[name]?.texts?.values?.single()?.let(::unescaped)
+
     @Test
     fun `every translation's date patterns work`() {
         translations.forEach { (lang, items) ->
-            val tag = items["dates_locale"]?.texts?.values?.single() ?: return@forEach
+            val tag = dateString(items, "dates_locale") ?: return@forEach
             val ok = TextDates.use(
                 tag,
-                items["dates_day_month"]?.texts?.values?.single() ?: "d MMM",
-                items["dates_day_month_year"]?.texts?.values?.single() ?: "d MMM yyyy",
-                items["dates_weekday_day_month"]?.texts?.values?.single() ?: "EEE d MMM",
+                dateString(items, "dates_day_month") ?: "d MMM",
+                dateString(items, "dates_day_month_year") ?: "d MMM yyyy",
+                dateString(items, "dates_weekday_day_month") ?: "EEE d MMM",
             )
             assertTrue("values-$lang: a dates_* pattern or the tag \"$tag\" can't be used", ok)
             assertEquals("values-$lang: dates_locale", lang.substringBefore("-r"), TextDates.locale.language)
@@ -151,7 +160,7 @@ class TranslationParityTest {
     /** Loads [lang]'s dates_* strings into [TextDates]. */
     private fun useDatesOf(lang: String) {
         val items = translations.getValue(lang)
-        fun value(name: String) = items.getValue(name).texts.values.single()
+        fun value(name: String) = dateString(items, name) ?: error("values-$lang lacks $name")
         TextDates.use(value("dates_locale"), value("dates_day_month"), value("dates_day_month_year"), value("dates_weekday_day_month"))
     }
 
@@ -171,6 +180,15 @@ class TranslationParityTest {
         assertEquals("3 dic", TextDates.dayMonth.format(day))
         assertEquals("3 dic 2026", TextDates.dayMonthYear.format(day))
         assertEquals("jue, 3 dic", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Brazilian dates read as Brazilian, quoted words and all`() {
+        useDatesOf("pt-rBR")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3 de dez.", TextDates.dayMonth.format(day))
+        assertEquals("3 de dez. de 2026", TextDates.dayMonthYear.format(day))
+        assertEquals("qui., 3 de dez.", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test

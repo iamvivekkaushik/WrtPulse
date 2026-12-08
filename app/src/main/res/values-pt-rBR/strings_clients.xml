@@ -1,0 +1,455 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brazilian Portuguese (#18). Translator notes and context are in values/strings_clients.xml. -->
+<resources>
+    <string name="clients_title">Dispositivos</string>
+    <string name="clients_cd_usage">histórico de uso</string>
+    <string name="clients_cd_search">pesquisar</string>
+
+    <string name="clients_filter_all">Todos %1$d</string>
+    <string name="clients_filter_wireless">Wi-Fi %1$d</string>
+    <string name="clients_filter_wired">Com fio %1$d</string>
+    <string name="clients_filter_paused">Pausados %1$d</string>
+    <string name="clients_filter_blocked">Bloqueados %1$d</string>
+    <string name="clients_filter_offline">Offline %1$d</string>
+    <string name="clients_nlbw_blurb">Adiciona ao roteador um pequeno serviço que mede o uso de banda.</string>
+
+    <string name="clients_period_today">hoje</string>
+    <string name="clients_period_this">este período</string>
+    <string name="clients_waiting">Aguardando o roteador…</string>
+    <string name="clients_nothing_here">Nada aqui</string>
+    <string name="clients_pauses_end_note">Cada pausa termina no roteador no horário dela, com ou sem este celular. Uma regra expirada é removida na próxima vez que o app se conectar.</string>
+
+    <string name="clients_busiest">maior uso: %1$s · %2$s</string>
+    <string name="clients_by_usage">Por uso</string>
+    <string name="clients_by_usage_on">Por uso ✓</string>
+    <string name="clients_nlbw_offer_title">Uso por dispositivo</string>
+    <string name="clients_nlbw_offer_body">Instale o nlbwmon no roteador para medir cada dispositivo</string>
+
+    <string name="clients_rename_title">Renomear dispositivo</string>
+    <string name="clients_rename_label">NOME</string>
+    <string name="clients_rename_save">Salvar nome</string>
+    <string name="clients_static_title">IP fixo para %1$s</string>
+    <string name="clients_static_label">ENDEREÇO IP</string>
+    <string name="clients_static_reserve">Reservar</string>
+    <string name="clients_wol_title">Wake-on-LAN precisa do etherwake</string>
+    <string name="clients_wol_blurb">O roteador não tem como enviar o pacote mágico. O etherwake é uma pequena ferramenta que faz só isso, sem nenhum serviço rodando em segundo plano.</string>
+
+    <string name="clients_wol_then">Acordar %1$s</string>
+    <string name="clients_cd_rename">renomear</string>
+
+    <string name="clients_tag_paused">PAUSADO</string>
+    <string name="clients_tag_static">IP FIXO</string>
+    <string name="clients_tag_blocked">BLOQUEADO</string>
+    <string name="clients_tag_bedtime">HORA DE DORMIR</string>
+    <string name="clients_tag_offline">OFFLINE</string>
+
+    <string name="clients_reserved_pending">reservado %1$s · vale na próxima renovação</string>
+    <string name="clients_offline">offline</string>
+
+    <string name="clients_rate_down">↓ %1$s Mb/s</string>
+    <string name="clients_rate_up">↑ %1$s Mb/s</string>
+
+    <string name="clients_dbm">%1$d dBm</string>
+    <string name="clients_no_lease">sem concessão</string>
+
+    <plurals name="clients_lease_h">
+        <item quantity="one">concessão %1$d h</item>
+        <item quantity="many">concessão %1$d h</item>
+        <item quantity="other">concessão %1$d h</item>
+    </plurals>
+    <plurals name="clients_lease_min">
+        <item quantity="one">concessão %1$d min</item>
+        <item quantity="many">concessão %1$d min</item>
+        <item quantity="other">concessão %1$d min</item>
+    </plurals>
+
+    <string name="clients_usage_today">USO · HOJE</string>
+    <string name="clients_usage_period">USO · ESTE PERÍODO</string>
+
+    <string name="clients_apps_today">hoje: %1$s</string>
+
+    <string name="clients_action_unblock">Desbloquear</string>
+    <string name="clients_action_resume">Retomar agora</string>
+    <string name="clients_action_change_time">Alterar horário</string>
+    <string name="clients_action_block">Bloquear</string>
+    <string name="clients_action_pause">Pausar</string>
+    <string name="clients_action_unstatic">Remover IP fixo</string>
+    <string name="clients_action_static">IP fixo</string>
+    <string name="clients_action_wol">WoL</string>
+    <string name="clients_action_rename">Renomear</string>
+    <string name="clients_action_schedule">Agendar</string>
+
+    <string name="clients_pause_needs_fw4">uma pausa precisa do firewall4 (OpenWrt 22.03 ou mais recente) para terminar sozinha; este roteador usa fw3</string>
+
+    <string name="clients_paused_until_read_back">Pausado até %1$s — relido do roteador</string>
+
+    <string name="clients_window_n">Janela %1$d</string>
+
+    <plurals name="clients_schedule_more">
+        <item quantity="one">mais %1$d</item>
+        <item quantity="many">mais %1$d</item>
+        <item quantity="other">mais %1$d</item>
+    </plurals>
+
+    <string name="clients_no_internet">sem internet · %1$s</string>
+
+    <string name="clients_resumes">volta às %1$s</string>
+    <string name="clients_paused_offline">offline agora · a pausa continua se ele voltar</string>
+    <string name="clients_paused_wired">ainda no cabo · LAN acessível</string>
+
+    <string name="clients_paused_wifi">ainda no Wi-Fi</string>
+    <string name="clients_lan_reachable">LAN acessível</string>
+
+    <string name="clients_cd_blocked">bloqueado</string>
+    <string name="clients_cd_paused">pausado</string>
+    <string name="clients_cd_bedtime">agendamento em vigor</string>
+    <string name="clients_cd_offline">offline</string>
+    <string name="clients_cd_wired">com fio</string>
+
+    <string name="clients_pause_no_answer">O roteador não respondeu</string>
+
+    <plurals name="clients_pause_choice_min">
+        <item quantity="one">%1$d MIN</item>
+        <item quantity="many">%1$d MIN</item>
+        <item quantity="other">%1$d MIN</item>
+    </plurals>
+    <plurals name="clients_pause_choice_hour">
+        <item quantity="one">%1$d HORA</item>
+        <item quantity="many">%1$d HORAS</item>
+        <item quantity="other">%1$d HORAS</item>
+    </plurals>
+
+    <string name="clients_pause_choice_until">ATÉ %1$s</string>
+    <string name="clients_pause_choice_custom">OUTRO</string>
+
+    <string name="clients_pause_title">Pausar %1$s</string>
+    <string name="clients_pause_title_change">Alterar pausa de %1$s</string>
+    <string name="clients_pause_about_wired">Sem internet para este dispositivo até o horário escolhido. Ele continua na rede e ainda acessa a LAN.</string>
+    <string name="clients_pause_about_wifi">Sem internet para este dispositivo até o horário escolhido. Ele continua no Wi-Fi e ainda acessa a LAN.</string>
+
+    <string name="clients_pause_replaces">Já está pausado até %1$s; isto substitui essa pausa.</string>
+
+    <string name="clients_pause_for">POR</string>
+    <string name="clients_pause_custom_hint">um horário como 21:30, ou minutos como 45</string>
+
+    <plurals name="clients_pause_custom_bad">
+        <item quantity="one">Digite um horário como 21:30 ou um número de minutos de até %1$d dia</item>
+        <item quantity="many">Digite um horário como 21:30 ou um número de minutos de até %1$d dias</item>
+        <item quantity="other">Digite um horário como 21:30 ou um número de minutos de até %1$d dias</item>
+    </plurals>
+    <string name="clients_pause_resumes">Volta</string>
+    <string name="clients_pause_router_clock">Relógio do roteador agora</string>
+    <string name="clients_pause_this_phone">Este celular</string>
+    <string name="clients_pause_clocks_differ">O relógio do roteador e o deste celular não batem. A pausa segue o do roteador.</string>
+
+    <string name="clients_pause_clocks_differ_end">O relógio do roteador e o deste celular não batem. A pausa segue o do roteador. Ela termina às %1$s pelo relógio deste celular.</string>
+    <string name="clients_pause_fw3">Este roteador usa fw3. Uma pausa precisa do firewall4 (OpenWrt 22.03 ou mais recente), cujas regras podem terminar em um horário definido.</string>
+    <string name="clients_pause_by_itself">O horário de término faz parte da regra, então o roteador a remove sozinho: após uma reinicialização, com este celular desligado ou com o app desinstalado.</string>
+    <string name="clients_pausing">Pausando…</string>
+
+    <string name="clients_block_title">Bloquear %1$s?</string>
+    <string name="clients_block_about">Corta a internet deste dispositivo: uma regra de firewall rejeita tudo o que vem do MAC dele para a wan. Ele ainda acessa a LAN. Desbloqueie pelo cartão dele em Dispositivos.</string>
+    <string name="clients_block_address">Endereço</string>
+    <string name="clients_block_network">Rede</string>
+    <string name="clients_block_reading">Lendo a lista de dispositivos…</string>
+    <string name="clients_block_not_listed">Não está na lista de dispositivos do roteador agora. O bloqueio funciona mesmo assim quando ele voltar.</string>
+    <string name="clients_block_already">Já está bloqueado.</string>
+    <string name="clients_block_demo">Roteador de demonstração: nada para bloquear.</string>
+    <string name="clients_blocking">Bloqueando…</string>
+
+    <string name="clients_who">%1$s (%2$s)</string>
+    <string name="clients_blocked">Bloqueado — firewall recarregado</string>
+    <string name="clients_unblocked">Desbloqueado — firewall recarregado</string>
+    <string name="clients_journal_block">Bloquear %1$s</string>
+    <string name="clients_journal_unblock">Desbloquear %1$s</string>
+
+    <string name="clients_journal_pause">Pausar %1$s até %2$s</string>
+
+    <string name="clients_paused_live">Pausado — a regra ativa termina em %1$s</string>
+    <string name="clients_paused">Pausado — firewall recarregado</string>
+    <string name="clients_resumed">Retomado — a regra saiu do firewall ativo</string>
+    <string name="clients_journal_resume">Retomar %1$s</string>
+    <string name="clients_woke">Pacote mágico enviado</string>
+
+    <string name="clients_reserved">%1$s reservado — reconecte o dispositivo para que ele o receba</string>
+    <string name="clients_journal_reserve">Reservar %1$s para %2$s</string>
+    <string name="clients_released">De volta ao DHCP — reconecte o dispositivo para aplicar</string>
+    <string name="clients_journal_release">Liberar o endereço reservado de %1$s</string>
+    <string name="clients_installed_nlbw">Instalado — o uso aparece em um ou dois ciclos</string>
+    <string name="clients_journal_install_nlbw">Instalar nlbwmon</string>
+    <string name="clients_installed_wol">etherwake instalado</string>
+    <string name="clients_journal_install_wol">Instalar etherwake</string>
+
+    <string name="install_size">Tamanho da instalação</string>
+
+    <plurals name="install_size_packages">
+        <item quantity="one">%1$s · %2$d pacote</item>
+        <item quantity="many">%1$s · %2$d pacotes</item>
+        <item quantity="other">%1$s · %2$d pacotes</item>
+    </plurals>
+
+    <string name="install_size_unknown">desconhecido (%1$s)</string>
+    <string name="install_free_now">Espaço livre agora</string>
+    <string name="install_after">Após a instalação</string>
+    <string name="install_checking">Verificando o repositório e o espaço livre…</string>
+    <string name="install_sources">Os tamanhos vêm de %1$s; o espaço livre, de df /overlay.</string>
+    <string name="install_installing">Instalando…</string>
+    <string name="install_install">Instalar</string>
+    <string name="install_plan_not_in_feed">O repositório do %1$s não oferece %2$s — o roteador está online e a lista de pacotes está atualizada?</string>
+    <string name="install_plan_installed">%1$s já está instalado — só precisa ser iniciado.</string>
+    <string name="install_plan_unresolved">Não foi possível resolver a instalação — o roteador está online?</string>
+    <string name="install_plan_kmod_named">%1$s precisa do módulo de kernel %2$s, que o repositório do %3$s não tem compilado para o kernel deste roteador.</string>
+    <string name="install_plan_kmod">%1$s precisa de um módulo de kernel que o repositório do %2$s não tem compilado para o kernel deste roteador.</string>
+
+    <string name="pause_zone_router_time">hora do roteador</string>
+    <string name="pause_left_under_min">&lt;1 min restante</string>
+    <plurals name="pause_left_min">
+        <item quantity="one">%1$d min restante</item>
+        <item quantity="many">%1$d min restantes</item>
+        <item quantity="other">%1$d min restantes</item>
+    </plurals>
+    <plurals name="pause_left_h">
+        <item quantity="one">%1$d h restante</item>
+        <item quantity="many">%1$d h restantes</item>
+        <item quantity="other">%1$d h restantes</item>
+    </plurals>
+
+    <string name="pause_left_h_min">%1$d h %2$d min restantes</string>
+
+    <string name="pause_when_today">%1$s hoje</string>
+    <string name="pause_when_tomorrow">%1$s amanhã</string>
+
+    <string name="pause_when_day">%1$s %2$s</string>
+    <plurals name="pause_button_hours">
+        <item quantity="one">Pausar por %1$d hora</item>
+        <item quantity="many">Pausar por %1$d horas</item>
+        <item quantity="other">Pausar por %1$d horas</item>
+    </plurals>
+    <plurals name="pause_button_min">
+        <item quantity="one">Pausar por %1$d min</item>
+        <item quantity="many">Pausar por %1$d min</item>
+        <item quantity="other">Pausar por %1$d min</item>
+    </plurals>
+    <string name="pause_button_until">Pausar até %1$s</string>
+
+    <string name="usage_title">Uso</string>
+    <string name="usage_reading">lendo o nlbwmon via ssh…</string>
+    <string name="usage_error_reread">Não foi possível ler o roteador de novo: %1$s</string>
+
+    <string name="usage_uncommitted">O uci tem alterações do nlbwmon não confirmadas (uci changes nlbwmon lista %1$d). A página as lê como definidas, mas o nlbwmon não roda com elas e uma reinicialização as perde.</string>
+    <string name="usage_uncommitted_commit">O uci tem alterações do nlbwmon não confirmadas (uci changes nlbwmon lista %1$d). A página as lê como definidas, mas o nlbwmon não roda com elas e uma reinicialização as perde. Revisar e aplicar as confirma.</string>
+    <string name="usage_demo">Roteador de demonstração. Conecte-se a um roteador para ver o uso dele.</string>
+    <plurals name="usage_pending_uncommitted">
+        <item quantity="one">Linha não confirmada</item>
+        <item quantity="many">Linhas não confirmadas</item>
+        <item quantity="other">Linhas não confirmadas</item>
+    </plurals>
+    <plurals name="usage_pending_unsaved">
+        <item quantity="one">Alteração não salva</item>
+        <item quantity="many">Alterações não salvas</item>
+        <item quantity="other">Alterações não salvas</item>
+    </plurals>
+    <string name="usage_install_title">Instalar nlbwmon?</string>
+
+    <string name="usage_install_blurb">Adiciona o nlbwmon, que conta o tráfego de cada dispositivo pelo conntrack. Ele começa a contar quando é instalado: não há histórico de antes disso. Ele mantém o banco de dados em %1$s, que fica na RAM, até que Manter após reinicializações o mova.</string>
+    <string name="usage_interval_unreadable">database_interval é \'%1$s\', que o nlbwmon não aceita como dia do mês nem como YYYY-MM-DD/N, então a página não sabe onde os períodos começam.</string>
+    <string name="usage_clock_unread">Não foi possível ler o relógio do roteador, então os períodos não podem ser posicionados.</string>
+
+    <string name="usage_current_error">O nlbw não respondeu sobre o período atual: %1$s</string>
+    <string name="usage_current_stopped">O nlbwmon não está rodando, então nada está sendo contado agora. O nlbw disse: %1$s</string>
+    <string name="usage_range_today">Hoje</string>
+    <string name="usage_range_this">Este período</string>
+    <string name="usage_range_last">Período anterior</string>
+    <string name="usage_today_needs_daily">Hoje e uma barra por dia exigem que o nlbwmon conte em períodos de um dia: Contar por dia, abaixo.</string>
+
+    <string name="usage_head_today">%1$s · desde %2$s</string>
+
+    <string name="usage_head_so_far">%1$s · até agora</string>
+
+    <string name="usage_peak">pico %1$s · %2$s</string>
+    <string name="usage_one_period">Um período do nlbwmon: sem divisão por dia.</string>
+
+    <string name="usage_block_note">%1$s no período a partir de %2$s, contados antes de o nlbwmon contar por dia: entram nos totais, não nas barras.</string>
+
+    <string name="usage_missing_one">O nlbwmon não guardou arquivo de %1$s: ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esse dia fica fora dos totais, não é contado como zero.</string>
+
+    <plurals name="usage_missing_days">
+        <item quantity="one">O nlbwmon não guardou arquivo de %1$d dia aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esse dia fica fora dos totais, não é contado como zero.</item>
+        <item quantity="many">O nlbwmon não guardou arquivo de %1$d dias aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esses dias ficam fora dos totais, não são contados como zero.</item>
+        <item quantity="other">O nlbwmon não guardou arquivo de %1$d dias aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esses dias ficam fora dos totais, não são contados como zero.</item>
+    </plurals>
+    <plurals name="usage_missing_periods">
+        <item quantity="one">O nlbwmon não guardou arquivo de %1$d período aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esse período fica fora dos totais, não é contado como zero.</item>
+        <item quantity="many">O nlbwmon não guardou arquivo de %1$d períodos aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esses períodos ficam fora dos totais, não são contados como zero.</item>
+        <item quantity="other">O nlbwmon não guardou arquivo de %1$d períodos aqui (a partir de %2$s): ele não estava rodando, ou os arquivos estavam na RAM durante uma reinicialização. Esses períodos ficam fora dos totais, não são contados como zero.</item>
+    </plurals>
+
+    <string name="usage_unread_item">%1$s: %2$s</string>
+
+    <plurals name="usage_unread">
+        <item quantity="one">O nlbw não conseguiu ler %1$d arquivo de período neste intervalo (%2$s), então os totais o deixam de fora.</item>
+        <item quantity="many">O nlbw não conseguiu ler %1$d arquivos de período neste intervalo (%2$s), então os totais os deixam de fora.</item>
+        <item quantity="other">O nlbw não conseguiu ler %1$d arquivos de período neste intervalo (%2$s), então os totais os deixam de fora.</item>
+    </plurals>
+    <string name="usage_by_device">POR DISPOSITIVO · %1$d</string>
+    <string name="usage_no_data">O nlbwmon não tem dados para este intervalo.</string>
+    <string name="usage_no_traffic">Nenhum dispositivo tem tráfego neste intervalo ainda.</string>
+
+    <string name="usage_tag_not_listed">FORA DA LISTA</string>
+    <plurals name="usage_more">
+        <item quantity="one">mais %1$d</item>
+        <item quantity="many">mais %1$d</item>
+        <item quantity="other">mais %1$d</item>
+    </plurals>
+    <string name="usage_per_day_needs">Por dia exige períodos diários. Cada período do nlbwmon que o roteador mantém:</string>
+
+    <string name="usage_from_year">desde %1$s %2$d</string>
+    <string name="usage_no_section">O uci não tem seção nlbwmon, então o nlbwmon roda com os padrões e não há nada para os controles desta página definirem. Reinstalar o pacote restaura a configuração dele.</string>
+    <string name="usage_daily_title">Contar por dia</string>
+
+    <string name="usage_daily_sub">Hoje e uma barra por dia · database_interval \'&lt;data&gt;/1\', %1$s mantidos</string>
+    <string name="usage_flash_title">Manter após reinicializações</string>
+
+    <string name="usage_flash_sub">Move o banco de dados para %1$s na flash · database_directory</string>
+
+    <string name="usage_flash_wear">Desgaste da flash: o nlbwmon grava o período atual a cada %1$s (commit_interval) e cada período concluído uma vez. Com 24h, são uma ou duas gravações por dia, o que a flash aguenta por anos; um commit_interval curto multiplica isso.</string>
+    <string name="usage_flash_wear_size">Desgaste da flash: o nlbwmon grava o período atual a cada %1$s (commit_interval) e cada período concluído uma vez, cerca de %2$s por arquivo. Com 24h, são uma ou duas gravações por dia, o que a flash aguenta por anos; um commit_interval curto multiplica isso.</string>
+
+    <string name="usage_foot_daily">Os dias são períodos do nlbwmon de um dia, %1$s mantidos, cortados às 00:00 UTC, que são %2$s no relógio do roteador. Este período e Período anterior são meses do calendário formados por eles.</string>
+
+    <plurals name="usage_foot_fixed">
+        <item quantity="one">Os períodos têm %1$d dia, a partir de %2$s, cortados às 00:00 UTC; %3$s mantidos.</item>
+        <item quantity="many">Os períodos têm %1$d dias, a partir de %2$s, cortados às 00:00 UTC; %3$s mantidos.</item>
+        <item quantity="other">Os períodos têm %1$d dias, a partir de %2$s, cortados às 00:00 UTC; %3$s mantidos.</item>
+    </plurals>
+
+    <string name="usage_foot_monthly">Os períodos são meses a partir do dia %1$d (database_interval \'%2$s\'); %3$s mantidos.</string>
+
+    <string name="usage_foot_ram">O nlbwmon grava a cada %1$s em %2$s, que fica na RAM: uma reinicialização perde tudo. Na flash, uma queda de energia perde no máximo %1$s de contagem; uma reinicialização normal encerra o nlbwmon, que grava antes.</string>
+    <string name="usage_foot_flash">O nlbwmon grava a cada %1$s em %2$s (%3$s): uma queda de energia perde no máximo %1$s de contagem; uma reinicialização normal encerra o nlbwmon, que grava antes.</string>
+    <string name="usage_foot_where">O nlbwmon grava a cada %1$s em %2$s.</string>
+
+    <plurals name="usage_foot_listed">
+        <item quantity="one">O diretório tem %1$d arquivo de período; são lidos os %2$d mais recentes.</item>
+        <item quantity="many">O diretório tem %1$d arquivos de período; são lidos os %2$d mais recentes.</item>
+        <item quantity="other">O diretório tem %1$d arquivos de período; são lidos os %2$d mais recentes.</item>
+    </plurals>
+    <string name="usage_not_installed">O nlbwmon não está instalado</string>
+    <string name="usage_not_installed_about">O histórico de uso vem do nlbwmon, que conta o tráfego de cada dispositivo no roteador. Ele mantém o banco de dados na RAM, a menos que você o mova para a flash aqui, e o grava a cada 24 h por padrão.</string>
+
+    <string name="usage_review_about">Estes comandos rodam no roteador quando você aplica. Depois o uci confirma o nlbwmon, o nlbwmon é parado (ele grava o período atual ao parar) e é iniciado de novo com as novas configurações.</string>
+    <string name="usage_review_about_copy">Estes comandos rodam no roteador quando você aplica. Depois o uci confirma o nlbwmon, o nlbwmon é parado (ele grava o período atual ao parar), os arquivos dele são copiados para o novo diretório e ele é iniciado de novo com as novas configurações.</string>
+
+    <string name="usage_review_uncommitted"># uci changes nlbwmon: ainda não estão na flash, e a confirmação as inclui</string>
+    <string name="usage_review_show_command">· mostrar o comando inteiro</string>
+    <string name="usage_review_no_dry_run">Sem simulação: o nlbwmon não tem uma. Após Aplicar, o app relê o uci e o procd até que um novo nlbwmon rode com o que o uci tem, por até 10 s.</string>
+
+    <string name="usage_note_daily">O contador do nlbwmon recomeça do 0 para hoje. Ao parar, ele grava este período até agora como %1$s, e o nlbw continua lendo esse arquivo: a página o conta em Este período como um bloco, sem divisão por dia. Daí em diante, cada dia é um período próprio, cortado às 00:00 UTC (%2$s aqui).</string>
+    <string name="usage_note_daily_file">O contador do nlbwmon recomeça do 0 para hoje. Ao parar, ele grava este período até agora no próprio arquivo, e o nlbw continua lendo esse arquivo: a página o conta em Este período como um bloco, sem divisão por dia. Daí em diante, cada dia é um período próprio, cortado às 00:00 UTC (%1$s aqui).</string>
+    <string name="usage_note_clients_month">Os números de “este período” em Dispositivos passam a significar este mês do calendário: o contador de hoje mais os dias anteriores do mês, lidos quando Dispositivos abre.</string>
+    <string name="usage_note_monthly_day">Seus períodos começam no dia %1$d do mês. Com períodos diários, Este período e Período anterior aqui são meses do calendário, e voltar a períodos mensais os faz começar no dia 1.</string>
+
+    <string name="usage_note_back_monthly">O nlbwmon volta a períodos mensais a partir do dia 1, %1$s mantidos. Os arquivos diários deste mês ficam e o nlbw ainda os lê: a página os soma ao mês.</string>
+
+    <plurals name="usage_note_deletes">
+        <item quantity="one">Ao iniciar, o nlbwmon exclui todo arquivo de período datado de %1$s ou antes: %2$d aqui (%3$s). O uso registrado nele some após Aplicar.</item>
+        <item quantity="many">Ao iniciar, o nlbwmon exclui todo arquivo de período datado de %1$s ou antes: %2$d aqui (%3$s). O uso registrado neles some após Aplicar.</item>
+        <item quantity="other">Ao iniciar, o nlbwmon exclui todo arquivo de período datado de %1$s ou antes: %2$d aqui (%3$s). O uso registrado neles some após Aplicar.</item>
+    </plurals>
+    <string name="usage_note_none_old">Nenhum arquivo de período é antigo o bastante para o nlbwmon excluir ao iniciar.</string>
+
+    <plurals name="usage_note_copy_flash">
+        <item quantity="one">Copia %1$d arquivo de período (%2$s) de %3$s para %4$s. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+        <item quantity="many">Copia %1$d arquivos de período (%2$s) de %3$s para %4$s. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+        <item quantity="other">Copia %1$d arquivos de período (%2$s) de %3$s para %4$s. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+    </plurals>
+    <plurals name="usage_note_copy_flash_free">
+        <item quantity="one">Copia %1$d arquivo de período (%2$s) de %3$s para %4$s; /etc tem %5$d MB livres. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+        <item quantity="many">Copia %1$d arquivos de período (%2$s) de %3$s para %4$s; /etc tem %5$d MB livres. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+        <item quantity="other">Copia %1$d arquivos de período (%2$s) de %3$s para %4$s; /etc tem %5$d MB livres. As cópias que ficam em %3$s estão na RAM e somem na próxima reinicialização. Uma atualização de firmware não mantém %4$s, a menos que esteja listado em /etc/sysupgrade.conf.</item>
+    </plurals>
+    <string name="usage_note_too_big">Isso é mais do que /etc tem livre: a cópia vai falhar no meio.</string>
+
+    <string name="usage_note_copy_ram">Copia os arquivos de período para %1$s, que fica na RAM: a partir daí, uma reinicialização os perde. Os arquivos em %2$s (%3$s) ficam na flash; o app não os exclui.</string>
+
+    <string name="usage_nlbw_said_nothing">nlbw não exibiu nada</string>
+    <string name="usage_file_not_read">não lido</string>
+
+    <plurals name="usage_range_month">
+        <item quantity="one">%1$d – %2$s · %3$d dia</item>
+        <item quantity="many">%1$d – %2$s · %3$d dias</item>
+        <item quantity="other">%1$d – %2$s · %3$d dias</item>
+    </plurals>
+
+    <plurals name="usage_range_span">
+        <item quantity="one">%1$s – %2$s · %3$d dia</item>
+        <item quantity="many">%1$s – %2$s · %3$d dias</item>
+        <item quantity="other">%1$s – %2$s · %3$d dias</item>
+    </plurals>
+
+    <string name="usage_journal_screen">Dispositivos › Uso</string>
+
+    <string name="usage_journal_subject">Contagem de uso</string>
+    <string name="usage_apply_lost">Não foi possível aplicar: %1$s.</string>
+    <string name="usage_applied">Aplicado.</string>
+    <string name="usage_readback_uci">O uci mostra database_interval=\'%1$s\', database_generations=\'%2$s\', database_directory=\'%3$s\'.</string>
+
+    <string name="usage_readback_runs_pid">O nlbwmon roda como pid %1$d com -I %2$s -G %3$s -o %4$s.</string>
+    <string name="usage_readback_runs">O nlbwmon roda com -I %1$s -G %2$s -o %3$s.</string>
+    <string name="usage_readback_not_running">O nlbwmon não está rodando: logread -e nlbwmon mostra o motivo.</string>
+
+    <plurals name="usage_readback_files_ram">
+        <item quantity="one">%1$s é RAM (tmpfs) e tem %2$d arquivo de período.</item>
+        <item quantity="many">%1$s é RAM (tmpfs) e tem %2$d arquivos de período.</item>
+        <item quantity="other">%1$s é RAM (tmpfs) e tem %2$d arquivos de período.</item>
+    </plurals>
+
+    <plurals name="usage_readback_files_fs">
+        <item quantity="one">%1$s está em %2$s e tem %3$d arquivo de período.</item>
+        <item quantity="many">%1$s está em %2$s e tem %3$d arquivos de período.</item>
+        <item quantity="other">%1$s está em %2$s e tem %3$d arquivos de período.</item>
+    </plurals>
+    <plurals name="usage_readback_files">
+        <item quantity="one">%1$s e tem %2$d arquivo de período.</item>
+        <item quantity="many">%1$s e tem %2$d arquivos de período.</item>
+        <item quantity="other">%1$s e tem %2$d arquivos de período.</item>
+    </plurals>
+
+    <plurals name="usage_copied">
+        <item quantity="one">%1$d arquivo de período copiado para %2$s.</item>
+        <item quantity="many">%1$d arquivos de período copiados para %2$s.</item>
+        <item quantity="other">%1$d arquivos de período copiados para %2$s.</item>
+    </plurals>
+    <plurals name="usage_copied_new_dir">
+        <item quantity="one">%1$d arquivo de período copiado para o novo diretório.</item>
+        <item quantity="many">%1$d arquivos de período copiados para o novo diretório.</item>
+        <item quantity="other">%1$d arquivos de período copiados para o novo diretório.</item>
+    </plurals>
+
+    <string name="usage_copy_failed">Não foi possível copiar %1$s: os arquivos continuam só no diretório antigo.</string>
+    <string name="usage_copy_rolled_back">Não foi possível copiar %1$s para o novo diretório, então o diretório voltou a ser %2$s e o nlbwmon reiniciou lá com todos os seus arquivos. Libere espaço em /etc e tente de novo.</string>
+    <string name="usage_copy_rolled_back_any">Não foi possível copiar um arquivo de período para o novo diretório, então o diretório voltou a ser %1$s e o nlbwmon reiniciou lá com todos os seus arquivos. Libere espaço em /etc e tente de novo.</string>
+    <string name="usage_mkdir_rolled_back">Não foi possível criar %1$s, então o diretório voltou a ser %2$s e o nlbwmon reiniciou lá com todos os seus arquivos. Libere espaço em /etc e tente de novo.</string>
+    <string name="usage_copy_rollback_failed">Não foi possível copiar %1$s para o novo diretório. Os arquivos que já tinham sido copiados foram removidos, mas não foi possível voltar o diretório para %2$s (uci set ou commit falhou), então o nlbwmon pode contar do 0 no novo diretório; os arquivos de período continuam em %2$s. Libere espaço em /etc e tente de novo.</string>
+    <string name="usage_copy_rollback_failed_any">Não foi possível copiar um arquivo de período para o novo diretório. Os arquivos que já tinham sido copiados foram removidos, mas não foi possível voltar o diretório para %1$s (uci set ou commit falhou), então o nlbwmon pode contar do 0 no novo diretório; os arquivos de período continuam em %1$s. Libere espaço em /etc e tente de novo.</string>
+    <string name="usage_mkdir_rollback_failed">Não foi possível criar %1$s. Também não foi possível voltar o diretório para %2$s (uci set ou commit falhou), então o nlbwmon pode contar do 0 no novo diretório; os arquivos de período continuam em %2$s. Libere espaço em /etc e tente de novo.</string>
+
+    <string name="usage_exit_said">O comando terminou com código %1$d: %2$s</string>
+    <string name="usage_exit">O comando terminou com código %1$d.</string>
+    <string name="usage_reread_failed">O comando rodou, mas não foi possível ler o roteador de novo: %1$s.</string>
+    <string name="usage_why_uncommitted">O uci tem as linhas, mas não as confirmou (uci changes nlbwmon lista %1$d), então nada está na flash e o nlbwmon não foi reiniciado.</string>
+
+    <string name="usage_why_uci">Após %1$d s, o uci não tem a alteração.</string>
+    <string name="usage_why_not_running">O nlbwmon não está rodando após %1$d s.</string>
+    <string name="usage_why_same_pid">O nlbwmon ainda roda como pid %1$d, então não reiniciou.</string>
+    <string name="usage_why_args">O nlbwmon roda, mas não com o que o uci tem.</string>
+    <string name="usage_why_procd">O procd ainda não concorda.</string>
+    <string name="usage_journal_install">Instalar nlbwmon</string>
+
+    <string name="usage_install_busy">outra alteração ainda está em andamento.</string>
+    <string name="usage_install_reread_failed">a instalação rodou, mas a releitura do roteador falhou: %1$s</string>
+    <string name="usage_install_missing">o nlbw ainda não está no roteador (código %1$d).</string>
+
+    <string name="usage_installed_running">Instalado — o nlbw está em %1$s. O nlbwmon roda e conta a partir de agora.</string>
+    <string name="usage_installed_idle">Instalado — o nlbw está em %1$s. O nlbwmon ainda não está rodando.</string>
+</resources>

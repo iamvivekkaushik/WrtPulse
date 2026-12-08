@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brazilian Portuguese (#18). Translator notes and context are in values/strings_onboarding.xml. -->
+<resources>
+    <string name="routers_title">Roteadores</string>
+    <string name="routers_just_now">agora mesmo</string>
+    <string name="routers_detail_connected">conectado</string>
+    <string name="routers_detail_key">chave</string>
+    <string name="routers_filter_all">Todos</string>
+    <string name="routers_filter_home">Casa</string>
+    <string name="routers_filter_office">Escritório</string>
+    <string name="routers_filter_parents">Pais</string>
+    <string name="routers_cd_search">pesquisar</string>
+    <string name="routers_cd_about">sobre o WrtPulse</string>
+    <string name="routers_cd_add">adicionar roteador</string>
+    <string name="routers_cd_close_search">fechar pesquisa</string>
+    <string name="routers_search_hint">Nome, endereço ou modelo</string>
+    <string name="routers_ungrouped">Sem grupo</string>
+    <string name="routers_cd_pin">fixar %1$s</string>
+    <string name="routers_cd_unpin">desafixar %1$s</string>
+    <string name="routers_empty">Nenhum roteador salvo ainda — adicione um abaixo.</string>
+    <string name="routers_no_match">Nada corresponde a “%1$s” — tente um nome, endereço ou modelo.</string>
+    <string name="routers_status_online">on-line</string>
+    <string name="routers_status_connecting">conectando</string>
+    <string name="routers_status_offline">off-line</string>
+    <string name="routers_status_saved">salvo</string>
+    <string name="routers_tag_node">NÓ</string>
+
+    <string name="routers_edit_title">Editar roteador</string>
+    <string name="routers_edit_saved_router">roteador salvo</string>
+    <string name="routers_label_name">NOME</string>
+    <string name="routers_label_address">ENDEREÇO</string>
+    <string name="routers_label_group">GRUPO</string>
+    <string name="routers_address_hint">Um IP ou nome de host, opcionalmente host:porta.</string>
+    <string name="routers_group_hint">Opcional — Casa, Escritório, o nome de um cliente. Em branco, fica sem grupo.</string>
+    <string name="routers_group_filed">Fica em %1$s na lista.</string>
+    <string name="routers_block_name">Um roteador precisa de um nome para mostrar no cartão.</string>
+    <string name="routers_block_address">Digite um endereço — um IP ou um nome de host.</string>
+    <string name="routers_note_address">Isto muda onde o app procura o roteador, não o endereço do próprio roteador. Para mudar o endereço do próprio roteador, use Rede · LAN e rede local enquanto estiver conectado a ele.</string>
+    <string name="routers_note_host_key">A chave do host salva para esta entrada vai junto. Se um roteador diferente responder em %1$s, você verá o aviso de chave alterada, não um pedido de primeiro contato.</string>
+    <string name="routers_note_session">A sessão aberta em %1$s agora continua em %1$s até você reconectar.</string>
+
+    <string name="routers_forget_title">Esquecer este roteador?</string>
+    <string name="routers_forget">Esquecer</string>
+    <string name="routers_forget_mesh">Este roteador é um nó mesh. O backup dele de antes da rede mesh está guardado nesta entrada; se você excluir a entrada, Sair da rede mesh não consegue mais encontrá-lo. Saia da rede mesh em Rede · Mesh primeiro se quiser o roteador de volta como estava.</string>
+    <string name="routers_forget_key">A chave SSH do app continua no authorized_keys deste roteador. Remova-a em Sistema · Chaves SSH primeiro se quiser que ela saia de lá.</string>
+    <string name="routers_forget_connected">Você está conectado a este roteador agora. A sessão continua aberta, mas a entrada salva é removida.</string>
+    <string name="routers_forget_deleted">A senha ou chave salva e a chave do host salva deste roteador são excluídas deste celular. O diário dele também. Nada muda no roteador.</string>
+    <plurals name="routers_forget_deleted_snippets">
+        <item quantity="one">A senha ou chave salva, a chave do host salva e o trecho do terminal guardado para este roteador são excluídos deste celular. O diário dele também. Nada muda no roteador.</item>
+        <item quantity="many">A senha ou chave salva, a chave do host salva e os %1$d trechos do terminal guardados para este roteador são excluídos deste celular. O diário dele também. Nada muda no roteador.</item>
+        <item quantity="other">A senha ou chave salva, a chave do host salva e os %1$d trechos do terminal guardados para este roteador são excluídos deste celular. O diário dele também. Nada muda no roteador.</item>
+    </plurals>
+    <string name="onboarding_connect_title">Conecte-se ao seu roteador</string>
+    <string name="onboarding_connect_body">O WrtPulse gerencia o OpenWrt por SSH. Nada é instalado no roteador — os comandos são executados remotamente e os resultados aparecem aqui.</string>
+    <string name="onboarding_gateway">Gateway encontrado — este é o seu roteador?</string>
+    <string name="onboarding_gateway_use">Usar</string>
+    <string name="onboarding_label_host">HOST</string>
+    <string name="onboarding_label_port">PORTA</string>
+    <string name="onboarding_label_username">USUÁRIO</string>
+    <string name="onboarding_password_hint">Deixe em branco se o root ainda não tem senha — é assim que o OpenWrt vem de fábrica.</string>
+    <string name="onboarding_connecting">Conectando…</string>
+    <string name="onboarding_connect">Conectar</string>
+    <string name="onboarding_credentials_note">As credenciais ficam neste dispositivo — enviadas só para o roteador.</string>
+    <string name="onboarding_cd_hide_password">ocultar senha</string>
+    <string name="onboarding_cd_show_password">mostrar senha</string>
+    <string name="onboarding_block_address">Digite o endereço do roteador.</string>
+    <string name="onboarding_error_unreachable">Não foi possível alcançar %1$s — verifique o endereço e se você está na rede do roteador.</string>
+    <string name="onboarding_error_timeout">O roteador não respondeu a tempo.</string>
+    <string name="onboarding_error_auth">O roteador rejeitou essa senha.</string>
+    <string name="onboarding_error_command">Login feito, mas um comando de configuração falhou: %1$s</string>
+    <string name="onboarding_error_unknown_key">Este roteador ainda não é reconhecido.</string>
+    <string name="onboarding_error_key_changed">A chave deste roteador mudou — confirme-a antes de conectar.</string>
+    <string name="onboarding_error_dropped">A conexão caiu durante a configuração.</string>
+
+    <string name="onboarding_found_title">Encontramos este roteador</string>
+    <string name="onboarding_found_body">Confirme que ele é seu antes que o WrtPulse confie nele.</string>
+    <string name="onboarding_found_identity">Os detalhes de identidade carregam depois do login</string>
+    <string name="onboarding_label_key_type">TIPO DE CHAVE</string>
+    <string name="onboarding_host_key_label">CHAVE DO HOST — PRIMEIRO CONTATO</string>
+    <string name="onboarding_host_key_body">Lida antes do login — nenhuma senha foi enviada ainda. Salva quando você confirmar. Se um dia ela mudar, o WrtPulse bloqueia a conexão e avisa você antes.</string>
+    <string name="onboarding_quoted">“%1$s”</string>
+    <plurals name="onboarding_same_address">
+        <item quantity="one">%1$s também está salvo em %2$s, com outra chave. Se este for aquele roteador após uma redefinição ou regravação, volte e abra-o pela sua lista, para que a chave alterada seja revisada em vez de salva como um novo roteador.</item>
+        <item quantity="many">%1$s também estão salvos em %2$s, com outra chave. Se este for um desses roteadores após uma redefinição ou regravação, volte e abra-o pela sua lista, para que a chave alterada seja revisada em vez de salva como um novo roteador.</item>
+        <item quantity="other">%1$s também estão salvos em %2$s, com outra chave. Se este for um desses roteadores após uma redefinição ou regravação, volte e abra-o pela sua lista, para que a chave alterada seja revisada em vez de salva como um novo roteador.</item>
+    </plurals>
+    <string name="onboarding_signing_in">Fazendo login…</string>
+    <string name="onboarding_confirm">Sim, é o meu roteador</string>
+    <string name="onboarding_reject">Não é meu — voltar</string>
+
+    <string name="onboarding_connected">Conectado · %1$s</string>
+    <string name="onboarding_key_title">Dispense a senha da próxima vez</string>
+    <string name="onboarding_key_body">O WrtPulse pode instalar a própria chave SSH no roteador e, daí em diante, fazer login com ela.</string>
+    <string name="onboarding_option_key">Instalar a chave do app</string>
+    <string name="onboarding_tag_recommended">RECOMENDADO</string>
+    <string name="onboarding_option_key_body">Sua senha é usada uma vez para instalar a chave e depois descartada. Nada é armazenado.</string>
+    <string name="onboarding_option_password">Continuar usando a senha</string>
+    <string name="onboarding_option_password_body">Armazenada com criptografia neste celular (Android Keystore), desbloqueada com o bloqueio de tela.</string>
+    <string name="onboarding_view_command">ver comando completo</string>
+    <string name="onboarding_commands_note">Toda ação no WrtPulse pode mostrar o comando shell exato que executa.</string>
+    <string name="onboarding_installing">Instalando chave…</string>
+    <string name="onboarding_install_finish">Instalar chave e concluir</string>
+    <string name="onboarding_finish">Concluir</string>
+    <string name="onboarding_remove_later">Você pode remover a chave quando quiser em Sistema → Chaves SSH.</string>
+
+    <string name="hostkey_blocked">CONEXÃO BLOQUEADA</string>
+    <string name="hostkey_title">A identidade deste roteador mudou</string>
+    <string name="hostkey_subtitle">%1$s apresentou uma chave diferente da salva antes. Ou o roteador foi redefinido ou regravado — ou algo entre você e ele está interceptando a conexão.</string>
+    <string name="hostkey_subtitle_demo">%1$s apresentou uma chave diferente da salva em 12 de ago. Ou o roteador foi redefinido ou regravado — ou algo entre você e ele está interceptando a conexão.</string>
+    <string name="hostkey_saved">CHAVE SALVA</string>
+    <string name="hostkey_saved_demo">SALVA · 12 AGO</string>
+    <string name="hostkey_presented">APRESENTADA · AGORA</string>
+    <string name="hostkey_question">Você redefiniu, regravou ou substituiu este roteador recentemente? Se não, não confie nele.</string>
+    <string name="hostkey_disconnect">Desconectar</string>
+    <string name="hostkey_hold_hint">Mantenha pressionado por 3 s para confirmar · o WrtPulse nunca confia automaticamente em uma chave alterada</string>
+    <string name="hostkey_trust">Eu o substituí — confiar na nova chave</string>
+
+    <plurals name="routers_demo_clients">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivos</item>
+        <item quantity="other">%1$d dispositivos</item>
+    </plurals>
+    <string name="routers_demo_snapshot">snapshot %1$s</string>
+    <plurals name="routers_demo_last_seen_days">
+        <item quantity="one">visto pela última vez há %1$d d</item>
+        <item quantity="many">visto pela última vez há %1$d d</item>
+        <item quantity="other">visto pela última vez há %1$d d</item>
+    </plurals>
+    <plurals name="routers_demo_last_seen_days_short">
+        <item quantity="one">visto há %1$d d</item>
+        <item quantity="many">visto há %1$d d</item>
+        <item quantity="other">visto há %1$d d</item>
+    </plurals>
+    <string name="routers_demo_reconnecting">reconectando…</string>
+</resources>
