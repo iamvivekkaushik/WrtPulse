@@ -54,6 +54,14 @@ class TermEngine(
     var cursorRow by mutableIntStateOf(0)
         private set
 
+    /**
+     * Column the caret sits at on [cursorRow]: the cell the next character lands in. It runs
+     * to [cols] inclusive, since a row filled to its last column leaves the cursor past the
+     * final glyph until the next character wraps it.
+     */
+    var cursorCol by mutableIntStateOf(0)
+        private set
+
     /** Rows above the cursor, as plain text. */
     val lines: List<String> get() = screen.take(cursorRow).map { it.text }
 
@@ -398,6 +406,7 @@ class TermEngine(
             }
         }
         cursorRow = scrollback.size + r
+        cursorCol = if (wrapPending) c + 1 else c
         current = grid[r].toString()
     }
 

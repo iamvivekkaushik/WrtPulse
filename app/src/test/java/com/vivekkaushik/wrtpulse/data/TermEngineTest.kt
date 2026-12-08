@@ -288,6 +288,59 @@ class TermEngineTest {
     }
 
     @Test
+    fun `the cursor column follows what is typed`() {
+        val e = engine()
+        e.feed("root@gw:~# ls")
+        assertEquals(13, e.cursorCol)
+    }
+
+    @Test
+    fun `arrow keys move the cursor column without changing the line`() {
+        val e = engine()
+        e.feed("root@gw:~# ls -la")
+        e.feed("\b\b\b") // ash echoes a left arrow as a backspace
+        assertEquals(14, e.cursorCol)
+        e.feed("${esc}[D")
+        assertEquals(13, e.cursorCol)
+        e.feed("${esc}[2C")
+        assertEquals(15, e.cursorCol)
+        assertEquals("root@gw:~# ls -la", e.current)
+    }
+
+    @Test
+    fun `home and end move the cursor column`() {
+        val e = engine()
+        e.feed("root@gw:~# ls")
+        e.feed("\r${esc}[11C") // ash homes with CR, then steps over the prompt
+        assertEquals(11, e.cursorCol)
+        e.feed("${esc}[14G")
+        assertEquals(13, e.cursorCol)
+        e.feed("\r")
+        assertEquals(0, e.cursorCol)
+    }
+
+    @Test
+    fun `a character typed mid line lands at the cursor column`() {
+        val e = engine()
+        e.feed("root@gw:~# l -la")
+        e.feed("\b\b\b\b") // back to just after the l
+        e.feed("s -la\b\b\b\b") // ash redraws the tail, then steps back over it
+        assertEquals("root@gw:~# ls -la", e.current)
+        assertEquals(13, e.cursorCol)
+    }
+
+    @Test
+    fun `a row filled to the edge leaves the cursor past its last glyph`() {
+        val e = smallEngine(cols = 10)
+        e.feed("0123456789")
+        assertEquals(10, e.cursorCol)
+        val row = e.cursorRow
+        e.feed("a")
+        assertEquals(row + 1, e.cursorRow)
+        assertEquals(1, e.cursorCol)
+    }
+
+    @Test
     fun `osc terminated by string terminator`() {
         val e = engine()
         e.feed("${esc}]0;title${esc}\\root@gw:~# ")

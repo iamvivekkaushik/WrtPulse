@@ -13,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -86,6 +90,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -119,6 +124,8 @@ import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val ESC = "\u001b"
 
@@ -312,8 +319,11 @@ private val TERM_TEXT = mono(11.5f, 400, Wrt.TermText, lineHeight = TERM_LINE_HE
 /** Enough glyphs that rounding in a single advance cannot skew the average. */
 private const val PROBE_CHARS = 64
 
-/** The caret trails the last glyph on the cursor row, so a column is held back for it. */
+/** The caret can sit past the last glyph of a full cursor row, so a column is held back for it. */
 private val CARET_RESERVE = 9.dp
+
+/** A bar rather than a block: mid-line it sits between two glyphs and must hide neither. */
+private val CARET_WIDTH = 2.dp
 
 internal fun termMetricsFor(available: Dp): TermMetrics {
     // Ctrl/Esc/arrows matter more in a shell than tall letter keys, so they are the last thing
@@ -347,6 +357,31 @@ private fun rememberPtySize(width: Dp, height: Dp, metrics: TermMetrics): IntSiz
                 (textHeight / TERM_LINE_HEIGHT.toPx()).toInt().coerceAtLeast(TermEngine.MIN_ROWS),
             )
         }
+    }
+}
+
+/**
+ * Where the caret goes on the cursor row, in pixels from the row's left edge: the leading edge
+ * of the glyph at [col], read off the row as it is laid out, so a glyph the mono face has to
+ * borrow from another font does not throw it off. Past the text — the shell can park the
+ * cursor there — it carries on in whole columns. The bar straddles the boundary, as a text
+ * caret does, except at column 0 where it would be cut off.
+ */
+@Composable
+private fun caretOffset(line: AnnotatedString, col: Int): Int {
+    val measurer = rememberTextMeasurer()
+    val barWidth = with(LocalDensity.current) { CARET_WIDTH.toPx() }
+    return remember(line, col, measurer, barWidth) {
+        val inText = col.coerceIn(0, line.length)
+        val x = if (line.isEmpty()) 0f else {
+            measurer.measure(line, TERM_TEXT, softWrap = false).getHorizontalPosition(inText, true)
+        }
+        val past = col - inText
+        val beyond = if (past <= 0) 0f else {
+            past * measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
+                PROBE_CHARS.toFloat()
+        }
+        (x + beyond - barWidth / 2).roundToInt().coerceAtLeast(0)
     }
 }
 
@@ -523,11 +558,15 @@ fun TerminalScreen(
                     // a command that wrapped across rows.
                     engine.screen.forEachIndexed { i, line ->
                         if (i == engine.cursorRow) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Drawn over the row at the cursor's column (#91), not after its
+                            // text: an arrow key moves the shell's cursor back into the line.
+                            val caretX = caretOffset(line, engine.cursorCol)
+                            Box(contentAlignment = Alignment.CenterStart) {
                                 Text(line, style = TERM_TEXT)
                                 DisableSelection {
-                                    Spacer(Modifier.width(1.dp))
-                                    BlinkingCaret(color = Term.Accent)
+                                    Box(Modifier.offset { IntOffset(caretX, 0) }) {
+                                        BlinkingCaret(width = CARET_WIDTH, color = Term.Accent)
+                                    }
                                 }
                             }
                         } else {
@@ -555,8 +594,7 @@ fun TerminalScreen(
                             buildAnnotatedString { append(promptPrefix); append(pendingCommand) },
                             style = TERM_TEXT,
                         )
-                        Spacer(Modifier.width(1.dp))
-                        BlinkingCaret(color = Term.Accent)
+                        BlinkingCaret(width = CARET_WIDTH, color = Term.Accent)
                     }
                 }
             }
@@ -1392,7 +1430,9 @@ private fun TerminalKeyboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TermKey(if (symbols) "abc" else "?123", 1.6f, h, alt = true, small = true, onTap = onSymbols) // i18n-keep: keyboard layout
-            TermKey("", 5.5f, h) { onKey(" ") }
+            TermSpaceKey(5.5f, h, onSpace = { onKey(" ") }) { direction ->
+                onKey(ESC + if (direction < 0) "[D" else "[C") // i18n-keep-all: arrow key escape sequences
+            }
             TermKey(".", 1f, h) { onKey(".") }
             TermKeyEnter(1.6f, h, onEnter)
         }
@@ -1434,6 +1474,78 @@ private fun androidx.compose.foundation.layout.RowScope.TermKey(
                 style = mono(if (small) 10f else 11.5f, 400, lerp(restText, Term.OnAccent, glow)),
             )
         }
+    }
+}
+
+/** Travel before a touch on the space bar counts as a drag, and per arrow key after that. */
+private val SWIPE_ENTER = 14.dp
+private val SWIPE_STEP = 10.dp
+
+/**
+ * The space bar, which is also how the cursor is moved when the extra-keys row has no room
+ * (#91): a drag along it sends an arrow key for every [SWIPE_STEP] travelled. A plain tap
+ * types a space, on release rather than on touch, since only then is it known not to be a drag.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TermSpaceKey(
+    weight: Float,
+    height: Dp,
+    onSpace: () -> Unit,
+    /** One arrow key: -1 for left, 1 for right. */
+    onArrow: (Int) -> Unit,
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val glow = strikeGlow(pressed)
+    val view = LocalView.current
+    val space by rememberUpdatedState(onSpace)
+    val arrow by rememberUpdatedState(onArrow)
+    val hint = mono(11.5f, 400, lerp(Wrt.TermKeyText.copy(alpha = 0.45f), Term.OnAccent, glow))
+    Row(
+        Modifier
+            .weight(weight)
+            .height(height)
+            .background(lerp(Wrt.TermKeyBg, Term.Accent, glow), RoundedCornerShape(5.dp))
+            .pointerInput(Unit) {
+                val enter = SWIPE_ENTER.toPx()
+                val step = SWIPE_STEP.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    pressed = true
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    var anchor = down.position.x
+                    var dragging = false
+                    var lifted = false
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                lifted = true
+                                break
+                            }
+                            // The key owns its finger: nothing behind it gets to scroll or page.
+                            change.consume()
+                            // The first stride is longer, so a tap that slips a little is still a space.
+                            while (abs(change.position.x - anchor) >= if (dragging) step else enter) {
+                                val direction = if (change.position.x > anchor) 1 else -1
+                                anchor = if (dragging) anchor + direction * step else change.position.x
+                                dragging = true
+                                arrow(direction)
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                        }
+                    } finally {
+                        pressed = false
+                    }
+                    if (lifted && !dragging) space()
+                }
+            }
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Chevrons at the ends, the only sign that the bar can be dragged.
+        Text("‹", style = hint) // i18n-keep: a glyph, not a word
+        Text("›", style = hint) // i18n-keep: a glyph, not a word
     }
 }
 
