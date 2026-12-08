@@ -97,7 +97,7 @@
     <string name="clients_paused_offline">desconectado ahora · la pausa se mantiene si vuelve</string>
     <string name="clients_paused_wired">sigue conectado por cable · LAN accesible</string>
 
-    <string name="clients_paused_wifi">sigue en la Wi-Fi</string>
+    <string name="clients_paused_wifi">sigue en el Wi-Fi</string>
     <string name="clients_lan_reachable">LAN accesible</string>
 
     <string name="clients_cd_blocked">bloqueado</string>
@@ -125,7 +125,7 @@
     <string name="clients_pause_title">Pausar %1$s</string>
     <string name="clients_pause_title_change">Cambiar la pausa de %1$s</string>
     <string name="clients_pause_about_wired">Sin internet para este dispositivo hasta la hora que elijas. Sigue en la red y puede acceder a la LAN.</string>
-    <string name="clients_pause_about_wifi">Sin internet para este dispositivo hasta la hora que elijas. Sigue en la Wi-Fi y puede acceder a la LAN.</string>
+    <string name="clients_pause_about_wifi">Sin internet para este dispositivo hasta la hora que elijas. Sigue en el Wi-Fi y puede acceder a la LAN.</string>
 
     <string name="clients_pause_replaces">Ahora en pausa hasta %1$s; esto la sustituye.</string>
 
@@ -175,7 +175,7 @@
     <string name="clients_journal_reserve">Reservar %1$s para %2$s</string>
     <string name="clients_released">De vuelta a DHCP — vuelve a conectar el dispositivo para que lo aplique</string>
     <string name="clients_journal_release">Liberar la dirección reservada de %1$s</string>
-    <string name="clients_installed_nlbw">Instalado — el uso aparecerá en una o dos actualizaciones</string>
+    <string name="clients_installed_nlbw">Instalado — el uso aparecerá en unos segundos</string>
     <string name="clients_journal_install_nlbw">Instalar nlbwmon</string>
     <string name="clients_installed_wol">Se instaló etherwake</string>
     <string name="clients_journal_install_wol">Instalar etherwake</string>
@@ -236,8 +236,8 @@
     <string name="usage_reading">leyendo nlbwmon por ssh…</string>
     <string name="usage_error_reread">No se pudo volver a leer el router: %1$s</string>
 
-    <string name="usage_uncommitted">uci tiene cambios de nlbwmon sin confirmar (uci changes nlbwmon muestra %1$d). La página los lee como aplicados, pero nlbwmon no se ejecuta con ellos y un reinicio los pierde.</string>
-    <string name="usage_uncommitted_commit">uci tiene cambios de nlbwmon sin confirmar (uci changes nlbwmon muestra %1$d). La página los lee como aplicados, pero nlbwmon no se ejecuta con ellos y un reinicio los pierde. Revisar y aplicar los confirma.</string>
+    <string name="usage_uncommitted">uci tiene cambios de nlbwmon sin confirmar (uci changes nlbwmon muestra %1$d). La página los lee como aplicados, pero nlbwmon no se ejecuta con ellos y se pierden con un reinicio.</string>
+    <string name="usage_uncommitted_commit">uci tiene cambios de nlbwmon sin confirmar (uci changes nlbwmon muestra %1$d). La página los lee como aplicados, pero nlbwmon no se ejecuta con ellos y se pierden con un reinicio. Revisar y aplicar los confirma.</string>
     <string name="usage_demo">Router de demostración. Conéctate a un router para ver su uso.</string>
     <plurals name="usage_pending_uncommitted">
         <item quantity="one">Línea sin confirmar</item>
@@ -325,8 +325,8 @@
 
     <string name="usage_foot_monthly">Los periodos son meses a partir del día %1$d (database_interval \'%2$s\'); se guardan %3$s.</string>
 
-    <string name="usage_foot_ram">nlbwmon escribe cada %1$s en %2$s, que está en RAM: un reinicio lo pierde todo. En flash, un corte de luz pierde como mucho %1$s de datos; un reinicio limpio detiene nlbwmon, que escribe antes.</string>
-    <string name="usage_foot_flash">nlbwmon escribe cada %1$s en %2$s (%3$s): un corte de luz pierde como mucho %1$s de datos; un reinicio limpio detiene nlbwmon, que escribe antes.</string>
+    <string name="usage_foot_ram">nlbwmon escribe cada %1$s en %2$s, que está en RAM: con un reinicio se pierde todo. En flash, con un corte de luz se pierden como mucho %1$s de datos; un reinicio limpio detiene nlbwmon, que escribe antes.</string>
+    <string name="usage_foot_flash">nlbwmon escribe cada %1$s en %2$s (%3$s): con un corte de luz se pierden como mucho %1$s de datos; un reinicio limpio detiene nlbwmon, que escribe antes.</string>
     <string name="usage_foot_where">nlbwmon escribe cada %1$s en %2$s.</string>
 
     <plurals name="usage_foot_listed">
@@ -345,7 +345,7 @@
     <string name="usage_review_no_dry_run">Sin simulación: nlbwmon no la tiene. Tras Aplicar, la app vuelve a leer uci y procd hasta que un nuevo nlbwmon se ejecute con lo que tiene uci, durante un máximo de 10 s.</string>
 
     <string name="usage_note_daily">El contador de nlbwmon vuelve a empezar en 0 para hoy. Al detenerse escribe este periodo hasta ahora como %1$s, y nlbw sigue leyendo ese archivo: la página lo cuenta en Este periodo como un solo bloque, sin dividir en días. A partir de entonces cada día es un periodo propio, cortado a las 00:00 UTC (las %2$s aquí).</string>
-    <string name="usage_note_daily_file">El contador de nlbwmon vuelve a empezar en 0 para hoy. Al detenerse escribe este periodo hasta ahora como su archivo, y nlbw sigue leyendo ese archivo: la página lo cuenta en Este periodo como un solo bloque, sin dividir en días. A partir de entonces cada día es un periodo propio, cortado a las 00:00 UTC (las %1$s aquí).</string>
+    <string name="usage_note_daily_file">El contador de nlbwmon vuelve a empezar en 0 para hoy. Al detenerse escribe este periodo hasta ahora en su propio archivo, y nlbw sigue leyendo ese archivo: la página lo cuenta en Este periodo como un solo bloque, sin dividir en días. A partir de entonces cada día es un periodo propio, cortado a las 00:00 UTC (las %1$s aquí).</string>
     <string name="usage_note_clients_month">Las cifras de «este periodo» en Dispositivos pasan a ser de este mes del calendario: el contador de hoy más los días anteriores del mes, leídos al abrir Dispositivos.</string>
     <string name="usage_note_monthly_day">Tus periodos empiezan el día %1$d del mes. Con periodos diarios, Este periodo y Periodo anterior son aquí meses del calendario, y volver a periodos mensuales los hace empezar el día 1.</string>
 
@@ -370,7 +370,7 @@
     </plurals>
     <string name="usage_note_too_big">Es más de lo que /etc tiene libre: la copia fallará a medias.</string>
 
-    <string name="usage_note_copy_ram">Copia los archivos de periodo a %1$s, que está en RAM: a partir de entonces un reinicio los pierde. Los archivos de %2$s (%3$s) siguen en flash; la app no los elimina.</string>
+    <string name="usage_note_copy_ram">Copia los archivos de periodo a %1$s, que está en RAM: a partir de entonces se pierden con un reinicio. Los archivos de %2$s (%3$s) siguen en flash; la app no los elimina.</string>
 
     <string name="usage_nlbw_said_nothing">nlbw no mostró nada</string>
     <string name="usage_file_not_read">no leído</string>
@@ -430,12 +430,12 @@
     <string name="usage_copy_rolled_back">No se pudo copiar %1$s al nuevo directorio, así que se volvió al directorio %2$s y nlbwmon se reinició allí con todos sus archivos. Libera espacio en /etc y vuelve a intentarlo.</string>
     <string name="usage_copy_rolled_back_any">No se pudo copiar un archivo de periodo al nuevo directorio, así que se volvió al directorio %1$s y nlbwmon se reinició allí con todos sus archivos. Libera espacio en /etc y vuelve a intentarlo.</string>
     <string name="usage_mkdir_rolled_back">No se pudo crear %1$s, así que se volvió al directorio %2$s y nlbwmon se reinició allí con todos sus archivos. Libera espacio en /etc y vuelve a intentarlo.</string>
-    <string name="usage_copy_rollback_failed">No se pudo copiar %1$s al nuevo directorio. Se quitaron los archivos que este Aplicar había copiado, pero no se pudo volver al directorio %2$s (falló uci set o commit), así que nlbwmon puede contar desde 0 en el nuevo directorio; los archivos de periodo siguen en %2$s. Libera espacio en /etc y vuelve a intentarlo.</string>
-    <string name="usage_copy_rollback_failed_any">No se pudo copiar un archivo de periodo al nuevo directorio. Se quitaron los archivos que este Aplicar había copiado, pero no se pudo volver al directorio %1$s (falló uci set o commit), así que nlbwmon puede contar desde 0 en el nuevo directorio; los archivos de periodo siguen en %1$s. Libera espacio en /etc y vuelve a intentarlo.</string>
+    <string name="usage_copy_rollback_failed">No se pudo copiar %1$s al nuevo directorio. Se quitaron los archivos que se habían copiado al aplicar, pero no se pudo volver al directorio %2$s (falló uci set o commit), así que nlbwmon puede contar desde 0 en el nuevo directorio; los archivos de periodo siguen en %2$s. Libera espacio en /etc y vuelve a intentarlo.</string>
+    <string name="usage_copy_rollback_failed_any">No se pudo copiar un archivo de periodo al nuevo directorio. Se quitaron los archivos que se habían copiado al aplicar, pero no se pudo volver al directorio %1$s (falló uci set o commit), así que nlbwmon puede contar desde 0 en el nuevo directorio; los archivos de periodo siguen en %1$s. Libera espacio en /etc y vuelve a intentarlo.</string>
     <string name="usage_mkdir_rollback_failed">No se pudo crear %1$s. Volver al directorio %2$s no funcionó (falló uci set o commit), así que nlbwmon puede contar desde 0 en el nuevo directorio; los archivos de periodo siguen en %2$s. Libera espacio en /etc y vuelve a intentarlo.</string>
 
-    <string name="usage_exit_said">El comando terminó con el código %1$d: %2$s</string>
-    <string name="usage_exit">El comando terminó con el código %1$d.</string>
+    <string name="usage_exit_said">El comando terminó con código %1$d: %2$s</string>
+    <string name="usage_exit">El comando terminó con código %1$d.</string>
     <string name="usage_reread_failed">Se ejecutó, pero no se pudo volver a leer el router: %1$s.</string>
     <string name="usage_why_uncommitted">uci tiene las líneas pero no las confirmó (uci changes nlbwmon muestra %1$d), así que no hay nada en flash y nlbwmon no se reinició.</string>
 
@@ -448,7 +448,7 @@
 
     <string name="usage_install_busy">otro cambio sigue en curso.</string>
     <string name="usage_install_reread_failed">la instalación se ejecutó, pero no se pudo volver a leer el router: %1$s</string>
-    <string name="usage_install_missing">nlbw sigue sin estar en el router (código de salida %1$d).</string>
+    <string name="usage_install_missing">nlbw sigue sin estar en el router (código %1$d).</string>
 
     <string name="usage_installed_running">Instalado — nlbw está en %1$s. nlbwmon se ejecuta y cuenta a partir de ahora.</string>
     <string name="usage_installed_idle">Instalado — nlbw está en %1$s. nlbwmon aún no se está ejecutando.</string>

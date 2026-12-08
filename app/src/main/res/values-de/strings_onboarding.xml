@@ -18,7 +18,7 @@
     <string name="routers_cd_pin">%1$s anheften</string>
     <string name="routers_cd_unpin">%1$s lösen</string>
     <string name="routers_empty">Noch keine Router gespeichert — füge unten einen hinzu.</string>
-    <string name="routers_no_match">Nichts passt zu „%1$s“ — versuch einen Namen, eine Adresse oder ein Modell.</string>
+    <string name="routers_no_match">Nichts passt zu „%1$s“ — versuch es mit einem Namen, einer Adresse oder einem Modell.</string>
     <string name="routers_status_online">online</string>
     <string name="routers_status_connecting">verbindet</string>
     <string name="routers_status_offline">offline</string>
@@ -31,12 +31,12 @@
     <string name="routers_label_address">ADRESSE</string>
     <string name="routers_label_group">GRUPPE</string>
     <string name="routers_address_hint">Eine IP oder ein Hostname, optional host:port.</string>
-    <string name="routers_group_hint">Optional — Zuhause, Büro, der Name eines Kunden. Leer lässt ihn ohne Gruppe.</string>
+    <string name="routers_group_hint">Optional — Zuhause, Büro, der Name eines Kunden. Bleibt das Feld leer, ist der Router in keiner Gruppe.</string>
     <string name="routers_group_filed">In der Liste unter %1$s abgelegt.</string>
     <string name="routers_block_name">Ein Router braucht einen Namen für seine Karte.</string>
     <string name="routers_block_address">Gib eine Adresse ein — eine IP oder einen Hostnamen.</string>
     <string name="routers_note_address">Das ändert, wo die App den Router sucht, nicht die Adresse des Routers selbst. Um den Router selbst umzuziehen, nutze Netzwerk · LAN &amp; lokales Netz, während du mit ihm verbunden bist.</string>
-    <string name="routers_note_host_key">Der für diesen Eintrag gespeicherte Host-Schlüssel zieht mit um. Antwortet unter %1$s ein anderer Router, bekommst du die Warnung zum geänderten Schlüssel, keine Abfrage zum Erstkontakt.</string>
+    <string name="routers_note_host_key">Der für diesen Eintrag hinterlegte Host-Schlüssel zieht mit um. Antwortet unter %1$s ein anderer Router, bekommst du die Warnung zum geänderten Schlüssel, keine Abfrage zum Erstkontakt.</string>
     <string name="routers_note_session">Die Sitzung, die gerade auf %1$s offen ist, bleibt auf %1$s, bis du dich neu verbindest.</string>
 
     <string name="routers_forget_title">Diesen Router vergessen?</string>
@@ -92,7 +92,7 @@
     <string name="onboarding_option_key">Schlüssel der App installieren</string>
     <string name="onboarding_tag_recommended">EMPFOHLEN</string>
     <string name="onboarding_option_key_body">Dein Passwort wird einmal zum Installieren des Schlüssels verwendet und dann verworfen. Nichts wird gespeichert.</string>
-    <string name="onboarding_option_password">Weiter das Passwort verwenden</string>
+    <string name="onboarding_option_password">Passwort weiterhin verwenden</string>
     <string name="onboarding_option_password_body">Verschlüsselt auf diesem Smartphone gespeichert (Android Keystore), entsperrt mit deiner Displaysperre.</string>
     <string name="onboarding_view_command">ganzen Befehl anzeigen</string>
     <string name="onboarding_commands_note">Jede Aktion in WrtPulse kann den genauen Shell-Befehl zeigen, den sie ausführt.</string>
@@ -103,14 +103,14 @@
 
     <string name="hostkey_blocked">VERBINDUNG BLOCKIERT</string>
     <string name="hostkey_title">Die Identität dieses Routers hat sich geändert</string>
-    <string name="hostkey_subtitle">%1$s hat einen anderen Schlüssel vorgelegt als den zuvor gespeicherten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
-    <string name="hostkey_subtitle_demo">%1$s hat einen anderen Schlüssel vorgelegt als den am 12. Aug. gespeicherten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
-    <string name="hostkey_saved">GESPEICHERTER SCHLÜSSEL</string>
-    <string name="hostkey_saved_demo">GESPEICHERT · 12. AUG.</string>
+    <string name="hostkey_subtitle">%1$s hat einen anderen Schlüssel vorgelegt als den zuvor hinterlegten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
+    <string name="hostkey_subtitle_demo">%1$s hat einen anderen Schlüssel vorgelegt als den am 12. Aug. hinterlegten. Entweder wurde der Router zurückgesetzt oder neu geflasht — oder etwas zwischen dir und ihm fängt die Verbindung ab.</string>
+    <string name="hostkey_saved">HINTERLEGTER SCHLÜSSEL</string>
+    <string name="hostkey_saved_demo">HINTERLEGT · 12. AUG.</string>
     <string name="hostkey_presented">VORGELEGT · JETZT</string>
     <string name="hostkey_question">Hast du diesen Router kürzlich zurückgesetzt, neu geflasht oder ersetzt? Wenn nicht, vertrau ihm nicht.</string>
     <string name="hostkey_disconnect">Trennen</string>
-    <string name="hostkey_hold_hint">3 s halten zum Bestätigen · WrtPulse vertraut einem geänderten Schlüssel nie automatisch</string>
+    <string name="hostkey_hold_hint">Zum Bestätigen 3 s halten · WrtPulse vertraut einem geänderten Schlüssel nie automatisch</string>
     <string name="hostkey_trust">Ich habe ihn ersetzt — neuem Schlüssel vertrauen</string>
 
     <plurals name="routers_demo_clients">

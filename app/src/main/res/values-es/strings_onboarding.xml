@@ -2,7 +2,7 @@
 <!-- Spanish (#18). Translator notes and context are in values/strings_onboarding.xml. -->
 <resources>
     <string name="routers_title">Routers</string>
-    <string name="routers_just_now">ahora mismo</string>
+    <string name="routers_just_now">hace un momento</string>
     <string name="routers_detail_connected">conectado</string>
     <string name="routers_detail_key">clave</string>
     <string name="routers_filter_all">Todos</string>
@@ -31,8 +31,8 @@
     <string name="routers_label_address">DIRECCIÓN</string>
     <string name="routers_label_group">GRUPO</string>
     <string name="routers_address_hint">Una IP o un nombre de host, opcionalmente host:puerto.</string>
-    <string name="routers_group_hint">Opcional — Casa, Oficina, el nombre de un cliente. En blanco, no queda en ninguno.</string>
-    <string name="routers_group_filed">Aparece en %1$s en la lista.</string>
+    <string name="routers_group_hint">Opcional — Casa, Oficina, el nombre de un cliente. Si lo dejas en blanco, queda sin grupo.</string>
+    <string name="routers_group_filed">Aparece en el grupo %1$s de la lista.</string>
     <string name="routers_block_name">Un router necesita un nombre para mostrar en su tarjeta.</string>
     <string name="routers_block_address">Introduce una dirección — una IP o un nombre de host.</string>
     <string name="routers_note_address">Esto cambia dónde busca la app el router, no la dirección del propio router. Para mover el router, usa Red · LAN y red local mientras estés conectado a él.</string>
@@ -41,7 +41,7 @@
 
     <string name="routers_forget_title">¿Olvidar este router?</string>
     <string name="routers_forget">Olvidar</string>
-    <string name="routers_forget_mesh">Este router es un nodo mesh. Su copia de seguridad anterior a la red mesh está guardada en esta entrada; si eliminas la entrada, Salir de la red mesh ya no podrá encontrarla. Si quieres el router como estaba, sal primero de la red mesh desde Red · Mesh.</string>
+    <string name="routers_forget_mesh">Este router es un nodo mesh. Su copia de seguridad anterior a la red mesh está guardada en esta entrada; si eliminas la entrada, «Salir de la red mesh» ya no podrá encontrarla. Si quieres el router como estaba, sal primero de la red mesh desde Red · Mesh.</string>
     <string name="routers_forget_key">La clave SSH de la app sigue en el authorized_keys de este router. Si quieres eliminarla, quítala primero desde Sistema · Claves SSH.</string>
     <string name="routers_forget_connected">Ahora estás conectado a este router. La sesión sigue abierta, pero la entrada guardada se elimina.</string>
     <string name="routers_forget_deleted">Su contraseña o clave guardada y su clave de host guardada se eliminan de este teléfono. También su diario de cambios. En el router no cambia nada.</string>
@@ -110,7 +110,7 @@
     <string name="hostkey_saved">CLAVE GUARDADA</string>
     <string name="hostkey_saved_demo">GUARDADA · 12 AGO</string>
     <string name="hostkey_presented">PRESENTADA · AHORA</string>
-    <string name="hostkey_question">¿Has restablecido, reinstalado el firmware o sustituido este router hace poco? Si no, no confíes en él.</string>
+    <string name="hostkey_question">¿Hace poco restableciste este router, le reinstalaste el firmware o lo sustituiste? Si no, no confíes en él.</string>
     <string name="hostkey_disconnect">Desconectar</string>
     <string name="hostkey_hold_hint">Mantén pulsado 3 s para confirmar · WrtPulse nunca confía por sí solo en una clave cambiada</string>
     <string name="hostkey_trust">Lo sustituí — confiar en la clave nueva</string>

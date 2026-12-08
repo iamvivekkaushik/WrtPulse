@@ -46,7 +46,7 @@
     </plurals>
     <string name="wifi_row_isolated">aislada</string>
     <string name="wifi_row_draft_radios_off">%1$s sin activar</string>
-    <string name="wifi_row_nothing_broadcasts">nada emitirá</string>
+    <string name="wifi_row_nothing_broadcasts">no emitirá nada</string>
     <string name="wifi_row_not_applied">aún sin aplicar</string>
     <string name="wifi_names_and">%1$s y %2$s</string>
     <plurals name="wifi_radio_row_on">
@@ -64,7 +64,7 @@
     <string name="wifi_add_ap">Punto de acceso</string>
     <string name="wifi_add_ap_body">Emite una red nueva desde este router.</string>
     <string name="wifi_add_client">Cliente (unirse a una red)</string>
-    <string name="wifi_add_client_body">Conéctate a otra red Wi-Fi — úsala como enlace ascendente a internet (wwan) o amplíala.</string>
+    <string name="wifi_add_client_body">Conecta el router a otra red Wi-Fi — úsala como enlace ascendente a internet (wwan) o amplíala.</string>
     <string name="wifi_join_title">Unirse a una red</string>
     <string name="wifi_scan_scanning">ESCANEANDO</string>
     <plurals name="wifi_scan_found">
@@ -77,7 +77,7 @@
     <string name="wifi_scan_pulse">escaneando %1$s</string>
     <string name="wifi_channel_short">canal %1$s</string>
     <string name="wifi_scan_no_interface">Esta radio no tiene ninguna interfaz con la que escanear, y no se pudo crear una.</string>
-    <string name="wifi_scan_not_up">No se pudo activar la interfaz de escaneo — puede que este controlador no admita una segunda interfaz junto a un AP activo. Escanea mejor a través de un SSID de esta radio.</string>
+    <string name="wifi_scan_not_up">No se pudo activar la interfaz de escaneo — puede que este controlador no admita una segunda interfaz junto a un AP activo. En su lugar, escanea a través de un SSID de esta radio.</string>
     <string name="wifi_scan_failed">Error al escanear: %1$s</string>
     <string name="wifi_survey_too_long">El análisis está tardando demasiado. La radio vuelve a activarse sola cuando termina.</string>
     <string name="wifi_survey_failed">Error en el análisis: %1$s</string>
@@ -148,7 +148,7 @@
     <string name="wifi_partial_note">Solo se detectó el canal propio de %1$s. Puede que este controlador no salga de su canal mientras el AP está activo, así que la valoración cubre un solo canal. Un análisis con la radio desactivada lo detecta todo.</string>
     <string name="wifi_partial_survey">Analizar con la radio desactivada (~20 s)</string>
     <string name="wifi_partial_confirm_title">¿Desactivar %1$s para analizar?</string>
-    <string name="wifi_partial_confirm_body">Todos los dispositivos de %1$s se desconectan unos 20 segundos y vuelven a unirse solos. Si este teléfono está conectado ahí, la app se reconecta cuando vuelva la radio. No se guarda nada en el router.</string>
+    <string name="wifi_partial_confirm_body">Todos los dispositivos en %1$s se desconectan unos 20 segundos y vuelven a unirse solos. Si este teléfono está conectado ahí, la app se reconecta cuando vuelva la radio. No se guarda nada en el router.</string>
     <string name="wifi_partial_survey_now">Analizar ahora</string>
     <string name="wifi_client_problem_no_network">Elige una red a la que unirte.</string>
     <string name="wifi_client_problem_no_name">El enlace ascendente necesita un nombre de interfaz.</string>
@@ -163,15 +163,15 @@
     <string name="wifi_client_uplink">Usar como enlace ascendente a internet</string>
     <string name="wifi_client_uplink_body">Enruta el tráfico WAN por esta red</string>
     <string name="wifi_client_repeater">Reemitir como repetidor</string>
-    <string name="wifi_client_repeater_body">Servir también este SSID desde %1$s</string>
+    <string name="wifi_client_repeater_body">Emite también este SSID desde %1$s</string>
     <string name="wifi_client_will_run"># esto se ejecutará</string>
     <plurals name="wifi_client_more_ops">
         <item quantity="one">… %1$d más · se muestra completo al revisar</item>
         <item quantity="many">… %1$d más · se muestran completos al revisar</item>
         <item quantity="other">… %1$d más · se muestran completos al revisar</item>
     </plurals>
-    <string name="wifi_client_channel_warning">%1$s sigue el canal de esta red, así que cualquier AP de esa radio también se mueve. Si no se puede llegar a %2$s, la estación simplemente queda inactiva — el router no lo deshará por su cuenta.</string>
-    <string name="wifi_client_channel_warning_blank">%1$s sigue el canal de esta red, así que cualquier AP de esa radio también se mueve. Si no se puede llegar a ella, la estación simplemente queda inactiva — el router no lo deshará por su cuenta.</string>
+    <string name="wifi_client_channel_warning">%1$s sigue el canal de esta red, así que cualquier AP de esa radio también se mueve. Si no se puede llegar a %2$s, el cliente simplemente queda inactivo — el router no lo deshará por su cuenta.</string>
+    <string name="wifi_client_channel_warning_blank">%1$s sigue el canal de esta red, así que cualquier AP de esa radio también se mueve. Si no se puede llegar a ella, el cliente simplemente queda inactivo — el router no lo deshará por su cuenta.</string>
     <string name="wifi_uci_title">Configuración UCI</string>
     <string name="wifi_uci_reading">leyendo…</string>
     <string name="wifi_uci_show_key">Mostrar contraseña</string>
@@ -282,7 +282,7 @@
     <string name="guest_label_bands_24">BANDAS — SOLO 2.4 GHz POR DEFECTO</string>
     <string name="guest_isolate">Aislar dispositivos</string>
     <string name="guest_isolate_note">Los invitados no pueden verse entre sí — solo internet.</string>
-    <string name="iot_isolate_note">Los dispositivos no pueden verse entre sí. Desactivado por defecto — hubs, casting y bombillas suelen necesitar verse.</string>
+    <string name="iot_isolate_note">Los dispositivos no pueden verse entre sí. Desactivado por defecto — hubs, transmisión a la TV y bombillas suelen necesitar verse.</string>
     <string name="guest_create_summary">Los invitados obtienen %1$s · solo internet · se aplica en wireless, network, dhcp, firewall.</string>
     <string name="iot_create_summary">Los dispositivos obtienen %1$s · internet, accesibles desde tu LAN · se aplica en wireless, network, dhcp, firewall.</string>
     <string name="guest_creating">Creando…</string>
@@ -313,7 +313,7 @@
     <string name="share_state_hidden">oculta</string>
     <string name="share_cd_copy">Copiar la contraseña</string>
     <string name="share_hint">Apunta la cámara de un teléfono al código para unirte. No hay que escribir nada.</string>
-    <string name="share_image_open">Es una red abierta: la imagen compartida lleva su nombre y ninguna contraseña.</string>
+    <string name="share_image_open">Es una red abierta: la imagen compartida lleva su nombre, sin contraseña.</string>
     <string name="share_image_key">La imagen compartida lleva la contraseña en texto plano.</string>
     <string name="share_pending">Hay cambios en esta red pendientes de aplicar. El código es para la red tal como funciona ahora.</string>
     <string name="share_making">Creando la imagen…</string>

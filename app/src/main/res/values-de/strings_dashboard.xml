@@ -18,7 +18,7 @@
     <string name="dashboard_totals_since_boot">seit Boot · ↓ %1$s · ↑ %2$s</string>
     <string name="dashboard_totals_since">seit %1$s · ↓ %2$s · ↑ %3$s</string>
     <string name="dashboard_also_up">AUCH AKTIV</string>
-    <string name="dashboard_ssid_waiting">Warte auf WLAN-Status…</string>
+    <string name="dashboard_ssid_waiting">Warten auf WLAN-Status…</string>
     <plurals name="dashboard_ssid_clients_unit">
         <item quantity="one">Ger.</item>
         <item quantity="other">Ger.</item>
@@ -48,7 +48,7 @@
     <string name="dashboard_rate_decline">Nein danke</string>
     <string name="dashboard_rate_declined">Keine weitere Nachfrage. Bewertung und Problemberichte findest du jederzeit unter System.</string>
     <string name="dashboard_reboot_title">%1$s neu starten?</string>
-    <string name="dashboard_reboot_body">WLAN und Internet fallen für ein, zwei Minuten aus, während er neu startet. Die App verbindet sich von selbst wieder, sobald er zurück ist.</string>
+    <string name="dashboard_reboot_body">WLAN und Internet fallen für ein, zwei Minuten aus, während der Router neu startet. Die App verbindet sich von selbst neu, sobald er wieder erreichbar ist.</string>
     <string name="dashboard_reboot_hold">Zum Neustarten halten</string>
     <string name="dashboard_hold_hint">Zum Bestätigen 3 s halten</string>
     <string name="dashboard_reboot_sent_down">Neustart gesendet — der Router fährt gleich herunter</string>

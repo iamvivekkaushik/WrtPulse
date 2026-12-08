@@ -147,7 +147,7 @@
         <item quantity="other">activado en %1$d SSID</item>
     </plurals>
     <string name="mesh_handoff_state_needs_password">necesita una contraseña WPA2 o WPA3 en al menos un SSID</string>
-    <string name="mesh_handoff_note_drop">El Wi-Fi se corta durante unos 15 segundos mientras hostapd se reinicia. Algunos dispositivos de hogar inteligente muy antiguos rechazan un SSID con 802.11r; si alguno desaparece, vuelve a desactivarlo aquí.</string>
+    <string name="mesh_handoff_note_drop">El Wi-Fi se corta durante unos 15 segundos mientras hostapd se reinicia. Algunos dispositivos de hogar inteligente muy antiguos rechazan un SSID con 802.11r; si alguno desaparece, vuelve a desactivar el traspaso aquí.</string>
     <string name="mesh_handoff_note_rollback">Si los SSID no vuelven en 36 segundos, se restauran automáticamente los ajustes Wi-Fi anteriores — lo hace el propio router si este teléfono ha perdido la conexión con él.</string>
     <string name="mesh_turning_on">Activando…</string>
     <plurals name="mesh_handoff_stale">
@@ -178,7 +178,7 @@
         <item quantity="other">%1$d peers enlazados · %2$s</item>
     </plurals>
     <string name="mesh_link_turn_off">Desactivar el enlace mesh</string>
-    <string name="mesh_hold_link_off">Mantén pulsado — los nodos inalámbricos pierden su enlace ascendente</string>
+    <string name="mesh_hold_link_off">Mantén pulsado — se desconectan los nodos inalámbricos</string>
 
     <string name="mesh_extras_body_none">Este router aún no tiene red de invitados ni red IoT. Crea una desde el Panel y cada nodo la replicará en el siguiente envío, en las bandas que tenga; su tráfico vuelve aquí por el backhaul en una VLAN propia, así que el aislamiento se mantiene en un nodo igual que en este router.</string>
     <string name="mesh_extras_body">Los nodos también las emiten, en las bandas que tienen. Su tráfico vuelve por el backhaul, en una VLAN propia, a la red de invitados o IoT de este router, así que el aislamiento se mantiene en un nodo igual que aquí.</string>
@@ -478,7 +478,7 @@
     <string name="sqm_error_reread">No se pudo volver a leer el router: %1$s</string>
     <string name="sqm_unsaved">Cola sin guardar</string>
     <string name="sqm_install_title">¿Instalar %1$s?</string>
-    <string name="sqm_install_blurb">Añade sqm-scripts, que regula la WAN con cake para que una línea ocupada mantenga su latencia. Su propia configuración trae su única cola desactivada (enabled \'0\'), así que no se regula nada hasta que se aplique una cola aquí. Si queda en el router un /etc/config/sqm antiguo, se aplicaría ese en su lugar; la página vuelve a leer después.</string>
+    <string name="sqm_install_blurb">Añade sqm-scripts, que regula la WAN con cake para que una línea ocupada mantenga su latencia. Su propia configuración trae su única cola desactivada (enabled \'0\'), así que no se regula nada hasta que se aplique una cola aquí. Si en el router quedara un /etc/config/sqm antiguo, se aplicaría ese en su lugar; después, la página vuelve a leer el router.</string>
     <plurals name="sqm_uncommitted">
         <item quantity="one">uci tiene %1$d cambio de sqm que nadie confirmó. Los campos lo muestran; Aplicar lo confirma junto con la cola, y un reinicio lo descarta.</item>
         <item quantity="many">uci tiene %1$d cambios de sqm que nadie confirmó. Los campos los muestran; Aplicar los confirma junto con la cola, y un reinicio los descarta.</item>
@@ -497,9 +497,9 @@
     <string name="sqm_rate_note">Valores enteros en kbit/s, como los acepta sqm-scripts. 0 deja ese sentido sin regular.</string>
     <string name="sqm_cpu_note">cake trabaja con cada paquete, en la CPU. Si una prueba con la cola activada la deja al máximo, baja los límites.</string>
     <string name="sqm_code_on_apply">al aplicar: %1$s</string>
-    <string name="sqm_readback_off">Leído: desactivada.</string>
-    <string name="sqm_readback_on">Leído: activada, %1$s en %2$s.</string>
-    <string name="sqm_readback_idle">Leído: activada en uci, pero no hay ninguna cola en %1$s.</string>
+    <string name="sqm_readback_off">Releído: desactivada.</string>
+    <string name="sqm_readback_on">Releído: activada, %1$s en %2$s.</string>
+    <string name="sqm_readback_idle">Releído: activada en uci, pero no hay ninguna cola en %1$s.</string>
     <string name="sqm_readback_restart">Aplicar reinicia sqm; el router no se reinicia.</string>
     <string name="sqm_shape">Regular este enlace ascendente</string>
     <string name="sqm_test_title">Calcular con una prueba de velocidad</string>
@@ -529,14 +529,14 @@
     <string name="sqm_not_installed">%1$s no está instalado</string>
     <string name="sqm_not_installed_body">Sin él, el router no puede regular la WAN y la latencia de una línea ocupada se dispara. Instala %1$s para configurar aquí una cola inteligente.</string>
     <string name="sqm_set_up">Configurar</string>
-    <string name="sqm_review_intro_on">Estos comandos se ejecutan en el router cuando aplicas. Después, uci confirma sqm, se habilita /etc/init.d/sqm para que la cola vuelva tras un reinicio, y sqm se reinicia, lo que crea la cola en %1$s.</string>
+    <string name="sqm_review_intro_on">Estos comandos se ejecutan en el router cuando aplicas. Después, uci confirma sqm, se activa /etc/init.d/sqm para que la cola vuelva tras un reinicio, y sqm se reinicia, lo que crea la cola en %1$s.</string>
     <string name="sqm_review_intro_off">Estos comandos se ejecutan en el router cuando aplicas. Después, uci confirma sqm y sqm se reinicia, lo que quita la cola de %1$s.</string>
-    <string name="sqm_review_no_dry_run">Sin simulación: sqm-scripts no la ofrece. Estas líneas son la vista previa, lo que listaría uci changes sqm una vez pendientes. Después de Aplicar, la app vuelve a leer uci, rc.d y tc hasta que la cola aparece a estas velocidades, o indica qué no coincide.</string>
+    <string name="sqm_review_no_dry_run">Sin simulación: sqm-scripts no la ofrece. Estas líneas son la vista previa, lo que listaría uci changes sqm una vez pendientes. Después de Aplicar, la app vuelve a leer uci, rc.d y tc hasta que la cola aparezca a estas velocidades, o indica qué no coincide.</string>
     <string name="sqm_review_new">Ninguna sección de cola nombra todavía %1$s, así que Aplicar añade %2$s.</string>
     <string name="sqm_review_kept">Las secciones desactivadas pero configuradas para un enlace propio (una capa de enlace u opciones de qdisc) se dejan como están: %1$s.</string>
     <string name="sqm_review_reuse">Esto reutiliza %1$s, que está desactivada, en lugar de añadir una segunda cola: pasa de %2$s a %3$s.</string>
     <string name="sqm_queue_on_device">%1$s en %2$s</string>
-    <string name="sqm_review_others">El reinicio reconstruye todas las colas, así que %1$s también se restablece un momento y sigue regulando.</string>
+    <string name="sqm_review_others">El reinicio reconstruye todas las colas, así que %1$s también se interrumpe un momento y luego sigue regulando.</string>
     <plurals name="sqm_review_uncommitted">
         <item quantity="one">uci ya tiene %1$d cambio de sqm sin confirmar hecho fuera de la app. La confirmación también lo escribe.</item>
         <item quantity="many">uci ya tiene %1$d cambios de sqm sin confirmar hechos fuera de la app. La confirmación también los escribe.</item>
@@ -562,14 +562,14 @@
     <string name="sqm_rate_kbit">%1$d kbit/s</string>
     <string name="sqm_rate_bit">%1$d bit/s</string>
     <string name="sqm_missing_section">uci no tiene %1$s</string>
-    <string name="sqm_missing_reads">%1$s vale %2$s</string>
+    <string name="sqm_missing_reads">%1$s: %2$s</string>
     <string name="sqm_missing_qdisc">ejecuta %1$s, no %2$s</string>
     <plurals name="sqm_missing_uncommitted">
         <item quantity="one">uci changes sqm aún muestra %1$d línea, así que la confirmación no se aplicó</item>
         <item quantity="many">uci changes sqm aún muestra %1$d líneas, así que la confirmación no se aplicó</item>
         <item quantity="other">uci changes sqm aún muestra %1$d líneas, así que la confirmación no se aplicó</item>
     </plurals>
-    <string name="sqm_missing_boot">/etc/init.d/sqm no está habilitado, así que nada iniciaría la cola tras un reinicio</string>
+    <string name="sqm_missing_boot">/etc/init.d/sqm no está activado, así que nada iniciaría la cola tras un reinicio</string>
     <string name="sqm_missing_device">%1$s no existe en el router ahora mismo, así que run.sh no inició ninguna cola en él</string>
     <string name="sqm_missing_state">run.sh no guarda ningún archivo de estado para %1$s, así que ahí no hay ninguna cola</string>
     <string name="sqm_missing_shaper">tc muestra %1$s en %2$s, no %3$d kbit/s</string>
@@ -582,8 +582,8 @@
     <string name="sqm_hub_off">desactivada</string>
     <string name="sqm_hub_not_running">activada en uci · sin ejecutarse</string>
     <string name="sqm_hub_running">%1$s · ↓ %2$s ↑ %3$s Mbps</string>
-    <string name="sqm_boot_note">uci tiene esta cola activada, pero /etc/init.d/sqm no está habilitado, así que no volverá tras un reinicio.</string>
-    <string name="sqm_boot_note_apply">Aplicar lo habilita.</string>
+    <string name="sqm_boot_note">uci tiene esta cola activada, pero /etc/init.d/sqm no está activado, así que no volverá tras un reinicio.</string>
+    <string name="sqm_boot_note_apply">Aplicar lo activa.</string>
     <string name="sqm_outcome_refused">No se aplicó nada: %1$s</string>
     <string name="sqm_outcome_snapshot_failed">Falló la instantánea previa a Aplicar, así que no se aplicó nada: %1$s</string>
     <string name="sqm_outcome_exec_failed">No se pudo aplicar: %1$s</string>
@@ -601,12 +601,12 @@
     <string name="sqm_not_applied">Tras %1$d s, %2$s.</string>
     <string name="sqm_list_semicolon">%1$s; %2$s</string>
     <string name="sqm_not_applied_reread">El lote se ejecutó, pero no se pudo volver a leer el router: %1$s.</string>
-    <string name="sqm_not_applied_exit">El comando terminó con código de salida %1$d.</string>
-    <string name="sqm_not_applied_exit_said">El comando terminó con código de salida %1$d: %2$s</string>
+    <string name="sqm_not_applied_exit">El comando terminó con código %1$d.</string>
+    <string name="sqm_not_applied_exit_said">El comando terminó con código %1$d: %2$s</string>
     <string name="sqm_not_applied_log">logread -e SQM indica lo que hizo run.sh.</string>
     <string name="sqm_install_busy">otro cambio aún está en curso.</string>
     <string name="sqm_install_reread_failed">la instalación se ejecutó, pero no se pudo volver a leer el router: %1$s</string>
-    <string name="sqm_install_missing">%1$s sigue sin estar en el router (código de salida %2$d).</string>
+    <string name="sqm_install_missing">%1$s sigue sin estar en el router (código %2$d).</string>
     <string name="sqm_installed">Instalado — %1$s está presente.</string>
     <string name="sqm_installed_running">Está en marcha una cola que tenía activada un /etc/config/sqm antiguo.</string>
     <string name="sqm_installed_idle">No se regula nada hasta que se aplique una cola aquí.</string>
@@ -749,7 +749,7 @@
     <string name="addnode_detail_over_cable">a través del cable, en la LAN de %1$s</string>
     <string name="addnode_detail_phone_joins">tu teléfono se conecta solo a %1$s — quédate cerca de %2$s</string>
     <string name="addnode_detail_phone_joins_home">tu teléfono se conecta solo al Wi-Fi de casa — quédate cerca de %1$s</string>
-    <string name="addnode_error_find_cable">No se pudo acceder al nodo en %1$s a tiempo, así que restauró por sí solo su configuración anterior. Está como estaba, en el cable; desconéctalo, vuelve a conectarlo y reintenta.</string>
+    <string name="addnode_error_find_cable">No se pudo acceder al nodo en %1$s a tiempo, así que restauró por sí solo su configuración anterior. Está como estaba, conectado por el cable; desconecta el cable, vuelve a conectarlo y reintenta.</string>
     <string name="addnode_error_find">No se pudo acceder al nodo en %1$s a tiempo, así que restauró por sí solo su configuración anterior. Sigue en %2$s.</string>
     <string name="addnode_detail_confirmed">confirmado</string>
     <string name="addnode_detail_downloading_via">descargando a través de %1$s</string>
@@ -772,7 +772,7 @@
     <string name="lan_fact_ipv4">IPV4</string>
     <string name="lan_fact_netmask">MÁSCARA DE RED</string>
     <string name="lan_fact_broadcast">DIFUSIÓN</string>
-    <string name="lan_fact_gateway_mac">MAC DE LA PUERTA DE ENLACE</string>
+    <string name="lan_fact_gateway_mac">MAC PUERTA DE ENLACE</string>
     <string name="lan_label_router_ip">IP DEL ROUTER</string>
     <string name="lan_ip_valid">Válida — cada octeto 0–255</string>
     <string name="lan_ip_invalid">Cuatro números 0–255, separados por puntos.</string>
@@ -787,7 +787,7 @@
     <string name="lan_label_dns">DNS PERSONALIZADO</string>
     <string name="lan_add_dns">Añadir DNS</string>
     <string name="lan_dns_hint">Los servidores DNS que usa el propio router. Los dispositivos siguen preguntando al router.</string>
-    <string name="lan_moves_note">Cambiar la IP del router termina esta conexión. El teléfono conserva una dirección de la subred antigua hasta que renueva su concesión, así que después vuelve a conectarte en %1$s — la app no puede seguir al router entre subredes por sí sola.</string>
+    <string name="lan_moves_note">Cambiar la IP del router termina esta conexión. El teléfono conserva una dirección de la subred antigua hasta que renueve su concesión, así que después vuelve a conectarte en %1$s — la app no puede seguir al router entre subredes por sí sola.</string>
     <string name="lan_add_dns_title">Añadir servidor DNS</string>
     <string name="lan_add_dns_error">No es una dirección IPv4.</string>
     <string name="lan_dhcp_server">Servidor DHCP</string>
@@ -814,9 +814,9 @@
     <string name="lan_add_option">Añadir opción</string>
     <string name="lan_add_option_title">Añadir opción DHCP</string>
     <string name="lan_add_option_error">dnsmasq espera código,valor — p. ej., 42,192.168.1.10.</string>
-    <string name="lan_pool_label">RANGO DE DIRECCIONES — %1$s</string>
+    <string name="lan_pool_label">POOL DE DIRECCIONES — %1$s</string>
     <string name="lan_pool_no_fit">El pool no cabe en esta subred.</string>
-    <string name="lan_pool_range">rango .%1$d–.%2$d</string>
+    <string name="lan_pool_range">pool .%1$d–.%2$d</string>
     <plurals name="lan_pool_size">
         <item quantity="one">%1$d dirección · %2$d en uso</item>
         <item quantity="many">%1$d direcciones · %2$d en uso</item>
@@ -826,7 +826,7 @@
     <string name="lan_seg_active">Dispositivos activos · %1$d</string>
     <string name="lan_seg_reservations">Reservas · %1$d</string>
     <string name="lan_reading_leases">leyendo concesiones por ssh…</string>
-    <string name="lan_leases_empty">Nada ha tomado una concesión y no hay nada en la tabla de vecinos.</string>
+    <string name="lan_leases_empty">Ningún dispositivo ha obtenido una concesión y la tabla de vecinos está vacía.</string>
     <string name="lan_resv_empty">No hay concesiones estáticas. El botón + añade una.</string>
     <string name="lan_cd_add_reservation">añadir reserva</string>
     <string name="lan_client_unknown">Desconocido</string>
@@ -922,7 +922,7 @@
     <string name="lan_swvlan_block">La VLAN %1$d transporta %2$s a través de %3$s — la propia LAN está en ella.</string>
     <string name="lan_problem_ip">%1$s no es una dirección IPv4 — cuatro números de 0 a 255, sin ceros a la izquierda.</string>
     <string name="lan_problem_netmask">%1$s no es una máscara de red válida: tiene que ser una serie de unos seguida de ceros.</string>
-    <string name="lan_problem_prefix">Un /%1$d no deja direcciones para los dispositivos. Una LAN necesita /30 o más.</string>
+    <string name="lan_problem_prefix">Un /%1$d no deja direcciones para los dispositivos. Una LAN necesita un /30 o una red más amplia.</string>
     <string name="lan_problem_network_address">%1$s es la dirección de red de la subred; un host no puede tenerla.</string>
     <string name="lan_problem_broadcast_address">%1$s es la dirección de broadcast de la subred; un host no puede tenerla.</string>
     <string name="lan_problem_behind_gateway">La LAN de este router sale por %1$s — es un nodo mesh, o un punto de acceso detrás de ese router. %2$s/%3$d deja %1$s fuera de la subred, y a este router aislado de él y de esta app. Cambia mejor la subred en %1$s: sus nodos la siguen.</string>
@@ -1122,7 +1122,7 @@
     <string name="routes_warn_gateway_outside">%1$s no está dentro de la subred de %2$s (%3$s), así que el kernel rechazará la ruta como inalcanzable. Activa onlink o elige la interfaz a la que pertenece.</string>
     <string name="routes_warn_second_default">Esta es una segunda ruta predeterminada. El kernel ya tiene una vía %1$s (métrica %2$s); gana la métrica más baja, y esta tiene métrica %3$s.</string>
     <string name="routes_warn_covers_lan">%1$s cubre la propia subred de la LAN. Los dispositivos de la LAN se enrutarían fuera de ella.</string>
-    <string name="routes_warn_delete_live">El kernel tiene %1$s ahora mismo; sin ella, ese tráfico sigue la ruta predeterminada.</string>
+    <string name="routes_warn_delete_live">El kernel tiene ahora mismo la ruta a %1$s; sin ella, ese tráfico sigue la ruta predeterminada.</string>
     <string name="routes_notice_rolled_back">El router restauró las rutas anteriores — la app no pudo conectar con él a tiempo.</string>
     <string name="routes_journal_screen">Red › Rutas estáticas</string>
     <string name="dns_title">DNS</string>
@@ -1146,8 +1146,8 @@
     </plurals>
     <string name="dns_start_pending">DNS sobre HTTPS está elegido, pero %1$s no se está ejecutando o no está activado al arrancar.</string>
     <string name="dns_start_button">Iniciar</string>
-    <string name="dns_other_note">dnsmasq ignora los servidores DNS de los enlaces ascendentes (noresolv) y consulta su propia lista de servidores, definida fuera de la app. Servidores del ISP y Personalizado no cambiarían nada mientras sea así; cambia sus reenvíos en LuCI › DHCP and DNS. DNS sobre HTTPS funciona por encima: https-dns-proxy guarda esa lista y la restaura al detenerse.</string>
-    <string name="dns_mode_isp">SERVIDORES DEL ISP</string>
+    <string name="dns_other_note">dnsmasq ignora los servidores DNS de los enlaces ascendentes (noresolv) y consulta su propia lista de servidores, definida fuera de la app. DNS del ISP y Personalizado no cambiarían nada mientras sea así; cambia sus reenvíos en LuCI › DHCP and DNS. DNS sobre HTTPS funciona por encima: https-dns-proxy guarda esa lista y la restaura al detenerse.</string>
+    <string name="dns_mode_isp">DNS DEL ISP</string>
     <string name="dns_mode_custom">PERSONALIZADO</string>
     <string name="dns_mode_doh">DNS SOBRE HTTPS</string>
     <string name="dns_mode_other">LISTA DE DNSMASQ</string>
@@ -1243,7 +1243,7 @@
     <string name="dns_problem_no_package">DNS sobre HTTPS necesita %1$s, que este router no tiene.</string>
     <string name="dns_problem_pick_provider">Elige un proveedor.</string>
     <string name="dns_problem_nextdns_id">Introduce tu ID de perfil de NextDNS (letras y números, tal como lo muestra my.nextdns.io).</string>
-    <string name="dns_health_doh_stopped">dnsmasq sigue consultando %1$s para https-dns-proxy, que no se está ejecutando, así que las consultas fallan. Se arregla iniciándolo o cambiando aquí a Servidores del ISP.</string>
+    <string name="dns_health_doh_stopped">dnsmasq sigue consultando %1$s para https-dns-proxy, que no se está ejecutando, así que las consultas fallan. Se arregla iniciándolo o cambiando aquí a DNS del ISP.</string>
     <string name="dns_health_doh_ignored">https-dns-proxy se ejecuta, pero su dnsmasq_config_update es \'-\', así que dnsmasq no lo consulta y nada va por HTTPS.</string>
     <string name="dns_health_noresolv_empty">dnsmasq ignora el resolv file (noresolv) y no tiene ningún servidor al que preguntar, así que solo puede responder nombres locales.</string>
     <string name="dns_health_resolv_empty">El resolv file %1$s no lista ningún servidor, así que dnsmasq no tiene a quién preguntar. ¿Está activo el enlace ascendente?</string>
@@ -1262,7 +1262,7 @@
     <string name="dns_missing_doh_not_running">https-dns-proxy no se está ejecutando</string>
     <string name="dns_missing_doh_not_boot">https-dns-proxy no está activado al arrancar</string>
     <string name="dns_missing_dnsmasq_ask">dnsmasq todavía no consulta %1$s</string>
-    <string name="dns_missing_noresolv">noresolv de dnsmasq no está definido, así que siguen respondiendo los servidores DNS del ISP</string>
+    <string name="dns_missing_noresolv">el noresolv de dnsmasq no está definido, así que siguen respondiendo los servidores DNS del ISP</string>
     <plurals name="dns_missing_uncommitted">
         <item quantity="one">uci todavía lista %1$d línea sin confirmar</item>
         <item quantity="many">uci todavía lista %1$d líneas sin confirmar</item>
@@ -1298,8 +1298,8 @@
     <string name="dns_install_busy">todavía hay otro cambio en curso.</string>
     <string name="dns_install_reread_failed">la instalación se ejecutó, pero falló la relectura del router: %1$s</string>
     <string name="dns_install_missing">%1$s todavía no está en el router (código %2$d).</string>
-    <string name="dns_installed_running">Instalado — https-dns-proxy %1$s está instalado y ya en ejecución, porque OpenWrt inicia los servicios que instala: dnsmasq consulta %2$s. Elige un proveedor y aplica, o vuelve al modo anterior.</string>
-    <string name="dns_installed_idle">Instalado — https-dns-proxy %1$s está instalado. No está en ejecución; DNS sobre HTTPS se inicia al Aplicar.</string>
+    <string name="dns_installed_running">Instalado — https-dns-proxy %1$s ya está en el router y en ejecución, porque OpenWrt inicia los servicios que instala: dnsmasq consulta %2$s. Elige un proveedor y aplica, o vuelve al modo anterior.</string>
+    <string name="dns_installed_idle">Instalado — https-dns-proxy %1$s ya está en el router. No está en ejecución; DNS sobre HTTPS se inicia al Aplicar.</string>
     <string name="dns_installed_server">%1$s (%2$s)</string>
     <string name="dns_installed_nothing">nada todavía</string>
     <string name="wan_page_hub">Internet y WAN</string>
@@ -1364,7 +1364,7 @@
     <string name="wan_port_unset">sin definir</string>
     <string name="wan_port_vlan">vlan %1$s · 802.1q</string>
     <string name="wan_port_mtu">mtu %1$s</string>
-    <string name="wan_port_wifi_note">Este enlace ascendente es un cliente Wi-Fi, no un conector. Su dispositivo (%1$s) viene de la configuración inalámbrica, así que el puerto, la etiqueta VLAN y la MAC se definen en Red · Wi-Fi — o en ningún sitio.</string>
+    <string name="wan_port_wifi_note">Este enlace ascendente es un cliente Wi-Fi, no un conector. Su dispositivo (%1$s) viene de la configuración Wi-Fi, así que el puerto, la etiqueta VLAN y la MAC se definen en Red · Wi-Fi — o en ningún sitio.</string>
     <string name="wan_label_port">PUERTO FÍSICO</string>
     <string name="wan_port_in_lan_vlan">%1$s está ahora en la LAN. Al aplicar sale de la VLAN del switch de la LAN a una propia, y la WAN va por el netdev de esa VLAN.</string>
     <string name="wan_port_in_lan_bridge">%1$s está ahora en el puente LAN. Al aplicar sale del puente para poder llevar la WAN.</string>
@@ -1378,7 +1378,7 @@
     <string name="wan_mac_body">Algunos proveedores vinculan la línea a la primera MAC que ven. Android no revela la MAC de este teléfono, así que escribe la que espera el proveedor.</string>
     <string name="wan_mac_hint">aa:bb:cc:dd:ee:ff — el primer octeto tiene que ser par.</string>
     <string name="wan_label_mtu">MTU</string>
-    <string name="wan_mtu_default">1500 predeterminado</string>
+    <string name="wan_mtu_default">1500 estándar</string>
     <string name="wan_mtu_pppoe">1492 pppoe</string>
     <string name="wan_mtu_custom">Personalizado</string>
     <string name="wan_mtu_hint">Ethernet estándar es 1500 — las tramas PPPoE necesitan 1492 por los 8 bytes de cabecera.</string>
@@ -1590,8 +1590,8 @@
     <string name="upnp_review_lead_batch_on">Estas líneas se ejecutan en el router cuando aplicas. Después uci confirma upnpd, y miniupnpd se configura para iniciarse al arrancar y se reinicia, que es lo que carga el cambio.</string>
     <string name="upnp_review_lead_batch_off">Estas líneas se ejecutan en el router cuando aplicas. Después uci confirma upnpd, y miniupnpd se detiene y deja de iniciarse al arrancar.</string>
     <string name="upnp_review_uncommitted"># uci changes upnpd: aún no están en la flash, y la confirmación los incluye</string>
-    <string name="upnp_review_dry_commit">Sin simulación: miniupnpd no tiene. Las líneas son lo que uci changes upnpd lista ahora. Tras Aplicar, la app vuelve a leer uci y procd hasta que miniupnpd muestre el cambio, durante hasta 10 s.</string>
-    <string name="upnp_review_dry_batch">Sin simulación: miniupnpd no tiene. Estas líneas son la vista previa, lo que uci changes upnpd listaría una vez pendientes. Tras Aplicar, la app vuelve a leer uci y procd hasta que miniupnpd muestre el cambio, durante hasta 10 s.</string>
+    <string name="upnp_review_dry_commit">Sin simulación: miniupnpd no la tiene. Las líneas son lo que uci changes upnpd lista ahora. Tras Aplicar, la app vuelve a leer uci y procd hasta que miniupnpd muestre el cambio, durante un máximo de 10 s.</string>
+    <string name="upnp_review_dry_batch">Sin simulación: miniupnpd no la tiene. Estas líneas son la vista previa, lo que uci changes upnpd listaría una vez pendientes. Tras Aplicar, la app vuelve a leer uci y procd hasta que miniupnpd muestre el cambio, durante un máximo de 10 s.</string>
     <string name="upnp_review_restart">El reinicio corta todos los puertos abiertos un momento; miniupnpd vuelve a abrir los que lista su archivo de concesiones.</string>
     <string name="upnp_review_fw4">En un primer inicio, como tras una instalación, el script init ejecuta fw4 reload si fw4 aún no ha cargado las cadenas de miniupnpd.</string>
     <plurals name="upnp_review_leases">
@@ -1644,7 +1644,7 @@
     <string name="upnp_removed">Se quitó %1$s. miniupnpd se reinició y su archivo de concesiones ya no la lista.</string>
     <string name="upnp_removed_pid">Se quitó %1$s. miniupnpd se reinició (pid %2$d) y su archivo de concesiones ya no la lista.</string>
     <string name="upnp_removed_not_back">%1$s ya no está en el archivo de concesiones, pero tras %2$d s miniupnpd no ha vuelto a ejecutarse: logread -e miniupnpd dice por qué.</string>
-    <string name="upnp_lost">Quitar no informó del resultado (código de salida %1$d): puede que la conexión se cortara a mitad del comando.</string>
+    <string name="upnp_lost">Quitar no informó del resultado (código %1$d): puede que la conexión se cortara a mitad del comando.</string>
     <string name="upnp_lost_removed">Se quitó %1$s. %2$s La relectura muestra miniupnpd de nuevo en ejecución y su archivo de concesiones ya no la lista.</string>
     <string name="upnp_lost_removed_pid">Se quitó %1$s. %2$s La relectura muestra miniupnpd de nuevo en ejecución (pid %3$d) y su archivo de concesiones ya no la lista.</string>
     <string name="upnp_lost_still_listed_pid">miniupnpd vuelve a ejecutarse (pid %1$d), pero su archivo de concesiones aún lista %2$s.</string>
@@ -1656,7 +1656,7 @@
     <string name="upnp_lost_stopped_gone">Tras %1$d s, miniupnpd no se está ejecutando (logread -e miniupnpd dice por qué), y el archivo de concesiones ya no lista %2$s.</string>
     <string name="upnp_install_busy">todavía se está ejecutando otro cambio.</string>
     <string name="upnp_install_reread_failed">la instalación se ejecutó, pero falló la relectura del router: %1$s</string>
-    <string name="upnp_install_missing">miniupnpd sigue sin estar en el router (código de salida %1$d).</string>
+    <string name="upnp_install_missing">miniupnpd sigue sin estar en el router (código %1$d).</string>
     <string name="upnp_installed_running">Instalado — miniupnpd está en %1$s. Se está ejecutando, con los ajustes que tenía un /etc/config/upnpd antiguo.</string>
     <string name="upnp_installed_off">Instalado — miniupnpd está en %1$s. Permanece desactivado hasta que se aplique un interruptor de aquí.</string>
 
@@ -1879,18 +1879,18 @@
     <string name="firewall_rollback_not_armed">no armado: no se confirmó nada</string>
     <string name="firewall_rollback_unconfirmed">armado %1$d s · sin confirmar; el vigilante del router restaura el firewall anterior</string>
     <string name="firewall_sched_waiting">Esperando al vigilante del router, que restaura el firewall anterior %1$d s después de Aplicar salvo que haya llegado la confirmación; luego se vuelve a leer el firewall.</string>
-    <string name="firewall_sched_kept">El router lo conservó: una lectura hecha cuando tocaba el vigilante encuentra el horario en uci, y nada restauró el firewall anterior.</string>
+    <string name="firewall_sched_kept">El router lo conservó: una lectura hecha cuando ya debía haber actuado el vigilante encuentra el horario en uci, y nada restauró el firewall anterior.</string>
     <string name="firewall_sched_kept_unchecked">El router lo conservó en uci y nada restauró el firewall anterior, pero no se comprobó el conjunto de reglas activo, así que no está confirmado que fw4 lo cargara.</string>
     <string name="firewall_sched_kept_wrong">El router lo conservó en uci y nada restauró el firewall anterior, así que las reglas que la comprobación de arriba encontró mal siguen cargadas.</string>
     <string name="firewall_sched_watcher_put_back">El vigilante del router restauró el firewall anterior, así que nada cambió. El horario sigue pendiente, para aplicarlo de nuevo.</string>
     <string name="firewall_sched_has_old">El router tiene el firewall anterior, así que nada cambió. El horario sigue pendiente, para aplicarlo de nuevo.</string>
     <string name="firewall_sched_unknown">La app aún no puede saber si el router conservó el cambio. El horario sigue pendiente; la próxima lectura del firewall lo mostrará.</string>
-    <string name="firewall_sched_dry_run_failed">La simulación falló (código de salida %1$d).</string>
-    <string name="firewall_sched_check_failed">fw4 check falló (código de salida %1$d).</string>
+    <string name="firewall_sched_dry_run_failed">La simulación falló (código %1$d).</string>
+    <string name="firewall_sched_check_failed">fw4 check falló (código %1$d).</string>
     <string name="firewall_sched_unread">No se pudo volver a leer el firewall tras la confirmación (%1$s), así que no hay veredicto.</string>
     <string name="firewall_sched_put_back">El router restauró el firewall anterior, así que nada cambió.</string>
     <string name="firewall_sched_stuck">El router no pudo restaurar el firewall anterior (%1$s), así que puede que las reglas nuevas sigan cargadas. Si su vigilante aún no se ha activado, lo intentará de nuevo cuando lo haga.</string>
-    <string name="firewall_sched_watcher_first">El vigilante del router se activó antes de que llegara la confirmación: el commit de uci, la recarga y las lecturas tardaron más de %1$d s.</string>
+    <string name="firewall_sched_watcher_first">El vigilante del router se activó antes de que llegara la confirmación: la confirmación en uci, la recarga y las lecturas tardaron más de %1$d s.</string>
     <string name="firewall_sched_link_dropped">La conexión se cortó antes de que la app confirmara el cambio: %1$s</string>
     <string name="firewall_sched_link_dropped_undo">La conexión se cortó mientras la app restauraba el firewall anterior: %1$s</string>
     <string name="firewall_sched_watcher_since">Desde entonces, el vigilante del router ha restaurado el firewall anterior.</string>
@@ -1902,7 +1902,7 @@
     <string name="wireguard_error_reread">No se pudo volver a leer el router: %1$s</string>
     <string name="wireguard_empty_installed">wg está instalado, y uci network aún no tiene ninguna interfaz WireGuard: ninguna interfaz con proto \'wireguard\'.</string>
     <string name="wireguard_empty_missing">uci network tampoco tiene ninguna interfaz WireGuard.</string>
-    <string name="wireguard_footer">Se vuelve a leer cada %1$d s mientras está abierta; las antigüedades usan el reloj del router. Los nombres y direcciones vienen de uci network; la clave privada y las claves precompartidas se ocultan en el router y nunca llegan a este teléfono.</string>
+    <string name="wireguard_footer">Se vuelve a leer cada %1$d s mientras está abierta; los tiempos se miden con el reloj del router. Los nombres y direcciones vienen de uci network; la clave privada y las claves precompartidas se ocultan en el router y nunca llegan a este teléfono.</string>
     <string name="wireguard_install_title">¿Instalar %1$s?</string>
     <string name="wireguard_install_blurb">Añade wg, que es lo que lee esta página, y el módulo del kernel sobre el que funciona una interfaz WireGuard. No se configura nada, ni se crea o inicia ninguna interfaz.</string>
     <string name="wireguard_peers_label">PEERS · %1$d</string>
@@ -1995,7 +1995,7 @@
     <string name="wireguard_confirm_unknown_restart">La app no puede saber si este teléfono entra por %1$s. Si es así, esto corta la conexión de la app un momento.</string>
     <string name="wireguard_confirm_over_other">Este teléfono entra por %1$s, no por %2$s, así que la app sigue funcionando.</string>
     <string name="wireguard_confirm_elsewhere">Este teléfono entra desde %1$s, no por %2$s, así que la app sigue funcionando.</string>
-    <string name="wireguard_confirm_no_dry_run">Sin simulación: %1$s no tiene. Después, la app vuelve a leer ifstatus %2$s y wg show hasta que se vea el cambio, durante hasta 10 s.</string>
+    <string name="wireguard_confirm_no_dry_run">Sin simulación: %1$s no la tiene. Después, la app vuelve a leer ifstatus %2$s y wg show hasta que se vea el cambio, durante un máximo de 10 s.</string>
     <string name="wireguard_confirm_stop_lose">Detener %1$s y perder esta conexión</string>
     <string name="wireguard_hub_not_installed">wireguard-tools no instalado</string>
     <string name="wireguard_hub_no_ifaces">wg instalado · sin interfaces</string>
@@ -2035,9 +2035,9 @@
         <item quantity="many">%1$s se reinició: activa de nuevo desde hace %2$d s, y wg show la lista con %3$d peers.</item>
         <item quantity="other">%1$s se reinició: activa de nuevo desde hace %2$d s, y wg show la lista con %3$d peers.</item>
     </plurals>
-    <string name="wireguard_notdone_down">%1$s terminó con 0, pero tras %2$d s %3$s no está inactiva: %4$s.</string>
-    <string name="wireguard_notdone_up">%1$s terminó con 0, pero tras %2$d s %3$s no está activa: %4$s.</string>
-    <string name="wireguard_notdone_back_up">%1$s terminó con 0, pero tras %2$d s %3$s no ha vuelto a activarse: %4$s.</string>
+    <string name="wireguard_notdone_down">%1$s terminó con código 0, pero tras %2$d s %3$s no está inactiva: %4$s.</string>
+    <string name="wireguard_notdone_up">%1$s terminó con código 0, pero tras %2$d s %3$s no está activa: %4$s.</string>
+    <string name="wireguard_notdone_back_up">%1$s terminó con código 0, pero tras %2$d s %3$s no ha vuelto a activarse: %4$s.</string>
     <string name="wireguard_netifd_unknown">ifstatus no conoce %1$s</string>
     <string name="wireguard_netifd_pending">ifstatus aún indica pendiente</string>
     <string name="wireguard_netifd_up">ifstatus indica activa</string>
@@ -2051,7 +2051,7 @@
     <string name="wireguard_lost_not_run">No se pudo ejecutar %1$s: %2$s</string>
     <string name="wireguard_install_busy">todavía se está ejecutando otro cambio.</string>
     <string name="wireguard_install_reread_failed">la instalación se ejecutó, pero falló la relectura del router: %1$s</string>
-    <string name="wireguard_install_missing">wg sigue sin estar en el router (código de salida %1$d).</string>
+    <string name="wireguard_install_missing">wg sigue sin estar en el router (código %1$d).</string>
     <string name="wireguard_installed">Instalado — wg está en %1$s</string>
 
     <string name="wgadd_journal_screen">Red › VPN · WireGuard › Añadir peer</string>
@@ -2077,7 +2077,7 @@
     <string name="wgadd_endpoint_wan">La dirección WAN que netifd tiene ahora. Si cambia, el teléfono no encuentra tu casa: un nombre de DNS dinámico (Internet y WAN) puede seguirla.</string>
     <string name="wgadd_endpoint_none">No se encontró ningún nombre de DNS dinámico ni dirección WAN: escribe el nombre o la dirección con que el teléfono puede llegar al router.</string>
     <string name="wgadd_endpoint_typed">Escrito a mano: el teléfono se conecta a esto tal cual.</string>
-    <string name="wgadd_hint_dns">Lo que el teléfono consulta mientras el túnel está activo. Vacío mantiene el suyo.</string>
+    <string name="wgadd_hint_dns">Los servidores que consulta el teléfono mientras el túnel está activo. Si lo dejas vacío, usa los suyos.</string>
     <string name="wgadd_keys_note">Las claves se crearon en el router, en /tmp, al abrir este formulario: %1$s. Solo la clave pública va a uci; la privada se muestra una vez, como QR, y luego se elimina.</string>
     <string name="wgadd_keys_note_demo">En un router, las claves se crean en el router, en /tmp, al abrir este formulario: %1$s. Solo la clave pública va a uci; la privada se muestra una vez, como QR, y luego se elimina.</string>
     <string name="wgadd_problem_name_empty">Ponle un nombre al peer.</string>
@@ -2205,7 +2205,7 @@
     <string name="ddns_label_registered">REGISTRADO</string>
     <string name="ddns_label_wan_now">WAN AHORA</string>
     <string name="ddns_label_wan_now_v6">WAN AHORA · V6</string>
-    <string name="ddns_tag_in_sync">SINCRONIZADO</string>
+    <string name="ddns_tag_in_sync">COINCIDE</string>
     <string name="ddns_tag_differs">DIFIERE</string>
     <string name="ddns_label_provider">PROVEEDOR</string>
     <string name="ddns_label_hostname">NOMBRE DE HOST</string>
@@ -2367,8 +2367,8 @@
     <string name="adblock_not_connected">Conéctate a un router para ver su bloqueo de anuncios.</string>
     <string name="adblock_reading">leyendo el router por ssh…</string>
     <string name="adblock_error_reread">No se pudo volver a leer el router: %1$s</string>
-    <string name="adblock_also_has">Este router también tiene %1$s. Dos bloqueadores en un mismo router se estorban; esta página solo lee y cambia adblock.</string>
-    <string name="adblock_footer_report">Estado releído cada %1$d s mientras está abierta; el informe, al abrir y al deslizar hacia abajo. Los recuentos son el informe DNS de adblock: las consultas que capturó tcpdump en su ventana, con el reloj del router. Bloqueadas son las respuestas NXDOMAIN entre ellas, que también cuentan nombres que no existen.</string>
+    <string name="adblock_also_has">Este router también tiene %1$s. Dos bloqueadores en un mismo router se estorban; esta página solo lee y activa o desactiva adblock.</string>
+    <string name="adblock_footer_report">Estado releído cada %1$d s mientras está abierta; el informe, al abrir y al deslizar hacia abajo. Los recuentos son el informe DNS de adblock: las consultas que capturó tcpdump en su ventana, con el reloj del router. Bloqueadas son las respuestas NXDOMAIN entre ellas, que incluyen también nombres que no existen.</string>
     <string name="adblock_footer_status">Estado releído cada %1$d s mientras está abierta.</string>
     <string name="adblock_footer_reread">Se vuelve a leer cada %1$d s mientras está abierta.</string>
     <string name="adblock_install_title">¿Instalar adblock?</string>
@@ -2388,9 +2388,9 @@
     <string name="adblock_switch_building">adblock está creando sus listas. El interruptor vuelve a funcionar cuando termine.</string>
     <string name="adblock_disabled_note">adb_enabled es \'%1$s\' en /etc/config/adblock, así que adblock no se ejecuta en absoluto. La app no lo cambia; Services › Adblock de LuCI sí.</string>
     <string name="adblock_stopped_note">adblock se detuvo y su lista ya no está. /etc/init.d/adblock start lo recupera, desde Terminal o LuCI; el interruptor de aquí solo suspende y reanuda.</string>
-    <string name="adblock_error_note">La última ejecución de adblock falló y no está bloqueando. logread -e adblock indica por qué.</string>
+    <string name="adblock_error_note">adblock falló en su última ejecución y no está bloqueando. logread -e adblock indica por qué.</string>
     <string name="adblock_none_note">adblock no se ha ejecutado desde que arrancó el router, así que no está bloqueando.</string>
-    <string name="adblock_unknown_note">adblock muestra \'%1$s\', que esta app no conoce, así que el interruptor queda desactivado.</string>
+    <string name="adblock_unknown_note">adblock muestra «%1$s», que esta app no conoce, así que el interruptor queda desactivado.</string>
     <string name="adblock_boot_off">rc.d no inicia adblock, así que su script init ignora start, suspend, resume y reload. /etc/init.d/adblock enable lo activa.</string>
     <string name="adblock_tile_blocklist">LISTA DE BLOQUEO</string>
     <string name="adblock_tile_blocked">BLOQUEADAS</string>
@@ -2431,14 +2431,14 @@
     <string name="adblock_agh_read_back_pid">releído: AdGuardHome tiene un pid</string>
     <string name="adblock_agh_read_back_none">releído: no hay proceso AdGuardHome</string>
     <string name="adblock_agh_listens">escucha en %1$s</string>
-    <string name="adblock_agh_about">La app aún no lee los recuentos de AdGuard Home ni cambia su protección: su API necesita el inicio de sesión web, que la app no tiene. Su propia página tiene ambas cosas.</string>
+    <string name="adblock_agh_about">La app aún no lee los recuentos de AdGuard Home ni activa o desactiva su protección: su API necesita el inicio de sesión web, que la app no tiene. Su propia página tiene ambas cosas.</string>
     <string name="adblock_agh_open">Abrir</string>
     <string name="adblock_agh_no_browser">Ninguna app de este teléfono abre enlaces http://. Escribe la dirección de arriba en un navegador.</string>
     <string name="adblock_agh_local_only">Solo escucha en %1$s, así que su página no se puede abrir desde este teléfono.</string>
     <string name="adblock_agh_unknown">Su configuración no dio una dirección de escucha que la app pudiera leer.</string>
     <string name="adblock_other_installed">%1$s está instalado</string>
-    <string name="adblock_lean_note">La app lee y cambia adblock, el paquete. adblock-lean tiene sus propios comandos, que puede ejecutar Terminal: service adblock-lean status, pause y resume.</string>
-    <string name="adblock_fast_note">La app aún no lee ni cambia adblock-fast; su propia página de LuCI sí.</string>
+    <string name="adblock_lean_note">La app lee y activa o desactiva adblock, el paquete. adblock-lean tiene sus propios comandos, que puede ejecutar Terminal: service adblock-lean status, pause y resume.</string>
+    <string name="adblock_fast_note">La app aún no lee, activa ni desactiva adblock-fast; su propia página de LuCI sí.</string>
     <string name="adblock_nothing_title">Nada bloquea anuncios en este router</string>
     <string name="adblock_nothing_about">adblock da al propio servidor DNS del router una lista de bloqueo creada a partir de fuentes públicas, así que cubre todos los dispositivos de la red. No añade un servidor DNS propio.</string>
     <string name="adblock_setup_title">Configurar adblock</string>
@@ -2500,8 +2500,8 @@
     <string name="adblock_switch_refused_resume">El script init de adblock rechazó el resume (código %1$d), como hace mientras hay otra ejecución de adblock en curso.</string>
     <string name="adblock_it_reads">Muestra %1$s.</string>
     <string name="adblock_reread_failed">No se pudo volver a leer el router: %1$s.</string>
-    <string name="adblock_switch_error_suspend">El suspend de adblock terminó con un error y no está bloqueando: logread -e adblock indica por qué.</string>
-    <string name="adblock_switch_error_resume">El resume de adblock terminó con un error y no está bloqueando: logread -e adblock indica por qué.</string>
+    <string name="adblock_switch_error_suspend">El suspend terminó con un error y adblock no está bloqueando: logread -e adblock indica por qué.</string>
+    <string name="adblock_switch_error_resume">El resume terminó con un error y adblock no está bloqueando: logread -e adblock indica por qué.</string>
     <string name="adblock_switch_lost_reread_suspend">El suspend se ejecutó, pero no se pudo volver a leer el router: %1$s.</string>
     <string name="adblock_switch_lost_reread_resume">El resume se ejecutó, pero no se pudo volver a leer el router: %1$s.</string>
     <string name="adblock_switch_still_resuming">Tras %1$d s, adblock seguía reanudándose (muestra %2$s); desliza hacia abajo para actualizar y verlo terminar.</string>
@@ -2522,10 +2522,10 @@
     <string name="adblock_allow_listed_before">%1$s ya estaba en %2$s</string>
     <string name="adblock_allow_listed">%1$s lista %2$s</string>
     <string name="adblock_allow_reload_refused">%1$s, pero el script init de adblock rechazó el reload (código %2$d), como hace mientras hay otra ejecución de adblock en curso. El nombre pasará a partir del próximo reload de adblock.</string>
-    <string name="adblock_allow_reload_error">%1$s, pero el reload de adblock terminó con un error y no está bloqueando: logread -e adblock indica por qué.</string>
+    <string name="adblock_allow_reload_error">%1$s, pero el reload terminó con un error y adblock no está bloqueando: logread -e adblock indica por qué.</string>
     <string name="adblock_allow_reload_unread">%1$s, pero no se pudo volver a leer el router mientras adblock se recargaba: %2$s. Desliza hacia abajo para actualizar y ver cómo fue.</string>
     <string name="adblock_allow_still_reloading">%1$s. Tras %2$d s, adblock seguía recargándose (muestra %3$s); desliza hacia abajo para actualizar y verlo terminar.</string>
-    <string name="adblock_allow_no_reload_from">%1$s, pero tras %2$d s adblock sigue mostrando su última ejecución de %3$s: el reload no se ha ejecutado y el nombre pasará a partir del próximo. logread -e adblock indica por qué.</string>
+    <string name="adblock_allow_no_reload_from">%1$s, pero tras %2$d s adblock sigue mostrando su última ejecución de las %3$s: el reload no se ha ejecutado y el nombre pasará a partir del próximo. logread -e adblock indica por qué.</string>
     <string name="adblock_allow_no_reload">%1$s, pero tras %2$d s adblock sigue mostrando su última ejecución: el reload no se ha ejecutado y el nombre pasará a partir del próximo. logread -e adblock indica por qué.</string>
     <string name="adblock_allow_ok">Se permitió %1$s. %2$s, y adblock se recargó.</string>
     <string name="adblock_allow_ok_at">Se permitió %1$s. %2$s, y adblock se recargó a las %3$s.</string>

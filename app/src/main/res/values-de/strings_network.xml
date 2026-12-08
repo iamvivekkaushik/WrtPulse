@@ -8,7 +8,7 @@
     <string name="mesh_topo_peer">Peer</string>
     <string name="mesh_topo_no_nodes">noch keine Knoten</string>
     <string name="mesh_this_router">dieser Router</string>
-    <string name="mesh_its_primary">sein Hauptrouter</string>
+    <string name="mesh_its_primary">Hauptrouter</string>
 
     <string name="mesh_backhaul_wired">Kabel</string>
     <string name="mesh_backhaul_wireless">Funk</string>
@@ -73,7 +73,7 @@
     <string name="mesh_hero_wifi_in_sync">WLAN synchron</string>
 
     <string name="mesh_held_title">Eine Buchse ist für eine Knoten-Einrichtung reserviert</string>
-    <string name="mesh_held_body">%1$s ist durch ein nicht abgeschlossenes Knoten-Hinzufügen vom LAN getrennt. Die Buchse kommt von selbst zurück, sobald nichts mehr eingesteckt ist, oder jetzt — zieh vorher das Kabel ab, denn was daran hängt, ist kein Knoten.</string>
+    <string name="mesh_held_body">%1$s ist vom LAN getrennt, weil das Hinzufügen eines Knotens nicht abgeschlossen wurde. Die Buchse kehrt von selbst ins LAN zurück, sobald nichts mehr eingesteckt ist, oder jetzt — zieh vorher das Kabel ab, denn was daran hängt, ist kein Knoten.</string>
     <string name="mesh_held_port">Port %1$s</string>
     <string name="mesh_held_release">Freigeben</string>
     <string name="mesh_setup_still_cabled">An dieser Buchse steckt noch etwas. Zieh es ab und gib sie dann frei.</string>
@@ -89,12 +89,12 @@
         <item quantity="other">%1$s haben noch das alte WLAN</item>
     </plurals>
     <string name="mesh_stale_node">%1$s: %2$s.</string>
-    <string name="mesh_stale_push_note">Übertragen schreibt SSIDs, Kanäle und Übergabe nach dem aktuellen Stand hier neu; jeder Knoten lädt sein WLAN für etwa 15 s neu.</string>
+    <string name="mesh_stale_push_note">Das Übertragen schreibt SSIDs, Kanäle und Übergabe nach dem aktuellen Stand hier neu; jeder Knoten lädt dabei sein WLAN neu, was etwa 15 s dauert.</string>
     <plurals name="mesh_push_to">
         <item quantity="one">WLAN an %1$d Knoten übertragen</item>
         <item quantity="other">WLAN an %1$d Knoten übertragen</item>
     </plurals>
-    <string name="mesh_drift_title">Übergabe abgewichen</string>
+    <string name="mesh_drift_title">Übergabe passt nicht mehr</string>
     <plurals name="mesh_drift_body">
         <item quantity="one">%1$s wurde umbenannt, nachdem die Übergabe aktiviert wurde, daher gehört die Übergabe-Domain noch zum alten Namen. Smartphones verbinden sich komplett neu statt einer Übergabe, bis sie neu geschrieben ist. Das WLAN fällt für etwa 15 Sekunden aus.</item>
         <item quantity="other">%1$s wurden umbenannt, nachdem die Übergabe aktiviert wurde, daher gehört die Übergabe-Domain noch zum alten Namen. Smartphones verbinden sich komplett neu statt einer Übergabe, bis sie neu geschrieben ist. Das WLAN fällt für etwa 15 Sekunden aus.</item>
@@ -111,12 +111,12 @@
     <string name="mesh_checking">Wird geprüft…</string>
     <string name="mesh_chip_pushing">wird übertragen…</string>
     <string name="mesh_chip_in_sync">synchron</string>
-    <string name="mesh_chip_unread">nicht gelesen</string>
+    <string name="mesh_chip_unread">nicht lesbar</string>
     <string name="mesh_chip_checking">wird geprüft</string>
     <string name="mesh_chip_unknown">unbekannt</string>
     <string name="mesh_peer_label">Mesh-Peer</string>
     <string name="mesh_peer_not_added">nicht von dieser App hinzugefügt</string>
-    <string name="mesh_peer_linking">verbindet</string>
+    <string name="mesh_peer_linking">wird verbunden</string>
     <string name="mesh_adopt">Übernehmen</string>
     <string name="mesh_peer_note">Ein Peer, der nicht in dieser App gespeichert ist, erscheint in der Liste, sobald er über die Routerliste hinzugefügt wird.</string>
     <plurals name="mesh_ops_show">
@@ -128,11 +128,11 @@
         <item quantity="other">%1$d uci-Zeilen ausblenden</item>
     </plurals>
 
-    <string name="mesh_handoff_body">802.11r Fast Transition plus 802.11k/v-Steering auf jeder SSID im LAN, damit ein Smartphone, das von einem Knoten zum nächsten wandert, verbunden bleibt, statt abzubrechen und sich neu zu verbinden.</string>
+    <string name="mesh_handoff_body">802.11r Fast Transition plus 802.11k/v-Steering auf jeder SSID im LAN, damit ein Smartphone, das von einem Knoten zum nächsten wandert, seine Verbindung behält, statt sie zu verlieren und sich neu anzumelden.</string>
     <string name="mesh_handoff_state_no_ssid">noch keine SSID im LAN</string>
     <plurals name="mesh_handoff_state_on">
-        <item quantity="one">an auf %1$d SSID</item>
-        <item quantity="other">an auf %1$d SSIDs</item>
+        <item quantity="one">aktiv auf %1$d SSID</item>
+        <item quantity="other">aktiv auf %1$d SSIDs</item>
     </plurals>
     <string name="mesh_handoff_state_needs_password">braucht auf mindestens einer SSID ein WPA2- oder WPA3-Passwort</string>
     <string name="mesh_handoff_note_drop">Das WLAN fällt für etwa 15 Sekunden aus, während hostapd neu startet. Einige sehr alte Smart-Home-Geräte lehnen eine SSID mit 802.11r ab; schalte es hier wieder aus, wenn eines fehlt.</string>
@@ -228,7 +228,7 @@
     <string name="mesh_cable_body_swap">Dieser Router muss zuerst den wpad-Build mit 802.11s herunterladen und braucht dafür eine Minute Internet: Steck seine WAN-Buchse vorerst an %1$s. Nach dem Beitritt kann das Kabel wieder raus.</string>
     <string name="mesh_cable_body_none">Kein Kabel nötig: Dieser wpad-Build hat bereits 802.11s. Eins während des Beitritts eingesteckt zu lassen, ist trotzdem der sichere Weg — kommt die Mesh-Verbindung nie zustande, bleibt der Knoten darüber erreichbar.</string>
     <string name="mesh_cable_holds">WAN hat %1$s von %2$s</string>
-    <string name="mesh_cable_other_subnet">WAN ist aktiv mit %1$s, das nicht im Subnetz von %2$s liegt</string>
+    <string name="mesh_cable_other_subnet">WAN ist aktiv mit %1$s, außerhalb des Subnetzes von %2$s</string>
     <string name="mesh_cable_nothing">noch nichts an der WAN-Buchse</string>
     <string name="mesh_cable_waiting">Warten auf das Kabel</string>
     <string name="mesh_problem_cable_wired">Steck zuerst ein Kabel von der WAN-Buchse dieses Routers in eine LAN-Buchse von %1$s.</string>
@@ -345,21 +345,21 @@
     <string name="mesh_note_no_11k">802.11k-Nachbarberichte bleiben weg: Dieser hostapd-Build unterstützt sie nicht.</string>
     <string name="mesh_note_no_11r">802.11r Fast Transition bleibt weg: Dieser hostapd-Build unterstützt es nicht.</string>
     <string name="mesh_problem_no_5g">Dieser Router hat kein Funkmodul für 5 GHz für die Mesh-Verbindung.</string>
-    <string name="mesh_problem_country">Lege zuerst das Land auf %1$s fest (System · Land): Ohne Land lassen sich Kanäle über 48 auf 5 GHz nicht nutzen.</string>
+    <string name="mesh_problem_country">Leg zuerst das Land auf %1$s fest (System · Land): Ohne Land lassen sich Kanäle über 48 auf 5 GHz nicht nutzen.</string>
     <string name="mesh_problem_radio_off">%1$s ist ausgeschaltet.</string>
     <string name="mesh_problem_other_primary">Dieser Router ist bereits Knoten eines anderen Hauptrouters. Verlass zuerst dieses Mesh.</string>
     <string name="mesh_problem_no_lan">Dieser Router hat keine `lan`-Schnittstelle, mit der sich arbeiten lässt.</string>
     <string name="mesh_problem_no_address">Keine freie Adresse unterhalb des DHCP-Pools in %1$s/%2$d.</string>
     <string name="mesh_problem_no_radios">Dieser Router hat keine Funkmodule; ein Knoten ohne WLAN erweitert nichts.</string>
     <string name="mesh_problem_no_ssid">Der Hauptrouter hat keine SSID in seinem LAN zum Kopieren. Richte zuerst eine auf %1$s ein.</string>
-    <string name="mesh_problem_no_link">%1$s hat noch keine Mesh-Verbindung. Aktiviere dort zuerst das drahtlose Mesh.</string>
+    <string name="mesh_problem_no_link">%1$s hat noch keine Mesh-Verbindung. Aktiviere sie dort zuerst.</string>
     <string name="mesh_problem_no_band">Dieser Router hat kein Funkmodul für %1$s, das Band, das die Mesh-Verbindung nutzt.</string>
-    <string name="mesh_problem_overlay_node">Nur %1$d kB frei im Overlay; das mesh-fähige wpad braucht etwa %2$d kB.</string>
+    <string name="mesh_problem_overlay_node">Nur %1$d kB frei im Overlay; das Mesh-fähige wpad braucht etwa %2$d kB.</string>
     <string name="mesh_problem_no_wpad">Kein wpad-Paket auf diesem Router gefunden, daher lässt sich seine 802.11s-Unterstützung nicht ermitteln.</string>
     <string name="mesh_problem_wpad_mini">wpad-mini kann keine 802.11r-Übergabe. Installiere zuerst wpad-basic-mbedtls (oder den Mesh-Build).</string>
     <string name="mesh_note_node_dhcp">DHCP, DNS und die Firewall werden auf diesem Router abgeschaltet; %1$s übernimmt das weiter für das ganze LAN.</string>
     <string name="mesh_note_node_wan">Seine WAN-Buchse wird zur LAN-Buchse, daher kann das Kabel zu %1$s bleiben, wo es ist.</string>
-    <string name="mesh_note_node_channel">Drahtlose Knoten teilen Kanal %3$s auf %2$s von %1$s; die SSID auf 2.4 GHz bleibt erreichbar, auch wenn die Verbindung nie zustande kommt.</string>
+    <string name="mesh_note_node_channel">Drahtlose Knoten teilen sich mit %1$s den Kanal %3$s auf %2$s; die SSID auf 2.4 GHz bleibt erreichbar, auch wenn die Verbindung nie zustande kommt.</string>
     <string name="mesh_note_node_swap">%1$s ersetzt zuerst %2$s, solange dieser Router noch Internet über seine WAN-Buchse hat. Das WLAN hier fällt etwa eine Minute aus.</string>
     <string name="mesh_note_node_backup">Zuerst wird eine Sicherung dieses Routers auf diesem Smartphone gespeichert; „Mesh verlassen“ stellt sie wieder her.</string>
     <string name="mesh_drift_unset">nicht gesetzt</string>
@@ -448,7 +448,7 @@
     <string name="sqm_error_reread">Router konnte nicht neu gelesen werden: %1$s</string>
     <string name="sqm_unsaved">Ungespeicherte Queue</string>
     <string name="sqm_install_title">%1$s installieren?</string>
-    <string name="sqm_install_blurb">Fügt sqm-scripts hinzu, das das WAN mit cake regelt, damit eine ausgelastete Leitung ihre Latenz hält. Seine eigene Konfiguration hat ihre einzige Queue ausgeschaltet (enabled \'0\'), daher wird nichts geregelt, bis hier eine Queue angewendet wird. Eine ältere /etc/config/sqm auf dem Router würde stattdessen greifen; die Seite liest danach neu.</string>
+    <string name="sqm_install_blurb">Fügt sqm-scripts hinzu, das das WAN mit cake regelt, damit eine ausgelastete Leitung ihre niedrige Latenz behält. In seiner eigenen Konfiguration ist die einzige Queue ausgeschaltet (enabled \'0\'), daher wird nichts geregelt, bis hier eine Queue angewendet wird. Eine ältere /etc/config/sqm auf dem Router würde stattdessen greifen; die Seite liest danach neu.</string>
     <plurals name="sqm_uncommitted">
         <item quantity="one">uci enthält %1$d sqm-Änderung, die niemand committet hat. Die Felder zeigen sie; „Anwenden“ committet sie mit der Queue, und ein Neustart verwirft sie.</item>
         <item quantity="other">uci enthält %1$d sqm-Änderungen, die niemand committet hat. Die Felder zeigen sie; „Anwenden“ committet sie mit der Queue, und ein Neustart verwirft sie.</item>
@@ -490,18 +490,18 @@
         <item quantity="other">Der Test hielt etwa einen der %1$d Kerne des Routers beschäftigt (%2$d%% über alle). War dieser Kern am Limit, sind diese Werte vielleicht die des Routers, nicht die der Leitung, und er schafft diese Raten eventuell nicht: cake braucht ebenfalls CPU für jedes Paket.</item>
     </plurals>
     <string name="sqm_test_queue_on">Während des Tests lief eine Queue, daher ist das ihr Limit, nicht das der Leitung, und es wird nichts daraus vorgeschlagen. Schalte die Queue aus, wende an und teste dann erneut, um sie zu bemessen.</string>
-    <string name="sqm_test_other_link">Der Test hat %1$s gemessen, das die Standardroute hält, und diese Queue regelt %2$s, daher wird dafür nichts vorgeschlagen. Wähle oben %1$s, um dort eine Queue zu bemessen.</string>
+    <string name="sqm_test_other_link">Der Test hat %1$s gemessen, das die Standardroute hat, und diese Queue regelt %2$s, daher wird dafür nichts vorgeschlagen. Wähle oben %1$s, um dort eine Queue zu bemessen.</string>
     <string name="sqm_test_no_route">Der Test lief nicht über %1$s, daher wird dafür nichts vorgeschlagen.</string>
     <string name="sqm_test_download_only">„Diese übernehmen“ setzt nur den Download.</string>
     <string name="sqm_unit_mbps">Mbps</string>
     <string name="sqm_not_installed">%1$s ist nicht installiert</string>
-    <string name="sqm_not_installed_body">Ohne es kann der Router das WAN nicht regeln, und die Latenz einer ausgelasteten Leitung steigt. Installiere %1$s, um hier eine Smart Queue einzurichten.</string>
+    <string name="sqm_not_installed_body">Ohne das Paket kann der Router das WAN nicht regeln, und die Latenz einer ausgelasteten Leitung steigt. Installiere %1$s, um hier eine Smart Queue einzurichten.</string>
     <string name="sqm_set_up">Einrichten</string>
     <string name="sqm_review_intro_on">Diese laufen auf dem Router, wenn du anwendest. Dann committet uci sqm, /etc/init.d/sqm wird aktiviert, damit die Queue nach einem Neustart zurückkommt, und sqm startet neu, was die Queue auf %1$s aufbaut.</string>
     <string name="sqm_review_intro_off">Diese laufen auf dem Router, wenn du anwendest. Dann committet uci sqm, und sqm startet neu, was die Queue von %1$s entfernt.</string>
     <string name="sqm_review_no_dry_run">Kein Probelauf: sqm-scripts hat keinen. Diese Zeilen sind die Vorschau, also was uci changes sqm nach dem Vormerken auflisten würde. Nach „Anwenden“ liest die App uci, rc.d und tc erneut, bis die Queue mit diesen Raten erscheint, oder sagt, was nicht stimmt.</string>
     <string name="sqm_review_new">Noch keine Queue-Sektion nennt %1$s, daher fügt „Anwenden“ %2$s hinzu.</string>
-    <string name="sqm_review_kept">Sektionen, die aus sind, aber für eine eigene Verbindung eingerichtet (Link-Layer oder qdisc-Optionen), bleiben unverändert: %1$s.</string>
+    <string name="sqm_review_kept">Sektionen, die aus, aber für eine eigene Verbindung eingerichtet sind (Link-Layer oder qdisc-Optionen), bleiben unverändert: %1$s.</string>
     <string name="sqm_review_reuse">Das verwendet %1$s wieder, das ausgeschaltet ist, statt eine zweite Queue hinzuzufügen: Die Sektion wandert von %2$s zu %3$s.</string>
     <string name="sqm_queue_on_device">%1$s auf %2$s</string>
     <string name="sqm_review_others">Der Neustart baut jede Queue neu auf, daher werden auch diese kurz zurückgesetzt und regeln weiter: %1$s.</string>
@@ -525,7 +525,7 @@
     <string name="sqm_rate_mbps">%1$s Mbps</string>
     <string name="sqm_rate_gbps">%1$s Gbps</string>
     <string name="sqm_rate_unshaped">nicht geregelt</string>
-    <string name="sqm_shaper_none">kein Shaper</string>
+    <string name="sqm_shaper_none">keinen Shaper</string>
     <string name="sqm_rate_kbit">%1$d kbit/s</string>
     <string name="sqm_rate_bit">%1$d bit/s</string>
     <string name="sqm_missing_section">uci hat kein %1$s</string>
@@ -548,11 +548,11 @@
     <string name="sqm_hub_off">aus</string>
     <string name="sqm_hub_not_running">in uci an · läuft nicht</string>
     <string name="sqm_hub_running">%1$s · ↓ %2$s ↑ %3$s Mbps</string>
-    <string name="sqm_boot_note">uci hat diese Queue an, aber /etc/init.d/sqm ist nicht aktiviert, daher kommt sie nach einem Neustart nicht zurück.</string>
+    <string name="sqm_boot_note">In uci ist diese Queue an, aber /etc/init.d/sqm ist nicht aktiviert, daher kommt sie nach einem Neustart nicht zurück.</string>
     <string name="sqm_boot_note_apply">„Anwenden“ aktiviert es.</string>
     <string name="sqm_outcome_refused">Nichts wurde angewendet: %1$s</string>
     <string name="sqm_outcome_snapshot_failed">Der Snapshot vor dem Anwenden ist fehlgeschlagen, daher wurde nichts angewendet: %1$s</string>
-    <string name="sqm_outcome_exec_failed">Anwenden nicht möglich: %1$s</string>
+    <string name="sqm_outcome_exec_failed">Anwenden fehlgeschlagen: %1$s</string>
     <string name="sqm_option_value">%1$s %2$s</string>
     <string name="sqm_applied_uci">uci zeigt %1$s %2$s, %3$s, %4$s, %5$s</string>
     <string name="sqm_applied_off">Angewendet. %1$s; auf %2$s läuft keine Queue.</string>
@@ -567,8 +567,8 @@
     <string name="sqm_not_applied">Nach %1$d s: %2$s.</string>
     <string name="sqm_list_semicolon">%1$s; %2$s</string>
     <string name="sqm_not_applied_reread">Der Batch lief, aber der Router konnte nicht neu gelesen werden: %1$s.</string>
-    <string name="sqm_not_applied_exit">Der Befehl endete mit %1$d.</string>
-    <string name="sqm_not_applied_exit_said">Der Befehl endete mit %1$d: %2$s</string>
+    <string name="sqm_not_applied_exit">Der Befehl endete mit Code %1$d.</string>
+    <string name="sqm_not_applied_exit_said">Der Befehl endete mit Code %1$d: %2$s</string>
     <string name="sqm_not_applied_log">logread -e SQM zeigt, was run.sh getan hat.</string>
     <string name="sqm_install_busy">eine andere Änderung läuft noch.</string>
     <string name="sqm_install_reread_failed">die Installation lief, aber das erneute Lesen des Routers ist fehlgeschlagen: %1$s</string>
@@ -581,7 +581,7 @@
     <string name="addnode_default_name">Knoten %1$d</string>
     <string name="addnode_blank_name">Knoten</string>
     <string name="addnode_port_switch">Port %1$s</string>
-    <string name="addnode_this_router">dieser Router</string>
+    <string name="addnode_this_router">Hauptrouter</string>
     <string name="addnode_new_router">neuer Router</string>
     <string name="addnode_node">Knoten</string>
     <string name="addnode_stage_joining">BEITRITT</string>
@@ -657,7 +657,7 @@
     <string name="addnode_saved_body">Ein Router, den diese App schon erreicht, tritt über seine eigene Mesh-Seite bei: Die App verbindet sich mit ihm und öffnet dort den Beitritt zu %1$s.</string>
     <string name="addnode_connect_join">Verbinden &amp; beitreten</string>
     <string name="addnode_backhaul_wired">Das Kabel bleibt stecken. Der Knoten bekommt einen eigenen Kanal auf 5 GHz.</string>
-    <string name="addnode_backhaul_wireless">Tritt %1$s auf %2$s bei, sobald das Kabel am Ende herauskommt. Drahtlose Knoten teilen den Kanal von %3$s.</string>
+    <string name="addnode_backhaul_wireless">Tritt %1$s auf %2$s bei, sobald am Ende das Kabel abgezogen wird. Drahtlose Knoten teilen den Kanal von %3$s.</string>
     <string name="addnode_backhaul_no_link">%1$s hat noch keine Mesh-Verbindung. Aktiviere sie zuerst auf seiner Mesh-Seite.</string>
     <string name="addnode_review_wifi">WLAN</string>
     <plurals name="addnode_review_ssids">
@@ -682,7 +682,7 @@
     <string name="addnode_error_failsafe_unnamed">Der Router ist im Failsafe-Modus.</string>
     <string name="addnode_error_hop_silent">Keine Antwort über das Kabel: %1$s</string>
     <string name="addnode_nothing_back">es kam nichts zurück</string>
-    <string name="addnode_error_hop_failed">die Weiterleitung ist fehlgeschlagen</string>
+    <string name="addnode_error_hop_failed">die Verbindung über das Kabel ist fehlgeschlagen</string>
     <string name="addnode_error_wipe">Zurücksetzen nicht möglich: %1$s</string>
     <string name="addnode_no_answer">keine Antwort</string>
     <string name="addnode_note_wiping">Wird zurückgesetzt und neu gestartet; er antwortet in ein, zwei Minuten wieder.</string>
@@ -707,7 +707,7 @@
     <string name="addnode_detail_committed">committet; der Knoten behält es nur, wenn die App ihn innerhalb von %1$d s findet</string>
     <string name="addnode_detail_confirming">Bestätigung über das Kabel</string>
     <string name="addnode_detail_reloading">warten, bis der Knoten neu geladen hat…</string>
-    <string name="addnode_detail_not_reached">nicht erreicht in %1$d s</string>
+    <string name="addnode_detail_not_reached">in %1$d s nicht erreicht</string>
     <string name="addnode_error_cable_timeout">Der Knoten hat nicht rechtzeitig über das Kabel geantwortet und daher seine alte Konfiguration selbst wiederhergestellt. Die Buchse bleibt reserviert; zieh das Kabel ab, steck es wieder ein und versuch es erneut.</string>
     <string name="addnode_detail_socket_back">Buchse wieder im LAN</string>
     <string name="addnode_detail_over_cable">über das Kabel, im LAN von %1$s</string>
@@ -740,7 +740,7 @@
     <string name="lan_ip_valid">Gültig — jedes Oktett 0–255</string>
     <string name="lan_ip_invalid">Vier Zahlen 0–255, durch Punkte getrennt.</string>
     <string name="lan_label_mask">SUBNETZMASKE</string>
-    <string name="lan_mask_custom">Benutzerdefiniert</string>
+    <string name="lan_mask_custom">Eigene</string>
     <plurals name="lan_mask_hosts">
         <item quantity="one">/%1$d · %2$s nutzbare Adresse</item>
         <item quantity="other">/%1$d · %2$s nutzbare Adressen</item>
@@ -749,7 +749,7 @@
     <string name="lan_label_dns">EIGENE DNS-SERVER</string>
     <string name="lan_add_dns">DNS hinzufügen</string>
     <string name="lan_dns_hint">Die Resolver, die der Router selbst nutzt. Geräte fragen weiterhin den Router.</string>
-    <string name="lan_moves_note">Eine neue Router-IP beendet diese Verbindung. Das Smartphone behält eine Adresse im alten Subnetz, bis sein Lease erneuert wird, also verbinde dich danach unter %1$s neu — die App kann dem Router nicht von selbst in ein anderes Subnetz folgen.</string>
+    <string name="lan_moves_note">Eine neue Router-IP beendet diese Verbindung. Das Smartphone behält eine Adresse im alten Subnetz, bis seine Lease erneuert wird, also verbinde dich danach unter %1$s neu — die App kann dem Router nicht von selbst in ein anderes Subnetz folgen.</string>
     <string name="lan_add_dns_title">DNS-Server hinzufügen</string>
     <string name="lan_add_dns_error">Keine IPv4-Adresse.</string>
     <string name="lan_dhcp_server">DHCP-Server</string>
@@ -786,7 +786,7 @@
     <string name="lan_seg_reservations">Reservierungen · %1$d</string>
     <string name="lan_reading_leases">Leases werden über ssh gelesen…</string>
     <string name="lan_leases_empty">Nichts hat eine Lease bezogen, und die Nachbartabelle ist leer.</string>
-    <string name="lan_resv_empty">Keine statischen Leases. Die Schaltfläche + fügt einen hinzu.</string>
+    <string name="lan_resv_empty">Keine statischen Leases. Die Schaltfläche + fügt eine hinzu.</string>
     <string name="lan_cd_add_reservation">Reservierung hinzufügen</string>
     <string name="lan_client_unknown">Unbekannt</string>
     <string name="lan_reserve_ip">IP reservieren</string>
@@ -807,13 +807,13 @@
     <string name="lan_resv_need_mac">Gib eine MAC-Adresse ein</string>
     <string name="lan_resv_need_ip">Wähle eine freie Adresse im Subnetz</string>
     <string name="lan_staged_only">Nur vorgemerkt — nichts läuft, bis du anwendest.</string>
-    <string name="lan_vlan_legend">Tippe auf einen Port-Chip zum Durchschalten:</string>
+    <string name="lan_vlan_legend">Chip antippen zum Wechseln:</string>
     <string name="lan_vlan_legend_untagged">U ungetaggt</string>
     <string name="lan_vlan_legend_tagged">T getaggt</string>
     <string name="lan_port_mark_untagged">U</string>
     <string name="lan_port_mark_tagged">T</string>
     <string name="lan_vlan_swconfig_note">Das sind Portnummern auf einem Switch-Chip, keine Buchsen am Gehäuse. Der CPU-Port ist die eigene Leitung des Routers in den Chip — ein VLAN, in dem er nicht getaggt ist, kann der Router gar nicht sehen.</string>
-    <string name="lan_vlan_flat_note">Dieser Router hat keine VLAN-Konfiguration — jeder Port liegt in einer flachen Bridge. Ein VLAN hier anzulegen, fügt eine `bridge-vlan`-Sektion auf %1$s hinzu; sie trägt keine Adressen, bis eine Schnittstelle sie als ihr Gerät angibt.</string>
+    <string name="lan_vlan_flat_note">Dieser Router hat keine VLAN-Konfiguration — jeder Port liegt in einer flachen Bridge. Legst du hier ein VLAN an, kommt eine `bridge-vlan`-Sektion auf %1$s hinzu; sie trägt keine Adressen, bis eine Schnittstelle sie als ihr Gerät angibt.</string>
     <string name="lan_create_vlan">VLAN anlegen</string>
     <string name="lan_switch_ports">SWITCH-PORTS</string>
     <string name="lan_switch_ports_chip">SWITCH-PORTS — %1$s</string>
@@ -857,9 +857,9 @@
         <item quantity="one">Trotzdem umziehen und den Knoten zurücklassen</item>
         <item quantity="other">Trotzdem umziehen und %1$d Knoten zurücklassen</item>
     </plurals>
-    <string name="lan_moved_title">Der Router ist zu %1$s umgezogen</string>
-    <string name="lan_moved_body">Der uci-Batch wurde committet und netifd neu geladen, was diese Verbindung mitgenommen hat. Dieses Smartphone hat noch eine Lease im alten Subnetz — schalte das WLAN aus und wieder ein, um eine im neuen zu bekommen, und verbinde dich dann mit %1$s.</string>
-    <string name="lan_moved_host_key">Der gespeicherte Host-Schlüssel wandert mit dem Eintrag dieses Routers, daher ist die Neuverbindung unter %1$s kein Erstkontakt. Eine Warnung über einen geänderten Schlüssel hieße dort, dass ein anderer Router antwortet, nicht dass ein veralteter Pin vorliegt.</string>
+    <string name="lan_moved_title">Der Router ist nach %1$s umgezogen</string>
+    <string name="lan_moved_body">Der uci-Batch wurde committet und netifd neu geladen, wodurch diese Verbindung abgebrochen ist. Dieses Smartphone hat noch eine Lease im alten Subnetz — schalte das WLAN aus und wieder ein, um eine im neuen zu bekommen, und verbinde dich dann mit %1$s.</string>
+    <string name="lan_moved_host_key">Der hinterlegte Host-Schlüssel wandert mit dem Eintrag dieses Routers, daher ist die Neuverbindung unter %1$s kein Erstkontakt. Eine Warnung über einen geänderten Schlüssel hieße dort, dass ein anderer Router antwortet, nicht dass der hinterlegte Schlüssel veraltet ist.</string>
     <string name="lan_moved_node">%1$s nach %2$s</string>
     <string name="lan_moved_nodes">Seine Mesh-Knoten folgen ihm: %1$s. Ihre gespeicherten Einträge zeigen bereits dorthin.</string>
     <string name="lan_back_to_routers">Zurück zu Routern</string>
@@ -880,7 +880,7 @@
     <string name="lan_problem_prefix">Ein /%1$d lässt keine Adressen für Geräte übrig. Ein LAN braucht /30 oder ein größeres Subnetz.</string>
     <string name="lan_problem_network_address">%1$s ist die Netzadresse des Subnetzes; ein Host kann sie nicht haben.</string>
     <string name="lan_problem_broadcast_address">%1$s ist die Broadcast-Adresse des Subnetzes; ein Host kann sie nicht haben.</string>
-    <string name="lan_problem_behind_gateway">Das LAN dieses Routers geht über %1$s nach draußen — er ist ein Mesh-Knoten oder ein Access Point hinter diesem Router. Mit %2$s/%3$d läge %1$s außerhalb des Subnetzes, und dieser Router wäre davon und von dieser App abgeschnitten. Ändere stattdessen das Subnetz auf %1$s: Seine Knoten folgen ihm.</string>
+    <string name="lan_problem_behind_gateway">Das LAN dieses Routers geht über %1$s nach draußen — er ist ein Mesh-Knoten oder ein Access Point hinter dem anderen Router. Mit %2$s/%3$d läge %1$s außerhalb des Subnetzes, und dieser Router wäre davon und von dieser App abgeschnitten. Ändere stattdessen das Subnetz auf %1$s: Seine Knoten folgen ihm.</string>
     <string name="lan_problem_dns">DNS %1$s ist keine IPv4-Adresse.</string>
     <string name="lan_problem_pool_start">Der DHCP-Pool muss bei 1 oder höher beginnen.</string>
     <plurals name="lan_problem_pool_empty">
@@ -893,7 +893,7 @@
         <item quantity="other">%1$d Adressen ab .%2$d reichen über %3$s hinaus — das Subnetz fasst nur %4$s Hosts.</item>
     </plurals>
     <string name="lan_problem_pool_router">Der Pool umfasst die eigene Adresse des Routers, %1$s.</string>
-    <string name="lan_problem_lease_time">%1$s ist keine Lease-Zeit, die dnsmasq versteht — versuch 12h, 24h, 7d oder infinite.</string>
+    <string name="lan_problem_lease_time">%1$s ist keine Lease-Dauer, die dnsmasq versteht — versuch 12h, 24h, 7d oder infinite.</string>
     <string name="lan_resv_unnamed">eine Reservierung</string>
     <string name="lan_problem_resv_mac">%1$s braucht eine MAC-Adresse im Format aa:bb:cc:dd:ee:ff.</string>
     <string name="lan_problem_resv_ip">%1$s braucht eine IPv4-Adresse.</string>
@@ -918,18 +918,18 @@
     <string name="lan_problem_vlan_mode_off">Der VLAN-Modus ist auf %1$s aus, also würden diese VLANs nichts bewirken.</string>
     <string name="lan_problem_vlan_twice">%1$s hat bereits ein VLAN %2$d.</string>
     <string name="lan_problem_lan_vlan_empty">VLAN %1$d trägt %2$s. Ohne Ports hört es auf zu existieren, und die LAN-Adresse des Routers verschwindet damit.</string>
-    <string name="lan_problem_lan_vlan_deleted">Das Löschen von VLAN %1$d entfernt %2$s, das eigene netdev des LANs.</string>
+    <string name="lan_problem_lan_vlan_deleted">Das Löschen von VLAN %1$d entfernt %2$s, das eigene Netdev des LANs.</string>
     <string name="lan_note_moves">Der Router zieht von %1$s nach %2$s um. Diese Verbindung endet in dem Moment, in dem netifd neu lädt — die App kann ihm nicht folgen, weil dieses Smartphone noch eine Adresse im alten Subnetz hat, bis seine Lease erneuert wird.</string>
     <string name="lan_note_reconnect">Verbinde dich unter %1$s neu, sobald das Smartphone eine neue Lease hat — WLAN aus- und wieder einschalten reicht meist. Der gespeicherte Router wird auf die neue Adresse aktualisiert.</string>
-    <string name="lan_note_host_key">Der gespeicherte Host-Schlüssel zieht mit dem Eintrag des Routers um, daher ist das Neuverbinden unter %1$s kein Erstkontakt. Eine Warnung über einen geänderten Schlüssel hieße dort, dass ein anderer Router antwortet, nicht dass ein Pin veraltet ist.</string>
+    <string name="lan_note_host_key">Der hinterlegte Host-Schlüssel zieht mit dem Eintrag des Routers um, daher ist das Neuverbinden unter %1$s kein Erstkontakt. Eine Warnung über einen geänderten Schlüssel hieße dort, dass ein anderer Router antwortet, nicht dass der hinterlegte Schlüssel veraltet ist.</string>
     <string name="lan_node_plan_nowhere">%1$s %2$s → keine freie Adresse</string>
     <plurals name="lan_note_nodes_move">
         <item quantity="one">%1$d Mesh-Knoten zieht mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald %3$s verstummt; einer, der %4$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
         <item quantity="other">%1$d Mesh-Knoten ziehen mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald %3$s verstummt; einer, der %4$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
     </plurals>
     <plurals name="lan_note_nodes_move_after">
-        <item quantity="one">%1$d Mesh-Knoten zieht mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald dieser Router angewendet hat; einer, der %3$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
-        <item quantity="other">%1$d Mesh-Knoten ziehen mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald dieser Router angewendet hat; einer, der %3$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
+        <item quantity="one">%1$d Mesh-Knoten zieht mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald dieser Router die Änderung übernommen hat; einer, der %3$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
+        <item quantity="other">%1$d Mesh-Knoten ziehen mit um: %2$s. Jeder wird informiert, bevor dieser Router umzieht, und wechselt, sobald dieser Router die Änderung übernommen hat; einer, der %3$s nicht innerhalb von drei Minuten nach dem Wechsel sieht, stellt seine alte Adresse wieder her.</item>
     </plurals>
     <plurals name="lan_note_nodes_stranded">
         <item quantity="one">%2$s ist unter einer Adresse außerhalb dieses LANs gespeichert und kann daher nicht über den Umzug informiert werden.</item>
@@ -937,10 +937,10 @@
     </plurals>
     <string name="lan_note_dhcp_off">Mit ausgeschaltetem DHCP-Server behalten Geräte ihre Adressen, bis die Lease abläuft, und haben danach keine. Alles mit statischer Adresse ist nicht betroffen.</string>
     <plurals name="lan_note_outside_pool">
-        <item quantity="one">%1$d Gerät hat gerade eine Adresse außerhalb des neuen Pools. Es behält sie, bis die Lease abläuft, und bekommt dann eine darin — die Adresse ändert sich also für alles, was es per Nummer anspricht.</item>
+        <item quantity="one">%1$d Gerät hat gerade eine Adresse außerhalb des neuen Pools. Es behält sie, bis die Lease abläuft, und bekommt dann eine darin — die Adresse ändert sich also für alles, was per Nummer auf dieses Gerät zeigt.</item>
         <item quantity="other">%1$d Geräte haben gerade eine Adresse außerhalb des neuen Pools. Sie behalten sie, bis die Lease abläuft, und bekommen dann eine darin — die Adresse ändert sich also für alles, was sie per Nummer anspricht.</item>
     </plurals>
-    <string name="lan_note_resv_in_pool">%1$s ist innerhalb des DHCP-Pools reserviert. dnsmasq hält sich daran, aber die Adresse ist auch eine, die es einem anderen Gerät anbieten könnte, bevor dieses fragt.</string>
+    <string name="lan_note_resv_in_pool">%1$s ist innerhalb des DHCP-Pools reserviert. dnsmasq hält sich daran, aber die Adresse ist auch eine, die es einem anderen Gerät anbieten könnte, bevor das reservierte Gerät fragt.</string>
     <string name="lan_note_resv_deleted">%1$s bekommt bei der nächsten Erneuerung wieder eine Pool-Adresse, sodass es unter %2$s nicht mehr antwortet.</string>
     <string name="lan_note_links_none">Gerade hat keine Buchse einen Link.</string>
     <string name="lan_note_links_none_on">Gerade hat keine Buchse an %1$s einen Link.</string>
@@ -962,8 +962,8 @@
         <item quantity="one">Switch-Portnummern sind die des Chips, nicht die des Gehäuses. Gerade hat %2$s an %3$s einen Link — steck ein Kabel ein und lies diese Seite neu ein, um zu sehen, welche Nummer zu welcher Buchse gehört.</item>
         <item quantity="other">Switch-Portnummern sind die des Chips, nicht die des Gehäuses. Gerade haben %2$s an %3$s einen Link — steck ein Kabel ein und lies diese Seite neu ein, um zu sehen, welche Nummer zu welcher Buchse gehört.</item>
     </plurals>
-    <string name="lan_note_orphaned">%1$s wäre in gar keinem VLAN. Eine Buchse ohne VLAN ist tot — nichts, was daran hängt, erreicht irgendetwas.</string>
-    <string name="lan_note_orphaned_on">%1$s an %2$s wäre in gar keinem VLAN. Eine Buchse ohne VLAN ist tot — nichts, was daran hängt, erreicht irgendetwas.</string>
+    <string name="lan_note_orphaned">Für %1$s bliebe gar kein VLAN. Eine Buchse ohne VLAN ist tot — nichts, was daran hängt, erreicht irgendetwas.</string>
+    <string name="lan_note_orphaned_on">Für %1$s an %2$s bliebe gar kein VLAN. Eine Buchse ohne VLAN ist tot — nichts, was daran hängt, erreicht irgendetwas.</string>
     <string name="lan_note_cpu_unknown">%1$s hat nicht gemeldet, welcher Port die CPU ist, daher kann die App dich nicht warnen, wenn du ihn entfernst. Ein VLAN ohne CPU-Port ist für den Router unsichtbar — meist ist er der getaggte Port in der bestehenden Liste.</string>
     <string name="lan_note_new_swvlan">Ein neues VLAN ist eine von den anderen getrennte Buchse, mehr nicht. Um daraus einen Internet-Uplink zu machen, braucht es noch eine Schnittstelle auf %1$s und einen Platz in der wan-Zone der Firewall — beides schreibt diese Seite noch nicht.</string>
     <string name="lan_note_port_changes">Port-Änderungen wirken nur auf die kabelgebundenen Buchsen. WLAN-Geräte hängen an der Bridge und bleiben verbunden — aber ein Rechner an einem Port, den dieses VLAN nicht mehr abdeckt, verliert das LAN, bis er zurückverschoben wird.</string>
@@ -1001,7 +1001,7 @@
     <string name="routes_reading">Routen werden über ssh gelesen…</string>
     <string name="routes_empty">Keine statischen Routen. Alles, was nicht in einem lokalen Subnetz liegt, folgt der Standardroute über den primären Uplink; eine Route hier schickt ein Ziel woandershin.</string>
     <string name="routes_action_keep">Behalten</string>
-    <string name="routes_swipe_hint">Nach links wischen für Bearbeiten · Löschen. Schalter wirken nach der Prüfung.</string>
+    <string name="routes_swipe_hint">Nach links wischen: Bearbeiten · Löschen. Schalter gelten nach dem Prüfen.</string>
     <string name="routes_add">Route hinzufügen</string>
     <string name="routes_edit">Route bearbeiten</string>
     <string name="routes_row_via_on">über %1$s auf %2$s</string>
@@ -1064,7 +1064,7 @@
     <string name="routes_warn_gateway_outside">%1$s liegt nicht im Subnetz von %2$s (%3$s), daher lehnt der Kernel die Route als unerreichbar ab. Schalte onlink ein oder wähle die Schnittstelle, zu der es gehört.</string>
     <string name="routes_warn_second_default">Das ist eine zweite Standardroute. Der Kernel hat schon eine über %1$s (Metrik %2$s); die niedrigere Metrik gewinnt, und diese hier hat Metrik %3$s.</string>
     <string name="routes_warn_covers_lan">%1$s umfasst das eigene Subnetz des LANs. Geräte im LAN würden davon weggeroutet.</string>
-    <string name="routes_warn_delete_live">Der Kernel führt %1$s gerade; ohne sie folgt dieser Datenverkehr stattdessen der Standardroute.</string>
+    <string name="routes_warn_delete_live">Der Kernel führt die Route %1$s gerade; ohne sie folgt dieser Datenverkehr stattdessen der Standardroute.</string>
     <string name="routes_notice_rolled_back">Der Router hat die alten Routen wiederhergestellt — die App konnte ihn nicht rechtzeitig erreichen.</string>
     <string name="routes_journal_screen">Netzwerk › Statische Routen</string>
     <string name="dns_title">DNS</string>
@@ -1174,7 +1174,7 @@
     <string name="dns_problem_no_primary">Gib einen primären Server ein.</string>
     <string name="dns_problem_not_address">„%1$s“ ist keine IPv4- oder IPv6-Adresse.</string>
     <string name="dns_problem_loopback">%1$s ist der Router selbst; dnsmasq würde sich selbst fragen.</string>
-    <string name="dns_problem_same">Primär und sekundär sind derselbe Server.</string>
+    <string name="dns_problem_same">Primärer und sekundärer Server sind identisch.</string>
     <string name="dns_problem_isp_static">Ein statischer Uplink hat keine Provider-Server zu übernehmen; seine eigene Liste ist alles, was er hat.</string>
     <string name="dns_problem_no_package">DNS over HTTPS braucht %1$s, das dieser Router nicht hat.</string>
     <string name="dns_problem_pick_provider">Wähle einen Anbieter.</string>
@@ -1209,11 +1209,11 @@
     </plurals>
     <string name="dns_outcome_refused">Nichts wurde angewendet: Eine Zeile ist keine, die die App schreibt.</string>
     <string name="dns_outcome_snapshot_failed">Der Snapshot vor dem Anwenden ist fehlgeschlagen, daher wurde nichts angewendet: %1$s</string>
-    <string name="dns_outcome_exec_failed">Konnte nicht anwenden: %1$s</string>
+    <string name="dns_outcome_exec_failed">Anwenden fehlgeschlagen: %1$s</string>
     <string name="dns_outcome_applied">Angewendet. %1$s.</string>
-    <string name="dns_outcome_applied_then">Angewendet. %1$s. Dann %2$s für %3$s.</string>
-    <string name="dns_outcome_exit">Der Befehl endete mit %1$d.</string>
-    <string name="dns_outcome_exit_said">Der Befehl endete mit %1$d: %2$s</string>
+    <string name="dns_outcome_applied_then">Angewendet. %1$s. Dann für %3$s: %2$s.</string>
+    <string name="dns_outcome_exit">Der Befehl endete mit Code %1$d.</string>
+    <string name="dns_outcome_exit_said">Der Befehl endete mit Code %1$d: %2$s</string>
     <string name="dns_outcome_reread_failed">Die Änderung lief, aber der Router konnte nicht neu gelesen werden: %1$s.</string>
     <string name="dns_outcome_not_applied">Nach %1$d s: %2$s.</string>
     <plurals name="dns_readback_doh">
@@ -1283,10 +1283,10 @@
     <string name="wan_cycle_start">Starten</string>
     <string name="wan_cycle_restart">Neu starten</string>
     <string name="wan_cycle_stop">Stoppen</string>
-    <string name="wan_cycle_waiting">warte auf netifd…</string>
+    <string name="wan_cycle_waiting">warten auf netifd…</string>
     <string name="wan_cycle_down_cmd">ifup %1$s — die Schnittstelle ist inaktiv</string>
-    <string name="wan_cycle_note_primary">Neu starten ist ifup: Die Adresse wird erneuert, eine PPPoE-Sitzung neu eingewählt, ein WLAN-Client neu verbunden. Stoppen ist ifdown auf dem Uplink mit der Standardroute: Kein Gerät hat Internet bis Starten. Die App funktioniert über das LAN weiter.</string>
-    <string name="wan_cycle_note_up">Neu starten ist ifup: Die Adresse wird erneuert, eine PPPoE-Sitzung neu eingewählt, ein WLAN-Client neu verbunden. Stoppen hält ihn inaktiv bis Starten; netifd versucht es nicht erneut.</string>
+    <string name="wan_cycle_note_primary">Neu starten ist ifup: Die Adresse wird erneuert, eine PPPoE-Sitzung neu eingewählt, ein WLAN-Client neu verbunden. Stoppen ist ifdown auf dem Uplink mit der Standardroute: Kein Gerät hat Internet, bis du ihn wieder startest. Die App funktioniert über das LAN weiter.</string>
+    <string name="wan_cycle_note_up">Neu starten ist ifup: Die Adresse wird erneuert, eine PPPoE-Sitzung neu eingewählt, ein WLAN-Client neu verbunden. Stoppen hält den Uplink inaktiv, bis du ihn wieder startest; netifd versucht es nicht erneut.</string>
     <string name="wan_cycle_note_down">Die Schnittstelle ist inaktiv. Starten führt ifup aus; eine Kabelleitung antwortet in Sekunden, PPPoE- und WLAN-Clients können länger brauchen.</string>
     <string name="wan_cycle_stopped">%1$s gestoppt — Starten holt ihn zurück.</string>
     <string name="wan_cycle_restarted">%1$s neu gestartet.</string>
@@ -1298,14 +1298,14 @@
     <string name="wan_port_mtu">mtu %1$s</string>
     <string name="wan_port_wifi_note">Dieser Uplink ist ein WLAN-Client, keine Buchse. Sein Gerät (%1$s) kommt aus der WLAN-Konfiguration, daher werden Port, VLAN-Tag und MAC unter Netzwerk · WLAN festgelegt — oder gar nicht.</string>
     <string name="wan_label_port">PHYSISCHER PORT</string>
-    <string name="wan_port_in_lan_vlan">%1$s ist derzeit im LAN. Beim Anwenden wandert der Anschluss aus dem Switch-VLAN des LANs in ein eigenes, und das WAN läuft über das netdev dieses VLANs.</string>
-    <string name="wan_port_in_lan_bridge">%1$s ist derzeit in der LAN-Bridge. Beim Anwenden wird der Anschluss aus der Bridge genommen, damit er das WAN tragen kann.</string>
+    <string name="wan_port_in_lan_vlan">%1$s ist derzeit im LAN. Beim Anwenden wandert die Buchse aus dem Switch-VLAN des LANs in ein eigenes, und das WAN läuft über das Netdev dieses VLANs.</string>
+    <string name="wan_port_in_lan_bridge">%1$s ist derzeit in der LAN-Bridge. Beim Anwenden wird die Buchse aus der Bridge genommen, damit sie das WAN tragen kann.</string>
     <string name="wan_port_hint">Die Buchse, an der der Provider angeschlossen ist.</string>
     <string name="wan_vlan_title">Provider verlangt VLAN-Tagging</string>
     <string name="wan_vlan_body">802.1q — üblich bei FTTH, wo der Provider dir eine getaggte Leitung liefert</string>
     <string name="wan_label_vlan_id">VLAN-ID</string>
     <string name="wan_label_pcp">802.1P-PRIORITÄT (PCP)</string>
-    <string name="wan_pcp_note">entspricht %1$s · geschrieben als %2$s</string>
+    <string name="wan_pcp_note">gilt für %1$s · geschrieben als %2$s</string>
     <string name="wan_mac_title">Eigene / geklonte MAC</string>
     <string name="wan_mac_body">Manche Provider binden die Leitung an die erste MAC, die sie sehen. Android verrät die eigene MAC dieses Smartphones nicht, also gib die ein, die der Provider erwartet.</string>
     <string name="wan_mac_hint">aa:bb:cc:dd:ee:ff — das erste Oktett muss gerade sein.</string>
@@ -1334,7 +1334,7 @@
     <string name="wan_v6_off_body">Kein IPv6-Uplink</string>
     <string name="wan_v6_native">DHCPv6 nativ</string>
     <string name="wan_v6_native_body">Router Advertisement des Providers plus DHCPv6-Client</string>
-    <string name="wan_v6_pppoe">PPPoE Dual-Stack</string>
+    <string name="wan_v6_pppoe">PPPoE-Dual-Stack</string>
     <string name="wan_v6_pppoe_body">IPv6 über die bestehende PPPoE-Sitzung anfordern</string>
     <string name="wan_v6_relay">Durchreichen / Relay</string>
     <string name="wan_v6_relay_body">odhcpd reicht das IPv6 des Providers direkt ans LAN weiter</string>
@@ -1378,7 +1378,7 @@
     <string name="wan_add_preview_line">· %1$s</string>
     <string name="wan_add_stage">%1$s auf %2$s vormerken</string>
     <string name="wan_add_blocked">Nicht von hier — siehe oben</string>
-    <string name="wan_add_pick">Wähle eine Buchse</string>
+    <string name="wan_add_pick">Buchse wählen</string>
     <string name="wan_preview_leaves_vlan">%1$s verlässt VLAN %2$d des LANs.</string>
     <string name="wan_preview_no_cpu">%1$s gibt nicht an, welcher Port die CPU ist, daher kann kein VLAN geschrieben werden.</string>
     <string name="wan_preview_no_cpu_unnamed">Der Switch gibt nicht an, welcher Port die CPU ist, daher kann kein VLAN geschrieben werden.</string>
@@ -1391,7 +1391,7 @@
     <string name="wan_preview_zone_has">Die wan-Zone der Firewall enthält %1$s bereits.</string>
     <string name="wan_preview_zone_joins">%1$s kommt in die wan-Zone der Firewall.</string>
     <string name="wan_preview_last_socket">Danach behält das LAN keine Ethernet-Buchse; kabelgebundene Geräte können nirgends angeschlossen werden.</string>
-    <string name="wan_preview_order">Er kommt als letzter in die Failover-Reihenfolge. Zieh ihn nach oben, sobald er Datenverkehr trägt.</string>
+    <string name="wan_preview_order">Der neue Uplink kommt als letzter in die Failover-Reihenfolge. Zieh ihn nach oben, sobald er Datenverkehr trägt.</string>
     <string name="wan_block_other_chip">%1$s liegt an %2$s, das den Router über %3$s erreicht. Ein WAN dort braucht ein VLAN über beide Chips, das die App nicht schreibt — richte es im Terminal ein oder nimm eine Buchse an %3$s.</string>
     <string name="wan_clash">%1$s hat vom Provider %2$s bekommen — dasselbe Subnetz wie das LAN, daher kann der Router die beiden nicht unterscheiden und nichts wird geroutet. Verlege das LAN unter LAN · Subnetz in einen anderen Bereich.</string>
     <string name="wan_problem_no_proto">Für diese Schnittstelle ist kein Protokoll gesetzt.</string>
@@ -1438,8 +1438,8 @@
     <string name="upnp_not_connected">Verbinde dich mit einem Router, um sein UPnP zu sehen.</string>
     <string name="upnp_reading">miniupnpd wird über ssh gelesen…</string>
     <string name="upnp_reread_error">Router konnte nicht neu gelesen werden: %1$s</string>
-    <string name="upnp_uncommitted">uci hält upnpd-Änderungen, die nicht committet sind (uci changes upnpd listet %1$d). Die Seite liest sie als gesetzt, aber sie sind nicht im Flash, und ein Neustart verwirft sie.</string>
-    <string name="upnp_uncommitted_commit">uci hält upnpd-Änderungen, die nicht committet sind (uci changes upnpd listet %1$d). Die Seite liest sie als gesetzt, aber sie sind nicht im Flash, und ein Neustart verwirft sie. „Prüfen &amp; anwenden“ committet sie.</string>
+    <string name="upnp_uncommitted">uci enthält upnpd-Änderungen, die nicht committet sind (uci changes upnpd listet %1$d). Die Seite liest sie als gesetzt, aber sie sind nicht im Flash, und ein Neustart verwirft sie.</string>
+    <string name="upnp_uncommitted_commit">uci enthält upnpd-Änderungen, die nicht committet sind (uci changes upnpd listet %1$d). Die Seite liest sie als gesetzt, aber sie sind nicht im Flash, und ein Neustart verwirft sie. „Prüfen &amp; anwenden“ committet sie.</string>
     <string name="upnp_note_lan">Solange das an ist, kann jedes Gerät im LAN einen Port aus dem Internet zu sich selbst öffnen. Niemand wird gefragt.</string>
     <string name="upnp_note_lan_others">Solange das an ist, kann jedes Gerät im LAN einen Port aus dem Internet zu sich selbst oder zu jedem anderen Gerät im LAN öffnen. Niemand wird gefragt.</string>
     <string name="upnp_other_section">uci hat eine upnpd-Sektion, aber keine namens config, die einzige, die das Init-Skript von miniupnpd liest. Daher startet es miniupnpd mit den Standardwerten: UPnP IGD und NAT-PMP an, sicherer Modus an und keine Lease-Datei, aus der sich Ports auflisten lassen. Die Schalter hier setzen, wie die von LuCI, upnpd.config, daher gibt es keine anzuzeigen, bis sie existiert.</string>
@@ -1454,7 +1454,7 @@
         <item quantity="other">Ungespeicherte Änderungen</item>
     </plurals>
     <string name="upnp_install_title">%1$s installieren?</string>
-    <string name="upnp_install_blurb">Fügt miniupnpd hinzu, das UPnP IGD, NAT-PMP und PCP beantwortet. Die eigene Konfiguration des Pakets hat den Dienst aus (enabled \'0\'), daher öffnet sich kein Port, bis hier ein Schalter angewendet wird. Eine ältere /etc/config/upnpd auf dem Router würde stattdessen gelten; die Seite liest danach neu.</string>
+    <string name="upnp_install_blurb">Fügt miniupnpd hinzu, das UPnP IGD, NAT-PMP und PCP beantwortet. Die eigene Konfiguration des Pakets hat den Dienst ausgeschaltet (enabled \'0\'), daher öffnet sich kein Port, bis hier ein Schalter angewendet wird. Eine ältere /etc/config/upnpd auf dem Router würde stattdessen gelten; die Seite liest danach neu.</string>
     <string name="upnp_status_not_installed">MINIUPNPD NICHT INSTALLIERT</string>
     <string name="upnp_status_running">MINIUPNPD LÄUFT</string>
     <string name="upnp_status_not_running">MINIUPNPD LÄUFT NICHT</string>
@@ -1472,7 +1472,7 @@
     <string name="upnp_external_private">external_ip ist privat (RFC 1918): miniupnpd lehnt sie ab und startet nicht, daher kann kein Gerät einen Port freigeben.</string>
     <string name="upnp_external_cgnat">external_ip ist CGNAT (100.64.0.0/10): miniupnpd lehnt sie ab und startet nicht, daher kann kein Gerät einen Port freigeben.</string>
     <string name="upnp_external_reserved">external_ip liegt in einem reservierten Bereich, nicht öffentlich: miniupnpd lehnt sie ab und startet nicht, daher kann kein Gerät einen Port freigeben.</string>
-    <string name="upnp_not_running_note">uci hat miniupnpd an, aber unter procd läuft kein miniupnpd. logread -e miniupnpd zeigt, warum.</string>
+    <string name="upnp_not_running_note">In uci ist miniupnpd an, aber unter procd läuft kein miniupnpd. logread -e miniupnpd zeigt, warum.</string>
     <string name="upnp_open_now">JETZT OFFEN · %1$s</string>
     <string name="upnp_no_lease_file">keine Lease-Datei</string>
     <plurals name="upnp_leases_cut">
@@ -1510,11 +1510,11 @@
         <item quantity="one">uci commit · %1$d Zeile</item>
         <item quantity="other">uci commit · %1$d Zeilen</item>
     </plurals>
-    <string name="upnp_review_lead_commit_on">uci hält diese Zeilen, hat sie aber nicht committet, daher sind sie nicht im Flash. Anwenden committet sie, und miniupnpd wird für den Start beim Booten eingerichtet und neu gestartet, was die Änderung erst lädt.</string>
-    <string name="upnp_review_lead_commit_off">uci hält diese Zeilen, hat sie aber nicht committet, daher sind sie nicht im Flash. Anwenden committet sie, und miniupnpd wird gestoppt und beim Booten nicht mehr gestartet.</string>
-    <string name="upnp_review_lead_batch_on">Diese Zeilen laufen beim Anwenden auf dem Router. Danach schreibt uci upnpd fest, und miniupnpd wird für den Start beim Booten eingerichtet und neu gestartet, was die Änderung erst lädt.</string>
-    <string name="upnp_review_lead_batch_off">Diese Zeilen laufen beim Anwenden auf dem Router. Danach schreibt uci upnpd fest, und miniupnpd wird gestoppt und beim Booten nicht mehr gestartet.</string>
-    <string name="upnp_review_uncommitted"># uci changes upnpd: noch nicht im Flash, das Festschreiben übernimmt sie</string>
+    <string name="upnp_review_lead_commit_on">uci enthält diese Zeilen, hat sie aber nicht committet, daher sind sie nicht im Flash. Anwenden committet sie, und miniupnpd wird für den Start beim Booten eingerichtet und neu gestartet, was die Änderung erst lädt.</string>
+    <string name="upnp_review_lead_commit_off">uci enthält diese Zeilen, hat sie aber nicht committet, daher sind sie nicht im Flash. Anwenden committet sie, und miniupnpd wird gestoppt und beim Booten nicht mehr gestartet.</string>
+    <string name="upnp_review_lead_batch_on">Diese Zeilen laufen beim Anwenden auf dem Router. Danach committet uci upnpd, und miniupnpd wird für den Start beim Booten eingerichtet und neu gestartet, was die Änderung erst lädt.</string>
+    <string name="upnp_review_lead_batch_off">Diese Zeilen laufen beim Anwenden auf dem Router. Danach committet uci upnpd, und miniupnpd wird gestoppt und beim Booten nicht mehr gestartet.</string>
+    <string name="upnp_review_uncommitted"># uci changes upnpd: noch nicht im Flash, der Commit übernimmt sie</string>
     <string name="upnp_review_dry_commit">Kein Probelauf: miniupnpd hat keinen. Die Zeilen sind das, was uci changes upnpd jetzt listet. Nach dem Anwenden liest die App uci und procd neu, bis miniupnpd die Änderung zeigt, bis zu 10 s lang.</string>
     <string name="upnp_review_dry_batch">Kein Probelauf: miniupnpd hat keinen. Diese Zeilen sind die Vorschau dessen, was uci changes upnpd nach dem Vormerken listen würde. Nach dem Anwenden liest die App uci und procd neu, bis miniupnpd die Änderung zeigt, bis zu 10 s lang.</string>
     <string name="upnp_review_restart">Der Neustart lässt jeden offenen Port kurz wegfallen; miniupnpd öffnet die in seiner Lease-Datei gelisteten wieder.</string>
@@ -1528,11 +1528,11 @@
     <string name="upnp_hub_running">%1$s an · läuft</string>
     <string name="upnp_hub_open">%1$s an · %2$s offen</string>
     <string name="upnp_journal_screen">Netzwerk › UPnP &amp; NAT-PMP</string>
-    <string name="upnp_journal_commit_only">UPnP: committen, was uci schon hält</string>
+    <string name="upnp_journal_commit_only">UPnP: committen, was uci schon enthält</string>
     <string name="upnp_journal_remove">Freigabe %1$s entfernen</string>
     <string name="upnp_journal_install">%1$s installieren</string>
     <string name="upnp_readback">uci meldet %1$s</string>
-    <string name="upnp_outcome_exec_failed">Konnte nicht angewendet werden: %1$s. %2$s</string>
+    <string name="upnp_outcome_exec_failed">Anwenden fehlgeschlagen: %1$s. %2$s</string>
     <string name="upnp_reread_failed">Der Router konnte auch nicht neu gelesen werden, daher bleibt die Änderung vorgemerkt.</string>
     <string name="upnp_reread_not_held">Neu gelesen: %1$s, die Änderung ist also nicht angekommen und bleibt vorgemerkt.</string>
     <string name="upnp_reread_held_stopped">Neu gelesen: %1$s, uci hat die Änderung also; miniupnpd läuft nicht.</string>
@@ -1541,11 +1541,11 @@
     <string name="upnp_applied_off">Angewendet. %1$s; miniupnpd ist gestoppt und startet beim Booten nicht mehr.</string>
     <string name="upnp_applied_on">Angewendet. %1$s; miniupnpd läuft und startet beim Booten.</string>
     <string name="upnp_applied_on_pid">Angewendet. %1$s; miniupnpd läuft (pid %2$d) und startet beim Booten.</string>
-    <string name="upnp_exit">Der Befehl endete mit %1$d.</string>
-    <string name="upnp_exit_said">Der Befehl endete mit %1$d: %2$s</string>
+    <string name="upnp_exit">Der Befehl endete mit Code %1$d.</string>
+    <string name="upnp_exit_said">Der Befehl endete mit Code %1$d: %2$s</string>
     <string name="upnp_notapplied_unread">Der Batch lief, aber der Router konnte nicht neu gelesen werden: %1$s.</string>
     <string name="upnp_notapplied_missing">Nach %1$d s hält uci %2$s immer noch nicht: %3$s.</string>
-    <string name="upnp_notapplied_uncommitted">uci hält die Zeilen, hat sie aber nicht committet: uci changes upnpd listet noch %1$s. Nichts ist im Flash, ein Neustart verwirft sie also, und miniupnpd blieb unberührt.</string>
+    <string name="upnp_notapplied_uncommitted">uci enthält die Zeilen, hat sie aber nicht committet: uci changes upnpd listet noch %1$s. Nichts ist im Flash, ein Neustart verwirft sie also, und miniupnpd blieb unberührt.</string>
     <string name="upnp_notapplied_not_running">%1$s, aber nach %2$d s läuft miniupnpd nicht. Es hat sich evtl. beim Start beendet: logread -e miniupnpd zeigt, warum.</string>
     <string name="upnp_notapplied_same_pid">%1$s, aber nach %2$d s läuft miniupnpd noch als pid %3$d, wurde also nicht neu gestartet und hat die Änderung nicht geladen.</string>
     <string name="upnp_notapplied_no_boot">%1$s, aber nach %2$d s läuft miniupnpd zwar, rc.d startet es aber nicht beim Booten.</string>
@@ -1568,8 +1568,8 @@
     <string name="upnp_removed_pid">%1$s entfernt. miniupnpd wurde neu gestartet (pid %2$d), und seine Lease-Datei listet die Freigabe nicht mehr.</string>
     <string name="upnp_removed_not_back">%1$s ist aus der Lease-Datei entfernt, aber nach %2$d s läuft miniupnpd nicht wieder: logread -e miniupnpd zeigt, warum.</string>
     <string name="upnp_lost">Entfernen hat sich nicht zurückgemeldet (Exit %1$d): Die Verbindung ist evtl. mitten im Befehl abgebrochen.</string>
-    <string name="upnp_lost_removed">%1$s entfernt. %2$s Das erneute Lesen zeigt miniupnpd wieder laufend, und seine Lease-Datei listet die Freigabe nicht mehr.</string>
-    <string name="upnp_lost_removed_pid">%1$s entfernt. %2$s Das erneute Lesen zeigt miniupnpd wieder laufend (pid %3$d), und seine Lease-Datei listet die Freigabe nicht mehr.</string>
+    <string name="upnp_lost_removed">%1$s entfernt. %2$s Das erneute Lesen zeigt, dass miniupnpd wieder läuft und seine Lease-Datei die Freigabe nicht mehr listet.</string>
+    <string name="upnp_lost_removed_pid">%1$s entfernt. %2$s Das erneute Lesen zeigt, dass miniupnpd wieder läuft (pid %3$d) und seine Lease-Datei die Freigabe nicht mehr listet.</string>
     <string name="upnp_lost_still_listed_pid">miniupnpd läuft wieder (pid %1$d), aber seine Lease-Datei listet noch %2$s.</string>
     <string name="upnp_lost_still_listed">miniupnpd läuft wieder, aber seine Lease-Datei listet noch %1$s.</string>
     <string name="upnp_lost_unread">Der Router konnte nicht neu gelesen werden: %1$s.</string>
@@ -1766,7 +1766,7 @@
     <string name="firewall_problem_window">%1$s · %2$s: %3$s</string>
     <string name="firewall_warn_input_accept">Standard-Input ACCEPT beantwortet jede unaufgeforderte Verbindung aus jeder Zone, auch aus dem WAN.</string>
     <string name="firewall_warn_wan_input">Die Zone wan akzeptiert Input — die eigenen Dienste des Routers sind dem Internet ausgesetzt.</string>
-    <string name="firewall_warn_wan_masq">Masquerading ist auf wan aus: LAN-Geräte verlieren das Internet, außer der Provider routet dein Subnetz.</string>
+    <string name="firewall_warn_wan_masq">Masquerading ist auf wan aus: LAN-Geräte verlieren den Internetzugang, außer der Provider routet dein Subnetz.</string>
     <string name="firewall_warn_dmz">Der DMZ-Host erhält jede eingehende WAN-Verbindung, die nicht anderswohin weitergeleitet wird, außer auf den Ports %1$s.</string>
     <string name="firewall_warn_lan_wan">lan → wan zu sperren trennt jedes LAN-Gerät vom Internet.</string>
     <string name="firewall_warn_sched_established">Ein Zeitfenster trennt keine Verbindung, die bei seinem Beginn schon offen ist: fw4 lässt bestehende Verbindungen vor jeder Regel durch. Ein Stream, der vor einem Zeitfenster begann, läuft bis zu seinem Ende weiter. Anwenden trennt die offenen Verbindungen eines Geräts nur, wenn beim Anwenden eines seiner Zeitfenster gilt, wie beim Pausieren.</string>
@@ -1783,26 +1783,26 @@
     <string name="firewall_journal_reread">Firewall wie vorgemerkt neu gelesen</string>
     <string name="firewall_journal_sched_loaded">jede Regel in fw4 mit ihren Uhrzeiten und Tagen geladen</string>
     <string name="firewall_journal_dry_run_refused">Der Probelauf von fw4 hat den Batch abgelehnt: %1$s</string>
-    <string name="firewall_rollback_old_file">scharf %1$d s · der Router hat die alte Datei wiederhergestellt</string>
-    <string name="firewall_rollback_old_back">scharf %1$d s · die alte Firewall ist zurück</string>
-    <string name="firewall_rollback_unknown">scharf %1$d s · Ergebnis unbekannt</string>
-    <string name="firewall_rollback_kept_new">scharf %1$d s · der Router hat die neuen Regeln behalten</string>
-    <string name="firewall_rollback_watcher_kept">scharf %1$d s · laut Wächter behalten</string>
+    <string name="firewall_rollback_old_file">%1$d s scharf · der Router hat die alte Datei wiederhergestellt</string>
+    <string name="firewall_rollback_old_back">%1$d s scharf · die alte Firewall ist zurück</string>
+    <string name="firewall_rollback_unknown">%1$d s scharf · Ergebnis unbekannt</string>
+    <string name="firewall_rollback_kept_new">%1$d s scharf · der Router hat die neuen Regeln behalten</string>
+    <string name="firewall_rollback_watcher_kept">%1$d s scharf · laut Wächter behalten</string>
     <string name="firewall_rollback_not_armed">nicht scharf: nichts wurde committet</string>
-    <string name="firewall_rollback_unconfirmed">scharf %1$d s · nicht bestätigt; der Wächter des Routers stellt die alte Firewall wieder her</string>
-    <string name="firewall_sched_waiting">Warte auf den Wächter des Routers, der die alte Firewall %1$d s nach dem Anwenden wiederherstellt, sofern die Bestätigung nicht angekommen ist; danach wird die Firewall erneut gelesen.</string>
+    <string name="firewall_rollback_unconfirmed">%1$d s scharf · nicht bestätigt; der Wächter des Routers stellt die alte Firewall wieder her</string>
+    <string name="firewall_sched_waiting">Warten auf den Wächter des Routers, der die alte Firewall %1$d s nach dem Anwenden wiederherstellt, sofern die Bestätigung nicht angekommen ist; danach wird die Firewall erneut gelesen.</string>
     <string name="firewall_sched_kept">Der Router hat es behalten: Ein Lesen nach der Fälligkeit seines Wächters findet den Zeitplan in uci, und nichts hat die alte Firewall wiederhergestellt.</string>
-    <string name="firewall_sched_kept_unchecked">Der Router hat es in uci behalten, und nichts hat die alte Firewall wiederhergestellt, aber der aktive Regelsatz wurde nicht zurückgelesen, daher ist nicht bestätigt, dass fw4 ihn geladen hat.</string>
+    <string name="firewall_sched_kept_unchecked">Der Router hat es in uci behalten, und nichts hat die alte Firewall wiederhergestellt, aber der aktive Regelsatz wurde nicht zurückgelesen, daher ist nicht bestätigt, dass fw4 den Zeitplan geladen hat.</string>
     <string name="firewall_sched_kept_wrong">Der Router hat es in uci behalten, und nichts hat die alte Firewall wiederhergestellt; die Regeln, die das Rücklesen oben als falsch fand, sind also noch geladen.</string>
     <string name="firewall_sched_watcher_put_back">Der Wächter des Routers hat die alte Firewall wiederhergestellt, es hat sich also nichts geändert. Der Zeitplan bleibt vorgemerkt und kann erneut angewendet werden.</string>
     <string name="firewall_sched_has_old">Der Router hat die alte Firewall, es hat sich also nichts geändert. Der Zeitplan bleibt vorgemerkt und kann erneut angewendet werden.</string>
     <string name="firewall_sched_unknown">Die App kann noch nicht erkennen, ob der Router die Änderung behalten hat. Der Zeitplan bleibt vorgemerkt; das nächste Lesen der Firewall zeigt es.</string>
     <string name="firewall_sched_dry_run_failed">Der Probelauf ist fehlgeschlagen (Exit %1$d).</string>
     <string name="firewall_sched_check_failed">fw4 check ist fehlgeschlagen (Exit %1$d).</string>
-    <string name="firewall_sched_unread">Die Firewall konnte nach dem Festschreiben nicht zurückgelesen werden (%1$s), daher gibt es kein Ergebnis.</string>
+    <string name="firewall_sched_unread">Die Firewall konnte nach dem Commit nicht zurückgelesen werden (%1$s), daher gibt es kein Ergebnis.</string>
     <string name="firewall_sched_put_back">Der Router hat die alte Firewall wiederhergestellt, es hat sich also nichts geändert.</string>
     <string name="firewall_sched_stuck">Der Router konnte die alte Firewall nicht wiederherstellen (%1$s), die neuen Regeln sind also womöglich noch geladen. Ist sein Wächter noch nicht aufgewacht, versucht er es dann erneut.</string>
-    <string name="firewall_sched_watcher_first">Der Wächter des Routers ist aufgewacht, bevor die Bestätigung ankam: Festschreiben, Neuladen und Lesen dauerten länger als %1$d s.</string>
+    <string name="firewall_sched_watcher_first">Der Wächter des Routers ist aufgewacht, bevor die Bestätigung ankam: Commit, Neuladen und Lesen dauerten länger als %1$d s.</string>
     <string name="firewall_sched_link_dropped">Die Verbindung brach ab, bevor die App die Änderung bestätigt hat: %1$s</string>
     <string name="firewall_sched_link_dropped_undo">Die Verbindung brach ab, während die App die alte Firewall wiederhergestellt hat: %1$s</string>
     <string name="firewall_sched_watcher_since">Der Wächter des Routers hat inzwischen die alte Firewall wiederhergestellt.</string>
@@ -1847,8 +1847,8 @@
     <string name="wireguard_cost_down">%1$s ist inaktiv: Kein Peer kann sich bis zum Starten verbinden. ifup hat keinen Probelauf; die App liest danach ifstatus und wg show neu.</string>
     <string name="wireguard_cost_disabled">%1$s ist in uci network deaktiviert (option disabled): netifd betreibt die Schnittstelle nur, bis es seine Konfiguration neu lädt, was ifup als Erstes tut, daher gibt es kein Neu starten.</string>
     <string name="wireguard_cost_stop_none">Stoppen ist ifdown: %1$s hat keine Peers, die getrennt würden.</string>
-    <string name="wireguard_cost_stop_one">Stoppen ist ifdown: Ihr einziger Peer ist bis zum Starten getrennt.</string>
-    <string name="wireguard_cost_stop_one_disabled">Stoppen ist ifdown: Ihr einziger Peer wird getrennt, und %1$s bleibt inaktiv.</string>
+    <string name="wireguard_cost_stop_one">Stoppen ist ifdown: Der einzige Peer ist bis zum Starten getrennt.</string>
+    <string name="wireguard_cost_stop_one_disabled">Stoppen ist ifdown: Der einzige Peer wird getrennt, und %1$s bleibt inaktiv.</string>
     <string name="wireguard_cost_stop_both">Stoppen ist ifdown: Beide Peers sind bis zum Starten getrennt.</string>
     <string name="wireguard_cost_stop_both_disabled">Stoppen ist ifdown: Beide Peers werden getrennt, und %1$s bleibt inaktiv.</string>
     <plurals name="wireguard_cost_stop_all">
@@ -1884,8 +1884,8 @@
     <string name="wireguard_confirm_runs">LÄUFT AUF DEM ROUTER</string>
     <string name="wireguard_confirm_restart_cost">%1$s wird inaktiv und wieder aktiv; ihre Peers verbinden sich beim nächsten Handshake neu.</string>
     <string name="wireguard_confirm_no_peers">%1$s hat keine Peers, daher fällt nur die Schnittstelle weg.</string>
-    <string name="wireguard_confirm_one">Ihr einziger Peer ist getrennt, bis %1$s wieder gestartet wird.</string>
-    <string name="wireguard_confirm_one_disabled">Ihr einziger Peer wird getrennt, und %1$s bleibt inaktiv, solange uci sie deaktiviert hat.</string>
+    <string name="wireguard_confirm_one">Der einzige Peer ist getrennt, bis %1$s wieder gestartet wird.</string>
+    <string name="wireguard_confirm_one_disabled">Der einzige Peer wird getrennt, und %1$s bleibt inaktiv, solange uci sie deaktiviert hat.</string>
     <string name="wireguard_confirm_both">Beide Peers sind getrennt, bis %1$s wieder gestartet wird.</string>
     <string name="wireguard_confirm_both_disabled">Beide Peers werden getrennt, und %1$s bleibt inaktiv, solange uci sie deaktiviert hat.</string>
     <plurals name="wireguard_confirm_all">
@@ -1927,8 +1927,8 @@
     <string name="wireguard_act_disabled">%1$s ist in uci network deaktiviert, daher kann netifd kein %2$s darauf ausführen.</string>
     <string name="wireguard_act_disabled_ifup">%1$s ist in uci network deaktiviert: ifup lädt zuerst die Konfiguration von netifd neu, die %1$s auslässt, also würde %1$s inaktiv werden und bleiben.</string>
     <string name="wireguard_act_needs_tools">%1$s kann erst aktiv werden, wenn %2$s installiert ist.</string>
-    <string name="wireguard_exit_said">%1$s endete mit %2$d: %3$s</string>
-    <string name="wireguard_exit">%1$s endete mit %2$d.</string>
+    <string name="wireguard_exit_said">%1$s endete mit Code %2$d: %3$s</string>
+    <string name="wireguard_exit">%1$s endete mit Code %2$d.</string>
     <string name="wireguard_settle_disconnected">%1$s lief, aber die App hat die Verbindung zum Router verloren, bevor das Neulesen zeigte, ob es gewirkt hat.</string>
     <string name="wireguard_done_stop">%1$s ist inaktiv: ifstatus meldet es, und wg show listet die Schnittstelle nicht mehr.</string>
     <plurals name="wireguard_done_start">
@@ -1939,9 +1939,9 @@
         <item quantity="one">%1$s neu gestartet: wieder aktiv seit %2$d s, und wg show listet die Schnittstelle mit %3$d Peer.</item>
         <item quantity="other">%1$s neu gestartet: wieder aktiv seit %2$d s, und wg show listet die Schnittstelle mit %3$d Peers.</item>
     </plurals>
-    <string name="wireguard_notdone_down">%1$s endete mit 0, aber nach %2$d s ist %3$s nicht inaktiv: %4$s.</string>
-    <string name="wireguard_notdone_up">%1$s endete mit 0, aber nach %2$d s ist %3$s nicht aktiv: %4$s.</string>
-    <string name="wireguard_notdone_back_up">%1$s endete mit 0, aber nach %2$d s ist %3$s nicht wieder aktiv: %4$s.</string>
+    <string name="wireguard_notdone_down">%1$s endete mit Code 0, aber nach %2$d s ist %3$s nicht inaktiv: %4$s.</string>
+    <string name="wireguard_notdone_up">%1$s endete mit Code 0, aber nach %2$d s ist %3$s nicht aktiv: %4$s.</string>
+    <string name="wireguard_notdone_back_up">%1$s endete mit Code 0, aber nach %2$d s ist %3$s nicht wieder aktiv: %4$s.</string>
     <string name="wireguard_netifd_unknown">ifstatus kennt %1$s nicht</string>
     <string name="wireguard_netifd_pending">ifstatus meldet noch „pending“</string>
     <string name="wireguard_netifd_up">ifstatus meldet aktiv</string>
@@ -1999,7 +1999,7 @@
     <string name="wgadd_review_title">Peer prüfen</string>
     <string name="wgadd_review_intro_up">Diese Befehle laufen beim Anwenden auf dem Router. Der Batch geht über stdin an uci, dann startet ifup %1$s neu, damit wg den Peer lädt.</string>
     <string name="wgadd_review_intro_down">Diese Befehle laufen beim Anwenden auf dem Router. Der Batch geht über stdin an uci. %1$s ist inaktiv und wird nicht gestartet: Der Peer wird beim nächsten Start geladen.</string>
-    <string name="wgadd_review_rides">Diese App ist über %1$s verbunden. Der Neustart trennt diese Verbindung, während es herunter- und wieder hochfährt; die App verbindet sich neu, um den Schlüssel zu holen, und falls das nicht klappt, schreibt erneutes Anwenden denselben Peer und holt ihn.</string>
+    <string name="wgadd_review_rides">Diese App ist über %1$s verbunden. Der Neustart trennt diese Verbindung, während die Schnittstelle herunter- und wieder hochfährt; die App verbindet sich neu, um den Schlüssel zu holen, und falls das nicht klappt, schreibt erneutes Anwenden denselben Peer und holt den Schlüssel.</string>
     <string name="wgadd_review_unknown">Die App kann nicht erkennen, ob dieses Smartphone über %1$s hereinkommt. Falls ja, unterbricht der Neustart kurz die Verbindung der App.</string>
     <string name="wgadd_review_restart">Der Neustart trennt die Peers von %1$s kurz; sie verbinden sich beim nächsten Handshake wieder.</string>
     <string name="wgadd_review_no_dry_run">Kein Probelauf: uci hat keinen für einen Batch, ifup auch nicht. Diese Zeilen sind die Vorschau. Danach liest die App uci und wg show neu, bis der Peer da ist, holt einmal den privaten Schlüssel und löscht die Kopie auf dem Router.</string>
@@ -2014,7 +2014,7 @@
     <string name="wgadd_review_apply">%1$s zu %2$s hinzufügen</string>
     <string name="wgadd_qr_title">In WireGuard scannen</string>
     <string name="wgadd_leave_title">Ohne Schlüssel verlassen?</string>
-    <string name="wgadd_leave_body">Der Schlüssel ist nicht auf diesem Smartphone angekommen. Beim Verlassen wird die Kopie auf dem Router gelöscht, dann kann kein Gerät %1$s nutzen: Der Peer bleibt in uci, bis du ihn löschst. Hol den Schlüssel erst noch einmal, falls der Router antwortet.</string>
+    <string name="wgadd_leave_body">Der Schlüssel ist nicht auf diesem Smartphone angekommen. Beim Verlassen wird die Kopie auf dem Router gelöscht, dann kann kein Gerät %1$s nutzen: Der Peer bleibt in uci, bis du ihn löschst. Hol den Schlüssel zuerst erneut, falls der Router antwortet.</string>
     <string name="wgadd_leave_confirm">Schlüssel löschen und verlassen</string>
     <string name="wgadd_leave_stay">Bleiben</string>
     <string name="wgadd_tag_added">HINZUGEFÜGT</string>
@@ -2041,8 +2041,8 @@
     <string name="wgadd_warn_link_dropped">Die Verbindung brach beim Schreiben ab (%1$s); das Neulesen entscheidet.</string>
     <string name="wgadd_uci_refused_said">uci hat den Batch abgelehnt (Exit %1$d): %2$s Die Schlüssel liegen noch auf dem Router; Abbrechen löscht sie.</string>
     <string name="wgadd_uci_refused">uci hat den Batch abgelehnt (Exit %1$d). Die Schlüssel liegen noch auf dem Router; Abbrechen löscht sie.</string>
-    <string name="wgadd_warn_ifup_exit_said">ifup %1$s endete mit %2$d: %3$s</string>
-    <string name="wgadd_warn_ifup_exit">ifup %1$s endete mit %2$d.</string>
+    <string name="wgadd_warn_ifup_exit_said">ifup %1$s endete mit Code %2$d: %3$s</string>
+    <string name="wgadd_warn_ifup_exit">ifup %1$s endete mit Code %2$d.</string>
     <string name="wgadd_warn_ifup_cut">ifup %1$s hat wie angekündigt die Verbindung dieser App mitgerissen.</string>
     <string name="wgadd_warn_ifup_lost">ifup %1$s: %2$s</string>
     <string name="wgadd_not_reread">Der Router ließ sich nach dem Schreiben nicht neu lesen (%1$s), daher weiß die App nicht, ob %2$s den Peer hat. Wende erneut an, sobald er antwortet: Das schreibt denselben Peer, keinen zweiten.</string>
@@ -2078,11 +2078,11 @@
     <string name="ddns_install_title">%1$s installieren?</string>
     <string name="ddns_install_blurb_scripts">Fügt ddns-scripts hinzu, den Updater, der einen Namen bei einem Anbieter für dynamisches DNS auf die Adresse dieses Routers zeigen lässt, samt den Anbieterdateien für DuckDNS, dynv6 und viele mehr (ddns-scripts-services). Seine eigenen Beispieldienste sind aus, es wird also nichts registriert, bis hier ein Dienst angewendet wird.</string>
     <string name="ddns_install_blurb_ca">Fügt die CA-Zertifikate (%1$s) hinzu, gegen die der Updater das HTTPS-Zertifikat des Anbieters prüft. Ohne sie ginge das Token über eine Verbindung hinaus, die niemand geprüft hat.</string>
-    <string name="ddns_install_blurb_cloudflare">Fügt die Anbieterdatei und das Skript hinzu, die ddns-scripts für diesen Anbieter nutzt, sowie curl, mit dem das Cloudflare-Skript seine API anspricht.</string>
+    <string name="ddns_install_blurb_cloudflare">Fügt die Anbieterdatei und das Skript hinzu, die ddns-scripts für diesen Anbieter nutzt, sowie curl, mit dem das Cloudflare-Skript die API von Cloudflare anspricht.</string>
     <string name="ddns_install_blurb_provider">Fügt die Anbieterdatei und das Skript hinzu, die ddns-scripts für diesen Anbieter nutzt.</string>
     <plurals name="ddns_uncommitted">
-        <item quantity="one">uci enthält %1$d nicht committete ddns-Änderung. Die Karten zeigen sie; Anwenden übernimmt sie mit deinen, ein Neustart verwirft sie.</item>
-        <item quantity="other">uci enthält %1$d nicht committete ddns-Änderungen. Die Karten zeigen sie; Anwenden übernimmt sie mit deinen, ein Neustart verwirft sie.</item>
+        <item quantity="one">uci enthält %1$d nicht committete ddns-Änderung. Die Karten zeigen sie; Anwenden committet sie mit deinen, ein Neustart verwirft sie.</item>
+        <item quantity="other">uci enthält %1$d nicht committete ddns-Änderungen. Die Karten zeigen sie; Anwenden committet sie mit deinen, ein Neustart verwirft sie.</item>
     </plurals>
     <string name="ddns_boot_off">/etc/init.d/ddns ist nicht aktiviert, die Dienste starten also nach einem Neustart nicht. Das nächste Anwenden aktiviert es.</string>
     <string name="ddns_log_label">LETZTE ZEILEN · %1$s</string>
@@ -2091,7 +2091,7 @@
     <string name="ddns_footer">Der Updater läuft auf dem Router, ob diese App offen ist oder nicht.</string>
     <string name="ddns_no_services">Noch keine Dienste.</string>
     <string name="ddns_add_service">Dienst hinzufügen</string>
-    <string name="ddns_list_hint">Tippe auf einen Dienst, um ihn zu bearbeiten oder zu löschen. Schalter greifen nach der Prüfung.</string>
+    <string name="ddns_list_hint">Tippe auf einen Dienst, um ihn zu bearbeiten oder zu löschen. Schalter gelten nach dem Prüfen.</string>
     <string name="ddns_tag_delete">WIRD GELÖSCHT</string>
     <string name="ddns_updating">Wird aktualisiert…</string>
     <string name="ddns_update_now">Jetzt aktualisieren</string>
@@ -2148,10 +2148,10 @@
     <string name="ddns_offer_title">%1$s ist nicht installiert</string>
     <string name="ddns_offer_body">Ohne das kann der Router keinen Namen auf seine Adresse zeigen lassen. Installiere %1$s, um hier einen Namen bei DuckDNS, Cloudflare, No-IP oder dynv6 hinzuzufügen.</string>
     <string name="ddns_offer_set_up">Einrichten</string>
-    <string name="ddns_review_intro">Diese Befehle laufen beim Anwenden auf dem Router. Der Updater jedes Dienstes stoppt, uci committet ddns, und die Updater starten neu: Jeder aktive Dienst prüft sofort seine Adresse.</string>
-    <string name="ddns_review_intro_enable">Diese Befehle laufen beim Anwenden auf dem Router. Der Updater jedes Dienstes stoppt, uci committet ddns, /etc/init.d/ddns wird aktiviert, damit die Dienste nach einem Neustart wieder starten, und die Updater starten neu: Jeder aktive Dienst prüft sofort seine Adresse.</string>
+    <string name="ddns_review_intro">Diese Befehle laufen beim Anwenden auf dem Router. Der Updater jedes Dienstes stoppt, uci committet ddns, und die Updater starten neu: Jeder aktivierte Dienst prüft sofort seine Adresse.</string>
+    <string name="ddns_review_intro_enable">Diese Befehle laufen beim Anwenden auf dem Router. Der Updater jedes Dienstes stoppt, uci committet ddns, /etc/init.d/ddns wird aktiviert, damit die Dienste nach einem Neustart wieder starten, und die Updater starten neu: Jeder aktivierte Dienst prüft sofort seine Adresse.</string>
     <string name="ddns_review_no_dry_run">Kein Probelauf: -d von ddns-scripts liest nur die committete Konfiguration und stoppt vorher den laufenden Updater des Dienstes. Diese Zeilen sind die Vorschau. Der Batch geht über stdin an uci, das Token steht also nie in einer Befehlszeile; hier ist es maskiert.</string>
-    <string name="ddns_review_reread">Nach dem Anwenden liest die App uci und die Laufzeitdateien der Updater neu, bis jede Änderung zurückgelesen ist und der Updater jedes aktiven Dienstes läuft, oder sagt, was nicht klappt.</string>
+    <string name="ddns_review_reread">Nach dem Anwenden liest die App uci und die Laufzeitdateien der Updater neu, bis jede Änderung zurückgelesen ist und der Updater jedes aktivierten Dienstes läuft, oder sagt, was nicht klappt.</string>
     <plurals name="ddns_review_uncommitted">
         <item quantity="one">uci enthält bereits %1$d nicht committete ddns-Änderung, von außerhalb der App. Der Commit schreibt sie mit.</item>
         <item quantity="other">uci enthält bereits %1$d nicht committete ddns-Änderungen, von außerhalb der App. Der Commit schreibt sie mit.</item>
@@ -2167,7 +2167,7 @@
     <string name="ddns_timing_not_running">läuft nicht</string>
     <string name="ddns_timing_no_update">seit dem Start des Routers kein Update angenommen</string>
     <string name="ddns_timing_via">über %1$s</string>
-    <string name="ddns_timing_registers">registriert neu in %1$s · über %2$s</string>
+    <string name="ddns_timing_registers">registriert in %1$s neu · über %2$s</string>
     <string name="ddns_timing_checks">prüft alle %1$s · über %2$s</string>
     <string name="ddns_hub_not_installed">ddns-scripts nicht installiert</string>
     <string name="ddns_hub_no_services">keine Dienste</string>
@@ -2242,8 +2242,8 @@
     <string name="ddns_notapplied_unread">Der Batch lief, aber der Router ließ sich nicht neu lesen: %1$s.</string>
     <string name="ddns_notapplied">Nach %1$d s: %2$s.</string>
     <string name="ddns_notapplied_log">Das Protokoll unten zeigt, was der Updater getan hat.</string>
-    <string name="ddns_exit">Der Befehl endete mit %1$d.</string>
-    <string name="ddns_exit_said">Der Befehl endete mit %1$d: %2$s</string>
+    <string name="ddns_exit">Der Befehl endete mit Code %1$d.</string>
+    <string name="ddns_exit_said">Der Befehl endete mit Code %1$d: %2$s</string>
     <string name="ddns_update_unread">Router konnte vorher nicht gelesen werden: %1$s</string>
     <string name="ddns_update_exec_failed">Update konnte nicht gestartet werden: %1$s</string>
     <string name="ddns_update_sent">Gesendet: Der Anbieter hat %1$s angenommen (der Updater schrieb %2$s.update). DNS zeigt es bei der nächsten Prüfung.</string>
@@ -2289,12 +2289,12 @@
     <string name="adblock_tile_blocklist">SPERRLISTE</string>
     <string name="adblock_tile_blocked">BLOCKIERT</string>
     <string name="adblock_tile_queries">ANFRAGEN</string>
-    <string name="adblock_tile_share">ANTEIL BLOCKIERT</string>
+    <string name="adblock_tile_share">SPERRQUOTE</string>
     <plurals name="adblock_names">
         <item quantity="one">%1$s Name</item>
         <item quantity="other">%1$s Namen</item>
     </plurals>
-    <string name="adblock_report_off_note">Keine Anfragezahlen: Der DNS-Bericht von adblock ist aus. Er braucht tcpdump (oder tcpdump-mini) und DNS Report an in LuCI unter Dienste › Adblock; die App schaltet ihn nicht ein.</string>
+    <string name="adblock_report_off_note">Keine Anfragezahlen: Der DNS-Bericht von adblock ist aus. Er braucht tcpdump (oder tcpdump-mini), und in LuCI unter Dienste › Adblock muss DNS Report an sein; die App schaltet ihn nicht ein.</string>
     <string name="adblock_no_tcpdump_note">adb_report ist an, aber tcpdump ist nicht installiert, adblock schneidet also nichts zum Zählen mit. tcpdump-mini reicht.</string>
     <string name="adblock_window_iface">%1$s · tcpdump auf %2$s</string>
     <string name="adblock_report_read_error">Bericht von adblock konnte nicht gelesen werden: %1$s</string>
@@ -2318,7 +2318,7 @@
     <string name="adblock_allow_no_list">adblock blockiert nicht, es gibt also keine Liste, aus der sich ein Name nehmen ließe.</string>
     <string name="adblock_allow_already">%1$s steht schon in der Freigabeliste; Erlauben lädt adblock nur neu.</string>
     <string name="adblock_allow_suffix">%1$s sieht nach einem Suffix aus, das viele Websites teilen, nicht nach einer Website: Wenn du es erlaubst, kommt jeder Name darunter durch.</string>
-    <string name="adblock_allow_waiting">adblock zeigt %1$s; wartet, bis der reload fertig ist…</string>
+    <string name="adblock_allow_waiting">adblock zeigt %1$s; die Seite wartet, bis der reload fertig ist…</string>
     <string name="adblock_agh_running">Läuft</string>
     <string name="adblock_agh_stopped">Läuft nicht</string>
     <string name="adblock_agh_read_back_pid">zurückgelesen: AdGuardHome hat eine pid</string>
@@ -2328,7 +2328,7 @@
     <string name="adblock_agh_open">Öffnen</string>
     <string name="adblock_agh_no_browser">Keine App auf diesem Smartphone öffnet http://-Links. Gib die Adresse oben in einen Browser ein.</string>
     <string name="adblock_agh_local_only">Es lauscht nur auf %1$s, daher lässt sich seine Seite von diesem Smartphone aus nicht öffnen.</string>
-    <string name="adblock_agh_unknown">Aus seiner Konfiguration konnte die App keine Lausch-Adresse lesen.</string>
+    <string name="adblock_agh_unknown">Aus seiner Konfiguration konnte die App keine Adresse lesen, auf der es lauscht.</string>
     <string name="adblock_other_installed">%1$s ist installiert</string>
     <string name="adblock_lean_note">Die App liest und schaltet adblock, das Paket. adblock-lean hat eigene Befehle, die das Terminal ausführen kann: service adblock-lean status, pause und resume.</string>
     <string name="adblock_fast_note">Die App liest und schaltet adblock-fast noch nicht; seine eigene LuCI-Seite schon.</string>
@@ -2360,7 +2360,7 @@
     <string name="adblock_hub_other_installed">%1$s installiert</string>
     <string name="adblock_hub_nothing">keiner installiert</string>
     <string name="adblock_domain_empty">Gib einen Namen ein, etwa ads.example.com.</string>
-    <string name="adblock_domain_spaces">Ein Name auf einmal, ohne Leerzeichen.</string>
+    <string name="adblock_domain_spaces">Immer nur ein Name, ohne Leerzeichen.</string>
     <string name="adblock_domain_url">Nur den Namen, ohne http:// oder Pfad.</string>
     <string name="adblock_domain_wildcard">Keine Wildcards: Ein erlaubter Name erlaubt auch jeden Namen darunter.</string>
     <string name="adblock_domain_trailing_dot">Lass den Punkt am Ende weg: adblock überspringt so eine Zeile.</string>

@@ -7,10 +7,10 @@
         <item quantity="other">Höchstens %1$d Bytes: Die Shell des Routers schneidet eine längere Zeile ab. Ein Zeichen außerhalb von ASCII zählt 2 bis 4.</item>
     </plurals>
     <string name="snippets_problem_no_title">Gib ihm einen Titel, damit du es wiederfindest.</string>
-    <string name="snippets_cost_reboot">Der Router startet neu. Alles darauf fällt für ein, zwei Minuten aus, und diese Sitzung endet.</string>
-    <string name="snippets_cost_wifi_down">Das WLAN des Routers bleibt aus, bis es wieder eingeschaltet wird. Geräte im WLAN verlieren das Netzwerk, auch dieses Smartphone, wenn es im WLAN ist.</string>
-    <string name="snippets_cost_network">Das Netzwerk des Routers startet neu. Jedes Gerät darin fällt für ein paar Sekunden aus, auch dieses Smartphone, und dieses Terminal kann seine Verbindung verlieren.</string>
-    <string name="snippets_cost_wifi">Jedes WLAN auf dem Router startet neu. Geräte im WLAN fallen für ein paar Sekunden aus, auch dieses Smartphone, wenn es im WLAN ist, und dieses Terminal kann seine Verbindung verlieren.</string>
+    <string name="snippets_cost_reboot">Der Router startet neu. Das ganze Netzwerk fällt für ein, zwei Minuten aus, und diese Sitzung endet.</string>
+    <string name="snippets_cost_wifi_down">Das WLAN des Routers bleibt aus, bis es wieder eingeschaltet wird. Geräte im WLAN verlieren die Verbindung, auch dieses Smartphone, wenn es im WLAN ist.</string>
+    <string name="snippets_cost_network">Das Netzwerk des Routers startet neu. Jedes Gerät darin ist für ein paar Sekunden offline, auch dieses Smartphone, und dieses Terminal kann seine Verbindung verlieren.</string>
+    <string name="snippets_cost_wifi">Jedes WLAN auf dem Router startet neu. Geräte im WLAN sind für ein paar Sekunden offline, auch dieses Smartphone, wenn es im WLAN ist, und dieses Terminal kann seine Verbindung verlieren.</string>
     <string name="snippets_cost_dnsmasq">DNS und DHCP pausieren, während dnsmasq neu startet: Namensauflösungen im Netzwerk schlagen kurz fehl.</string>
     <string name="snippets_cost_wireguard_key">Es zeigt einen privaten WireGuard-Schlüssel auf dem Bildschirm, wo ihn jeder lesen kann, der dieses Smartphone sieht.</string>
     <string name="terminal_cd_snippets">Snippets</string>
@@ -31,7 +31,7 @@
     <string name="snippets_new">Neues Snippet</string>
     <string name="snippets_edit">Snippet bearbeiten</string>
     <string name="snippets_run_title">Auf %1$s ausführen?</string>
-    <string name="snippets_cost_unknown">Es könnte den Router verändern, daher fragt Halten erst nach. Befehle, die nur lesen, laufen sofort.</string>
+    <string name="snippets_cost_unknown">Es könnte den Router verändern, daher wird beim Halten erst nachgefragt. Befehle, die nur lesen, laufen sofort.</string>
     <string name="snippets_label_title">TITEL</string>
     <string name="snippets_label_command">BEFEHL</string>
     <string name="snippets_save_failed">Konnte nicht auf diesem Smartphone gespeichert werden. Versuch es noch mal.</string>

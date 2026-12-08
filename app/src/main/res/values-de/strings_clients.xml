@@ -15,7 +15,7 @@
 
     <string name="clients_period_today">heute</string>
     <string name="clients_period_this">im Zeitraum</string>
-    <string name="clients_waiting">Warte auf den Router…</string>
+    <string name="clients_waiting">Warten auf den Router…</string>
     <string name="clients_nothing_here">Nichts hier</string>
     <string name="clients_pauses_end_note">Jede Pause endet auf dem Router zu ihrer eigenen Zeit, mit oder ohne dieses Smartphone. Eine abgelaufene Regel wird beim nächsten Verbinden der App entfernt.</string>
 
@@ -23,7 +23,7 @@
     <string name="clients_by_usage">Nach Nutzung</string>
     <string name="clients_by_usage_on">Nach Nutzung ✓</string>
     <string name="clients_nlbw_offer_title">Nutzung pro Gerät</string>
-    <string name="clients_nlbw_offer_body">Installiere nlbwmon auf dem Router, um jedes Gerät zu messen</string>
+    <string name="clients_nlbw_offer_body">Installiere nlbwmon auf dem Router, um die Nutzung pro Gerät zu messen</string>
 
     <string name="clients_rename_title">Gerät umbenennen</string>
     <string name="clients_rename_label">NAME</string>
@@ -50,7 +50,7 @@
     <string name="clients_rate_up">↑ %1$s Mb/s</string>
 
     <string name="clients_dbm">%1$d dBm</string>
-    <string name="clients_no_lease">kein Lease</string>
+    <string name="clients_no_lease">keine Lease</string>
 
     <plurals name="clients_lease_h">
         <item quantity="one">Lease %1$d h</item>
@@ -101,7 +101,7 @@
     <string name="clients_cd_paused">pausiert</string>
     <string name="clients_cd_bedtime">Zeitplan aktiv</string>
     <string name="clients_cd_offline">offline</string>
-    <string name="clients_cd_wired">verkabelt</string>
+    <string name="clients_cd_wired">kabelgebunden</string>
 
     <string name="clients_pause_no_answer">Der Router hat nicht geantwortet</string>
 
@@ -122,7 +122,7 @@
     <string name="clients_pause_about_wired">Kein Internet für dieses Gerät bis zur gewählten Zeit. Es bleibt im Netzwerk und erreicht weiterhin das LAN.</string>
     <string name="clients_pause_about_wifi">Kein Internet für dieses Gerät bis zur gewählten Zeit. Es bleibt im WLAN und erreicht weiterhin das LAN.</string>
 
-    <string name="clients_pause_replaces">Derzeit pausiert bis %1$s; das hier ersetzt es.</string>
+    <string name="clients_pause_replaces">Derzeit pausiert bis %1$s; das hier ersetzt diese Pause.</string>
 
     <string name="clients_pause_for">FÜR</string>
     <string name="clients_pause_custom_hint">eine Uhrzeit wie 21:30 oder Minuten wie 45</string>
@@ -226,7 +226,7 @@
     <string name="usage_error_reread">Router konnte nicht neu gelesen werden: %1$s</string>
 
     <string name="usage_uncommitted">uci enthält nlbwmon-Änderungen, die noch nicht committet sind (uci changes nlbwmon listet %1$d). Die Seite liest sie als gesetzt, aber nlbwmon läuft nicht damit, und ein Neustart verwirft sie.</string>
-    <string name="usage_uncommitted_commit">uci enthält nlbwmon-Änderungen, die noch nicht committet sind (uci changes nlbwmon listet %1$d). Die Seite liest sie als gesetzt, aber nlbwmon läuft nicht damit, und ein Neustart verwirft sie. Prüfen &amp; anwenden committet sie.</string>
+    <string name="usage_uncommitted_commit">uci enthält nlbwmon-Änderungen, die noch nicht committet sind (uci changes nlbwmon listet %1$d). Die Seite liest sie als gesetzt, aber nlbwmon läuft nicht damit, und ein Neustart verwirft sie. „Prüfen &amp; anwenden“ committet sie.</string>
     <string name="usage_demo">Demo-Router. Verbinde dich mit einem Router, um seine Nutzung zu sehen.</string>
     <plurals name="usage_pending_uncommitted">
         <item quantity="one">Nicht committete Zeile</item>
@@ -247,7 +247,7 @@
     <string name="usage_range_today">Heute</string>
     <string name="usage_range_this">Dieser Zeitraum</string>
     <string name="usage_range_last">Letzter Zeitraum</string>
-    <string name="usage_today_needs_daily">Heute und ein Balken pro Tag setzen voraus, dass nlbwmon in Zeiträumen von einem Tag zählt: „Pro Tag zählen“, unten.</string>
+    <string name="usage_today_needs_daily">„Heute“ und ein Balken pro Tag setzen voraus, dass nlbwmon in Zeiträumen von einem Tag zählt: „Pro Tag zählen“, unten.</string>
 
     <string name="usage_head_today">%1$s · ab %2$s</string>
 
@@ -258,15 +258,15 @@
 
     <string name="usage_block_note">%1$s im Zeitraum ab %2$s, gezählt, bevor nlbwmon pro Tag zählte: in den Summen, nicht in den Balken.</string>
 
-    <string name="usage_missing_one">nlbwmon hat keine Datei für %1$s: Es lief damals nicht, oder seine Dateien lagen über einen Neustart hinweg im RAM. Dieser Tag fehlt in den Summen und zählt nicht als null.</string>
+    <string name="usage_missing_one">nlbwmon hat keine Datei für %1$s: Es lief damals nicht, oder seine Dateien lagen bei einem Neustart im RAM. Dieser Zeitraum fehlt in den Summen und zählt nicht als null.</string>
 
     <plurals name="usage_missing_days">
-        <item quantity="one">nlbwmon hat hier für %1$d Tag keine Datei (ab %2$s): Es lief damals nicht, oder seine Dateien lagen über einen Neustart hinweg im RAM. Er fehlt in den Summen und zählt nicht als null.</item>
-        <item quantity="other">nlbwmon hat hier für %1$d Tage keine Dateien (ab %2$s): Es lief damals nicht, oder seine Dateien lagen über einen Neustart hinweg im RAM. Sie fehlen in den Summen und zählen nicht als null.</item>
+        <item quantity="one">nlbwmon hat hier für %1$d Tag keine Datei (ab %2$s): Es lief damals nicht, oder seine Dateien lagen bei einem Neustart im RAM. Er fehlt in den Summen und zählt nicht als null.</item>
+        <item quantity="other">nlbwmon hat hier für %1$d Tage keine Dateien (ab %2$s): Es lief damals nicht, oder seine Dateien lagen bei einem Neustart im RAM. Sie fehlen in den Summen und zählen nicht als null.</item>
     </plurals>
     <plurals name="usage_missing_periods">
-        <item quantity="one">nlbwmon hat hier für %1$d Zeitraum keine Datei (ab %2$s): Es lief damals nicht, oder seine Dateien lagen über einen Neustart hinweg im RAM. Er fehlt in den Summen und zählt nicht als null.</item>
-        <item quantity="other">nlbwmon hat hier für %1$d Zeiträume keine Dateien (ab %2$s): Es lief damals nicht, oder seine Dateien lagen über einen Neustart hinweg im RAM. Sie fehlen in den Summen und zählen nicht als null.</item>
+        <item quantity="one">nlbwmon hat hier für %1$d Zeitraum keine Datei (ab %2$s): Es lief damals nicht, oder seine Dateien lagen bei einem Neustart im RAM. Er fehlt in den Summen und zählt nicht als null.</item>
+        <item quantity="other">nlbwmon hat hier für %1$d Zeiträume keine Dateien (ab %2$s): Es lief damals nicht, oder seine Dateien lagen bei einem Neustart im RAM. Sie fehlen in den Summen und zählen nicht als null.</item>
     </plurals>
 
     <string name="usage_unread_item">%1$s: %2$s</string>
@@ -284,7 +284,7 @@
         <item quantity="one">%1$d weiteres</item>
         <item quantity="other">%1$d weitere</item>
     </plurals>
-    <string name="usage_per_day_needs">Pro Tag braucht tägliche Zeiträume. Jeder nlbwmon-Zeitraum, den der Router aufbewahrt:</string>
+    <string name="usage_per_day_needs">Tageswerte brauchen tägliche Zeiträume. Jeder nlbwmon-Zeitraum, den der Router aufbewahrt:</string>
 
     <string name="usage_from_year">ab %1$s %2$d</string>
     <string name="usage_no_section">uci hat keine nlbwmon-Sektion, daher läuft nlbwmon mit seinen Standardwerten, und die Schalter haben nichts zu setzen. Eine Neuinstallation des Pakets stellt seine Konfiguration wieder her.</string>
@@ -307,8 +307,8 @@
 
     <string name="usage_foot_monthly">Zeiträume sind Monate ab Tag %1$d (database_interval \'%2$s\'); %3$s aufbewahrt.</string>
 
-    <string name="usage_foot_ram">nlbwmon schreibt alle %1$s nach %2$s, also in den RAM: Bei einem Neustart geht alles verloren. Im Flash verliert ein Stromausfall höchstens die letzten %1$s; ein sauberer Neustart stoppt nlbwmon, das vorher noch schreibt.</string>
-    <string name="usage_foot_flash">nlbwmon schreibt alle %1$s nach %2$s (%3$s): Ein Stromausfall verliert höchstens die letzten %1$s; ein sauberer Neustart stoppt nlbwmon, das vorher noch schreibt.</string>
+    <string name="usage_foot_ram">nlbwmon schreibt alle %1$s nach %2$s, also in den RAM: Bei einem Neustart geht alles verloren. Im Flash gehen bei einem Stromausfall höchstens die letzten %1$s verloren; ein sauberer Neustart stoppt nlbwmon, das vorher noch schreibt.</string>
+    <string name="usage_foot_flash">nlbwmon schreibt alle %1$s nach %2$s (%3$s): Bei einem Stromausfall gehen höchstens die letzten %1$s verloren; ein sauberer Neustart stoppt nlbwmon, das vorher noch schreibt.</string>
     <string name="usage_foot_where">nlbwmon schreibt alle %1$s nach %2$s.</string>
 
     <plurals name="usage_foot_listed">
@@ -318,8 +318,8 @@
     <string name="usage_not_installed">nlbwmon ist nicht installiert</string>
     <string name="usage_not_installed_about">Der Nutzungsverlauf kommt von nlbwmon, das den Datenverkehr jedes Geräts auf dem Router zählt. Es hält seine Datenbank im RAM, außer du verschiebst sie hier in den Flash, und schreibt sie standardmäßig alle 24 h.</string>
 
-    <string name="usage_review_about">Diese laufen auf dem Router, wenn du anwendest. Dann committet uci nlbwmon, nlbwmon wird gestoppt (es schreibt beim Stoppen den aktuellen Zeitraum) und mit den neuen Einstellungen wieder gestartet.</string>
-    <string name="usage_review_about_copy">Diese laufen auf dem Router, wenn du anwendest. Dann committet uci nlbwmon, nlbwmon wird gestoppt (es schreibt beim Stoppen den aktuellen Zeitraum), seine Dateien werden in das neue Verzeichnis kopiert, und es wird mit den neuen Einstellungen wieder gestartet.</string>
+    <string name="usage_review_about">Diese laufen beim Anwenden auf dem Router. Dann committet uci nlbwmon, nlbwmon wird gestoppt (es schreibt beim Stoppen den aktuellen Zeitraum) und mit den neuen Einstellungen wieder gestartet.</string>
+    <string name="usage_review_about_copy">Diese laufen beim Anwenden auf dem Router. Dann committet uci nlbwmon, nlbwmon wird gestoppt (es schreibt beim Stoppen den aktuellen Zeitraum), seine Dateien werden in das neue Verzeichnis kopiert, und es wird mit den neuen Einstellungen wieder gestartet.</string>
 
     <string name="usage_review_uncommitted"># uci changes nlbwmon: noch nicht im Flash, der Commit übernimmt sie</string>
     <string name="usage_review_show_command">· ganzen Befehl anzeigen</string>
@@ -328,7 +328,7 @@
     <string name="usage_note_daily">Der Zähler von nlbwmon beginnt für heute wieder bei 0. Beim Stoppen schreibt es diesen Zeitraum bis jetzt als %1$s, und nlbw liest diese Datei weiter: Die Seite zählt sie in „Dieser Zeitraum“ als einen Block, nicht nach Tagen aufgeteilt. Ab dann ist jeder Tag ein eigener Zeitraum, mit Wechsel um 00:00 UTC (hier %2$s).</string>
     <string name="usage_note_daily_file">Der Zähler von nlbwmon beginnt für heute wieder bei 0. Beim Stoppen schreibt es diesen Zeitraum bis jetzt in seine Datei, und nlbw liest diese Datei weiter: Die Seite zählt sie in „Dieser Zeitraum“ als einen Block, nicht nach Tagen aufgeteilt. Ab dann ist jeder Tag ein eigener Zeitraum, mit Wechsel um 00:00 UTC (hier %1$s).</string>
     <string name="usage_note_clients_month">Die Werte „im Zeitraum“ in Geräte bedeuten dann diesen Kalendermonat: der Zähler von heute plus die früheren Tage des Monats, gelesen beim Öffnen von Geräte.</string>
-    <string name="usage_note_monthly_day">Deine Zeiträume beginnen am Tag %1$d des Monats. Mit täglichen Zeiträumen sind „Dieser Zeitraum“ und „Letzter Zeitraum“ hier Kalendermonate, und die Rückkehr zu monatlichen Zeiträumen lässt sie am 1. beginnen.</string>
+    <string name="usage_note_monthly_day">Deine Zeiträume beginnen am %1$d. des Monats. Mit täglichen Zeiträumen sind „Dieser Zeitraum“ und „Letzter Zeitraum“ hier Kalendermonate, und die Rückkehr zu monatlichen Zeiträumen lässt sie am 1. beginnen.</string>
 
     <string name="usage_note_back_monthly">nlbwmon kehrt ab dem 1. zu monatlichen Zeiträumen zurück, %1$s aufbewahrt. Die Tagesdateien dieses Monats bleiben, und nlbw liest sie weiter: Die Seite rechnet sie in den Monat ein.</string>
 
@@ -348,7 +348,7 @@
     </plurals>
     <string name="usage_note_too_big">Das ist mehr, als /etc frei hat: Das Kopieren schlägt mittendrin fehl.</string>
 
-    <string name="usage_note_copy_ram">Kopiert die Zeitraumdateien nach %1$s, also in den RAM: Ab dann verliert ein Neustart sie. Die Dateien in %2$s (%3$s) bleiben im Flash; die App löscht sie nicht.</string>
+    <string name="usage_note_copy_ram">Kopiert die Zeitraumdateien nach %1$s, also in den RAM: Ab dann gehen sie bei einem Neustart verloren. Die Dateien in %2$s (%3$s) bleiben im Flash; die App löscht sie nicht.</string>
 
     <string name="usage_nlbw_said_nothing">nlbw gab nichts aus</string>
     <string name="usage_file_not_read">nicht gelesen</string>
@@ -368,7 +368,7 @@
     <string name="usage_journal_subject">Nutzungszählung</string>
     <string name="usage_apply_lost">Anwenden fehlgeschlagen: %1$s.</string>
     <string name="usage_applied">Angewendet.</string>
-    <string name="usage_readback_uci">uci liest database_interval=\'%1$s\', database_generations=\'%2$s\', database_directory=\'%3$s\'.</string>
+    <string name="usage_readback_uci">uci zeigt database_interval=\'%1$s\', database_generations=\'%2$s\', database_directory=\'%3$s\'.</string>
 
     <string name="usage_readback_runs_pid">nlbwmon läuft als pid %1$d mit -I %2$s -G %3$s -o %4$s.</string>
     <string name="usage_readback_runs">nlbwmon läuft mit -I %1$s -G %2$s -o %3$s.</string>
@@ -397,17 +397,17 @@
         <item quantity="other">%1$d Zeitraumdateien in das neue Verzeichnis kopiert.</item>
     </plurals>
 
-    <string name="usage_copy_failed">%1$s konnte nicht kopiert werden: weiterhin nur im alten Verzeichnis.</string>
-    <string name="usage_copy_rolled_back">%1$s konnte nicht in das neue Verzeichnis kopiert werden, daher wurde das Verzeichnis auf %2$s zurückgesetzt und nlbwmon dort mit all seinen Dateien neu gestartet. Schaffe Platz unter /etc und versuche es erneut.</string>
+    <string name="usage_copy_failed">Kopieren von %1$s fehlgeschlagen: weiterhin nur im alten Verzeichnis.</string>
+    <string name="usage_copy_rolled_back">Das Kopieren von %1$s in das neue Verzeichnis ist fehlgeschlagen, daher wurde das Verzeichnis auf %2$s zurückgesetzt und nlbwmon dort mit all seinen Dateien neu gestartet. Schaffe Platz unter /etc und versuche es erneut.</string>
     <string name="usage_copy_rolled_back_any">Eine Zeitraumdatei konnte nicht in das neue Verzeichnis kopiert werden, daher wurde das Verzeichnis auf %1$s zurückgesetzt und nlbwmon dort mit all seinen Dateien neu gestartet. Schaffe Platz unter /etc und versuche es erneut.</string>
     <string name="usage_mkdir_rolled_back">%1$s konnte nicht erstellt werden, daher wurde das Verzeichnis auf %2$s zurückgesetzt und nlbwmon dort mit all seinen Dateien neu gestartet. Schaffe Platz unter /etc und versuche es erneut.</string>
-    <string name="usage_copy_rollback_failed">%1$s konnte nicht in das neue Verzeichnis kopiert werden. Die Dateien, die dieses Anwenden kopiert hatte, wurden entfernt, aber das Zurücksetzen des Verzeichnisses auf %2$s ging nicht durch (uci set oder commit schlug fehl), daher zählt nlbwmon im neuen Verzeichnis eventuell ab 0; die Zeitraumdateien liegen noch in %2$s. Schaffe Platz unter /etc und versuche es erneut.</string>
+    <string name="usage_copy_rollback_failed">Das Kopieren von %1$s in das neue Verzeichnis ist fehlgeschlagen. Die Dateien, die dieses Anwenden kopiert hatte, wurden entfernt, aber das Zurücksetzen des Verzeichnisses auf %2$s ging nicht durch (uci set oder commit schlug fehl), daher zählt nlbwmon im neuen Verzeichnis eventuell ab 0; die Zeitraumdateien liegen noch in %2$s. Schaffe Platz unter /etc und versuche es erneut.</string>
     <string name="usage_copy_rollback_failed_any">Eine Zeitraumdatei konnte nicht in das neue Verzeichnis kopiert werden. Die Dateien, die dieses Anwenden kopiert hatte, wurden entfernt, aber das Zurücksetzen des Verzeichnisses auf %1$s ging nicht durch (uci set oder commit schlug fehl), daher zählt nlbwmon im neuen Verzeichnis eventuell ab 0; die Zeitraumdateien liegen noch in %1$s. Schaffe Platz unter /etc und versuche es erneut.</string>
     <string name="usage_mkdir_rollback_failed">%1$s konnte nicht erstellt werden. Das Zurücksetzen des Verzeichnisses auf %2$s ging nicht durch (uci set oder commit schlug fehl), daher zählt nlbwmon im neuen Verzeichnis eventuell ab 0; die Zeitraumdateien liegen noch in %2$s. Schaffe Platz unter /etc und versuche es erneut.</string>
 
-    <string name="usage_exit_said">Der Befehl endete mit Exit-Code %1$d: %2$s</string>
-    <string name="usage_exit">Der Befehl endete mit Exit-Code %1$d.</string>
-    <string name="usage_reread_failed">Er lief, aber der Router konnte nicht neu gelesen werden: %1$s.</string>
+    <string name="usage_exit_said">Der Befehl endete mit Code %1$d: %2$s</string>
+    <string name="usage_exit">Der Befehl endete mit Code %1$d.</string>
+    <string name="usage_reread_failed">Der Befehl lief, aber der Router konnte nicht neu gelesen werden: %1$s.</string>
     <string name="usage_why_uncommitted">uci enthält die Zeilen, hat sie aber nicht committet (uci changes nlbwmon listet %1$d), daher ist nichts im Flash und nlbwmon wurde nicht neu gestartet.</string>
 
     <string name="usage_why_uci">Nach %1$d s enthält uci die Änderung nicht.</string>
