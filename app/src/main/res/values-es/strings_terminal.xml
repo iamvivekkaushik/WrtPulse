@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">Escribe el comando que quieres insertar.</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="one">%1$d byte como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
+        <item quantity="many">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
+        <item quantity="other">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
+    </plurals>
+    <string name="snippets_problem_no_title">Ponle un título para encontrarlo.</string>
+    <string name="snippets_cost_reboot">El router se reinicia. Todo lo conectado a él se desconecta uno o dos minutos y esta sesión termina.</string>
+    <string name="snippets_cost_wifi_down">El Wi-Fi del router queda apagado hasta que se vuelva a activar. Los dispositivos conectados por Wi-Fi pierden la red, también este teléfono si está en Wi-Fi.</string>
+    <string name="snippets_cost_network">La red del router se reinicia. Todos los dispositivos conectados se desconectan unos segundos, también este teléfono, y esta terminal puede perder la conexión.</string>
+    <string name="snippets_cost_wifi">Todas las redes Wi-Fi del router se reinician. Los dispositivos conectados por Wi-Fi se desconectan unos segundos, también este teléfono si está en Wi-Fi, y esta terminal puede perder la conexión.</string>
+    <string name="snippets_cost_dnsmasq">DNS y DHCP se detienen mientras dnsmasq se reinicia: las consultas en la red fallan un momento.</string>
+    <string name="snippets_cost_wireguard_key">Muestra una clave privada de WireGuard en pantalla, donde cualquiera que vea este teléfono puede leerla.</string>
+    <string name="terminal_cd_snippets">fragmentos</string>
+    <string name="terminal_reconnecting">Reconectando…</string>
+    <string name="terminal_reconnect">Reconectar</string>
+    <string name="terminal_shell_exited">El shell se cerró.</string>
+    <string name="terminal_new_shell">Abrir un shell nuevo</string>
+    <string name="snippets_title">Fragmentos</string>
+    <string name="snippets_hint">Toca para insertarlo en el prompt. Mantén pulsado para ejecutarlo.</string>
+    <string name="snippets_section_yours">TUYOS</string>
+    <string name="snippets_section_recent">RECIENTES · ESTA SESIÓN</string>
+    <string name="snippets_section_pack">COLECCIÓN OPENWRT</string>
+    <string name="snippets_search">Buscar fragmentos</string>
+    <string name="snippets_cd_clear_search">borrar búsqueda</string>
+    <string name="snippets_cd_insert">insertar</string>
+    <string name="snippets_cd_run">ejecutar</string>
+    <string name="snippets_refused">La terminal no está en el prompt del shell, así que no se ejecutó nada.</string>
+    <string name="snippets_new">Nuevo fragmento</string>
+    <string name="snippets_edit">Editar fragmento</string>
+    <string name="snippets_run_title">¿Ejecutar en %1$s?</string>
+    <string name="snippets_cost_unknown">Puede modificar el router, así que al mantener pulsado primero se pide confirmación. Los comandos que solo leen se ejecutan al momento.</string>
+    <string name="snippets_label_title">TÍTULO</string>
+    <string name="snippets_label_command">COMANDO</string>
+    <string name="snippets_save_failed">No se pudo guardar en este teléfono. Inténtalo de nuevo.</string>
+    <string name="snippets_kept_here">Se guarda en este teléfono, no en el router.</string>
+    <string name="snippets_only_for">Solo para %1$s</string>
+    <string name="snippets_only_on">Activado: solo se ofrece en %1$s</string>
+    <string name="snippets_only_off">Desactivado: se ofrece en todos los routers</string>
+    <string name="snippets_delete_title">¿Eliminar este fragmento?</string>
+    <string name="snippets_delete_body">Se elimina de este teléfono y no se puede deshacer. En el router no cambia nada.</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: confirmación de %1$s · recargando wifi…</string>
+    <string name="snippets_pack_restart_wifi">Reiniciar Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">Ver concesiones DHCP</string>
+    <string name="snippets_pack_conntrack">Conntrack en tiempo real</string>
+    <string name="snippets_pack_restart_dnsmasq">Reiniciar dnsmasq</string>
+    <string name="snippets_pack_free_space">Espacio libre</string>
+</resources>

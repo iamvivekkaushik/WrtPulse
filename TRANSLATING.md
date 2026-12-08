@@ -1,6 +1,6 @@
 # Translating WrtPulse
 
-WrtPulse ships in English and German. Every word the app writes is a string resource under
+WrtPulse ships in English, German and Spanish. Every word the app writes is a string resource under
 `app/src/main/res/values/`; a translation is the same files under `values-<lang>/`
 (`values-de/`, `values-pt-rBR/`). Translations are done on [Weblate](https://weblate.org),
 which reads the English files and sends each language back as a pull request.
@@ -26,6 +26,11 @@ which reads the English files and sends each language back as a pull request.
 - **German** uses "du", as Android itself does. Its glossary of settled terms
   (Gerät, Knoten, Hauptrouter, vorgemerkt, Übersicht…) is the existing `values-de/` text:
   search it on Weblate before coining a new word.
+- **Spanish** (`values-es/`, which every Spanish-speaking phone falls back to) uses "tú" and
+  neutral words that read right in Spain and Latin America ("teléfono", not "móvil" or
+  "celular"). Settled terms (dispositivo, nodo, router principal, pendiente, concesión, Panel…)
+  are the existing `values-es/` text. A regional variant (`values-es-rMX/`) only needs the
+  strings that differ.
 
 What a translation leaves untranslated shows in English. That is safe, but a language is only
 called complete once it has every string (see below).
@@ -41,7 +46,7 @@ Nothing in the build needs changing for a new language:
   English as the default).
 - `TranslationParityTest` checks every translation against the English: each name exists in
   English and in the file of the same name, placeholders and `backtick` text match, plurals are
-  well-formed, and the date patterns work. Languages in its `COMPLETE` set (German so far) must
+  well-formed, and the date patterns work. Languages in its `COMPLETE` set (German and Spanish so far) must
   also have every string. Add a language there once it is finished.
 - Lint's `MissingTranslation` is a warning, not an error, so a partial language does not block a
   release.
@@ -85,5 +90,5 @@ Install the Weblate GitHub app (or add Weblate's webhook) so new English strings
 Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per
 language per pull request) and "Customize XML output" with the existing indentation.
 
-The first `values-de/` was drafted by an AI model (Claude) to a fixed glossary and checked by
-`TranslationParityTest`. A native speaker's review on Weblate is welcome.
+The first `values-de/` and `values-es/` were drafted by an AI model (Claude) to a fixed
+glossary and checked by `TranslationParityTest`. A native speaker's review on Weblate is welcome.

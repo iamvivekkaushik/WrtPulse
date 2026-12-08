@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish (#18). Translator notes and context are in values/strings_onboarding.xml. -->
+<resources>
+    <string name="routers_title">Routers</string>
+    <string name="routers_just_now">hace un momento</string>
+    <string name="routers_detail_connected">conectado</string>
+    <string name="routers_detail_key">clave</string>
+    <string name="routers_filter_all">Todos</string>
+    <string name="routers_filter_home">Casa</string>
+    <string name="routers_filter_office">Oficina</string>
+    <string name="routers_filter_parents">Padres</string>
+    <string name="routers_cd_search">buscar</string>
+    <string name="routers_cd_about">acerca de WrtPulse</string>
+    <string name="routers_cd_add">añadir router</string>
+    <string name="routers_cd_close_search">cerrar búsqueda</string>
+    <string name="routers_search_hint">Nombre, dirección o modelo</string>
+    <string name="routers_ungrouped">Sin grupo</string>
+    <string name="routers_cd_pin">fijar %1$s</string>
+    <string name="routers_cd_unpin">dejar de fijar %1$s</string>
+    <string name="routers_empty">Aún no hay routers guardados — añade uno abajo.</string>
+    <string name="routers_no_match">Nada coincide con «%1$s» — prueba con un nombre, una dirección o un modelo.</string>
+    <string name="routers_status_online">en línea</string>
+    <string name="routers_status_connecting">conectando</string>
+    <string name="routers_status_offline">sin conexión</string>
+    <string name="routers_status_saved">guardado</string>
+    <string name="routers_tag_node">NODO</string>
+
+    <string name="routers_edit_title">Editar router</string>
+    <string name="routers_edit_saved_router">router guardado</string>
+    <string name="routers_label_name">NOMBRE</string>
+    <string name="routers_label_address">DIRECCIÓN</string>
+    <string name="routers_label_group">GRUPO</string>
+    <string name="routers_address_hint">Una IP o un nombre de host, opcionalmente host:puerto.</string>
+    <string name="routers_group_hint">Opcional — Casa, Oficina, el nombre de un cliente. Si lo dejas en blanco, queda sin grupo.</string>
+    <string name="routers_group_filed">Aparece en el grupo %1$s de la lista.</string>
+    <string name="routers_block_name">Un router necesita un nombre para mostrar en su tarjeta.</string>
+    <string name="routers_block_address">Introduce una dirección — una IP o un nombre de host.</string>
+    <string name="routers_note_address">Esto cambia dónde busca la app el router, no la dirección del propio router. Para mover el router, usa Red · LAN y red local mientras estés conectado a él.</string>
+    <string name="routers_note_host_key">La clave de host guardada para esta entrada se mueve con ella. Si en %1$s responde otro router, verás el aviso de clave cambiada, no el de primer contacto.</string>
+    <string name="routers_note_session">La sesión abierta ahora en %1$s sigue en %1$s hasta que vuelvas a conectar.</string>
+
+    <string name="routers_forget_title">¿Olvidar este router?</string>
+    <string name="routers_forget">Olvidar</string>
+    <string name="routers_forget_mesh">Este router es un nodo mesh. Su copia de seguridad anterior a la red mesh está guardada en esta entrada; si eliminas la entrada, «Salir de la red mesh» ya no podrá encontrarla. Si quieres el router como estaba, sal primero de la red mesh desde Red · Mesh.</string>
+    <string name="routers_forget_key">La clave SSH de la app sigue en el authorized_keys de este router. Si quieres eliminarla, quítala primero desde Sistema · Claves SSH.</string>
+    <string name="routers_forget_connected">Ahora estás conectado a este router. La sesión sigue abierta, pero la entrada guardada se elimina.</string>
+    <string name="routers_forget_deleted">Su contraseña o clave guardada y su clave de host guardada se eliminan de este teléfono. También su diario de cambios. En el router no cambia nada.</string>
+    <plurals name="routers_forget_deleted_snippets">
+        <item quantity="one">Su contraseña o clave guardada, su clave de host guardada y el fragmento de terminal guardado para él se eliminan de este teléfono. También su diario de cambios. En el router no cambia nada.</item>
+        <item quantity="many">Su contraseña o clave guardada, su clave de host guardada y los %1$d fragmentos de terminal guardados para él se eliminan de este teléfono. También su diario de cambios. En el router no cambia nada.</item>
+        <item quantity="other">Su contraseña o clave guardada, su clave de host guardada y los %1$d fragmentos de terminal guardados para él se eliminan de este teléfono. También su diario de cambios. En el router no cambia nada.</item>
+    </plurals>
+    <string name="onboarding_connect_title">Conéctate a tu router</string>
+    <string name="onboarding_connect_body">WrtPulse administra OpenWrt por SSH. No se instala nada en el router — los comandos se ejecutan en remoto y los resultados se muestran aquí.</string>
+    <string name="onboarding_gateway">Se encontró una puerta de enlace — ¿es tu router?</string>
+    <string name="onboarding_gateway_use">Usar</string>
+    <string name="onboarding_label_host">HOST</string>
+    <string name="onboarding_label_port">PUERTO</string>
+    <string name="onboarding_label_username">USUARIO</string>
+    <string name="onboarding_password_hint">Déjala en blanco si root aún no tiene contraseña — así viene OpenWrt de fábrica.</string>
+    <string name="onboarding_connecting">Conectando…</string>
+    <string name="onboarding_connect">Conectar</string>
+    <string name="onboarding_credentials_note">Las credenciales se quedan en este teléfono — solo se envían al router.</string>
+    <string name="onboarding_cd_hide_password">ocultar contraseña</string>
+    <string name="onboarding_cd_show_password">mostrar contraseña</string>
+    <string name="onboarding_block_address">Introduce la dirección del router.</string>
+    <string name="onboarding_error_unreachable">No se puede acceder a %1$s — comprueba la dirección y que estés en la red del router.</string>
+    <string name="onboarding_error_timeout">El router no respondió a tiempo.</string>
+    <string name="onboarding_error_auth">El router rechazó esa contraseña.</string>
+    <string name="onboarding_error_command">Sesión iniciada, pero falló un comando de configuración: %1$s</string>
+    <string name="onboarding_error_unknown_key">Aún no se reconoce este router.</string>
+    <string name="onboarding_error_key_changed">La clave de este router cambió — confírmala antes de conectar.</string>
+    <string name="onboarding_error_dropped">La conexión se cortó durante la configuración.</string>
+
+    <string name="onboarding_found_title">Encontramos este router</string>
+    <string name="onboarding_found_body">Confirma que es tuyo antes de que WrtPulse confíe en él.</string>
+    <string name="onboarding_found_identity">Los datos de identidad se cargan después de iniciar sesión</string>
+    <string name="onboarding_label_key_type">TIPO DE CLAVE</string>
+    <string name="onboarding_host_key_label">CLAVE DE HOST — PRIMER CONTACTO</string>
+    <string name="onboarding_host_key_body">Leída antes de iniciar sesión — aún no se ha enviado ninguna contraseña. Se guarda cuando confirmas. Si alguna vez cambia, WrtPulse bloquea la conexión y te avisa primero.</string>
+    <string name="onboarding_quoted">«%1$s»</string>
+    <plurals name="onboarding_same_address">
+        <item quantity="one">%1$s también está guardado en %2$s, con otra clave. Si es ese router tras restablecerlo o reinstalar el firmware, vuelve atrás y ábrelo desde tu lista, para revisar la clave cambiada en lugar de guardarlo como un router nuevo.</item>
+        <item quantity="many">%1$s también están guardados en %2$s, con otra clave. Si es uno de esos routers tras restablecerlo o reinstalar el firmware, vuelve atrás y ábrelo desde tu lista, para revisar la clave cambiada en lugar de guardarlo como un router nuevo.</item>
+        <item quantity="other">%1$s también están guardados en %2$s, con otra clave. Si es uno de esos routers tras restablecerlo o reinstalar el firmware, vuelve atrás y ábrelo desde tu lista, para revisar la clave cambiada en lugar de guardarlo como un router nuevo.</item>
+    </plurals>
+    <string name="onboarding_signing_in">Iniciando sesión…</string>
+    <string name="onboarding_confirm">Sí, es mi router</string>
+    <string name="onboarding_reject">No es mío — volver</string>
+
+    <string name="onboarding_connected">Conectado · %1$s</string>
+    <string name="onboarding_key_title">Sin contraseña la próxima vez</string>
+    <string name="onboarding_key_body">WrtPulse puede instalar su propia clave SSH en el router y, a partir de ahora, iniciar sesión con ella.</string>
+    <string name="onboarding_option_key">Instalar la clave de la app</string>
+    <string name="onboarding_tag_recommended">RECOMENDADO</string>
+    <string name="onboarding_option_key_body">Tu contraseña se usa una sola vez para instalar la clave y luego se descarta. No se guarda nada.</string>
+    <string name="onboarding_option_password">Seguir usando la contraseña</string>
+    <string name="onboarding_option_password_body">Se guarda cifrada en este teléfono (Android Keystore) y se desbloquea con tu bloqueo de pantalla.</string>
+    <string name="onboarding_view_command">ver el comando completo</string>
+    <string name="onboarding_commands_note">Cada acción de WrtPulse puede mostrar el comando de shell exacto que ejecuta.</string>
+    <string name="onboarding_installing">Instalando clave…</string>
+    <string name="onboarding_install_finish">Instalar clave y terminar</string>
+    <string name="onboarding_finish">Terminar</string>
+    <string name="onboarding_remove_later">Puedes quitar la clave cuando quieras en Sistema → Claves SSH.</string>
+
+    <string name="hostkey_blocked">CONEXIÓN BLOQUEADA</string>
+    <string name="hostkey_title">La identidad de este router cambió</string>
+    <string name="hostkey_subtitle">%1$s presentó una clave distinta de la guardada antes. O el router se restableció o se le reinstaló el firmware — o algo entre tú y él está interceptando la conexión.</string>
+    <string name="hostkey_subtitle_demo">%1$s presentó una clave distinta de la guardada el 12 de agosto. O el router se restableció o se le reinstaló el firmware — o algo entre tú y él está interceptando la conexión.</string>
+    <string name="hostkey_saved">CLAVE GUARDADA</string>
+    <string name="hostkey_saved_demo">GUARDADA · 12 AGO</string>
+    <string name="hostkey_presented">PRESENTADA · AHORA</string>
+    <string name="hostkey_question">¿Hace poco restableciste este router, le reinstalaste el firmware o lo sustituiste? Si no, no confíes en él.</string>
+    <string name="hostkey_disconnect">Desconectar</string>
+    <string name="hostkey_hold_hint">Mantén pulsado 3 s para confirmar · WrtPulse nunca confía por sí solo en una clave cambiada</string>
+    <string name="hostkey_trust">Lo sustituí — confiar en la clave nueva</string>
+
+    <plurals name="routers_demo_clients">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivos</item>
+        <item quantity="other">%1$d dispositivos</item>
+    </plurals>
+    <string name="routers_demo_snapshot">snapshot %1$s</string>
+    <plurals name="routers_demo_last_seen_days">
+        <item quantity="one">visto por última vez hace %1$d d</item>
+        <item quantity="many">visto por última vez hace %1$d d</item>
+        <item quantity="other">visto por última vez hace %1$d d</item>
+    </plurals>
+    <plurals name="routers_demo_last_seen_days_short">
+        <item quantity="one">visto hace %1$d d</item>
+        <item quantity="many">visto hace %1$d d</item>
+        <item quantity="other">visto hace %1$d d</item>
+    </plurals>
+    <string name="routers_demo_reconnecting">reconectando…</string>
+</resources>
