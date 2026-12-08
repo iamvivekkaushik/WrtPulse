@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -458,7 +459,7 @@ fun TerminalScreen(
                                 )
                                 if (!tab.connected) {
                                     Text(
-                                        if (tab.error != null) "!" else "…",
+                                        if (tab.status == TermEngine.Status.Opening) "…" else "!",
                                         style = mono(11f, 600, Term.Amber),
                                     )
                                 }
@@ -505,7 +506,7 @@ fun TerminalScreen(
             // session
             val scroll = rememberScrollState()
             if (engine != null) {
-                LaunchedEffect(engine.screen.size, engine.current) {
+                LaunchedEffect(engine.screen.size, engine.current, engine.status) {
                     scroll.scrollTo(scroll.maxValue)
                 }
             }
@@ -533,13 +534,14 @@ fun TerminalScreen(
                             Text(line, style = TERM_TEXT)
                         }
                     }
-                    if (engine.error != null) {
+                    if (engine.error != null && engine.status != TermEngine.Status.Live) {
                         Text(
                             engine.error!!.resolve(),
                             style = mono(10.5f, 500, Term.Red, lineHeight = 17.sp),
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
+                    if (sessions != null) ShellEndNote(engine, onReconnect = { sessions.reconnect(engine) })
                 } else {
                     lines.forEachIndexed { i, line ->
                         Text(
@@ -627,6 +629,39 @@ fun TerminalScreen(
                 onSave = onSaveSnippet,
                 onDelete = onDeleteSnippet,
             )
+        }
+    }
+}
+
+/**
+ * Under a tab whose shell has gone (#62): that another is on its way, or a way to ask for one.
+ * A key or a paste asks too, and lands at the new shell's prompt.
+ */
+@Composable
+private fun ShellEndNote(engine: TermEngine, onReconnect: () -> Unit) {
+    val note = mono(10.5f, 500, Term.TextTertiary, lineHeight = 17.sp)
+    DisableSelection {
+        when (engine.status) {
+            TermEngine.Status.Opening -> if (engine.error != null) {
+                Text(stringResource(R.string.terminal_reconnecting), style = note, modifier = Modifier.padding(top = 4.dp))
+            }
+            TermEngine.Status.Live -> Unit
+            TermEngine.Status.Lost, TermEngine.Status.Exited -> Column(Modifier.padding(top = 4.dp)) {
+                if (engine.status == TermEngine.Status.Exited) {
+                    Text(stringResource(R.string.terminal_shell_exited), style = note)
+                }
+                Text(
+                    stringResource(
+                        if (engine.status == TermEngine.Status.Exited) R.string.terminal_new_shell
+                        else R.string.terminal_reconnect
+                    ),
+                    style = mono(11f, 600, Term.Accent, lineHeight = 17.sp),
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clickable(role = Role.Button, onClick = onReconnect)
+                        .padding(vertical = 6.dp),
+                )
+            }
         }
     }
 }

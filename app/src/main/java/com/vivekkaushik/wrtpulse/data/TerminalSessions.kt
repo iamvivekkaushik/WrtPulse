@@ -46,9 +46,43 @@ class TerminalSessions(
     fun open() {
         val engine = TermEngine(session, cols, rows)
         engine.onCommand = { RecentCommands.add(recents, it) }
+        engine.onWake = { start(engine) }
         tabs.add(engine)
         selected = tabs.lastIndex
-        jobs[engine] = scope.launch { engine.run() }
+        start(engine)
+    }
+
+    /**
+     * Whether the app is on screen. Android cuts a backgrounded app's connections within
+     * seconds (#62); a shell lost while the app is away is opened again when it comes back,
+     * since there is no network to open it on before then.
+     */
+    private var foreground = true
+
+    /** The app came back: every tab whose shell was lost meanwhile opens another. */
+    fun onForeground() {
+        foreground = true
+        tabs.toList().filter { it.status == TermEngine.Status.Lost }.forEach(::start)
+    }
+
+    fun onBackground() {
+        foreground = false
+    }
+
+    /** The Reconnect under a tab whose shell went: open another in its place. */
+    fun reconnect(engine: TermEngine) = start(engine)
+
+    /**
+     * Runs [engine]'s shell, unless it already has one or is opening one. A shell the link
+     * took while the app is on screen is opened again at once; one that could not be opened
+     * waits for a key, a tap on Reconnect, or the app coming back, so an unreachable router
+     * isn't dialled in a loop.
+     */
+    private fun start(engine: TermEngine) {
+        if (engine !in tabs || jobs[engine]?.isActive == true) return
+        jobs[engine] = scope.launch {
+            while (engine.run() && engine.status == TermEngine.Status.Lost && foreground) Unit
+        }
     }
 
     /**

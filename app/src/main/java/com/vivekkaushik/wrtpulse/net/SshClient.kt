@@ -49,6 +49,10 @@ interface SshConnection : Closeable {
 }
 
 interface SshShell : Closeable {
+    /**
+     * What the shell prints. Completes when the shell exits; fails with
+     * [SshException.Disconnected] when the connection under it goes instead.
+     */
     val output: Flow<String>
     suspend fun write(text: String)
     suspend fun resize(cols: Int, rows: Int)

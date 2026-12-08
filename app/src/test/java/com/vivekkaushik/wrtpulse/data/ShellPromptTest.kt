@@ -2,9 +2,10 @@ package com.vivekkaushik.wrtpulse.data
 
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshAuth
-import com.vivekkaushik.wrtpulse.net.SshClient
-import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -118,16 +119,13 @@ class ShellPromptTest {
  */
 class TermEnginePromptTest {
 
-    private val unusedClient = object : SshClient {
-        override suspend fun probeHostKey(target: SshTarget) = error("unused")
-        override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection =
-            error("unused")
-    }
-
-    private fun engine(): Pair<TermEngine, MutableList<String>> {
-        val e = TermEngine(RouterSession(SshTarget("t"), unusedClient, { error("unused") }))
+    /** An engine on a live shell, so keys go out (and are read) rather than held for one. */
+    private fun TestScope.engine(): Pair<TermEngine, MutableList<String>> {
+        val e = TermEngine(RouterSession(SshTarget("t"), ShellOnlyClient(), { SshAuth.Password("x".toCharArray()) }))
         val seen = mutableListOf<String>()
         e.onCommand = { seen += it }
+        backgroundScope.launch { e.run() }
+        runCurrent()
         return e to seen
     }
 
@@ -287,7 +285,7 @@ class TermEnginePromptTest {
     }
 
     @Test
-    fun `the prompt line is read where the cursor is`() {
+    fun `the prompt line is read where the cursor is`() = runTest {
         val (e, _) = engine()
         e.feed("${prompt}uptime\r\n 14:02:11 up 18 days\r\n$prompt")
         assertEquals(ShellPrompt.Line(prompt, ""), e.promptLine())
