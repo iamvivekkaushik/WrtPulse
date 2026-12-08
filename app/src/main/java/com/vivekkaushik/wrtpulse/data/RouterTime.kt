@@ -258,11 +258,9 @@ object TimeText {
         }
     }
 
-    private val DAY = com.vivekkaushik.wrtpulse.text.TextDates.pattern("EEE d MMM")
-
-    /** `22:00` on [reference]'s date, `05:00 Thu 3 Dec` on another. */
+    /** `22:00` on [reference]'s date, `05:00 Thu 3 Dec` on another, in the strings' language. */
     fun clockOn(t: LocalDateTime, reference: LocalDateTime): String =
-        Pause.clock(t) + if (t.toLocalDate() == reference.toLocalDate()) "" else " " + t.format(DAY)
+        Pause.clock(t) + if (t.toLocalDate() == reference.toLocalDate()) "" else " " + t.format(com.vivekkaushik.wrtpulse.text.TextDates.weekdayDayMonth)
 
     private val NUMBERED = Regex("""^(\d+)\.(.+)$""")
 

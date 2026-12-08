@@ -524,7 +524,7 @@ object Usage {
     }
 
     /** "5 Dec", in the language shown. */
-    fun dayLabel(stamp: Int): String = date(stamp).format(TextDates.pattern("d MMM"))
+    fun dayLabel(stamp: Int): String = date(stamp).format(TextDates.dayMonth)
 
     /** The date `nlbw -t` takes: 2026-11-01. */
     fun isoDate(stamp: Int): String = "%04d-%02d-%02d".format(stamp / 10000, stamp / 100 % 100, stamp % 100)

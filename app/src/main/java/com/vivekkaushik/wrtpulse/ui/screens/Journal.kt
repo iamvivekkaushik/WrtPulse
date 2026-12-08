@@ -281,23 +281,22 @@ private fun Fact(label: String, value: String, color: Color = Wrt.TextPrimary) {
 
 /** Day headers and times for the list, on this phone's clock. */
 internal object JournalDays {
-    private val DAY = TextDates.pattern("d MMM") // i18n-keep: a date pattern
-    private val WEEKDAY = TextDates.pattern("EEE") // i18n-keep: a date pattern
     private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) // i18n-keep: a time pattern
     private val SECONDS = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ENGLISH) // i18n-keep: a time pattern
 
     fun date(epochMs: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDate()
 
     /**
-     * "TODAY · 2 DEC", "YESTERDAY · 1 DEC", "MON · 30 NOV". Day and month names are still
-     * English ([Locale.ENGLISH]), as before #18; the words around them are resources.
+     * "TODAY · 2 DEC", "YESTERDAY · 1 DEC", "MON · 30 NOV". Day and month names are in the
+     * strings' language ([TextDates]), like the words around them.
      */
     fun label(day: LocalDate, today: LocalDate): UiText {
-        val date = DAY.format(day).uppercase(Locale.ROOT)
+        val upper = TextDates.locale
+        val date = TextDates.dayMonth.format(day).uppercase(upper)
         return when (day) {
             today -> UiText.res(R.string.journal_day_today, date)
             today.minusDays(1) -> UiText.res(R.string.journal_day_yesterday, date)
-            else -> UiText.res(R.string.journal_day_other, WEEKDAY.format(day).uppercase(Locale.ROOT), date)
+            else -> UiText.res(R.string.journal_day_other, TextDates.weekday.format(day).uppercase(upper), date)
         }
     }
 
@@ -315,7 +314,7 @@ internal object JournalDays {
         return when (val day = date(epochMs, zone)) {
             today -> UiText.res(R.string.journal_stamp_today, time)
             today.minusDays(1) -> UiText.res(R.string.journal_stamp_yesterday, time)
-            else -> UiText.res(R.string.journal_stamp_other, DAY.format(day), time)
+            else -> UiText.res(R.string.journal_stamp_other, TextDates.dayMonth.format(day), time)
         }
     }
 }
