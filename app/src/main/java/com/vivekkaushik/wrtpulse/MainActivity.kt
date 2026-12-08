@@ -563,6 +563,16 @@ private fun WrtPulseApp() {
     // across tab switches. Terminal shells are owned by TerminalSessions.
     // Switching routers replaces the holder; its shells must not outlive it.
     DisposableEffect(termSessions) { onDispose { termSessions?.closeAll() } }
+    // Android cuts a backgrounded app's connections within seconds (#62): a shell lost while
+    // the app was away opens again when it comes back.
+    DisposableEffect(lifecycle, termSessions) {
+        val watch = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) termSessions?.onForeground()
+            if (event == Lifecycle.Event.ON_STOP) termSessions?.onBackground()
+        }
+        lifecycle.addObserver(watch)
+        onDispose { lifecycle.removeObserver(watch) }
+    }
     LaunchedEffect(liveLogs, logsStarted) {
         if (logsStarted) liveLogs?.let { l -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { l.run() } }
     }

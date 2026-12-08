@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.net.NoRouteToHostException
@@ -245,17 +246,32 @@ private class JschConnection(
         }
     }.flowOn(io)
 
+    /**
+     * Fails only with an [SshException], as [exec] and [stream] do: the terminal now opens a
+     * shell on its own after a drop and on every return to the app, which is when a channel
+     * open is most likely to time out on a dying session.
+     */
     override suspend fun openShell(cols: Int, rows: Int): SshShell = withContext(io) {
         if (!session.isConnected) throw SshException.Disconnected()
-        val channel = session.openChannel("shell") as ChannelShell
-        channel.setPtyType("xterm-256color", cols, rows, 0, 0)
-        // local -> remote keystrokes
-        val toShell = PipedOutputStream()
-        channel.setInputStream(PipedInputStream(toShell, 8 * 1024))
-        // remote -> local output (call the getter once; JSch builds the pipe on first use)
-        val fromShell = channel.getInputStream()
-        channel.connect(10_000)
-        JschShell(channel, toShell, fromShell, io)
+        var channel: ChannelShell? = null
+        try {
+            val opened = session.openChannel("shell") as ChannelShell
+            channel = opened
+            opened.setPtyType("xterm-256color", cols, rows, 0, 0)
+            // local -> remote keystrokes
+            val toShell = PipedOutputStream()
+            opened.setInputStream(PipedInputStream(toShell, 8 * 1024))
+            // remote -> local output (call the getter once; JSch builds the pipe on first use)
+            val fromShell = opened.getInputStream()
+            opened.connect(10_000)
+            JschShell(opened, toShell, fromShell, io)
+        } catch (e: JSchException) {
+            runCatching { channel?.disconnect() }
+            throw e.toSshException(target)
+        } catch (e: IOException) {
+            runCatching { channel?.disconnect() }
+            throw SshException.Disconnected(e)
+        }
     }
 
     override fun close() {
@@ -270,18 +286,47 @@ private class JschShell(
     private val io: CoroutineDispatcher,
 ) : SshShell {
 
+    /**
+     * Ends normally only when the shell itself exited. When the connection under it went
+     * instead — Android closes a backgrounded app's sockets within seconds (#62) — it fails
+     * with [SshException.Disconnected], so the terminal can tell the two apart and open
+     * another shell for a link that dropped.
+     */
     override val output: Flow<String> = flow {
         val buffer = ByteArray(4 * 1024)
         while (currentCoroutineContext().isActive) {
-            val read = fromShell.read(buffer)
+            val read = try {
+                fromShell.read(buffer)
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                throw SshException.Disconnected(e)
+            }
             if (read < 0) break
             if (read > 0) emit(String(buffer, 0, read, Charsets.UTF_8))
         }
+        currentCoroutineContext().ensureActive()
+        if (!exited()) throw SshException.Disconnected()
     }.flowOn(io)
 
+    /**
+     * Whether the output ended because the shell exited. The server reports how it ended — an
+     * exit status, or the signal that killed it (`kill -9 $$`) — before it closes the channel,
+     * but may send it after the end of output, so the close is waited for. A connection that
+     * dropped closes the channel at once, with neither.
+     */
+    private fun exited(): Boolean {
+        val deadline = System.currentTimeMillis() + CLOSE_WAIT_MS
+        while (!channel.isClosed && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        return channel.exitStatus >= 0 || channel.exitSignal != null
+    }
+
     override suspend fun write(text: String) = withContext(io) {
-        toShell.write(text.toByteArray(Charsets.UTF_8))
-        toShell.flush()
+        try {
+            toShell.write(text.toByteArray(Charsets.UTF_8))
+            toShell.flush()
+        } catch (e: IOException) {
+            throw SshException.Disconnected(e)
+        }
     }
 
     override suspend fun resize(cols: Int, rows: Int) = withContext(io) {
@@ -291,5 +336,10 @@ private class JschShell(
     override fun close() {
         runCatching { toShell.close() }
         runCatching { channel.disconnect() }
+    }
+
+    private companion object {
+        /** How long a shell that ended may take to report its exit status and close. */
+        const val CLOSE_WAIT_MS = 2_000L
     }
 }

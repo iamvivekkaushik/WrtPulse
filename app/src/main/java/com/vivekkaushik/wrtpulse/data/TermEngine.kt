@@ -11,6 +11,12 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.uiText
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A small VT-style screen: a fixed grid the size of the pty, plus scrollback for rows that
@@ -57,14 +63,66 @@ class TermEngine(
     /** The row being written — prompt plus echoed input. */
     var current by mutableStateOf("")
         private set
-    var connected by mutableStateOf(false)
+
+    /** Where this tab's shell is. */
+    enum class Status {
+        /** Asking the router for a shell: the tab's first, or another after one went. */
+        Opening,
+        Live,
+        /**
+         * The connection went from under the shell, or no shell could be had. Another can be
+         * opened in its place; the screen keeps what the last one drew.
+         */
+        Lost,
+        /** The shell itself ended: `exit`, or the router ended it. */
+        Exited,
+    }
+
+    var status by mutableStateOf(Status.Opening)
         private set
-    /** Why the shell ended or a write failed: the transport's failure, worded when shown (#18). */
+
+    val connected: Boolean get() = status == Status.Live
+
+    /**
+     * Why the shell was lost or could not be opened: the transport's failure, worded when
+     * shown (#18). Kept while another shell is opened, so the tab can say why it reconnects.
+     */
     var error by mutableStateOf<UiText?>(null)
         private set
 
     /** Told each command Enter sends from the shell's prompt — the session's recent list. */
     var onCommand: ((String) -> Unit)? = null
+
+    /**
+     * Asked to bring the shell back: a key or a paste reached a tab whose shell had gone.
+     * Set by [TerminalSessions], which owns the coroutine a shell runs in.
+     */
+    var onWake: (() -> Unit)? = null
+
+    /**
+     * Keys that came while no shell could take them, typed or pasted into a tab whose shell
+     * had gone (#62). They go to the next shell once it waits at its prompt, rather than into
+     * its login, and are dropped if that shell can't be had. They stop at their first line
+     * break, as a paste does, so the replay never presses Enter.
+     */
+    private val held = StringBuilder()
+
+    /**
+     * Set once the held keys reached a line break or would outgrow [MAX_HELD]: nothing more is
+     * kept until they have gone, so the replay has no hole in it.
+     */
+    private var heldFull = false
+
+    /**
+     * Whether keys may wait for the next shell: only when the last one waited at its prompt
+     * or exited. Keys typed for a program that was running — vi, a `Password:`, a y/n
+     * question — would otherwise be replayed at a root prompt. True before the tab's first
+     * shell, when nothing is on screen to type into.
+     */
+    private var keysWait = true
+
+    /** One write at a time, so held keys and keys typed after them reach the pty in order. */
+    private val writing = Mutex()
 
     /**
      * The command line as Enter found it, until the shell's next newline settles it. The
@@ -120,22 +178,87 @@ class TermEngine(
     /** Where the escape parser is: plain text, after ESC, inside CSI, or inside OSC. */
     private enum class Parse { TEXT, ESC, CSI, OSC }
 
-    suspend fun run() {
+    /**
+     * Opens a shell and draws it until it ends. Called again on the same tab to open another
+     * after one went: the screen keeps what the last one drew, and the new one starts on a
+     * line of its own below it. Returns whether the shell came up at all.
+     */
+    suspend fun run(): Boolean {
+        freshLine()
+        status = Status.Opening
+        var live = false
         try {
-            error = null
             val sh = session.openShell(cols, rows)
             shell = sh
             // A resize between the request and here would otherwise never reach the pty.
             runCatching { sh.resize(cols, rows) }
-            connected = true
-            sh.output.collect { chunk -> feed(chunk) }
+            status = Status.Live
+            live = true
+            error = null
+            if (held.isEmpty()) heldFull = false
+            coroutineScope {
+                // A prompt this can't read (a custom PS1) still gets the held keys, a little later.
+                val late = if (held.isNotEmpty()) launch { delay(HELD_WAIT_MS); flushHeld() } else null
+                sh.output.collect { chunk ->
+                    feed(chunk)
+                    // Sent from a coroutine of its own: a long paste can only go out while the
+                    // shell's echo of it is read.
+                    if (held.isNotEmpty() && promptLine() != null) {
+                        launch(start = CoroutineStart.UNDISPATCHED) { flushHeld() }
+                    }
+                }
+                late?.cancel()
+            }
+            status = Status.Exited
+            error = null
         } catch (e: SshException) {
             error = e.uiText()
+            status = Status.Lost
         } finally {
-            connected = false
+            if (status == Status.Opening || status == Status.Live) status = Status.Lost
+            if (live) keysWait = status == Status.Exited || promptLine() != null
+            // Keys held for a shell that never came, or typed for a program that was running
+            // in the last one, are not kept for the next.
+            if (!live || !keysWait) dropHeld()
             runCatching { shell?.close() }
             shell = null
         }
+        return live
+    }
+
+    /** Sends the keys held while there was no shell, now that one waits for them. */
+    private suspend fun flushHeld() {
+        if (held.isEmpty()) return
+        val keys = held.toString()
+        dropHeld()
+        write(keys)
+    }
+
+    private fun dropHeld() {
+        held.setLength(0)
+        heldFull = false
+    }
+
+    /**
+     * Readies the screen for a new shell. The last one may have gone mid-sequence or mid-row:
+     * the parser starts clean, and the cursor moves below everything drawn, so the new login
+     * overwrites none of it — the cursor may have been up the screen (`top`, or arrowed into
+     * a wrapped command).
+     */
+    private fun freshLine() {
+        state = Parse.TEXT
+        seq.setLength(0)
+        pen = Attr.Default
+        wrapPending = false
+        justHomed = false
+        submitted = null
+        val last = grid.indexOfLast { it.isNotEmpty() }
+        if (c > 0 || last >= r) {
+            r = maxOf(r, last)
+            c = 0
+            lineFeed()
+        }
+        sync()
     }
 
     /**
@@ -168,7 +291,32 @@ class TermEngine(
         runCatching { shell?.resize(newCols, newRows) }
     }
 
+    /**
+     * A key or a paste. With no shell to take it — the link dropped while the app was away
+     * (#62), or the shell exited — it is held for the next shell, and that shell is asked for.
+     */
     suspend fun send(text: String) {
+        if (status == Status.Live && held.isEmpty()) {
+            write(text)
+            return
+        }
+        if (keysWait) hold(text)
+        if (status == Status.Lost || status == Status.Exited) onWake?.invoke()
+    }
+
+    private fun hold(text: String) {
+        if (heldFull) return
+        val stop = text.indexOfFirst { it == '\r' || it == '\n' }
+        val keep = if (stop < 0) text else text.substring(0, stop)
+        if (held.length + keep.length > MAX_HELD) {
+            heldFull = true
+            return
+        }
+        held.append(keep)
+        if (stop >= 0) heldFull = true
+    }
+
+    private suspend fun write(text: String) {
         if ('\r' in text || '\n' in text) {
             val found = promptAtCursor()
             // Enter on its own: the line the shell is about to run, read off the grid — the
@@ -177,11 +325,16 @@ class TermEngine(
             // Any Enter from the prompt hands that line to the shell.
             if (found != null) spentRow = found.first
         }
+        val sh = shell ?: return
         try {
-            shell?.write(text)
+            writing.withLock { sh.write(text) }
         } catch (e: SshException) {
+            if (status != Status.Live) return
+            // The link went under the keys. Hanging up ends the shell's output too, so the tab
+            // opens another the usual way; a key typed at the prompt waits for it.
             error = e.uiText()
-            connected = false
+            if (promptLine() != null) hold(text)
+            runCatching { sh.close() }
         }
     }
 
@@ -449,5 +602,11 @@ class TermEngine(
         const val MIN_ROWS = 2
 
         const val MAX_SCROLLBACK = 500
+
+        /** How long held keys wait for a prompt this can read before they go in anyway. */
+        const val HELD_WAIT_MS = 3_000L
+
+        /** The most held for a shell that isn't there: a long paste, not a day of typing. */
+        const val MAX_HELD = 64 * 1024
     }
 }
