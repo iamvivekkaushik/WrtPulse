@@ -91,7 +91,7 @@
     <string name="schedule_problem_from">«Desde» tiene que ser una hora como 21:00.</string>
     <string name="schedule_problem_to">«Hasta» tiene que ser una hora como 07:00.</string>
     <string name="schedule_problem_same">«Desde» y «Hasta» son la misma hora.</string>
-    <string name="schedule_problem_days">Los días tienen que ir de lunes a domingo.</string>
+    <string name="schedule_problem_days">Los días solo pueden ser de lunes a domingo.</string>
     <string name="schedule_problem_label">El nombre admite letras, dígitos, espacios y - _ . , : + &amp; ( ) /, hasta %1$d caracteres.</string>
     <string name="schedule_window_n">franja %1$d</string>
     <string name="schedule_verify_no_rule">%1$s · %2$s: uci no tiene ninguna regla para ella.</string>
@@ -219,14 +219,14 @@
     <string name="system_row_reset">Restablecer de fábrica</string>
     <string name="system_reset_sub">Borra todos los ajustes</string>
     <string name="system_theme">Tema</string>
-    <string name="system_theme_system">Sigue al teléfono. El terminal sigue siendo oscuro.</string>
+    <string name="system_theme_system">Igual que el teléfono. El terminal sigue siendo oscuro.</string>
     <string name="system_theme_light">Siempre claro. El terminal sigue siendo oscuro.</string>
     <string name="system_theme_dark">Siempre oscuro, sea cual sea el ajuste del teléfono.</string>
     <string name="system_theme_chip_system">SISTEMA</string>
     <string name="system_theme_chip_light">CLARO</string>
     <string name="system_theme_chip_dark">OSCURO</string>
     <string name="system_hostname_title">Cambiar nombre de host</string>
-    <string name="system_hostname_body">Cómo se llama el router a sí mismo, y lo que ven DHCP y DNS en tu red. El nombre en la lista de routers de esta app es independiente.</string>
+    <string name="system_hostname_body">El nombre con el que se identifica el router, y el que ven DHCP y DNS en tu red. El nombre en la lista de routers de esta app es independiente.</string>
     <string name="system_hostname_label">NOMBRE DE HOST</string>
     <string name="system_hostname_rule">Letras, dígitos y guiones.</string>
     <string name="system_hostname_saved_as">Se guardará como %1$s.</string>
@@ -716,7 +716,7 @@
     <string name="cron_no_change_exit">El crontab no muestra el cambio: el comando terminó con código %1$d.</string>
     <string name="cron_no_change_exit_said">El crontab no muestra el cambio: el comando terminó con código %1$d, %2$s.</string>
     <plurals name="cron_others_unchanged">
-        <item quantity="one">La otra %1$d línea se leyó sin cambios, en orden.</item>
+        <item quantity="one">La otra línea (%1$d) se leyó sin cambios, en orden.</item>
         <item quantity="many">Las otras %1$d líneas se leyeron sin cambios, en orden.</item>
         <item quantity="other">Las otras %1$d líneas se leyeron sin cambios, en orden.</item>
     </plurals>
@@ -759,7 +759,7 @@
     <string name="cron_job_wifi">Wi-Fi apagado · %1$s</string>
     <string name="cron_switched_off">desactivado</string>
     <string name="cron_next_unknown">próxima ejecución desconocida</string>
-    <string name="cron_next_reboot">próximo %1$s</string>
+    <string name="cron_next_reboot">próximo reinicio %1$s</string>
     <string name="cron_next_off">próximo apagado %1$s</string>
     <string name="cron_next_on">próximo encendido %1$s</string>
     <string name="cron_inside_off">Dentro de la franja: %1$s está apagada ahora (disabled \'1\').</string>
@@ -791,7 +791,7 @@
     <string name="cron_confirm_off_wifi">¿Desactivar «Wi-Fi apagado · %1$s»?</string>
     <string name="cron_runs_on_router">SE EJECUTA EN EL ROUTER</string>
     <plurals name="cron_confirm_body_delete">
-        <item quantity="one">Elimina la %1$d línea con la etiqueta wrtpulse:%2$s, y nada más. Luego cron se reinicia y la app vuelve a leer el archivo.</item>
+        <item quantity="one">Elimina %1$d línea con la etiqueta wrtpulse:%2$s, y nada más. Luego cron se reinicia y la app vuelve a leer el archivo.</item>
         <item quantity="many">Elimina las %1$d líneas con la etiqueta wrtpulse:%2$s, y nada más. Luego cron se reinicia y la app vuelve a leer el archivo.</item>
         <item quantity="other">Elimina las %1$d líneas con la etiqueta wrtpulse:%2$s, y nada más. Luego cron se reinicia y la app vuelve a leer el archivo.</item>
     </plurals>
@@ -1121,9 +1121,9 @@
     <string name="rootpw_failed_refused">passwd la rechazó: %1$s</string>
     <string name="rootpw_failed_unchanged">passwd terminó sin errores, pero la entrada de root en %1$s no cambió.</string>
     <string name="rootpw_unproven_no_check">dropbear rechaza los inicios de sesión de root con contraseña y no se pudo volver a leer la entrada de root, así que nada pudo comprobar la contraseña nueva. El inicio de sesión guardado se dejó como estaba.</string>
-    <string name="rootpw_unproven_refused">Se rechazó un inicio de sesión nuevo como root con la contraseña nueva. El inicio de sesión guardado se dejó como estaba, y esta sesión sigue iniciada: vuelve a establecerla.</string>
-    <string name="rootpw_unproven_refused_moved">Se rechazó un inicio de sesión nuevo como root con la contraseña nueva, aunque la entrada de root cambió. El inicio de sesión guardado se dejó como estaba, y esta sesión sigue iniciada: vuelve a establecerla.</string>
-    <string name="rootpw_unproven_no_login">No se pudo abrir un inicio de sesión nuevo para comprobarla: %1$s. El inicio de sesión guardado se dejó como estaba; esta sesión sigue iniciada.</string>
+    <string name="rootpw_unproven_refused">Se rechazó un inicio de sesión nuevo como root con la contraseña nueva. El inicio de sesión guardado se dejó como estaba, y esta sesión sigue iniciada: vuelve a establecer la contraseña.</string>
+    <string name="rootpw_unproven_refused_moved">Se rechazó un inicio de sesión nuevo como root con la contraseña nueva, aunque la entrada de root cambió. El inicio de sesión guardado se dejó como estaba, y esta sesión sigue iniciada: vuelve a establecer la contraseña.</string>
+    <string name="rootpw_unproven_no_login">No se pudo iniciar una sesión nueva para comprobar la contraseña: %1$s. El inicio de sesión guardado se dejó como estaba; esta sesión sigue iniciada.</string>
     <string name="rootpw_title">Contraseña de root</string>
     <string name="rootpw_connect">Conéctate a un router para establecer su contraseña de root.</string>
     <string name="rootpw_no_passwd">No hay passwd en este router, así que no hay con qué establecer la contraseña. OpenWrt de serie lo incluye en busybox; esta compilación se hizo sin él.</string>
@@ -1567,7 +1567,7 @@
     <string name="time_cd_remove_server">quitar %1$s</string>
     <string name="time_server_removed">− %1$s · quitado</string>
     <string name="time_add_server">Añadir servidor</string>
-    <string name="time_ntpd_dhcp_peers">ntpd también consulta %1$s, recibidos por DHCP (use_dhcp).</string>
+    <string name="time_ntpd_dhcp_peers">ntpd también consulta los servidores recibidos por DHCP (use_dhcp): %1$s.</string>
     <string name="time_ntpd_offer">El busybox de este router no tiene ntpd, y nada más aquí mantiene su hora. El ntpd de los repositorios (ISC) lee los ajustes de esta tarjeta; su paquete lo inicia de inmediato y en cada arranque.</string>
     <string name="time_status_other_keeps">%1$s mantiene el reloj</string>
     <string name="time_status_foreign">otro ntpd en ejecución</string>
@@ -1594,7 +1594,7 @@
     <string name="time_dry_disagrees">El router interpreta esta cadena como %1$s, que no es el desfase que la base de datos tz de este teléfono tiene ahora para %2$s.</string>
     <string name="time_pauses_label">PAUSAS · MISMO MOMENTO, NUEVA ZONA</string>
     <string name="time_converted_with">Conversión: %1$s.</string>
-    <string name="time_reload_note">El firewall se recarga después de la zona: nft pasa a UTC, al cargarlas, las horas de %1$s. Sin la recarga, mantendrían la zona anterior hasta la siguiente.</string>
+    <string name="time_reload_note">El firewall se recarga después de la zona: al cargar %1$s, nft pasa sus horas a UTC. Sin la recarga, mantendrían la zona anterior hasta la siguiente.</string>
     <plurals name="time_reload_rules">
         <item quantity="one">%1$d regla con horario (%2$s)</item>
         <item quantity="many">%1$d reglas con horario (%2$s)</item>
@@ -1613,7 +1613,7 @@
     <string name="sshkeys_reason_label_unchanged">la etiqueta no cambió en el router.</string>
     <string name="sshkeys_reason_no_app_key">este router no tiene guardada ninguna clave de la app. Vuelve a añadirlo desde la lista de routers para generar una.</string>
     <string name="sshkeys_add_already">Esa clave ya está instalada.</string>
-    <string name="sshkeys_installed">Instalada %1$s…</string>
+    <string name="sshkeys_installed">Clave instalada: %1$s…</string>
     <string name="sshkeys_removed">Se quitó %1$s</string>
     <string name="sshkeys_rename_same">Esa ya es su etiqueta.</string>
     <string name="sshkeys_renamed">Renombrada como %1$s</string>
@@ -1649,7 +1649,7 @@
     <string name="sshkeys_cd_rename">renombrar</string>
     <string name="sshkeys_cd_protected">protegida</string>
     <string name="sshkeys_tag_this_app">ESTA APP</string>
-    <string name="sshkeys_password_label">INICIO DE SESIÓN CON CONTRASEÑA</string>
+    <string name="sshkeys_password_label">ACCESO CON CONTRASEÑA</string>
     <string name="sshkeys_password_accepted">ACEPTADO</string>
     <string name="sshkeys_password_off">DESACTIVADO</string>
     <string name="sshkeys_password_open">Una contraseña todavía permite entrar, así que las claves de arriba son una comodidad más que un cerrojo.</string>
@@ -1833,7 +1833,7 @@
         <item quantity="many">%1$d comandos</item>
         <item quantity="other">%1$d comandos</item>
     </plurals>
-    <string name="journal_rollback_put_back">configuración anterior restaurada</string>
+    <string name="journal_rollback_put_back">restaurado</string>
     <string name="journal_left_early">Saliste antes de que el router respondiera; puede que el cambio se aplicara igualmente.</string>
     <string name="journal_title_area_change">Cambio en %1$s</string>
     <string name="journal_not_stored">(no guardado: la app no pudo ocultar los secretos de esta entrada)</string>
@@ -1866,7 +1866,7 @@
     <string name="about_section_libraries">BIBLIOTECAS DE CÓDIGO ABIERTO</string>
     <string name="about_libraries_note">Son las versiones con las que se compiló esta app. Toca una biblioteca para abrir la página de su proyecto.</string>
     <string name="about_lib_kotlin">Lenguaje y biblioteca estándar</string>
-    <string name="about_lib_coroutines">Llamadas SSH y actualización en directo fuera del hilo principal</string>
+    <string name="about_lib_coroutines">Llamadas SSH y actualización en vivo fuera del hilo principal</string>
     <string name="about_lib_compose">Todas las pantallas, incluido Material 3</string>
     <string name="about_lib_activity">Host de la actividad y gestión de Atrás</string>
     <string name="about_lib_core">Extensiones de Kotlin para el framework</string>
@@ -1876,7 +1876,7 @@
     <string name="about_lib_jsch">El cliente SSH por el que se ejecuta cada comando en el router</string>
     <string name="about_lib_bouncycastle">curve25519 y ed25519 para JSch en Android</string>
     <string name="about_lib_zxing">Dibuja el código QR que comparte una red Wi-Fi</string>
-    <string name="about_lib_work">La comprobación en segundo plano cada 15 minutos detrás de las alertas y el widget</string>
+    <string name="about_lib_work">La comprobación en segundo plano cada 15 minutos en la que se basan las alertas y el widget</string>
     <string name="about_lib_glance">Dibuja el widget de la pantalla de inicio</string>
 
     <string name="alerts_title">Alertas</string>
@@ -1902,11 +1902,11 @@
     <string name="alerts_home_here">Conectado ahora · donde %1$s respondió por última vez</string>
     <string name="alerts_home_off_wifi">Sin Wi-Fi ahora · las comprobaciones esperan a que vuelva</string>
     <string name="alerts_home_vpn">Hay una VPN activa · el silencio no indica que %1$s esté caído</string>
-    <string name="alerts_home_not_seen">Aún no ha respondido en esta red · será casa cuando responda con su clave</string>
+    <string name="alerts_home_not_seen">Aún no ha respondido en esta red · contará como casa cuando responda con su clave</string>
     <string name="alerts_any_title">Cualquier red</string>
     <string name="alerts_any_sub">Solo para un router al que llegas por VPN: fuera de casa indica «no responde»</string>
-    <string name="alerts_home_note">Android solo da a una app el nombre de la Wi-Fi si tiene acceso a la ubicación configurado como Permitir todo el tiempo, para comprobar en segundo plano. WrtPulse no lo pide. Considera que el teléfono está en casa en la conexión Wi-Fi donde %1$s respondió por última vez con la clave de host guardada para él, así que el silencio en otra red que use la misma dirección no puede dar la alarma. Al volver a esa Wi-Fi, vuelve a contar en cuanto responda. Sin Wi-Fi, la comprobación se omite y no dice nada. Una clave de host distinta en %1$s genera una alerta en cualquier red, una vez por clave: fuera de casa puede ser un dispositivo de otra red, y la alerta lo indica.</string>
-    <string name="alerts_home_ap_note">Si %1$s también es tu punto de acceso Wi-Fi, al desenchufarlo el teléfono pierde esa Wi-Fi y la comprobación se omite como cuando estás fuera de casa: no puede distinguir un router apagado de un teléfono que se ha ido. Avisa cuando el teléfono sigue teniendo la Wi-Fi, desde otro punto de acceso o por Ethernet.</string>
+    <string name="alerts_home_note">Android solo da a una app el nombre de la red Wi-Fi si tiene acceso a la ubicación configurado como Permitir todo el tiempo, para comprobar en segundo plano. WrtPulse no lo pide. Considera que el teléfono está en casa en la conexión Wi-Fi donde %1$s respondió por última vez con la clave de host guardada para él, así que el silencio en otra red que use la misma dirección no puede dar la alarma. Al volver a esa red Wi-Fi, vuelve a contar como casa en cuanto responda. Sin Wi-Fi, la comprobación se omite y no dice nada. Una clave de host distinta en %1$s genera una alerta en cualquier red, una vez por clave: fuera de casa puede ser un dispositivo de otra red, y la alerta lo indica.</string>
+    <string name="alerts_home_ap_note">Si %1$s también es tu punto de acceso Wi-Fi, al desenchufarlo el teléfono pierde ese Wi-Fi y la comprobación se omite como cuando estás fuera de casa: no puede distinguir un router apagado de un teléfono que se ha ido. Avisa cuando el teléfono sigue conectado al Wi-Fi, desde otro punto de acceso o por Ethernet.</string>
     <string name="alerts_last_title">Última comprobación</string>
     <string name="alerts_last_demo">%1$s respondió · 3,1 kB · la próxima hacia las 21:45</string>
     <plurals name="alerts_last_none_yet">
@@ -1974,14 +1974,14 @@
 
     <string name="journal_demo_title_block">Bloquear %1$s hacia %2$s</string>
     <string name="journal_demo_title_zone">Zona %1$s, entrada %2$s → %3$s</string>
-    <string name="journal_demo_title_guest_key">Se cambió la contraseña de la Wi-Fi de invitados</string>
+    <string name="journal_demo_title_guest_key">Se cambió la contraseña del Wi-Fi de invitados</string>
     <string name="journal_demo_title_install">Instalar %1$s</string>
     <string name="journal_demo_screen_rules">Red › Firewall y seguridad › Reglas</string>
     <string name="journal_demo_screen_zones">Red › Firewall y seguridad › Zonas</string>
     <string name="journal_demo_rule_present">regla presente · %1$s</string>
     <string name="journal_demo_unconfirmed">la app no pudo conectar con el router para confirmarlo</string>
-    <string name="journal_demo_why_no_reply">sin respuesta en 15 s · configuración anterior restaurada</string>
-    <string name="journal_demo_why_download">la descarga falló (código de salida %1$d)</string>
+    <string name="journal_demo_why_no_reply">sin respuesta en 15 s · restaurado</string>
+    <string name="journal_demo_why_download">la descarga falló (código %1$d)</string>
 
     <plurals name="journal_cut_chars">
         <item quantity="one">%1$s … (%2$d carácter más)</item>

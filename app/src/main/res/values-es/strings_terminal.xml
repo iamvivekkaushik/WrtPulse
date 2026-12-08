@@ -3,9 +3,9 @@
 <resources>
     <string name="snippets_problem_no_command">Escribe el comando que quieres insertar.</string>
     <plurals name="snippets_problem_too_long">
-        <item quantity="one">%1$d byte como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII cuenta de 2 a 4.</item>
-        <item quantity="many">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII cuenta de 2 a 4.</item>
-        <item quantity="other">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII cuenta de 2 a 4.</item>
+        <item quantity="one">%1$d byte como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
+        <item quantity="many">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
+        <item quantity="other">%1$d bytes como máximo: el shell del router corta una línea más larga. Una letra fuera de ASCII ocupa de 2 a 4.</item>
     </plurals>
     <string name="snippets_problem_no_title">Ponle un título para encontrarlo.</string>
     <string name="snippets_cost_reboot">El router se reinicia. Todo lo conectado a él se desconecta uno o dos minutos y esta sesión termina.</string>
@@ -32,7 +32,7 @@
     <string name="snippets_new">Nuevo fragmento</string>
     <string name="snippets_edit">Editar fragmento</string>
     <string name="snippets_run_title">¿Ejecutar en %1$s?</string>
-    <string name="snippets_cost_unknown">Puede cambiar el router, así que al mantener pulsado se pregunta antes. Los comandos que solo leen se ejecutan al momento.</string>
+    <string name="snippets_cost_unknown">Puede modificar el router, así que al mantener pulsado primero se pide confirmación. Los comandos que solo leen se ejecutan al momento.</string>
     <string name="snippets_label_title">TÍTULO</string>
     <string name="snippets_label_command">COMANDO</string>
     <string name="snippets_save_failed">No se pudo guardar en este teléfono. Inténtalo de nuevo.</string>
@@ -43,7 +43,7 @@
     <string name="snippets_delete_title">¿Eliminar este fragmento?</string>
     <string name="snippets_delete_body">Se elimina de este teléfono y no se puede deshacer. En el router no cambia nada.</string>
     <string name="terminal_log_mesh">mesh: %1$s</string>
-    <string name="terminal_log_committed">uci: confirmado %1$s · recargando wifi…</string>
+    <string name="terminal_log_committed">uci: confirmación de %1$s · recargando wifi…</string>
     <string name="snippets_pack_restart_wifi">Reiniciar Wi-Fi</string>
     <string name="snippets_pack_dhcp_leases">Ver concesiones DHCP</string>
     <string name="snippets_pack_conntrack">Conntrack en tiempo real</string>

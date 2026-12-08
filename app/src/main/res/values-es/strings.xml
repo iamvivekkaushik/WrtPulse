@@ -58,10 +58,10 @@
     <string name="common_view_command">· ver comando</string>
     <string name="common_applied_disarmed">Aplicado — reversión desarmada</string>
     <string name="common_journal_reread">releído tras la recarga, tal como estaba pendiente</string>
-    <string name="common_rollback_disarmed">armada %1$d s · desarmada</string>
-    <string name="common_rollback_armed">armada %1$d s</string>
-    <string name="common_rollback_unconfirmed">armada %1$d s · sin confirmar; el vigilante del router restaura la configuración anterior</string>
-    <string name="common_rollback_put_back">armada %1$d s · el router restauró la configuración anterior</string>
+    <string name="common_rollback_disarmed">armado %1$d s · desarmado</string>
+    <string name="common_rollback_armed">armado %1$d s</string>
+    <string name="common_rollback_unconfirmed">armado %1$d s · sin confirmar; el vigilante del router restaura la configuración anterior</string>
+    <string name="common_rollback_put_back">armado %1$d s · el router restauró la configuración anterior</string>
     <string name="common_off">desactivado</string>
     <string name="common_no_answer">sin respuesta</string>
     <string name="common_set_up">Configurar</string>
@@ -92,15 +92,15 @@
     </plurals>
     <string name="common_hash_mismatch">el hash del archivo en el router no coincide con el del teléfono.</string>
     <string name="common_reading">leyendo…</string>
-    <string name="common_hold_hint">Mantén 3 s para confirmar · suelta para cancelar</string>
-    <string name="common_runs_on_hold"># se ejecuta al mantener</string>
+    <string name="common_hold_hint">Mantén pulsado 3 s para confirmar · suelta para cancelar</string>
+    <string name="common_runs_on_hold"># se ejecuta al mantener pulsado</string>
     <string name="common_no_reply">sin respuesta</string>
     <string name="common_not_connected">No conectado.</string>
     <string name="common_revert_all">Revertir todo</string>
     <string name="common_nothing_runs">Nada se ejecuta hasta que apliques.</string>
     <string name="common_copy">Copiar</string>
     <string name="common_copied_short">Copiado</string>
-    <string name="common_run_again">Ejecutar de nuevo</string>
+    <string name="common_run_again">Volver a ejecutar</string>
     <plurals name="common_hold_for">
         <item quantity="one">Mantén %1$d s</item>
         <item quantity="many">Mantén %1$d s</item>
