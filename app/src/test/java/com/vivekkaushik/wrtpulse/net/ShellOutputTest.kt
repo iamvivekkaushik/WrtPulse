@@ -1,8 +1,11 @@
 package com.vivekkaushik.wrtpulse.net
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -15,6 +18,7 @@ import org.junit.Test
 import java.io.InputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.util.concurrent.Executors
 
 class ShellOutputTest {
 
@@ -107,26 +111,55 @@ class ShellOutputTest {
     }
 
     /**
+     * Collects [output] the way the app does: on a thread of its own (the main thread there),
+     * with the read on IO, so the read runs in a producer coroutine that the collector has to
+     * wait for. Cancels it once the read is waiting, and returns how the collector ended. A
+     * read that the cancel can't end fails this rather than hangs it.
+     */
+    private fun cancelWhileWaiting(output: Flow<String>): Throwable? = runBlocking {
+        val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        try {
+            var failure: Throwable? = null
+            val job = CoroutineScope(main).launch {
+                try {
+                    output.flowOn(Dispatchers.IO).collect { }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            delay(300)
+            assertTrue("the read is waiting", job.isActive)
+            job.cancel()
+            withTimeout(5_000) { job.join() }
+            failure
+        } finally {
+            main.close()
+        }
+    }
+
+    /**
      * A tab closed while its shell sits idle. The read waits on a pipe nothing is written to;
      * cancelling the collector must end it, or the terminal never gets to close the channel.
      */
     @Test
-    fun `cancelling the collector ends a read that waits for output`() = runBlocking {
+    fun `cancelling the collector ends a read that waits for output`() {
         val idle = PipedInputStream(PipedOutputStream())
-        var failure: Throwable? = null
-        // A scope of its own, so a read that can't be ended fails this test rather than hangs it.
-        val job = CoroutineScope(Dispatchers.IO).launch {
-            try {
-                shellOutput(idle, exited = { true }).flowOn(Dispatchers.IO).collect { }
-            } catch (e: SshException) {
-                failure = e
-            }
-        }
-        delay(300)
-        assertTrue("the read is waiting", job.isActive)
-        job.cancel()
-        withTimeout(5_000) { job.join() }
         // The cancel is not mistaken for the link going.
-        assertNull(failure)
+        assertNull(cancelWhileWaiting(shellOutput(idle, exited = { true })))
+    }
+
+    @Test
+    fun `a command's lines come out as they are printed`() = runBlocking {
+        val lines = lineOutput(Chunked(cut("one\ntwo € and\nthree", 6, 9))).toList()
+        assertEquals(listOf("one", "two € and", "three"), lines)
+    }
+
+    /** `logread -f` on a quiet router: the Logs view left must not wait for its next line. */
+    @Test
+    fun `cancelling a follow ends a read that waits for the next line`() {
+        val quiet = PipedInputStream(PipedOutputStream())
+        assertNull(cancelWhileWaiting(lineOutput(quiet)))
     }
 }

@@ -47,6 +47,28 @@ internal fun shellOutput(input: InputStream, exited: () -> Boolean): Flow<String
 }
 
 /**
+ * The lines a command prints (`logread -f`, a firmware download), read off [input] until it
+ * ends. Blocks a thread while it waits, so it is meant to run on an IO dispatcher.
+ *
+ * Cancelling the collector interrupts a read that waits for the next line, as in
+ * [shellOutput]: a follow on a quiet router would otherwise hold the collector — and the
+ * channel — until the router next logged something, and a Logs view left and come back to
+ * would wait behind it.
+ */
+internal fun lineOutput(input: InputStream): Flow<String> = flow {
+    val reader = input.bufferedReader()
+    while (true) {
+        val line = try {
+            runInterruptible { reader.readLine() }
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw e
+        } ?: break
+        emit(line)
+    }
+}
+
+/**
  * UTF-8 text from bytes that arrive in reads of any size. A character whose bytes straddle
  * two reads is held back until the rest of it comes, rather than drawn as replacement
  * characters (U+FFFD) on either side of the cut. Bytes that are not UTF-8 at all still come

@@ -11,12 +11,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -62,32 +60,45 @@ class JschSshClient(
         target: SshTarget,
         auth: SshAuth,
         connectTimeoutMs: Long,
-    ): SshConnection = withContext(io) {
-        val captor = CapturingRepository(alwaysReject = false, store = hostKeys, target = target)
-        val (jsch, session) = newSession(target, captor)
-        when (auth) {
-            is SshAuth.Password -> {
-                val plain = String(auth.password)
-                session.setPassword(plain)
-                session.userInfo = PasswordUserInfo(plain)
-            }
-            is SshAuth.PrivateKey -> jsch.addIdentity(
-                target.label,
-                auth.pem,
-                null,
-                auth.passphrase?.let { String(it).toByteArray() },
-            )
-        }
+    ): SshConnection {
+        var connected: Session? = null
         try {
-            session.connect(connectTimeoutMs.toInt())
-        } catch (e: JSchException) {
-            runCatching { session.disconnect() }
-            captor.rejection?.let { throw it }
-            throw e.toSshException(target)
+            return withContext(io) {
+                val captor = CapturingRepository(alwaysReject = false, store = hostKeys, target = target)
+                val (jsch, session) = newSession(target, captor)
+                when (auth) {
+                    is SshAuth.Password -> {
+                        val plain = String(auth.password)
+                        session.setPassword(plain)
+                        session.userInfo = PasswordUserInfo(plain)
+                    }
+                    is SshAuth.PrivateKey -> jsch.addIdentity(
+                        target.label,
+                        auth.pem,
+                        null,
+                        auth.passphrase?.let { String(it).toByteArray() },
+                    )
+                }
+                try {
+                    session.connect(connectTimeoutMs.toInt())
+                } catch (e: JSchException) {
+                    runCatching { session.disconnect() }
+                    captor.rejection?.let { throw it }
+                    throw e.toSshException(target)
+                }
+                connected = session
+                val key = captor.presented
+                    ?: error("connected to ${target.label} without a host key")
+                JschConnection(target, key, session, io)
+            }
+        } catch (e: CancellationException) {
+            // Cancelled while it dialled — a tab closed while its reopen dialled, a poll left
+            // with the app. The connect can't be interrupted, and a session it made is dropped
+            // on the way back to the caller: hang it up, or it stays signed in on the router,
+            // kept alive by its keepalive thread, with nothing left that could close it.
+            connected?.let { session -> CoroutineScope(io).launch { runCatching { session.disconnect() } } }
+            throw e
         }
-        val key = captor.presented
-            ?: error("connected to ${target.label} without a host key")
-        JschConnection(target, key, session, io)
     }
 
     private fun newSession(target: SshTarget, repo: JschHostKeyRepository): Pair<JSch, Session> {
@@ -236,13 +247,10 @@ private class JschConnection(
         val channel = session.openChannel("exec") as ChannelExec
         try {
             channel.setCommand(command)
-            val reader = channel.inputStream.bufferedReader()
+            // Call the getter before connecting: JSch builds the pipe on first use.
+            val input = channel.inputStream
             channel.connect(10_000)
-            while (currentCoroutineContext().isActive) {
-                val line = reader.readLine() ?: break
-                currentCoroutineContext().ensureActive()
-                emit(line)
-            }
+            emitAll(lineOutput(input))
         } catch (e: JSchException) {
             throw e.toSshException(target)
         } finally {
