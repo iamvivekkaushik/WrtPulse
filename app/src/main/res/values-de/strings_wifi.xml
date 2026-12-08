@@ -5,7 +5,7 @@
     <string name="wifi_journal_screen">Netzwerk › WLAN</string>
     <string name="wifi_journal_subject">WLAN</string>
     <string name="wifi_journal_reread">wireless nach wifi reload neu gelesen</string>
-    <string name="wifi_journal_no_rollback">keins: WLAN-Änderungen schalten kein Rollback scharf</string>
+    <string name="wifi_journal_no_rollback">keiner: WLAN-Änderungen schalten keinen Rollback scharf</string>
     <string name="wifi_interfaces_title">WLAN-Schnittstellen</string>
     <string name="wifi_interfaces_hint_share">Tippen zum Bearbeiten · lange drücken für UCI · wischen zum Teilen oder Löschen</string>
     <string name="wifi_interfaces_hint_delete">Tippen zum Bearbeiten · lange drücken für UCI · Netz wischen zum Löschen</string>
@@ -114,7 +114,7 @@
     <string name="wifi_ap_isolation">Geräte-Isolierung</string>
     <string name="wifi_ap_isolation_body">Geräte in dieser SSID sehen einander nicht</string>
     <string name="wifi_ap_ft">Schnelles Roaming (802.11r)</string>
-    <string name="wifi_ap_ft_body">Übergibt Geräte an jeden anderen AP oder Mesh-Knoten mit dieser SSID und diesem Passwort, statt sie zu trennen. Einige sehr alte Smart-Home-Geräte verweigern eine SSID, auf der es aktiv ist.</string>
+    <string name="wifi_ap_ft_body">Übergibt Geräte an jeden anderen AP oder Mesh-Knoten mit dieser SSID und diesem Passwort, statt sie zu trennen. Einige sehr alte Smart-Home-Geräte verbinden sich nicht mit einer SSID, auf der es aktiv ist.</string>
     <string name="wifi_ap_ft_impossible">Braucht WPA2-PSK oder WPA3: Ein offenes oder WPA1-gemischtes Netzwerk kann keine Übergabe.</string>
     <string name="wifi_ap_mobility_domain">Mobility Domain</string>
     <string name="wifi_ap_domain_moves">Aus der SSID abgeleitet, so wie hostapd es macht. Dieser AP trägt noch die Domain eines früheren Namens; Speichern verschiebt sie, und jeder andere AP oder Knoten namens „%1$s“ passt dann dazu.</string>
@@ -175,7 +175,7 @@
     <string name="wifi_uci_show_key">Passphrase zeigen</string>
     <string name="wifi_uci_hide_key">Passphrase verbergen</string>
 
-    <string name="wifi_delete_uplink">%1$s ist die Upstream-Verbindung dieses Routers. Löschst du sie, ist das Internet des Routers weg, und alles hinter dem Router verliert den Zugang.</string>
+    <string name="wifi_delete_uplink">%1$s ist der Uplink dieses Routers. Löschst du ihn, ist das Internet des Routers weg, und alles hinter dem Router verliert den Zugang.</string>
     <string name="wifi_delete_on_air">%1$s sendet gerade. Löschen entfernt das Netzwerk, und seine Geräte verlieren es — auch dieses Smartphone, falls es in dieser SSID ist.</string>
     <string name="wifi_delete_connected">%1$s ist gerade verbunden. Löschen trennt diese Verbindung.</string>
     <string name="wifi_delete_leaves_network">Das Löschen von %1$s lässt %2$s und seine Firewall-Zone zurück — entferne sie von Hand, wenn nichts anderes sie nutzt.</string>
@@ -185,7 +185,7 @@
     <string name="wifi_radio_enabled_off">Jedes Netzwerk auf diesem Funkmodul ist gespeichert, aber stumm</string>
     <string name="wifi_radio_off_warning">Das meldet LuCI als „Wireless is disabled“. Nichts auf %1$s wird gesendet, bis es eingeschaltet ist.</string>
     <string name="wifi_beamforming">Beamforming</string>
-    <string name="wifi_beamforming_on">Sendungen werden auf jedes Gerät ausgerichtet · su/mu_beamformer, beamformee</string>
+    <string name="wifi_beamforming_on">Übertragungen werden auf jedes Gerät ausgerichtet · su/mu_beamformer, beamformee</string>
     <string name="wifi_beamforming_off">Aus — jeder Frame wird in alle Richtungen gesendet</string>
     <string name="wifi_beamforming_restart">Greift, wenn das Funkmodul beim Anwenden neu startet.</string>
     <plurals name="wifi_radio_networks">
@@ -196,7 +196,7 @@
     <string name="wifi_txpower_auto">Auto</string>
     <string name="wifi_txpower_auto_at">Auto · %1$d dBm</string>
     <string name="wifi_txpower_fixed_later">Feste Werte erscheinen, sobald das Funkmodul läuft.</string>
-    <string name="wifi_txpower_capped">Auf %1$d dBm gesetzt, sendet mit %2$d — die Kalibrierung des Treibers begrenzt es dort.</string>
+    <string name="wifi_txpower_capped">Auf %1$d dBm gesetzt, sendet mit %2$d — mehr lässt die Kalibrierung des Treibers nicht zu.</string>
     <string name="wifi_chart_title">KANAL — %1$s</string>
     <string name="wifi_chart_scanning">wird gescannt…</string>
     <plurals name="wifi_chart_heard_partial">
@@ -228,23 +228,23 @@
     <string name="country_tag_unset">nicht gesetzt</string>
     <string name="country_unset_body">Es ist keine Domäne gesetzt. Der Treiber fällt auf die Welt-Domäne zurück, die strengste, die es gibt.</string>
     <string name="country_no_radios">keine Funkmodule</string>
-    <string name="country_warn_disagree">Die Funkmodule sind sich bei der Domäne nicht einig. Ein Router steht in einem Land, daher lohnt sich die Korrektur, egal welcher Wert stimmt.</string>
+    <string name="country_warn_disagree">Die Funkmodule sind sich bei der Domäne nicht einig. Ein Router steht nur in einem Land, daher lohnt sich die Korrektur, egal welcher Wert stimmt.</string>
     <string name="country_warn_partial">Einige Funkmodule haben keine Domäne gesetzt. Sie fallen auf die Welt-Domäne zurück und laufen daher eingeschränkter als die anderen — ein Land hier zu wählen setzt sie alle.</string>
     <string name="country_already_set">Ist schon so gesetzt.</string>
     <string name="country_section_pending">WÜRDE ANGEWENDET</string>
     <plurals name="country_other_pending">
-        <item quantity="one">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderung. Anwenden hier übernimmt sie mit — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
-        <item quantity="other">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderungen. Anwenden hier übernimmt sie mit — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
+        <item quantity="one">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderung. Beim Anwenden hier wird sie ebenfalls committet — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
+        <item quantity="other">Es gibt noch %1$d weitere vorgemerkte WLAN-Änderungen. Beim Anwenden hier werden sie ebenfalls committet — prüfe sie vorher unter Netzwerk, wenn du das nicht willst.</item>
     </plurals>
     <string name="country_apply">Anwenden</string>
     <string name="country_discard">Diese Änderung verwerfen</string>
     <string name="country_tag_current">AKTUELL</string>
-    <string name="country_warn_channel_illegal">%1$s ist fest auf Kanal %2$d gesetzt, den %3$s nicht erlaubt. Stell es auf auto, sonst kommt das Funkmodul nicht wieder hoch.</string>
+    <string name="country_warn_channel_illegal">%1$s ist fest auf Kanal %2$d gesetzt, den %3$s nicht erlaubt. Stell den Kanal auf auto, sonst kommt das Funkmodul nicht wieder hoch.</string>
     <string name="country_warn_channel_14">%1$s ist fest auf Kanal 14 gesetzt, den nur Japan erlaubt.</string>
     <string name="country_warn_channel_pinned">%1$s ist fest auf Kanal %2$d gesetzt. Erlaubt %3$s ihn nicht, bleibt das Funkmodul aus — auto ist beim Wechsel der Domäne die sichere Wahl.</string>
     <string name="country_warn_world">Die Welt-Domäne ist die Schnittmenge der Regeln aller Länder, also die strengste Einstellung, und kann Kanäle streichen, die du heute nutzt.</string>
     <string name="country_warn_power">Die Domäne begrenzt auch die Sendeleistung, die Reichweite kann sich also in beide Richtungen ändern.</string>
-    <string name="country_warn_no_database">Diese App hat keine Rechtsdatenbank Kanal für Kanal — der Treiber des Routers entscheidet. Kommt ein Funkmodul nicht zurück, stell seinen Kanal auf auto.</string>
+    <string name="country_warn_no_database">Diese App hat keine Datenbank der erlaubten Kanäle je Land — der Treiber des Routers entscheidet. Kommt ein Funkmodul nicht zurück, stell seinen Kanal auf auto.</string>
 
     <string name="guest_label">Gast-WLAN</string>
     <string name="iot_label">IoT-WLAN</string>
@@ -281,7 +281,7 @@
     <string name="guest_label_bands_24">BÄNDER — STANDARDMÄSSIG NUR 2.4 GHz</string>
     <string name="guest_isolate">Geräte isolieren</string>
     <string name="guest_isolate_note">Gäste sehen einander nicht — nur das Internet.</string>
-    <string name="iot_isolate_note">Geräte sehen einander nicht. Standardmäßig aus — Hubs, Casting und Lampen brauchen das oft.</string>
+    <string name="iot_isolate_note">Geräte sehen einander nicht. Standardmäßig aus — Hubs, Casting und Lampen müssen sich oft gegenseitig sehen.</string>
     <string name="guest_create_summary">Gäste bekommen %1$s · nur Internet · angewendet auf wireless, network, dhcp, firewall.</string>
     <string name="iot_create_summary">Geräte bekommen %1$s · Internet, aus deinem LAN erreichbar · angewendet auf wireless, network, dhcp, firewall.</string>
     <string name="guest_creating">Wird angelegt…</string>

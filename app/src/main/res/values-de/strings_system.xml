@@ -177,7 +177,7 @@
     <string name="system_country_sub">Legt fest, welche WLAN-Kanäle &amp; Sendeleistung erlaubt sind</string>
     <string name="system_country_unset">nicht gesetzt</string>
     <string name="system_biometric">Biometrische Sperre</string>
-    <string name="system_biometric_sub">Displaysperre schützt gespeicherte Anmeldungen beim Start</string>
+    <string name="system_biometric_sub">Displaysperre schützt gespeicherte Zugangsdaten beim Start</string>
     <string name="system_row_ssh_keys">SSH-Schlüssel</string>
     <string name="system_ssh_keys_app">App-Schlüssel aktiv</string>
     <string name="system_ssh_keys_none">keiner — Passwort wird verwendet</string>
@@ -273,7 +273,7 @@
     <string name="backup_block_send">Sende das Archiv zuerst an den Router.</string>
     <string name="backup_block_tar_refused">tar auf dem Router konnte dieses Archiv nicht lesen: %1$s. Das Entpacken würde mittendrin scheitern.</string>
     <string name="backup_block_tar_empty">tar auf dem Router hat im Archiv nichts gefunden.</string>
-    <string name="backup_warn_other_router">Das Archiv stammt von „%1$s“; dieser Router ist „%2$s“. Nach der Wiederherstellung hört dieser Router auf diesen Namen und übernimmt diese Konfiguration.</string>
+    <string name="backup_warn_other_router">Das Archiv stammt von „%1$s“; dieser Router ist „%2$s“. Nach der Wiederherstellung trägt dieser Router den Namen aus dem Archiv und übernimmt dessen Konfiguration.</string>
     <string name="backup_warn_lan">Es setzt die LAN-Adresse auf %1$s. Der gespeicherte Eintrag für %2$s funktioniert nach dem Neustart nicht mehr — füge den Router unter %1$s neu hinzu.</string>
     <string name="backup_warn_host_key">Es enthält einen SSH-Host-Schlüssel. Stammt es von einem anderen Router, meldet die App beim nächsten Mal einen geänderten Schlüssel; nach dieser Wiederherstellung ist das zu erwarten und kein Zeichen für einen Angriff.</string>
     <string name="backup_warn_replaces">Jede Datei im Archiv ersetzt die Kopie auf dem Router. Alles, was seit der Sicherung geändert wurde, geht verloren.</string>
@@ -328,7 +328,7 @@
         <item quantity="other">%1$d Pakete werden neu installiert…</item>
     </plurals>
     <string name="firmware_done_reinstalled">%1$s neu installiert</string>
-    <string name="firmware_reinstall_exited">Fehlgeschlagen: der Paketmanager endete mit Code %1$d</string>
+    <string name="firmware_reinstall_exited">Fehlgeschlagen: Der Paketmanager endete mit Code %1$d</string>
     <string name="firmware_no_room">das Image braucht %1$d MB, aber in /tmp sind nur %2$d MB frei. /tmp ist RAM, und ein abgeschnittenes Image ist der klassische Weg, einen Router unbrauchbar zu machen.</string>
     <string name="firmware_watch_answered">%1$s %2$s hat geantwortet · %3$d s</string>
     <string name="firmware_watch_no_answer">%1$s Verbindung zu %2$s — keine Antwort · %3$d s</string>
@@ -365,7 +365,7 @@
     <string name="backup_auto">Automatische Sicherung vor Änderungen</string>
     <plurals name="backup_auto_body">
         <item quantity="one">Snapshot auf dieses Smartphone vor jedem Anwenden · behält %1$d, ältere werden gelöscht</item>
-        <item quantity="other">Snapshot auf dieses Smartphone vor jedem Anwenden · behält die letzten %1$d, älteste werden gelöscht</item>
+        <item quantity="other">Snapshot auf dieses Smartphone vor jedem Anwenden · behält die letzten %1$d, ältere werden gelöscht</item>
     </plurals>
     <string name="backup_section_restore">WIEDERHERSTELLEN</string>
     <string name="backup_sheet_title">Was eine Sicherung ausführt</string>
@@ -435,8 +435,8 @@
     <string name="firmware_latest_installed">Neuestes Release bereits installiert. owut kann %1$s mit den neuesten Paketen neu bauen.</string>
     <string name="firmware_latest_installed_it">Neuestes Release bereits installiert. owut kann es mit den neuesten Paketen neu bauen.</string>
     <plurals name="firmware_user_packages">
-        <item quantity="one">%1$d Paket, das du installiert hast, ist nicht im Standard-Image: %2$s. owut nimmt es in den Build mit; nach einem einfachen Flash neu installieren.</item>
-        <item quantity="other">%1$d Pakete, die du installiert hast, sind nicht im Standard-Image: %2$s. owut nimmt sie in den Build mit; nach einem einfachen Flash neu installieren.</item>
+        <item quantity="one">%1$d Paket, das du installiert hast, ist nicht im Standard-Image: %2$s. owut nimmt es in den Build mit; nach normalem Flashen neu installieren.</item>
+        <item quantity="other">%1$d Pakete, die du installiert hast, sind nicht im Standard-Image: %2$s. owut nimmt sie in den Build mit; nach normalem Flashen neu installieren.</item>
     </plurals>
     <string name="firmware_run">ausführen</string>
     <string name="firmware_check_again_lower">erneut prüfen</string>
@@ -513,7 +513,7 @@
     <string name="firmware_flashing_body_router">Der Befehl ist gesendet und die Verbindung ist weg — das ist zu erwarten. WrtPulse versucht SSH alle %1$d s erneut, bis der Router antwortet.</string>
     <string name="firmware_watch_image">Image auf dem Router</string>
     <string name="firmware_watch_started">sysupgrade gestartet · SSH-Sitzung geschlossen · das ist normal</string>
-    <string name="firmware_watch_waiting">Warte auf den Router — neuer Versuch alle %1$d s</string>
+    <string name="firmware_watch_waiting">Warten auf den Router — neuer Versuch alle %1$d s</string>
     <plurals name="firmware_watch_gave_up">
         <item quantity="one">Keine Antwort nach %1$d Minute</item>
         <item quantity="other">Keine Antwort nach %1$d Minuten</item>
@@ -557,7 +557,7 @@
     <string name="packages_title_remove">%1$s entfernen</string>
     <string name="packages_title_upgrade">%1$s aktualisieren</string>
     <string name="packages_done_refreshed">Paketliste aktualisiert</string>
-    <string name="packages_block_critical">%1$s gehört dazu, wie der Router bootet und wie diese App ihn erreicht. Es aus einer Listenzeile heraus zu entfernen, macht die App nicht.</string>
+    <string name="packages_block_critical">%1$s wird gebraucht, damit der Router bootet und diese App ihn erreicht. Aus einer Listenzeile heraus entfernt die App es nicht.</string>
     <string name="packages_warn_wifi">Das WLAN fällt aus, bis ein Ersatz installiert ist. Erreichst du diesen Router per WLAN, verlierst du ihn.</string>
     <string name="packages_warn_kmod">Kernelmodule sind gegen den laufenden Kernel gebaut — um eines neu zu installieren, braucht es einen Feed, der noch genau zu diesem Build passt.</string>
     <string name="packages_warn_luci">Die LuCI-Weboberfläche verliert diese Komponente.</string>
@@ -575,7 +575,7 @@
         <item quantity="one">Liste %1$d T. alt</item>
         <item quantity="other">Liste %1$d T. alt</item>
     </plurals>
-    <string name="packages_remove_depended">Ein anderes installiertes Paket hängt davon ab. Entferne zuerst dieses.</string>
+    <string name="packages_remove_depended">Ein anderes installiertes Paket hängt davon ab. Entferne zuerst das andere Paket.</string>
     <string name="packages_remove_refused">%1$s hat das Entfernen abgelehnt.</string>
     <string name="packages_remove_nothing">%1$s hat unter diesem Namen nichts zu entfernen.</string>
     <plurals name="packages_tab_installed">
@@ -610,7 +610,7 @@
     <string name="packages_update_to">Update auf %1$s</string>
     <string name="packages_upgrade">Aktualisieren</string>
     <string name="packages_asking">Router wird gefragt…</string>
-    <string name="packages_resolving">Installation wird aufgelöst…</string>
+    <string name="packages_resolving">Abhängigkeiten werden aufgelöst…</string>
     <string name="packages_pulls_in">Zieht nach: %1$s</string>
     <string name="packages_service_started">Sein Dienst wird ebenfalls gestartet, falls das Paket einen mitbringt.</string>
     <string name="packages_asking_remove">Wird ermittelt, was wegfallen würde…</string>
@@ -639,7 +639,7 @@
     <string name="cron_warn_radio">Ein ausgeschaltetes Funkmodul schaltet jedes Netzwerk darauf mit ab, Mesh-Verbindungen eingeschlossen.</string>
     <string name="cron_warn_twins">%1$s läuft auch auf %2$s. Dieses Zeitfenster schaltet nur %3$s aus; füge für jedes eines hinzu, um das ganze Netzwerk abzuschalten.</string>
     <string name="cron_twin">%1$s (%2$s)</string>
-    <string name="cron_twin_other_radio">ein anderes Funkmodul (%1$s)</string>
+    <string name="cron_twin_other_radio">einem anderen Funkmodul (%1$s)</string>
     <string name="cron_warn_client_mode">Über %1$s verbindet sich dieser Router mit einem anderen Netzwerk (Client-Modus). Ausgeschaltet verliert er diesen Uplink.</string>
     <string name="cron_explain_reboot">→ Neustart um %1$s + 70 s, %2$s</string>
     <string name="cron_explain_next_morning">→ aus um %1$s, wieder an um %2$s am nächsten Morgen</string>
@@ -658,20 +658,20 @@
     </plurals>
     <string name="cron_done_on">Eingeschaltet: aus %1$s zurückgelesen.</string>
     <string name="cron_done_off">Ausgeschaltet: aus %1$s zurückgelesen, wo seine Zeilen auskommentiert bleiben.</string>
-    <string name="cron_done_deleted">Gelöscht: in %2$s ist keine Zeile mit Markierung wrtpulse:%1$s mehr übrig.</string>
-    <string name="cron_not_written_line">Nichts geschrieben: eine Zeile stammt nicht von der App.</string>
+    <string name="cron_done_deleted">Gelöscht: In %2$s ist keine Zeile mit Markierung wrtpulse:%1$s mehr übrig.</string>
+    <string name="cron_not_written_line">Nichts geschrieben: Eine Zeile stammt nicht von der App.</string>
     <string name="cron_write_failed">Schreiben fehlgeschlagen: %1$s</string>
     <string name="cron_not_written_said">Nichts geschrieben: %1$s. Lies neu und versuche es erneut.</string>
-    <string name="cron_not_written_changed">Nichts geschrieben: die crontab hat sich seit dem Lesen geändert. Lies neu und versuche es erneut.</string>
-    <string name="cron_reread_failed">Der Befehl lief (Exit-Code %1$d), aber die crontab konnte nicht neu gelesen werden: %2$s</string>
+    <string name="cron_not_written_changed">Nichts geschrieben: Die crontab hat sich seit dem Lesen geändert. Lies neu und versuche es erneut.</string>
+    <string name="cron_reread_failed">Der Befehl lief (Exit %1$d), aber die crontab konnte nicht neu gelesen werden: %2$s</string>
     <string name="cron_no_change">Die crontab zeigt die Änderung nicht.</string>
-    <string name="cron_no_change_exit">Die crontab zeigt die Änderung nicht: der Befehl endete mit Code %1$d.</string>
-    <string name="cron_no_change_exit_said">Die crontab zeigt die Änderung nicht: der Befehl endete mit Code %1$d, %2$s.</string>
+    <string name="cron_no_change_exit">Die crontab zeigt die Änderung nicht: Der Befehl endete mit Code %1$d.</string>
+    <string name="cron_no_change_exit_said">Die crontab zeigt die Änderung nicht: Der Befehl endete mit Code %1$d, %2$s.</string>
     <plurals name="cron_others_unchanged">
         <item quantity="one">Die %1$d andere Zeile wurde unverändert zurückgelesen, in derselben Reihenfolge.</item>
         <item quantity="other">Die %1$d anderen Zeilen wurden unverändert zurückgelesen, in derselben Reihenfolge.</item>
     </plurals>
-    <string name="cron_others_differ">Die anderen Zeilen weichen vom letzten Lesen ab: etwas anderes hat die Datei zwischendurch geändert.</string>
+    <string name="cron_others_differ">Die anderen Zeilen weichen vom letzten Lesen ab: Etwas anderes hat die Datei zwischendurch geändert.</string>
     <string name="cron_crond_ok">cron neu gestartet: crond läuft und startet beim Booten.</string>
     <string name="cron_crond_not_enabled">crond läuft, aber cron ist beim Booten nicht aktiviert.</string>
     <string name="cron_crond_idle">crond läuft nicht; ohne Jobs in der Datei wird nichts verpasst.</string>
@@ -685,7 +685,7 @@
     <string name="cron_jobs_none">Noch keine. Die Jobs der App erscheinen hier, jeweils in der Datei markiert, damit sie sie wiederfindet.</string>
     <string name="cron_also">AUSSERDEM IN DIESER DATEI</string>
     <string name="cron_read_only">schreibgeschützt</string>
-    <string name="cron_footer">Jobs laufen auf dem Router, ob diese App offen ist oder nicht, zur Ortszeit des Routers. Ein WLAN-Aus wird in /etc/config/wireless gespeichert, sodass ein Neustart innerhalb des Zeitfensters das Netzwerk aus lässt, bis seine „an“-Zeile läuft.</string>
+    <string name="cron_footer">Jobs laufen auf dem Router, ob diese App offen ist oder nicht, zur Ortszeit des Routers. Ein WLAN-Aus wird in /etc/config/wireless gespeichert, sodass ein Neustart innerhalb des Zeitfensters das Netzwerk ausgeschaltet lässt, bis seine „an“-Zeile läuft.</string>
     <string name="cron_status_none">kein cron auf diesem Router</string>
     <string name="cron_status_running">cron läuft</string>
     <string name="cron_status_stopped">cron läuft nicht</string>
@@ -700,10 +700,10 @@
         <item quantity="one">%1$d Job von hier</item>
         <item quantity="other">%1$d Jobs von hier</item>
     </plurals>
-    <string name="cron_no_init">%1$s fehlt. Das cron von OpenWrt ist crond aus busybox, Teil des Basissystems und kein Paket, das die App anbieten kann; ein Router ohne braucht also eine Firmware, die es enthält.</string>
+    <string name="cron_no_init">%1$s fehlt. Das cron von OpenWrt ist crond aus busybox, Teil des Basissystems und kein Paket, das die App anbieten kann; ein Router ohne cron braucht also eine Firmware, die es enthält.</string>
     <string name="cron_starts_on_file">cron startet erst, wenn in /etc/crontabs eine Datei liegt. Einen Zeitplan hinzuzufügen legt sie an und startet cron.</string>
     <string name="cron_not_running">Die Datei enthält Jobs, aber crond läuft nicht, also läuft keiner davon. Der nächste Schreibvorgang hier startet ihn neu.</string>
-    <string name="cron_zone_note">Cron liest Uhr und Zeitzone des Routers (System › Uhrzeit, #16): eine falsche Zeitzone führt jeden Job zur falschen Stunde aus.</string>
+    <string name="cron_zone_note">Cron liest Uhr und Zeitzone des Routers (System › Uhrzeit, #16): Eine falsche Zeitzone führt jeden Job zur falschen Stunde aus.</string>
     <string name="cron_job_reboot">Neustart</string>
     <string name="cron_job_wifi">WLAN aus · %1$s</string>
     <string name="cron_switched_off">ausgeschaltet</string>
@@ -712,14 +712,14 @@
     <string name="cron_next_off">nächstes Aus %1$s</string>
     <string name="cron_next_on">nächstes An %1$s</string>
     <string name="cron_inside_off">Im Zeitfenster: %1$s ist gerade aus (disabled \'1\').</string>
-    <string name="cron_inside_on">Im Zeitfenster, aber %1$s ist an: es wurde nach Beginn des Zeitfensters hinzugefügt oder eingeschaltet.</string>
+    <string name="cron_inside_on">Im Zeitfenster, aber %1$s ist an: Es wurde nach Beginn des Zeitfensters hinzugefügt oder eingeschaltet.</string>
     <string name="cron_tag_this_app">DIESE APP</string>
     <string name="cron_tag_other">ANDERE</string>
     <string name="cron_action">AKTION</string>
     <string name="cron_action_reboot">NEUSTART</string>
     <string name="cron_action_wifi">WLAN AUS</string>
     <string name="cron_network">NETZWERK</string>
-    <string name="cron_days_on">AN</string>
+    <string name="cron_days_on">TAGE</string>
     <string name="cron_days_off_during">AUS WÄHREND</string>
     <string name="cron_adds_to">ERGÄNZT %1$s</string>
     <string name="cron_hide_command">Ganzen Befehl ausblenden</string>
@@ -728,10 +728,10 @@
     <string name="cron_clock_now">Uhr und Zeitzone des Routers bestimmen, wann das läuft: jetzt %1$s.</string>
     <string name="cron_clock_reboot">Der Neustart wartet 70 s über die Minute hinaus und aktualisiert vorher den Zeitstempel von /etc/banner, damit ein Router ohne Batterie-Uhr nicht in derselben Minute wieder hochkommt und erneut neu startet.</string>
     <string name="cron_clock_wifi">Der Aus-Zustand wird in /etc/config gespeichert, sodass ein Neustart im Zeitfenster ihn nicht aufhebt.</string>
-    <string name="cron_clock_inside">Das Zeitfenster läuft gerade: bis zur nächsten Aus-Zeit ändert sich nichts.</string>
+    <string name="cron_clock_inside">Das Zeitfenster läuft gerade: Bis zur nächsten Aus-Zeit ändert sich nichts.</string>
     <string name="cron_no_named">kein benanntes Netzwerk</string>
     <string name="cron_off_now">gerade aus</string>
-    <string name="cron_named_only">Nur benannte Sektionen: eine unbenannte (@wifi-iface[1]) verschiebt sich, wenn ein Netzwerk hinzukommt. Mesh-Verbindungen sind ausgenommen.</string>
+    <string name="cron_named_only">Nur benannte Sektionen: Eine unbenannte (@wifi-iface[1]) verschiebt sich, wenn ein Netzwerk hinzukommt. Mesh-Verbindungen sind ausgenommen.</string>
     <string name="cron_confirm_delete_reboot">Neustart löschen?</string>
     <string name="cron_confirm_delete_wifi">WLAN aus · %1$s löschen?</string>
     <string name="cron_confirm_on_reboot">Neustart einschalten?</string>
@@ -837,7 +837,7 @@
     <string name="schedule_warn_ahead">Der Router rechnet in %1$s, %2$s vor diesem Smartphone. Die Zeitfenster laufen nach der Uhr des Routers:</string>
     <string name="schedule_warn_ahead_example">Der Router rechnet in %1$s, %2$s vor diesem Smartphone. Die Zeitfenster laufen nach der Uhr des Routers: %3$s dort ist %4$s hier.</string>
     <string name="schedule_warn_rules">Die Zeitzone des Routers stimmt heute mit der dieses Smartphones überein, stellt aber an anderen Tagen anders auf Sommerzeit um, daher liegen die Zeitfenster einen Teil des Jahres daneben.</string>
-    <string name="schedule_open_time">Zeitzone und NTP des Routers in Uhrzeit einstellen ›</string>
+    <string name="schedule_open_time">Zeitzone und NTP des Routers unter Uhrzeit einstellen ›</string>
 
     <string name="leds_journal_screen">System › LEDs</string>
     <string name="leds_name_power">Power</string>
@@ -880,13 +880,13 @@
     <string name="leds_pattern_custom">Eigene</string>
     <string name="leds_state_internet">Internet</string>
     <string name="leds_state_internet_body">Eine Standardroute ist aktiv und eine öffentliche Adresse antwortet</string>
-    <string name="leds_state_upstream">Upstream, kein Internet</string>
+    <string name="leds_state_upstream">Uplink, kein Internet</string>
     <string name="leds_state_upstream_body">Route und Link sind da, nichts antwortet</string>
-    <string name="leds_state_down">Kein Upstream</string>
+    <string name="leds_state_down">Kein Uplink</string>
     <string name="leds_state_down_body">Keine Standardroute, oder ihr Link hat kein Trägersignal</string>
     <string name="leds_current_internet">Internet</string>
-    <string name="leds_current_upstream">Upstream, kein Internet</string>
-    <string name="leds_current_down">kein Upstream</string>
+    <string name="leds_current_upstream">Uplink, kein Internet</string>
+    <string name="leds_current_down">keinen Uplink</string>
     <string name="leds_mode_default">Board-Standard</string>
     <string name="leds_mode_off">Aus</string>
     <string name="leds_mode_on">An</string>
@@ -944,19 +944,19 @@
     <string name="leds_watch_running_no_boot">Läuft · zeigt %1$s · nicht beim Booten</string>
     <string name="leds_watch_stopped_boot">Gestoppt · startet beim Booten</string>
     <string name="leds_watch_installed_stopped">Installiert · gestoppt</string>
-    <string name="leds_legacy">Auf diesem Router läuft ein von Hand installierter ledwatch-Dienst. Installierst du den Wächter von hier, ersetzt er ihn.</string>
+    <string name="leds_legacy">Auf diesem Router gibt es einen von Hand installierten ledwatch-Dienst. Installierst du den Wächter von hier aus, ersetzt er ihn.</string>
     <string name="leds_lens">Linse</string>
     <string name="leds_lens_none">Keine LEDs gewählt</string>
     <string name="leds_lens_about">Die LEDs hinter einem gemeinsamen Fenster. Die Farben unten sind, was sie zusammen ergeben — eine rote, grüne und blaue LED hinter einer Linse ergeben sieben.</string>
     <string name="leds_lens_chip">%1$s · %2$s</string>
     <string name="leds_lens_chip_no_colour">%1$s · keine Farbe</string>
     <string name="leds_lens_too_few">Diese Linse kann drei Zustände nicht unterscheiden. Wähle mehr LEDs oder eine mehrfarbige.</string>
-    <string name="leds_check_every">Prüfen alle</string>
+    <string name="leds_check_every">Prüfintervall</string>
     <string name="leds_seconds">%1$d s</string>
     <string name="leds_save">Farben speichern</string>
     <string name="leds_install">Auf Router installieren</string>
     <string name="leds_remove_watch">Wächter entfernen</string>
-    <string name="leds_watch_about">Installiert ein kleines Skript und einen procd-Dienst (START 97, bleibt bei Upgrades erhalten). Er pingt 1.1.1.1, 8.8.8.8 und 9.9.9.9 über das Upstream-Gerät.</string>
+    <string name="leds_watch_about">Installiert ein kleines Skript und einen procd-Dienst (START 97, bleibt bei Upgrades erhalten). Er pingt 1.1.1.1, 8.8.8.8 und 9.9.9.9 über das Uplink-Gerät.</string>
     <string name="leds_showing">zeigt…</string>
     <string name="leds_preview">Vorschau</string>
     <string name="leds_tag_watch">WÄCHTER</string>
@@ -1060,12 +1060,12 @@
     <string name="rootpw_failed_refused">passwd hat es abgelehnt: %1$s</string>
     <string name="rootpw_failed_unchanged">passwd wurde sauber beendet, aber der root-Eintrag in %1$s hat sich nicht geändert.</string>
     <string name="rootpw_unproven_no_check">dropbear lehnt Passwort-Anmeldungen als root ab und der root-Eintrag konnte nicht neu gelesen werden, also konnte nichts das neue Passwort prüfen. Die gespeicherte Anmeldung blieb unverändert.</string>
-    <string name="rootpw_unproven_refused">Eine neue Anmeldung als root mit dem neuen Passwort wurde abgelehnt. Die gespeicherte Anmeldung blieb unverändert, und diese Sitzung ist noch angemeldet: setze es erneut.</string>
-    <string name="rootpw_unproven_refused_moved">Eine neue Anmeldung als root mit dem neuen Passwort wurde abgelehnt, obwohl sich der root-Eintrag geändert hat. Die gespeicherte Anmeldung blieb unverändert, und diese Sitzung ist noch angemeldet: setze es erneut.</string>
+    <string name="rootpw_unproven_refused">Eine neue Anmeldung als root mit dem neuen Passwort wurde abgelehnt. Die gespeicherte Anmeldung blieb unverändert, und diese Sitzung ist noch angemeldet: Setze es erneut.</string>
+    <string name="rootpw_unproven_refused_moved">Eine neue Anmeldung als root mit dem neuen Passwort wurde abgelehnt, obwohl sich der root-Eintrag geändert hat. Die gespeicherte Anmeldung blieb unverändert, und diese Sitzung ist noch angemeldet: Setze es erneut.</string>
     <string name="rootpw_unproven_no_login">Keine neue Anmeldung zum Prüfen möglich: %1$s. Die gespeicherte Anmeldung blieb unverändert; diese Sitzung ist noch angemeldet.</string>
     <string name="rootpw_title">Root-Passwort</string>
     <string name="rootpw_connect">Verbinde dich mit einem Router, um sein Root-Passwort zu setzen.</string>
-    <string name="rootpw_no_passwd">Auf diesem Router gibt es kein passwd, also nichts, womit sich das Passwort setzen ließe. Im Standard-OpenWrt ist es Teil von busybox; dieser Build wurde ohne es erstellt.</string>
+    <string name="rootpw_no_passwd">Auf diesem Router gibt es kein passwd, also nichts, womit sich das Passwort setzen ließe. Im Standard-OpenWrt ist es Teil von busybox; dieser Build wurde ohne passwd erstellt.</string>
     <string name="rootpw_label_new">NEUES PASSWORT</string>
     <string name="rootpw_cd_hide">Passwort verbergen</string>
     <string name="rootpw_cd_show">Passwort anzeigen</string>
@@ -1085,12 +1085,12 @@
     <string name="rootpw_plan_by_shadow">erneutes Lesen von /etc/shadow</string>
     <string name="rootpw_plan_by_login">eine neue Anmeldung als root</string>
     <string name="rootpw_key_note">Ein Schlüssel kann sich bei diesem Router anmelden, daher ließen sich Passwort-Anmeldungen in Dropbear abschalten, sobald du sicher bist, dass der Schlüssel funktioniert.</string>
-    <string name="rootpw_key_link">SSH-Schlüssel zeigt die Befehle</string>
+    <string name="rootpw_key_link">Die Befehle stehen unter SSH-Schlüssel</string>
     <string name="rootpw_checking">Wird geprüft…</string>
     <string name="rootpw_check_again">Erneut prüfen</string>
     <string name="rootpw_setting">Wird gesetzt…</string>
     <string name="rootpw_set">Root-Passwort setzen</string>
-    <string name="rootpw_takes_effect">Wirkt sofort; kein Neustart. Alles andere, das sich als root mit Passwort anmeldet, braucht das neue.</string>
+    <string name="rootpw_takes_effect">Wirkt sofort; kein Neustart. Alles andere, was sich als root mit Passwort anmeldet, braucht das neue.</string>
     <string name="rootpw_set_by_login">Passwort gesetzt — durch eine neue Anmeldung als root verifiziert</string>
     <string name="rootpw_set_by_shadow">Passwort gesetzt — root-Eintrag in /etc/shadow neu gelesen. Dropbear lehnt Passwort-Anmeldungen als root ab, daher konnte keine neue Anmeldung es testen.</string>
     <string name="rootpw_detail_key">Die App meldet sich weiter mit ihrem eigenen Schlüssel an.</string>
@@ -1200,7 +1200,7 @@
     <string name="reset_resetting">WIRD ZURÜCKGESETZT — NICHT AUSSCHALTEN</string>
     <string name="reset_erasing">Einstellungen werden gelöscht…</string>
     <string name="reset_away">firstboot läuft und die Verbindung ist weg — das ist zu erwarten. Der Router startet als frische Installation unter %1$s neu, mit neuem Host-Schlüssel, und erscheint daher als neuer Eintrag statt als dieser.</string>
-    <string name="reset_settings_on_phone">Deine Einstellungen liegen auf diesem Smartphone als %1$s — stelle sie unter Sichern &amp; wiederherstellen wieder her, sobald der Router erneut hinzugefügt ist.</string>
+    <string name="reset_settings_on_phone">Deine Einstellungen liegen auf diesem Smartphone als %1$s — stell sie unter Sichern &amp; wiederherstellen wieder her, sobald der Router erneut hinzugefügt ist.</string>
     <string name="reset_started">Zurücksetzen gestartet — der Router startet neu.</string>
     <string name="reset_started_dropped">Zurücksetzen gestartet — die Verbindung ist abgebrochen, das ist zu erwarten.</string>
     <string name="reset_error_read">Konnte nicht lesen, was ein Zurücksetzen löschen würde: %1$s</string>
@@ -1264,9 +1264,9 @@
         <item quantity="other">Nach %1$d s von der App gestoppt.</item>
     </plurals>
     <string name="diag_ends_count">er endet von selbst, wenn seine Anzahl erreicht ist</string>
-    <string name="diag_ends_hops">er endet von selbst an seinem Hop-Limit</string>
+    <string name="diag_ends_hops">er endet von selbst, wenn sein Hop-Limit erreicht ist</string>
     <string name="diag_ends_query">er endet von selbst, wenn seine Abfrage abläuft</string>
-    <string name="diag_ends_limit">er endet von selbst an seinem eigenen Limit</string>
+    <string name="diag_ends_limit">er endet von selbst, wenn sein eigenes Limit erreicht ist</string>
     <string name="diag_label_output">AUSGABE</string>
     <string name="diag_output_empty">Die Ausgabe des Routers erscheint hier, während er sie ausgibt.</string>
     <string name="diag_share_title">Ausgabe teilen</string>
@@ -1352,7 +1352,7 @@
     <string name="time_installed_ntp_off">Installiert — NTP ist aus, daher startet ntpd, sobald es eingeschaltet wird.</string>
     <string name="time_installed_no_server">Installiert — kein Zeitserver gesetzt, daher startet ntpd, sobald einer hinzugefügt wird.</string>
     <string name="time_installed_not_running">Installiert, aber ntpd läuft nicht.</string>
-    <string name="time_clock_cause">Die Uhr des Routers liegt %1$s, und die Feeds werden über HTTPS geladen: Nach dieser Uhr sind ihre Zertifikate eventuell noch nicht gültig, was wohl der Grund für den Fehler ist. Stell die Uhr des Routers und versuche es erneut; solange ntpd fehlt, stellt %2$s im Terminal-Tab sie.</string>
+    <string name="time_clock_cause">Die Uhr des Routers liegt %1$s, und die Feeds werden über HTTPS geladen: Nach dieser Uhr sind ihre Zertifikate eventuell noch nicht gültig, was wohl der Grund für den Fehler ist. Stell die Uhr des Routers und versuche es erneut; solange ntpd fehlt, kannst du sie im Terminal-Tab mit %2$s stellen.</string>
     <string name="time_sync_busy">%1$s läuft bereits; ein zweiter Daemon würde mit ihm um die Uhr kämpfen.</string>
     <string name="time_sync_busy_foreign">Ein anderer ntpd läuft bereits; ein zweiter würde mit ihm um die Uhr kämpfen.</string>
     <string name="time_sync_other_keeps">%1$s stellt die Uhr dieses Routers mit eigenen Einstellungen; diese Karte steuert nur sysntpd und ISC ntpd.</string>
@@ -1432,8 +1432,8 @@
     <string name="time_clock_router">ROUTER</string>
     <string name="time_clock_phone">DIESES SMARTPHONE</string>
     <plurals name="time_clocks_agree">
-        <item quantity="one">Uhren stimmen auf %1$d s überein</item>
-        <item quantity="other">Uhren stimmen auf %1$d s überein</item>
+        <item quantity="one">Uhren stimmen bis auf %1$d s überein</item>
+        <item quantity="other">Uhren stimmen bis auf %1$d s überein</item>
     </plurals>
     <string name="time_router_clock_off">Router-Uhr geht %1$s</string>
     <string name="time_not_compared">Uhren nicht verglichen</string>
@@ -1486,7 +1486,7 @@
     <string name="time_install_ntpd">ntpd installieren</string>
     <string name="time_syncing">Wird synchronisiert…</string>
     <string name="time_sync_now">Jetzt synchronisieren</string>
-    <string name="time_sync_after_change">Jetzt synchronisieren nutzt das NTP des Routers im aktuellen Stand: Wende die NTP-Änderung zuerst an oder verwirf sie.</string>
+    <string name="time_sync_after_change">„Jetzt synchronisieren“ nutzt das NTP des Routers im aktuellen Stand: Wende die NTP-Änderung zuerst an oder verwirf sie.</string>
     <string name="time_add_title">Zeitserver hinzufügen</string>
     <string name="time_add_hint">pool.ntp.org oder eine Adresse</string>
     <string name="time_add_error">Ein Hostname oder eine IP-Adresse, die noch nicht in der Liste ist.</string>
@@ -1495,12 +1495,12 @@
     <string name="time_review_title">Zeiteinstellungen prüfen</string>
     <string name="time_review_blurb">Das läuft beim Anwenden auf dem Router: der Batch, sein Commit, dann das Neuladen, das ihn aktiv macht. Keine Verbindung bricht ab und nichts startet neu.</string>
     <string name="time_review_reload_only"># uci enthält diese Zone bereits; nur das Neuladen läuft</string>
-    <string name="time_dry_run_label">TESTLAUF · NICHTS ÄNDERT SICH</string>
+    <string name="time_dry_run_label">PROBELAUF · NICHTS ÄNDERT SICH</string>
     <string name="time_dry_running">läuft auf dem Router…</string>
     <string name="time_dry_disagrees">Der Router liest diesen String als %1$s, was nicht der Offset ist, den die tz-Datenbank dieses Smartphones jetzt für %2$s hat.</string>
     <string name="time_pauses_label">PAUSEN · GLEICHER ZEITPUNKT, NEUE ZONE</string>
     <string name="time_converted_with">Umgerechnet mit: %1$s.</string>
-    <string name="time_reload_note">Die Firewall lädt nach der Zone neu: %1$s prüfen die Uhrzeit, und nft rechnet diese Zeiten beim Laden in UTC um. Ohne das behielten sie bis zum nächsten Neuladen die alte Zone.</string>
+    <string name="time_reload_note">Die Firewall lädt nach der Zone neu: Bei %1$s zählt die Uhrzeit, und nft rechnet diese Zeiten beim Laden in UTC um. Ohne das bliebe es bis zum nächsten Neuladen bei der alten Zone.</string>
     <plurals name="time_reload_rules">
         <item quantity="one">%1$d Regel mit Zeitplan (%2$s)</item>
         <item quantity="other">%1$d Regeln mit Zeitplan (%2$s)</item>
@@ -1516,7 +1516,7 @@
     <string name="sshkeys_reason_still_there">der Schlüssel ist noch in der Datei.</string>
     <string name="sshkeys_reason_gone">der Schlüssel ist nicht mehr in der Datei.</string>
     <string name="sshkeys_reason_label_unchanged">die Bezeichnung hat sich auf dem Router nicht geändert.</string>
-    <string name="sshkeys_reason_no_app_key">für diesen Router ist kein App-Schlüssel gespeichert. Füge ihn über die Routerliste neu hinzu, um einen zu erzeugen.</string>
+    <string name="sshkeys_reason_no_app_key">für diesen Router ist kein App-Schlüssel gespeichert. Füge den Router über die Routerliste neu hinzu, um einen Schlüssel zu erzeugen.</string>
     <string name="sshkeys_add_already">Dieser Schlüssel ist bereits installiert.</string>
     <string name="sshkeys_installed">%1$s… installiert</string>
     <string name="sshkeys_removed">%1$s entfernt</string>
@@ -1614,7 +1614,7 @@
     <string name="keyimport_detail_gone">neu gelesen: er ist weg</string>
     <string name="keyimport_detail_maybe_there">er ist eventuell noch in der Datei</string>
     <string name="keyimport_detail_refused">der Router hat den Schlüssel abgelehnt</string>
-    <string name="keyimport_detail_proof_exit">angemeldet, aber %1$s endete mit %2$d</string>
+    <string name="keyimport_detail_proof_exit">angemeldet, aber %1$s endete mit Code %2$d</string>
     <string name="keyimport_failed_not_landed">Der Schlüssel ist nicht in authorized_keys angekommen, daher wurde nichts gewechselt.</string>
     <string name="keyimport_failed_not_kept">Der Schlüssel funktioniert, aber WrtPulse konnte ihn nicht auf diesem Smartphone speichern, daher wurde nichts gewechselt.</string>
     <string name="keyimport_refused_auth">Der Router hat eine Anmeldung mit diesem Schlüssel abgelehnt, daher wurde nichts gewechselt.</string>
@@ -1707,7 +1707,7 @@
     <string name="journal_scope">%1$s · auf diesem Smartphone · letzte %2$d · Geheimnisse maskiert</string>
     <string name="journal_reading">Journal wird gelesen…</string>
     <string name="journal_empty">Von diesem Smartphone wurde noch nichts auf diesen Router angewendet. Jede Änderung, die du anwendest, erscheint hier: was sich geändert hat, die Befehle und was der Router behalten hat.</string>
-    <string name="journal_empty_area">Noch nichts in %1$s.</string>
+    <string name="journal_empty_area">Noch nichts im Bereich %1$s.</string>
     <string name="journal_demo">Demo-Router. Verbinde dich mit einem Router, dann wird hier jede Änderung aufgelistet, die du darauf anwendest.</string>
     <string name="journal_day_today">HEUTE · %1$s</string>
     <string name="journal_day_yesterday">GESTERN · %1$s</string>
@@ -1795,7 +1795,7 @@
     <string name="alerts_flash_pct">%1$d%%</string>
     <string name="alerts_firmware_title">Firmware-Update verfügbar</string>
     <string name="alerts_firmware_sub">Fragt owut auf dem Router, einmal am Tag</string>
-    <string name="alerts_owut_checking">Prüfe, ob %1$s owut hat, für die Firmware-Warnung…</string>
+    <string name="alerts_owut_checking">Für die Firmware-Warnung wird geprüft, ob %1$s owut hat…</string>
     <string name="alerts_owut_none">Keine Firmware-Warnung: %1$s hat kein owut, um den Upgrade-Server zu fragen.</string>
     <string name="alerts_section_home">NUR ZU HAUSE PRÜFEN</string>
     <string name="alerts_home_title">Eigenes Netz von %1$s</string>
@@ -1804,8 +1804,8 @@
     <string name="alerts_home_vpn">Ein VPN ist aktiv · Stille heißt nicht, dass %1$s ausgefallen ist</string>
     <string name="alerts_home_not_seen">In diesem Netz noch keine Antwort gesehen · gilt als Zuhause, sobald er mit seinem Schlüssel antwortet</string>
     <string name="alerts_any_title">Jedes Netz</string>
-    <string name="alerts_any_sub">Nur für einen Router, den du über ein VPN erreichst: unterwegs meldet er „antwortet nicht“</string>
-    <string name="alerts_home_note">Android gibt einer App den WLAN-Namen nur mit Standortzugriff, für Prüfungen im Hintergrund auf „Immer zulassen“ gestellt. WrtPulse fragt nicht danach. Es wertet das Smartphone als zu Hause in der WLAN-Verbindung, in der %1$s zuletzt mit dem dafür hinterlegten Host-Schlüssel geantwortet hat, damit Stille in einem anderen Netz mit derselben Adresse keinen Alarm auslösen kann. Nach erneutem Verbinden mit diesem WLAN zählt es wieder, sobald er antwortet. Ohne WLAN wird die Prüfung übersprungen und meldet nichts. Ein anderer Host-Schlüssel unter %1$s löst in jedem Netz eine Warnung aus, einmal pro Schlüssel: unterwegs kann es das Gerät eines anderen Netzes sein, und die Warnung sagt das.</string>
+    <string name="alerts_any_sub">Nur für einen Router, den du über ein VPN erreichst: Unterwegs meldet er „antwortet nicht“</string>
+    <string name="alerts_home_note">Android gibt einer App den WLAN-Namen nur mit Standortzugriff, für Prüfungen im Hintergrund auf „Immer zulassen“ gestellt. WrtPulse fragt nicht danach. Es wertet das Smartphone als zu Hause in der WLAN-Verbindung, in der %1$s zuletzt mit dem dafür hinterlegten Host-Schlüssel geantwortet hat, damit Stille in einem anderen Netz mit derselben Adresse keinen Alarm auslösen kann. Nach erneutem Verbinden mit diesem WLAN zählt es wieder, sobald der Router antwortet. Ohne WLAN wird die Prüfung übersprungen und meldet nichts. Ein anderer Host-Schlüssel unter %1$s löst in jedem Netz eine Warnung aus, einmal pro Schlüssel: Unterwegs kann es das Gerät eines anderen Netzes sein, und die Warnung sagt das.</string>
     <string name="alerts_home_ap_note">Wenn %1$s auch dein WLAN-Access-Point ist, verliert das Smartphone beim Ausstecken dieses WLAN, und die Prüfung wird übersprungen wie immer, wenn du nicht zu Hause bist: Sie kann einen ausgeschalteten Router nicht von einem Smartphone unterscheiden, das weg ist. Sie warnt, wenn das Smartphone das WLAN noch hat, über einen separaten Access Point oder Ethernet.</string>
     <string name="alerts_last_title">Letzte Prüfung</string>
     <string name="alerts_last_demo">%1$s hat geantwortet · 3,1 kB · nächste gegen 21:45</string>
@@ -1834,7 +1834,7 @@
     <string name="alerts_line_away_vpn">ein VPN ist aktiv · Stille hier heißt nicht, dass er ausgefallen ist</string>
     <string name="alerts_line_away_not_seen">in diesem Netz noch keine Antwort gesehen · Stille heißt nicht, dass er ausgefallen ist</string>
     <string name="alerts_line_away_other">nicht das Netz, in dem er zuletzt geantwortet hat · Stille heißt nicht, dass er ausgefallen ist</string>
-    <string name="alerts_line_stranger_key">ein Host mit anderem Schlüssel antwortet unter der Adresse von %1$s · nicht das Netz, in dem er zuletzt geantwortet hat</string>
+    <string name="alerts_line_stranger_key">ein Host mit anderem Schlüssel antwortet unter der Adresse von %1$s · nicht das Netz, in dem der Router zuletzt geantwortet hat</string>
     <string name="alerts_line_skipped">übersprungen · nicht im WLAN</string>
 
     <string name="alerts_channel_name">Router-Warnungen</string>
@@ -1842,7 +1842,7 @@
     <string name="alerts_notify_down_title">%1$s antwortet nicht</string>
     <string name="alerts_notify_down_since">Keine SSH-Antwort seit %1$s</string>
     <string name="alerts_notify_down">Keine SSH-Antwort</string>
-    <string name="alerts_notify_refused_title">%1$s hat die Anmeldung abgelehnt</string>
+    <string name="alerts_notify_refused_title">%1$s hat die gespeicherte Anmeldung abgelehnt</string>
     <string name="alerts_notify_refused">Öffne WrtPulse, um dich erneut anzumelden</string>
     <string name="alerts_notify_key_title">%1$s zeigt einen anderen Host-Schlüssel</string>
     <string name="alerts_notify_key">WrtPulse hat sich nicht angemeldet. Öffne die App, um die Schlüssel zu vergleichen.</string>
