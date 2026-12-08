@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -82,6 +83,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -92,6 +95,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -142,6 +146,33 @@ internal fun keyPayload(text: String, ctrl: Boolean, shift: Boolean, alt: Boolea
         else -> text
     }
     return if (alt) ESC + base else base
+}
+
+/**
+ * A drag along the space bar, between two readings of the finger: the x the next arrow key is
+ * measured from, and whether the touch has become a drag yet.
+ */
+internal data class SpaceDrag(val anchor: Float, val dragging: Boolean = false)
+
+/**
+ * The drag once the finger is at [x], and the arrow keys that move owes: negative for left,
+ * positive for right. The first takes [enter] of travel, so a tap that slips a little is still
+ * a space; each one after that takes [step], measured from where the last one fired, so a slow
+ * drag and a fast one over the same distance send the same keys.
+ */
+internal fun SpaceDrag.movedTo(x: Float, enter: Float, step: Float): Pair<SpaceDrag, Int> {
+    var anchor = anchor
+    var dragging = dragging
+    var keys = 0
+    while (true) {
+        val stride = if (dragging) step else enter
+        if (abs(x - anchor) < stride) break
+        val direction = if (x > anchor) 1 else -1
+        anchor += direction * stride
+        dragging = true
+        keys += direction
+    }
+    return SpaceDrag(anchor, dragging) to keys
 }
 
 /** Hold-to-repeat timings, matched to the platform keyboard's feel. */
@@ -324,6 +355,12 @@ private val CARET_RESERVE = 9.dp
 
 /** A bar rather than a block: mid-line it sits between two glyphs and must hide neither. */
 private val CARET_WIDTH = 2.dp
+private val CARET_HEIGHT = 14.dp
+
+/** One column of the grid, in pixels, measured off the mono face rather than assumed. */
+private fun monoAdvance(measurer: TextMeasurer): Float =
+    measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
+        PROBE_CHARS.toFloat()
 
 internal fun termMetricsFor(available: Dp): TermMetrics {
     // Ctrl/Esc/arrows matter more in a shell than tall letter keys, so they are the last thing
@@ -345,9 +382,7 @@ private fun rememberPtySize(width: Dp, height: Dp, metrics: TermMetrics): IntSiz
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     return remember(width, height, metrics, measurer, density) {
-        val advance =
-            measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
-                PROBE_CHARS.toFloat()
+        val advance = monoAdvance(measurer)
         with(density) {
             val textWidth = (width - metrics.outputPad * 2 - CARET_RESERVE).toPx()
             val textHeight = (height - chromeHeight(metrics.squeeze, metrics.showExtraKeys) -
@@ -361,27 +396,43 @@ private fun rememberPtySize(width: Dp, height: Dp, metrics: TermMetrics): IntSiz
 }
 
 /**
- * Where the caret goes on the cursor row, in pixels from the row's left edge: the leading edge
- * of the glyph at [col], read off the row as it is laid out, so a glyph the mono face has to
- * borrow from another font does not throw it off. Past the text — the shell can park the
- * cursor there — it carries on in whole columns. The bar straddles the boundary, as a text
- * caret does, except at column 0 where it would be cut off.
+ * The row the cursor is on, with the caret drawn over it at [col] (#91) rather than after its
+ * text: an arrow key moves the shell's cursor back into the line.
+ *
+ * The caret's place is read off the row's own layout, the one on screen, so it lands on the
+ * right visual line of a row that has soft-wrapped (one typed in a wider window, or one of
+ * double-width glyphs), and a glyph the mono face borrows from another font does not throw it
+ * off. Past the text, where the shell can park the cursor, it carries on in whole columns. The
+ * bar straddles the boundary between two glyphs, as a text caret does, except at column 0
+ * where it would be cut off.
  */
 @Composable
-private fun caretOffset(line: AnnotatedString, col: Int): Int {
+private fun CursorRow(line: AnnotatedString, row: Int, col: Int) {
     val measurer = rememberTextMeasurer()
-    val barWidth = with(LocalDensity.current) { CARET_WIDTH.toPx() }
-    return remember(line, col, measurer, barWidth) {
-        val inText = col.coerceIn(0, line.length)
-        val x = if (line.isEmpty()) 0f else {
-            measurer.measure(line, TERM_TEXT, softWrap = false).getHorizontalPosition(inText, true)
+    val advance = remember(measurer) { monoAdvance(measurer) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Box {
+        Text(line, style = TERM_TEXT, onTextLayout = { layout = it })
+        DisableSelection {
+            Box(
+                // Read at placement, after the text beside it has been measured, so the caret
+                // moves in the same frame as the text it belongs to.
+                Modifier.offset {
+                    val drawn = layout ?: return@offset IntOffset.Zero
+                    val inText = col.coerceIn(0, drawn.layoutInput.text.length)
+                    val at = drawn.getCursorRect(inText)
+                    val x = at.left + (col - inText) * advance - CARET_WIDTH.toPx() / 2
+                    val y = at.top + (at.height - CARET_HEIGHT.toPx()) / 2
+                    IntOffset(x.roundToInt().coerceAtLeast(0), y.roundToInt())
+                }
+            ) {
+                // Every move restarts the blink in its solid half, so the caret can be followed
+                // while it travels instead of vanishing for half of each cycle.
+                key(row, col) {
+                    BlinkingCaret(width = CARET_WIDTH, height = CARET_HEIGHT, color = Term.Accent)
+                }
+            }
         }
-        val past = col - inText
-        val beyond = if (past <= 0) 0f else {
-            past * measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
-                PROBE_CHARS.toFloat()
-        }
-        (x + beyond - barWidth / 2).roundToInt().coerceAtLeast(0)
     }
 }
 
@@ -421,8 +472,18 @@ fun TerminalScreen(
     var lastEchoLength by remember { mutableIntStateOf(-1) }
     var unchangedRepeats by remember { mutableIntStateOf(0) }
 
+    // A finger is down on the space bar and its space has not gone out yet: the bar types on
+    // release, since until then the touch may turn into a drag. Not state — nothing draws it.
+    val spaceOwed = remember { booleanArrayOf(false) }
+
     fun sendKey(text: String) {
         if (engine == null) return
+        // Every other key types on touch. One struck while the space bar is still down, as
+        // two thumbs do, would overtake the space, so the space goes out ahead of it.
+        if (spaceOwed[0]) {
+            spaceOwed[0] = false
+            sendKey(" ")
+        }
         val payload = keyPayload(text, ctrl, shift, alt)
         // Every modifier is one-shot: it applies to this key and lets go. In the symbol layer
         // shift is a page, not a modifier, and stays until the layer is left.
@@ -438,6 +499,9 @@ fun TerminalScreen(
         val metrics = termMetricsFor(maxHeight)
         val pty = rememberPtySize(maxWidth, maxHeight, metrics)
         LaunchedEffect(sessions, pty) { sessions?.resize(pty.width, pty.height) }
+        // A terminal runs left to right whatever the system language: columns count from the
+        // left edge, and a mirrored layout would put the caret and the keys on the wrong side.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.fillMaxSize()) {
             // tab strip
             Row(
@@ -541,7 +605,12 @@ fun TerminalScreen(
             // session
             val scroll = rememberScrollState()
             if (engine != null) {
-                LaunchedEffect(engine.screen.size, engine.current, engine.status) {
+                // The cursor's place is a key too: an arrow key changes nothing else, and it
+                // should still bring a caret that was scrolled out of sight back into view.
+                LaunchedEffect(
+                    engine.screen.size, engine.current, engine.status,
+                    engine.cursorRow, engine.cursorCol,
+                ) {
                     scroll.scrollTo(scroll.maxValue)
                 }
             }
@@ -558,17 +627,7 @@ fun TerminalScreen(
                     // a command that wrapped across rows.
                     engine.screen.forEachIndexed { i, line ->
                         if (i == engine.cursorRow) {
-                            // Drawn over the row at the cursor's column (#91), not after its
-                            // text: an arrow key moves the shell's cursor back into the line.
-                            val caretX = caretOffset(line, engine.cursorCol)
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                Text(line, style = TERM_TEXT)
-                                DisableSelection {
-                                    Box(Modifier.offset { IntOffset(caretX, 0) }) {
-                                        BlinkingCaret(width = CARET_WIDTH, color = Term.Accent)
-                                    }
-                                }
-                            }
+                            CursorRow(line, row = i, col = engine.cursorCol)
                         } else {
                             Text(line, style = TERM_TEXT)
                         }
@@ -594,7 +653,7 @@ fun TerminalScreen(
                             buildAnnotatedString { append(promptPrefix); append(pendingCommand) },
                             style = TERM_TEXT,
                         )
-                        BlinkingCaret(width = CARET_WIDTH, color = Term.Accent)
+                        BlinkingCaret(width = CARET_WIDTH, height = CARET_HEIGHT, color = Term.Accent)
                     }
                 }
             }
@@ -635,7 +694,23 @@ fun TerminalScreen(
                     sendKey(DEL)
                 },
                 onEnter = { sendKey("\r") },
+                onSpaceHeld = { held ->
+                    if (held) {
+                        spaceOwed[0] = true
+                    } else if (spaceOwed[0]) {
+                        spaceOwed[0] = false
+                        sendKey(" ")
+                    }
+                },
+                onSpaceDropped = { spaceOwed[0] = false },
+                // Straight to the shell: a drag is not a keystroke, so it neither takes an
+                // armed Ctrl, Alt or Shift nor uses it up before the key it was meant for.
+                onArrow = { direction ->
+                    val arrow = ESC + if (direction < 0) "[D" else "[C" // i18n-keep-all: arrow key escape sequences
+                    if (engine != null) scope.launch { engine.send(arrow) }
+                },
             )
+        }
         }
         // snippets overlay — a black scrim in both themes, since what it dims is the terminal
         AnimatedVisibility(snippetsOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(140))) {
@@ -1398,6 +1473,12 @@ private fun TerminalKeyboard(
     onKey: (String) -> Unit,
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
+    /** True when a finger lands on the space bar; false when it lifts having typed a space. */
+    onSpaceHeld: (Boolean) -> Unit,
+    /** The touch on the space bar became a drag, or was taken away: no space is owed for it. */
+    onSpaceDropped: () -> Unit,
+    /** One arrow key from a drag along the space bar: -1 for left, 1 for right. */
+    onArrow: (Int) -> Unit,
 ) {
     Column(
         Modifier
@@ -1430,9 +1511,7 @@ private fun TerminalKeyboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TermKey(if (symbols) "abc" else "?123", 1.6f, h, alt = true, small = true, onTap = onSymbols) // i18n-keep: keyboard layout
-            TermSpaceKey(5.5f, h, onSpace = { onKey(" ") }) { direction ->
-                onKey(ESC + if (direction < 0) "[D" else "[C") // i18n-keep-all: arrow key escape sequences
-            }
+            TermSpaceKey(5.5f, h, onSpaceHeld, onSpaceDropped, onArrow)
             TermKey(".", 1f, h) { onKey(".") }
             TermKeyEnter(1.6f, h, onEnter)
         }
@@ -1484,22 +1563,29 @@ private val SWIPE_STEP = 10.dp
 /**
  * The space bar, which is also how the cursor is moved when the extra-keys row has no room
  * (#91): a drag along it sends an arrow key for every [SWIPE_STEP] travelled. A plain tap
- * types a space, on release rather than on touch, since only then is it known not to be a drag.
+ * types a space, on release rather than on touch, since only then is it known not to be a
+ * drag; [onHeld] brackets that wait, so whoever sends the keys can let the space out early
+ * when another key is struck first.
  */
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TermSpaceKey(
     weight: Float,
     height: Dp,
-    onSpace: () -> Unit,
+    /** True on touch; false on a release that types the space. */
+    onHeld: (Boolean) -> Unit,
+    /** The touch became a drag or was cancelled: it types no space. */
+    onDropped: () -> Unit,
     /** One arrow key: -1 for left, 1 for right. */
     onArrow: (Int) -> Unit,
 ) {
     var pressed by remember { mutableStateOf(false) }
     val glow = strikeGlow(pressed)
     val view = LocalView.current
-    val space by rememberUpdatedState(onSpace)
+    val held by rememberUpdatedState(onHeld)
+    val dropped by rememberUpdatedState(onDropped)
     val arrow by rememberUpdatedState(onArrow)
-    val hint = mono(11.5f, 400, lerp(Wrt.TermKeyText.copy(alpha = 0.45f), Term.OnAccent, glow))
+    // The chevrons are the only sign that the bar drags, so they get the full key-text colour.
+    val hint = mono(11.5f, 400, lerp(Wrt.TermKeyText, Term.OnAccent, glow))
     Row(
         Modifier
             .weight(weight)
@@ -1512,8 +1598,8 @@ private fun androidx.compose.foundation.layout.RowScope.TermSpaceKey(
                     val down = awaitFirstDown()
                     pressed = true
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    var anchor = down.position.x
-                    var dragging = false
+                    held(true)
+                    var drag = SpaceDrag(down.position.x)
                     var lifted = false
                     try {
                         while (true) {
@@ -1524,19 +1610,19 @@ private fun androidx.compose.foundation.layout.RowScope.TermSpaceKey(
                             }
                             // The key owns its finger: nothing behind it gets to scroll or page.
                             change.consume()
-                            // The first stride is longer, so a tap that slips a little is still a space.
-                            while (abs(change.position.x - anchor) >= if (dragging) step else enter) {
-                                val direction = if (change.position.x > anchor) 1 else -1
-                                anchor = if (dragging) anchor + direction * step else change.position.x
-                                dragging = true
-                                arrow(direction)
+                            val (next, keys) = drag.movedTo(change.position.x, enter, step)
+                            if (next.dragging && !drag.dragging) dropped()
+                            drag = next
+                            repeat(abs(keys)) {
+                                arrow(if (keys < 0) -1 else 1)
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
                         }
                     } finally {
                         pressed = false
+                        // A release that was never a drag types the space; anything else owes none.
+                        if (lifted && !drag.dragging) held(false) else dropped()
                     }
-                    if (lifted && !dragging) space()
                 }
             }
             .padding(horizontal = 10.dp),
