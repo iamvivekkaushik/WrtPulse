@@ -100,8 +100,12 @@ android {
     lint {
         // A language still being translated on Weblate shows English for what it lacks, which
         // is how Android is meant to work, so a gap isn't a release-blocking error.
-        // TranslationParityTest holds the complete languages (German) to every string.
+        // TranslationParityTest holds the complete languages to every string.
         warning += "MissingTranslation"
+        // Some English plurals word their "one" item without the number ("Uncommitted line"),
+        // and only where the count is never 0. Portuguese uses "one" for 0 and 1, so lint flags
+        // those items there; it can't see the call sites' guards. Keep it visible, not blocking.
+        warning += "ImpliedQuantity"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

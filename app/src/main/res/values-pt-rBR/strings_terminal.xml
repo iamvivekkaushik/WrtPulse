@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brazilian Portuguese (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">Digite o comando a inserir.</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="one">No máximo %1$d byte: o shell do roteador corta uma linha mais longa. Uma letra fora do ASCII conta de 2 a 4.</item>
+        <item quantity="many">No máximo %1$d bytes: o shell do roteador corta uma linha mais longa. Uma letra fora do ASCII conta de 2 a 4.</item>
+        <item quantity="other">No máximo %1$d bytes: o shell do roteador corta uma linha mais longa. Uma letra fora do ASCII conta de 2 a 4.</item>
+    </plurals>
+    <string name="snippets_problem_no_title">Dê um título para encontrá-lo.</string>
+    <string name="snippets_cost_reboot">O roteador reinicia. Tudo nele cai por um ou dois minutos, e esta sessão termina.</string>
+    <string name="snippets_cost_wifi_down">O Wi-Fi do roteador fica desligado até ser religado. Os dispositivos no Wi-Fi perdem a rede, inclusive este celular, se estiver no Wi-Fi.</string>
+    <string name="snippets_cost_network">A rede do roteador reinicia. Todos os dispositivos nela caem por alguns segundos, inclusive este celular, e este terminal pode perder a conexão.</string>
+    <string name="snippets_cost_wifi">Todas as redes Wi-Fi do roteador reiniciam. Os dispositivos no Wi-Fi caem por alguns segundos, inclusive este celular, se estiver no Wi-Fi, e este terminal pode perder a conexão.</string>
+    <string name="snippets_cost_dnsmasq">DNS e DHCP param enquanto o dnsmasq reinicia: as consultas na rede falham por um instante.</string>
+    <string name="snippets_cost_wireguard_key">Ele mostra uma chave privada do WireGuard na tela, onde qualquer pessoa que veja este celular pode lê-la.</string>
+    <string name="terminal_cd_snippets">trechos</string>
+    <string name="terminal_reconnecting">Reconectando…</string>
+    <string name="terminal_reconnect">Reconectar</string>
+    <string name="terminal_shell_exited">O shell foi encerrado.</string>
+    <string name="terminal_new_shell">Abrir um novo shell</string>
+
+    <string name="snippets_title">Trechos</string>
+    <string name="snippets_hint">Tocar insere no prompt. Manter pressionado executa.</string>
+    <string name="snippets_section_yours">SEUS</string>
+    <string name="snippets_section_recent">RECENTES · ESTA SESSÃO</string>
+    <string name="snippets_section_pack">KIT OPENWRT</string>
+    <string name="snippets_search">Buscar trechos</string>
+    <string name="snippets_cd_clear_search">limpar busca</string>
+    <string name="snippets_cd_insert">inserir</string>
+    <string name="snippets_cd_run">executar</string>
+    <string name="snippets_refused">Fora do prompt do shell, então nada foi executado.</string>
+    <string name="snippets_new">Novo trecho</string>
+    <string name="snippets_edit">Editar trecho</string>
+    <string name="snippets_run_title">Executar em %1$s?</string>
+    <string name="snippets_cost_unknown">Ele pode alterar o roteador, então manter pressionado pede confirmação antes. Comandos que só leem são executados na hora.</string>
+    <string name="snippets_label_title">TÍTULO</string>
+    <string name="snippets_label_command">COMANDO</string>
+    <string name="snippets_save_failed">Não foi possível salvar neste celular. Tente de novo.</string>
+    <string name="snippets_kept_here">Guardado neste celular, não no roteador.</string>
+    <string name="snippets_only_for">Só para %1$s</string>
+    <string name="snippets_only_on">Ativado: oferecido só em %1$s</string>
+    <string name="snippets_only_off">Desativado: oferecido em todos os roteadores</string>
+    <string name="snippets_delete_title">Excluir este trecho?</string>
+    <string name="snippets_delete_body">Ele é excluído deste celular e não há como desfazer. Nada muda no roteador.</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: confirmou %1$s · recarregando o wifi…</string>
+
+    <string name="snippets_pack_restart_wifi">Reiniciar Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">Mostrar concessões DHCP</string>
+    <string name="snippets_pack_conntrack">Conntrack ao vivo</string>
+    <string name="snippets_pack_restart_dnsmasq">Reiniciar dnsmasq</string>
+    <string name="snippets_pack_free_space">Espaço livre</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brazilian Portuguese (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Status do roteador</string>
+    <string name="widget_description">Taxa de download/upload, dispositivos e tempo ativo de um roteador salvo, atualizados a cada 15 minutos enquanto você está no Wi-Fi.</string>
+
+    <string name="widget_note_waiting_wifi">aguardando o Wi-Fi dele</string>
+    <string name="widget_note_waiting_first">aguardando a primeira verificação</string>
+    <string name="widget_note_waiting_answer">aguardando resposta</string>
+    <string name="widget_note_down">não responde</string>
+    <string name="widget_note_off_wifi">fora do Wi-Fi</string>
+    <string name="widget_note_away">sem resposta nesta rede</string>
+    <string name="widget_note_average">média de %1$s</string>
+    <string name="widget_note_rate_next">taxa após a próxima verificação</string>
+    <string name="widget_note_key_changed">chave do host mudou · abra o app</string>
+    <string name="widget_note_key_elsewhere">outra chave responde aqui · abra o app</string>
+    <string name="widget_note_refused">login recusado</string>
+    <string name="widget_note_confirm_key">confirme a chave dele no app</string>
+    <string name="widget_note_no_sign_in">nenhum login salvo</string>
+    <string name="widget_updated">atualizado: %1$s</string>
+    <string name="widget_from">dados de %1$s</string>
+    <string name="widget_preview_updated">atualizado: 21:07</string>
+    <string name="widget_refreshing">atualizando…</string>
+    <string name="widget_cd_refresh">Atualizar %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivos</item>
+        <item quantity="other">%1$d dispositivos</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s dispositivos</string>
+    <string name="widget_cell_clients">DISPOSITIVOS</string>
+    <string name="widget_cell_uptime">TEMPO ATIVO</string>
+    <string name="widget_unset_title">Nenhum roteador</string>
+    <string name="widget_unset_body">O roteador deste widget foi removido do WrtPulse. Mantenha o widget pressionado para escolher outro ou removê-lo.</string>
+
+    <string name="widget_config_title">Widget do roteador</string>
+    <string name="widget_config_intro">Taxa de download/upload, dispositivos e tempo ativo na tela inicial. Tocar no widget abre o Painel desse roteador.</string>
+    <string name="widget_config_none">Nenhum roteador salvo ainda. Adicione um no WrtPulse primeiro e depois coloque o widget de novo.</string>
+    <string name="widget_config_section">MOSTRAR</string>
+    <plurals name="widget_config_cost">
+        <item quantity="one">Para mantê-lo atualizado, a cada %1$d minuto o celular abre uma sessão SSH curta com o roteador e lê cerca de 20 kB, fazendo login com as credenciais salvas sem pedir o bloqueio de tela. Ele só lê e (a menos que os alertas deste roteador estejam configurados para verificar de qualquer rede) só no Wi-Fi ou na Ethernet, a mesma verificação de rede doméstica dos alertas. O botão de atualizar faz uma verificação na hora. Remova o widget, com todos os alertas desativados, e nada roda em segundo plano.</item>
+        <item quantity="many">Para mantê-lo atualizado, a cada %1$d minutos o celular abre uma sessão SSH curta com o roteador e lê cerca de 20 kB, fazendo login com as credenciais salvas sem pedir o bloqueio de tela. Ele só lê e (a menos que os alertas deste roteador estejam configurados para verificar de qualquer rede) só no Wi-Fi ou na Ethernet, a mesma verificação de rede doméstica dos alertas. O botão de atualizar faz uma verificação na hora. Remova o widget, com todos os alertas desativados, e nada roda em segundo plano.</item>
+        <item quantity="other">Para mantê-lo atualizado, a cada %1$d minutos o celular abre uma sessão SSH curta com o roteador e lê cerca de 20 kB, fazendo login com as credenciais salvas sem pedir o bloqueio de tela. Ele só lê e (a menos que os alertas deste roteador estejam configurados para verificar de qualquer rede) só no Wi-Fi ou na Ethernet, a mesma verificação de rede doméstica dos alertas. O botão de atualizar faz uma verificação na hora. Remova o widget, com todos os alertas desativados, e nada roda em segundo plano.</item>
+    </plurals>
+    <string name="widget_config_add">Adicionar widget</string>
+    <string name="widget_config_change">Mostrar este roteador</string>
+</resources>
