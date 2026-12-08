@@ -7,7 +7,10 @@ import androidx.compose.runtime.setValue
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The terminal's open shells. Each tab is its own SSH channel on the shared connection, so
@@ -16,6 +19,8 @@ import kotlinx.coroutines.launch
 class TerminalSessions(
     private val session: RouterSession,
     private val scope: CoroutineScope,
+    /** Times how long a shell stayed up, to tell a shell that keeps dying from one lost once. */
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     val tabs = mutableStateListOf<TermEngine>()
 
@@ -76,12 +81,21 @@ class TerminalSessions(
      * Runs [engine]'s shell, unless it already has one or is opening one. A shell the link
      * took while the app is on screen is opened again at once; one that could not be opened
      * waits for a key, a tap on Reconnect, or the app coming back, so an unreachable router
-     * isn't dialled in a loop.
+     * isn't dialled in a loop. Nor is one whose shell dies as soon as it is up (a router that
+     * kills each new shell, a link that drops every connection): each quick loss waits longer
+     * before the next try, and after [MAX_QUICK_LOSSES] the tab is left at its Reconnect.
      */
     private fun start(engine: TermEngine) {
         if (engine !in tabs || jobs[engine]?.isActive == true) return
         jobs[engine] = scope.launch {
-            while (engine.run() && engine.status == TermEngine.Status.Lost && foreground) Unit
+            var quick = 0
+            while (true) {
+                val opened = clock.markNow()
+                if (!engine.run() || engine.status != TermEngine.Status.Lost || !foreground) break
+                quick = if (opened.elapsedNow() < STEADY) quick + 1 else 0
+                if (quick >= MAX_QUICK_LOSSES) break
+                if (quick > 0) delay(REOPEN_BACKOFF * (1 shl (quick - 1)))
+            }
         }
     }
 
@@ -155,6 +169,15 @@ class TerminalSessions(
     }
 
     companion object {
+        /** A shell up for less than this before it was lost counts as a quick loss. */
+        val STEADY = 10.seconds
+
+        /** Quick losses in a row after which the tab stops opening shells on its own. */
+        const val MAX_QUICK_LOSSES = 3
+
+        /** The wait after the first quick loss, doubled after each one after it. */
+        val REOPEN_BACKOFF = 1.seconds
+
         /**
          * Which tab to show after closing one: stay put when a tab to the right took its
          * place, otherwise step left.

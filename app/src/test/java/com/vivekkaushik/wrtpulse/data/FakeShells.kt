@@ -18,13 +18,26 @@ internal class FakeShell : SshShell {
     val written = mutableListOf<String>()
     private val out = Channel<String>(Channel.UNLIMITED)
     override val output: Flow<String> = out.receiveAsFlow()
+
+    /** Writes fail, as they do once the pipe to a dead channel has closed. */
+    var failWrites = false
+
     override suspend fun write(text: String) {
+        if (failWrites) throw SshException.Disconnected()
         written += text
     }
     override suspend fun resize(cols: Int, rows: Int) = Unit
 
-    /** The shell exits, or the terminal hangs up on it. */
+    /**
+     * The terminal hangs up. As with JSch, the channel then closes with no exit status, so
+     * output still running ends the way a dropped connection's does.
+     */
     override fun close() {
+        out.close(SshException.Disconnected())
+    }
+
+    /** The shell exits: `exit`, or killed on the router. */
+    fun exit() {
         out.close()
     }
 
@@ -41,14 +54,21 @@ internal class FakeShell : SshShell {
 
 /**
  * Every shell the terminal opens is a fresh [FakeShell], kept in [shells] in order. While
- * [refuse] is set, no shell can be had: the router can't be reached.
+ * [refuse] is set, no shell can be had: the router can't be reached. [staleShells] shell
+ * opens fail on a connection that still says it is connected, the way a dying JSch session
+ * does while it closes its channels. [connects] counts the connections dialled.
  */
 internal class ShellOnlyClient : SshClient {
     val shells = mutableListOf<FakeShell>()
     var refuse = false
+    var staleShells = 0
+    var connects = 0
     override suspend fun probeHostKey(target: SshTarget): HostKey = error("unused")
     override suspend fun connect(target: SshTarget, auth: SshAuth, connectTimeoutMs: Long): SshConnection =
         object : SshConnection {
+            init {
+                connects++
+            }
             override val target = target
             override val hostKey = HostKey("ssh-ed25519", "AAAA", "SHA256:x")
             override val isConnected = true
@@ -59,6 +79,10 @@ internal class ShellOnlyClient : SshClient {
             override fun stream(command: String): Flow<String> = emptyFlow()
             override suspend fun openShell(cols: Int, rows: Int): SshShell {
                 if (refuse) throw SshException.Disconnected()
+                if (staleShells > 0) {
+                    staleShells--
+                    throw SshException.Disconnected()
+                }
                 return FakeShell().also { shells += it }
             }
             override fun close() = Unit

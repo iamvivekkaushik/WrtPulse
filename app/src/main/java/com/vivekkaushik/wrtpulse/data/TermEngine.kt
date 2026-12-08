@@ -11,9 +11,12 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.uiText
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A small VT-style screen: a fixed grid the size of the pty, plus scrollback for rows that
@@ -99,9 +102,27 @@ class TermEngine(
     /**
      * Keys that came while no shell could take them, typed or pasted into a tab whose shell
      * had gone (#62). They go to the next shell once it waits at its prompt, rather than into
-     * its login, and are dropped if that shell can't be had.
+     * its login, and are dropped if that shell can't be had. They stop at their first line
+     * break, as a paste does, so the replay never presses Enter.
      */
     private val held = StringBuilder()
+
+    /**
+     * Set once the held keys reached a line break or would outgrow [MAX_HELD]: nothing more is
+     * kept until they have gone, so the replay has no hole in it.
+     */
+    private var heldFull = false
+
+    /**
+     * Whether keys may wait for the next shell: only when the last one waited at its prompt
+     * or exited. Keys typed for a program that was running — vi, a `Password:`, a y/n
+     * question — would otherwise be replayed at a root prompt. True before the tab's first
+     * shell, when nothing is on screen to type into.
+     */
+    private var keysWait = true
+
+    /** One write at a time, so held keys and keys typed after them reach the pty in order. */
+    private val writing = Mutex()
 
     /**
      * The command line as Enter found it, until the shell's next newline settles it. The
@@ -174,23 +195,31 @@ class TermEngine(
             status = Status.Live
             live = true
             error = null
+            if (held.isEmpty()) heldFull = false
             coroutineScope {
                 // A prompt this can't read (a custom PS1) still gets the held keys, a little later.
                 val late = if (held.isNotEmpty()) launch { delay(HELD_WAIT_MS); flushHeld() } else null
                 sh.output.collect { chunk ->
                     feed(chunk)
-                    if (held.isNotEmpty() && promptLine() != null) flushHeld()
+                    // Sent from a coroutine of its own: a long paste can only go out while the
+                    // shell's echo of it is read.
+                    if (held.isNotEmpty() && promptLine() != null) {
+                        launch(start = CoroutineStart.UNDISPATCHED) { flushHeld() }
+                    }
                 }
                 late?.cancel()
             }
             status = Status.Exited
+            error = null
         } catch (e: SshException) {
             error = e.uiText()
             status = Status.Lost
         } finally {
             if (status == Status.Opening || status == Status.Live) status = Status.Lost
-            // Keys held for a shell that never came are not kept for a later attempt.
-            if (!live) held.setLength(0)
+            if (live) keysWait = status == Status.Exited || promptLine() != null
+            // Keys held for a shell that never came, or typed for a program that was running
+            // in the last one, are not kept for the next.
+            if (!live || !keysWait) dropHeld()
             runCatching { shell?.close() }
             shell = null
         }
@@ -201,14 +230,20 @@ class TermEngine(
     private suspend fun flushHeld() {
         if (held.isEmpty()) return
         val keys = held.toString()
-        held.setLength(0)
+        dropHeld()
         write(keys)
+    }
+
+    private fun dropHeld() {
+        held.setLength(0)
+        heldFull = false
     }
 
     /**
      * Readies the screen for a new shell. The last one may have gone mid-sequence or mid-row:
-     * the parser starts clean, and the cursor moves to a row of its own so the new login
-     * doesn't overwrite the old prompt.
+     * the parser starts clean, and the cursor moves below everything drawn, so the new login
+     * overwrites none of it — the cursor may have been up the screen (`top`, or arrowed into
+     * a wrapped command).
      */
     private fun freshLine() {
         state = Parse.TEXT
@@ -217,7 +252,9 @@ class TermEngine(
         wrapPending = false
         justHomed = false
         submitted = null
-        if (c > 0 || grid[r].isNotEmpty()) {
+        val last = grid.indexOfLast { it.isNotEmpty() }
+        if (c > 0 || last >= r) {
+            r = maxOf(r, last)
             c = 0
             lineFeed()
         }
@@ -259,16 +296,24 @@ class TermEngine(
      * (#62), or the shell exited — it is held for the next shell, and that shell is asked for.
      */
     suspend fun send(text: String) {
-        if (status != Status.Live || held.isNotEmpty()) {
-            hold(text)
-            if (status == Status.Lost || status == Status.Exited) onWake?.invoke()
+        if (status == Status.Live && held.isEmpty()) {
+            write(text)
             return
         }
-        write(text)
+        if (keysWait) hold(text)
+        if (status == Status.Lost || status == Status.Exited) onWake?.invoke()
     }
 
     private fun hold(text: String) {
-        if (held.length + text.length <= MAX_HELD) held.append(text)
+        if (heldFull) return
+        val stop = text.indexOfFirst { it == '\r' || it == '\n' }
+        val keep = if (stop < 0) text else text.substring(0, stop)
+        if (held.length + keep.length > MAX_HELD) {
+            heldFull = true
+            return
+        }
+        held.append(keep)
+        if (stop >= 0) heldFull = true
     }
 
     private suspend fun write(text: String) {
@@ -280,13 +325,16 @@ class TermEngine(
             // Any Enter from the prompt hands that line to the shell.
             if (found != null) spentRow = found.first
         }
+        val sh = shell ?: return
         try {
-            shell?.write(text)
+            writing.withLock { sh.write(text) }
         } catch (e: SshException) {
-            // The link went under the keys: they wait for the shell opened in its place.
+            if (status != Status.Live) return
+            // The link went under the keys. Hanging up ends the shell's output too, so the tab
+            // opens another the usual way; a key typed at the prompt waits for it.
             error = e.uiText()
-            status = Status.Lost
-            hold(text)
+            if (promptLine() != null) hold(text)
+            runCatching { sh.close() }
         }
     }
 

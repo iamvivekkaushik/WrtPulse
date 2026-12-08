@@ -130,9 +130,21 @@ open class RouterSession(
         }
     }
 
-    /** Interactive PTY on the shared connection — the terminal screen. */
-    suspend fun openShell(cols: Int = 48, rows: Int = 30): SshShell =
-        (connection?.takeIf { it.isConnected } ?: ensureConnected()).openShell(cols, rows)
+    /**
+     * Interactive PTY on the shared connection — the terminal screen. Like [exec], a
+     * connection that turns out dead is dialled again once: a shell reopened straight after a
+     * drop can otherwise land on the dying session, which still says it is connected while
+     * its channels are being closed.
+     */
+    suspend fun openShell(cols: Int = 48, rows: Int = 30): SshShell {
+        val existing = connection?.takeIf { it.isConnected } ?: ensureConnected()
+        return try {
+            existing.openShell(cols, rows)
+        } catch (e: SshException.Disconnected) {
+            connection = null
+            ensureConnected().openShell(cols, rows)
+        }
+    }
 
     /** Long-lived line stream (e.g. `logread -f`) on the shared connection. */
     suspend fun streamLines(command: String): kotlinx.coroutines.flow.Flow<String> =

@@ -103,7 +103,7 @@ class TerminalSnippetsTest {
         val (sessions, shell) = openTerminal()
         shell.print(prompt)
         runCurrent()
-        shell.close()
+        shell.exit()
         runCurrent()
         assertEquals(prompt, sessions.current!!.promptLine()?.prompt)
         assertFalse(sessions.run("uptime"))
@@ -235,7 +235,7 @@ class TerminalSnippetsTest {
         val (sessions, shell) = openTerminal()
         shell.print(prompt)
         runCurrent()
-        shell.close()
+        shell.exit()
         runCurrent()
         assertFalse(sessions.canRun())
     }
