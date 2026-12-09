@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian (#18). Translator notes and context are in values/strings.xml. -->
+<resources>
+    <string name="common_working">Выполняется…</string>
+    <string name="common_close">Закрыть</string>
+    <string name="common_back">Назад</string>
+    <string name="common_reread">Перечитать</string>
+    <string name="common_cancel">Отмена</string>
+    <string name="common_done">Готово</string>
+    <string name="common_continue">Продолжить</string>
+    <string name="common_add">Добавить</string>
+    <string name="common_save">Сохранить</string>
+    <string name="common_saving">Сохранение…</string>
+    <string name="common_remove">Убрать</string>
+    <string name="common_removing">Удаление…</string>
+    <string name="common_run">Выполнить</string>
+    <string name="common_scan">Сканировать</string>
+    <string name="common_rescan">Сканировать снова</string>
+    <string name="common_label_password">ПАРОЛЬ</string>
+    <string name="common_cd_show">показать</string>
+    <string name="common_cd_hide">скрыть</string>
+    <string name="common_cd_paste">вставить</string>
+    <string name="common_share">Поделиться</string>
+    <string name="common_copied">Скопировано в буфер обмена.</string>
+    <string name="common_applying">Применение…</string>
+    <string name="common_review_apply">Проверить и применить</string>
+    <string name="common_review_changes">Проверить изменения</string>
+    <string name="common_discard_all">Сбросить все</string>
+    <string name="common_tag_edited">ИЗМЕНЕНО</string>
+    <string name="common_action_edit">Изменить</string>
+    <string name="common_action_delete">Удалить</string>
+    <string name="common_action_undo">Отменить</string>
+    <string name="common_tag_new">НОВОЕ</string>
+    <string name="common_tag_deleting">БУДЕТ УДАЛЕНО</string>
+    <plurals name="common_review_ops">
+        <item quantity="one">набор uci · %1$d операция</item>
+        <item quantity="few">набор uci · %1$d операции</item>
+        <item quantity="many">набор uci · %1$d операций</item>
+        <item quantity="other">набор uci · %1$d операции</item>
+    </plurals>
+    <string name="common_uci_empty">В секции %1$s не задано ни одной опции.</string>
+    <string name="common_uci_unreadable">не удалось прочитать секцию %1$s</string>
+    <plurals name="common_apply_changes">
+        <item quantity="one">Применить %1$d изменение</item>
+        <item quantity="few">Применить %1$d изменения</item>
+        <item quantity="many">Применить %1$d изменений</item>
+        <item quantity="other">Применить %1$d изменения</item>
+    </plurals>
+    <string name="common_rollback_none">не взведён</string>
+    <string name="common_latency_ms">%1$d мс</string>
+    <string name="common_failed">Ошибка: %1$s</string>
+    <string name="common_exit_code">код %1$d</string>
+    <string name="common_sentences_2">%1$s %2$s</string>
+    <string name="common_list_comma">%1$s, %2$s</string>
+    <string name="common_list_and">%1$s и %2$s</string>
+    <string name="common_list_semicolon">%1$s; %2$s</string>
+    <string name="common_list_dot">%1$s · %2$s</string>
+    <string name="common_run_test">Запустить тест</string>
+    <string name="common_no_match">По запросу «%1$s» ничего не найдено</string>
+    <string name="common_view_command">· показать команду</string>
+    <string name="common_applied_disarmed">Применено — откат снят</string>
+    <string name="common_journal_reread">перечитано после перезагрузки сети, всё как в очереди</string>
+    <string name="common_rollback_disarmed">взведён на %1$d с · снят</string>
+    <string name="common_rollback_armed">взведён на %1$d с</string>
+    <string name="common_rollback_unconfirmed">взведён на %1$d с · не подтверждено; сторож роутера вернёт прежнюю конфигурацию</string>
+    <string name="common_rollback_put_back">взведён на %1$d с · роутер вернул прежнюю конфигурацию</string>
+    <string name="common_off">выкл.</string>
+    <string name="common_no_answer">нет ответа</string>
+    <string name="common_set_up">Настроить</string>
+    <plurals name="common_age_s">
+        <item quantity="one">%1$d с назад</item>
+        <item quantity="few">%1$d с назад</item>
+        <item quantity="many">%1$d с назад</item>
+        <item quantity="other">%1$d с назад</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="one">%1$d мин назад</item>
+        <item quantity="few">%1$d мин назад</item>
+        <item quantity="many">%1$d мин назад</item>
+        <item quantity="other">%1$d мин назад</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="one">%1$d ч назад</item>
+        <item quantity="few">%1$d ч назад</item>
+        <item quantity="many">%1$d ч назад</item>
+        <item quantity="other">%1$d ч назад</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="one">%1$d дн. назад</item>
+        <item quantity="few">%1$d дн. назад</item>
+        <item quantity="many">%1$d дн. назад</item>
+        <item quantity="other">%1$d дн. назад</item>
+    </plurals>
+    <plurals name="common_received_bytes">
+        <item quantity="one">роутер получил %1$d из %2$d байта.</item>
+        <item quantity="few">роутер получил %1$d из %2$d байт.</item>
+        <item quantity="many">роутер получил %1$d из %2$d байт.</item>
+        <item quantity="other">роутер получил %1$d из %2$d байта.</item>
+    </plurals>
+    <string name="common_hash_mismatch">хеш файла на роутере не совпадает с хешем на телефоне.</string>
+    <string name="common_reading">чтение…</string>
+    <string name="common_hold_hint">Удерживайте 3 с для подтверждения · отпустите для отмены</string>
+    <string name="common_runs_on_hold"># выполняется при удержании</string>
+    <string name="common_no_reply">нет ответа</string>
+    <string name="common_not_connected">Нет подключения.</string>
+    <string name="common_revert_all">Вернуть всё</string>
+    <string name="common_nothing_runs">Ничего не выполнится, пока вы не примените изменения.</string>
+    <string name="common_copy">Копировать</string>
+    <string name="common_copied_short">Скопировано</string>
+    <string name="common_run_again">Запустить снова</string>
+    <plurals name="common_hold_for">
+        <item quantity="one">Удерживайте %1$d с</item>
+        <item quantity="few">Удерживайте %1$d с</item>
+        <item quantity="many">Удерживайте %1$d с</item>
+        <item quantity="other">Удерживайте %1$d с</item>
+    </plurals>
+
+    <string name="dates_locale">ru</string>
+    <string name="dates_day_month">d MMM</string>
+    <string name="dates_day_month_year">d MMM yyyy \'г.\'</string>
+    <string name="dates_weekday_day_month">EEE, d MMM</string>
+
+    <string name="tab_dashboard">Обзор</string>
+    <string name="tab_network">Сеть</string>
+    <string name="tab_clients">Устройства</string>
+    <string name="tab_terminal">Терминал</string>
+    <string name="tab_system">Система</string>
+    <string name="shell_poll_ms">опрос %1$d мс</string>
+    <string name="shell_reconnecting_attempt">Переподключение к роутеру %1$s — попытка %2$d из %3$d</string>
+    <string name="shell_reconnecting">Переподключение к роутеру %1$s…</string>
+    <plurals name="shell_no_reply_for">
+        <item quantity="one">Нет ответа от роутера %1$s уже %2$d с — повторная попытка</item>
+        <item quantity="few">Нет ответа от роутера %1$s уже %2$d с — повторная попытка</item>
+        <item quantity="many">Нет ответа от роутера %1$s уже %2$d с — повторная попытка</item>
+        <item quantity="other">Нет ответа от роутера %1$s уже %2$d с — повторная попытка</item>
+    </plurals>
+    <string name="shell_no_reply">Нет ответа от роутера %1$s — повторная попытка</string>
+    <string name="shell_switch">Сменить</string>
+    <string name="switcher_title">Сменить роутер</string>
+    <string name="switcher_manage">Управление</string>
+    <string name="switcher_retry">попытка %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">нажмите для подключения</string>
+    <string name="switcher_cd_selected">выбран</string>
+    <string name="switcher_add">Добавить роутер</string>
+    <string name="biometric_title">Разблокировать WrtPulse</string>
+    <string name="biometric_subtitle">Блокировка экрана защищает сохранённые учётные данные роутеров</string>
+
+    <string name="net_unreachable">Роутер %1$s недоступен</string>
+    <string name="net_auth_failed">Роутер %1$s отклонил учётные данные</string>
+    <string name="net_unknown_host_key">Неизвестный ключ хоста роутера %1$s</string>
+    <string name="net_host_key_changed">Ключ хоста роутера %1$s изменился</string>
+    <string name="net_command_failed">Команда `%1$s` завершилась с кодом %2$d</string>
+    <string name="net_command_failed_said">Команда `%1$s` завершилась с кодом %2$d: %3$s</string>
+    <string name="net_disconnected">Соединение потеряно</string>
+    <string name="net_timeout">Время ожидания истекло: %1$s</string>
+    <string name="net_timeout_connecting">Время ожидания истекло: подключение к роутеру %1$s</string>
+</resources>
