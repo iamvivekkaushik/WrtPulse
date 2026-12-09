@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">Введите команду для вставки.</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="one">Максимум %1$d байт: оболочка роутера обрежет более длинную строку. Буква вне ASCII занимает от 2 до 4 байт.</item>
+        <item quantity="few">Максимум %1$d байта: оболочка роутера обрежет более длинную строку. Буква вне ASCII занимает от 2 до 4 байт.</item>
+        <item quantity="many">Максимум %1$d байт: оболочка роутера обрежет более длинную строку. Буква вне ASCII занимает от 2 до 4 байт.</item>
+        <item quantity="other">Максимум %1$d байта: оболочка роутера обрежет более длинную строку. Буква вне ASCII занимает от 2 до 4 байт.</item>
+    </plurals>
+    <string name="snippets_problem_no_title">Дайте сниппету название, по которому его можно будет найти.</string>
+    <string name="snippets_cost_reboot">Роутер перезагрузится. Всё, что к нему подключено, на минуту-две останется без сети, а этот сеанс завершится.</string>
+    <string name="snippets_cost_wifi_down">Wi-Fi на роутере будет выключен, пока его снова не включат. Устройства на Wi-Fi останутся без сети, в том числе этот телефон, если он подключён по Wi-Fi.</string>
+    <string name="snippets_cost_network">Сеть роутера перезапустится. Все устройства в ней, в том числе этот телефон, отключатся на несколько секунд, а этот терминал может потерять соединение.</string>
+    <string name="snippets_cost_wifi">Все сети Wi-Fi на роутере перезапустятся. Устройства на Wi-Fi отключатся на несколько секунд, в том числе этот телефон, если он подключён по Wi-Fi, а этот терминал может потерять соединение.</string>
+    <string name="snippets_cost_dnsmasq">DNS и DHCP приостановятся на время перезапуска dnsmasq: DNS-запросы в сети на мгновение перестанут проходить.</string>
+    <string name="snippets_cost_wireguard_key">Команда выведет на экран закрытый ключ WireGuard: его сможет прочитать любой, кто видит этот телефон.</string>
+    <string name="terminal_cd_snippets">сниппеты</string>
+    <string name="terminal_reconnecting">Переподключение…</string>
+    <string name="terminal_reconnect">Переподключиться</string>
+    <string name="terminal_shell_exited">Оболочка завершила работу.</string>
+    <string name="terminal_new_shell">Открыть новую оболочку</string>
+    <string name="snippets_title">Сниппеты</string>
+    <string name="snippets_hint">Нажмите, чтобы вставить в командную строку. Удерживайте, чтобы выполнить.</string>
+    <string name="snippets_section_yours">ВАШИ</string>
+    <string name="snippets_section_recent">НЕДАВНИЕ · ЭТОТ СЕАНС</string>
+    <string name="snippets_section_pack">НАБОР ДЛЯ OPENWRT</string>
+    <string name="snippets_search">Поиск сниппетов</string>
+    <string name="snippets_cd_clear_search">очистить поиск</string>
+    <string name="snippets_cd_insert">вставить</string>
+    <string name="snippets_cd_run">выполнить</string>
+    <string name="snippets_refused">Оболочка не ждёт ввода команды, поэтому ничего не выполнено.</string>
+    <string name="snippets_new">Новый сниппет</string>
+    <string name="snippets_edit">Изменить сниппет</string>
+    <string name="snippets_run_title">Выполнить на роутере %1$s?</string>
+    <string name="snippets_cost_unknown">Команда может что-то изменить на роутере, поэтому при удержании приложение сначала спрашивает. Команды только для чтения выполняются сразу.</string>
+    <string name="snippets_label_title">НАЗВАНИЕ</string>
+    <string name="snippets_label_command">КОМАНДА</string>
+    <string name="snippets_save_failed">Не удалось сохранить на этом телефоне. Повторите попытку.</string>
+    <string name="snippets_kept_here">Хранится на этом телефоне, а не на роутере.</string>
+    <string name="snippets_only_for">Только для роутера %1$s</string>
+    <string name="snippets_only_on">Вкл.: доступен только на роутере %1$s</string>
+    <string name="snippets_only_off">Выкл.: доступен на всех роутерах</string>
+    <string name="snippets_delete_title">Удалить этот сниппет?</string>
+    <string name="snippets_delete_body">Сниппет будет удалён с этого телефона без возможности отмены. На роутере ничего не изменится.</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: зафиксировано — %1$s · перезагрузка Wi-Fi…</string>
+    <string name="snippets_pack_restart_wifi">Перезапустить Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">Показать аренды DHCP</string>
+    <string name="snippets_pack_conntrack">conntrack в реальном времени</string>
+    <string name="snippets_pack_restart_dnsmasq">Перезапустить dnsmasq</string>
+    <string name="snippets_pack_free_space">Свободное место</string>
+</resources>

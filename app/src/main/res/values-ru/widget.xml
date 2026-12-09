@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Состояние роутера</string>
+    <string name="widget_description">Скорость скачивания и отдачи, число устройств и время работы одного сохранённого роутера. Данные обновляются раз в 15 минут, пока вы подключены к Wi-Fi.</string>
+
+    <string name="widget_note_waiting_wifi">ожидание Wi-Fi</string>
+    <string name="widget_note_waiting_first">ожидание первой проверки</string>
+    <string name="widget_note_waiting_answer">ожидание ответа</string>
+    <string name="widget_note_down">не отвечает</string>
+    <string name="widget_note_off_wifi">не в сети Wi-Fi</string>
+    <string name="widget_note_away">нет ответа в этой сети</string>
+    <string name="widget_note_average">в среднем за %1$s</string>
+    <string name="widget_note_rate_next">скорость — после следующей проверки</string>
+    <string name="widget_note_key_changed">ключ хоста сменился · откройте приложение</string>
+    <string name="widget_note_key_elsewhere">здесь другой ключ · откройте приложение</string>
+    <string name="widget_note_refused">вход отклонён</string>
+    <string name="widget_note_confirm_key">подтвердите ключ в приложении</string>
+    <string name="widget_note_no_sign_in">нет данных для входа</string>
+    <string name="widget_updated">обновлено %1$s</string>
+    <string name="widget_from">данные на %1$s</string>
+    <string name="widget_preview_updated">обновлено 21:07</string>
+    <string name="widget_refreshing">обновление…</string>
+    <string name="widget_cd_refresh">Обновить: %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d устройство</item>
+        <item quantity="few">%1$d устройства</item>
+        <item quantity="many">%1$d устройств</item>
+        <item quantity="other">%1$d устройства</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s устройств</string>
+    <string name="widget_cell_clients">УСТРОЙСТВА</string>
+    <string name="widget_cell_uptime">ВРЕМЯ РАБОТЫ</string>
+    <string name="widget_unset_title">Нет роутера</string>
+    <string name="widget_unset_body">Роутер этого виджета удалён из WrtPulse. Удерживайте виджет, чтобы выбрать другой роутер или убрать виджет.</string>
+
+    <string name="widget_config_title">Виджет роутера</string>
+    <string name="widget_config_intro">Скорость скачивания и отдачи, число устройств и время работы на главном экране. Нажатие на виджет открывает вкладку «Обзор» этого роутера.</string>
+    <string name="widget_config_none">Сохранённых роутеров пока нет. Сначала добавьте роутер в WrtPulse, а затем снова разместите виджет.</string>
+    <string name="widget_config_section">ПОКАЗЫВАТЬ</string>
+    <plurals name="widget_config_cost">
+        <item quantity="one">Чтобы виджет оставался актуальным, раз в %1$d минуту телефон открывает короткий SSH-сеанс с роутером, входит с сохранёнными учётными данными без запроса блокировки экрана и считывает около 20 kB. Он только читает, причём (если оповещения этого роутера не настроены на проверку из любой сети) только по Wi-Fi или Ethernet — та же проверка «дома», что и у оповещений. Кнопка обновления сразу запускает одну проверку. Если убрать виджет, а все оповещения выключены, в фоне ничего не запускается.</item>
+        <item quantity="few">Чтобы виджет оставался актуальным, раз в %1$d минуты телефон открывает короткий SSH-сеанс с роутером, входит с сохранёнными учётными данными без запроса блокировки экрана и считывает около 20 kB. Он только читает, причём (если оповещения этого роутера не настроены на проверку из любой сети) только по Wi-Fi или Ethernet — та же проверка «дома», что и у оповещений. Кнопка обновления сразу запускает одну проверку. Если убрать виджет, а все оповещения выключены, в фоне ничего не запускается.</item>
+        <item quantity="many">Чтобы виджет оставался актуальным, раз в %1$d минут телефон открывает короткий SSH-сеанс с роутером, входит с сохранёнными учётными данными без запроса блокировки экрана и считывает около 20 kB. Он только читает, причём (если оповещения этого роутера не настроены на проверку из любой сети) только по Wi-Fi или Ethernet — та же проверка «дома», что и у оповещений. Кнопка обновления сразу запускает одну проверку. Если убрать виджет, а все оповещения выключены, в фоне ничего не запускается.</item>
+        <item quantity="other">Чтобы виджет оставался актуальным, раз в %1$d минуты телефон открывает короткий SSH-сеанс с роутером, входит с сохранёнными учётными данными без запроса блокировки экрана и считывает около 20 kB. Он только читает, причём (если оповещения этого роутера не настроены на проверку из любой сети) только по Wi-Fi или Ethernet — та же проверка «дома», что и у оповещений. Кнопка обновления сразу запускает одну проверку. Если убрать виджет, а все оповещения выключены, в фоне ничего не запускается.</item>
+    </plurals>
+    <string name="widget_config_add">Добавить виджет</string>
+    <string name="widget_config_change">Показывать этот роутер</string>
+</resources>

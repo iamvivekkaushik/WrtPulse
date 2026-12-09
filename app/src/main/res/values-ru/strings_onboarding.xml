@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian (#18). Translator notes and context are in values/strings_onboarding.xml. -->
+<resources>
+    <string name="routers_title">Роутеры</string>
+    <string name="routers_just_now">только что</string>
+    <string name="routers_detail_connected">подключён</string>
+    <string name="routers_detail_key">ключ</string>
+    <string name="routers_filter_all">Все</string>
+    <string name="routers_filter_home">Дом</string>
+    <string name="routers_filter_office">Офис</string>
+    <string name="routers_filter_parents">Родители</string>
+    <string name="routers_cd_search">поиск</string>
+    <string name="routers_cd_about">о WrtPulse</string>
+    <string name="routers_cd_add">добавить роутер</string>
+    <string name="routers_cd_close_search">закрыть поиск</string>
+    <string name="routers_search_hint">Имя, адрес или модель</string>
+    <string name="routers_ungrouped">Без группы</string>
+    <string name="routers_cd_pin">закрепить группу %1$s</string>
+    <string name="routers_cd_unpin">открепить группу %1$s</string>
+    <string name="routers_empty">Сохранённых роутеров пока нет — добавьте первый ниже.</string>
+    <string name="routers_no_match">По запросу «%1$s» ничего не найдено — попробуйте имя, адрес или модель.</string>
+    <string name="routers_status_online">в сети</string>
+    <string name="routers_status_connecting">подключение</string>
+    <string name="routers_status_offline">не в сети</string>
+    <string name="routers_status_saved">сохранён</string>
+    <string name="routers_tag_node">УЗЕЛ</string>
+
+    <string name="routers_edit_title">Изменить роутер</string>
+    <string name="routers_edit_saved_router">сохранённый роутер</string>
+    <string name="routers_label_name">ИМЯ</string>
+    <string name="routers_label_address">АДРЕС</string>
+    <string name="routers_label_group">ГРУППА</string>
+    <string name="routers_address_hint">IP или имя хоста, можно host:port.</string>
+    <string name="routers_group_hint">Необязательно — Дом, Офис, имя клиента. Пустое поле — без группы.</string>
+    <string name="routers_group_filed">В списке роутер будет в группе %1$s.</string>
+    <string name="routers_block_name">Роутеру нужно имя — оно показывается на карточке.</string>
+    <string name="routers_block_address">Введите адрес — IP или имя хоста.</string>
+    <string name="routers_note_address">Это меняет адрес, по которому приложение ищет роутер, а не адрес самого роутера. Чтобы сменить адрес роутера, подключитесь к нему и откройте Сеть · LAN и локальная сеть.</string>
+    <string name="routers_note_host_key">Ключ хоста, сохранённый для этой записи, переносится вместе с ней. Если по адресу %1$s ответит другой роутер, вы увидите предупреждение о смене ключа, а не запрос, как при первом подключении.</string>
+    <string name="routers_note_session">Сеанс, открытый сейчас по адресу %1$s, будет работать по адресу %1$s, пока вы не переподключитесь.</string>
+
+    <string name="routers_forget_title">Забыть этот роутер?</string>
+    <string name="routers_forget">Забыть</string>
+    <string name="routers_forget_mesh">Этот роутер — узел mesh-сети. Его резервная копия до mesh-сети привязана к этой записи: если удалить запись, функция «Выйти из mesh-сети» больше не найдёт эту копию. Чтобы вернуть роутер в прежнее состояние, сначала выйдите из mesh-сети в разделе Сеть · Mesh.</string>
+    <string name="routers_forget_key">SSH-ключ приложения останется в файле authorized_keys этого роутера. Чтобы убрать его оттуда, сначала удалите ключ в разделе Система · SSH-ключи.</string>
+    <string name="routers_forget_connected">Сейчас вы подключены к этому роутеру. Сеанс останется открытым, но сохранённая запись будет удалена.</string>
+    <string name="routers_forget_deleted">С этого телефона будут удалены сохранённые для этого роутера пароль или ключ и ключ хоста. Журнал изменений тоже будет удалён. На самом роутере ничего не изменится.</string>
+    <plurals name="routers_forget_deleted_snippets">
+        <item quantity="one">С этого телефона будут удалены сохранённые для этого роутера пароль или ключ, ключ хоста и %1$d сниппет терминала. Журнал изменений тоже будет удалён. На самом роутере ничего не изменится.</item>
+        <item quantity="few">С этого телефона будут удалены сохранённые для этого роутера пароль или ключ, ключ хоста и %1$d сниппета терминала. Журнал изменений тоже будет удалён. На самом роутере ничего не изменится.</item>
+        <item quantity="many">С этого телефона будут удалены сохранённые для этого роутера пароль или ключ, ключ хоста и %1$d сниппетов терминала. Журнал изменений тоже будет удалён. На самом роутере ничего не изменится.</item>
+        <item quantity="other">С этого телефона будут удалены сохранённые для этого роутера пароль или ключ, ключ хоста и %1$d сниппета терминала. Журнал изменений тоже будет удалён. На самом роутере ничего не изменится.</item>
+    </plurals>
+    <string name="onboarding_connect_title">Подключение к роутеру</string>
+    <string name="onboarding_connect_body">WrtPulse управляет OpenWrt по SSH. На роутер ничего не устанавливается — команды выполняются удалённо, а результаты показываются здесь.</string>
+    <string name="onboarding_gateway">Найден шлюз — это ваш роутер?</string>
+    <string name="onboarding_gateway_use">Выбрать</string>
+    <string name="onboarding_label_host">ХОСТ</string>
+    <string name="onboarding_label_port">ПОРТ</string>
+    <string name="onboarding_label_username">ИМЯ ПОЛЬЗОВАТЕЛЯ</string>
+    <string name="onboarding_password_hint">Оставьте пустым, если у root ещё нет пароля — OpenWrt поставляется именно так.</string>
+    <string name="onboarding_connecting">Подключение…</string>
+    <string name="onboarding_connect">Подключиться</string>
+    <string name="onboarding_credentials_note">Учётные данные остаются на этом устройстве — они отправляются только на роутер.</string>
+    <string name="onboarding_cd_hide_password">скрыть пароль</string>
+    <string name="onboarding_cd_show_password">показать пароль</string>
+    <string name="onboarding_block_address">Введите адрес роутера.</string>
+    <string name="onboarding_error_unreachable">Адрес %1$s недоступен — проверьте его и убедитесь, что вы в сети роутера.</string>
+    <string name="onboarding_error_timeout">Роутер не ответил вовремя.</string>
+    <string name="onboarding_error_auth">Роутер отклонил этот пароль.</string>
+    <string name="onboarding_error_command">Вход выполнен, но команда настройки завершилась с ошибкой: %1$s</string>
+    <string name="onboarding_error_unknown_key">Этот роутер пока неизвестен.</string>
+    <string name="onboarding_error_key_changed">Ключ этого роутера изменился — подтвердите его перед подключением.</string>
+    <string name="onboarding_error_dropped">Соединение прервалось во время настройки.</string>
+
+    <string name="onboarding_found_title">Найден роутер</string>
+    <string name="onboarding_found_body">Подтвердите, что он ваш, прежде чем WrtPulse начнёт ему доверять.</string>
+    <string name="onboarding_found_identity">Сведения о роутере загрузятся после входа</string>
+    <string name="onboarding_label_key_type">ТИП КЛЮЧА</string>
+    <string name="onboarding_host_key_label">КЛЮЧ ХОСТА — ПЕРВОЕ ПОДКЛЮЧЕНИЕ</string>
+    <string name="onboarding_host_key_body">Ключ получен до входа — пароль ещё не отправлялся. Ключ сохранится, когда вы подтвердите. Если он когда-нибудь изменится, WrtPulse сначала заблокирует подключение и предупредит вас.</string>
+    <string name="onboarding_quoted">«%1$s»</string>
+    <plurals name="onboarding_same_address">
+        <item quantity="one">Роутер %1$s тоже сохранён по адресу %2$s, но с другим ключом. Если это он же после сброса или перепрошивки, вернитесь и откройте его из списка, чтобы проверить сменившийся ключ, а не сохранять роутер как новый.</item>
+        <item quantity="few">Роутеры %1$s тоже сохранены по адресу %2$s, но с другим ключом. Если это один из них после сброса или перепрошивки, вернитесь и откройте его из списка, чтобы проверить сменившийся ключ, а не сохранять роутер как новый.</item>
+        <item quantity="many">Роутеры %1$s тоже сохранены по адресу %2$s, но с другим ключом. Если это один из них после сброса или перепрошивки, вернитесь и откройте его из списка, чтобы проверить сменившийся ключ, а не сохранять роутер как новый.</item>
+        <item quantity="other">Роутеры %1$s тоже сохранены по адресу %2$s, но с другим ключом. Если это один из них после сброса или перепрошивки, вернитесь и откройте его из списка, чтобы проверить сменившийся ключ, а не сохранять роутер как новый.</item>
+    </plurals>
+    <string name="onboarding_signing_in">Выполняется вход…</string>
+    <string name="onboarding_confirm">Да, это мой роутер</string>
+    <string name="onboarding_reject">Не мой — назад</string>
+
+    <string name="onboarding_connected">Подключено · %1$s</string>
+    <string name="onboarding_key_title">В следующий раз без пароля</string>
+    <string name="onboarding_key_body">WrtPulse может установить на роутер собственный SSH-ключ и дальше входить по нему.</string>
+    <string name="onboarding_option_key">Установить ключ</string>
+    <string name="onboarding_tag_recommended">РЕКОМЕНДУЕТСЯ</string>
+    <string name="onboarding_option_key_body">Ваш пароль используется один раз для установки ключа, а затем забывается. Ничего не сохраняется.</string>
+    <string name="onboarding_option_password">Оставить вход по паролю</string>
+    <string name="onboarding_option_password_body">Хранится на этом телефоне в зашифрованном виде (Android Keystore) и разблокируется так же, как экран.</string>
+    <string name="onboarding_view_command">показать целиком</string>
+    <string name="onboarding_commands_note">Для любого действия в WrtPulse можно показать точную команду оболочки, которую оно выполняет.</string>
+    <string name="onboarding_installing">Установка ключа…</string>
+    <string name="onboarding_install_finish">Установить ключ и завершить</string>
+    <string name="onboarding_finish">Завершить</string>
+    <string name="onboarding_remove_later">Ключ можно удалить в любой момент в разделе Система → SSH-ключи.</string>
+
+    <string name="hostkey_blocked">ПОДКЛЮЧЕНИЕ ЗАБЛОКИРОВАНО</string>
+    <string name="hostkey_title">Ключ этого роутера изменился</string>
+    <string name="hostkey_subtitle">Роутер по адресу %1$s предъявил ключ, отличный от сохранённого ранее. Либо роутер сбросили или перепрошили — либо что-то между вами и ним перехватывает соединение.</string>
+    <string name="hostkey_subtitle_demo">Роутер %1$s предъявил ключ, отличный от сохранённого 12 августа. Либо роутер сбросили или перепрошили — либо что-то между вами и ним перехватывает соединение.</string>
+    <string name="hostkey_saved">СОХРАНЁННЫЙ КЛЮЧ</string>
+    <string name="hostkey_saved_demo">СОХРАНЁН · 12 АВГ.</string>
+    <string name="hostkey_presented">ПРЕДЪЯВЛЕН · СЕЙЧАС</string>
+    <string name="hostkey_question">Вы недавно сбрасывали, перепрошивали или заменяли этот роутер? Если нет, не доверяйте ему.</string>
+    <string name="hostkey_disconnect">Отключиться</string>
+    <string name="hostkey_hold_hint">Удерживайте 3 с для подтверждения · WrtPulse никогда не доверяет сменившемуся ключу автоматически</string>
+    <string name="hostkey_trust">Роутер заменён — доверять новому ключу</string>
+
+    <plurals name="routers_demo_clients">
+        <item quantity="one">%1$d устройство</item>
+        <item quantity="few">%1$d устройства</item>
+        <item quantity="many">%1$d устройств</item>
+        <item quantity="other">%1$d устройства</item>
+    </plurals>
+    <string name="routers_demo_snapshot">snapshot %1$s</string>
+    <plurals name="routers_demo_last_seen_days">
+        <item quantity="one">был в сети %1$d дн. назад</item>
+        <item quantity="few">был в сети %1$d дн. назад</item>
+        <item quantity="many">был в сети %1$d дн. назад</item>
+        <item quantity="other">был в сети %1$d дн. назад</item>
+    </plurals>
+    <plurals name="routers_demo_last_seen_days_short">
+        <item quantity="one">был %1$d дн. назад</item>
+        <item quantity="few">был %1$d дн. назад</item>
+        <item quantity="many">был %1$d дн. назад</item>
+        <item quantity="other">был %1$d дн. назад</item>
+    </plurals>
+    <string name="routers_demo_reconnecting">переподключение…</string>
+</resources>

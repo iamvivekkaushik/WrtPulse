@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian (#18). Translator notes and context are in values/strings_dashboard.xml. -->
+<resources>
+    <string name="dashboard_stat_uptime">ВРЕМЯ РАБОТЫ</string>
+    <string name="dashboard_stat_load">НАГРУЗКА 1 МИН</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">ОЗУ</string>
+    <string name="dashboard_gauge_flash">ФЛЕШ</string>
+    <string name="dashboard_gauge_temp">ТЕМП.</string>
+    <string name="dashboard_upstream">ИНТЕРНЕТ · %1$s</string>
+    <string name="dashboard_tag_client">КЛИЕНТ</string>
+    <string name="dashboard_waiting">ОЖИДАНИЕ</string>
+    <string name="dashboard_live">ОНЛАЙН</string>
+    <string name="dashboard_cd_copy_ip">копировать IP внешнего подключения</string>
+    <string name="dashboard_via">через сеть %1$s</string>
+    <string name="dashboard_metric">метрика %1$d</string>
+    <string name="dashboard_window">за 60 с</string>
+    <string name="dashboard_totals_since_boot">с загрузки · ↓ %1$s · ↑ %2$s</string>
+    <string name="dashboard_totals_since">с %1$s · ↓ %2$s · ↑ %3$s</string>
+    <string name="dashboard_also_up">ТАКЖЕ АКТИВНЫ</string>
+    <string name="dashboard_ssid_waiting">Ожидание статуса Wi-Fi…</string>
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="one">устр.</item>
+        <item quantity="few">устр.</item>
+        <item quantity="many">устр.</item>
+        <item quantity="other">устр.</item>
+    </plurals>
+    <string name="dashboard_reboot">Перезагрузка</string>
+    <string name="dashboard_speedtest">Тест скорости</string>
+    <string name="dashboard_temp_title">Температура</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="one">%1$d датчик</item>
+        <item quantity="few">%1$d датчика</item>
+        <item quantity="many">%1$d датчиков</item>
+        <item quantity="other">%1$d датчика</item>
+    </plurals>
+    <string name="dashboard_temp_body">Плитка на вкладке «Обзор» показывает самый горячий датчик. Шкала полос — от 0 до 100 °C.</string>
+    <string name="dashboard_temp_note">Температура считывается в одном опросе с CPU и ОЗУ, поэтому обновляется вместе с ними. Если у роутера нет датчиков, плитки нет; если датчики есть только у дисков, плитка показывает значение, считанное один раз при подключении. Датчики дисков считываются один раз при открытии этого окна: регулярный опрос может не давать диску уходить в спящий режим.</string>
+    <string name="dashboard_root_title">У root нет пароля</string>
+    <string name="dashboard_root_body">Любой в вашей сети может войти на этот роутер. Задайте пароль в первую очередь.</string>
+    <string name="dashboard_root_set">Задать пароль</string>
+    <string name="dashboard_root_dismiss">Не напоминать</string>
+    <string name="dashboard_root_dismissed">Больше не напомним об этом роутере. Пароль root можно задать в любой момент в разделе «Система».</string>
+    <string name="dashboard_rate_title">Оцените WrtPulse в Google Play</string>
+    <string name="dashboard_rate_body">Без рекламы, без отслеживания, без регистрации. Оценки помогают другим пользователям OpenWrt найти приложение.</string>
+    <string name="dashboard_rate_meta">Используется с %1$s</string>
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="one">Используется с %1$s · %2$d роутер</item>
+        <item quantity="few">Используется с %1$s · %2$d роутера</item>
+        <item quantity="many">Используется с %1$s · %2$d роутеров</item>
+        <item quantity="other">Используется с %1$s · %2$d роутера</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">Оценить</string>
+    <string name="dashboard_rate_decline">Нет</string>
+    <string name="dashboard_rate_declined">Больше не спросим. Оценить приложение и сообщить о проблеме можно в любой момент в разделе «Система».</string>
+    <string name="dashboard_reboot_title">Перезагрузить роутер %1$s?</string>
+    <string name="dashboard_reboot_body">Пока роутер перезагружается, Wi-Fi и интернет будут недоступны минуту-другую. Когда он заработает, приложение само подключится снова.</string>
+    <string name="dashboard_reboot_hold">Удерживайте для перезагрузки</string>
+    <string name="dashboard_hold_hint">Удерживайте 3 с для подтверждения</string>
+    <string name="dashboard_reboot_sent_down">Команда перезагрузки отправлена — роутер вот-вот отключится</string>
+    <string name="dashboard_reboot_sent">Команда перезагрузки отправлена</string>
+    <string name="dashboard_speed_title">Измерить скорость скачивания</string>
+    <plurals name="dashboard_speed_body">
+        <item quantity="one">Роутер скачает с сервера %2$s и отправит на него до %1$d MB в каждую сторону, не дольше %3$d с на каждую. Это расходует ваш интернет-трафик.</item>
+        <item quantity="few">Роутер скачает с сервера %2$s и отправит на него до %1$d MB в каждую сторону, не дольше %3$d с на каждую. Это расходует ваш интернет-трафик.</item>
+        <item quantity="many">Роутер скачает с сервера %2$s и отправит на него до %1$d MB в каждую сторону, не дольше %3$d с на каждую. Это расходует ваш интернет-трафик.</item>
+        <item quantity="other">Роутер скачает с сервера %2$s и отправит на него до %1$d MB в каждую сторону, не дольше %3$d с на каждую. Это расходует ваш интернет-трафик.</item>
+    </plurals>
+    <string name="dashboard_speed_leg">%1$s · %2$s с</string>
+    <string name="dashboard_speed_downloading">Скачивание…</string>
+    <string name="dashboard_speed_uploading">Отдача…</string>
+    <string name="dashboard_speed_down_failed">Не удалось скачать данные — есть ли у роутера интернет?</string>
+    <string name="dashboard_speed_up_failed">Не удалось отправить данные — есть ли у роутера интернет?</string>
+</resources>
