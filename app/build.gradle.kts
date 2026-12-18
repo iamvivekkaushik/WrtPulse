@@ -102,9 +102,11 @@ android {
         // is how Android is meant to work, so a gap isn't a release-blocking error.
         // TranslationParityTest holds the complete languages to every string.
         warning += "MissingTranslation"
-        // Some English plurals word their "one" item without the number ("Uncommitted line"),
-        // and only where the count is never 0. Portuguese uses "one" for 0 and 1, so lint flags
-        // those items there; it can't see the call sites' guards. Keep it visible, not blocking.
+        // Some English plurals word their "one" item without the number ("Uncommitted line").
+        // Lint flags those items wherever "one" covers more than 1. Portuguese uses it for 0 and 1,
+        // and those call sites never pass 0. Russian uses it for 1, 21, 31…, and takes the singular
+        // there anyway ("21 строка") beside the count the screen shows; the cron confirmation
+        // counts one job's lines, never 21. Lint can't see any of this, so keep it visible, not blocking.
         warning += "ImpliedQuantity"
     }
     compileOptions {

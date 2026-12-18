@@ -17,6 +17,8 @@ import org.w3c.dom.Element
  * - Each translated name exists in English, in the file of the same name, with the same kind
  *   (string or plurals): Weblate maps one file to one component.
  * - Placeholders (%1$s, %2$d, %%) are the same set, in any order, in every string and plural item.
+ *   A plural item may also carry the English "other" item's set where English "one" leaves the
+ *   number out: Russian "one" is also 21, 31, …, so it needs the number.
  * - Text in `backticks` (a command, a path) is copied, not translated.
  * - A plural has its "other" item, and only quantities Android knows.
  * - A language listed in [COMPLETE] has every string; others may be partial, and Android shows
@@ -26,7 +28,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de", "es", "pt-rBR")
+    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -79,6 +81,9 @@ class TranslationParityTest {
     private val placeholder = Regex("""%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]""")
     private val backticks = Regex("`[^`]*`")
 
+    /** What [this] finds in [text], in a fixed order: the multiset to compare. */
+    private fun Regex.bag(text: String) = findAll(text).map { it.value }.sorted().toList()
+
     @After
     fun englishDates() = TextDates.reset()
 
@@ -107,14 +112,15 @@ class TranslationParityTest {
                         }
                         item.texts.forEach { (quantity, text) ->
                             val where = if (quantity.isEmpty()) name else "$name[$quantity]"
-                            // English plural items all carry the same placeholders, so "other" stands for them all.
-                            val source = en.texts[quantity] ?: en.texts["other"] ?: enText
-                            if (en.formatted && placeholder.findAll(source).map { it.value }.sorted().toList() !=
-                                placeholder.findAll(text).map { it.value }.sorted().toList()
-                            ) problems += "$lang: $where placeholders differ from \"$source\""
-                            if (backticks.findAll(source).map { it.value }.sorted().toList() !=
-                                backticks.findAll(text).map { it.value }.sorted().toList()
-                            ) problems += "$lang: $where changes text in `backticks` from \"$source\""
+                            // The English item of that quantity, else "other", which stands for the
+                            // quantities English lacks (few, many). Either may match: a "one" item
+                            // that must show its number takes "other"'s placeholders.
+                            val sources = listOfNotNull(en.texts[quantity], en.texts["other"]).ifEmpty { listOf(enText) }
+                            val source = sources.first()
+                            if (en.formatted && sources.none { placeholder.bag(it) == placeholder.bag(text) })
+                                problems += "$lang: $where placeholders differ from \"$source\""
+                            if (sources.none { backticks.bag(it) == backticks.bag(text) })
+                                problems += "$lang: $where changes text in `backticks` from \"$source\""
                             if (text.isBlank()) problems += "$lang: $where is empty"
                         }
                     }
@@ -189,6 +195,15 @@ class TranslationParityTest {
         assertEquals("3 de dez.", TextDates.dayMonth.format(day))
         assertEquals("3 de dez. de 2026", TextDates.dayMonthYear.format(day))
         assertEquals("qui., 3 de dez.", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Russian dates read as Russian, with the year's quoted г`() {
+        useDatesOf("ru")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3 дек.", TextDates.dayMonth.format(day))
+        assertEquals("3 дек. 2026 г.", TextDates.dayMonthYear.format(day))
+        assertEquals("чт, 3 дек.", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test
