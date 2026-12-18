@@ -1,6 +1,6 @@
 # Translating WrtPulse
 
-WrtPulse ships in English, German, Spanish, Brazilian Portuguese and Russian. Every word the app writes
+WrtPulse ships in English, German, Spanish, Brazilian Portuguese, Russian and Simplified Chinese. Every word the app writes
 is a string resource under `app/src/main/res/values/`; a translation is the same files under
 `values-<lang>/`
 (`values-de/`, `values-pt-rBR/`). Translations are done on [Weblate](https://weblate.org),
@@ -27,6 +27,7 @@ which reads the English files and sends each language back as a pull request.
   how your language writes "3 Dec" and "Thu 3 Dec" (`d`, `MMM`, `EEE`, `yyyy`; keep the letters,
   change the order and punctuation). A word of your own goes in single quotes, escaped:
   Portuguese `d \'de\' MMM` reads "3 de dez.", Russian `d MMM yyyy \'г.\'` "3 дек. 2026 г.".
+  Only Latin letters need the quotes: Chinese `yyyy年M月d日` reads "2026年12月3日" as it is.
 - **German** uses "du", as Android itself does. Its glossary of settled terms
   (Gerät, Knoten, Hauptrouter, vorgemerkt, Übersicht…) is the existing `values-de/` text:
   search it on Weblate before coining a new word.
@@ -44,6 +45,13 @@ which reads the English files and sends each language back as a pull request.
   роутер, в очереди, аренда, межсетевой экран, Обзор…) are the existing `values-ru/` text.
   Size and rate units stay Latin (MB, Mbit/s), as the numbers the app formats next to them do;
   time units are Russian (с, мин, ч, дн.).
+- **Simplified Chinese** (`values-zh-rCN/`, which Android also uses for Singapore) is mainland
+  Chinese: full-width punctuation (，。：；？！、 and “…”), "你" only where a sentence needs a
+  pronoun, and one space between Chinese and Latin letters or numbers ("SSH 密钥", "5 分钟"),
+  but none inside a date ("12月3日"). Plurals have the "other" form only. Settled terms (路由器,
+  主路由器, 节点, 设备, 暂存, 租约, 防火墙, 概览…) are the existing `values-zh-rCN/` text, and
+  follow LuCI's Chinese where it has a word. Size and rate units stay Latin; time units are
+  Chinese (秒, 分钟, 小时, 天). Traditional Chinese would be its own `values-zh-rTW/`.
 
 What a translation leaves untranslated shows in English. That is safe, but a language is only
 called complete once it has every string (see below).
@@ -60,7 +68,7 @@ Nothing in the build needs changing for a new language:
 - `TranslationParityTest` checks every translation against the English: each name exists in
   English and in the file of the same name, placeholders and `backtick` text match, plurals are
   well-formed, and the date patterns work. Languages in its `COMPLETE` set (German, Spanish,
-  Brazilian Portuguese and Russian so far) must also have every string. Add a language there
+  Brazilian Portuguese, Russian and Simplified Chinese so far) must also have every string. Add a language there
   once it is finished.
 - Lint's `MissingTranslation` is a warning, not an error, so a partial language does not block a
   release.
@@ -107,5 +115,5 @@ Install the Weblate GitHub app (or add Weblate's webhook) so new English strings
 Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per
 language per pull request) and "Customize XML output" with the existing indentation.
 
-The first `values-de/`, `values-es/`, `values-pt-rBR/` and `values-ru/` were drafted by an AI model (Claude)
+The first `values-de/`, `values-es/`, `values-pt-rBR/`, `values-ru/` and `values-zh-rCN/` were drafted by an AI model (Claude)
 to a fixed glossary and checked by `TranslationParityTest`. A native speaker's review on Weblate is welcome.
