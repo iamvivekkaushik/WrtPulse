@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">路由器状态</string>
+    <string name="widget_description">显示一台已保存路由器的下行/上行速率、客户端数和运行时间，连接 Wi-Fi 时每 15 分钟刷新一次。</string>
+    <string name="widget_note_waiting_wifi">等待连接它的 Wi-Fi</string>
+    <string name="widget_note_waiting_first">等待首次检查</string>
+    <string name="widget_note_waiting_answer">等待路由器应答</string>
+    <string name="widget_note_down">无响应</string>
+    <string name="widget_note_off_wifi">未连接 Wi-Fi</string>
+    <string name="widget_note_away">在此网络上无应答</string>
+    <string name="widget_note_average">%1$s 平均值</string>
+    <string name="widget_note_rate_next">下次检查后显示速率</string>
+    <string name="widget_note_key_changed">主机密钥已变更 · 请打开应用</string>
+    <string name="widget_note_key_elsewhere">此网络上应答的密钥不同 · 请打开应用</string>
+    <string name="widget_note_refused">登录被拒绝</string>
+    <string name="widget_note_confirm_key">请在应用中确认其密钥</string>
+    <string name="widget_note_no_sign_in">未保存登录信息</string>
+    <string name="widget_updated">更新于 %1$s</string>
+    <string name="widget_from">截至 %1$s</string>
+    <string name="widget_preview_updated">更新于 21:07</string>
+    <string name="widget_refreshing">正在刷新…</string>
+    <string name="widget_cd_refresh">刷新 %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="other">%1$d 个客户端</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s 个客户端</string>
+    <string name="widget_cell_clients">客户端</string>
+    <string name="widget_cell_uptime">运行时间</string>
+    <string name="widget_unset_title">无路由器</string>
+    <string name="widget_unset_body">此小部件的路由器已从 WrtPulse 中移除。长按小部件可选择其他路由器，也可以移除小部件。</string>
+    <string name="widget_config_title">路由器小部件</string>
+    <string name="widget_config_intro">在主屏幕上显示下行/上行速率、客户端数和运行时间。点按小部件即可打开该路由器的仪表盘。</string>
+    <string name="widget_config_none">还没有已保存的路由器。请先在 WrtPulse 中添加一台，然后重新放置小部件。</string>
+    <string name="widget_config_section">显示</string>
+    <plurals name="widget_config_cost">
+        <item quantity="other">为了保持数据最新，手机每 %1$d 分钟会与路由器建立一次短暂的 SSH 会话，读取约 20 kB 数据，并使用已保存的登录信息登录，无需屏幕锁定验证。它只读取数据，并且仅在连接 Wi-Fi 或以太网时运行（除非此路由器的提醒设为在任意网络上检查），判断是否在家的方式与提醒相同。刷新按钮会立即运行一次检查。移除小部件并关闭所有提醒后，后台不会运行任何内容。</item>
+    </plurals>
+    <string name="widget_config_add">添加小部件</string>
+    <string name="widget_config_change">显示此路由器</string>
+</resources>

@@ -362,7 +362,7 @@ private fun PrimaryView(
                 R.string.common_sentences_2,
                 stale.map {
                     stringResource(R.string.mesh_stale_node, it.entity.name, (store.nodeSync[it.entity.identity] as NodeSync.OutOfDate).summary.resolve())
-                }.joinToString(" "),
+                }.reduce { a, b -> stringResource(R.string.common_sentences_2, a, b) },
                 stringResource(R.string.mesh_stale_push_note),
             ),
             pluralStringResource(R.plurals.mesh_push_to, stale.size, stale.size),
