@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">输入要插入的命令。</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="other">最多 %1$d 字节：路由器的 shell 会截断超长的行。非 ASCII 字符每个占 2 到 4 字节。</item>
+    </plurals>
+    <string name="snippets_problem_no_title">给它起个标题，方便查找。</string>
+    <string name="snippets_cost_reboot">路由器会重启。所有连接都会中断一两分钟，此会话也会结束。</string>
+    <string name="snippets_cost_wifi_down">路由器上的 Wi-Fi 会保持关闭，直到重新开启。使用 Wi-Fi 的设备会断网，这部手机如果连着 Wi-Fi 也一样。</string>
+    <string name="snippets_cost_network">路由器的网络会重启。连接它的每台设备都会断网几秒，包括这部手机，此终端也可能断开连接。</string>
+    <string name="snippets_cost_wifi">路由器上的所有 Wi-Fi 网络都会重启。使用 Wi-Fi 的设备会断网几秒，这部手机如果连着 Wi-Fi 也一样，此终端也可能断开连接。</string>
+    <string name="snippets_cost_dnsmasq">dnsmasq 重启期间，DNS 和 DHCP 会暂停：网络中的查询会短暂失败。</string>
+    <string name="snippets_cost_wireguard_key">它会在屏幕上显示一个 WireGuard 私钥，任何能看到这部手机的人都能读到。</string>
+    <string name="terminal_cd_snippets">片段</string>
+    <string name="terminal_reconnecting">正在重新连接…</string>
+    <string name="terminal_reconnect">重新连接</string>
+    <string name="terminal_shell_exited">shell 已退出。</string>
+    <string name="terminal_new_shell">打开新的 shell</string>
+    <string name="snippets_title">片段</string>
+    <string name="snippets_hint">点按会插入到提示符处，按住则会运行。</string>
+    <string name="snippets_section_yours">我的</string>
+    <string name="snippets_section_recent">最近 · 本次会话</string>
+    <string name="snippets_section_pack">OpenWrt 合集</string>
+    <string name="snippets_search">搜索片段</string>
+    <string name="snippets_cd_clear_search">清除搜索</string>
+    <string name="snippets_cd_insert">插入</string>
+    <string name="snippets_cd_run">运行</string>
+    <string name="snippets_refused">当前不在 shell 提示符处，因此未运行任何命令。</string>
+    <string name="snippets_new">新建片段</string>
+    <string name="snippets_edit">编辑片段</string>
+    <string name="snippets_run_title">在 %1$s 上运行？</string>
+    <string name="snippets_cost_unknown">它可能会更改路由器上的内容，因此按住时会先询问。只读取信息的命令会立即运行。</string>
+    <string name="snippets_label_title">标题</string>
+    <string name="snippets_label_command">命令</string>
+    <string name="snippets_save_failed">无法保存到这部手机上。请重试。</string>
+    <string name="snippets_kept_here">保存在这部手机上，而不是路由器上。</string>
+    <string name="snippets_only_for">仅限 %1$s</string>
+    <string name="snippets_only_on">开：仅在 %1$s 上可用</string>
+    <string name="snippets_only_off">关：在所有路由器上可用</string>
+    <string name="snippets_delete_title">删除此片段？</string>
+    <string name="snippets_delete_body">它会从这部手机上删除，且无法撤销。路由器上不会有任何更改。</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: 已提交 %1$s · 正在重新加载 Wi-Fi…</string>
+    <string name="snippets_pack_restart_wifi">重启 Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">显示 DHCP 租约</string>
+    <string name="snippets_pack_conntrack">实时 conntrack</string>
+    <string name="snippets_pack_restart_dnsmasq">重启 dnsmasq</string>
+    <string name="snippets_pack_free_space">可用空间</string>
+</resources>

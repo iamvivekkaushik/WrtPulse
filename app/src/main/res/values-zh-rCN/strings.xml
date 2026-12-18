@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese (#18). Translator notes and context are in values/strings.xml. -->
+<resources>
+    <string name="common_working">正在处理…</string>
+    <string name="common_close">关闭</string>
+    <string name="common_back">返回</string>
+    <string name="common_reread">重新读取</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_done">完成</string>
+    <string name="common_continue">继续</string>
+    <string name="common_add">添加</string>
+    <string name="common_save">保存</string>
+    <string name="common_saving">正在保存…</string>
+    <string name="common_remove">移除</string>
+    <string name="common_removing">正在移除…</string>
+    <string name="common_run">运行</string>
+    <string name="common_scan">扫描</string>
+    <string name="common_rescan">重新扫描</string>
+    <string name="common_label_password">密码</string>
+    <string name="common_cd_show">显示</string>
+    <string name="common_cd_hide">隐藏</string>
+    <string name="common_cd_paste">粘贴</string>
+    <string name="common_share">分享</string>
+    <string name="common_copied">已复制到剪贴板。</string>
+    <string name="common_applying">正在应用…</string>
+    <string name="common_review_apply">检查并应用</string>
+    <string name="common_review_changes">检查更改</string>
+    <string name="common_discard_all">全部放弃</string>
+    <string name="common_tag_edited">已编辑</string>
+    <string name="common_action_edit">编辑</string>
+    <string name="common_action_delete">删除</string>
+    <string name="common_action_undo">撤销</string>
+    <string name="common_tag_new">新</string>
+    <string name="common_tag_deleting">待删除</string>
+    <plurals name="common_review_ops">
+        <item quantity="other">uci 批处理 · %1$d 项操作</item>
+    </plurals>
+    <string name="common_uci_empty">%1$s 未设置任何选项。</string>
+    <string name="common_uci_unreadable">无法读取 %1$s</string>
+    <plurals name="common_apply_changes">
+        <item quantity="other">应用 %1$d 项更改</item>
+    </plurals>
+    <string name="common_rollback_none">未待命</string>
+    <string name="common_latency_ms">%1$d ms</string>
+    <string name="common_failed">失败：%1$s</string>
+    <string name="common_exit_code">退出码 %1$d</string>
+    <string name="common_sentences_2">%1$s%2$s</string>
+    <string name="common_list_comma">%1$s、%2$s</string>
+    <string name="common_list_and">%1$s 和 %2$s</string>
+    <string name="common_list_semicolon">%1$s；%2$s</string>
+    <string name="common_list_dot">%1$s · %2$s</string>
+    <string name="common_run_test">运行测试</string>
+    <string name="common_no_match">没有与“%1$s”匹配的结果</string>
+    <string name="common_view_command">· 查看命令</string>
+    <string name="common_applied_disarmed">已应用，回滚已解除</string>
+    <string name="common_journal_reread">重新加载后已回读，与暂存内容一致</string>
+    <string name="common_rollback_disarmed">待命 %1$d 秒 · 已解除</string>
+    <string name="common_rollback_armed">待命 %1$d 秒</string>
+    <string name="common_rollback_unconfirmed">待命 %1$d 秒 · 未确认；路由器上的监视脚本会恢复旧配置</string>
+    <string name="common_rollback_put_back">待命 %1$d 秒 · 路由器已恢复旧配置</string>
+    <string name="common_off">已关闭</string>
+    <string name="common_no_answer">无应答</string>
+    <string name="common_set_up">设置</string>
+    <plurals name="common_age_s">
+        <item quantity="other">%1$d 秒前</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <plurals name="common_received_bytes">
+        <item quantity="other">路由器收到了 %2$d 字节中的 %1$d 字节。</item>
+    </plurals>
+    <string name="common_hash_mismatch">路由器上该文件的哈希值与手机上的不一致。</string>
+    <string name="common_reading">正在读取…</string>
+    <string name="common_hold_hint">按住 3 秒确认 · 松开取消</string>
+    <string name="common_runs_on_hold"># 按住后运行</string>
+    <string name="common_no_reply">无响应</string>
+    <string name="common_not_connected">未连接。</string>
+    <string name="common_revert_all">全部还原</string>
+    <string name="common_nothing_runs">应用之前不会执行任何操作。</string>
+    <string name="common_copy">复制</string>
+    <string name="common_copied_short">已复制</string>
+    <string name="common_run_again">再次运行</string>
+    <plurals name="common_hold_for">
+        <item quantity="other">按住 %1$d 秒</item>
+    </plurals>
+    <string name="dates_locale">zh-CN</string>
+    <string name="dates_day_month">M月d日</string>
+    <string name="dates_day_month_year">yyyy年M月d日</string>
+    <string name="dates_weekday_day_month">M月d日 EEE</string>
+    <string name="tab_dashboard">仪表盘</string>
+    <string name="tab_network">网络</string>
+    <string name="tab_clients">客户端</string>
+    <string name="tab_terminal">终端</string>
+    <string name="tab_system">系统</string>
+    <string name="shell_poll_ms">轮询 %1$d ms</string>
+    <string name="shell_reconnecting_attempt">正在重新连接 %1$s：第 %2$d 次尝试，共 %3$d 次</string>
+    <string name="shell_reconnecting">正在重新连接 %1$s…</string>
+    <plurals name="shell_no_reply_for">
+        <item quantity="other">%1$s 已 %2$d 秒无响应，正在重试</item>
+    </plurals>
+    <string name="shell_no_reply">%1$s 无响应，正在重试</string>
+    <string name="shell_switch">切换</string>
+    <string name="switcher_title">切换路由器</string>
+    <string name="switcher_manage">管理</string>
+    <string name="switcher_retry">重试 %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">点按以连接</string>
+    <string name="switcher_cd_selected">已选中</string>
+    <string name="switcher_add">添加路由器</string>
+    <string name="biometric_title">解锁 WrtPulse</string>
+    <string name="biometric_subtitle">已保存的路由器登录信息受屏幕锁定保护</string>
+    <string name="net_unreachable">无法连接到 %1$s</string>
+    <string name="net_auth_failed">%1$s 拒绝了身份验证</string>
+    <string name="net_unknown_host_key">无法识别 %1$s 的主机密钥</string>
+    <string name="net_host_key_changed">%1$s 的主机密钥已变更</string>
+    <string name="net_command_failed">`%1$s` 已退出，退出码 %2$d</string>
+    <string name="net_command_failed_said">`%1$s` 已退出，退出码 %2$d：%3$s</string>
+    <string name="net_disconnected">连接已断开</string>
+    <string name="net_timeout">超时：%1$s</string>
+    <string name="net_timeout_connecting">连接 %1$s 超时</string>
+</resources>

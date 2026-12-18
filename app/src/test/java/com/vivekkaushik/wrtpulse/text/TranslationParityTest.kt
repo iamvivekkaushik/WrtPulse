@@ -28,7 +28,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru")
+    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru", "zh-rCN")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -204,6 +204,15 @@ class TranslationParityTest {
         assertEquals("3 дек.", TextDates.dayMonth.format(day))
         assertEquals("3 дек. 2026 г.", TextDates.dayMonthYear.format(day))
         assertEquals("чт, 3 дек.", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Chinese dates read as Chinese, 年月日 needing no quotes`() {
+        useDatesOf("zh-rCN")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("12月3日", TextDates.dayMonth.format(day))
+        assertEquals("2026年12月3日", TextDates.dayMonthYear.format(day))
+        assertEquals("12月3日 周四", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test

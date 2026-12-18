@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese (#18). Translator notes and context are in values/strings_dashboard.xml. -->
+<resources>
+    <string name="dashboard_stat_uptime">运行时间</string>
+    <string name="dashboard_stat_load">1 分钟负载</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">内存</string>
+    <string name="dashboard_gauge_flash">闪存</string>
+    <string name="dashboard_gauge_temp">温度</string>
+    <string name="dashboard_upstream">上行链路 · %1$s</string>
+    <string name="dashboard_tag_client">客户端</string>
+    <string name="dashboard_waiting">等待中</string>
+    <string name="dashboard_live">实时</string>
+    <string name="dashboard_cd_copy_ip">复制上行链路 IP</string>
+    <string name="dashboard_via">经由 %1$s</string>
+    <string name="dashboard_metric">跃点数 %1$d</string>
+    <string name="dashboard_window">最近 60 秒</string>
+    <string name="dashboard_totals_since_boot">自启动以来 · ↓ %1$s · ↑ %2$s</string>
+    <string name="dashboard_totals_since">自 %1$s 以来 · ↓ %2$s · ↑ %3$s</string>
+    <string name="dashboard_also_up">其他在线链路</string>
+    <string name="dashboard_ssid_waiting">正在等待无线状态…</string>
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="other">台</item>
+    </plurals>
+    <string name="dashboard_reboot">重启</string>
+    <string name="dashboard_speedtest">测速</string>
+    <string name="dashboard_temp_title">温度</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="other">%1$d 个传感器</item>
+    </plurals>
+    <string name="dashboard_temp_body">仪表盘卡片上显示的是其中温度最高的一个。温度条的范围为 0 到 100 °C。</string>
+    <string name="dashboard_temp_note">与 CPU 和内存在同一次批量轮询中读取，因此会随它们一起更新。没有传感器的路由器不显示温度卡片；只有硬盘传感器的路由器，会在连接时读取一次并据此显示卡片。硬盘传感器只在打开此面板时读取一次，因为持续轮询可能导致硬盘无法休眠。</string>
+    <string name="dashboard_root_title">root 没有密码</string>
+    <string name="dashboard_root_body">网络中的任何人都能登录此路由器。请先设置密码，再做其他操作。</string>
+    <string name="dashboard_root_set">设置密码</string>
+    <string name="dashboard_root_dismiss">不再提醒</string>
+    <string name="dashboard_root_dismissed">不会再为此路由器提醒你。需要时，可在“系统”中找到“root 密码”。</string>
+    <string name="dashboard_rate_title">在 Google Play 上为 WrtPulse 评分</string>
+    <string name="dashboard_rate_body">无广告、无跟踪、无需账号。其他 OpenWrt 用户正是通过评分找到这款应用的。</string>
+    <string name="dashboard_rate_meta">%1$s起使用</string>
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="other">%1$s起使用 · %2$d 台路由器</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">去 Play 评分</string>
+    <string name="dashboard_rate_decline">不用了</string>
+    <string name="dashboard_rate_declined">不会再询问。需要时，可在“系统”中评分或报告问题。</string>
+    <string name="dashboard_reboot_title">重启 %1$s？</string>
+    <string name="dashboard_reboot_body">重启期间，Wi-Fi 和互联网会中断一两分钟。路由器恢复后，应用会自动重新连接。</string>
+    <string name="dashboard_reboot_hold">按住重启</string>
+    <string name="dashboard_hold_hint">按住 3 秒确认</string>
+    <string name="dashboard_reboot_sent_down">已发送重启命令，路由器即将离线</string>
+    <string name="dashboard_reboot_sent">已发送重启命令</string>
+    <string name="dashboard_speed_title">测量下载速度</string>
+    <plurals name="dashboard_speed_body">
+        <item quantity="other">路由器会从 %2$s 下载最多 %1$d MB，并上传同样多的数据，每个方向最长 %3$d 秒。这会消耗你的网络流量。</item>
+    </plurals>
+    <string name="dashboard_speed_leg">%1$s · %2$s 秒</string>
+    <string name="dashboard_speed_downloading">正在下载…</string>
+    <string name="dashboard_speed_uploading">正在上传…</string>
+    <string name="dashboard_speed_down_failed">下载失败，路由器在线吗？</string>
+    <string name="dashboard_speed_up_failed">上传失败，路由器在线吗？</string>
+</resources>

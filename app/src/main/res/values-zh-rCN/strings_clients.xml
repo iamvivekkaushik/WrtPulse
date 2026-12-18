@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese (#18). Translator notes and context are in values/strings_clients.xml. -->
+<resources>
+    <string name="clients_title">客户端</string>
+    <string name="clients_cd_usage">用量历史</string>
+    <string name="clients_cd_search">搜索</string>
+    <string name="clients_filter_all">全部 %1$d</string>
+    <string name="clients_filter_wireless">无线 %1$d</string>
+    <string name="clients_filter_wired">有线 %1$d</string>
+    <string name="clients_filter_paused">已暂停 %1$d</string>
+    <string name="clients_filter_blocked">已阻止 %1$d</string>
+    <string name="clients_filter_offline">离线 %1$d</string>
+    <string name="clients_nlbw_blurb">在路由器上添加一个小型流量统计服务。</string>
+    <string name="clients_period_today">今天</string>
+    <string name="clients_period_this">本周期</string>
+    <string name="clients_waiting">正在等待路由器…</string>
+    <string name="clients_nothing_here">这里什么也没有</string>
+    <string name="clients_pauses_end_note">每项暂停都由路由器按各自的时间结束，无需这部手机参与。过期的规则会在本应用下次连接时清除。</string>
+    <string name="clients_busiest">用量最多：%1$s · %2$s</string>
+    <string name="clients_by_usage">按用量</string>
+    <string name="clients_by_usage_on">按用量 ✓</string>
+    <string name="clients_nlbw_offer_title">各客户端用量</string>
+    <string name="clients_nlbw_offer_body">在路由器上安装 nlbwmon，统计每台设备的流量</string>
+    <string name="clients_rename_title">重命名客户端</string>
+    <string name="clients_rename_label">名称</string>
+    <string name="clients_rename_save">保存名称</string>
+    <string name="clients_static_title">%1$s 的静态 IP</string>
+    <string name="clients_static_label">IP 地址</string>
+    <string name="clients_static_reserve">保留</string>
+    <string name="clients_wol_title">网络唤醒需要 etherwake</string>
+    <string name="clients_wol_blurb">路由器上没有可用来发送魔术包的工具。etherwake 是一个只做这件事的小工具，不会在后台运行任何服务。</string>
+    <string name="clients_wol_then">唤醒 %1$s</string>
+    <string name="clients_cd_rename">重命名</string>
+    <string name="clients_tag_paused">已暂停</string>
+    <string name="clients_tag_static">静态</string>
+    <string name="clients_tag_blocked">已阻止</string>
+    <string name="clients_tag_bedtime">定时</string>
+    <string name="clients_tag_offline">离线</string>
+    <string name="clients_reserved_pending">已保留 %1$s · 下次续租时生效</string>
+    <string name="clients_offline">离线</string>
+    <string name="clients_rate_down">↓ %1$s Mb/s</string>
+    <string name="clients_rate_up">↑ %1$s Mb/s</string>
+    <string name="clients_dbm">%1$d dBm</string>
+    <string name="clients_no_lease">无租约</string>
+    <plurals name="clients_lease_h">
+        <item quantity="other">租约剩余 %1$d 小时</item>
+    </plurals>
+    <plurals name="clients_lease_min">
+        <item quantity="other">租约剩余 %1$d 分钟</item>
+    </plurals>
+    <string name="clients_usage_today">用量 · 今天</string>
+    <string name="clients_usage_period">用量 · 本周期</string>
+    <string name="clients_apps_today">今天：%1$s</string>
+    <string name="clients_action_unblock">取消阻止</string>
+    <string name="clients_action_resume">立即恢复</string>
+    <string name="clients_action_change_time">更改时间</string>
+    <string name="clients_action_block">阻止</string>
+    <string name="clients_action_pause">暂停</string>
+    <string name="clients_action_unstatic">取消静态</string>
+    <string name="clients_action_static">静态 IP</string>
+    <string name="clients_action_wol">唤醒</string>
+    <string name="clients_action_rename">重命名</string>
+    <string name="clients_action_schedule">定时</string>
+    <string name="clients_pause_needs_fw4">暂停需要 firewall4（OpenWrt 22.03 或更新版本）才能自动结束；此路由器运行的是 fw3</string>
+    <string name="clients_paused_until_read_back">已暂停至 %1$s（从路由器回读）</string>
+    <string name="clients_window_n">时段 %1$d</string>
+    <plurals name="clients_schedule_more">
+        <item quantity="other">另有 %1$d 个</item>
+    </plurals>
+    <string name="clients_no_internet">断网 · %1$s</string>
+    <string name="clients_resumes">%1$s 恢复</string>
+    <string name="clients_paused_offline">当前离线 · 重新上线后暂停仍然有效</string>
+    <string name="clients_paused_wired">仍通过网线连接 · 可访问 LAN</string>
+    <string name="clients_paused_wifi">仍连接着 Wi-Fi</string>
+    <string name="clients_lan_reachable">可访问 LAN</string>
+    <string name="clients_cd_blocked">已阻止</string>
+    <string name="clients_cd_paused">已暂停</string>
+    <string name="clients_cd_bedtime">定时生效中</string>
+    <string name="clients_cd_offline">离线</string>
+    <string name="clients_cd_wired">有线</string>
+    <string name="clients_pause_no_answer">路由器无应答</string>
+    <plurals name="clients_pause_choice_min">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="clients_pause_choice_hour">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="clients_pause_choice_until">至 %1$s</string>
+    <string name="clients_pause_choice_custom">自定义</string>
+    <string name="clients_pause_title">暂停 %1$s</string>
+    <string name="clients_pause_title_change">更改 %1$s 的暂停时间</string>
+    <string name="clients_pause_about_wired">此设备在你选定的时间之前无法上网。它不会断开网络连接，仍可访问 LAN。</string>
+    <string name="clients_pause_about_wifi">此设备在你选定的时间之前无法上网。它不会断开 Wi-Fi，仍可访问 LAN。</string>
+    <string name="clients_pause_replaces">当前已暂停至 %1$s；这次的设置会替换它。</string>
+    <string name="clients_pause_for">时长</string>
+    <string name="clients_pause_custom_hint">时间（如 21:30）或分钟数（如 45）</string>
+    <plurals name="clients_pause_custom_bad">
+        <item quantity="other">输入时间（如 21:30），或不超过 %1$d 天的分钟数</item>
+    </plurals>
+    <string name="clients_pause_resumes">恢复时间</string>
+    <string name="clients_pause_router_clock">路由器当前时间</string>
+    <string name="clients_pause_this_phone">这部手机</string>
+    <string name="clients_pause_clocks_differ">路由器与这部手机的时钟不一致。暂停以路由器的时钟为准。</string>
+    <string name="clients_pause_clocks_differ_end">路由器与这部手机的时钟不一致。暂停以路由器的时钟为准。按这部手机的时钟，暂停将于 %1$s 结束。</string>
+    <string name="clients_pause_fw3">此路由器运行的是 fw3。暂停需要 firewall4（OpenWrt 22.03 或更新版本），其规则可以在设定的时间结束。</string>
+    <string name="clients_pause_by_itself">结束时间写在规则中，因此路由器会自行解除暂停：重启后、这部手机关机时或本应用已卸载时都是如此。</string>
+    <string name="clients_pausing">正在暂停…</string>
+    <string name="clients_block_title">阻止 %1$s？</string>
+    <string name="clients_block_about">断开此设备的互联网连接：一条防火墙规则会拒绝从其 MAC 发往 wan 的所有流量。它仍可访问 LAN。可在“客户端”中此设备的卡片上取消阻止。</string>
+    <string name="clients_block_address">地址</string>
+    <string name="clients_block_network">网络</string>
+    <string name="clients_block_reading">正在读取客户端列表…</string>
+    <string name="clients_block_not_listed">此设备当前不在路由器的客户端列表中。它重新连接后，阻止仍然有效。</string>
+    <string name="clients_block_already">已被阻止。</string>
+    <string name="clients_block_demo">演示路由器：没有可阻止的设备。</string>
+    <string name="clients_blocking">正在阻止…</string>
+    <string name="clients_who">%1$s（%2$s）</string>
+    <string name="clients_blocked">已阻止，防火墙已重新加载</string>
+    <string name="clients_unblocked">已取消阻止，防火墙已重新加载</string>
+    <string name="clients_journal_block">阻止 %1$s</string>
+    <string name="clients_journal_unblock">取消阻止 %1$s</string>
+    <string name="clients_journal_pause">暂停 %1$s 至 %2$s</string>
+    <string name="clients_paused_live">已暂停，生效中的规则将于 %1$s 结束</string>
+    <string name="clients_paused">已暂停，防火墙已重新加载</string>
+    <string name="clients_resumed">已恢复，该规则已从运行中的防火墙移除</string>
+    <string name="clients_journal_resume">恢复 %1$s</string>
+    <string name="clients_woke">已发送魔术包</string>
+    <string name="clients_reserved">已保留 %1$s，重新连接设备即可获取该地址</string>
+    <string name="clients_journal_reserve">为 %2$s 保留 %1$s</string>
+    <string name="clients_released">已改回 DHCP，重新连接设备即可获取新地址</string>
+    <string name="clients_journal_release">释放 %1$s 的保留地址</string>
+    <string name="clients_installed_nlbw">已安装，一两次刷新后就会显示用量</string>
+    <string name="clients_journal_install_nlbw">安装 nlbwmon</string>
+    <string name="clients_installed_wol">已安装 etherwake</string>
+    <string name="clients_journal_install_wol">安装 etherwake</string>
+    <string name="install_size">安装大小</string>
+    <plurals name="install_size_packages">
+        <item quantity="other">%1$s · %2$d 个软件包</item>
+    </plurals>
+    <string name="install_size_unknown">未知（%1$s）</string>
+    <string name="install_free_now">当前可用空间</string>
+    <string name="install_after">安装后</string>
+    <string name="install_checking">正在检查软件源和可用空间…</string>
+    <string name="install_sources">大小来自 %1$s；可用空间来自 df /overlay。</string>
+    <string name="install_installing">正在安装…</string>
+    <string name="install_install">安装</string>
+    <string name="install_plan_not_in_feed">%1$s 软件源中没有 %2$s。路由器是否在线？软件包列表是否为最新？</string>
+    <string name="install_plan_installed">%1$s 已安装，只需启动即可。</string>
+    <string name="install_plan_unresolved">无法解析安装所需的软件包。路由器是否在线？</string>
+    <string name="install_plan_kmod_named">%1$s 需要内核模块 %2$s，但 %3$s 软件源中没有适用于此路由器内核的版本。</string>
+    <string name="install_plan_kmod">%1$s 需要一个内核模块，但 %2$s 软件源中没有适用于此路由器内核的版本。</string>
+    <string name="pause_zone_router_time">路由器时间</string>
+    <string name="pause_left_under_min">剩余不到 1 分钟</string>
+    <plurals name="pause_left_min">
+        <item quantity="other">剩余 %1$d 分钟</item>
+    </plurals>
+    <plurals name="pause_left_h">
+        <item quantity="other">剩余 %1$d 小时</item>
+    </plurals>
+    <string name="pause_left_h_min">剩余 %1$d 小时 %2$d 分钟</string>
+    <string name="pause_when_today">今天 %1$s</string>
+    <string name="pause_when_tomorrow">明天 %1$s</string>
+    <string name="pause_when_day">%2$s %1$s</string>
+    <plurals name="pause_button_hours">
+        <item quantity="other">暂停 %1$d 小时</item>
+    </plurals>
+    <plurals name="pause_button_min">
+        <item quantity="other">暂停 %1$d 分钟</item>
+    </plurals>
+    <string name="pause_button_until">暂停至 %1$s</string>
+    <string name="usage_title">用量</string>
+    <string name="usage_reading">正在通过 SSH 读取 nlbwmon…</string>
+    <string name="usage_error_reread">无法重新读取路由器：%1$s</string>
+    <string name="usage_uncommitted">uci 中有尚未提交的 nlbwmon 更改（uci changes nlbwmon 列出了 %1$d 行）。此页面将其视为已设置，但 nlbwmon 并未按这些更改运行，重启后它们也会丢失。</string>
+    <string name="usage_uncommitted_commit">uci 中有尚未提交的 nlbwmon 更改（uci changes nlbwmon 列出了 %1$d 行）。此页面将其视为已设置，但 nlbwmon 并未按这些更改运行，重启后它们也会丢失。“检查并应用”会提交这些更改。</string>
+    <string name="usage_demo">演示路由器。连接路由器即可查看其用量。</string>
+    <plurals name="usage_pending_uncommitted">
+        <item quantity="other">未提交的行</item>
+    </plurals>
+    <plurals name="usage_pending_unsaved">
+        <item quantity="other">未保存的更改</item>
+    </plurals>
+    <string name="usage_install_title">安装 nlbwmon？</string>
+    <string name="usage_install_blurb">添加 nlbwmon，它根据 conntrack 统计每台设备的流量。安装后才开始统计，没有此前的历史记录。数据库保存在 %1$s（位于内存中），开启“重启后保留”后才会移走。</string>
+    <string name="usage_interval_unreadable">database_interval 为 \'%1$s\'，nlbwmon 不会将其识别为每月的某一天或 YYYY-MM-DD/N，因此此页面无法判断各周期从何时开始。</string>
+    <string name="usage_clock_unread">未能回读路由器的时钟，因此无法确定各周期的起止时间。</string>
+    <string name="usage_current_error">nlbw 未返回当前周期的数据：%1$s</string>
+    <string name="usage_current_stopped">nlbwmon 未运行，因此当前不统计任何流量。nlbw 输出：%1$s</string>
+    <string name="usage_range_today">今天</string>
+    <string name="usage_range_this">本周期</string>
+    <string name="usage_range_last">上个周期</string>
+    <string name="usage_today_needs_daily">“今天”和每日柱状图需要 nlbwmon 以一天为一个周期统计：见下方的“按天统计”。</string>
+    <string name="usage_head_today">%1$s · %2$s 起</string>
+    <string name="usage_head_so_far">%1$s · 截至目前</string>
+    <string name="usage_peak">峰值 %1$s · %2$s</string>
+    <string name="usage_one_period">只有一个 nlbwmon 周期：无法按天拆分。</string>
+    <string name="usage_block_note">自 %2$s起的周期中，有 %1$s 是在 nlbwmon 按天统计之前统计的：已计入总量，但不在柱状图中。</string>
+    <string name="usage_missing_one">nlbwmon 没有保留 %1$s的文件：当时它没有运行，或其文件存放在内存中，因重启而丢失。该日不计入总量，而非计为 0。</string>
+    <plurals name="usage_missing_days">
+        <item quantity="other">nlbwmon 没有保留此范围内 %1$d 天的文件（自 %2$s起）：当时它没有运行，或其文件存放在内存中，因重启而丢失。这些天不计入总量，而非计为 0。</item>
+    </plurals>
+    <plurals name="usage_missing_periods">
+        <item quantity="other">nlbwmon 没有保留此范围内 %1$d 个周期的文件（自 %2$s起）：当时它没有运行，或其文件存放在内存中，因重启而丢失。这些周期不计入总量，而非计为 0。</item>
+    </plurals>
+    <string name="usage_unread_item">%1$s：%2$s</string>
+    <plurals name="usage_unread">
+        <item quantity="other">nlbw 无法读取此范围内的 %1$d 个周期文件（%2$s），因此未计入总量。</item>
+    </plurals>
+    <string name="usage_by_device">按设备 · %1$d</string>
+    <string name="usage_no_data">nlbwmon 没有此范围的数据。</string>
+    <string name="usage_no_traffic">此范围内还没有设备产生流量。</string>
+    <string name="usage_tag_not_listed">未列出</string>
+    <plurals name="usage_more">
+        <item quantity="other">其余 %1$d 台</item>
+    </plurals>
+    <string name="usage_per_day_needs">按天显示需要每日周期。路由器保留的每个 nlbwmon 周期：</string>
+    <string name="usage_from_year">%2$d年%1$s起</string>
+    <string name="usage_no_section">uci 中没有 nlbwmon 配置节，因此 nlbwmon 按默认设置运行，这些开关也无从设置。重新安装该软件包即可恢复其配置。</string>
+    <string name="usage_daily_title">按天统计</string>
+    <string name="usage_daily_sub">今天和每日柱状图 · database_interval \'&lt;日期&gt;/1\'，保留 %1$s 个</string>
+    <string name="usage_flash_title">重启后保留</string>
+    <string name="usage_flash_sub">将数据库移至闪存上的 %1$s · database_directory</string>
+    <string name="usage_flash_wear">闪存磨损：nlbwmon 每隔 %1$s（commit_interval）写入一次当前周期，每个已结束的周期写入一次。设为 24h 时，每天只写入一两次，闪存可以承受多年；commit_interval 越短，写入次数就成倍增加。</string>
+    <string name="usage_flash_wear_size">闪存磨损：nlbwmon 每隔 %1$s（commit_interval）写入一次当前周期，每个已结束的周期写入一次，每个文件约 %2$s。设为 24h 时，每天只写入一两次，闪存可以承受多年；commit_interval 越短，写入次数就成倍增加。</string>
+    <string name="usage_foot_daily">每天对应一个为期一天的 nlbwmon 周期，保留 %1$s 个，在 00:00 UTC 切分，即路由器时钟的 %2$s。“本周期”和“上个周期”是由这些天组成的自然月。</string>
+    <plurals name="usage_foot_fixed">
+        <item quantity="other">每个周期为 %1$d 天，自 %2$s 起，在 00:00 UTC 切分；保留 %3$s 个。</item>
+    </plurals>
+    <string name="usage_foot_monthly">每个周期为一个月，从每月 %1$d 日开始（database_interval \'%2$s\'）；保留 %3$s 个。</string>
+    <string name="usage_foot_ram">nlbwmon 每隔 %1$s 写入一次 %2$s，它位于内存中：重启会丢失全部数据。若存放在闪存上，断电最多丢失最近 %1$s 的数据；正常重启会先停止 nlbwmon，而它在停止前会先写入。</string>
+    <string name="usage_foot_flash">nlbwmon 每隔 %1$s 写入一次 %2$s（%3$s）：断电最多丢失最近 %1$s 的数据；正常重启会先停止 nlbwmon，而它在停止前会先写入。</string>
+    <string name="usage_foot_where">nlbwmon 每隔 %1$s 写入一次 %2$s。</string>
+    <plurals name="usage_foot_listed">
+        <item quantity="other">该目录中有 %1$d 个周期文件；读取最新的 %2$d 个。</item>
+    </plurals>
+    <string name="usage_not_installed">未安装 nlbwmon</string>
+    <string name="usage_not_installed_about">用量历史来自 nlbwmon，它在路由器上统计每台设备的流量。除非你在此将数据库移至闪存，否则它会存放在内存中；默认每 24 小时写入一次。</string>
+    <string name="usage_review_about">应用时，以下命令会在路由器上运行。随后 uci 提交 nlbwmon，再停止 nlbwmon（它会在停止时写入当前周期），然后以新设置重新启动它。</string>
+    <string name="usage_review_about_copy">应用时，以下命令会在路由器上运行。随后 uci 提交 nlbwmon，再停止 nlbwmon（它会在停止时写入当前周期），将其文件复制到新目录，然后以新设置重新启动它。</string>
+    <string name="usage_review_uncommitted"># uci changes nlbwmon：尚未写入闪存，提交时会一并写入</string>
+    <string name="usage_review_show_command">· 显示完整命令</string>
+    <string name="usage_review_no_dry_run">无法试运行：nlbwmon 不支持试运行。执行“应用”后，本应用会重新读取 uci 和 procd，直到新的 nlbwmon 按 uci 中的设置运行，最多等待 10 秒。</string>
+    <string name="usage_note_daily">nlbwmon 的计数器会从 0 开始重新统计今天。停止时，它会将本周期至今的数据写入日期为 %1$s 的文件，nlbw 会继续读取该文件：此页面将其作为一整块计入“本周期”，不按天拆分。此后每天各为一个周期，在 00:00 UTC 切分（即路由器时间 %2$s）。</string>
+    <string name="usage_note_daily_file">nlbwmon 的计数器会从 0 开始重新统计今天。停止时，它会将本周期至今的数据写入其文件，nlbw 会继续读取该文件：此页面将其作为一整块计入“本周期”，不按天拆分。此后每天各为一个周期，在 00:00 UTC 切分（即路由器时间 %1$s）。</string>
+    <string name="usage_note_clients_month">之后，“客户端”中“本周期”的数据表示本自然月：今天的计数加上本月此前各天的数据，在打开“客户端”时读取。</string>
+    <string name="usage_note_monthly_day">你的周期从每月 %1$d 日开始。改为每日周期后，此处的“本周期”和“上个周期”为自然月；之后若改回每月周期，周期将从 1 日开始。</string>
+    <string name="usage_note_back_monthly">nlbwmon 改回从 1 日开始的每月周期，保留 %1$s 个。本月的每日文件会保留，nlbw 仍会读取它们：此页面会将它们计入当月。</string>
+    <plurals name="usage_note_deletes">
+        <item quantity="other">nlbwmon 启动时会删除日期为 %1$s 或更早的所有周期文件：此处有 %2$d 个（%3$s）。应用后，其中的用量数据将不复存在。</item>
+    </plurals>
+    <string name="usage_note_none_old">没有足够旧的周期文件，nlbwmon 启动时不会删除任何文件。</string>
+    <plurals name="usage_note_copy_flash">
+        <item quantity="other">将 %1$d 个周期文件（%2$s）从 %3$s 复制到 %4$s。留在 %3$s 中的副本位于内存中，下次重启时会消失。固件升级不会保留 %4$s，除非它已列在 /etc/sysupgrade.conf 中。</item>
+    </plurals>
+    <plurals name="usage_note_copy_flash_free">
+        <item quantity="other">将 %1$d 个周期文件（%2$s）从 %3$s 复制到 %4$s；/etc 有 %5$d MB 可用空间。留在 %3$s 中的副本位于内存中，下次重启时会消失。固件升级不会保留 %4$s，除非它已列在 /etc/sysupgrade.conf 中。</item>
+    </plurals>
+    <string name="usage_note_too_big">这超过了 /etc 的可用空间：复制会中途失败。</string>
+    <string name="usage_note_copy_ram">将周期文件复制到 %1$s，它位于内存中：此后重启会丢失这些文件。%2$s 中的文件（%3$s）仍留在闪存上；本应用不会删除它们。</string>
+    <string name="usage_nlbw_said_nothing">nlbw 没有输出</string>
+    <string name="usage_file_not_read">未读取</string>
+    <plurals name="usage_range_month">
+        <item quantity="other">%1$d日 – %2$s · %3$d 天</item>
+    </plurals>
+    <plurals name="usage_range_span">
+        <item quantity="other">%1$s – %2$s · %3$d 天</item>
+    </plurals>
+    <string name="usage_journal_screen">客户端 › 用量</string>
+    <string name="usage_journal_subject">用量统计</string>
+    <string name="usage_apply_lost">无法应用：%1$s。</string>
+    <string name="usage_applied">已应用。</string>
+    <string name="usage_readback_uci">uci 读出 database_interval=\'%1$s\'、database_generations=\'%2$s\'、database_directory=\'%3$s\'。</string>
+    <string name="usage_readback_runs_pid">nlbwmon 正在运行（pid %1$d），参数为 -I %2$s -G %3$s -o %4$s。</string>
+    <string name="usage_readback_runs">nlbwmon 正在运行，参数为 -I %1$s -G %2$s -o %3$s。</string>
+    <string name="usage_readback_not_running">nlbwmon 未运行：可用 logread -e nlbwmon 查看原因。</string>
+    <plurals name="usage_readback_files_ram">
+        <item quantity="other">%1$s 位于内存（tmpfs）中，存有 %2$d 个周期文件。</item>
+    </plurals>
+    <plurals name="usage_readback_files_fs">
+        <item quantity="other">%1$s 位于 %2$s 上，存有 %3$d 个周期文件。</item>
+    </plurals>
+    <plurals name="usage_readback_files">
+        <item quantity="other">%1$s 中存有 %2$d 个周期文件。</item>
+    </plurals>
+    <plurals name="usage_copied">
+        <item quantity="other">已将 %1$d 个周期文件复制到 %2$s。</item>
+    </plurals>
+    <plurals name="usage_copied_new_dir">
+        <item quantity="other">已将 %1$d 个周期文件复制到新目录。</item>
+    </plurals>
+    <string name="usage_copy_failed">无法复制 %1$s：仍只存在于旧目录中。</string>
+    <string name="usage_copy_rolled_back">无法将 %1$s 复制到新目录，因此目录已改回 %2$s，nlbwmon 已在该目录重新启动，所有文件都在。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_copy_rolled_back_any">无法将周期文件复制到新目录，因此目录已改回 %1$s，nlbwmon 已在该目录重新启动，所有文件都在。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_mkdir_rolled_back">无法创建 %1$s，因此目录已改回 %2$s，nlbwmon 已在该目录重新启动，所有文件都在。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_copy_rollback_failed">无法将 %1$s 复制到新目录。本次应用已复制的文件已被移除，但未能将目录改回 %2$s（uci set 或 commit 失败），因此 nlbwmon 可能会在新目录中从 0 开始统计；周期文件仍在 %2$s 中。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_copy_rollback_failed_any">无法将周期文件复制到新目录。本次应用已复制的文件已被移除，但未能将目录改回 %1$s（uci set 或 commit 失败），因此 nlbwmon 可能会在新目录中从 0 开始统计；周期文件仍在 %1$s 中。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_mkdir_rollback_failed">无法创建 %1$s。未能将目录改回 %2$s（uci set 或 commit 失败），因此 nlbwmon 可能会在新目录中从 0 开始统计；周期文件仍在 %2$s 中。请释放 /etc 下的空间后重试。</string>
+    <string name="usage_exit_said">命令已退出，退出码 %1$d：%2$s</string>
+    <string name="usage_exit">命令已退出，退出码 %1$d。</string>
+    <string name="usage_reread_failed">命令已运行，但无法重新读取路由器：%1$s。</string>
+    <string name="usage_why_uncommitted">uci 中有这些行，但未提交（uci changes nlbwmon 列出了 %1$d 行），因此闪存上没有任何更改，nlbwmon 也未重启。</string>
+    <string name="usage_why_uci">%1$d 秒后，uci 中仍没有该更改。</string>
+    <string name="usage_why_not_running">%1$d 秒后，nlbwmon 仍未运行。</string>
+    <string name="usage_why_same_pid">nlbwmon 仍以 pid %1$d 运行，因此它没有重启。</string>
+    <string name="usage_why_args">nlbwmon 在运行，但参数与 uci 中的设置不符。</string>
+    <string name="usage_why_procd">procd 的状态尚不一致。</string>
+    <string name="usage_journal_install">安装 nlbwmon</string>
+    <string name="usage_install_busy">另一项更改仍在进行。</string>
+    <string name="usage_install_reread_failed">已执行安装，但重新读取路由器失败：%1$s</string>
+    <string name="usage_install_missing">路由器上仍然没有 nlbw（退出码 %1$d）。</string>
+    <string name="usage_installed_running">已安装，nlbw 位于 %1$s。nlbwmon 正在运行，从现在开始统计。</string>
+    <string name="usage_installed_idle">已安装，nlbw 位于 %1$s。nlbwmon 尚未运行。</string>
+</resources>
