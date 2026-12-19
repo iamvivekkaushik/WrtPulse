@@ -6,12 +6,15 @@
     <string name="tile_state_checking">Wird geprüft…</string>
     <string name="tile_state_unavailable">Nicht verfügbar</string>
     <string name="tile_state_unset">Router wählen</string>
+    <string name="tile_state_on_desc">Ein, %1$s</string>
 
     <string name="tile_reason_unreachable">Router nicht erreichbar</string>
     <string name="tile_reason_no_guest">Kein Gastnetzwerk eingerichtet</string>
     <string name="tile_reason_off_wifi">Nicht im WLAN</string>
 
     <string name="tile_journal_screen">Schnelleinstellungen › Gäste-WLAN</string>
+    <string name="tile_journal_unconfirmed">Befehl ausgeführt, aber das erneute Auslesen ist fehlgeschlagen.</string>
+    <string name="tile_journal_unchanged">Der Router hat den vorherigen Zustand zurückgemeldet.</string>
 
     <string name="tile_config_title">Gäste-WLAN-Kachel</string>
     <string name="tile_config_intro">Schaltet das Gastnetzwerk dieses Routers über die Schnelleinstellungen um. Langes Drücken öffnet die Gäste-WLAN-Ansicht.</string>

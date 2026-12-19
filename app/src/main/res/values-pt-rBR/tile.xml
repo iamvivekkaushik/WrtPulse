@@ -6,12 +6,15 @@
     <string name="tile_state_checking">Verificando…</string>
     <string name="tile_state_unavailable">Indisponível</string>
     <string name="tile_state_unset">Escolher roteador</string>
+    <string name="tile_state_on_desc">Ligado, %1$s</string>
 
     <string name="tile_reason_unreachable">Roteador inacessível</string>
     <string name="tile_reason_no_guest">Nenhuma rede de convidados configurada</string>
     <string name="tile_reason_off_wifi">Fora do Wi-Fi</string>
 
     <string name="tile_journal_screen">Configurações rápidas › Wi-Fi de convidados</string>
+    <string name="tile_journal_unconfirmed">O comando foi executado, mas a leitura de confirmação falhou.</string>
+    <string name="tile_journal_unchanged">O roteador retornou o estado anterior.</string>
 
     <string name="tile_config_title">Bloco de Wi-Fi de convidados</string>
     <string name="tile_config_intro">Alterna a rede de convidados deste roteador pelas Configurações rápidas. Mantenha o bloco pressionado para abrir a tela de Wi-Fi de convidados.</string>

@@ -6,12 +6,15 @@
     <string name="tile_state_checking">正在检查…</string>
     <string name="tile_state_unavailable">不可用</string>
     <string name="tile_state_unset">选择路由器</string>
+    <string name="tile_state_on_desc">已开启，%1$s</string>
 
     <string name="tile_reason_unreachable">无法连接到路由器</string>
     <string name="tile_reason_no_guest">未配置访客网络</string>
     <string name="tile_reason_off_wifi">未连接 Wi-Fi</string>
 
     <string name="tile_journal_screen">快捷设置 › 访客 Wi-Fi</string>
+    <string name="tile_journal_unconfirmed">命令已执行，但确认回读失败。</string>
+    <string name="tile_journal_unchanged">路由器返回了先前的状态。</string>
 
     <string name="tile_config_title">访客 Wi-Fi 磁贴</string>
     <string name="tile_config_intro">从快捷设置开关此路由器的访客网络。长按磁贴可打开其访客 Wi-Fi 面板。</string>

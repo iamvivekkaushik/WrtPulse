@@ -15,15 +15,23 @@ class GuestTileTest {
         assertEquals(true, on.active)
         assertEquals("Guest Wi-Fi", on.label.en())
         assertEquals("home-guest", on.subtitle.en())
+        assertEquals("On, home-guest", on.stateDescription?.en())
 
         val onBlank = GuestTile.view(GuestTileState.On(""))
         assertEquals(true, onBlank.active)
         assertEquals("Guest network", onBlank.subtitle.en())
+        assertEquals("On, Guest network", onBlank.stateDescription?.en())
 
         val off = GuestTile.view(GuestTileState.Off("home-guest"))
         assertEquals(false, off.active)
         assertEquals("Guest Wi-Fi", off.label.en())
         assertEquals("Off", off.subtitle.en())
+        assertEquals("Off", off.stateDescription?.en())
+
+        val offWifi = GuestTile.view(GuestTileState.OffWifi(lastEnabled = true, lastSsid = "home-guest"))
+        assertEquals(false, offWifi.active)
+        assertEquals("Not on Wi-Fi", offWifi.subtitle.en())
+        assertEquals("Not on Wi-Fi", offWifi.stateDescription?.en())
 
         val turningOn = GuestTile.view(GuestTileState.Toggling(targetOn = true, ssid = "home-guest"))
         assertEquals(false, turningOn.active)
@@ -48,9 +56,12 @@ class GuestTileTest {
     }
 
     @Test
-    fun `taps toggle only when the router's state is known`() {
+    fun `taps toggle when the router's state is known or cached off Wi-Fi`() {
         assertEquals(false, GuestTile.tapTarget(GuestTileState.On("guest")))
         assertEquals(true, GuestTile.tapTarget(GuestTileState.Off("guest")))
+        assertEquals(false, GuestTile.tapTarget(GuestTileState.OffWifi(lastEnabled = true, lastSsid = "guest")))
+        assertEquals(true, GuestTile.tapTarget(GuestTileState.OffWifi(lastEnabled = false, lastSsid = "guest")))
+        assertNull(GuestTile.tapTarget(GuestTileState.OffWifi(lastEnabled = null, lastSsid = null)))
         assertNull(GuestTile.tapTarget(GuestTileState.Unset))
         assertNull(GuestTile.tapTarget(GuestTileState.Checking))
         assertNull(GuestTile.tapTarget(GuestTileState.Toggling(true, "guest")))

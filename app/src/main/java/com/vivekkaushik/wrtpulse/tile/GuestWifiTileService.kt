@@ -2,8 +2,6 @@ package com.vivekkaushik.wrtpulse.tile
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -14,8 +12,11 @@ import android.service.quicksettings.TileService
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.WrtRuntime
 import com.vivekkaushik.wrtpulse.ops.GuestTile
+import com.vivekkaushik.wrtpulse.ops.GuestTileReason
 import com.vivekkaushik.wrtpulse.ops.GuestTileState
 import com.vivekkaushik.wrtpulse.text.resolve
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,12 +31,21 @@ class GuestWifiTileService : TileService() {
 
     override fun onTileAdded() {
         super.onTileAdded()
-        refresh()
+        refresh(fromShadeOpen = true)
+    }
+
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        readJob?.cancel()
+        readJob = null
+        pendingTap.set(false)
+        currentState = null
+        runCatching { GuestTileStore.of(this).clear() }
     }
 
     override fun onStartListening() {
         super.onStartListening()
-        refresh()
+        refresh(fromShadeOpen = true)
     }
 
     override fun onClick() {
@@ -46,43 +56,75 @@ class GuestWifiTileService : TileService() {
             openConfig()
             return
         }
+        if (toggling.get()) return
         val state = currentState ?: store.cachedState()
-        val targetOn = GuestTile.tapTarget(state) ?: return
+        val targetOn = GuestTile.tapTarget(state)
+        if (targetOn == null) {
+            when (state) {
+                GuestTileState.Checking -> pendingTap.set(true)
+                is GuestTileState.OffWifi -> {
+                    // No cached state yet while off Wi-Fi: dial directly to read (and leave clickable).
+                    readJob?.cancel()
+                    refresh(fromShadeOpen = false)
+                }
+                else -> Unit
+            }
+            return
+        }
+        // Cancel any in-flight shade-open read so an explicit tap runs immediately instead of dropping.
+        readJob?.cancel()
+        readJob = null
+        pendingTap.set(false)
         val run = { toggle(identity, targetOn, ssidOf(state)) }
         if (isLocked) unlockAndRun(run) else run()
     }
 
-    private fun refresh() {
+    private fun refresh(fromShadeOpen: Boolean) {
         val store = GuestTileStore.of(this)
         val identity = store.router()
         if (identity == null) {
             render(GuestTileState.Unset)
             return
         }
-        if (busy.get()) {
+        if (toggling.get()) {
+            currentState?.let(::render)
+            return
+        }
+        if (fromShadeOpen && readJob?.isActive == true) {
             currentState?.let(::render)
             return
         }
         render(store.cachedState())
-        if (!busy.compareAndSet(false, true)) return
         val app = applicationContext
-        WrtRuntime.io.launch {
+        val job = WrtRuntime.io.launch {
             val next = try {
-                GuestTileRunner.read(app, identity, fromShadeOpen = true)
-            } finally {
-                busy.set(false)
+                GuestTileRunner.read(app, identity, fromShadeOpen = fromShadeOpen)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                GuestTileState.Unavailable(GuestTileReason.Unreachable)
             }
-            GuestTileStore.of(app).record(next)
+            runCatching { GuestTileStore.of(app).record(next) }
             currentState = next
+            val shouldToggle = pendingTap.getAndSet(false)
+            val nextTarget = if (shouldToggle) GuestTile.tapTarget(next) else null
             main.post {
-                runCatching { render(next) }
-                requestUpdate(app)
+                if (nextTarget != null && !toggling.get()) {
+                    val run = { toggle(identity, nextTarget, ssidOf(next)) }
+                    if (runCatching { isLocked }.getOrDefault(false)) unlockAndRun(run) else run()
+                } else {
+                    runCatching { render(next) }
+                }
             }
+        }
+        readJob = job
+        job.invokeOnCompletion {
+            if (readJob === job) readJob = null
         }
     }
 
     private fun toggle(identity: String, targetOn: Boolean, ssid: String) {
-        if (!busy.compareAndSet(false, true)) return
+        if (!toggling.compareAndSet(false, true)) return
         val waiting = GuestTileState.Toggling(targetOn, ssid)
         currentState = waiting
         render(waiting)
@@ -90,15 +132,16 @@ class GuestWifiTileService : TileService() {
         WrtRuntime.io.launch {
             val next = try {
                 GuestTileRunner.toggle(app, identity, targetOn)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                GuestTileState.Unavailable(GuestTileReason.Unreachable)
             } finally {
-                busy.set(false)
+                toggling.set(false)
             }
-            GuestTileStore.of(app).record(next)
+            runCatching { GuestTileStore.of(app).record(next) }
             currentState = next
-            main.post {
-                runCatching { render(next) }
-                requestUpdate(app)
-            }
+            main.post { runCatching { render(next) } }
         }
     }
 
@@ -140,24 +183,19 @@ class GuestWifiTileService : TileService() {
     private fun ssidOf(state: GuestTileState): String = when (state) {
         is GuestTileState.On -> state.ssid
         is GuestTileState.Off -> state.ssid
+        is GuestTileState.OffWifi -> state.lastSsid.orEmpty()
         is GuestTileState.Toggling -> state.ssid
         else -> ""
     }
 
     companion object {
-        private val busy = AtomicBoolean(false)
+        private val toggling = AtomicBoolean(false)
+        private val pendingTap = AtomicBoolean(false)
+
+        @Volatile
+        private var readJob: Job? = null
 
         @Volatile
         private var currentState: GuestTileState? = null
-
-        /** Asks Android to re-bind and update the tile, e.g. after config or in-app guest changes. */
-        fun requestUpdate(context: Context) {
-            runCatching {
-                requestListeningState(
-                    context.applicationContext,
-                    ComponentName(context.applicationContext, GuestWifiTileService::class.java),
-                )
-            }
-        }
     }
 }

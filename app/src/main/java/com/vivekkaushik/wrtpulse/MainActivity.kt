@@ -308,7 +308,8 @@ private fun WrtPulseApp() {
     val termSessions = remember(session) { session?.let { TerminalSessions(it, scope) } }
     val routerOps = remember(session, telemetry) { session?.let { RouterOps(it, telemetry) } }
     val guestStore = remember(session) { session?.let { GuestStore(it) } }
-    var guestOpen by remember(session) { mutableStateOf(false) }
+    var openGuestRequest by remember(session) { mutableStateOf(false) }
+    var dismissDashboardOverlays by remember(session) { mutableIntStateOf(0) }
     LaunchedEffect(guestStore?.reads, session?.target?.identity) {
         val store = guestStore ?: return@LaunchedEffect
         val id = session?.target?.identity ?: return@LaunchedEffect
@@ -321,7 +322,6 @@ private fun WrtPulseApp() {
             else if (net.enabled) com.vivekkaushik.wrtpulse.ops.GuestTileState.On(net.ssid)
             else com.vivekkaushik.wrtpulse.ops.GuestTileState.Off(net.ssid)
         )
-        com.vivekkaushik.wrtpulse.tile.GuestWifiTileService.requestUpdate(context)
     }
     val iotStore = remember(session) { session?.let { GuestStore(it, com.vivekkaushik.wrtpulse.data.NetworkKind.IOT) } }
     val liveLogs = remember(session) { session?.let { LiveLogs(it) } }
@@ -766,10 +766,10 @@ private fun WrtPulseApp() {
                 servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                 schedulesOpen = false; journalOpen = false; alertsOpen = false
                 countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
-                guestOpen = false
+                openGuestRequest = false
                 when (link.target) {
-                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> tab = MainTab.Dashboard
-                    com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; guestOpen = true }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> { tab = MainTab.Dashboard; dismissDashboardOverlays++ }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; openGuestRequest = true }
                     com.vivekkaushik.wrtpulse.ops.LinkTarget.Clients -> {
                         tab = MainTab.Clients; usageOpen = false; scheduleMac = null; clientFocusMac = link.mac
                     }
@@ -938,7 +938,6 @@ private fun WrtPulseApp() {
                             com.vivekkaushik.wrtpulse.widget.WidgetStore.of(context).forgetRouter(e.identity)
                             // Its Quick Settings tile (#31) falls back to "Pick a router".
                             com.vivekkaushik.wrtpulse.tile.GuestTileStore.of(context).forgetRouter(e.identity)
-                            com.vivekkaushik.wrtpulse.tile.GuestWifiTileService.requestUpdate(context)
                             com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
                             WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.redraw(context.applicationContext) } }
                         }
@@ -1020,8 +1019,9 @@ private fun WrtPulseApp() {
                                             onDismiss = { identity?.let { rootNudge.dismiss(it) } },
                                         )
                                     },
-                                    guestOpen = guestOpen,
-                                    onGuestOpenChange = { guestOpen = it },
+                                    openGuest = openGuestRequest,
+                                    onGuestOpened = { openGuestRequest = false },
+                                    dismissOverlaysSeq = dismissDashboardOverlays,
                                 )
                                 MainTab.Network -> WifiSection(
                                     ticker = ticker,

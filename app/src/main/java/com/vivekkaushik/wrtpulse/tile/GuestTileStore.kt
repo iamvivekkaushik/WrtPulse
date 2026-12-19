@@ -23,14 +23,19 @@ class GuestTileStore(private val prefs: SharedPreferences) {
         }
     }
 
-    /** Called when a saved router is forgotten: the tile returns to "Pick a router". */
-    fun forgetRouter(identity: String) {
-        if (router() != identity) return
+    /** Clears the chosen router and cached state (e.g. when the tile is removed from Quick Settings). */
+    fun clear() {
         prefs.edit {
             remove(KEY_ROUTER)
             remove(KEY_ENABLED)
             remove(KEY_SSID)
         }
+    }
+
+    /** Called when a saved router is forgotten: the tile returns to "Pick a router". */
+    fun forgetRouter(identity: String) {
+        if (router() != identity) return
+        clear()
     }
 
     fun lastEnabled(): Boolean? =
@@ -57,6 +62,7 @@ class GuestTileStore(private val prefs: SharedPreferences) {
             }
             GuestTileState.Unset,
             GuestTileState.Checking,
+            is GuestTileState.OffWifi,
             is GuestTileState.Toggling,
             -> Unit
         }

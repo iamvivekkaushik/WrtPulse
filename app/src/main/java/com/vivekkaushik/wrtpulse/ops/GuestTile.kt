@@ -11,7 +11,6 @@ import com.vivekkaushik.wrtpulse.text.UiText
 enum class GuestTileReason(val key: String) {
     Unreachable("unreachable"),
     NoGuest("no_guest"),
-    OffWifi("off_wifi"),
     KeyChanged("key_changed"),
     NotPinned("not_pinned"),
     AuthRefused("auth_refused"),
@@ -31,6 +30,12 @@ sealed interface GuestTileState {
     /** The guest network exists and all of its APs are disabled. */
     data class Off(val ssid: String) : GuestTileState
 
+    /**
+     * Shade opened off Wi-Fi/Ethernet (no VPN, `anyNetwork` off): skip the automatic dial, keep
+     * the last known state cached, and leave the tile clickable so an explicit tap still dials.
+     */
+    data class OffWifi(val lastEnabled: Boolean? = null, val lastSsid: String? = null) : GuestTileState
+
     /** Switching over SSH; Quick Settings tiles have no spinner. */
     data class Toggling(val targetOn: Boolean, val ssid: String) : GuestTileState
 
@@ -48,10 +53,11 @@ data class GuestTileView(
 
 object GuestTile {
 
-    /** Next toggle target for a tap, or null when a tap should open setup or be ignored. */
+    /** Next toggle target for a tap, or null when a tap should open setup, read first, or be ignored. */
     fun tapTarget(state: GuestTileState): Boolean? = when (state) {
         is GuestTileState.On -> false
         is GuestTileState.Off -> true
+        is GuestTileState.OffWifi -> state.lastEnabled?.not()
         GuestTileState.Unset,
         GuestTileState.Checking,
         is GuestTileState.Toggling,
@@ -76,16 +82,27 @@ object GuestTile {
                 label = label,
                 subtitle = UiText.res(R.string.tile_state_checking),
             )
-            is GuestTileState.On -> GuestTileView(
-                active = true,
-                label = label,
-                subtitle = state.ssid.takeIf { it.isNotBlank() }?.let { UiText.verbatim(it) }
-                    ?: UiText.res(R.string.guest_name),
-            )
+            is GuestTileState.On -> {
+                val ssid = state.ssid.takeIf { it.isNotBlank() }?.let { UiText.verbatim(it) }
+                    ?: UiText.res(R.string.guest_name)
+                GuestTileView(
+                    active = true,
+                    label = label,
+                    subtitle = ssid,
+                    stateDescription = UiText.res(R.string.tile_state_on_desc, ssid),
+                )
+            }
             is GuestTileState.Off -> GuestTileView(
                 active = false,
                 label = label,
                 subtitle = UiText.res(R.string.tile_state_off),
+                stateDescription = UiText.res(R.string.tile_state_off),
+            )
+            is GuestTileState.OffWifi -> GuestTileView(
+                active = false,
+                label = label,
+                subtitle = UiText.res(R.string.tile_reason_off_wifi),
+                stateDescription = UiText.res(R.string.tile_reason_off_wifi),
             )
             is GuestTileState.Toggling -> GuestTileView(
                 active = false,
@@ -106,7 +123,6 @@ object GuestTile {
     fun reasonText(reason: GuestTileReason): UiText = when (reason) {
         GuestTileReason.Unreachable -> UiText.res(R.string.tile_reason_unreachable)
         GuestTileReason.NoGuest -> UiText.res(R.string.tile_reason_no_guest)
-        GuestTileReason.OffWifi -> UiText.res(R.string.tile_reason_off_wifi)
         GuestTileReason.KeyChanged -> UiText.res(R.string.widget_note_key_changed)
         GuestTileReason.NotPinned -> UiText.res(R.string.widget_note_confirm_key)
         GuestTileReason.AuthRefused -> UiText.res(R.string.widget_note_refused)

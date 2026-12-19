@@ -7,14 +7,18 @@
     <string name="tile_state_checking">Checking…</string>
     <string name="tile_state_unavailable">Unavailable</string>
     <string name="tile_state_unset">Pick a router</string>
+    <!-- TalkBack state description when the guest network is on. %1$s: the SSID. -->
+    <string name="tile_state_on_desc">On, %1$s</string>
 
     <!-- State descriptions (TalkBack / Android 11+) explaining why the tile is unavailable. -->
     <string name="tile_reason_unreachable">Router not reachable</string>
     <string name="tile_reason_no_guest">No guest network configured</string>
     <string name="tile_reason_off_wifi">Not on Wi-Fi</string>
 
-    <!-- Journal screen name when toggled from the Quick Settings tile. -->
+    <!-- Journal screen name and outcomes when toggled from the Quick Settings tile. -->
     <string name="tile_journal_screen">Quick Settings › Guest Wi-Fi</string>
+    <string name="tile_journal_unconfirmed">Command ran, but the confirming re-read failed.</string>
+    <string name="tile_journal_unchanged">Router read back the previous state.</string>
 
     <!-- Router picker for the Quick Settings tile (GuestTileConfigActivity). -->
     <string name="tile_config_title">Guest Wi-Fi tile</string>

@@ -6,12 +6,15 @@
     <string name="tile_state_checking">Controllo…</string>
     <string name="tile_state_unavailable">Non disponibile</string>
     <string name="tile_state_unset">Scegli un router</string>
+    <string name="tile_state_on_desc">Attivo, %1$s</string>
 
     <string name="tile_reason_unreachable">Router non raggiungibile</string>
     <string name="tile_reason_no_guest">Nessuna rete ospiti configurata</string>
     <string name="tile_reason_off_wifi">Non connesso al Wi-Fi</string>
 
     <string name="tile_journal_screen">Impostazioni rapide › Wi-Fi ospiti</string>
+    <string name="tile_journal_unconfirmed">Comando eseguito, ma la rilettura di conferma non è riuscita.</string>
+    <string name="tile_journal_unchanged">Il router ha riportato lo stato precedente.</string>
 
     <string name="tile_config_title">Riquadro Wi-Fi ospiti</string>
     <string name="tile_config_intro">Attiva o disattiva la rete ospiti di questo router dalle Impostazioni rapide. Tieni premuto il riquadro per aprire il pannello Wi-Fi ospiti.</string>

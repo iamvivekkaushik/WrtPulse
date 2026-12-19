@@ -6,12 +6,15 @@
     <string name="tile_state_checking">Проверка…</string>
     <string name="tile_state_unavailable">Недоступно</string>
     <string name="tile_state_unset">Выбрать роутер</string>
+    <string name="tile_state_on_desc">Вкл., %1$s</string>
 
     <string name="tile_reason_unreachable">Роутер недоступен</string>
     <string name="tile_reason_no_guest">Гостевая сеть не настроена</string>
     <string name="tile_reason_off_wifi">Нет Wi-Fi</string>
 
     <string name="tile_journal_screen">Быстрые настройки › Гостевой Wi-Fi</string>
+    <string name="tile_journal_unconfirmed">Команда выполнена, но повторное чтение не удалось.</string>
+    <string name="tile_journal_unchanged">Роутер вернул прежнее состояние.</string>
 
     <string name="tile_config_title">Плитка гостевого Wi-Fi</string>
     <string name="tile_config_intro">Переключает гостевую сеть этого роутера из быстрых настроек. Долгое нажатие открывает окно гостевого Wi-Fi.</string>

@@ -6,12 +6,15 @@
     <string name="tile_state_checking">Memeriksa…</string>
     <string name="tile_state_unavailable">Tidak tersedia</string>
     <string name="tile_state_unset">Pilih router</string>
+    <string name="tile_state_on_desc">Nyala, %1$s</string>
 
     <string name="tile_reason_unreachable">Router tidak dapat dijangkau</string>
     <string name="tile_reason_no_guest">Jaringan tamu belum dikonfigurasi</string>
     <string name="tile_reason_off_wifi">Tidak terhubung ke Wi-Fi</string>
 
     <string name="tile_journal_screen">Setelan Cepat › Wi-Fi tamu</string>
+    <string name="tile_journal_unconfirmed">Perintah telah dijalankan, tetapi pembacaan konfirmasi gagal.</string>
+    <string name="tile_journal_unchanged">Router melaporkan kembali keadaan sebelumnya.</string>
 
     <string name="tile_config_title">Ubin Wi-Fi tamu</string>
     <string name="tile_config_intro">Mengaktifkan atau menonaktifkan jaringan tamu router ini dari Setelan Cepat. Tekan lama ubin untuk membuka panel Wi-Fi tamu.</string>

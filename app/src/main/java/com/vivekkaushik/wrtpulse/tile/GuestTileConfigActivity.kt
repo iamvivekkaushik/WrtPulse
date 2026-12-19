@@ -79,7 +79,7 @@ class GuestTileConfigActivity : ComponentActivity() {
                 var routers by remember { mutableStateOf<List<RouterEntity>?>(null) }
                 LaunchedEffect(Unit) {
                     WrtRuntime.init(applicationContext)
-                    routers = runCatching { WrtRuntime.db.routers().list() }.getOrDefault(emptyList())
+                    routers = runCatching { WrtRuntime.db.routers().list().filterNot { it.isMeshNode } }.getOrDefault(emptyList())
                 }
                 TilePicker(
                     routers = routers,
@@ -87,7 +87,6 @@ class GuestTileConfigActivity : ComponentActivity() {
                     onCancel = { finish() },
                     onPick = { row ->
                         store.setRouter(row.identity)
-                        GuestWifiTileService.requestUpdate(applicationContext)
                         finish()
                     },
                 )
