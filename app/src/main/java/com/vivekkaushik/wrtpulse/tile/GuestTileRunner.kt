@@ -119,15 +119,15 @@ class GuestTileClient(
                 if (linkDropped) {
                     val dropped = UiText.res(R.string.common_sentences_2, done, UiText.res(R.string.guest_notice_link_dropped))
                     entry?.kept(readBack = dropped, rollback = UiText.res(R.string.common_rollback_none), exitCode = batchExit)
-                } else {
-                    // The batch itself exited 0; only the confirming re-read failed.
-                    entry?.kept(
-                        readBack = UiText.res(R.string.tile_journal_unconfirmed),
-                        rollback = UiText.res(R.string.common_rollback_none),
-                        exitCode = batchExit,
-                    )
+                    return GuestTileState.Unavailable(GuestTileReason.Unreachable)
                 }
-                return GuestTileState.Unavailable(GuestTileReason.Unreachable)
+                // The batch itself exited 0; only the confirming re-read failed, so match the journal and keep the tile clickable.
+                entry?.kept(
+                    readBack = UiText.res(R.string.tile_journal_unconfirmed),
+                    rollback = UiText.res(R.string.common_rollback_none),
+                    exitCode = batchExit,
+                )
+                return if (on) GuestTileState.On(before.ssid) else GuestTileState.Off(before.ssid)
             }
             val result = stateFromRead(after)
             val matched = (on && result is GuestTileState.On) || (!on && result is GuestTileState.Off)

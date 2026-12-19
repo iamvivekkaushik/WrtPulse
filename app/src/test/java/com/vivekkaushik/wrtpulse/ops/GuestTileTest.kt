@@ -28,10 +28,15 @@ class GuestTileTest {
         assertEquals("Off", off.subtitle.en())
         assertEquals("Off", off.stateDescription?.en())
 
-        val offWifi = GuestTile.view(GuestTileState.OffWifi(lastEnabled = true, lastSsid = "home-guest"))
-        assertEquals(false, offWifi.active)
-        assertEquals("Not on Wi-Fi", offWifi.subtitle.en())
-        assertEquals("Not on Wi-Fi", offWifi.stateDescription?.en())
+        val offWifiOn = GuestTile.view(GuestTileState.OffWifi(lastEnabled = true, lastSsid = "home-guest"))
+        assertEquals(true, offWifiOn.active)
+        assertEquals("Not on Wi-Fi", offWifiOn.subtitle.en())
+        assertEquals("On, Not on Wi-Fi", offWifiOn.stateDescription?.en())
+
+        val offWifiOff = GuestTile.view(GuestTileState.OffWifi(lastEnabled = false, lastSsid = "home-guest"))
+        assertEquals(false, offWifiOff.active)
+        assertEquals("Not on Wi-Fi", offWifiOff.subtitle.en())
+        assertEquals("Not on Wi-Fi", offWifiOff.stateDescription?.en())
 
         val turningOn = GuestTile.view(GuestTileState.Toggling(targetOn = true, ssid = "home-guest"))
         assertEquals(false, turningOn.active)

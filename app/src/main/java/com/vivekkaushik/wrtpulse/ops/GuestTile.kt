@@ -99,10 +99,14 @@ object GuestTile {
                 stateDescription = UiText.res(R.string.tile_state_off),
             )
             is GuestTileState.OffWifi -> GuestTileView(
-                active = false,
+                active = state.lastEnabled ?: false,
                 label = label,
                 subtitle = UiText.res(R.string.tile_reason_off_wifi),
-                stateDescription = UiText.res(R.string.tile_reason_off_wifi),
+                stateDescription = if (state.lastEnabled == true) {
+                    UiText.res(R.string.tile_state_on_desc, UiText.res(R.string.tile_reason_off_wifi))
+                } else {
+                    UiText.res(R.string.tile_reason_off_wifi)
+                },
             )
             is GuestTileState.Toggling -> GuestTileView(
                 active = false,

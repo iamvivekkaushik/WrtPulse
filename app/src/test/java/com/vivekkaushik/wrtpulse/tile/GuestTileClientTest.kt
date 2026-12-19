@@ -222,11 +222,11 @@ class GuestTileClientTest {
     }
 
     @Test
-    fun `batch exit 0 with failed read-back is journaled as Kept unconfirmed, not Failed`() = runBlocking {
+    fun `batch exit 0 with failed read-back returns target state and journals Kept unconfirmed`() = runBlocking {
         val sink = MemorySink()
         val conn = Conn(enabled = false, writeExit = 0, readbackExit = -1)
         assertEquals(
-            GuestTileState.Unavailable(GuestTileReason.Unreachable),
+            GuestTileState.On("home-guest"),
             GuestTileClient(Client(conn), readbackDelayMs = 0)
                 .toggle(target, password, on = true, journal = testJournal(sink)),
         )
