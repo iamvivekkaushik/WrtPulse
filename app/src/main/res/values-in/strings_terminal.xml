@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian (#18). Translator notes and context are in values/strings_terminal.xml. -->
+<resources>
+    <string name="snippets_problem_no_command">Ketik perintah yang akan disisipkan.</string>
+    <plurals name="snippets_problem_too_long">
+        <item quantity="other">Maksimal %1$d byte: shell router memotong baris yang lebih panjang. Huruf di luar ASCII dihitung 2 sampai 4 byte.</item>
+    </plurals>
+    <string name="snippets_problem_no_title">Beri judul agar mudah ditemukan.</string>
+    <string name="snippets_cost_reboot">Router dimulai ulang. Semua yang terhubung ke router terputus selama satu atau dua menit, dan sesi ini berakhir.</string>
+    <string name="snippets_cost_wifi_down">Wi-Fi di router tetap mati sampai diaktifkan kembali. Perangkat yang memakai Wi-Fi kehilangan jaringan, termasuk ponsel ini jika memakai Wi-Fi.</string>
+    <string name="snippets_cost_network">Jaringan router dimulai ulang. Setiap perangkat di jaringan itu terputus beberapa detik, termasuk ponsel ini, dan terminal ini mungkin kehilangan koneksinya.</string>
+    <string name="snippets_cost_wifi">Setiap jaringan Wi-Fi di router dimulai ulang. Perangkat yang memakai Wi-Fi terputus beberapa detik, termasuk ponsel ini jika memakai Wi-Fi, dan terminal ini mungkin kehilangan koneksinya.</string>
+    <string name="snippets_cost_dnsmasq">DNS dan DHCP berhenti sejenak selama dnsmasq dimulai ulang: kueri di jaringan gagal sesaat.</string>
+    <string name="snippets_cost_wireguard_key">Perintah ini menampilkan kunci privat WireGuard di layar; siapa pun yang dapat melihat ponsel ini bisa membacanya.</string>
+    <string name="terminal_cd_snippets">cuplikan</string>
+    <string name="terminal_reconnecting">Menghubungkan ulang…</string>
+    <string name="terminal_reconnect">Hubungkan ulang</string>
+    <string name="terminal_shell_exited">Shell telah keluar.</string>
+    <string name="terminal_new_shell">Buka shell baru</string>
+    <string name="snippets_title">Cuplikan</string>
+    <string name="snippets_hint">Ketuk untuk menyisipkan di prompt. Tahan untuk menjalankannya.</string>
+    <string name="snippets_section_yours">MILIK ANDA</string>
+    <string name="snippets_section_recent">TERBARU · SESI INI</string>
+    <string name="snippets_section_pack">KUMPULAN OPENWRT</string>
+    <string name="snippets_search">Cari cuplikan</string>
+    <string name="snippets_cd_clear_search">hapus pencarian</string>
+    <string name="snippets_cd_insert">sisipkan</string>
+    <string name="snippets_cd_run">jalankan</string>
+    <string name="snippets_refused">Tidak berada di prompt shell, jadi tidak ada yang dijalankan.</string>
+    <string name="snippets_new">Cuplikan baru</string>
+    <string name="snippets_edit">Edit cuplikan</string>
+    <string name="snippets_run_title">Jalankan di %1$s?</string>
+    <string name="snippets_cost_unknown">Perintah ini mungkin mengubah router, jadi menahannya akan meminta konfirmasi terlebih dahulu. Perintah yang hanya membaca langsung dijalankan.</string>
+    <string name="snippets_label_title">JUDUL</string>
+    <string name="snippets_label_command">PERINTAH</string>
+    <string name="snippets_save_failed">Tidak dapat menyimpannya di ponsel ini. Coba lagi.</string>
+    <string name="snippets_kept_here">Disimpan di ponsel ini, bukan di router.</string>
+    <string name="snippets_only_for">Hanya untuk %1$s</string>
+    <string name="snippets_only_on">Aktif: hanya tersedia di %1$s</string>
+    <string name="snippets_only_off">Nonaktif: tersedia di setiap router</string>
+    <string name="snippets_delete_title">Hapus cuplikan ini?</string>
+    <string name="snippets_delete_body">Cuplikan dihapus dari ponsel ini dan tidak dapat diurungkan. Tidak ada yang berubah di router.</string>
+    <string name="terminal_log_mesh">mesh: %1$s</string>
+    <string name="terminal_log_committed">uci: %1$s di-commit · menjalankan wifi reload…</string>
+    <string name="snippets_pack_restart_wifi">Mulai ulang Wi-Fi</string>
+    <string name="snippets_pack_dhcp_leases">Tampilkan sewa DHCP</string>
+    <string name="snippets_pack_conntrack">Conntrack langsung</string>
+    <string name="snippets_pack_restart_dnsmasq">Mulai ulang dnsmasq</string>
+    <string name="snippets_pack_free_space">Ruang kosong</string>
+</resources>

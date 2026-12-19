@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.text
 
 import java.io.File
 import java.time.LocalDate
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru", "zh-rCN")
+    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru", "zh-rCN", "in")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -159,7 +160,10 @@ class TranslationParityTest {
                 dateString(items, "dates_weekday_day_month") ?: "EEE d MMM",
             )
             assertTrue("values-$lang: a dates_* pattern or the tag \"$tag\" can't be used", ok)
-            assertEquals("values-$lang: dates_locale", lang.substringBefore("-r"), TextDates.locale.language)
+            // The folder goes through Locale too: Android keeps Indonesian's folder at its old
+            // code (values-in), which Java reads as "id", the code dates_locale uses.
+            val folder = Locale.forLanguageTag(lang.substringBefore("-r")).language
+            assertEquals("values-$lang: dates_locale", folder, TextDates.locale.language)
         }
     }
 
@@ -213,6 +217,15 @@ class TranslationParityTest {
         assertEquals("12月3日", TextDates.dayMonth.format(day))
         assertEquals("2026年12月3日", TextDates.dayMonthYear.format(day))
         assertEquals("12月3日 周四", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Indonesian dates read as Indonesian, from the values-in folder`() {
+        useDatesOf("in")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3 Des", TextDates.dayMonth.format(day))
+        assertEquals("3 Des 2026", TextDates.dayMonthYear.format(day))
+        assertEquals("Kam, 3 Des", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test

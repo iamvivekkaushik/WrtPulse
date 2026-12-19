@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian (#18). Translator notes and context are in values/strings.xml. -->
+<resources>
+    <string name="common_working">Memproses…</string>
+    <string name="common_close">Tutup</string>
+    <string name="common_back">Kembali</string>
+    <string name="common_reread">Baca ulang</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_done">Selesai</string>
+    <string name="common_continue">Lanjutkan</string>
+    <string name="common_add">Tambah</string>
+    <string name="common_save">Simpan</string>
+    <string name="common_saving">Menyimpan…</string>
+    <string name="common_remove">Hapus</string>
+    <string name="common_removing">Menghapus…</string>
+    <string name="common_run">Jalankan</string>
+    <string name="common_scan">Pindai</string>
+    <string name="common_rescan">Pindai ulang</string>
+    <string name="common_label_password">SANDI</string>
+    <string name="common_cd_show">tampilkan</string>
+    <string name="common_cd_hide">sembunyikan</string>
+    <string name="common_cd_paste">tempel</string>
+    <string name="common_share">Bagikan</string>
+    <string name="common_copied">Disalin ke papan klip.</string>
+    <string name="common_applying">Menerapkan…</string>
+    <string name="common_review_apply">Tinjau &amp; Terapkan</string>
+    <string name="common_review_changes">Tinjau perubahan</string>
+    <string name="common_discard_all">Buang semua</string>
+    <string name="common_tag_edited">DIEDIT</string>
+    <string name="common_action_edit">Edit</string>
+    <string name="common_action_delete">Hapus</string>
+    <string name="common_action_undo">Urungkan</string>
+    <string name="common_tag_new">BARU</string>
+    <string name="common_tag_deleting">AKAN DIHAPUS</string>
+    <plurals name="common_review_ops">
+        <item quantity="other">batch uci · %1$d operasi</item>
+    </plurals>
+    <string name="common_uci_empty">Tidak ada opsi yang diatur di %1$s.</string>
+    <string name="common_uci_unreadable">tidak dapat membaca %1$s</string>
+    <plurals name="common_apply_changes">
+        <item quantity="other">Terapkan %1$d perubahan</item>
+    </plurals>
+    <string name="common_rollback_none">tidak siaga</string>
+    <string name="common_latency_ms">%1$d ms</string>
+    <string name="common_failed">Gagal: %1$s</string>
+    <string name="common_exit_code">kode keluar %1$d</string>
+    <string name="common_sentences_2">%1$s %2$s</string>
+    <string name="common_list_comma">%1$s, %2$s</string>
+    <string name="common_list_and">%1$s dan %2$s</string>
+    <string name="common_list_semicolon">%1$s; %2$s</string>
+    <string name="common_list_dot">%1$s · %2$s</string>
+    <string name="common_run_test">Jalankan tes</string>
+    <string name="common_no_match">Tidak ada yang cocok dengan “%1$s”</string>
+    <string name="common_view_command">· lihat perintah</string>
+    <string name="common_applied_disarmed">Diterapkan — rollback dinonaktifkan</string>
+    <string name="common_journal_reread">dibaca ulang setelah dimuat ulang, sesuai yang diantrekan</string>
+    <string name="common_rollback_disarmed">siaga %1$d dtk · dinonaktifkan</string>
+    <string name="common_rollback_armed">siaga %1$d dtk</string>
+    <string name="common_rollback_unconfirmed">siaga %1$d dtk · tidak dikonfirmasi; pemantau di router mengembalikan konfigurasi lama</string>
+    <string name="common_rollback_put_back">siaga %1$d dtk · router mengembalikan konfigurasi lama</string>
+    <string name="common_off">nonaktif</string>
+    <string name="common_no_answer">tidak ada jawaban</string>
+    <string name="common_set_up">Siapkan</string>
+    <plurals name="common_age_s">
+        <item quantity="other">%1$d dtk lalu</item>
+    </plurals>
+    <plurals name="common_age_min">
+        <item quantity="other">%1$d mnt lalu</item>
+    </plurals>
+    <plurals name="common_age_h">
+        <item quantity="other">%1$d jam lalu</item>
+    </plurals>
+    <plurals name="common_age_d">
+        <item quantity="other">%1$d hr lalu</item>
+    </plurals>
+    <plurals name="common_received_bytes">
+        <item quantity="other">router menerima %1$d dari %2$d byte.</item>
+    </plurals>
+    <string name="common_hash_mismatch">hash file di router tidak cocok dengan hash di ponsel.</string>
+    <string name="common_reading">membaca…</string>
+    <string name="common_hold_hint">Tahan 3 dtk untuk konfirmasi · lepas untuk membatalkan</string>
+    <string name="common_runs_on_hold"># dijalankan saat ditahan</string>
+    <string name="common_no_reply">tidak ada balasan</string>
+    <string name="common_not_connected">Tidak terhubung.</string>
+    <string name="common_revert_all">Kembalikan semua</string>
+    <string name="common_nothing_runs">Tidak ada yang dijalankan sebelum Anda menerapkannya.</string>
+    <string name="common_copy">Salin</string>
+    <string name="common_copied_short">Disalin</string>
+    <string name="common_run_again">Jalankan lagi</string>
+    <plurals name="common_hold_for">
+        <item quantity="other">Tahan selama %1$d dtk</item>
+    </plurals>
+    <string name="dates_locale">id</string>
+    <string name="dates_day_month">d MMM</string>
+    <string name="dates_day_month_year">d MMM yyyy</string>
+    <string name="dates_weekday_day_month">EEE, d MMM</string>
+    <string name="tab_dashboard">Dasbor</string>
+    <string name="tab_network">Jaringan</string>
+    <string name="tab_clients">Klien</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="tab_system">Sistem</string>
+    <string name="shell_poll_ms">polling %1$d ms</string>
+    <string name="shell_reconnecting_attempt">Menghubungkan ulang ke %1$s — percobaan %2$d dari %3$d</string>
+    <string name="shell_reconnecting">Menghubungkan ulang ke %1$s…</string>
+    <plurals name="shell_no_reply_for">
+        <item quantity="other">Tidak ada balasan dari %1$s selama %2$d dtk — mencoba lagi</item>
+    </plurals>
+    <string name="shell_no_reply">Tidak ada balasan dari %1$s — mencoba lagi</string>
+    <string name="shell_switch">Ganti</string>
+    <string name="switcher_title">Ganti router</string>
+    <string name="switcher_manage">Kelola</string>
+    <string name="switcher_retry">percobaan %1$d/%2$d</string>
+    <string name="switcher_tap_to_connect">ketuk untuk menghubungkan</string>
+    <string name="switcher_cd_selected">dipilih</string>
+    <string name="switcher_add">Tambah router</string>
+    <string name="biometric_title">Buka kunci WrtPulse</string>
+    <string name="biometric_subtitle">Kunci layar Anda melindungi info login router yang tersimpan</string>
+    <string name="net_unreachable">Tidak dapat menjangkau %1$s</string>
+    <string name="net_auth_failed">Autentikasi ditolak oleh %1$s</string>
+    <string name="net_unknown_host_key">Kunci host untuk %1$s tidak dikenal</string>
+    <string name="net_host_key_changed">Kunci host untuk %1$s berubah</string>
+    <string name="net_command_failed">`%1$s` keluar dengan kode %2$d</string>
+    <string name="net_command_failed_said">`%1$s` keluar dengan kode %2$d: %3$s</string>
+    <string name="net_disconnected">Koneksi terputus</string>
+    <string name="net_timeout">Waktu habis: %1$s</string>
+    <string name="net_timeout_connecting">Waktu habis: menghubungkan ke %1$s</string>
+</resources>

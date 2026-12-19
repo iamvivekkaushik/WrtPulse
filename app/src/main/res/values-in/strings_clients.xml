@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian (#18). Translator notes and context are in values/strings_clients.xml. -->
+<resources>
+    <string name="clients_title">Klien</string>
+    <string name="clients_cd_usage">riwayat penggunaan</string>
+    <string name="clients_cd_search">cari</string>
+    <string name="clients_filter_all">Semua %1$d</string>
+    <string name="clients_filter_wireless">Nirkabel %1$d</string>
+    <string name="clients_filter_wired">Kabel %1$d</string>
+    <string name="clients_filter_paused">Dijeda %1$d</string>
+    <string name="clients_filter_blocked">Diblokir %1$d</string>
+    <string name="clients_filter_offline">Offline %1$d</string>
+    <string name="clients_nlbw_blurb">Menambahkan layanan kecil ke router untuk mencatat penggunaan bandwidth.</string>
+    <string name="clients_period_today">hari ini</string>
+    <string name="clients_period_this">periode ini</string>
+    <string name="clients_waiting">Menunggu router…</string>
+    <string name="clients_nothing_here">Tidak ada apa pun di sini</string>
+    <string name="clients_pauses_end_note">Setiap jeda berakhir di router pada waktunya sendiri, dengan atau tanpa ponsel ini. Aturan yang sudah kedaluwarsa dihapus saat aplikasi terhubung lagi.</string>
+    <string name="clients_busiest">terbanyak: %1$s · %2$s</string>
+    <string name="clients_by_usage">Urut penggunaan</string>
+    <string name="clients_by_usage_on">Urut penggunaan ✓</string>
+    <string name="clients_nlbw_offer_title">Penggunaan per klien</string>
+    <string name="clients_nlbw_offer_body">Instal nlbwmon di router untuk mengukur penggunaan setiap perangkat</string>
+    <string name="clients_rename_title">Ganti nama klien</string>
+    <string name="clients_rename_label">NAMA</string>
+    <string name="clients_rename_save">Simpan nama</string>
+    <string name="clients_static_title">IP statis untuk %1$s</string>
+    <string name="clients_static_label">ALAMAT IP</string>
+    <string name="clients_static_reserve">Reservasi</string>
+    <string name="clients_wol_title">Wake-on-LAN memerlukan etherwake</string>
+    <string name="clients_wol_blurb">Router tidak punya alat untuk mengirim magic packet. etherwake adalah alat kecil yang hanya melakukan itu, tanpa layanan yang berjalan di latar belakang.</string>
+    <string name="clients_wol_then">Bangunkan %1$s</string>
+    <string name="clients_cd_rename">ganti nama</string>
+    <string name="clients_tag_paused">DIJEDA</string>
+    <string name="clients_tag_static">STATIS</string>
+    <string name="clients_tag_blocked">DIBLOKIR</string>
+    <string name="clients_tag_bedtime">JAM TIDUR</string>
+    <string name="clients_tag_offline">OFFLINE</string>
+    <string name="clients_reserved_pending">direservasi %1$s · berlaku setelah sewa diperbarui</string>
+    <string name="clients_offline">offline</string>
+    <string name="clients_rate_down">↓ %1$s Mb/s</string>
+    <string name="clients_rate_up">↑ %1$s Mb/s</string>
+    <string name="clients_dbm">%1$d dBm</string>
+    <string name="clients_no_lease">tanpa sewa</string>
+    <plurals name="clients_lease_h">
+        <item quantity="other">sewa %1$d jam</item>
+    </plurals>
+    <plurals name="clients_lease_min">
+        <item quantity="other">sewa %1$d mnt</item>
+    </plurals>
+    <string name="clients_usage_today">PENGGUNAAN · HARI INI</string>
+    <string name="clients_usage_period">PENGGUNAAN · PERIODE INI</string>
+    <string name="clients_apps_today">hari ini: %1$s</string>
+    <string name="clients_action_unblock">Buka blokir</string>
+    <string name="clients_action_resume">Lanjutkan</string>
+    <string name="clients_action_change_time">Ubah waktu</string>
+    <string name="clients_action_block">Blokir</string>
+    <string name="clients_action_pause">Jeda</string>
+    <string name="clients_action_unstatic">Lepas IP</string>
+    <string name="clients_action_static">IP statis</string>
+    <string name="clients_action_wol">WoL</string>
+    <string name="clients_action_rename">Ganti nama</string>
+    <string name="clients_action_schedule">Jadwal</string>
+    <string name="clients_pause_needs_fw4">jeda memerlukan firewall4 (OpenWrt 22.03 atau lebih baru) agar dapat berakhir dengan sendirinya; router ini menjalankan fw3</string>
+    <string name="clients_paused_until_read_back">Dijeda hingga %1$s — dibaca ulang dari router</string>
+    <string name="clients_window_n">Rentang waktu %1$d</string>
+    <plurals name="clients_schedule_more">
+        <item quantity="other">%1$d lainnya</item>
+    </plurals>
+    <string name="clients_no_internet">tanpa internet · %1$s</string>
+    <string name="clients_resumes">berlanjut %1$s</string>
+    <string name="clients_paused_offline">sedang offline · jeda tetap berlaku jika perangkat kembali</string>
+    <string name="clients_paused_wired">masih terhubung via kabel · LAN dapat dijangkau</string>
+    <string name="clients_paused_wifi">masih terhubung ke Wi-Fi</string>
+    <string name="clients_lan_reachable">LAN dapat dijangkau</string>
+    <string name="clients_cd_blocked">diblokir</string>
+    <string name="clients_cd_paused">dijeda</string>
+    <string name="clients_cd_bedtime">jadwal sedang berlaku</string>
+    <string name="clients_cd_offline">offline</string>
+    <string name="clients_cd_wired">via kabel</string>
+    <string name="clients_pause_no_answer">Router tidak merespons</string>
+    <plurals name="clients_pause_choice_min">
+        <item quantity="other">%1$d MNT</item>
+    </plurals>
+    <plurals name="clients_pause_choice_hour">
+        <item quantity="other">%1$d JAM</item>
+    </plurals>
+    <string name="clients_pause_choice_until">HINGGA %1$s</string>
+    <string name="clients_pause_choice_custom">KUSTOM</string>
+    <string name="clients_pause_title">Jeda %1$s</string>
+    <string name="clients_pause_title_change">Ubah jeda untuk %1$s</string>
+    <string name="clients_pause_about_wired">Perangkat ini tidak mendapat internet hingga waktu yang Anda pilih. Perangkat tetap berada di jaringan dan masih dapat menjangkau LAN.</string>
+    <string name="clients_pause_about_wifi">Perangkat ini tidak mendapat internet hingga waktu yang Anda pilih. Perangkat tetap terhubung ke Wi-Fi dan masih dapat menjangkau LAN.</string>
+    <string name="clients_pause_replaces">Saat ini dijeda hingga %1$s; jeda ini menggantikannya.</string>
+    <string name="clients_pause_for">SELAMA</string>
+    <string name="clients_pause_custom_hint">waktu seperti 21:30, atau jumlah menit seperti 45</string>
+    <plurals name="clients_pause_custom_bad">
+        <item quantity="other">Ketik waktu seperti 21:30, atau jumlah menit hingga %1$d hari</item>
+    </plurals>
+    <string name="clients_pause_resumes">Berlanjut</string>
+    <string name="clients_pause_router_clock">Jam router saat ini</string>
+    <string name="clients_pause_this_phone">Ponsel ini</string>
+    <string name="clients_pause_clocks_differ">Jam router dan jam ponsel ini tidak sama. Jeda mengikuti jam router.</string>
+    <string name="clients_pause_clocks_differ_end">Jam router dan jam ponsel ini tidak sama. Jeda mengikuti jam router. Jeda berakhir pukul %1$s menurut jam ponsel ini.</string>
+    <string name="clients_pause_fw3">Router ini menjalankan fw3. Jeda memerlukan firewall4 (OpenWrt 22.03 atau lebih baru), yang aturannya dapat berakhir pada waktu yang ditetapkan.</string>
+    <string name="clients_pause_by_itself">Waktu berakhir adalah bagian dari aturan, jadi router mencabut jeda dengan sendirinya: setelah reboot, saat ponsel ini mati, atau setelah aplikasi dihapus.</string>
+    <string name="clients_pausing">Menjeda…</string>
+    <string name="clients_block_title">Blokir %1$s?</string>
+    <string name="clients_block_about">Memutus akses internet perangkat ini: aturan firewall menolak semua lalu lintas dari MAC-nya ke wan. Perangkat masih dapat menjangkau LAN. Buka blokirnya dari kartu perangkat di Klien.</string>
+    <string name="clients_block_address">Alamat</string>
+    <string name="clients_block_network">Jaringan</string>
+    <string name="clients_block_reading">Membaca daftar klien…</string>
+    <string name="clients_block_not_listed">Saat ini tidak ada di daftar klien router. Pemblokiran tetap berlaku saat perangkat kembali.</string>
+    <string name="clients_block_already">Sudah diblokir.</string>
+    <string name="clients_block_demo">Router demo: tidak ada yang bisa diblokir.</string>
+    <string name="clients_blocking">Memblokir…</string>
+    <string name="clients_who">%1$s (%2$s)</string>
+    <string name="clients_blocked">Diblokir — firewall dimuat ulang</string>
+    <string name="clients_unblocked">Blokir dibuka — firewall dimuat ulang</string>
+    <string name="clients_journal_block">Blokir %1$s</string>
+    <string name="clients_journal_unblock">Buka blokir %1$s</string>
+    <string name="clients_journal_pause">Jeda %1$s hingga %2$s</string>
+    <string name="clients_paused_live">Dijeda — aturan aktif berakhir pada %1$s</string>
+    <string name="clients_paused">Dijeda — firewall dimuat ulang</string>
+    <string name="clients_resumed">Dilanjutkan — aturan sudah hilang dari firewall aktif</string>
+    <string name="clients_journal_resume">Lanjutkan %1$s</string>
+    <string name="clients_woke">Magic packet terkirim</string>
+    <string name="clients_reserved">%1$s direservasi — hubungkan ulang perangkat agar memperoleh alamat ini</string>
+    <string name="clients_journal_reserve">Reservasi %1$s untuk %2$s</string>
+    <string name="clients_released">Kembali ke DHCP — hubungkan ulang perangkat agar perubahan berlaku</string>
+    <string name="clients_journal_release">Lepaskan alamat yang direservasi untuk %1$s</string>
+    <string name="clients_installed_nlbw">Terinstal — data penggunaan muncul dalam beberapa saat</string>
+    <string name="clients_journal_install_nlbw">Instal nlbwmon</string>
+    <string name="clients_installed_wol">etherwake terinstal</string>
+    <string name="clients_journal_install_wol">Instal etherwake</string>
+    <string name="install_size">Ukuran instalasi</string>
+    <plurals name="install_size_packages">
+        <item quantity="other">%1$s · %2$d paket</item>
+    </plurals>
+    <string name="install_size_unknown">tidak diketahui (%1$s)</string>
+    <string name="install_free_now">Ruang kosong saat ini</string>
+    <string name="install_after">Setelah instalasi</string>
+    <string name="install_checking">Memeriksa feed paket dan ruang kosong…</string>
+    <string name="install_sources">Ukuran diambil dari %1$s; ruang kosong dari df /overlay.</string>
+    <string name="install_installing">Menginstal…</string>
+    <string name="install_install">Instal</string>
+    <string name="install_plan_not_in_feed">Feed %1$s tidak menyediakan %2$s — apakah router online, dan apakah daftar paketnya sudah diperbarui?</string>
+    <string name="install_plan_installed">%1$s sudah terinstal — hanya perlu dimulai.</string>
+    <string name="install_plan_unresolved">Tidak dapat menentukan paket yang perlu diinstal — apakah router online?</string>
+    <string name="install_plan_kmod_named">%1$s memerlukan modul kernel %2$s, tetapi feed %3$s tidak memiliki build-nya untuk kernel router ini.</string>
+    <string name="install_plan_kmod">%1$s memerlukan modul kernel yang build-nya untuk kernel router ini tidak tersedia di feed %2$s.</string>
+    <string name="pause_zone_router_time">waktu router</string>
+    <string name="pause_left_under_min">sisa &lt;1 mnt</string>
+    <plurals name="pause_left_min">
+        <item quantity="other">sisa %1$d mnt</item>
+    </plurals>
+    <plurals name="pause_left_h">
+        <item quantity="other">sisa %1$d jam</item>
+    </plurals>
+    <string name="pause_left_h_min">sisa %1$d jam %2$d mnt</string>
+    <string name="pause_when_today">%1$s hari ini</string>
+    <string name="pause_when_tomorrow">%1$s besok</string>
+    <string name="pause_when_day">%1$s %2$s</string>
+    <plurals name="pause_button_hours">
+        <item quantity="other">Jeda selama %1$d jam</item>
+    </plurals>
+    <plurals name="pause_button_min">
+        <item quantity="other">Jeda selama %1$d mnt</item>
+    </plurals>
+    <string name="pause_button_until">Jeda hingga %1$s</string>
+    <string name="usage_title">Penggunaan</string>
+    <string name="usage_reading">membaca nlbwmon via ssh…</string>
+    <string name="usage_error_reread">Tidak dapat membaca ulang router: %1$s</string>
+    <string name="usage_uncommitted">uci menyimpan perubahan nlbwmon yang belum di-commit (uci changes nlbwmon mencantumkan %1$d). Halaman ini membacanya sebagai sudah disetel, tetapi nlbwmon tidak berjalan dengan perubahan itu, dan reboot akan menghilangkannya.</string>
+    <string name="usage_uncommitted_commit">uci menyimpan perubahan nlbwmon yang belum di-commit (uci changes nlbwmon mencantumkan %1$d). Halaman ini membacanya sebagai sudah disetel, tetapi nlbwmon tidak berjalan dengan perubahan itu, dan reboot akan menghilangkannya. “Tinjau &amp; Terapkan” melakukan commit pada perubahan itu.</string>
+    <string name="usage_demo">Router demo. Hubungkan ke router untuk melihat penggunaannya.</string>
+    <plurals name="usage_pending_uncommitted">
+        <item quantity="other">Baris belum di-commit</item>
+    </plurals>
+    <plurals name="usage_pending_unsaved">
+        <item quantity="other">Perubahan belum disimpan</item>
+    </plurals>
+    <string name="usage_install_title">Instal nlbwmon?</string>
+    <string name="usage_install_blurb">Menambahkan nlbwmon, yang menghitung lalu lintas setiap perangkat dari conntrack. Penghitungan dimulai saat nlbwmon diinstal: tidak ada riwayat dari sebelumnya. Database-nya disimpan di %1$s, yang berada di RAM, sampai Anda memindahkannya dengan “Pertahankan setelah reboot”.</string>
+    <string name="usage_interval_unreadable">database_interval bernilai \'%1$s\', yang tidak diterima nlbwmon sebagai tanggal dalam bulan maupun sebagai YYYY-MM-DD/N, jadi halaman ini tidak dapat mengetahui kapan periodenya dimulai.</string>
+    <string name="usage_clock_unread">Jam router tidak terbaca, jadi posisi periode tidak dapat ditentukan.</string>
+    <string name="usage_current_error">nlbw tidak menjawab untuk periode saat ini: %1$s</string>
+    <string name="usage_current_stopped">nlbwmon tidak berjalan, jadi saat ini tidak ada yang dihitung. Pesan nlbw: %1$s</string>
+    <string name="usage_range_today">Hari ini</string>
+    <string name="usage_range_this">Periode ini</string>
+    <string name="usage_range_last">Periode lalu</string>
+    <string name="usage_today_needs_daily">“Hari ini” dan batang per hari mengharuskan nlbwmon menghitung dalam periode satu hari: “Hitung per hari”, di bawah.</string>
+    <string name="usage_head_today">%1$s · sejak %2$s</string>
+    <string name="usage_head_so_far">%1$s · sejauh ini</string>
+    <string name="usage_peak">puncak %1$s · %2$s</string>
+    <string name="usage_one_period">Satu periode nlbwmon: tidak dipecah per hari.</string>
+    <string name="usage_block_note">%1$s dalam periode sejak %2$s, dihitung sebelum nlbwmon menghitung per hari: masuk ke total, tidak masuk ke batang.</string>
+    <string name="usage_missing_one">nlbwmon tidak menyimpan file untuk %1$s: nlbwmon tidak berjalan saat itu, atau filenya berada di RAM saat reboot. Tanggal ini dikeluarkan dari total, bukan dihitung sebagai nol.</string>
+    <plurals name="usage_missing_days">
+        <item quantity="other">nlbwmon tidak menyimpan file untuk %1$d hari di sini (sejak %2$s): nlbwmon tidak berjalan saat itu, atau filenya berada di RAM saat reboot. Hari tersebut dikeluarkan dari total, bukan dihitung sebagai nol.</item>
+    </plurals>
+    <plurals name="usage_missing_periods">
+        <item quantity="other">nlbwmon tidak menyimpan file untuk %1$d periode di sini (sejak %2$s): nlbwmon tidak berjalan saat itu, atau filenya berada di RAM saat reboot. Periode tersebut dikeluarkan dari total, bukan dihitung sebagai nol.</item>
+    </plurals>
+    <string name="usage_unread_item">%1$s: %2$s</string>
+    <plurals name="usage_unread">
+        <item quantity="other">nlbw tidak dapat membaca %1$d file periode dalam rentang ini (%2$s), jadi file tersebut tidak dimasukkan ke total.</item>
+    </plurals>
+    <string name="usage_by_device">PER PERANGKAT · %1$d</string>
+    <string name="usage_no_data">nlbwmon tidak punya data untuk rentang ini.</string>
+    <string name="usage_no_traffic">Belum ada perangkat dengan lalu lintas dalam rentang ini.</string>
+    <string name="usage_tag_not_listed">TIDAK TERDAFTAR</string>
+    <plurals name="usage_more">
+        <item quantity="other">%1$d lainnya</item>
+    </plurals>
+    <string name="usage_per_day_needs">Tampilan per hari memerlukan periode harian. Setiap periode nlbwmon yang disimpan router:</string>
+    <string name="usage_from_year">sejak %1$s %2$d</string>
+    <string name="usage_no_section">uci tidak memiliki section nlbwmon, jadi nlbwmon berjalan dengan setelan default-nya dan tidak ada yang bisa diatur oleh sakelar di sini. Menginstal ulang paket akan mengembalikan konfigurasinya.</string>
+    <string name="usage_daily_title">Hitung per hari</string>
+    <string name="usage_daily_sub">Hari ini dan batang per hari · database_interval \'&lt;date&gt;/1\', %1$s file disimpan</string>
+    <string name="usage_flash_title">Pertahankan setelah reboot</string>
+    <string name="usage_flash_sub">Memindahkan database ke %1$s di memori flash · database_directory</string>
+    <string name="usage_flash_wear">Keausan flash: nlbwmon menulis periode saat ini setiap %1$s (commit_interval) dan menulis sekali saja setiap periode yang sudah selesai. Dengan 24h, itu berarti satu atau dua kali penulisan per hari, yang sanggup ditahan memori flash selama bertahun-tahun; commit_interval yang pendek melipatgandakannya.</string>
+    <string name="usage_flash_wear_size">Keausan flash: nlbwmon menulis periode saat ini setiap %1$s (commit_interval) dan menulis sekali saja setiap periode yang sudah selesai, sekitar %2$s per file. Dengan 24h, itu berarti satu atau dua kali penulisan per hari, yang sanggup ditahan memori flash selama bertahun-tahun; commit_interval yang pendek melipatgandakannya.</string>
+    <string name="usage_foot_daily">Setiap hari adalah satu periode nlbwmon, dipotong pada 00:00 UTC, yaitu %2$s menurut jam router; %1$s file disimpan. Periode ini dan Periode lalu adalah bulan kalender yang tersusun dari hari-hari tersebut.</string>
+    <plurals name="usage_foot_fixed">
+        <item quantity="other">Periode berlangsung %1$d hari, sejak %2$s, dipotong pada 00:00 UTC; %3$s file disimpan.</item>
+    </plurals>
+    <string name="usage_foot_monthly">Periode berupa bulan yang dimulai pada tanggal %1$d (database_interval \'%2$s\'); %3$s file disimpan.</string>
+    <string name="usage_foot_ram">nlbwmon menulis setiap %1$s ke %2$s, yang berada di RAM: reboot menghilangkannya semuanya. Di memori flash, pemadaman listrik menghilangkan paling banyak data %1$s terakhir; reboot normal menghentikan nlbwmon, yang menulis datanya terlebih dahulu.</string>
+    <string name="usage_foot_flash">nlbwmon menulis setiap %1$s ke %2$s (%3$s): pemadaman listrik menghilangkan paling banyak data %1$s terakhir; reboot normal menghentikan nlbwmon, yang menulis datanya terlebih dahulu.</string>
+    <string name="usage_foot_where">nlbwmon menulis setiap %1$s ke %2$s.</string>
+    <plurals name="usage_foot_listed">
+        <item quantity="other">Direktori ini berisi %1$d file periode; %2$d file terbaru yang dibaca.</item>
+    </plurals>
+    <string name="usage_not_installed">nlbwmon belum terinstal</string>
+    <string name="usage_not_installed_about">Riwayat penggunaan berasal dari nlbwmon, yang menghitung lalu lintas setiap perangkat di router. nlbwmon menyimpan database-nya di RAM kecuali Anda memindahkannya ke memori flash di sini, dan secara default menuliskannya setiap 24 jam.</string>
+    <string name="usage_review_about">Perintah ini dijalankan di router saat Anda menerapkan perubahan. Setelah itu uci meng-commit nlbwmon, nlbwmon dihentikan (nlbwmon menulis periode saat ini ketika berhenti), lalu dimulai lagi dengan setelan baru.</string>
+    <string name="usage_review_about_copy">Perintah ini dijalankan di router saat Anda menerapkan perubahan. Setelah itu uci meng-commit nlbwmon, nlbwmon dihentikan (nlbwmon menulis periode saat ini ketika berhenti), file-filenya disalin ke direktori baru, lalu nlbwmon dimulai lagi dengan setelan baru.</string>
+    <string name="usage_review_uncommitted"># uci changes nlbwmon: belum ada di memori flash, dan commit akan menyertakannya</string>
+    <string name="usage_review_show_command">· tampilkan seluruh perintah</string>
+    <string name="usage_review_no_dry_run">Tanpa uji coba (dry run): nlbwmon tidak memilikinya. Setelah Terapkan, aplikasi membaca ulang uci dan procd sampai nlbwmon baru berjalan dengan setelan yang disimpan uci, hingga 10 dtk.</string>
+    <string name="usage_note_daily">Penghitung nlbwmon mulai lagi dari 0 untuk hari ini. Saat berhenti, nlbwmon menulis data periode ini hingga saat ini sebagai %1$s, dan nlbw tetap membaca file itu: halaman ini menghitungnya di Periode ini sebagai satu blok, tidak dipecah per hari. Mulai saat itu, setiap hari menjadi periode tersendiri, dipotong pada 00:00 UTC (%2$s di sini).</string>
+    <string name="usage_note_daily_file">Penghitung nlbwmon mulai lagi dari 0 untuk hari ini. Saat berhenti, nlbwmon menulis data periode ini hingga saat ini ke file periode tersebut, dan nlbw tetap membaca file itu: halaman ini menghitungnya di Periode ini sebagai satu blok, tidak dipecah per hari. Mulai saat itu, setiap hari menjadi periode tersendiri, dipotong pada 00:00 UTC (%1$s di sini).</string>
+    <string name="usage_note_clients_month">Angka “periode ini” di Klien kemudian berarti bulan kalender ini: penghitung hari ini ditambah hari-hari sebelumnya dalam bulan ini, yang dibaca saat Klien dibuka.</string>
+    <string name="usage_note_monthly_day">Periode Anda dimulai pada tanggal %1$d setiap bulan. Dengan periode harian, Periode ini dan Periode lalu di sini adalah bulan kalender, dan kembali ke periode bulanan akan memulainya pada tanggal 1.</string>
+    <string name="usage_note_back_monthly">nlbwmon kembali ke periode bulanan mulai tanggal 1, %1$s file disimpan. File harian bulan ini tetap ada dan nlbw masih membacanya: halaman ini menambahkannya ke bulan tersebut.</string>
+    <plurals name="usage_note_deletes">
+        <item quantity="other">Saat dimulai, nlbwmon menghapus setiap file periode bertanggal %1$s atau sebelumnya: %2$d di sini (%3$s). Data penggunaannya hilang setelah Terapkan.</item>
+    </plurals>
+    <string name="usage_note_none_old">Tidak ada file periode yang cukup lama untuk dihapus nlbwmon saat dimulai.</string>
+    <plurals name="usage_note_copy_flash">
+        <item quantity="other">Menyalin %1$d file periode (%2$s) dari %3$s ke %4$s. Salinan yang tertinggal di %3$s berada di RAM dan hilang saat reboot berikutnya. Upgrade firmware tidak mempertahankan %4$s kecuali direktori itu tercantum di /etc/sysupgrade.conf.</item>
+    </plurals>
+    <plurals name="usage_note_copy_flash_free">
+        <item quantity="other">Menyalin %1$d file periode (%2$s) dari %3$s ke %4$s; /etc memiliki %5$d MB ruang kosong. Salinan yang tertinggal di %3$s berada di RAM dan hilang saat reboot berikutnya. Upgrade firmware tidak mempertahankan %4$s kecuali direktori itu tercantum di /etc/sysupgrade.conf.</item>
+    </plurals>
+    <string name="usage_note_too_big">Itu melebihi ruang kosong di /etc: penyalinan akan gagal di tengah jalan.</string>
+    <string name="usage_note_copy_ram">Menyalin file periode ke %1$s, yang berada di RAM: mulai saat itu, reboot akan menghilangkannya. File di %2$s (%3$s) tetap ada di memori flash; aplikasi tidak menghapusnya.</string>
+    <string name="usage_nlbw_said_nothing">nlbw tidak mencetak apa pun</string>
+    <string name="usage_file_not_read">tidak terbaca</string>
+    <plurals name="usage_range_month">
+        <item quantity="other">%1$d – %2$s · %3$d hari</item>
+    </plurals>
+    <plurals name="usage_range_span">
+        <item quantity="other">%1$s – %2$s · %3$d hari</item>
+    </plurals>
+    <string name="usage_journal_screen">Klien › Penggunaan</string>
+    <string name="usage_journal_subject">Penghitungan penggunaan</string>
+    <string name="usage_apply_lost">Tidak dapat menerapkan: %1$s.</string>
+    <string name="usage_applied">Diterapkan.</string>
+    <string name="usage_readback_uci">uci menunjukkan database_interval=\'%1$s\', database_generations=\'%2$s\', database_directory=\'%3$s\'.</string>
+    <string name="usage_readback_runs_pid">nlbwmon berjalan sebagai pid %1$d dengan -I %2$s -G %3$s -o %4$s.</string>
+    <string name="usage_readback_runs">nlbwmon berjalan dengan -I %1$s -G %2$s -o %3$s.</string>
+    <string name="usage_readback_not_running">nlbwmon tidak berjalan: logread -e nlbwmon menunjukkan penyebabnya.</string>
+    <plurals name="usage_readback_files_ram">
+        <item quantity="other">%1$s berada di RAM (tmpfs) dan berisi %2$d file periode.</item>
+    </plurals>
+    <plurals name="usage_readback_files_fs">
+        <item quantity="other">%1$s berada di %2$s dan berisi %3$d file periode.</item>
+    </plurals>
+    <plurals name="usage_readback_files">
+        <item quantity="other">%1$s berisi %2$d file periode.</item>
+    </plurals>
+    <plurals name="usage_copied">
+        <item quantity="other">%1$d file periode disalin ke %2$s.</item>
+    </plurals>
+    <plurals name="usage_copied_new_dir">
+        <item quantity="other">%1$d file periode disalin ke direktori baru.</item>
+    </plurals>
+    <string name="usage_copy_failed">Tidak dapat menyalin %1$s: masih hanya ada di direktori lama.</string>
+    <string name="usage_copy_rolled_back">Tidak dapat menyalin %1$s ke direktori baru, jadi direktori dikembalikan ke %2$s dan nlbwmon dimulai ulang di sana dengan semua filenya. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_copy_rolled_back_any">Tidak dapat menyalin file periode ke direktori baru, jadi direktori dikembalikan ke %1$s dan nlbwmon dimulai ulang di sana dengan semua filenya. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_mkdir_rolled_back">Tidak dapat membuat %1$s, jadi direktori dikembalikan ke %2$s dan nlbwmon dimulai ulang di sana dengan semua filenya. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_copy_rollback_failed">Tidak dapat menyalin %1$s ke direktori baru. File yang sudah disalin oleh Terapkan ini telah dihapus, tetapi pengembalian direktori ke %2$s tidak berhasil (uci set atau commit gagal), jadi nlbwmon mungkin menghitung dari 0 di direktori baru; file periode masih ada di %2$s. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_copy_rollback_failed_any">Tidak dapat menyalin file periode ke direktori baru. File yang sudah disalin oleh Terapkan ini telah dihapus, tetapi pengembalian direktori ke %1$s tidak berhasil (uci set atau commit gagal), jadi nlbwmon mungkin menghitung dari 0 di direktori baru; file periode masih ada di %1$s. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_mkdir_rollback_failed">Tidak dapat membuat %1$s. Pengembalian direktori ke %2$s tidak berhasil (uci set atau commit gagal), jadi nlbwmon mungkin menghitung dari 0 di direktori baru; file periode masih ada di %2$s. Kosongkan ruang di /etc, lalu coba lagi.</string>
+    <string name="usage_exit_said">Perintah keluar dengan kode %1$d: %2$s</string>
+    <string name="usage_exit">Perintah keluar dengan kode %1$d.</string>
+    <string name="usage_reread_failed">Perintah sudah berjalan, tetapi router tidak dapat dibaca ulang: %1$s.</string>
+    <string name="usage_why_uncommitted">uci menyimpan baris-baris itu, tetapi tidak di-commit (uci changes nlbwmon mencantumkan %1$d), jadi tidak ada yang tersimpan di memori flash dan nlbwmon tidak dimulai ulang.</string>
+    <string name="usage_why_uci">Setelah %1$d dtk, uci tidak menyimpan perubahan itu.</string>
+    <string name="usage_why_not_running">nlbwmon tidak berjalan setelah %1$d dtk.</string>
+    <string name="usage_why_same_pid">nlbwmon masih berjalan sebagai pid %1$d, jadi nlbwmon tidak dimulai ulang.</string>
+    <string name="usage_why_args">nlbwmon berjalan, tetapi tidak dengan setelan yang disimpan uci.</string>
+    <string name="usage_why_procd">procd belum menunjukkan hal yang sama.</string>
+    <string name="usage_journal_install">Instal nlbwmon</string>
+    <string name="usage_install_busy">perubahan lain masih berjalan.</string>
+    <string name="usage_install_reread_failed">instalasi dijalankan, tetapi pembacaan ulang router gagal: %1$s</string>
+    <string name="usage_install_missing">nlbw masih belum ada di router (kode keluar %1$d).</string>
+    <string name="usage_installed_running">Terinstal — nlbw ada di %1$s. nlbwmon berjalan dan menghitung mulai sekarang.</string>
+    <string name="usage_installed_idle">Terinstal — nlbw ada di %1$s. nlbwmon belum berjalan.</string>
+</resources>

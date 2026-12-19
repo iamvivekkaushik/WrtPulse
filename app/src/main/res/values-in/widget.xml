@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Status router</string>
+    <string name="widget_description">Laju unduh/unggah, klien, dan uptime satu router tersimpan, dimuat ulang setiap 15 menit selama Anda terhubung ke Wi-Fi.</string>
+    <string name="widget_note_waiting_wifi">menunggu Wi-Fi router</string>
+    <string name="widget_note_waiting_first">menunggu pemeriksaan pertama</string>
+    <string name="widget_note_waiting_answer">menunggu router merespons</string>
+    <string name="widget_note_down">tidak merespons</string>
+    <string name="widget_note_off_wifi">tidak di Wi-Fi</string>
+    <string name="widget_note_away">tidak ada jawaban di jaringan ini</string>
+    <string name="widget_note_average">rata-rata selama %1$s</string>
+    <string name="widget_note_rate_next">laju muncul setelah pemeriksaan berikutnya</string>
+    <string name="widget_note_key_changed">kunci host berubah · buka aplikasi</string>
+    <string name="widget_note_key_elsewhere">kunci lain merespons di sini · buka aplikasi</string>
+    <string name="widget_note_refused">login ditolak</string>
+    <string name="widget_note_confirm_key">konfirmasi kuncinya di aplikasi</string>
+    <string name="widget_note_no_sign_in">tidak ada info login tersimpan</string>
+    <string name="widget_updated">diperbarui %1$s</string>
+    <string name="widget_from">data per %1$s</string>
+    <string name="widget_preview_updated">diperbarui 21:07</string>
+    <string name="widget_refreshing">memuat ulang…</string>
+    <string name="widget_cd_refresh">Muat ulang %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="other">%1$d klien</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s klien</string>
+    <string name="widget_cell_clients">KLIEN</string>
+    <string name="widget_cell_uptime">UPTIME</string>
+    <string name="widget_unset_title">Tidak ada router</string>
+    <string name="widget_unset_body">Router widget ini sudah dihapus dari WrtPulse. Tahan widget untuk memilih router lain, atau hapus widget ini.</string>
+    <string name="widget_config_title">Widget router</string>
+    <string name="widget_config_intro">Laju unduh/unggah, klien, dan uptime di layar utama. Mengetuk widget akan membuka Dasbor router tersebut.</string>
+    <string name="widget_config_none">Belum ada router tersimpan. Tambahkan router di WrtPulse terlebih dahulu, lalu pasang widget lagi.</string>
+    <string name="widget_config_section">TAMPILKAN</string>
+    <plurals name="widget_config_cost">
+        <item quantity="other">Agar widget tetap terkini, setiap %1$d menit ponsel membuka sesi SSH singkat ke router dan membaca sekitar 20 kB. Ponsel login dengan info login tersimpan tanpa meminta kunci layar. Ponsel hanya membaca, dan hanya di Wi-Fi atau Ethernet (kecuali peringatan router ini disetel untuk memeriksa dari jaringan apa pun), dengan pemeriksaan jaringan rumah yang sama seperti peringatan. Tombol muat ulang langsung menjalankan satu pemeriksaan. Jika widget dihapus dan semua peringatan nonaktif, tidak ada yang berjalan di latar belakang.</item>
+    </plurals>
+    <string name="widget_config_add">Tambah widget</string>
+    <string name="widget_config_change">Tampilkan router ini</string>
+</resources>
