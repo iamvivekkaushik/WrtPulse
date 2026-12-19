@@ -1859,7 +1859,7 @@
     <string name="about_lib_room">Router salvati e nomi dei dispositivi, su questo telefono</string>
     <string name="about_lib_biometric">Blocco schermo a protezione dei dati di accesso salvati</string>
     <string name="about_lib_jsch">Il client SSH attraverso cui passa ogni comando al router</string>
-    <string name="about_lib_bouncycastle">curve25519 ed ed25519 per JSch su Android</string>
+    <string name="about_lib_bouncycastle">curve25519 e ed25519 per JSch su Android</string>
     <string name="about_lib_zxing">Disegna il codice QR che condivide una rete Wi-Fi</string>
     <string name="about_lib_work">Il controllo in background ogni 15 minuti su cui si basano gli avvisi e il widget</string>
     <string name="about_lib_glance">Disegna il widget della schermata Home</string>

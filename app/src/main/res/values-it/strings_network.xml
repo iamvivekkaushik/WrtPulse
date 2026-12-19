@@ -478,7 +478,7 @@
     <string name="sqm_label_download">DOWNLOAD · KBIT/S</string>
     <string name="sqm_label_upload">UPLOAD · KBIT/S</string>
     <string name="sqm_rate_note">Valori interi in kbit/s, come li accetta sqm-scripts. 0 lascia quella direzione senza regolazione.</string>
-    <string name="sqm_cpu_note">cake lavora su ogni pacchetto, sulla CPU. Se un test con la coda attiva la porta al 100%, abbassa i limiti.</string>
+    <string name="sqm_cpu_note">cake lavora su ogni pacchetto, sulla CPU. Se un test con la coda attiva porta la CPU al massimo, abbassa i limiti.</string>
     <string name="sqm_code_on_apply">all\'applicazione: %1$s</string>
     <string name="sqm_readback_off">Riletto: disattivata.</string>
     <string name="sqm_readback_on">Riletto: attiva, %1$s su %2$s.</string>
