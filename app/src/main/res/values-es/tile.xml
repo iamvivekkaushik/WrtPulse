@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_state_off">Desactivado</string>
+    <string name="tile_state_turning_on">Activando…</string>
+    <string name="tile_state_turning_off">Desactivando…</string>
+    <string name="tile_state_checking">Comprobando…</string>
+    <string name="tile_state_unavailable">No disponible</string>
+    <string name="tile_state_unset">Elegir un router</string>
+    <string name="tile_state_on_desc">Activado, %1$s</string>
+
+    <string name="tile_reason_unreachable">Router no accesible</string>
+    <string name="tile_reason_no_guest">No hay red de invitados configurada</string>
+    <string name="tile_reason_off_wifi">Sin Wi-Fi</string>
+
+    <string name="tile_journal_screen">Ajustes rápidos › Wi-Fi de invitados</string>
+    <string name="tile_journal_unconfirmed">El comando se ejecutó, pero falló la lectura de confirmación.</string>
+    <string name="tile_journal_unchanged">El router devolvió el estado anterior.</string>
+
+    <string name="tile_config_title">Mosaico de Wi-Fi de invitados</string>
+    <string name="tile_config_intro">Activa o desactiva la red de invitados de este router desde Ajustes rápidos. Mantén pulsado el mosaico para abrir su hoja de Wi-Fi de invitados.</string>
+    <string name="tile_config_none">Aún no hay routers guardados. Añade uno en WrtPulse primero y vuelve a tocar el mosaico.</string>
+    <string name="tile_config_section">CONTROLAR</string>
+    <string name="tile_config_cost">Cada comprobación o toque abre una breve sesión SSH al router con las credenciales guardadas y la clave de host fijada, sin pedir el bloqueo de pantalla de la app.</string>
+    <string name="tile_config_save">Usar este router</string>
+</resources>

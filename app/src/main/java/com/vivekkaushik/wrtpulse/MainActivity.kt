@@ -308,6 +308,21 @@ private fun WrtPulseApp() {
     val termSessions = remember(session) { session?.let { TerminalSessions(it, scope) } }
     val routerOps = remember(session, telemetry) { session?.let { RouterOps(it, telemetry) } }
     val guestStore = remember(session) { session?.let { GuestStore(it) } }
+    var openGuestRequest by remember(session) { mutableStateOf(false) }
+    var dismissDashboardOverlays by remember(session) { mutableIntStateOf(0) }
+    LaunchedEffect(guestStore?.reads, session?.target?.identity) {
+        val store = guestStore ?: return@LaunchedEffect
+        val id = session?.target?.identity ?: return@LaunchedEffect
+        if (store.reads == 0) return@LaunchedEffect
+        val tileStore = com.vivekkaushik.wrtpulse.tile.GuestTileStore.of(context)
+        if (tileStore.router() != id) return@LaunchedEffect
+        val net = store.existing
+        tileStore.record(
+            if (net == null) com.vivekkaushik.wrtpulse.ops.GuestTileState.Unavailable(com.vivekkaushik.wrtpulse.ops.GuestTileReason.NoGuest)
+            else if (net.enabled) com.vivekkaushik.wrtpulse.ops.GuestTileState.On(net.ssid)
+            else com.vivekkaushik.wrtpulse.ops.GuestTileState.Off(net.ssid)
+        )
+    }
     val iotStore = remember(session) { session?.let { GuestStore(it, com.vivekkaushik.wrtpulse.data.NetworkKind.IOT) } }
     val liveLogs = remember(session) { session?.let { LiveLogs(it) } }
     // The kernel buffer (`dmesg`): read only while the Logs screen shows it, kept across visits.
@@ -751,8 +766,10 @@ private fun WrtPulseApp() {
                 servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                 schedulesOpen = false; journalOpen = false; alertsOpen = false
                 countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
+                openGuestRequest = false
                 when (link.target) {
-                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> tab = MainTab.Dashboard
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> { tab = MainTab.Dashboard; dismissDashboardOverlays++ }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; openGuestRequest = true }
                     com.vivekkaushik.wrtpulse.ops.LinkTarget.Clients -> {
                         tab = MainTab.Clients; usageOpen = false; scheduleMac = null; clientFocusMac = link.mac
                     }
@@ -919,6 +936,8 @@ private fun WrtPulseApp() {
                             alertStore.forget(e.identity)
                             // Its widgets (#22) fall back to "no router"; with no alert and no widget left, the job stops.
                             com.vivekkaushik.wrtpulse.widget.WidgetStore.of(context).forgetRouter(e.identity)
+                            // Its Quick Settings tile (#31) falls back to "Pick a router".
+                            com.vivekkaushik.wrtpulse.tile.GuestTileStore.of(context).forgetRouter(e.identity)
                             com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
                             WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.redraw(context.applicationContext) } }
                         }
@@ -1000,6 +1019,9 @@ private fun WrtPulseApp() {
                                             onDismiss = { identity?.let { rootNudge.dismiss(it) } },
                                         )
                                     },
+                                    openGuest = openGuestRequest,
+                                    onGuestOpened = { openGuestRequest = false },
+                                    dismissOverlaysSeq = dismissDashboardOverlays,
                                 )
                                 MainTab.Network -> WifiSection(
                                     ticker = ticker,
