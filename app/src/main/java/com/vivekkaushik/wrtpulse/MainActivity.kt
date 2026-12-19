@@ -62,6 +62,7 @@ import com.vivekkaushik.wrtpulse.data.WireGuardStore
 import com.vivekkaushik.wrtpulse.data.UpnpStore
 import com.vivekkaushik.wrtpulse.data.UsageStore
 import com.vivekkaushik.wrtpulse.data.AdblockStore
+import com.vivekkaushik.wrtpulse.data.LinkTestStore
 import com.vivekkaushik.wrtpulse.data.CronStore
 import com.vivekkaushik.wrtpulse.data.DdnsStore
 import com.vivekkaushik.wrtpulse.data.DnsStore
@@ -355,6 +356,21 @@ private fun WrtPulseApp() {
     // DNS ad-blocking: adblock's status, read once each time the Network tab's hub shows, for its
     // card, and every few seconds while its own page is open; its DNS report only on that page.
     val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
+    // In the app's scope: leaving the page mid-test still ends iperf3 on the router. The
+    // dashboard's poll is held off while a test runs, as the speed test holds it. The server
+    // to test against (this router, or another) is kept on this phone, per router.
+    val linkTestStore = remember(session, telemetry) {
+        session?.let { s ->
+            val ownKey = LinkTestStore.ownKey(s.target.pinScope)
+            val serverKey = LinkTestStore.serverKey(s.target.pinScope)
+            LinkTestStore(
+                s, scope, pause = { telemetry?.paused = it },
+                savedOwn = prefs.getBoolean(ownKey, false),
+                savedServer = prefs.getString(serverKey, null).orEmpty(),
+                onServerChange = { own, server -> prefs.edit().putBoolean(ownKey, own).putString(serverKey, server).apply() },
+            )
+        }
+    }
     // Smart queue (SQM): read once each time Internet & WAN's hub shows, for its row, and when its
     // page opens. Its speed test is the dashboard's, which holds the tick while it runs. Apply and
     // the test run in the app's scope: the page keeps the tab bar, and leaving it mustn't cut
@@ -995,6 +1011,7 @@ private fun WrtPulseApp() {
                                     wireguard = wgStore,
                                     upnp = upnpStore,
                                     adblock = adblockStore,
+                                    linkTest = linkTestStore,
                                     sqm = sqmStore,
                                     ddns = ddnsStore,
                                     dns = dnsStore,
