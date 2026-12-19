@@ -40,15 +40,19 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: "3.4"
           bundler-cache: true
 
       # Several shell tests exercise scripts under /usr/bin/busybox and skip (or drop the
-      # busybox pass) when it is absent.
-      - name: Install busybox
+      # busybox pass) when it is absent. ubuntu-latest already ships busybox-static, so only
+      # install it when missing — installing `busybox` conflicts with it and removes
+      # ubuntu-standard.
+      - name: Ensure busybox is installed
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends busybox
+          if [[ ! -x /usr/bin/busybox ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends busybox-static
+          fi
           test -x /usr/bin/busybox
           /usr/bin/busybox | head -n 1
 
