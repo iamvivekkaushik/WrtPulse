@@ -2564,10 +2564,10 @@
     <string name="adblock_installed_other">Instalado — adblock muestra %1$s. Esta página indica qué hace a continuación.</string>
 
     <!-- Network › Wi-Fi link test: iperf3 between the phone and the router. -->
-    <string name="link_title">Prueba del enlace Wi-Fi</string>
+    <string name="link_title">Prueba de velocidad del enlace</string>
     <string name="network_hub_link_body">velocidad entre este teléfono y el router</string>
-    <string name="link_connect">Conéctate a un router para probar su Wi-Fi.</string>
-    <string name="link_intro">Una prueba de velocidad de internet también mide a tu proveedor. Esta termina en el router, así que solo mide el Wi-Fi entre él y este teléfono.</string>
+    <string name="link_connect">Conéctate a un router para probar el enlace con él.</string>
+    <string name="link_intro">Una prueba de velocidad de internet también mide a tu proveedor. Esta termina en el router, así que solo mide el enlace entre él y este teléfono.</string>
     <string name="link_load_error">No se pudo leer el router: %1$s</string>
     <string name="link_not_wifi">Este teléfono no está en ninguna red Wi-Fi de este router (llega al router desde %1$s). La prueba medirá ese camino, no la radio de este router.</string>
     <string name="link_label_link">EL ENLACE AHORA</string>
@@ -2607,7 +2607,6 @@
     <string name="link_tag_done">LISTO</string>
     <string name="link_tag_stopped">DETENIDA</string>
     <string name="link_tag_failed">FALLÓ</string>
-    <string name="link_step">%1$d %2$s</string>
     <string name="link_progress">%1$d / %2$d s</string>
     <string name="link_label_down">ROUTER → TELÉFONO</string>
     <string name="link_label_up">TELÉFONO → ROUTER</string>
@@ -2625,6 +2624,7 @@
     <string name="link_row_negotiated">Tasa negociada</string>
     <string name="link_row_measured">Medido, mejor sentido</string>
     <string name="link_row_cpu">CPU del router, media</string>
+    <string name="link_row_router">Router</string>
     <string name="link_row_signal">Señal durante la prueba</string>
     <string name="link_row_retrans">Retransmisiones</string>
     <string name="link_row_iperf_cpu">iperf3 en el router</string>

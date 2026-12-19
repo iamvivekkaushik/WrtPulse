@@ -54,7 +54,7 @@ import java.util.Locale
 import kotlin.math.max
 
 /**
- * Network › Wi-Fi link test: iperf3 between this phone and the router, with the router's CPU
+ * Network › Link speed test: iperf3 between this phone and the router, with the router's CPU
  * beside it. Three states on one page — set up, running, result — as the design draws them.
  * Leaving the page ends a run, on the router too.
  */
@@ -247,11 +247,11 @@ private fun Running(store: LinkTestStore) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            store.runWays.forEachIndexed { i, wayDown ->
+            store.runWays.forEach { wayDown ->
                 val active = wayDown == down && store.phase != LinkPhase.STARTING
                 val tone = if (active) color else Wrt.TextSecondary
                 Text(
-                    stringResource(R.string.link_step, i + 1, stringResource(if (wayDown) R.string.link_dir_down else R.string.link_dir_up)),
+                    stringResource(if (wayDown) R.string.link_dir_down else R.string.link_dir_up),
                     style = sans(11.5f, if (active) 600 else 400, tone),
                     modifier = Modifier
                         .border(1.dp, if (active) color else Wrt.BorderInput, RoundedCornerShape(14.dp))
@@ -362,6 +362,7 @@ private fun Result(store: LinkTestStore) {
     }
 
     Panel(gap = 0.dp, padV = 4.dp) {
+        DetailRow(stringResource(R.string.link_row_router), store.runHost ?: store.host)
         signal?.let { DetailRow(stringResource(R.string.link_row_signal), stringResource(R.string.link_value_dbm, it)) }
         legs.firstNotNullOfOrNull { it.retransmits }?.let { DetailRow(stringResource(R.string.link_row_retrans), it.toString()) }
         legs.mapNotNull { it.iperfCpuPct }.maxOrNull()?.let { DetailRow(stringResource(R.string.link_row_iperf_cpu), stringResource(R.string.link_value_core_share, it)) }

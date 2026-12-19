@@ -3101,10 +3101,10 @@
     <string name="adblock_installed_other">Installed — adblock reads %1$s. This page says what it does next.</string>
 
     <!-- Network › Wi-Fi link test: iperf3 between the phone and the router. -->
-    <string name="link_title">Wi-Fi link test</string>
+    <string name="link_title">Link speed test</string>
     <string name="network_hub_link_body">speed between this phone and the router</string>
-    <string name="link_connect">Connect to a router to test its Wi-Fi.</string>
-    <string name="link_intro">An internet speed test measures your ISP too. This one stops at the router, so it measures only the Wi-Fi between it and this phone.</string>
+    <string name="link_connect">Connect to a router to test the link to it.</string>
+    <string name="link_intro">An internet speed test measures your ISP too. This one stops at the router, so it measures only the link between it and this phone.</string>
     <string name="link_load_error">Couldn\'t read the router: %1$s</string>
     <string name="link_not_wifi">This phone isn\'t on one of this router\'s Wi-Fi networks (it reaches the router from %1$s). A test will measure that path, not this router\'s radio.</string>
     <string name="link_label_link">THE LINK NOW</string>
@@ -3144,7 +3144,6 @@
     <string name="link_tag_done">DONE</string>
     <string name="link_tag_stopped">STOPPED</string>
     <string name="link_tag_failed">FAILED</string>
-    <string name="link_step">%1$d %2$s</string>
     <string name="link_progress">%1$d / %2$d s</string>
     <string name="link_label_down">ROUTER → PHONE</string>
     <string name="link_label_up">PHONE → ROUTER</string>
@@ -3162,6 +3161,7 @@
     <string name="link_row_negotiated">Negotiated rate</string>
     <string name="link_row_measured">Measured, best way</string>
     <string name="link_row_cpu">Router CPU, average</string>
+    <string name="link_row_router">Router</string>
     <string name="link_row_signal">Signal during test</string>
     <string name="link_row_retrans">Retransmits</string>
     <string name="link_row_iperf_cpu">iperf3 on the router</string>

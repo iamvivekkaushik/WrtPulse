@@ -2454,10 +2454,10 @@
     <string name="adblock_installed_other">Installiert — adblock zeigt %1$s. Diese Seite zeigt, was es als Nächstes tut.</string>
 
     <!-- Network › Wi-Fi link test: iperf3 between the phone and the router. -->
-    <string name="link_title">WLAN-Verbindungstest</string>
+    <string name="link_title">Verbindungs-Speedtest</string>
     <string name="network_hub_link_body">Tempo zwischen diesem Telefon und dem Router</string>
-    <string name="link_connect">Verbinde dich mit einem Router, um sein WLAN zu testen.</string>
-    <string name="link_intro">Ein Internet-Speedtest misst auch deinen Anbieter. Dieser Test endet am Router und misst deshalb nur das WLAN zwischen ihm und diesem Telefon.</string>
+    <string name="link_connect">Verbinde dich mit einem Router, um die Verbindung zu ihm zu testen.</string>
+    <string name="link_intro">Ein Internet-Speedtest misst auch deinen Anbieter. Dieser Test endet am Router und misst deshalb nur die Verbindung zwischen ihm und diesem Telefon.</string>
     <string name="link_load_error">Der Router konnte nicht gelesen werden: %1$s</string>
     <string name="link_not_wifi">Dieses Telefon ist in keinem WLAN dieses Routers (es erreicht den Router von %1$s). Ein Test misst diesen Weg, nicht das Funkmodul dieses Routers.</string>
     <string name="link_label_link">VERBINDUNG JETZT</string>
@@ -2497,7 +2497,6 @@
     <string name="link_tag_done">FERTIG</string>
     <string name="link_tag_stopped">GESTOPPT</string>
     <string name="link_tag_failed">FEHLGESCHLAGEN</string>
-    <string name="link_step">%1$d %2$s</string>
     <string name="link_progress">%1$d / %2$d s</string>
     <string name="link_label_down">ROUTER → TELEFON</string>
     <string name="link_label_up">TELEFON → ROUTER</string>
@@ -2515,6 +2514,7 @@
     <string name="link_row_negotiated">Ausgehandelte Rate</string>
     <string name="link_row_measured">Gemessen, beste Richtung</string>
     <string name="link_row_cpu">Router-CPU, Durchschnitt</string>
+    <string name="link_row_router">Router</string>
     <string name="link_row_signal">Signal während des Tests</string>
     <string name="link_row_retrans">Neuübertragungen</string>
     <string name="link_row_iperf_cpu">iperf3 auf dem Router</string>

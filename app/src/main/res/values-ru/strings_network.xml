@@ -2678,10 +2678,10 @@
     <string name="adblock_installed_other">Установлено — статус adblock: %1$s. Что adblock будет делать дальше, покажет эта страница.</string>
 
     <!-- Network › Wi-Fi link test: iperf3 between the phone and the router. -->
-    <string name="link_title">Тест канала Wi-Fi</string>
+    <string name="link_title">Тест скорости канала</string>
     <string name="network_hub_link_body">скорость между этим телефоном и роутером</string>
-    <string name="link_connect">Подключитесь к роутеру, чтобы проверить его Wi-Fi.</string>
-    <string name="link_intro">Тест скорости интернета измеряет и провайдера. Этот заканчивается на роутере, поэтому измеряет только Wi-Fi между ним и этим телефоном.</string>
+    <string name="link_connect">Подключитесь к роутеру, чтобы проверить канал до него.</string>
+    <string name="link_intro">Тест скорости интернета измеряет и провайдера. Этот заканчивается на роутере, поэтому измеряет только канал между ним и этим телефоном.</string>
     <string name="link_load_error">Не удалось прочитать роутер: %1$s</string>
     <string name="link_not_wifi">Этот телефон не подключён ни к одной сети Wi-Fi этого роутера (он обращается к роутеру с %1$s). Тест измерит этот путь, а не радиомодуль роутера.</string>
     <string name="link_label_link">КАНАЛ СЕЙЧАС</string>
@@ -2721,7 +2721,6 @@
     <string name="link_tag_done">ГОТОВО</string>
     <string name="link_tag_stopped">ОСТАНОВЛЕН</string>
     <string name="link_tag_failed">ОШИБКА</string>
-    <string name="link_step">%1$d %2$s</string>
     <string name="link_progress">%1$d / %2$d с</string>
     <string name="link_label_down">РОУТЕР → ТЕЛЕФОН</string>
     <string name="link_label_up">ТЕЛЕФОН → РОУТЕР</string>
@@ -2739,6 +2738,7 @@
     <string name="link_row_negotiated">Согласованная скорость</string>
     <string name="link_row_measured">Измерено, лучшее направление</string>
     <string name="link_row_cpu">ЦП роутера, в среднем</string>
+    <string name="link_row_router">Роутер</string>
     <string name="link_row_signal">Сигнал во время теста</string>
     <string name="link_row_retrans">Повторные передачи</string>
     <string name="link_row_iperf_cpu">iperf3 на роутере</string>

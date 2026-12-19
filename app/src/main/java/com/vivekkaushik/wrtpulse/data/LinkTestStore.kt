@@ -37,8 +37,8 @@ import kotlin.math.roundToInt
 enum class LinkPhase { IDLE, STARTING, DOWNLOAD, UPLOAD, STOPPING, DONE, STOPPED, FAILED }
 
 /**
- * Network › Wi-Fi link test: iperf3 between this phone and the router, so the number is the
- * radio link's and not the ISP's. The router runs `iperf3 -s` for one test at a time, started
+ * Network › Link speed test: iperf3 between this phone and the router, so the number is the
+ * local link's (Wi-Fi or cable) and not the ISP's. The router runs `iperf3 -s` for one test at a time, started
  * and ended over SSH; the phone is the client ([Iperf3Client]); the router's CPU is read each
  * second while it runs, because a small router serving the test is often the limit itself.
  *
@@ -93,6 +93,10 @@ class LinkTestStore(
 
     /** The run in hand's legs, in order: true is a download. */
     var runWays by mutableStateOf(listOf(true, false))
+        private set
+
+    /** The address the run in hand dialled, so the result says which router it measured. */
+    var runHost by mutableStateOf<String?>(null)
         private set
 
     val running: Boolean
@@ -229,6 +233,7 @@ class LinkTestStore(
         val each = seconds
         runSeconds = each
         runWays = ways
+        runHost = host
         legs = emptyList()
         verdict = null
         error = null

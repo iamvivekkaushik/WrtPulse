@@ -2312,10 +2312,10 @@
     <string name="adblock_installed_other">已安装：adblock 显示为 %1$s。此页面会显示它接下来的动作。</string>
 
     <!-- Network › Wi-Fi link test: iperf3 between the phone and the router. -->
-    <string name="link_title">Wi-Fi 链路测试</string>
+    <string name="link_title">链路测速</string>
     <string name="network_hub_link_body">本机与路由器之间的速度</string>
-    <string name="link_connect">连接路由器后即可测试其 Wi-Fi。</string>
-    <string name="link_intro">互联网测速同时也在测运营商。本测试到路由器为止，只测量路由器与本机之间的 Wi-Fi。</string>
+    <string name="link_connect">连接路由器后即可测试与它之间的链路。</string>
+    <string name="link_intro">互联网测速同时也在测运营商。本测试到路由器为止，只测量路由器与本机之间的链路。</string>
     <string name="link_load_error">无法读取路由器：%1$s</string>
     <string name="link_not_wifi">本机不在此路由器的任何 Wi-Fi 网络中（它从 %1$s 访问路由器）。测试测量的将是那条路径，而不是此路由器的无线。</string>
     <string name="link_label_link">当前链路</string>
@@ -2355,7 +2355,6 @@
     <string name="link_tag_done">完成</string>
     <string name="link_tag_stopped">已停止</string>
     <string name="link_tag_failed">失败</string>
-    <string name="link_step">%1$d %2$s</string>
     <string name="link_progress">%1$d / %2$d 秒</string>
     <string name="link_label_down">路由器 → 手机</string>
     <string name="link_label_up">手机 → 路由器</string>
@@ -2373,6 +2372,7 @@
     <string name="link_row_negotiated">协商速率</string>
     <string name="link_row_measured">实测（较快方向）</string>
     <string name="link_row_cpu">路由器 CPU（平均）</string>
+    <string name="link_row_router">路由器</string>
     <string name="link_row_signal">测试期间信号</string>
     <string name="link_row_retrans">重传</string>
     <string name="link_row_iperf_cpu">路由器上的 iperf3</string>
