@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Italian (#18). Translator notes and context are in values/widget.xml. -->
+<resources>
+    <string name="widget_label">Stato del router</string>
+    <string name="widget_description">Velocità di download/upload, dispositivi e uptime di un router salvato, aggiornati ogni 15 minuti quando sei sul Wi-Fi.</string>
+    <string name="widget_note_waiting_wifi">in attesa del suo Wi-Fi</string>
+    <string name="widget_note_waiting_first">in attesa del primo controllo</string>
+    <string name="widget_note_waiting_answer">in attesa che risponda</string>
+    <string name="widget_note_down">non risponde</string>
+    <string name="widget_note_off_wifi">non sei sul Wi-Fi</string>
+    <string name="widget_note_away">nessuna risposta su questa rete</string>
+    <string name="widget_note_average">media su %1$s</string>
+    <string name="widget_note_rate_next">velocità al prossimo controllo</string>
+    <string name="widget_note_key_changed">chiave host cambiata · apri l\'app</string>
+    <string name="widget_note_key_elsewhere">qui risponde un\'altra chiave · apri l\'app</string>
+    <string name="widget_note_refused">accesso rifiutato</string>
+    <string name="widget_note_confirm_key">conferma la sua chiave nell\'app</string>
+    <string name="widget_note_no_sign_in">nessun dato di accesso salvato</string>
+    <string name="widget_updated">aggiornato %1$s</string>
+    <string name="widget_from">ultimi dati %1$s</string>
+    <string name="widget_preview_updated">aggiornato 21:07</string>
+    <string name="widget_refreshing">aggiornamento…</string>
+    <string name="widget_cd_refresh">Aggiorna %1$s</string>
+    <plurals name="widget_clients">
+        <item quantity="one">%1$d dispositivo</item>
+        <item quantity="many">%1$d dispositivi</item>
+        <item quantity="other">%1$d dispositivi</item>
+    </plurals>
+    <string name="widget_clients_none">%1$s dispositivi</string>
+    <string name="widget_cell_clients">DISPOSITIVI</string>
+    <string name="widget_cell_uptime">UPTIME</string>
+    <string name="widget_unset_title">Nessun router</string>
+    <string name="widget_unset_body">Il router di questo widget non è più salvato in WrtPulse. Tieni premuto il widget per sceglierne un altro o per rimuoverlo.</string>
+    <string name="widget_config_title">Widget del router</string>
+    <string name="widget_config_intro">Velocità di download/upload, dispositivi e uptime nella schermata Home. Toccando il widget si apre la Dashboard di quel router.</string>
+    <string name="widget_config_none">Ancora nessun router salvato. Prima aggiungine uno in WrtPulse, poi posiziona di nuovo il widget.</string>
+    <string name="widget_config_section">MOSTRA</string>
+    <plurals name="widget_config_cost">
+        <item quantity="one">Per tenerlo aggiornato, ogni %1$d minuto il telefono apre una breve sessione SSH con il router e legge circa 20 kB, accedendo con i dati di accesso salvati senza la richiesta di sblocco dello schermo. Si limita a leggere e (a meno che gli avvisi di questo router non siano impostati per controllare da qualsiasi rete) solo sul Wi-Fi o via Ethernet, con lo stesso criterio di «casa» usato dagli avvisi. Il pulsante di aggiornamento esegue subito un controllo. Se rimuovi il widget e tutti gli avvisi sono disattivati, nulla viene eseguito in background.</item>
+        <item quantity="many">Per tenerlo aggiornato, ogni %1$d minuti il telefono apre una breve sessione SSH con il router e legge circa 20 kB, accedendo con i dati di accesso salvati senza la richiesta di sblocco dello schermo. Si limita a leggere e (a meno che gli avvisi di questo router non siano impostati per controllare da qualsiasi rete) solo sul Wi-Fi o via Ethernet, con lo stesso criterio di «casa» usato dagli avvisi. Il pulsante di aggiornamento esegue subito un controllo. Se rimuovi il widget e tutti gli avvisi sono disattivati, nulla viene eseguito in background.</item>
+        <item quantity="other">Per tenerlo aggiornato, ogni %1$d minuti il telefono apre una breve sessione SSH con il router e legge circa 20 kB, accedendo con i dati di accesso salvati senza la richiesta di sblocco dello schermo. Si limita a leggere e (a meno che gli avvisi di questo router non siano impostati per controllare da qualsiasi rete) solo sul Wi-Fi o via Ethernet, con lo stesso criterio di «casa» usato dagli avvisi. Il pulsante di aggiornamento esegue subito un controllo. Se rimuovi il widget e tutti gli avvisi sono disattivati, nulla viene eseguito in background.</item>
+    </plurals>
+    <string name="widget_config_add">Aggiungi widget</string>
+    <string name="widget_config_change">Mostra questo router</string>
+</resources>

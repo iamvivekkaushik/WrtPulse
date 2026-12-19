@@ -29,7 +29,7 @@ import org.w3c.dom.Element
 class TranslationParityTest {
 
     /** Languages the Play listing calls translated: nothing may be missing. */
-    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru", "zh-rCN", "in")
+    private val COMPLETE = setOf("de", "es", "pt-rBR", "ru", "zh-rCN", "in", "it")
 
     private val res: File by lazy {
         listOf("src/main/res", "app/src/main/res").map(::File).firstOrNull { it.isDirectory }
@@ -226,6 +226,15 @@ class TranslationParityTest {
         assertEquals("3 Des", TextDates.dayMonth.format(day))
         assertEquals("3 Des 2026", TextDates.dayMonthYear.format(day))
         assertEquals("Kam, 3 Des", TextDates.weekdayDayMonth.format(day))
+    }
+
+    @Test
+    fun `Italian dates read as Italian, months and days in lower case`() {
+        useDatesOf("it")
+        val day = LocalDate.of(2026, 12, 3)
+        assertEquals("3 dic", TextDates.dayMonth.format(day))
+        assertEquals("3 dic 2026", TextDates.dayMonthYear.format(day))
+        assertEquals("gio 3 dic", TextDates.weekdayDayMonth.format(day))
     }
 
     @Test
