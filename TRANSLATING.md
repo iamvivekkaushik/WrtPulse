@@ -3,10 +3,14 @@
 WrtPulse ships in English, German, Spanish, Brazilian Portuguese, Russian, Simplified Chinese, Indonesian and Italian. Every word the app writes
 is a string resource under `app/src/main/res/values/`; a translation is the same files under
 `values-<lang>/`
-(`values-de/`, `values-pt-rBR/`). Translations are done on [Weblate](https://weblate.org),
-which reads the English files and sends each language back as a pull request.
+(`values-de/`, `values-pt-rBR/`). Translations are done on
+[Hosted Weblate](https://hosted.weblate.org/projects/wrtpulse/), which reads the English files
+and sends each language back as a pull request.
 
 ## For translators
+
+Translate at <https://hosted.weblate.org/projects/wrtpulse/>: sign in, pick your language,
+then a component (one per screen area, listed under "Setting up Weblate" below).
 
 - **Read the comment above each string.** It says where the text appears and what each
   placeholder holds. Weblate shows it as the string's explanation.
@@ -98,20 +102,27 @@ that break on longer words.
 
 ## Setting up Weblate (the maintainer, once)
 
-Hosted Weblate is free for libre projects (the repository is MIT and public): apply at
-<https://hosted.weblate.org/hosting/>. Then create one component per string file, all in one
-project, with these settings:
+The project is <https://hosted.weblate.org/projects/wrtpulse/>, on Hosted Weblate's Libre
+plan, which is free for libre projects (the repository is MIT and public). Each string file is
+one component, imported "From GitHub" through the Weblate GitHub app, with these settings:
 
 | Setting | Value |
 |---|---|
-| Source code repository | `https://github.com/iamvivekkaushik/WrtPulse` |
+| Version control system | GitHub (via Weblate GitHub app), "Create merge requests" on |
+| Source code repository | `https://github.com/iamvivekkaushik/WrtPulse.git` (the first component); `weblate://wrtpulse/common` (the others) |
 | Repository branch | `master` |
+| Repository push URL, push branch | empty: Weblate pushes a branch and opens a pull request |
+| Merge pull requests automatically | off: no CI tests a pull request, so run `TranslationParityTest` before merging |
 | File format | Android String Resource |
 | File mask | `app/src/main/res/values-*/strings_network.xml` (and so on) |
 | Monolingual base language file | `app/src/main/res/values/strings_network.xml` |
-| Edit base file | off |
-| Language code style | Android style (`pt-rBR`) |
-| Repository push URL | Weblate's fork, with pull requests to this repository |
+| Edit base file | off: English changes only in the code |
+| Template for new translations | empty |
+| Language code style | the format's default, Android style (`pt-rBR`) |
+| Adding new translation | Contact maintainers: any `values-xx/` folder shows in Android's language picker, however little of it is translated |
+
+Weblate's file scan lists the `strings*.xml` files but not `widget.xml`; the Widget component
+is set up with "Specify configuration manually".
 
 The components, one per file in `app/src/main/res/values/`:
 
@@ -127,9 +138,10 @@ The components, one per file in `app/src/main/res/values/`:
 | Terminal | `strings_terminal.xml` | the Terminal and snippets |
 | Widget | `widget.xml` | the home-screen widget |
 
-Install the Weblate GitHub app (or add Weblate's webhook) so new English strings reach
-Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per
-language per pull request) and "Customize XML output" with the existing indentation.
+The GitHub app also tells Weblate when new English strings land on `master`, so no webhook is
+needed. Add-on: "Squash Git commits", per language (one commit per language per pull request).
+The old "Customize XML output" add-on is obsolete; the file format's own parameters replace
+it, and their defaults match these files.
 
 The first `values-de/`, `values-es/`, `values-pt-rBR/`, `values-ru/`, `values-zh-rCN/`, `values-in/` and `values-it/` were drafted by an AI model (Claude)
 to a fixed glossary and checked by `TranslationParityTest`. A native speaker's review on Weblate is welcome.
