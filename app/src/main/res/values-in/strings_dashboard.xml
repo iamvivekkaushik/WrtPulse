@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian (#18). Translator notes and context are in values/strings_dashboard.xml. -->
+<resources>
+    <string name="dashboard_stat_uptime">UPTIME</string>
+    <string name="dashboard_stat_load">BEBAN 1 MNT</string>
+    <string name="dashboard_gauge_cpu">CPU</string>
+    <string name="dashboard_gauge_ram">RAM</string>
+    <string name="dashboard_gauge_flash">FLASH</string>
+    <string name="dashboard_gauge_temp">SUHU</string>
+    <string name="dashboard_upstream">UPLINK · %1$s</string>
+    <string name="dashboard_tag_client">KLIEN</string>
+    <string name="dashboard_waiting">MENUNGGU</string>
+    <string name="dashboard_live">LANGSUNG</string>
+    <string name="dashboard_cd_copy_ip">salin IP uplink</string>
+    <string name="dashboard_via">via %1$s</string>
+    <string name="dashboard_metric">metrik %1$d</string>
+    <string name="dashboard_window">rentang 60 dtk</string>
+    <string name="dashboard_totals_since_boot">sejak boot · ↓ %1$s · ↑ %2$s</string>
+    <string name="dashboard_totals_since">sejak %1$s · ↓ %2$s · ↑ %3$s</string>
+    <string name="dashboard_also_up">JUGA AKTIF</string>
+    <string name="dashboard_ssid_waiting">Menunggu status nirkabel…</string>
+    <plurals name="dashboard_ssid_clients_unit">
+        <item quantity="other">klien</item>
+    </plurals>
+    <string name="dashboard_reboot">Mulai ulang</string>
+    <string name="dashboard_speedtest">Uji kecepatan</string>
+    <string name="dashboard_temp_title">Suhu</string>
+    <plurals name="dashboard_temp_sensors">
+        <item quantity="other">%1$d sensor</item>
+    </plurals>
+    <string name="dashboard_temp_body">Sensor terpanas ditampilkan di kotak dasbor. Bilah berskala 0 hingga 100 °C.</string>
+    <string name="dashboard_temp_note">Suhu dibaca dalam polling batch yang sama dengan CPU dan RAM, jadi ikut diperbarui bersama keduanya. Router tanpa sensor tidak mendapat kotak; router yang hanya memiliki sensor disk mendapat kotak dari satu pembacaan saat terhubung. Sensor disk dibaca sekali saat panel ini dibuka: polling sensor itu dapat mencegah disk berhenti berputar.</string>
+    <string name="dashboard_root_title">root tidak memiliki sandi</string>
+    <string name="dashboard_root_body">Siapa pun di jaringan Anda dapat login ke router ini. Setel sandi sebelum melakukan hal lain.</string>
+    <string name="dashboard_root_set">Setel sandi</string>
+    <string name="dashboard_root_dismiss">Jangan ingatkan lagi</string>
+    <string name="dashboard_root_dismissed">Anda tidak akan diingatkan lagi untuk router ini. Sandi root ada di Sistem kapan pun Anda membutuhkannya.</string>
+    <string name="dashboard_rate_title">Beri rating WrtPulse di Google Play</string>
+    <string name="dashboard_rate_body">Tanpa iklan, tanpa pelacakan, tanpa akun. Rating membantu pengguna OpenWrt lain menemukan aplikasi ini.</string>
+    <string name="dashboard_rate_meta">Digunakan sejak %1$s</string>
+    <plurals name="dashboard_rate_meta_routers">
+        <item quantity="other">Digunakan sejak %1$s · %2$d router</item>
+    </plurals>
+    <string name="dashboard_rate_on_play">Beri rating di Play</string>
+    <string name="dashboard_rate_decline">Tidak, terima kasih</string>
+    <string name="dashboard_rate_declined">Tidak akan ditanyakan lagi. Rating dan laporan masalah ada di Sistem kapan pun Anda membutuhkannya.</string>
+    <string name="dashboard_reboot_title">Mulai ulang %1$s?</string>
+    <string name="dashboard_reboot_body">Wi-Fi dan internet terputus selama satu atau dua menit saat router dimulai ulang. Aplikasi terhubung kembali dengan sendirinya setelah router aktif lagi.</string>
+    <string name="dashboard_reboot_hold">Tahan untuk memulai ulang</string>
+    <string name="dashboard_hold_hint">Tahan 3 dtk untuk konfirmasi</string>
+    <string name="dashboard_reboot_sent_down">Perintah reboot terkirim — router akan offline sebentar lagi</string>
+    <string name="dashboard_reboot_sent">Perintah reboot terkirim</string>
+    <string name="dashboard_speed_title">Ukur kecepatan unduh</string>
+    <plurals name="dashboard_speed_body">
+        <item quantity="other">Router mengunduh hingga %1$d MB dari %2$s lalu mengunggah hingga jumlah yang sama kembali ke sana, masing-masing paling lama %3$d dtk. Ini memakai data internet Anda.</item>
+    </plurals>
+    <string name="dashboard_speed_leg">%1$s · %2$s dtk</string>
+    <string name="dashboard_speed_downloading">Mengunduh…</string>
+    <string name="dashboard_speed_uploading">Mengunggah…</string>
+    <string name="dashboard_speed_down_failed">Gagal mengunduh — apakah router online?</string>
+    <string name="dashboard_speed_up_failed">Gagal mengunggah — apakah router online?</string>
+</resources>

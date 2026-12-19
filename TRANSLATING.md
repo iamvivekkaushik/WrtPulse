@@ -1,6 +1,6 @@
 # Translating WrtPulse
 
-WrtPulse ships in English, German, Spanish, Brazilian Portuguese, Russian and Simplified Chinese. Every word the app writes
+WrtPulse ships in English, German, Spanish, Brazilian Portuguese, Russian, Simplified Chinese and Indonesian. Every word the app writes
 is a string resource under `app/src/main/res/values/`; a translation is the same files under
 `values-<lang>/`
 (`values-de/`, `values-pt-rBR/`). Translations are done on [Weblate](https://weblate.org),
@@ -52,6 +52,14 @@ which reads the English files and sends each language back as a pull request.
   主路由器, 节点, 设备, 暂存, 租约, 防火墙, 概览…) are the existing `values-zh-rCN/` text, and
   follow LuCI's Chinese where it has a word. Size and rate units stay Latin; time units are
   Chinese (秒, 分钟, 小时, 天). Traditional Chinese would be its own `values-zh-rTW/`.
+- **Indonesian** lives in `values-in/`: Android still names the folder with Indonesian's old
+  code, while `dates_locale` is the current `id`. It uses "Anda" as Android does, only where a
+  sentence needs a pronoun, the base verb on buttons (Simpan, Terapkan) and the me- verb for
+  progress (Menerapkan…). Plurals have the "other" form only, and nouns after a number stay
+  singular. The English networking words Indonesian admins use stay English (gateway,
+  firewall, port forwarding, node, backhaul); settled terms (perangkat, router utama,
+  diantrekan, sewa, antarmuka, Dasbor…) are the existing `values-in/` text. Size and rate
+  units stay Latin; time units are Indonesian (dtk, mnt, jam, hr).
 
 What a translation leaves untranslated shows in English. That is safe, but a language is only
 called complete once it has every string (see below).
@@ -68,7 +76,7 @@ Nothing in the build needs changing for a new language:
 - `TranslationParityTest` checks every translation against the English: each name exists in
   English and in the file of the same name, placeholders and `backtick` text match, plurals are
   well-formed, and the date patterns work. Languages in its `COMPLETE` set (German, Spanish,
-  Brazilian Portuguese, Russian and Simplified Chinese so far) must also have every string. Add a language there
+  Brazilian Portuguese, Russian, Simplified Chinese and Indonesian so far) must also have every string. Add a language there
   once it is finished.
 - Lint's `MissingTranslation` is a warning, not an error, so a partial language does not block a
   release.
@@ -115,5 +123,5 @@ Install the Weblate GitHub app (or add Weblate's webhook) so new English strings
 Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per
 language per pull request) and "Customize XML output" with the existing indentation.
 
-The first `values-de/`, `values-es/`, `values-pt-rBR/`, `values-ru/` and `values-zh-rCN/` were drafted by an AI model (Claude)
+The first `values-de/`, `values-es/`, `values-pt-rBR/`, `values-ru/`, `values-zh-rCN/` and `values-in/` were drafted by an AI model (Claude)
 to a fixed glossary and checked by `TranslationParityTest`. A native speaker's review on Weblate is welcome.
