@@ -1616,6 +1616,7 @@ fun NetworkHomeScreen(
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
     onOpenAdblock: () -> Unit = {},
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
+    onOpenLinkTest: () -> Unit = {},
 ) {
     // The LAN card's chips are read state, so the tab's landing page is what pays for the
     // round trip — by the time the LAN screen opens, its data is already there.
@@ -1838,6 +1839,29 @@ fun NetworkHomeScreen(
                             10.5f, 500,
                             if (abState != null && com.vivekkaushik.wrtpulse.ops.Adblock.hubWarns(abState)) Wrt.Amber else Wrt.TextDim,
                         ),
+                        modifier = Modifier.padding(top = 3.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenLinkTest)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(WrtIcons.Gauge, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.link_title), style = sans(14.5f, 650))
+                    Text(
+                        stringResource(R.string.network_hub_link_body),
+                        style = mono(10.5f, 500, Wrt.TextDim),
                         modifier = Modifier.padding(top = 3.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -2084,6 +2108,7 @@ private sealed interface WifiRoute {
     data object Firewall : WifiRoute
     /** DNS ad-blocking: a hub page, so the tab bar stays. */
     data object Adblock : WifiRoute
+    data object LinkTest : WifiRoute
     /** VPN · WireGuard: a hub page, so the tab bar stays. */
     data object WireGuard : WifiRoute
     data object Routes : WifiRoute
@@ -2112,6 +2137,7 @@ fun WifiSection(
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
     upnp: com.vivekkaushik.wrtpulse.data.UpnpStore? = null,
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
+    linkTest: com.vivekkaushik.wrtpulse.data.LinkTestStore? = null,
     sqm: com.vivekkaushik.wrtpulse.data.SqmStore? = null,
     ddns: com.vivekkaushik.wrtpulse.data.DdnsStore? = null,
     dns: com.vivekkaushik.wrtpulse.data.DnsStore? = null,
@@ -2152,7 +2178,7 @@ fun WifiSection(
     val fullScreen = route !is WifiRoute.Home && route !is WifiRoute.Interfaces &&
         route !is WifiRoute.Lan && route !is WifiRoute.Wan && route !is WifiRoute.Firewall &&
         route !is WifiRoute.Routes && route !is WifiRoute.Mesh && route !is WifiRoute.WireGuard &&
-        route !is WifiRoute.Adblock
+        route !is WifiRoute.Adblock && route !is WifiRoute.LinkTest
     // The join in progress, if any. Lives here so a recomposition of the route does not lose it.
     var join by remember { mutableStateOf<com.vivekkaushik.wrtpulse.data.MeshJoin?>(null) }
     // The cable setup a join through the primary came from, for its persist and its release.
@@ -2236,6 +2262,12 @@ fun WifiSection(
             wireguard = wireguard,
             onOpenAdblock = { push(WifiRoute.Adblock) },
             adblock = adblock,
+            onOpenLinkTest = { push(WifiRoute.LinkTest) },
+        )
+        is WifiRoute.LinkTest -> LinkTestScreen(
+            store = linkTest,
+            latencyMs = liveLatencyMs ?: ticker.latencyMs,
+            onBack = { pop() },
         )
         is WifiRoute.Adblock -> AdblockScreen(
             store = adblock,
