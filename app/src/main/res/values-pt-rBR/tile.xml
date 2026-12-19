@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_state_off">Desativado</string>
+    <string name="tile_state_turning_on">Ligando…</string>
+    <string name="tile_state_turning_off">Desligando…</string>
+    <string name="tile_state_checking">Verificando…</string>
+    <string name="tile_state_unavailable">Indisponível</string>
+    <string name="tile_state_unset">Escolher roteador</string>
+
+    <string name="tile_reason_unreachable">Roteador inacessível</string>
+    <string name="tile_reason_no_guest">Nenhuma rede de convidados configurada</string>
+    <string name="tile_reason_off_wifi">Fora do Wi-Fi</string>
+
+    <string name="tile_journal_screen">Configurações rápidas › Wi-Fi de convidados</string>
+
+    <string name="tile_config_title">Bloco de Wi-Fi de convidados</string>
+    <string name="tile_config_intro">Alterna a rede de convidados deste roteador pelas Configurações rápidas. Mantenha o bloco pressionado para abrir a tela de Wi-Fi de convidados.</string>
+    <string name="tile_config_none">Nenhum roteador salvo ainda. Adicione um no WrtPulse primeiro e toque no bloco novamente.</string>
+    <string name="tile_config_section">CONTROLAR</string>
+    <string name="tile_config_cost">Cada verificação ou toque abre uma breve sessão SSH com o roteador usando as credenciais salvas e a chave de host fixada, sem o bloqueio de tela do app.</string>
+    <string name="tile_config_save">Usar este roteador</string>
+</resources>

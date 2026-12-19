@@ -243,10 +243,11 @@ fun DashboardScreen(
     rateAsk: RateAsk? = null,
     /** Null with no live router to read. Takes the rating card's slot while it shows. */
     rootNudge: RootNudgeAsk? = null,
+    guestOpen: Boolean = false,
+    onGuestOpenChange: (Boolean) -> Unit = {},
 ) {
     var rebootOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
-    var guestOpen by remember { mutableStateOf(false) }
     var iotOpen by remember { mutableStateOf(false) }
     var tempOpen by remember { mutableStateOf(false) }
     // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.
@@ -388,7 +389,7 @@ fun DashboardScreen(
                 )
                 QuickAction(
                     Modifier.weight(1f), WrtIcons.GuestWifi, stringResource(R.string.guest_label),
-                    onClick = if (guest != null) ({ guestOpen = true }) else null,
+                    onClick = if (guest != null) ({ onGuestOpenChange(true) }) else null,
                 )
                 QuickAction(
                     Modifier.weight(1f), WrtIcons.IotWifi, stringResource(R.string.iot_label),
@@ -401,8 +402,8 @@ fun DashboardScreen(
             }
         }
     }
-    SheetHost(visible = guestOpen, onDismiss = { guestOpen = false }) {
-        GuestSheet(guest, board?.hostname, onDismiss = { guestOpen = false }, node = nodeOf)
+    SheetHost(visible = guestOpen, onDismiss = { onGuestOpenChange(false) }) {
+        GuestSheet(guest, board?.hostname, onDismiss = { onGuestOpenChange(false) }, node = nodeOf)
     }
     SheetHost(visible = iotOpen, onDismiss = { iotOpen = false }) {
         GuestSheet(iot, board?.hostname, onDismiss = { iotOpen = false }, node = nodeOf)

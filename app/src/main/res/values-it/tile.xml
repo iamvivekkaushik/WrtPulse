@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_state_off">Spento</string>
+    <string name="tile_state_turning_on">Attivazione…</string>
+    <string name="tile_state_turning_off">Disattivazione…</string>
+    <string name="tile_state_checking">Controllo…</string>
+    <string name="tile_state_unavailable">Non disponibile</string>
+    <string name="tile_state_unset">Scegli un router</string>
+
+    <string name="tile_reason_unreachable">Router non raggiungibile</string>
+    <string name="tile_reason_no_guest">Nessuna rete ospiti configurata</string>
+    <string name="tile_reason_off_wifi">Non connesso al Wi-Fi</string>
+
+    <string name="tile_journal_screen">Impostazioni rapide › Wi-Fi ospiti</string>
+
+    <string name="tile_config_title">Riquadro Wi-Fi ospiti</string>
+    <string name="tile_config_intro">Attiva o disattiva la rete ospiti di questo router dalle Impostazioni rapide. Tieni premuto il riquadro per aprire il pannello Wi-Fi ospiti.</string>
+    <string name="tile_config_none">Nessun router salvato. Aggiungine prima uno in WrtPulse, poi tocca di nuovo il riquadro.</string>
+    <string name="tile_config_section">CONTROLLA</string>
+    <string name="tile_config_cost">Ogni controllo o tocco apre una breve sessione SSH verso il router usando le credenziali salvate e la chiave host salvata, senza la schermata di blocco dell\'app.</string>
+    <string name="tile_config_save">Usa questo router</string>
+</resources>

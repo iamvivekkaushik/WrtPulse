@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_state_off">已关闭</string>
+    <string name="tile_state_turning_on">正在开启…</string>
+    <string name="tile_state_turning_off">正在关闭…</string>
+    <string name="tile_state_checking">正在检查…</string>
+    <string name="tile_state_unavailable">不可用</string>
+    <string name="tile_state_unset">选择路由器</string>
+
+    <string name="tile_reason_unreachable">无法连接到路由器</string>
+    <string name="tile_reason_no_guest">未配置访客网络</string>
+    <string name="tile_reason_off_wifi">未连接 Wi-Fi</string>
+
+    <string name="tile_journal_screen">快捷设置 › 访客 Wi-Fi</string>
+
+    <string name="tile_config_title">访客 Wi-Fi 磁贴</string>
+    <string name="tile_config_intro">从快捷设置开关此路由器的访客网络。长按磁贴可打开其访客 Wi-Fi 面板。</string>
+    <string name="tile_config_none">尚无已保存的路由器。请先在 WrtPulse 中添加一个，然后再点击该磁贴。</string>
+    <string name="tile_config_section">控制</string>
+    <string name="tile_config_cost">每次检查或点击都会使用已保存的凭据和固定的主机密钥与路由器建立简短的 SSH 会话，无需应用锁屏验证。</string>
+    <string name="tile_config_save">使用此路由器</string>
+</resources>

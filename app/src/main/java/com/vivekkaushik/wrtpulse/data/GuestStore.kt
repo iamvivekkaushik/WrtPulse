@@ -236,28 +236,14 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         if (loading) return
         loading = true
         try {
-            val out = session.exec(
-                listOf(
-                    "echo ${Commands.SECTION} wireless" to Commands.WIRELESS_CONFIG,
-                    "echo ${Commands.SECTION} network" to Commands.NETWORK_CONFIG,
-                    "echo ${Commands.SECTION} firewall" to Commands.FIREWALL_CONFIG,
-                ).joinToString("; ") { (m, c) -> "$m; $c" },
-                timeoutMs = 20_000,
-            )
-            val parts = Parsers.sections(out.stdout)
-            val wireless = Parsers.uciShow(parts["wireless"].orEmpty())
-            val network = Parsers.uciShow(parts["network"].orEmpty())
-            val firewall = Parsers.uciShow(parts["firewall"].orEmpty())
-            networkUci = network
-            val (r, nets) = Parsers.wireless(wireless)
-            radios = r
-            takenAddresses = network.entries
-                .filter { it.key.endsWith(".ipaddr") }
-                .map { it.value.substringBefore('/') }
-                .filter { it.isNotBlank() }
-            firewallCfg = Parsers.firewallConfig(firewall)
-            existing = detect(nets, firewallCfg, kind)
-            mirrored = mirrored(nets, kind)
+            val out = session.exec(READ_COMMAND, timeoutMs = 20_000)
+            val parsed = parseRead(out.stdout, kind)
+            networkUci = parsed.networkUci
+            radios = parsed.radios
+            takenAddresses = parsed.takenAddresses
+            firewallCfg = parsed.firewall
+            existing = parsed.existing
+            mirrored = parsed.mirrored
             error = null
             loaded = true
             reads++
@@ -381,6 +367,35 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         const val AP = "wrtpulse_guest"           // wifi-iface base
 
         private const val PREFIX = 24
+        val READ_COMMAND = listOf(
+            "echo ${Commands.SECTION} wireless" to Commands.WIRELESS_CONFIG,
+            "echo ${Commands.SECTION} network" to Commands.NETWORK_CONFIG,
+            "echo ${Commands.SECTION} firewall" to Commands.FIREWALL_CONFIG,
+        ).joinToString("; ") { (m, c) -> "$m; $c" }
+
+        internal class ReadResult(
+            val networkUci: Map<String, String>,
+            val radios: List<WifiRadio>,
+            val takenAddresses: List<String>,
+            val firewall: Parsers.FirewallConfig,
+            val existing: GuestNetwork?,
+            val mirrored: MirroredNetwork?,
+        )
+
+        internal fun parseRead(stdout: String, kind: NetworkKind = NetworkKind.GUEST): ReadResult {
+            val parts = Parsers.sections(stdout)
+            val wireless = Parsers.uciShow(parts["wireless"].orEmpty())
+            val network = Parsers.uciShow(parts["network"].orEmpty())
+            val firewall = Parsers.uciShow(parts["firewall"].orEmpty())
+            val (r, nets) = Parsers.wireless(wireless)
+            val taken = network.entries
+                .filter { it.key.endsWith(".ipaddr") }
+                .map { it.value.substringBefore('/') }
+                .filter { it.isNotBlank() }
+            val fw = Parsers.firewallConfig(firewall)
+            return ReadResult(network, r, taken, fw, detect(nets, fw, kind), mirrored(nets, kind))
+        }
+
         val RELOAD =
             "/etc/init.d/network reload >/dev/null 2>&1; " +
                 "/etc/init.d/dnsmasq reload >/dev/null 2>&1; " +
