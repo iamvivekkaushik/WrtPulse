@@ -357,9 +357,19 @@ private fun WrtPulseApp() {
     // card, and every few seconds while its own page is open; its DNS report only on that page.
     val adblockStore = remember(session) { session?.let { AdblockStore(it) } }
     // In the app's scope: leaving the page mid-test still ends iperf3 on the router. The
-    // dashboard's poll is held off while a test runs, as the speed test holds it.
+    // dashboard's poll is held off while a test runs, as the speed test holds it. The server
+    // to test against (this router, or another) is kept on this phone, per router.
     val linkTestStore = remember(session, telemetry) {
-        session?.let { s -> LinkTestStore(s, scope, pause = { telemetry?.paused = it }) }
+        session?.let { s ->
+            val ownKey = LinkTestStore.ownKey(s.target.pinScope)
+            val serverKey = LinkTestStore.serverKey(s.target.pinScope)
+            LinkTestStore(
+                s, scope, pause = { telemetry?.paused = it },
+                savedOwn = prefs.getBoolean(ownKey, false),
+                savedServer = prefs.getString(serverKey, null).orEmpty(),
+                onServerChange = { own, server -> prefs.edit().putBoolean(ownKey, own).putString(serverKey, server).apply() },
+            )
+        }
     }
     // Smart queue (SQM): read once each time Internet & WAN's hub shows, for its row, and when its
     // page opens. Its speed test is the dashboard's, which holds the tick while it runs. Apply and

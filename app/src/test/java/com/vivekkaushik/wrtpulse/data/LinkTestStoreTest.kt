@@ -167,6 +167,46 @@ class LinkTestStoreTest {
     }
 
     @Test
+    fun `another server is dialled as typed, with nothing started on the router, and the choice is kept`() = runBlocking {
+        router.iperf = false
+        val iperf = FakeIperfServer().also { server = it; it.start(times = 2) }
+        val saved = mutableListOf<Pair<Boolean, String>>()
+        val s = LinkTestStore(session, scope, pause = { paused += it }, onServerChange = { own, text -> saved += own to text })
+        s.load()
+        s.useOwnServer = true
+        s.ownServerText = "not a host!"
+        assertFalse("an address that doesn't parse", s.start())
+        s.ownServerText = "127.0.0.1:${iperf.port}"
+        assertEquals(true to "127.0.0.1:${iperf.port}", saved.last())
+        s.seconds = 1
+        // No iperf3 on the router: the other server doesn't need it.
+        assertTrue(s.start())
+        s.settle()
+
+        assertEquals(s.error?.en(), LinkPhase.DONE, s.phase)
+        assertEquals(listOf(true, false), s.legs.map { it.download })
+        assertEquals("127.0.0.1:${iperf.port}", s.runHost)
+        assertEquals(LinkVerdict.OWN_SERVER, s.verdict)
+        // The router still reports its CPU, but no server was started there or ended by PID.
+        assertEquals(95, s.legs.first().cpuPct)
+        assertTrue(router.streams.none { it.contains("exec iperf3") })
+        assertTrue(router.execs.none { it.startsWith("p=") })
+    }
+
+    @Test
+    fun `another server that refuses says where nothing listened`() = runBlocking {
+        val closed = java.net.ServerSocket(0).use { it.localPort }
+        val s = LinkTestStore(session, scope, savedOwn = true, savedServer = "127.0.0.1:$closed")
+        s.load()
+        s.direction = LinkDirection.DOWNLOAD
+        s.seconds = 1
+        assertTrue(s.start())
+        s.settle()
+        assertEquals(LinkPhase.FAILED, s.phase)
+        assertEquals("Nothing is listening at 127.0.0.1:$closed. Start iperf3 -s there, or check the port.", s.error!!.en())
+    }
+
+    @Test
     fun `nothing starts without iperf3 on the router`() = runBlocking {
         router.iperf = false
         val s = store(1)

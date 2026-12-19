@@ -75,6 +75,20 @@ data class LinkLeg(
         get() = (cpuPct ?: 0) >= LinkTest.CPU_LIMIT_PCT || (hottestCorePct ?: 0) >= LinkTest.CORE_LIMIT_PCT
 }
 
+/**
+ * An iperf3 server of the user's own, to test against instead of the router. The app only
+ * dials it: whatever runs `iperf3 -s` there is the user's to start and stop.
+ */
+data class LinkServer(val host: String, val port: Int) {
+    private val bracketed: String get() = if (':' in host) "[$host]" else host
+
+    /** As the page writes it: an IPv6 address in brackets, the port only when it isn't iperf3's own. */
+    val shown: String get() = bracketed + if (port != LinkTest.PORT) ":$port" else ""
+
+    /** With its port always, for an error that says where nothing answered. */
+    val address: String get() = "$bracketed:$port"
+}
+
 /** What the result card leads with. */
 enum class LinkVerdict {
     /** The phone is not on one of this router's radios, so this was not a test of them. */
@@ -94,6 +108,9 @@ enum class LinkVerdict {
 
     /** Measured, with nothing to compare it to. */
     PLAIN,
+
+    /** Against another server: every hop to it counts, not only this router's radio and CPU. */
+    OWN_SERVER,
 }
 
 object LinkTest {
@@ -189,6 +206,49 @@ object LinkTest {
         ip.any { it in ".:" }
 
     private fun isV4(ip: String) = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(ip)
+
+    private val HOST_NAME = Regex("^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\\.?$")
+
+    /**
+     * A server as the user typed it: `host`, `host:port`, an IPv6 address bare or in brackets,
+     * or `[v6]:port`. The port is iperf3's own when none is given. Null when it is none of
+     * these. The host only ever goes into a socket, never onto a command line.
+     */
+    fun parseServer(raw: String): LinkServer? {
+        val s = raw.trim()
+        if (s.isEmpty() || s.length > 261) return null
+        val host: String
+        val portText: String?
+        when {
+            s.startsWith("[") -> {
+                val end = s.indexOf(']')
+                if (end < 0) return null
+                host = s.substring(1, end)
+                val rest = s.substring(end + 1)
+                if (rest.isNotEmpty() && !rest.startsWith(":")) return null
+                portText = rest.removePrefix(":").takeIf { rest.isNotEmpty() }
+                if (':' !in host) return null
+            }
+            s.count { it == ':' } == 1 -> {
+                host = s.substringBefore(':')
+                portText = s.substringAfter(':')
+            }
+            else -> {
+                host = s
+                portText = null
+            }
+        }
+        val port = if (portText == null) PORT else portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        val ok = if (':' in host) {
+            host.length in 2..45 && host.all { it in "0123456789abcdefABCDEF:." }
+        } else if (host.all { it.isDigit() || it == '.' }) {
+            // All digits is an IPv4 address or a typo: `192.168.2.` is not a host name.
+            isV4(host) && host.split('.').all { it.toInt() <= 255 }
+        } else {
+            host.length <= 253 && HOST_NAME.matches(host)
+        }
+        return if (ok) LinkServer(host, port) else null
+    }
 
     /** An IPv6 literal, bracket-free, with a link-local's `%scope` only when it names a device. */
     private fun isV6(ip: String): Boolean {
@@ -306,8 +366,13 @@ object LinkTest {
      * What the result leads with, from the best leg. [onWifi] is whether the phone was found
      * among this router's stations at all.
      */
-    fun verdict(onWifi: Boolean, legs: List<LinkLeg>): LinkVerdict {
+    fun verdict(onWifi: Boolean, legs: List<LinkLeg>, own: Boolean = false): LinkVerdict {
         if (legs.isEmpty()) return LinkVerdict.PLAIN
+        if (own) {
+            // A weak signal is still the radio's; the rest of the verdicts weigh this router alone.
+            val weak = onWifi && legs.mapNotNull { it.signalDbm }.minOrNull()?.let { it <= WEAK_SIGNAL_DBM } == true
+            return if (weak) LinkVerdict.WEAK_SIGNAL else LinkVerdict.OWN_SERVER
+        }
         if (!onWifi) return LinkVerdict.NOT_WIFI
         if (legs.any { it.cpuLimited }) return LinkVerdict.CPU_LIMITED
         val signal = legs.mapNotNull { it.signalDbm }.minOrNull()

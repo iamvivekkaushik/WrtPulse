@@ -158,11 +158,32 @@ $listen
     }
 
     @Test
+    fun `against another server the verdict weighs only the radio's signal`() {
+        fun leg(signal: Int?) = LinkLeg(true, 50.0, 10.0, emptyList(), 0, 99, 99, 50, null, signal, 400.0)
+        assertEquals(LinkVerdict.OWN_SERVER, LinkTest.verdict(true, listOf(leg(-55)), own = true))
+        assertEquals(LinkVerdict.WEAK_SIGNAL, LinkTest.verdict(true, listOf(leg(-80)), own = true))
+        assertEquals(LinkVerdict.OWN_SERVER, LinkTest.verdict(false, listOf(leg(-80)), own = true))
+    }
+
+    @Test
     fun `addresses that go on a command line are addresses`() {
         assertTrue(LinkTest.safeAddress("192.168.0.1"))
         assertTrue(LinkTest.safeAddress("fd00::1"))
         assertFalse(LinkTest.safeAddress(""))
         assertFalse(LinkTest.safeAddress("router.lan; reboot"))
         assertNotNull(LinkTest.PROBE)
+    }
+
+    @Test
+    fun `another server reads as host, host-port, or an IPv6 address with or without brackets`() {
+        assertEquals(LinkServer("192.168.1.10", 5201), LinkTest.parseServer(" 192.168.1.10 "))
+        assertEquals(LinkServer("nas.lan", 5202), LinkTest.parseServer("nas.lan:5202"))
+        assertEquals(LinkServer("fd00::10", 5201), LinkTest.parseServer("fd00::10"))
+        assertEquals(LinkServer("fd00::10", 5300), LinkTest.parseServer("[fd00::10]:5300"))
+        assertEquals("[fd00::10]:5300", LinkServer("fd00::10", 5300).shown)
+        assertEquals("nas.lan", LinkServer("nas.lan", 5201).shown)
+        assertEquals("nas.lan:5201", LinkServer("nas.lan", 5201).address)
+        listOf("", "   ", "nas.lan:", "nas.lan:0", "nas.lan:70000", "nas lan", "[fd00::10", "[fd00::10]x", "-nas.lan", "nas.lan; reboot", "192.168.2.", "192.168.2", "300.1.1.1")
+            .forEach { assertNull(it, LinkTest.parseServer(it)) }
     }
 }

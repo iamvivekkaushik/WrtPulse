@@ -8,6 +8,7 @@ import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.net.Iperf3Client
 import com.vivekkaushik.wrtpulse.net.IperfException
 import com.vivekkaushik.wrtpulse.net.IperfResult
+import com.vivekkaushik.wrtpulse.net.IperfSample
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.ops.CpuLoad
@@ -15,6 +16,7 @@ import com.vivekkaushik.wrtpulse.ops.InstallPlan
 import com.vivekkaushik.wrtpulse.ops.LinkDirection
 import com.vivekkaushik.wrtpulse.ops.LinkLeg
 import com.vivekkaushik.wrtpulse.ops.LinkProbe
+import com.vivekkaushik.wrtpulse.ops.LinkServer
 import com.vivekkaushik.wrtpulse.ops.LinkTest
 import com.vivekkaushik.wrtpulse.ops.LinkTick
 import com.vivekkaushik.wrtpulse.ops.LinkVerdict
@@ -53,7 +55,37 @@ class LinkTestStore(
     private val pause: (Boolean) -> Unit = {},
     /** The port the phone dials; the router's is [LinkTest.PORT], and only a test has another. */
     private val port: Int = LinkTest.PORT,
+    /** The server choice kept on this phone for this router: another server or not, and what was typed. */
+    savedOwn: Boolean = false,
+    savedServer: String = "",
+    private val onServerChange: (own: Boolean, server: String) -> Unit = { _, _ -> },
 ) {
+    private var ownState by mutableStateOf(savedOwn)
+    private var serverState by mutableStateOf(savedServer)
+
+    /** True to test against an iperf3 server of the user's own instead of the router. */
+    var useOwnServer: Boolean
+        get() = ownState
+        set(v) {
+            ownState = v
+            onServerChange(v, serverState)
+        }
+
+    /** The other server as typed: `host` or `host:port`. */
+    var ownServerText: String
+        get() = serverState
+        set(v) {
+            serverState = v
+            onServerChange(ownState, v)
+        }
+
+    /** [ownServerText] read as a server, or null while it isn't one. */
+    val ownServer: LinkServer? get() = LinkTest.parseServer(serverState)
+
+    /** Whether Start can go: a server to dial, iperf3 on the router or a valid other one. */
+    val ready: Boolean
+        get() = if (useOwnServer) ownServer != null else probe?.iperf == true
+
     var loaded by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
@@ -95,8 +127,12 @@ class LinkTestStore(
     var runWays by mutableStateOf(listOf(true, false))
         private set
 
-    /** The address the run in hand dialled, so the result says which router it measured. */
+    /** The address the run in hand dialled, so the result says which server it measured. */
     var runHost by mutableStateOf<String?>(null)
+        private set
+
+    /** The other server the run in hand dialled; null when it was the router. */
+    var runServer by mutableStateOf<LinkServer?>(null)
         private set
 
     val running: Boolean
@@ -222,9 +258,13 @@ class LinkTestStore(
         else Outcome.failed(UiText.res(R.string.common_failed, UiText.res(R.string.common_exit_code, result.exitCode)), result.exitCode)
     }
 
-    /** Starts a run. False when one is going, iperf3 is being removed, or the router has none. */
+    /**
+     * Starts a run. False when one is going, iperf3 is being removed, or there is no server to
+     * dial: no iperf3 on the router, or another server that doesn't read as one.
+     */
     fun start(): Boolean {
-        if (running || removing || probe?.iperf != true) return false
+        if (running || removing || !ready) return false
+        val own = if (useOwnServer) ownServer else null
         val ways = when (direction) {
             LinkDirection.BOTH -> listOf(true, false)
             LinkDirection.DOWNLOAD -> listOf(true)
@@ -233,7 +273,8 @@ class LinkTestStore(
         val each = seconds
         runSeconds = each
         runWays = ways
-        runHost = host
+        runServer = own
+        runHost = own?.shown ?: host
         legs = emptyList()
         verdict = null
         error = null
@@ -246,15 +287,15 @@ class LinkTestStore(
                 val done = mutableListOf<LinkLeg>()
                 for (down in ways) {
                     clearLive()
-                    done += leg(down, each)
+                    done += leg(down, each, own)
                     legs = done.toList()
                 }
-                verdict = LinkTest.verdict(probe?.station != null, done)
+                verdict = LinkTest.verdict(probe?.station != null, done, own = own != null)
                 phase = LinkPhase.DONE
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IperfException) {
-                error = explain(e)
+                error = explain(e, own)
                 phase = LinkPhase.FAILED
             } catch (e: Exception) {
                 error = if (e.message != null) e.uiText() else UiText.res(R.string.common_no_answer)
@@ -300,9 +341,10 @@ class LinkTestStore(
     /**
      * One direction: a server for one test on the router, the monitor beside it, the phone's
      * client against it. Whatever way it ends — done, failed, cancelled — the server is looked
-     * for again and ended if it is still there.
+     * for again and ended if it is still there. Against [own], a server of the user's, nothing
+     * is started or ended: the router only reads its CPU and the phone's link.
      */
-    private suspend fun leg(down: Boolean, each: Int): LinkLeg = coroutineScope {
+    private suspend fun leg(down: Boolean, each: Int, own: LinkServer?): LinkLeg = coroutineScope {
         val link = session.ensureConnected()
         val p = probe
         val announced = CompletableDeferred<Int?>()
@@ -310,7 +352,7 @@ class LinkTestStore(
         // Set when the server's stream ends by itself: iperf3 exited. A cancel ends the reading
         // of it and nothing else, so only this says the process is gone.
         var exited = false
-        val server = launch {
+        val server = if (own != null) null else launch {
             try {
                 link.stream(LinkTest.serverRun(p?.serverIp, each + REAP_MARGIN_S)).collect { line ->
                     val pid = if (!announced.isCompleted) LinkTest.pidOf(line) else null
@@ -325,7 +367,7 @@ class LinkTestStore(
                 announced.complete(null)
             }
         }
-        val pid = withTimeoutOrNull(PID_WAIT_MS) { announced.await() }
+        val pid = if (server == null) null else withTimeoutOrNull(PID_WAIT_MS) { announced.await() }
         var ok = false
         val loads = mutableListOf<CpuLoad>()
         val ticks = mutableListOf<LinkTick>()
@@ -350,16 +392,21 @@ class LinkTestStore(
             }
         }
         try {
-            if (pid == null) throw IperfException(IperfException.Kind.SERVER, serverSaid(said))
+            if (server != null && pid == null) throw IperfException(IperfException.Kind.SERVER, serverSaid(said))
             phase = if (down) LinkPhase.DOWNLOAD else LinkPhase.UPLOAD
-            val result = dial(server, said) {
-                client.run(host, port, each, reverse = down) { sample -> bars += sample.mbps }
+            val onSample: (IperfSample) -> Unit = { sample -> bars += sample.mbps }
+            val result = if (server == null) {
+                // A server of the user's is either listening or not: no start-up to wait out.
+                val to = own ?: throw IllegalStateException("no server to dial")
+                client.run(to.host, to.port, each, reverse = down, onSample = onSample)
+            } else {
+                dial(server, said) { client.run(host, port, each, reverse = down, onSample = onSample) }
             }
             ok = true
             legOf(down, result, loads.toList(), ticks.toList())
         } finally {
             monitor.cancel()
-            withContext(NonCancellable) {
+            if (server != null) withContext(NonCancellable) {
                 // `-1` has the server exit once its test is through; anything else is ended here.
                 if (ok) withTimeoutOrNull(SERVER_EXIT_MS) { server.join() }
                 if (!exited && pid != null) {
@@ -413,8 +460,18 @@ class LinkTestStore(
         )
     }
 
-    private fun explain(e: IperfException): UiText {
+    private fun explain(e: IperfException, own: LinkServer?): UiText {
         val detail = e.message?.takeIf { it != e.kind.name }
+        if (own != null) {
+            return when (e.kind) {
+                IperfException.Kind.REFUSED -> UiText.res(R.string.link_error_own_refused, own.address)
+                IperfException.Kind.UNREACHABLE -> UiText.res(R.string.link_error_own_unreachable, own.address)
+                IperfException.Kind.BUSY -> UiText.res(R.string.link_error_own_busy)
+                IperfException.Kind.SERVER ->
+                    if (detail != null) UiText.res(R.string.link_error_own_server, detail) else UiText.res(R.string.link_error_lost)
+                IperfException.Kind.LOST, IperfException.Kind.PROTOCOL -> UiText.res(R.string.link_error_lost)
+            }
+        }
         return when (e.kind) {
             IperfException.Kind.REFUSED -> UiText.res(R.string.link_error_refused, host, LinkTest.PORT)
             IperfException.Kind.UNREACHABLE -> UiText.res(R.string.link_error_unreachable, host, LinkTest.PORT)
@@ -436,5 +493,9 @@ class LinkTestStore(
         const val SERVER_EXIT_MS = 2_000L
         const val DIAL_TRIES = 20
         const val DIAL_RETRY_MS = 200L
+
+        /** Prefs keys for the server choice, kept on this phone per router. */
+        fun ownKey(router: String) = "link_own:$router"
+        fun serverKey(router: String) = "link_server:$router"
     }
 }
