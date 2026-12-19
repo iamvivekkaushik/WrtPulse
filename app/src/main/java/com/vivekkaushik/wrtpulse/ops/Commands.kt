@@ -67,8 +67,28 @@ object Commands {
     /** Wireless config as UCI key=value lines. */
     const val WIRELESS_CONFIG = "uci show wireless"
 
-    /** Network config, read alongside it so a new uplink can be given an unused name. */
-    const val NETWORK_CONFIG = "uci show network"
+    /**
+     * Drops WireGuard `private_key` and `preshared_key` lines from `uci show network` on the
+     * router, keeping every other line verbatim. Anchored to `network.<section>.<option>=` so a
+     * value containing `.private_key=` (or a section literally named `private_key`) stays.
+     *
+     * Uses `sed -E` (as [BLANK_WIFI_SECRETS] does) rather than `grep -vE`, which exits 1 when
+     * input is empty or every line is dropped.
+     *
+     * PPPoE `password` is intentionally kept: the Internet & WAN editor reads and pre-fills it
+     * (`Wan.kt`), so stripping it here would break editing/clearing a PPPoE uplink until that
+     * screen switches to a set/keep-blank flow like DDNS.
+     */
+    const val DROP_WG_KEYS = "sed -E '/^network\\.[^.=]+\\.(private_key|preshared_key)=/d'"
+
+    /**
+     * Network config, read alongside wireless so a new uplink can be given an unused name,
+     * with WireGuard keys stripped on the router ([DROP_WG_KEYS]). Captures `uci`'s output
+     * first so a failing `uci show network` still exits non-zero (for example `LanStore`'s
+     * `.requireOk("read node")`) instead of being masked by `sed`'s exit 0.
+     */
+    const val NETWORK_CONFIG =
+        "wn=\$(uci show network) && { [ -z \"\$wn\" ] || printf '%s\\n' \"\$wn\" | $DROP_WG_KEYS; }"
 
     /** Firewall config — which zone each network sits in, for the interface list. */
     const val FIREWALL_CONFIG = "uci show firewall"
@@ -1164,7 +1184,7 @@ object Commands {
     /** Everything the reset screen names before it lets the hold arm. */
     val RESET_SUMMARY = listOf(
         "echo $SECTION wireless" to "uci show wireless 2>/dev/null",
-        "echo $SECTION network" to "uci show network 2>/dev/null",
+        "echo $SECTION network" to "uci show network 2>/dev/null | $DROP_WG_KEYS",
         "echo $SECTION firewall" to "uci show firewall 2>/dev/null",
         "echo $SECTION dhcp" to "uci show dhcp 2>/dev/null",
         "echo $SECTION packages" to USER_PACKAGES,
@@ -1753,7 +1773,7 @@ object Commands {
     const val NETWORK_RELOAD = "/etc/init.d/network reload >/dev/null 2>&1; echo done"
 
     /** The raw uci lines behind one LAN section — what "view command" reveals. */
-    fun showUci(path: String) = "uci show $path 2>/dev/null"
+    fun showUci(path: String) = "uci show $path 2>/dev/null | $DROP_WG_KEYS"
 
     /** dropbear's own view of whether a password will still get you in. */
     const val PASSWORD_AUTH_HELP =
