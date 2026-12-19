@@ -1,0 +1,3 @@
+• Now also in Russian, Simplified Chinese, Indonesian and Italian, following your phone's language.
+• Network › Link speed test: iperf3 measures the link between this phone and the router alone, so a slow result can be told apart from your ISP. It shows the router's CPU, the signal and the negotiated rate, and says what held the result back.
+• The link test can also run against your own iperf3 server.
