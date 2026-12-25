@@ -998,6 +998,7 @@
     <string name="dns_install_blurb">添加 https-dns-proxy，它通过 HTTPS 把 dnsmasq 的查询发给解析器，运营商只能看到一条加密连接。OpenWrt 会在安装时就启动它：此后 dnsmasq 通过 HTTPS 向 Cloudflare 和 Google（该软件包自带的两个）查询，LAN 客户端自行发往 53 端口的 DNS 请求也会转到路由器，直到你选择服务商并应用，或切换回去。</string>
     <string name="dns_doh_missing">DNS over HTTPS 需要 %1$s 软件包，此路由器上没有。</string>
     <string name="dns_setup">设置</string>
+    <string name="dns_offer_body">DNS over HTTPS 需要此软件包。请先在此安装，再选择服务商。</string>
     <plurals name="dns_uncommitted">
         <item quantity="other">uci 的 network、https-dns-proxy 或 dhcp 中有 %1$d 行来自本应用之外、尚未提交的更改。“应用”在更改上行链路时会提交 network，在更改服务商时会提交 https-dns-proxy，这些行也会随之写入。它本身不提交 dhcp，但启动或停止 https-dns-proxy 会：其 init 脚本会提交 dhcp，外部的行也包括在内。</item>
     </plurals>
