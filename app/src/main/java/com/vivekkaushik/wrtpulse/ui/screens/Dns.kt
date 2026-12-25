@@ -139,6 +139,7 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
                     // A failed Apply that left nothing staged has no review to show: its outcome is on the page.
                     onApply = { scope.launch { if (store.startApply().await() || store.steps() == null) reviewOpen = false } },
                     onRevertAll = { store.revert(); reviewOpen = false },
+                    onInstall = { reviewOpen = false; installing = true },
                 )
             }
             if (installing) {
@@ -159,8 +160,12 @@ fun DnsScreen(store: DnsStore?, latencyMs: Int, onBack: () -> Unit) {
 @Composable
 private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () -> Unit) {
     val editable = store != null && !store.applying
+    // The offer takes the place of the problem card and of Start: neither helps until the package is there.
+    val needsPackage = d.mode == DnsMode.DOH && !s.dohInstalled
     ModeSegment(d.mode, s.dohInstalled) { if (editable) store!!.setMode(it) }
-    if (!s.dohInstalled) {
+    if (needsPackage) {
+        InstallOffer(onInstall)
+    } else if (!s.dohInstalled) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stringResource(R.string.dns_doh_missing, Dns.DOH_PACKAGE),
@@ -190,10 +195,10 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
         DnsMode.DOH -> DohPart(store, s, d, editable)
         DnsMode.OTHER -> NoteCard(stringResource(R.string.dns_other_note))
     }
-    store?.problems()?.forEach { ProblemCard(it.resolve()) }
+    if (!needsPackage) store?.problems()?.forEach { ProblemCard(it.resolve()) }
     AnsweringCard(s, staged = store?.staged != null)
     Dns.health(s).forEach { ProblemCard(it.resolve()) }
-    if (store != null && store.staged == null && Dns.startPending(s)) {
+    if (store != null && store.staged == null && !needsPackage && Dns.startPending(s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 stringResource(R.string.dns_start_pending, Dns.DOH_PACKAGE),
@@ -225,6 +230,35 @@ private fun DnsPage(store: DnsStore?, s: DnsState, d: DnsDraft, onInstall: () ->
         }
     }
     ReadCommand()
+}
+
+/** https-dns-proxy isn't installed: DNS over HTTPS can't be applied without it. */
+@Composable
+private fun InstallOffer(onSetUp: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Wrt.AccentInk.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .background(Wrt.Accent.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.dns_offer_title, Dns.DOH_PACKAGE), style = sans(12.5f, 600))
+            Text(
+                stringResource(R.string.dns_offer_body),
+                style = sans(10.5f, 400, Wrt.TextSecondary),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Box(
+            Modifier
+                .background(Wrt.Accent, RoundedCornerShape(7.dp))
+                .clickable(onClick = onSetUp)
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+        ) { Text(stringResource(R.string.dns_setup), style = sans(11.5f, 600, Wrt.OnAccent)) }
+    }
 }
 
 /** ISP'S SERVERS | CUSTOM | DNS OVER HTTPS, as the design draws them. */
@@ -545,7 +579,7 @@ private fun OutcomeLine(ok: Boolean, message: String) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: () -> Unit) {
+private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: () -> Unit, onInstall: () -> Unit) {
     val s = store.state ?: return
     val steps = store.steps() ?: return
     val problems = store.problems()
@@ -597,7 +631,12 @@ private fun DnsReviewSheet(store: DnsStore, onApply: () -> Unit, onRevertAll: ()
                 )
             )
         }
-        problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
+        if (store.staged?.mode == DnsMode.DOH && !s.dohInstalled) {
+            Spacer(Modifier.height(10.dp))
+            InstallOffer(onInstall)
+        } else {
+            problems.forEach { ProblemCard(it.resolve(), top = 10.dp) }
+        }
         store.outcome?.takeIf { !it.ok }?.let {
             Text(it.message.resolve(), style = mono(10.5f, 500, Wrt.Red, lineHeight = 16.sp), modifier = Modifier.padding(top = 10.dp))
         }

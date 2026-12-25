@@ -1114,6 +1114,8 @@
     <string name="dns_install_blurb">Aggiunge https-dns-proxy, che invia le richieste di dnsmasq a un resolver su HTTPS, così l\'ISP vede solo una connessione crittografata. OpenWrt lo avvia durante l\'installazione: da quel momento dnsmasq interroga Cloudflare e Google su HTTPS (i due predefiniti del pacchetto) e le query DNS che i dispositivi della LAN inviano sulla porta 53 vanno al router, finché non scegli un provider e applichi, oppure torni alla modalità precedente.</string>
     <string name="dns_doh_missing">DNS su HTTPS richiede il pacchetto %1$s, che questo router non ha.</string>
     <string name="dns_setup">Configura</string>
+    <string name="dns_offer_title">%1$s non è installato</string>
+    <string name="dns_offer_body">DNS su HTTPS richiede questo pacchetto. Installalo qui, poi scegli un provider.</string>
     <plurals name="dns_uncommitted">
         <item quantity="one">uci ha %1$d riga senza commit in network, https-dns-proxy o dhcp, scritta fuori dall\'app. «Applica» fa il commit di network quando cambia gli uplink e di https-dns-proxy quando cambia il provider, e così scrive anche le righe presenti lì. Non fa direttamente il commit di dhcp, ma avviare o arrestare https-dns-proxy sì: il suo script di init fa il commit di dhcp, comprese le righe scritte fuori dall\'app.</item>
         <item quantity="many">uci ha %1$d righe senza commit in network, https-dns-proxy o dhcp, scritte fuori dall\'app. «Applica» fa il commit di network quando cambia gli uplink e di https-dns-proxy quando cambia il provider, e così scrive anche le righe presenti lì. Non fa direttamente il commit di dhcp, ma avviare o arrestare https-dns-proxy sì: il suo script di init fa il commit di dhcp, comprese le righe scritte fuori dall\'app.</item>

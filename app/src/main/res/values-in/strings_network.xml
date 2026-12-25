@@ -998,6 +998,8 @@
     <string name="dns_install_blurb">Menambahkan https-dns-proxy, yang mengirim kueri dnsmasq ke resolver via HTTPS, sehingga ISP hanya melihat koneksi terenkripsi. OpenWrt langsung menjalankannya saat diinstal: sejak itu dnsmasq meneruskan kueri ke Cloudflare dan Google via HTTPS (dua server bawaan paket ini), dan DNS port 53 milik klien LAN sendiri diarahkan ke router, sampai Anda memilih penyedia lalu menerapkannya, atau beralih kembali.</string>
     <string name="dns_doh_missing">DNS via HTTPS memerlukan paket %1$s, yang tidak ada di router ini.</string>
     <string name="dns_setup">Siapkan</string>
+    <string name="dns_offer_title">%1$s belum terinstal</string>
+    <string name="dns_offer_body">DNS via HTTPS memerlukan paket ini. Instal di sini, lalu pilih penyedia.</string>
     <plurals name="dns_uncommitted">
         <item quantity="other">uci menyimpan %1$d baris belum di-commit di network, https-dns-proxy, atau dhcp dari luar aplikasi. “Terapkan” melakukan commit pada network saat mengubah uplink dan pada https-dns-proxy saat mengubah penyedia, sehingga baris tersebut ikut tertulis. “Terapkan” tidak melakukan commit pada dhcp secara langsung, tetapi memulai atau menghentikan https-dns-proxy melakukannya: skrip init-nya melakukan commit pada dhcp, termasuk baris dari luar aplikasi.</item>
     </plurals>

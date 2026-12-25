@@ -359,6 +359,19 @@ class DnsStoreTest {
     }
 
     @Test
+    fun `DNS over HTTPS picked before its package is still staged after the install`() = runTest {
+        val router = DnsRouter(target)
+        val store = store(router)
+        store.load()
+        store.setMode(DnsMode.DOH)
+        assertEquals(1, store.problems().size)
+        val installed = store.install()
+        assertTrue(installed.ok)
+        assertEquals(DnsPreset.CLOUDFLARE, store.staged!!.doh)
+        assertEquals(emptyList<UiText>(), store.problems())
+    }
+
+    @Test
     fun `switching back from DNS over HTTPS leaves dnsmasq as it was and answering`() = runTest {
         val router = DnsRouter(target)
         router.server += "/lan/"
