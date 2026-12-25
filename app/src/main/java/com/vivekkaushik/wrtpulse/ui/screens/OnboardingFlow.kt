@@ -19,6 +19,10 @@ import com.vivekkaushik.wrtpulse.ops.BoardInfo
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.text.UiText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -70,6 +74,12 @@ class OnboardingFlow(
     var keyChange by mutableStateOf<SshException.HostKeyChanged?>(null)
         private set
 
+    /**
+     * What [busy] is about. Taking up another router cancels it: it reads the fields that one
+     * overwrites. A dial can't be interrupted, so a cancelled attempt checks before it reports.
+     */
+    private var attempt: Job? = null
+
     val target: SshTarget
         get() = SshTarget(
             host = host.trim(),
@@ -83,6 +93,8 @@ class OnboardingFlow(
     fun hostnameChanged(hostname: String) { board = board?.copy(hostname = hostname) }
 
     fun startNew() {
+        attempt?.cancel()
+        busy = false
         identity = RouterEntity.newIdentity()
         keyPem = null
         password = ""
@@ -91,6 +103,10 @@ class OnboardingFlow(
 
     /** Open a saved router: its address, its user, and its identity so its own pins apply. */
     fun startSaved(entity: RouterEntity) {
+        if (identity != entity.identity) {
+            attempt?.cancel()
+            busy = false
+        }
         identity = entity.identity
         host = entity.host
         port = entity.port.toString()
@@ -103,11 +119,12 @@ class OnboardingFlow(
             ?: board?.model?.takeIf { it.isNotBlank() }
             ?: host
 
-    fun connect(onFirstContact: () -> Unit, onConnected: () -> Unit, onKeyChanged: () -> Unit) {
+    /** [save] writes the form to the router's row. The list dials from that row, so it has nothing to save. */
+    fun connect(onFirstContact: () -> Unit, onConnected: () -> Unit, onKeyChanged: () -> Unit, save: Boolean = true) {
         if (busy) return
         val t = target
         connectBlock(t.host)?.let { error = it; return }
-        scope.launch {
+        attempt = scope.launch {
             busy = true
             error = null
             try {
@@ -124,10 +141,11 @@ class OnboardingFlow(
                         val here = runCatching {
                             WrtRuntime.db.routers().atAddress(t.host, t.port, t.username)
                         }.getOrDefault(emptyList())
+                        ensureActive()
                         val twin = twinOf(presented, here) { hostKeys.saved(it.sshTarget, presented.type) }
                         if (twin != null) {
                             identity = twin.identity
-                            openSession(target)
+                            openSession(target, save)
                             onConnected()
                         } else {
                             sameAddress = here.filter { it.identity != identity }.map { it.name }
@@ -135,7 +153,7 @@ class OnboardingFlow(
                         }
                     }
                     saved.base64 == presented.base64 -> {
-                        openSession(t)
+                        openSession(t, save)
                         onConnected()
                     }
                     else -> {
@@ -144,9 +162,10 @@ class OnboardingFlow(
                     }
                 }
             } catch (e: SshException) {
+                ensureActive()
                 error = friendly(e)
             } finally {
-                busy = false
+                if (isActive) busy = false
             }
         }
     }
@@ -156,7 +175,7 @@ class OnboardingFlow(
         val key = probed ?: return
         if (busy) return
         val t = target
-        scope.launch {
+        attempt = scope.launch {
             busy = true
             error = null
             hostKeys.trust(t, key)
@@ -164,10 +183,11 @@ class OnboardingFlow(
                 openSession(t)
                 onConnected()
             } catch (e: SshException) {
+                ensureActive()
                 error = friendly(e)
                 onFailed()
             } finally {
-                busy = false
+                if (isActive) busy = false
             }
         }
     }
@@ -182,7 +202,7 @@ class OnboardingFlow(
     fun trustChangedKey(onConnected: () -> Unit, onFailed: () -> Unit) {
         val change = keyChange ?: return
         if (busy) return
-        scope.launch {
+        attempt = scope.launch {
             busy = true
             error = null
             hostKeys.trust(change.target, change.presented)
@@ -192,10 +212,11 @@ class OnboardingFlow(
                 keyChange = null
                 onConnected()
             } catch (e: SshException) {
+                ensureActive()
                 error = friendly(e)
                 onFailed()
             } finally {
-                busy = false
+                if (isActive) busy = false
             }
         }
     }
@@ -211,13 +232,20 @@ class OnboardingFlow(
         return { SshAuth.Password(secret.copyOf()) }
     }
 
-    private suspend fun openSession(t: SshTarget) {
+    private suspend fun openSession(t: SshTarget, save: Boolean = true) {
         val session = RouterSession(t, client, credentials = authProvider())
-        val live = session.ensureConnected()
-        board = Parsers.board(live.exec(Commands.BOARD).requireOk(Commands.BOARD).stdout)
+        try {
+            val live = session.ensureConnected()
+            board = Parsers.board(live.exec(Commands.BOARD).requireOk(Commands.BOARD).stdout)
+        } catch (e: Exception) {
+            runCatching { session.disconnect() }
+            throw e
+        }
         WrtRuntime.session?.takeIf { it !== session }?.let { old -> runCatching { old.disconnect() } }
         WrtRuntime.session = session
-        persist(t)
+        if (save) persist(t)
+        // runCatching swallows a cancel too.
+        currentCoroutineContext().ensureActive()
     }
 
     /** Saves the router and the sealed password so the next launch skips onboarding. */
@@ -251,7 +279,7 @@ class OnboardingFlow(
     fun installAppKey(onDone: (Boolean) -> Unit) {
         if (busy) return
         val t = target
-        scope.launch {
+        attempt = scope.launch {
             busy = true
             error = null
             try {
@@ -264,16 +292,19 @@ class OnboardingFlow(
                 })
                 keySession.ensureConnected()
                 runCatching { live.disconnect() }
+                ensureActive()
                 WrtRuntime.session = keySession
                 keyPem = generated.privatePem
                 password = ""
                 persist(t)
+                ensureActive()
                 onDone(true)
             } catch (e: SshException) {
+                ensureActive()
                 error = friendly(e)
                 onDone(false)
             } finally {
-                busy = false
+                if (isActive) busy = false
             }
         }
     }

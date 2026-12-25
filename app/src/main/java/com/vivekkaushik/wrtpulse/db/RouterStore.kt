@@ -277,8 +277,9 @@ interface RouterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(router: RouterEntity): Long
 
-    @Query("UPDATE routers SET lastSeenEpoch = :epoch WHERE id = :id")
-    suspend fun touch(id: Long, epoch: Long)
+    /** What connecting to a saved router refreshes. Its address and credential are never written back. */
+    @Query("UPDATE routers SET model = :model, summary = :summary, lastSeenEpoch = :epoch WHERE id = :id")
+    suspend fun touch(id: Long, model: String, summary: String, epoch: Long)
 
     @Query("UPDATE routers SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)

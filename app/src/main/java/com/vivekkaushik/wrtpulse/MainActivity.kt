@@ -688,11 +688,14 @@ private fun WrtPulseApp() {
                 currentRouter = flow.routerName
                 tab = if (pendingJoinPrimary != null) MainTab.Network else MainTab.Dashboard
                 dest = Dest.Main
+                val model = flow.board?.model.orEmpty()
+                val summary = flow.board?.summary.orEmpty()
                 scope.launch {
-                    runCatching { WrtRuntime.db.routers().touch(entity.id, System.currentTimeMillis() / 1000) }
+                    runCatching { WrtRuntime.db.routers().touch(entity.id, model, summary, System.currentTimeMillis() / 1000) }
                 }
             },
             onKeyChanged = { connectingIdentity = null; hostKeyRouter = entity.host; dest = Dest.HostKey },
+            save = false,
         )
     }
 
