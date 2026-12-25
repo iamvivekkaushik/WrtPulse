@@ -125,7 +125,7 @@ The components, one per file in `app/src/main/res/values/`:
 | System | `strings_system.xml` | the System screens, the journal, About, alerts |
 | Routers | `strings_onboarding.xml` | the router list, onboarding, host keys |
 | Terminal | `strings_terminal.xml` | the Terminal and snippets |
-| Widget | `widget.xml` | the home-screen widget |
+| Widget | `widget.xml` | the home-screen widget and the Quick Settings tile |
 
 Install the Weblate GitHub app (or add Weblate's webhook) so new English strings reach
 Weblate when they land on `master`. Suggested add-ons: "Squash Git commits" (one commit per

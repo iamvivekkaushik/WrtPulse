@@ -38,4 +38,15 @@
     </plurals>
     <string name="widget_config_add">Tambah widget</string>
     <string name="widget_config_change">Tampilkan router ini</string>
+
+    <string name="tile_state_unset">Pilih router</string>
+    <string name="tile_state_turning_on">Menyalakan…</string>
+    <string name="tile_state_turning_off">Mematikan…</string>
+    <string name="tile_reason_off_wifi">Tidak terhubung ke Wi-Fi</string>
+    <string name="tile_reason_no_guest">Jaringan tamu belum dikonfigurasi</string>
+
+    <string name="tile_config_intro">Mengaktifkan atau menonaktifkan jaringan tamu router ini dari Setelan Cepat. Tekan lama ubin untuk membuka panel Wi-Fi tamu.</string>
+    <string name="tile_config_none">Belum ada router tersimpan. Tambahkan satu di WrtPulse terlebih dahulu, lalu ketuk ubin lagi.</string>
+    <string name="tile_config_section">KONTROL</string>
+    <string name="tile_config_cost">Setiap pemeriksaan atau ketukan membuka sesi SSH singkat ke router menggunakan kredensial tersimpan dan kunci host yang disematkan, tanpa kunci layar aplikasi.</string>
 </resources>

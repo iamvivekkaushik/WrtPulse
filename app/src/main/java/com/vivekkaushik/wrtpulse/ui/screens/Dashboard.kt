@@ -243,9 +243,9 @@ fun DashboardScreen(
     rateAsk: RateAsk? = null,
     /** Null with no live router to read. Takes the rating card's slot while it shows. */
     rootNudge: RootNudgeAsk? = null,
+    /** The Guest Wi-Fi tile's long press (#31) asks for its sheet, over whatever else is open here. */
     openGuest: Boolean = false,
     onGuestOpened: () -> Unit = {},
-    dismissOverlaysSeq: Int = 0,
 ) {
     var rebootOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
@@ -257,11 +257,6 @@ fun DashboardScreen(
             rebootOpen = false; speedOpen = false; iotOpen = false; tempOpen = false
             guestOpen = true
             onGuestOpened()
-        }
-    }
-    LaunchedEffect(dismissOverlaysSeq) {
-        if (dismissOverlaysSeq > 0) {
-            rebootOpen = false; speedOpen = false; guestOpen = false; iotOpen = false; tempOpen = false
         }
     }
     // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.

@@ -89,7 +89,16 @@ class WidgetConfigActivity : ComponentActivity() {
                     WrtRuntime.init(applicationContext)
                     routers = runCatching { WrtRuntime.db.routers().list() }.getOrDefault(emptyList())
                 }
-                Picker(routers, current, onCancel = { finish() }, onPick = { pick(widgetId, it) })
+                RouterPicker(
+                    routers, current,
+                    title = stringResource(R.string.widget_config_title),
+                    intro = stringResource(R.string.widget_config_intro),
+                    none = stringResource(R.string.widget_config_none),
+                    section = stringResource(R.string.widget_config_section),
+                    cost = pluralStringResource(R.plurals.widget_config_cost, Alerts.PERIOD_MIN.toInt(), Alerts.PERIOD_MIN.toInt()),
+                    save = stringResource(if (current == null) R.string.widget_config_add else R.string.widget_config_change),
+                    onCancel = { finish() }, onPick = { pick(widgetId, it) },
+                )
             }
         }
     }
@@ -112,8 +121,13 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 }
 
+/** The saved routers to pick one from, for the widget and the Guest Wi-Fi tile (#31). */
 @Composable
-private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () -> Unit, onPick: (RouterEntity) -> Unit) {
+internal fun RouterPicker(
+    routers: List<RouterEntity>?, current: String?,
+    title: String, intro: String, none: String, section: String, cost: String, save: String,
+    onCancel: () -> Unit, onPick: (RouterEntity) -> Unit,
+) {
     var chosen by remember(routers) {
         mutableStateOf(routers?.firstOrNull { it.identity == current } ?: routers?.firstOrNull())
     }
@@ -122,16 +136,16 @@ private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () 
             .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(R.string.widget_config_title), style = sans(20f, 650))
+        Text(title, style = sans(20f, 650))
         Text(
-            stringResource(R.string.widget_config_intro),
+            intro,
             style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
         )
         when {
             routers == null -> Unit
             routers.isEmpty() -> {
                 Text(
-                    stringResource(R.string.widget_config_none),
+                    none,
                     style = sans(13.5f, 500, Wrt.AmberText, lineHeight = 19.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -139,7 +153,7 @@ private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () 
                 GhostButton(stringResource(R.string.common_close), onClick = onCancel)
             }
             else -> {
-                SectionLabel(stringResource(R.string.widget_config_section), modifier = Modifier.padding(top = 8.dp))
+                SectionLabel(section, modifier = Modifier.padding(top = 8.dp))
                 routers.forEach { r ->
                     val on = r.identity == chosen?.identity
                     Row(
@@ -165,13 +179,12 @@ private fun Picker(routers: List<RouterEntity>?, current: String?, onCancel: () 
                         .padding(horizontal = 13.dp, vertical = 12.dp),
                 ) {
                     Text(
-                        pluralStringResource(R.plurals.widget_config_cost, Alerts.PERIOD_MIN.toInt(), Alerts.PERIOD_MIN.toInt()),
+                        cost,
                         style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
                     )
                 }
                 Spacer(Modifier.size(4.dp))
-                PrimaryButton(
-                    stringResource(if (current == null) R.string.widget_config_add else R.string.widget_config_change), enabled = chosen != null) { chosen?.let(onPick) }
+                PrimaryButton(save, enabled = chosen != null) { chosen?.let(onPick) }
                 GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
             }
         }

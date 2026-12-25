@@ -45,6 +45,10 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A long press on the Guest Wi-Fi tile (#31). -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
 
         <!-- Lets the config backup leave the app through a share sheet. A backup that only
@@ -93,8 +97,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Quick Settings tile for Guest Wi-Fi (#31). Exported with BIND_QUICK_SETTINGS_TILE
-             so only System UI can bind it; same credentials and host-key rules as alerts. -->
+        <!-- The Guest Wi-Fi tile in Quick Settings (#31). Exported for System UI, the only one
+             the permission lets bind it. -->
         <service
             android:name=".tile.GuestWifiTileService"
             android:exported="true"
@@ -104,25 +108,20 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+            <!-- So System UI says "on" and "off" itself, on screen and in TalkBack. -->
             <meta-data
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
         </service>
 
-        <!-- Router picker for the Guest Wi-Fi tile on first tap, and long-press router
-             forwarding into the Guest Wi-Fi sheet in MainActivity. Empty taskAffinity keeps
-             the picker standalone so saving returns to the shade rather than into the app task. -->
+        <!-- Picks the tile's router on its first tap. A task of its own, so saving goes back to
+             where the shade was opened and not into the app. -->
         <activity
             android:name=".tile.GuestTileConfigActivity"
             android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/tile_config_title"
+            android:exported="false"
             android:taskAffinity=""
-            android:theme="@style/Theme.WrtPulse">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.WrtPulse" />
     </application>
 
 </manifest>

@@ -7,6 +7,7 @@ import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -86,6 +87,56 @@ class GuestStoreMessagesTest {
         val e = sink.entries.single()
         assertEquals(JournalResult.Failed, e.result)
         assertEquals(1, e.exitCode)
+    }
+
+    /** A router whose guest AP reads as [reads] says, one read after another, and whose batch ends as [batch]. */
+    private fun switching(vararg reads: ExecResult, batch: ExecResult = ExecResult("", "", 0)): GuestStore {
+        val answers = ArrayDeque(reads.toList())
+        return GuestStore(Scripted { if ("uci batch" in it) batch else answers.removeFirst() })
+    }
+
+    private fun guestAp(on: Boolean) = ExecResult(
+        """
+        ${Commands.SECTION} wireless
+        wireless.wrtpulse_guest=wifi-iface
+        wireless.wrtpulse_guest.device='radio0'
+        wireless.wrtpulse_guest.mode='ap'
+        wireless.wrtpulse_guest.ssid='home-guest'
+        wireless.wrtpulse_guest.network='wrtpulse_guest'
+        wireless.wrtpulse_guest.disabled='${if (on) 0 else 1}'
+        """.trimIndent(), "", 0,
+    )
+
+    /** What JSch answers when the link goes mid-command. */
+    private val cut = ExecResult("", "", -1)
+
+    @Test
+    fun `the tile's switch answers with what the router reads back`() = runBlocking {
+        assertEquals(true, switching(guestAp(false), guestAp(true)).switchTo(true))
+        assertEquals(false, switching(guestAp(true), guestAp(false)).switchTo(false))
+        // Already there: one read, no batch and so no second read.
+        assertEquals(true, switching(guestAp(true)).switchTo(true))
+    }
+
+    @Test
+    fun `a link lost during the switch is read back, and is the reload when it can't be`() = runBlocking {
+        assertEquals(true, switching(guestAp(false), guestAp(true), batch = cut).switchTo(true))
+        assertEquals(false, switching(guestAp(false), guestAp(false), batch = cut).switchTo(true))
+        assertEquals(true, switching(guestAp(false), cut, batch = cut).switchTo(true))
+        assertEquals(true, switching(guestAp(false), cut, cut).switchTo(true))
+    }
+
+    @Test
+    fun `a switch that didn't happen says why`() = runBlocking {
+        val unread = switching(cut)
+        assertNull(unread.switchTo(true))
+        assertEquals("Couldn't read the guest network: Connection lost", unread.error!!.en())
+        val refused = switching(guestAp(false), batch = ExecResult("", "uci: Invalid argument", 1))
+        assertNull(refused.switchTo(true))
+        assertEquals("`uci batch` exited 1: uci: Invalid argument", refused.error!!.en())
+        val none = switching(ExecResult("", "", 0))
+        assertNull(none.switchTo(true))
+        assertNull(none.error)
     }
 
     @Test

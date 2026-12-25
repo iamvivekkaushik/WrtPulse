@@ -98,6 +98,7 @@ import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.SshKeys
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.WrtRuntime
+import com.vivekkaushik.wrtpulse.tile.tileRouter
 import com.vivekkaushik.wrtpulse.ui.MainTab
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNav
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNavHeight
@@ -160,13 +161,19 @@ internal object AlertInbox {
     var pending by mutableStateOf<Pair<Int, com.vivekkaushik.wrtpulse.ops.AlertLink>?>(null)
     private var seq = 0
 
-    fun take(intent: android.content.Intent?) {
-        if (intent?.action != com.vivekkaushik.wrtpulse.ops.AlertLinks.ACTION) return
-        val link = com.vivekkaushik.wrtpulse.ops.AlertLinks.parse(
-            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_ROUTER),
-            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_TARGET),
-            intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_MAC),
-        ) ?: return
+    fun take(context: android.content.Context, intent: android.content.Intent?) {
+        val link = when (intent?.action) {
+            com.vivekkaushik.wrtpulse.ops.AlertLinks.ACTION -> com.vivekkaushik.wrtpulse.ops.AlertLinks.parse(
+                intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_ROUTER),
+                intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_TARGET),
+                intent.getStringExtra(com.vivekkaushik.wrtpulse.ops.AlertLinks.EXTRA_MAC),
+            )
+            // A long press on the Guest Wi-Fi tile (#31).
+            android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES -> context.tileRouter?.let {
+                com.vivekkaushik.wrtpulse.ops.AlertLink(it, com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi)
+            }
+            else -> null
+        } ?: return
         pending = ++seq to link
     }
 }
@@ -175,7 +182,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A recreated activity (process death) re-delivers the old intent; act on it only the first time.
-        if (savedInstanceState == null) AlertInbox.take(intent)
+        if (savedInstanceState == null) AlertInbox.take(this, intent)
         // The widget picker's drawn preview (#22, Android 15+), once per app version.
         WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.publishPreviewOnce(applicationContext) } }
         // Alerts switched on in restored settings (a backup on a new phone) find no job, which
@@ -203,7 +210,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        AlertInbox.take(intent)
+        AlertInbox.take(this, intent)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -308,21 +315,6 @@ private fun WrtPulseApp() {
     val termSessions = remember(session) { session?.let { TerminalSessions(it, scope) } }
     val routerOps = remember(session, telemetry) { session?.let { RouterOps(it, telemetry) } }
     val guestStore = remember(session) { session?.let { GuestStore(it) } }
-    var openGuestRequest by remember(session) { mutableStateOf(false) }
-    var dismissDashboardOverlays by remember(session) { mutableIntStateOf(0) }
-    LaunchedEffect(guestStore?.reads, session?.target?.identity) {
-        val store = guestStore ?: return@LaunchedEffect
-        val id = session?.target?.identity ?: return@LaunchedEffect
-        if (store.reads == 0) return@LaunchedEffect
-        val tileStore = com.vivekkaushik.wrtpulse.tile.GuestTileStore.of(context)
-        if (tileStore.router() != id) return@LaunchedEffect
-        val net = store.existing
-        tileStore.record(
-            if (net == null) com.vivekkaushik.wrtpulse.ops.GuestTileState.Unavailable(com.vivekkaushik.wrtpulse.ops.GuestTileReason.NoGuest)
-            else if (net.enabled) com.vivekkaushik.wrtpulse.ops.GuestTileState.On(net.ssid)
-            else com.vivekkaushik.wrtpulse.ops.GuestTileState.Off(net.ssid)
-        )
-    }
     val iotStore = remember(session) { session?.let { GuestStore(it, com.vivekkaushik.wrtpulse.data.NetworkKind.IOT) } }
     val liveLogs = remember(session) { session?.let { LiveLogs(it) } }
     // The kernel buffer (`dmesg`): read only while the Logs screen shows it, kept across visits.
@@ -655,6 +647,8 @@ private fun WrtPulseApp() {
     // A new-device alert's tap and Block (#17): the card to open and the block review to show in Clients.
     var clientFocusMac by remember { mutableStateOf<String?>(null) }
     var blockReviewMac by remember { mutableStateOf<String?>(null) }
+    // The Guest Wi-Fi tile's long press (#31): the sheet to open on the Dashboard.
+    var openGuest by remember { mutableStateOf(false) }
     // This router's change journal (#25), newest first; the demo router's when there is no session.
     val journalEntries by remember(session) {
         session?.let { journalSink.entries(it.target.pinScope) } ?: kotlinx.coroutines.flow.flowOf(null)
@@ -766,10 +760,9 @@ private fun WrtPulseApp() {
                 servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
                 schedulesOpen = false; journalOpen = false; alertsOpen = false
                 countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
-                openGuestRequest = false
                 when (link.target) {
-                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> { tab = MainTab.Dashboard; dismissDashboardOverlays++ }
-                    com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; openGuestRequest = true }
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> tab = MainTab.Dashboard
+                    com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; openGuest = true }
                     com.vivekkaushik.wrtpulse.ops.LinkTarget.Clients -> {
                         tab = MainTab.Clients; usageOpen = false; scheduleMac = null; clientFocusMac = link.mac
                     }
@@ -936,8 +929,6 @@ private fun WrtPulseApp() {
                             alertStore.forget(e.identity)
                             // Its widgets (#22) fall back to "no router"; with no alert and no widget left, the job stops.
                             com.vivekkaushik.wrtpulse.widget.WidgetStore.of(context).forgetRouter(e.identity)
-                            // Its Quick Settings tile (#31) falls back to "Pick a router".
-                            com.vivekkaushik.wrtpulse.tile.GuestTileStore.of(context).forgetRouter(e.identity)
                             com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
                             WrtRuntime.io.launch { runCatching { com.vivekkaushik.wrtpulse.widget.WrtWidget.redraw(context.applicationContext) } }
                         }
@@ -1019,9 +1010,8 @@ private fun WrtPulseApp() {
                                             onDismiss = { identity?.let { rootNudge.dismiss(it) } },
                                         )
                                     },
-                                    openGuest = openGuestRequest,
-                                    onGuestOpened = { openGuestRequest = false },
-                                    dismissOverlaysSeq = dismissDashboardOverlays,
+                                    openGuest = openGuest,
+                                    onGuestOpened = { openGuest = false },
                                 )
                                 MainTab.Network -> WifiSection(
                                     ticker = ticker,
