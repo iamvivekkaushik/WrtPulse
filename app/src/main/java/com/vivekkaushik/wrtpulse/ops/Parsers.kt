@@ -2216,15 +2216,14 @@ object Parsers {
     }
 
     /**
-     * `owut list -f fs-user` → the packages the user installed beyond the default image.
-     *
-     * All names on one line, then `-name` for each default package that was removed. Output
-     * with anything else in it is not the list, so none of it reaches a command line later.
+     * `owut list -f fs-user` → the packages the user installed beyond the default image: all on
+     * one line, then `-name` for each default package that was removed. Output with anything
+     * else in it is not the list.
      */
-    fun userPackages(text: String): List<String> = text.trim().split(' ')
-        .takeIf { words -> words.map { it.removePrefix("-") }.all { Commands.safePackageName(it) } }
-        .orEmpty()
-        .filter { !it.startsWith("-") }
+    fun userPackages(text: String): List<String> {
+        val names = text.trim().split(' ').filter { !it.startsWith("-") }
+        return if (names.all { Commands.safePackageName(it) }) names else emptyList()
+    }
 
     /** `/etc/sysupgrade.conf` → the extra paths, comments and blanks dropped. */
     fun sysupgradeConf(text: String): List<String> = text.lineSequence()
