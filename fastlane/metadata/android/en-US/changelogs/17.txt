@@ -1,0 +1,5 @@
+• New Quick Settings tile: turn guest Wi-Fi on or off without opening the app. The first tap picks the router; a long press opens the Guest Wi-Fi sheet.
+• DNS: DNS over HTTPS now offers to install https-dns-proxy when it is missing.
+• Fixed: tapping a second router while the first was connecting opened the first and overwrote the second's address.
+• Fixed: after a firmware flash, the offer to reinstall packages could be missing or fail.
+• Fixed: a crash when a router's answer was cut short.
