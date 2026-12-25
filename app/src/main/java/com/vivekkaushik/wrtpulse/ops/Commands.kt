@@ -67,8 +67,8 @@ object Commands {
     /** Wireless config as UCI key=value lines. */
     const val WIRELESS_CONFIG = "uci show wireless"
 
-    /** Network config, read alongside it so a new uplink can be given an unused name. */
-    const val NETWORK_CONFIG = "uci show network"
+    /** Network config, read alongside it so a new uplink can be given an unused name. WireGuard's keys stay on the router. */
+    const val NETWORK_CONFIG = "uci show network | grep -vE '^network\\.[^.=]+\\.(private_key|preshared_key)='"
 
     /** Firewall config — which zone each network sits in, for the interface list. */
     const val FIREWALL_CONFIG = "uci show firewall"
@@ -1164,7 +1164,7 @@ object Commands {
     /** Everything the reset screen names before it lets the hold arm. */
     val RESET_SUMMARY = listOf(
         "echo $SECTION wireless" to "uci show wireless 2>/dev/null",
-        "echo $SECTION network" to "uci show network 2>/dev/null",
+        "echo $SECTION network" to NETWORK_CONFIG,
         "echo $SECTION firewall" to "uci show firewall 2>/dev/null",
         "echo $SECTION dhcp" to "uci show dhcp 2>/dev/null",
         "echo $SECTION packages" to USER_PACKAGES,

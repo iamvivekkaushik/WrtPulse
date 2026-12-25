@@ -180,8 +180,8 @@ class NodeFollowTest {
         assertEquals("192.168.2.1", s.movedTo)
         assertEquals(
             listOf(
-                "node2: uci show network", "node2: arm",
-                "node3: uci show network", "node3: arm",
+                "node2: ${Commands.NETWORK_CONFIG}", "node2: arm",
+                "node3: ${Commands.NETWORK_CONFIG}", "node3: arm",
                 "primary: uci batch <<'WRTPULSE_EOF'",
             ),
             log.lines,
