@@ -68,6 +68,7 @@ class ResetStore(private val session: RouterSession, private val directory: File
                     Commands.RESET_SUMMARY,
                 timeoutMs = 60_000,
             )
+            if (out.exitCode == -1) throw SshException.Disconnected()
             val parts = Parsers.sections(out.stdout)
             board = Parsers.board(parts["board"].orEmpty())
             summary = Parsers.resetSummary(parts)

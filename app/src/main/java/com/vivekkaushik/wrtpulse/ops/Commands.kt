@@ -1169,7 +1169,7 @@ object Commands {
         "echo $SECTION network" to "uci show network 2>/dev/null",
         "echo $SECTION firewall" to "uci show firewall 2>/dev/null",
         "echo $SECTION dhcp" to "uci show dhcp 2>/dev/null",
-        "echo $SECTION packages" to USER_PACKAGES,
+        "echo $SECTION packages" to "$USER_PACKAGES; true",
     ).joinToString("; ") { (marker, cmd) -> "$marker; $cmd" }
 
     /**

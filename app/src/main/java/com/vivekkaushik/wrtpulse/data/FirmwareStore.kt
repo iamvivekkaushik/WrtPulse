@@ -121,6 +121,7 @@ class FirmwareStore(private val session: RouterSession) {
         loading = true
         try {
             val out = session.exec(Commands.FIRMWARE, timeoutMs = 30_000)
+            if (out.exitCode == -1) throw SshException.Disconnected()
             val sections = Parsers.sections(out.stdout)
             board = Parsers.board(sections["board"].orEmpty())
             status = Parsers.firmwareStatus(sections)

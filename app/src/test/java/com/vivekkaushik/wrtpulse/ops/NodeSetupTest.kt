@@ -4,6 +4,7 @@ import com.vivekkaushik.wrtpulse.data.NodeSetup
 import com.vivekkaushik.wrtpulse.net.ExecResult
 import com.vivekkaushik.wrtpulse.ops.Parsers
 import com.vivekkaushik.wrtpulse.ops.Commands
+import com.vivekkaushik.wrtpulse.net.HostKeyStore
 import com.vivekkaushik.wrtpulse.net.JumpSession
 import com.vivekkaushik.wrtpulse.net.RouterSession
 import com.vivekkaushik.wrtpulse.net.SshTarget
@@ -13,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** A DSA primary: four LAN sockets in br-lan, a bridge VLAN over them. */
 private val DSA_PRIMARY = """
@@ -187,13 +189,13 @@ class JumpSessionTest {
     }
 
     /** The primary only remembers what it was asked to run for the hop. */
-    private class RecordingPrimary : RouterSession(SshTarget("192.168.0.1", identity = "primary"), NoClient, { error("unused") }) {
+    private class RecordingPrimary(private val reply: ExecResult = ExecResult("", "", 0)) : RouterSession(SshTarget("192.168.0.1", identity = "primary"), NoClient, { error("unused") }) {
         val execs = mutableListOf<String>()
         val inputs = mutableListOf<Pair<String, String>>()
         override val isConnected = true
         override suspend fun exec(command: String, timeoutMs: Long): ExecResult {
             execs += command
-            return ExecResult("", "", 0)
+            return reply
         }
         override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long): ExecResult {
             inputs += command to input.toString(Charsets.UTF_8)
@@ -271,6 +273,15 @@ class JumpSessionTest {
         val v = NodeSetup.hopVerdict(ExecResult("", "dbclient: Connection to root@x:22 exited: Connect failed: Host is unreachable", 1))
         assertEquals("dbclient: Connection to root@x:22 exited: Connect failed: Host is unreachable", (v as NodeSetup.HopVerdict.NoAnswer).detail.en())
         assertEquals("nothing came back", (NodeSetup.hopVerdict(ExecResult("", "", 255)) as NodeSetup.HopVerdict.NoAnswer).detail.en())
+    }
+
+    @Test
+    fun `a link lost while the new router answers is said as that`() = kotlinx.coroutines.runBlocking {
+        val cut = ExecResult(decoProbe.dropLast(1), "", -1)
+        val setup = NodeSetup(RecordingPrimary(cut), HostKeyStore(File("unused")))
+        setup.nodeAddress = "fe80::1"
+        assertNull(setup.connect())
+        assertEquals("Connection lost", setup.error?.en())
     }
 
     @Test

@@ -45,7 +45,7 @@ data class HostKey(
     val sha256Fingerprint: String, // "SHA256:Ml3f9K…" — the form shown in the UI
 )
 
-/** Result of a non-interactive command. */
+/** Result of a non-interactive command. A link lost mid-command gives [exitCode] -1 and half the output. */
 data class ExecResult(
     val stdout: String,
     val stderr: String,

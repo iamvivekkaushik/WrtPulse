@@ -149,6 +149,7 @@ class NodeSetup(
         failsafe = false
         return try {
             val out = session.exec(Commands.HOP_PROBE, timeoutMs = 15_000)
+            if (out.exitCode == -1) throw SshException.Disconnected()
             val json = when (val v = hopVerdict(out)) {
                 is HopVerdict.Board -> v.json
                 HopVerdict.Refused -> { fail(UiText.res(R.string.addnode_error_refused)); return null }

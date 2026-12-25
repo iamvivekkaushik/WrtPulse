@@ -236,7 +236,10 @@ class OnboardingFlow(
         val session = RouterSession(t, client, credentials = authProvider())
         try {
             val live = session.ensureConnected()
-            board = Parsers.board(live.exec(Commands.BOARD).requireOk(Commands.BOARD).stdout)
+            val out = live.exec(Commands.BOARD)
+            if (out.exitCode == -1) throw SshException.Disconnected()
+            out.requireOk(Commands.BOARD)
+            board = Parsers.board(out.stdout)
         } catch (e: Exception) {
             runCatching { session.disconnect() }
             throw e
