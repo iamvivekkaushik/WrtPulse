@@ -124,8 +124,8 @@ class HardcodedTextGuardTest {
         private const val PACKAGE = "com/vivekkaushik/wrtpulse"
         private const val ALLOWLIST = "src/test/resources/i18n-allowlist.txt"
 
-        /** The user-facing sources: screens, widget, the activity, the alert notifications. */
-        private val SCOPE = listOf("ui/", "widget/", "MainActivity.kt", "data/AlertNotifier.kt")
+        /** The user-facing sources: screens, widget, tile, the activity, the alert notifications. */
+        private val SCOPE = listOf("ui/", "widget/", "tile/", "MainActivity.kt", "data/AlertNotifier.kt")
 
         private fun scopeFiles(root: File): List<File> =
             root.walkTopDown().filter { it.isFile && it.extension == "kt" }.filter { f ->

@@ -614,9 +614,10 @@ object Alerts {
     }
 }
 
-/** Where a notification tap goes. Built here so the parse of the (exported) intent is tested. */
+/** Where a notification tap, or the Guest Wi-Fi tile's long press (#31), goes. Built here so the parse of the (exported) intent is tested. */
 enum class LinkTarget(val key: String) {
-    Router("router"), Clients("clients"), Block("block"), Firmware("firmware"), Packages("packages"), Alerts("alerts");
+    Router("router"), Clients("clients"), Block("block"), Firmware("firmware"), Packages("packages"), Alerts("alerts"),
+    GuestWifi("guest_wifi");
 
     companion object {
         fun of(key: String?): LinkTarget? = entries.firstOrNull { it.key == key }

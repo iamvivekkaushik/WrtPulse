@@ -42,4 +42,15 @@
     </plurals>
     <string name="widget_config_add">Widget hinzufügen</string>
     <string name="widget_config_change">Diesen Router anzeigen</string>
+
+    <string name="tile_state_unset">Router wählen</string>
+    <string name="tile_state_turning_on">Wird eingeschaltet…</string>
+    <string name="tile_state_turning_off">Wird ausgeschaltet…</string>
+    <string name="tile_reason_off_wifi">Nicht im WLAN</string>
+    <string name="tile_reason_no_guest">Kein Gastnetzwerk eingerichtet</string>
+
+    <string name="tile_config_intro">Schaltet das Gastnetzwerk dieses Routers über die Schnelleinstellungen um. Langes Drücken öffnet die Gast-WLAN-Ansicht.</string>
+    <string name="tile_config_none">Noch keine Router gespeichert. Füge zuerst einen in WrtPulse hinzu und tippe dann erneut auf die Kachel.</string>
+    <string name="tile_config_section">STEUERN</string>
+    <string name="tile_config_cost">Jede Prüfung und jedes Tippen öffnet eine kurze SSH-Sitzung zum Router mit den gespeicherten Zugangsdaten und dem angepinnten Host-Key, ohne die Bildschirmsperre der App.</string>
 </resources>

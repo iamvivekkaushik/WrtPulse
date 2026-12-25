@@ -56,4 +56,18 @@
     </plurals>
     <string name="widget_config_add">Add widget</string>
     <string name="widget_config_change">Show this router</string>
+
+    <!-- The Guest Wi-Fi tile in Quick Settings (#31), its second line: no router picked yet, then what it is doing. -->
+    <string name="tile_state_unset">Pick a router</string>
+    <string name="tile_state_turning_on">Turning on…</string>
+    <string name="tile_state_turning_off">Turning off…</string>
+    <string name="tile_reason_off_wifi">Not on Wi-Fi</string>
+    <!-- Why the tile is unavailable, for TalkBack. -->
+    <string name="tile_reason_no_guest">No guest network configured</string>
+
+    <!-- The tile's first tap: the router picker (GuestTileConfigActivity). -->
+    <string name="tile_config_intro">Toggles this router\'s guest network from Quick Settings. Long-press the tile to open its Guest Wi-Fi sheet.</string>
+    <string name="tile_config_none">No saved routers yet. Add one in WrtPulse first, then tap the tile again.</string>
+    <string name="tile_config_section">CONTROL</string>
+    <string name="tile_config_cost">Each check or tap opens a short SSH session to the router using the saved credentials and pinned host key, without the app\'s screen-lock prompt.</string>
 </resources>

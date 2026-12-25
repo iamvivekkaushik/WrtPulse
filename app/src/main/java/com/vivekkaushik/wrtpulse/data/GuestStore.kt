@@ -244,6 +244,8 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
                 ).joinToString("; ") { (m, c) -> "$m; $c" },
                 timeoutMs = 20_000,
             )
+            // A link lost mid-command answers -1 with half the output, which reads as no guest network.
+            if (out.exitCode == -1) throw SshException.Disconnected()
             val parts = Parsers.sections(out.stdout)
             val wireless = Parsers.uciShow(parts["wireless"].orEmpty())
             val network = Parsers.uciShow(parts["network"].orEmpty())
@@ -330,6 +332,18 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         )
     }
 
+    /**
+     * The tile's tap (#31): reads, switches, and answers with what the router reads back, or
+     * [on] when the reload left the link too far gone to read. Null when it wasn't switched.
+     */
+    suspend fun switchTo(on: Boolean): Boolean? {
+        load()
+        if (existing?.enabled == on) return on
+        if (!setEnabled(on)) return null
+        if (existing?.enabled != on) load()
+        return if (error == null) existing?.enabled else on
+    }
+
     private suspend fun run(
         ops: List<String>,
         done: UiText,
@@ -356,7 +370,7 @@ class GuestStore(private val session: RouterSession, val kind: NetworkKind = Net
         } catch (e: SshException) {
             // A wifi reload can drop the app's own Wi-Fi for a moment; a lost link right after
             // a committed batch is the reload biting, not a failure to apply.
-            if (e is SshException.Disconnected || e is SshException.Timeout) {
+            if (e is SshException.Disconnected || e is SshException.Timeout || e.exitCode() == -1) {
                 val dropped = UiText.res(R.string.common_sentences_2, done, UiText.res(R.string.guest_notice_link_dropped))
                 notice = dropped
                 journal?.kept(readBack = dropped, rollback = UiText.res(R.string.common_rollback_none), exitCode = null)

@@ -243,12 +243,22 @@ fun DashboardScreen(
     rateAsk: RateAsk? = null,
     /** Null with no live router to read. Takes the rating card's slot while it shows. */
     rootNudge: RootNudgeAsk? = null,
+    /** The Guest Wi-Fi tile's long press (#31) asks for its sheet, over whatever else is open here. */
+    openGuest: Boolean = false,
+    onGuestOpened: () -> Unit = {},
 ) {
     var rebootOpen by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
     var guestOpen by remember { mutableStateOf(false) }
     var iotOpen by remember { mutableStateOf(false) }
     var tempOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(openGuest) {
+        if (openGuest) {
+            rebootOpen = false; speedOpen = false; iotOpen = false; tempOpen = false
+            guestOpen = true
+            onGuestOpened()
+        }
+    }
     // Demo mode shows the mock's sensors; a live router shows its own, and none hides the tile.
     val ticked = if (live != null) live.temps.orEmpty() else Demo.temps
     // A router whose only sensors are disks: they are read once (not in the tick) for the tile.

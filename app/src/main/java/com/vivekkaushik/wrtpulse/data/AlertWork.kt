@@ -218,7 +218,7 @@ class AlertRunner(private val context: Context, private val now: () -> Long = Sy
     }
 
     /** The row's sealed sign-in, key first, the way the app's own side sessions open it. */
-    private fun auth(row: RouterEntity): (() -> SshAuth)? {
+    fun auth(row: RouterEntity): (() -> SshAuth)? {
         val keyPem = runCatching { row.privateKey?.let { WrtRuntime.vault.open(it) } }.getOrNull()
         val secret = runCatching { row.credential?.let { WrtRuntime.vault.open(it) } }.getOrNull()
         return when {

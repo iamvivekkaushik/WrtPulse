@@ -44,4 +44,15 @@
     </plurals>
     <string name="widget_config_add">Adicionar widget</string>
     <string name="widget_config_change">Mostrar este roteador</string>
+
+    <string name="tile_state_unset">Escolher roteador</string>
+    <string name="tile_state_turning_on">Ligando…</string>
+    <string name="tile_state_turning_off">Desligando…</string>
+    <string name="tile_reason_off_wifi">Fora do Wi-Fi</string>
+    <string name="tile_reason_no_guest">Nenhuma rede de convidados configurada</string>
+
+    <string name="tile_config_intro">Alterna a rede de convidados deste roteador pelas Configurações rápidas. Mantenha o bloco pressionado para abrir a tela de Wi-Fi de convidados.</string>
+    <string name="tile_config_none">Nenhum roteador salvo ainda. Adicione um no WrtPulse primeiro e toque no bloco novamente.</string>
+    <string name="tile_config_section">CONTROLAR</string>
+    <string name="tile_config_cost">Cada verificação ou toque abre uma breve sessão SSH com o roteador usando as credenciais salvas e a chave de host fixada, sem o bloqueio de tela do app.</string>
 </resources>
