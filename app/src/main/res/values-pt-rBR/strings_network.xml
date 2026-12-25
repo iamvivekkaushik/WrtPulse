@@ -1118,7 +1118,6 @@
     <string name="dns_install_blurb">Adiciona o https-dns-proxy, que envia as consultas do dnsmasq a um resolvedor via HTTPS, de modo que o provedor vê só uma conexão criptografada. O OpenWrt o inicia ao instalar: a partir daí, o dnsmasq consulta a Cloudflare e o Google via HTTPS (os dois do próprio pacote), e o DNS que os dispositivos da LAN enviam pela porta 53 vai para o roteador, até você escolher um provedor de DNS e aplicar, ou voltar atrás.</string>
     <string name="dns_doh_missing">DNS sobre HTTPS precisa do pacote %1$s, que este roteador não tem.</string>
     <string name="dns_setup">Configurar</string>
-    <string name="dns_offer_title">%1$s não está instalado</string>
     <string name="dns_offer_body">DNS sobre HTTPS precisa deste pacote. Instale-o aqui e depois escolha um provedor de DNS.</string>
     <plurals name="dns_uncommitted">
         <item quantity="one">O uci tem %1$d linha não confirmada em network, https-dns-proxy ou dhcp, vinda de fora do app. Aplicar confirma network quando muda os uplinks e https-dns-proxy quando muda o provedor de DNS, o que grava também essas linhas. Aplicar não confirma dhcp diretamente, mas iniciar ou parar o https-dns-proxy confirma: o script de init dele confirma dhcp, incluindo as linhas de fora.</item>

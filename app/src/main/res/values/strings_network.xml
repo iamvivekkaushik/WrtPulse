@@ -1385,8 +1385,6 @@
     <!-- %1$s: the package (https-dns-proxy). -->
     <string name="dns_doh_missing">DNS over HTTPS needs the %1$s package, which this router does not have.</string>
     <string name="dns_setup">Set up</string>
-    <!-- %1$s: the package (https-dns-proxy). -->
-    <string name="dns_offer_title">%1$s isn\'t installed</string>
     <string name="dns_offer_body">DNS over HTTPS needs this package. Install it here, then pick a provider.</string>
     <plurals name="dns_uncommitted">
         <item quantity="one">uci holds %1$d uncommitted line in network, https-dns-proxy or dhcp from outside the app. Apply commits network when it changes the uplinks and https-dns-proxy when it changes the provider, which writes the lines there too. It doesn\'t commit dhcp itself, but starting or stopping https-dns-proxy does: its init script commits dhcp, lines from outside included.</item>

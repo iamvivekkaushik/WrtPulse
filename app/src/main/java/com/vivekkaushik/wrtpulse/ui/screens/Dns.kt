@@ -245,7 +245,7 @@ private fun InstallOffer(onSetUp: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.dns_offer_title, Dns.DOH_PACKAGE), style = sans(12.5f, 600))
+            Text(stringResource(R.string.ddns_offer_title, Dns.DOH_PACKAGE), style = sans(12.5f, 600))
             Text(
                 stringResource(R.string.dns_offer_body),
                 style = sans(10.5f, 400, Wrt.TextSecondary),
