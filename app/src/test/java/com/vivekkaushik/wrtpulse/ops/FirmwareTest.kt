@@ -477,16 +477,12 @@ class Turn7Test {
 
     @Test
     fun `owut's user package list is names only`() {
-        val out = """
-            Packages installed by user (fs-user):
-            wireguard-tools 1.0.20210914-1
-            map
-            vnstat 2.10-1
-            # comment
-            bad name; rm -rf /
-        """.trimIndent()
+        val out = "wireguard-tools map vnstat -nftables -wpad-basic-mbedtls\n"
         assertEquals(listOf("wireguard-tools", "map", "vnstat"), Parsers.userPackages(out))
-        assertEquals(emptyList<String>(), Parsers.userPackages(""))
+        assertEquals(emptyList<String>(), Parsers.userPackages("\n"))
+        assertEquals(emptyList<String>(), Parsers.userPackages("map vnstat; rm -rf /\n"))
+        // owut lists the server's versions instead when the running one is gone from it.
+        assertEquals(emptyList<String>(), Parsers.userPackages("  25.12 release branch\n    25.12.5\n"))
     }
 
     @Test
@@ -500,7 +496,7 @@ class Turn7Test {
     @Test
     fun `reinstall uses apk where it exists and opkg otherwise, with only safe names`() {
         val cmd = Commands.reinstall(listOf("wireguard-tools", "map", "bad;name"))
-        assertTrue(cmd.contains("apk add wireguard-tools map "))
+        assertTrue(cmd.contains("for p in wireguard-tools map; do apk add \$p "))
         assertTrue(cmd.contains("opkg install wireguard-tools map "))
         assertFalse(cmd.contains("bad;name"))
     }

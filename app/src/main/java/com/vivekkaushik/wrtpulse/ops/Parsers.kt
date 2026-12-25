@@ -2218,20 +2218,13 @@ object Parsers {
     /**
      * `owut list -f fs-user` → the packages the user installed beyond the default image.
      *
-     * One name per line, sometimes with a version after whitespace; header or status lines
-     * carry a colon and are skipped. Anything that is not a package name is dropped rather
-     * than risked on a command line later.
+     * All names on one line, then `-name` for each default package that was removed. Output
+     * with anything else in it is not the list, so none of it reaches a command line later.
      */
-    fun userPackages(text: String): List<String> = text.lineSequence()
-        .map { it.trim() }
-        .filter { it.isNotEmpty() && !it.startsWith("#") && !it.contains(':') }
-        // A line is "name" or "name version" and nothing else. One with anything a shell
-        // would read is not a package line, whatever its first word looks like.
-        .filter { line -> line.all { it.isLetterOrDigit() || it in "._+- ~" } && line.split(' ').size <= 2 }
-        .map { it.substringBefore(' ') }
-        .filter { Commands.safePackageName(it) }
-        .distinct()
-        .toList()
+    fun userPackages(text: String): List<String> = text.trim().split(' ')
+        .takeIf { words -> words.map { it.removePrefix("-") }.all { Commands.safePackageName(it) } }
+        .orEmpty()
+        .filter { !it.startsWith("-") }
 
     /** `/etc/sysupgrade.conf` → the extra paths, comments and blanks dropped. */
     fun sysupgradeConf(text: String): List<String> = text.lineSequence()

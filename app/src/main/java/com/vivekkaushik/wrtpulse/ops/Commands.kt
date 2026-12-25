@@ -1016,10 +1016,12 @@ object Commands {
     /**
      * Puts the user's packages back after a flash. apk on 25.12+, opkg before it — same
      * split the packages screen uses. Names are validated by [safePackageName] first.
+     * apk gets them one at a time, as opkg does itself: one that clashes with a default
+     * package, wpad-mesh with wpad-basic, would otherwise keep all the others out.
      */
     fun reinstall(packages: List<String>): String {
         val names = packages.filter { safePackageName(it) }.joinToString(" ")
-        return "if command -v apk >/dev/null 2>&1; then apk add $names 2>&1; " +
+        return "if command -v apk >/dev/null 2>&1; then r=0; for p in $names; do apk add \$p 2>&1 || r=\$?; done; exit \$r; " +
             "else opkg update >/dev/null 2>&1; opkg install $names 2>&1; fi"
     }
 
