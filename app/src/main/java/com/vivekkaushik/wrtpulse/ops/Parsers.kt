@@ -2,6 +2,7 @@ package com.vivekkaushik.wrtpulse.ops
 
 import androidx.annotation.StringRes
 import com.vivekkaushik.wrtpulse.R
+import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.text.UiText
 import org.json.JSONArray
 import org.json.JSONObject
@@ -779,8 +780,10 @@ object Parsers {
         return result
     }
 
+    /** A reply that isn't JSON is a failed command, which is what the callers catch. */
     fun board(json: String): BoardInfo {
-        val o = JSONObject(json)
+        val text = json.trim()
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: throw SshException.CommandFailed(Commands.BOARD, 0, text)
         val release = o.optJSONObject("release")
         return BoardInfo(
             model = o.optString("model"),

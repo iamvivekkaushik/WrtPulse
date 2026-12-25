@@ -11,6 +11,7 @@ import com.vivekkaushik.wrtpulse.net.SshException
 import com.vivekkaushik.wrtpulse.net.SshShell
 import com.vivekkaushik.wrtpulse.net.SshTarget
 import com.vivekkaushik.wrtpulse.net.WrtRuntime
+import com.vivekkaushik.wrtpulse.text.en
 import com.vivekkaushik.wrtpulse.ui.screens.OnboardingFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ class OnboardingFlowTest {
     /** A dial blocks its thread until its router answers, as JSch's does: a cancel can't interrupt it. */
     private val answers = mapOf(first.host to CountDownLatch(1), second.host to CountDownLatch(1))
     private var unreachable: String? = null
+    private var board = ExecResult("{}", "", 0)
     private val dials = mutableListOf<String>()
     private val signIns = mutableListOf<Pair<String, String>>()
     private val connected = mutableListOf<String>()
@@ -66,7 +68,7 @@ class OnboardingFlowTest {
     private inner class Connection(override val target: SshTarget) : SshConnection {
         override val hostKey = key
         override val isConnected = true
-        override suspend fun exec(command: String, timeoutMs: Long) = ExecResult("{}", "", 0)
+        override suspend fun exec(command: String, timeoutMs: Long) = board
         override suspend fun execWithInput(command: String, input: ByteArray, timeoutMs: Long) = error("unused")
         override suspend fun ping(): Long = 1
         override fun stream(command: String): Flow<String> = emptyFlow()
@@ -105,6 +107,26 @@ class OnboardingFlowTest {
         answers.getValue(second.host).countDown()
         settle()
         assertEquals(listOf("second"), connected)
+    }
+
+    @Test
+    fun `a router whose board can't be read is not connected`() = runBlocking {
+        val flow = flow()
+        answers.getValue(first.host).countDown()
+        mapOf(
+            ExecResult("", "", 0) to "Signed in, but a setup command failed: exit 0",
+            ExecResult("{\"model\":\n", "", 0) to "Signed in, but a setup command failed: {\"model\":",
+            ExecResult("{\"model\":\n", "", -1) to "The connection dropped while setting up.",
+            ExecResult("", "ash: ubus: not found", 127) to "Signed in, but a setup command failed: ash: ubus: not found",
+        ).forEach { (reply, words) ->
+            board = reply
+            pick(flow, first)
+            settle()
+            assertEquals(words, flow.error?.en())
+        }
+        assertEquals(emptyList<String>(), connected)
+        // Set just before the router is saved, so nothing was saved either.
+        assertNull(WrtRuntime.session)
     }
 
     private fun CoroutineScope.flow(): OnboardingFlow {

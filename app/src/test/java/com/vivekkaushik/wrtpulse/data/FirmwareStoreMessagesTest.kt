@@ -6,11 +6,14 @@ import com.vivekkaushik.wrtpulse.net.SshAuth
 import com.vivekkaushik.wrtpulse.net.SshClient
 import com.vivekkaushik.wrtpulse.net.SshConnection
 import com.vivekkaushik.wrtpulse.net.SshTarget
+import com.vivekkaushik.wrtpulse.ops.Commands
 import com.vivekkaushik.wrtpulse.text.Outcome
 import com.vivekkaushik.wrtpulse.text.en
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.File
 
 /**
  * What the firmware gates say (#18). "Failed: …" is a [Outcome.Kind.Failed]; the "Nothing to …"
@@ -24,8 +27,10 @@ class FirmwareStoreMessagesTest {
             error("unused")
     }
 
+    private var answer: (String) -> ExecResult = { ExecResult("", "", 0) }
+
     private val session = object : RouterSession(SshTarget("192.168.0.1"), unusedClient, { error("unused") }) {
-        override suspend fun exec(command: String, timeoutMs: Long) = ExecResult("", "", 0)
+        override suspend fun exec(command: String, timeoutMs: Long) = answer(command)
     }
 
     @Test
@@ -53,6 +58,37 @@ class FirmwareStoreMessagesTest {
         assertEquals("Nothing to discard.", store.discardImage().text.en())
         assertEquals(Outcome.Kind.NotSent, store.reinstallPackages().kind)
         assertEquals("Nothing to reinstall.", store.reinstallPackages().text.en())
+    }
+
+    @Test
+    fun `a link lost while the firmware or reset page loads is said as that`() = runBlocking {
+        answer = { ExecResult("", "", -1) }
+        val firmware = FirmwareStore(session)
+        firmware.load()
+        assertEquals("Couldn't read firmware state: Connection lost", firmware.error?.en())
+        val reset = ResetStore(session, File("unused"))
+        reset.load()
+        assertEquals("Couldn't read what a reset would erase: Connection lost", reset.error?.en())
+    }
+
+    @Test
+    fun `the wait after a flash goes on until the board can be read`() = runTest {
+        val boards = ArrayDeque(listOf("", "{\"model\":", "{}"))
+        answer = {
+            when (it) {
+                Commands.FIRMWARE -> ExecResult("${Commands.SECTION} board\n{}\n${Commands.SECTION} images\n/tmp/x.bin|1\n", "", 0)
+                Commands.BOARD -> ExecResult(boards.removeFirst(), "", 0)
+                else -> ExecResult("", "", 0)
+            }
+        }
+        val store = FirmwareStore(session)
+        store.load()
+        store.waiveBackup()
+        store.dryRun()
+        store.flash()
+        store.watchReboot()
+        assertEquals(WatchEnd.Back, store.watchEnd)
+        assertEquals(3, store.watchLog.size)
     }
 
     @Test
