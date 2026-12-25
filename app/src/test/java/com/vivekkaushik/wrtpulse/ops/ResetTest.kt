@@ -61,7 +61,7 @@ private fun parts(
     network: String = NETWORK,
     firewall: String = FIREWALL,
     dhcp: String = DHCP,
-    packages: String = "wireguard-tools 1.0\nmap 3.0\nvnstat 2.9\n",
+    packages: String = "wireguard-tools map vnstat\n",
 ) = mapOf(
     "wireless" to wireless,
     "network" to network,
@@ -174,7 +174,7 @@ class ResetLossTest {
     @Test
     fun `one package is not called one packages`() {
         val lines = ResetStore.losses(
-            Parsers.resetSummary(parts(packages = "vnstat 2.9\n"))
+            Parsers.resetSummary(parts(packages = "vnstat\n"))
         ).map(::flat)
         assertTrue(lines.any { it.startsWith("1 package you installed: vnstat") })
     }
