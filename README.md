@@ -1,9 +1,43 @@
-# WrtPulse
+<h1 align="center">
+  <img src="assets/logo.svg" alt="WrtPulse logo" width="160">
+  <br>
+  WrtPulse
+</h1>
 
-An Android app for managing OpenWrt routers over SSH.
+<p align="center">
+  <strong>An Android app for managing OpenWrt routers over SSH.</strong>
+</p>
 
-**Get it on Google Play:** <https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse>
-— or take the APK from the latest [GitHub Release](../../releases/latest).
+<p align="center">
+  <a href="https://github.com/iamvivekkaushik/WrtPulse/stargazers"><img src="https://img.shields.io/github/stars/iamvivekkaushik/WrtPulse?style=flat-square" alt="GitHub stars"></a>
+  <a href="https://github.com/iamvivekkaushik/WrtPulse/releases/latest"><img src="https://img.shields.io/github/v/release/iamvivekkaushik/WrtPulse?style=flat-square" alt="Release"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/iamvivekkaushik/WrtPulse?style=flat-square" alt="License"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse"><img src="https://img.shields.io/badge/Google_Play-install-414141?style=flat-square&logo=googleplay&logoColor=white" alt="Install from Google Play"></a>
+  <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 9+">
+  <img src="https://img.shields.io/badge/OpenWrt-21.02%2B-00B5E2?style=flat-square&logo=openwrt&logoColor=white" alt="OpenWrt 21.02+">
+</p>
+
+<p align="center">
+  Wi-Fi, clients, WAN, firewall and firmware from your phone.<br>
+  See every command before it runs.<br>
+  Free, MIT-licensed, no ads, no account, no analytics.
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> &middot;
+  <a href="#requirements">Requirements</a> &middot;
+  <a href="#what-it-does">Features</a> &middot;
+  <a href="#security">Security</a> &middot;
+  <a href="#building">Build from Source</a>
+</p>
+
+---
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02_dashboard.png" alt="Dashboard: uptime, load, CPU, RAM, live WAN throughput and Wi-Fi networks" width="32%">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_commands.png" alt="Review changes: the uci commands shown before they are applied" width="32%">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_zones.png" alt="Firewall zones: allow or block forwarding between zones" width="32%">
+</p>
 
 No agent is installed on the router, no cloud service sits in the middle, and nothing is
 scraped out of LuCI. The app opens an SSH session to the router and runs the same commands
@@ -11,13 +45,16 @@ you would type yourself — `ubus`, `uci`, `iwinfo`, `logread`, `apk`/`opkg`, `s
 then parses the output. If the router can do it from a shell, the app can do it; if it
 cannot, the app does not pretend otherwise.
 
+## Install
+
+**Get it on Google Play:** <https://play.google.com/store/apps/details?id=com.vivekkaushik.wrtpulse>
+— or take the APK from the latest [GitHub Release](../../releases/latest).
+
 ## Requirements
 
 - **Phone** — Android 9 or newer.
 - **Router** — OpenWrt with SSH enabled; 21.02 or newer recommended. LuCI does not have to be
   installed. Packages are handled with `apk` on 25.12 and newer and with `opkg` before it.
-
-Free, MIT-licensed, no ads, no account, no analytics.
 
 ## What it does
 
