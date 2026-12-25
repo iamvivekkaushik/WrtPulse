@@ -180,6 +180,18 @@ class WireGuardTest {
     }
 
     @Test
+    fun `the whole-network read drops both keys, keeps every other line and still fails when uci does`() {
+        val file = tmp.newFile().apply { writeText(WG_RAW_UCI + "\n") }
+        val kept = WG_RAW_UCI.lines().filterNot { "private_key" in it || "preshared_key" in it }
+        listOf("grep", "$BUSYBOX grep").forEach { grep ->
+            if (grep.startsWith(BUSYBOX) && !File(BUSYBOX).canExecute()) return@forEach
+            val read = Commands.NETWORK_CONFIG.replace("| grep -vE", "| $grep -vE")
+            assertEquals(kept, runShell("uci() { cat '${file.path}'; }; $read").trim().lines())
+            assertEquals("failed", runShell("uci() { return 1; }; $read || echo failed").trim())
+        }
+    }
+
+    @Test
     fun `the whole read, run as one command, brings back the state and neither secret`() {
         val out = runState(env = mapOf("SSH_CONNECTION" to "10.8.0.2 50022 10.8.0.1 22"))
         assertNoSecret(out)
