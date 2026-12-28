@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest Wi-Fi tile setup</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+<link rel="stylesheet" href="./tablet.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width:1280px;height:800px;"><div class="shell"><div class="say" style="width:512px"><div class="r g8" style="height:64px;flex:none;padding:0 24px"><div class="tile" style="width:28px;height:28px;border-radius:8px;background:var(--card)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.4" stroke-linecap="round" style="flex:none;display:block"><path d="M7 13V6M17 13V6" stroke="var(--dot-off)"/><rect x="3" y="13" width="18" height="7" rx="2" stroke="var(--text3)"/><circle cx="6.8" cy="16.5" r=".9" fill="var(--accent-ink)"/></svg></div><span class="f135 w65">WrtPulse</span></div><div class="saymid"><div class="w65" style="font-size:24px;line-height:32px;letter-spacing:-.01em">Guest Wi-Fi</div><p class="c2" style="font-size:14px;line-height:22px;margin-top:8px">Toggles this router’s guest network from Quick Settings. Long-press the tile to open its Guest Wi-Fi sheet.</p><p style="font-size:12px;line-height:17px;color:var(--amber-text);border:1px solid rgba(var(--amber-rgb),.45);background:rgba(var(--amber-rgb),.06);border-radius:13px;padding:12px 13px;margin-top:20px">Each check or tap opens a short SSH session to the router using the saved credentials and pinned host key, without the app’s screen-lock prompt.</p></div></div><div class="main do"><div class="docol"><div class="lbl wide" style="">CONTROL</div><div class="col g10 mt10"><div class="r g10" style="border:1px solid var(--accent-ink);background:var(--card);border-radius:12px;padding:12px 14px"><span class="dot" style="width:9px;height:9px;background:var(--accent)"></span><div class="grow"><div class="f145 w6">home-gw</div><div class="m f11 w5 dim mt2">root@192.168.1.1</div></div></div><div class="r g10" style="border:1px solid var(--card-b);background:var(--card);border-radius:12px;padding:12px 14px"><span class="dot" style="width:9px;height:9px;background:var(--dot-off)"></span><div class="grow"><div class="f145 w6">office-gw</div><div class="m f11 w5 dim mt2">root@10.8.0.30</div></div></div><div class="r g10" style="border:1px solid var(--card-b);background:var(--card);border-radius:12px;padding:12px 14px"><span class="dot" style="width:9px;height:9px;background:var(--dot-off)"></span><div class="grow"><div class="f145 w6">office-ap</div><div class="m f11 w5 dim mt2">root@10.8.0.31</div></div></div><div class="r g10" style="border:1px solid var(--card-b);background:var(--card);border-radius:12px;padding:12px 14px"><span class="dot" style="width:9px;height:9px;background:var(--dot-off)"></span><div class="grow"><div class="f145 w6">parents-gw</div><div class="m f11 w5 dim mt2">root@10.8.0.12</div></div></div><div class="r g10" style="border:1px solid var(--card-b);background:var(--card);border-radius:12px;padding:12px 14px"><span class="dot" style="width:9px;height:9px;background:var(--dot-off)"></span><div class="grow"><div class="f145 w6">cabin-ap</div><div class="m f11 w5 dim mt2">root@10.8.0.20</div></div></div></div><div class="r g10" style="margin-top:20px"><button class="btn ghost" style="flex:1;height:48px">Cancel</button><button class="btn pri" style="flex:1">Save</button></div></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
