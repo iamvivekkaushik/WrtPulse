@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The router’s key changed</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+<link rel="stylesheet" href="./tablet.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width:1280px;height:800px;--bar:#150D0B;--bg:#150D0B;--hair:#241512;background:#150D0B"><div class="shell"><div class="say" style="width:512px"><div class="saymid"><div class="r g8"><span class="dot s7 rd"></span><span class="m f10 w6 rd" style="letter-spacing:.16em">CONNECTION BLOCKED</span></div><div style="margin-top:26px;color:var(--red)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:46px;height:46px;stroke-width:1.4;margin-left:-8px"><path d="M12 3l7.5 2.8V11c0 4.8-3.2 8.2-7.5 10-4.3-1.8-7.5-5.2-7.5-10V5.8L12 3Z"></path><path d="M12 8.5v4"></path><path d="M12 15.7v.2"></path></svg></div>
+<div class="w65" style="font-size:26px;line-height:32px;letter-spacing:-.01em;color:#F0E4E1;margin-top:18px">This router’s identity changed</div><p style="font-size:14px;line-height:22px;color:#C9ACA6;margin-top:10px">192.168.1.1 presented a different key than the one saved earlier. Either the router was reset or reflashed — or something between you and it is intercepting the connection.</p></div></div><div class="main do"><div class="docol"><div style="border:1px solid rgba(242,109,94,.35);background:#100B0A;border-radius:13px;padding:15px 17px"><div class="m f9 w6" style="letter-spacing:.14em;color:#8A716B">SAVED KEY</div><div class="m f12" style="color:#B9A29C;margin-top:6px;overflow-wrap:anywhere;line-height:18px">SHA256:q3Vd9kXo2mP7sYt4LhB8nRzW1cJf6GaUeK5iTxM0vNw</div><div style="height:1px;background:rgba(242,109,94,.2);margin:13px 0"></div><div class="m f9 w6 rd" style="letter-spacing:.14em">PRESENTED · NOW</div><div class="m f12 rd" style="margin-top:6px;overflow-wrap:anywhere;line-height:18px">SHA256:Zb7eWq1NfR5uHc9oDkT3yLxS8vJm2PgXaI6tKs4EwQr</div></div>
+<p style="font-size:12.5px;line-height:19px;color:#C9ACA6;margin-top:16px">Did you reset, reflash, or replace this router recently? If not, don’t trust it.</p><button class="btn pri red" style="margin-top:22px">Disconnect</button><button class="btn ghost" style="margin-top:8px;border-color:rgba(242,109,94,.4);color:#D9938A;font-size:13px">I replaced it — trust the new key</button><p class="f105 ctr" style="color:#8A716B;margin-top:9px">Hold 3 s to confirm · WrtPulse never auto-trusts a changed key</p></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

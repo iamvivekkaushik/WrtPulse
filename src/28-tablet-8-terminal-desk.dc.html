@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal, flat on a desk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+<link rel="stylesheet" href="./tablet.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width:1280px;height:800px"><div class="shell"><div class="rail"><button class=""><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button><button class=""><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button><button class=""><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button><button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button><button class=""><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button></div><div class="main" style="background:#000"><div class="r g6" style="height:43px;flex:none;padding:0 14px 0 10px;background:#050505;border-bottom:1px solid #161616;color:#8FA69E"><span class="r g7 m f11 w4" style="border:1px solid rgba(46,229,200,.35);background:#141D1A;border-radius:8px;padding:6px 6px 6px 10px;color:#E8F4EF">home-gw<span class="dim f12" style="padding:0 4px">×</span></span><span class="m f11 w4 dim" style="border:1px solid #1E1E1E;border-radius:8px;padding:6px 9px">+</span><span class="sp"></span><span style="color:#8FA69E"><svg class="ic s19 " viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M4 7h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"></path><path d="M15 7h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"></path><path d="M5.7 13.8h1.6"></path><path d="M16.7 13.8h1.6"></path></svg></span><span style="width:10px"></span><svg class="ic s17 " viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M9 4h6v3H9Z"></path><path d="M15 5h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"></path><path d="M9 13h6"></path><path d="M9 16h4"></path></svg><span style="width:8px"></span><svg class="ic s17 " viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6"><path d="M13 2L4.5 13.5h6L10 22l8.5-11.5h-6L13 2z"></path></svg></div><div class="m grow" style="padding:12px 14px;font-size:11.5px;font-weight:400;line-height:19px;color:#D7E4DE;white-space:pre-wrap;overflow:hidden;overflow-wrap:anywhere"><span class="pr">root@home-gw:~#</span> ubus call network.interface.wan status | jsonfilter -e '@["ipv4-address"][0].address'
+82.44.19.7
+<span class="pr">root@home-gw:~#</span> df -h /overlay
+Filesystem                Size      Used Available Use% Mounted on
+/dev/ubi0_8              58.1M     19.9M     35.2M  36% /overlay
+<span class="pr">root@home-gw:~#</span> logread -e dropbear | tail -n4
+Mon Dec 28 20:51:07 2026 authpriv.info dropbear[8812]: Child connection from 192.168.1.23:51820
+Mon Dec 28 20:51:07 2026 authpriv.notice dropbear[8812]: Pubkey auth succeeded for 'root' with ssh-ed25519 key from 192.168.1.23:51820
+Mon Dec 28 20:58:31 2026 authpriv.info dropbear[8940]: Child connection from 192.168.1.21:40412
+Mon Dec 28 20:58:32 2026 authpriv.notice dropbear[8940]: Pubkey auth succeeded for 'root' with ssh-ed25519 key from 192.168.1.21:40412
+<span class="pr">root@home-gw:~#</span> <span style="display:inline-block;width:7px;height:14px;background:#2EE5C8;vertical-align:-2px"></span></div></div></div><div class="kb"><div class="kr one" style=""><span class="key x" style="flex:1.3 1 0">Esc</span><span class="key x" style="flex:1.3 1 0">Tab</span><span class="key x" style="flex:1.4 1 0">Ctrl</span><span class="key x" style="flex:1.2 1 0">Alt</span><span class="key x" style="flex:1 1 0">|</span><span class="key x" style="flex:1 1 0">/</span><span class="key x" style="flex:1 1 0">-</span><span class="key x" style="flex:1 1 0">↑</span><span class="key x" style="flex:1 1 0">↓</span><span class="key x" style="flex:1 1 0">←</span><span class="key x" style="flex:1 1 0">→</span></div><div class="kr one" style=""><span class="key " style="flex:1 1 0">q</span><span class="key " style="flex:1 1 0">w</span><span class="key " style="flex:1 1 0">e</span><span class="key " style="flex:1 1 0">r</span><span class="key " style="flex:1 1 0">t</span><span class="key " style="flex:1 1 0">y</span><span class="key " style="flex:1 1 0">u</span><span class="key " style="flex:1 1 0">i</span><span class="key " style="flex:1 1 0">o</span><span class="key " style="flex:1 1 0">p</span></div><div class="kr one" style="padding:0 4%"><span class="key " style="flex:1 1 0">a</span><span class="key " style="flex:1 1 0">s</span><span class="key " style="flex:1 1 0">d</span><span class="key " style="flex:1 1 0">f</span><span class="key " style="flex:1 1 0">g</span><span class="key " style="flex:1 1 0">h</span><span class="key " style="flex:1 1 0">j</span><span class="key " style="flex:1 1 0">k</span><span class="key " style="flex:1 1 0">l</span></div><div class="kr one" style=""><span class="key d" style="flex:1 1 0">⇧</span><span class="key " style="flex:1 1 0">z</span><span class="key " style="flex:1 1 0">x</span><span class="key " style="flex:1 1 0">c</span><span class="key " style="flex:1 1 0">v</span><span class="key " style="flex:1 1 0">b</span><span class="key " style="flex:1 1 0">n</span><span class="key " style="flex:1 1 0">m</span><span class="key d" style="flex:1 1 0">⌫</span></div><div class="kr one" style=""><span class="key d" style="flex:1.6 1 0">?123</span><span class="key space" style="flex:5.5 1 0"><i>‹</i><i>›</i></span><span class="key " style="flex:1 1 0">.</span><span class="key go" style="flex:1.6 1 0">⏎</span></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
