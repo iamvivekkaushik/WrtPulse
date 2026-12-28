@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Failover and balancing with mwan3</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wrt.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Red+Hat+Mono:wght@400..700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="scr" style="width: 360px; height: 780px">
+<div class="main">
+<div class="ftop"><button aria-label="Back"><svg class="ic s18" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2"><path d="M15 6l-6 6 6 6"></path></svg></button><span class="ttl">Internet &amp; WAN</span><span class="lat">4 ms</span></div><div class="body tight"><div class="card list "><div class="row v12"><span class="t"><b>Smart queue</b></span><span class="v">cake · 84.8 / 16.8 Mbps</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"></path></svg></div></div>
+<div class="card list "><div class="row v12"><span class="t"><b>DNS</b></span><span class="v">from the provider</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"></path></svg></div></div>
+<div class="card list "><div class="row v12"><span class="t"><b>Dynamic DNS</b></span><span class="v">1 service</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"></path></svg></div></div>
+<div style="height:2px"></div>
+<div class="card list new"><div class="row v12"><span class="t"><b>Failover &amp; balancing</b></span><span class="v"><span class="am">wwan carrying</span></span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"></path></svg></div></div>
+<div style="height:2px"></div>
+<div class="card pad"><div class="f13 w6">Failover order</div><p class="f105 dim lh15 mt3">Hold a row and drag it. Health checks are on, so the top uplink that answers carries the traffic.</p><div class="r g10 mt10"><span class="dot s6 rd"></span><div class="grow"><div class="r g7"><span class="f125 w65">wan</span><span class="tag rd" style="font-size:8px">OFFLINE</span></div><div class="m f95 dim mt2">pppoe · pppoe-wan</div></div><span class="m f115 w6 c2" style="border:1px solid var(--input);background:var(--deep);border-radius:7px;padding:4px 8px">10</span><svg class="ic s15 dim" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14"></path><path d="M5 12h14"></path><path d="M5 16h14"></path></svg></div><div class="r g10 mt10"><span class="dot s6 gr"></span><div class="grow"><div class="r g7"><span class="f125 w65">wwan</span><span class="tag acc" style="font-size:8px">CARRYING</span></div><div class="m f95 dim mt2">qmi · wwan0</div></div><span class="m f115 w6 c2" style="border:1px solid var(--input);background:var(--deep);border-radius:7px;padding:4px 8px">20</span><svg class="ic s15 dim" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14"></path><path d="M5 12h14"></path><path d="M5 16h14"></path></svg></div><div class="m f95 dim mt10">$ uci set network.&lt;wan&gt;.metric='10'</div></div>
+<div class="card list"><div class="row v12"><span class="t"><b>Add wired uplink</b></span><span class="v">LAN 3, LAN 4</span><svg class="ic s13 chev" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:2.2"><path d="M9 6l6 6-6 6"></path></svg></div><p class="f105 dim lh15" style="padding:10px 0">Puts the ISP on an ethernet socket: the socket leaves the LAN, a new interface is created on it, and the firewall's wan zone takes it.</p></div></div>
+</div>
+<div class="nav">
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 12 2.5-7H21"></path></svg>Dashboard</button>
+<button class="on"><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z"></path><path d="M3.5 12h17"></path><path d="M12 3.5c-5.5 5-5.5 12 0 17"></path><path d="M12 3.5c5.5 5 5.5 12 0 17"></path></svg>Network</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 13V7a1.5 1.5 0 0 1 1.5-1.5Z"></path><path d="M7 17.5h5.5"></path><path d="M9.7 14.5v3"></path><path d="M18.2 10.5h2.1a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2h-2.1a1.2 1.2 0 0 1-1.2-1.2v-6.1a1.2 1.2 0 0 1 1.2-1.2Z"></path></svg>Clients</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z"></path><path d="M7 9.5l3 2.5-3 2.5"></path><path d="M12.5 15H17"></path></svg>Terminal</button>
+<button><svg class="ic s21" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16"></path><path d="M4 12h16"></path><path d="M4 16.5h16"></path><path d="M9 5.4 A2.1 2.1 0 1 1 8.99 5.4 Z"></path><path d="M15 9.9 A2.1 2.1 0 1 1 14.99 9.9 Z"></path><path d="M7 14.4 A2.1 2.1 0 1 1 6.99 14.4 Z"></path></svg>System</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
