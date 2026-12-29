@@ -1,6 +1,8 @@
 package com.vivekkaushik.wrtpulse.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +20,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,6 +33,13 @@ fun Modifier.dashedBorder(color: Color, radius: Dp, strokeWidth: Dp = 1.dp): Mod
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
         ),
     )
+}
+
+/** A background that runs on behind the navigation bar, to the window's bottom edge. */
+@Composable
+fun Modifier.backgroundToEdge(color: Color): Modifier {
+    val navBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    return drawBehind { drawRect(color, size = size.copy(height = size.height + navBar)) }
 }
 
 /** Terminal caret: blinks in steps (1.1 s, no fade) per the motion spec. */

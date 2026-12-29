@@ -47,6 +47,7 @@ import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.styledFormat
 import com.vivekkaushik.wrtpulse.ui.styledResource
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.backgroundToEdge
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
@@ -68,7 +69,7 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
 
     LaunchedEffect(store) { store?.load() }
 
-    Column(Modifier.fillMaxSize().background(Wrt.DangerBg)) {
+    Column(Modifier.fillMaxSize().backgroundToEdge(Wrt.DangerBg)) {
         Row(
             Modifier
                 .fillMaxWidth()

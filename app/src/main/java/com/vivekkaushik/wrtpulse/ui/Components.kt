@@ -37,14 +37,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -688,7 +694,66 @@ fun HorizontalHairline(color: Color = Wrt.BorderHair) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** The bottom navigation's tabs. */
+/** The app's mark and name, after the way back when there is one. */
+@Composable
+fun LogoRow(onBack: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (onBack != null) {
+            Icon(
+                WrtIcons.ChevronLeft,
+                stringResource(R.string.common_back),
+                Modifier.size(18.dp).clickable(onClick = onBack),
+                tint = Wrt.TextPrimary,
+            )
+            Spacer(Modifier.width(3.dp))
+        }
+        Box(
+            Modifier
+                .size(28.dp)
+                .border(1.dp, Wrt.BorderIcon, RoundedCornerShape(8.dp))
+                .background(Wrt.BgCard, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) { RouterGlyph(20.dp) }
+        Text(stringResource(R.string.app_name), style = sans(13.5f, 650, letterSpacing = 0.01.em))
+    }
+}
+
+/** The left one of two panes. */
+val LeftPane = Modifier.widthIn(min = 360.dp).fillMaxWidth(0.4f)
+
+/**
+ * A setup screen in two panes: what is happening on the left, what to do about it on the right.
+ * Each side is centred, and scrolls once it is taller than the room above the keyboard.
+ */
+@Composable
+fun SetupPanes(
+    color: Color = Wrt.BgScreen,
+    lineColor: Color = Wrt.BorderHair,
+    top: @Composable () -> Unit = {},
+    left: @Composable ColumnScope.() -> Unit,
+    right: @Composable ColumnScope.() -> Unit,
+) {
+    Row(Modifier.fillMaxSize().background(color).safeDrawingPadding()) {
+        Column(LeftPane) {
+            Box(Modifier.height(64.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterStart) { top() }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 64.dp),
+                verticalArrangement = Arrangement.Center,
+                content = left,
+            )
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(lineColor))
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 608.dp).padding(24.dp), content = right)
+        }
+    }
+}
+
+/** The main tabs, along the bottom of a phone and down the left edge of a tablet. */
 enum class MainTab(@param:StringRes val label: Int) {
     Dashboard(R.string.tab_dashboard),
     Network(R.string.tab_network),
@@ -714,22 +779,44 @@ fun WrtBottomNav(current: MainTab, onSelect: (MainTab) -> Unit) {
         HorizontalHairline()
         Row(Modifier.fillMaxWidth().height(WrtBottomNavHeight - 1.dp)) {
             MainTab.entries.forEach { tab ->
-                val active = tab == current
-                val c = if (active) Wrt.AccentInk else Wrt.TextDim
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clickable { onSelect(tab) }
-                        .padding(top = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    val label = stringResource(tab.label)
-                    Icon(tabIcon(tab), label, Modifier.size(21.dp), tint = c)
-                    Text(label, style = sans(9.5f, if (active) 600 else 500, c))
-                }
+                NavTab(tab, tab == current, Modifier.weight(1f).clickable { onSelect(tab) }.padding(top = 9.dp))
             }
         }
+    }
+}
+
+/** Width of [WrtNavRail] including its hairline, for screens that budget their own width. */
+val WrtNavRailWidth = 80.dp
+
+/** The tabs on a tablet, in place of [WrtBottomNav]. */
+@Composable
+fun WrtNavRail(current: MainTab, onSelect: (MainTab) -> Unit) {
+    Column(
+        Modifier
+            .width(WrtNavRailWidth)
+            .fillMaxHeight()
+            .backgroundToEdge(Wrt.BorderHair)
+            .padding(end = 1.dp)
+            .backgroundToEdge(Wrt.BgBar)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        MainTab.entries.forEach { tab ->
+            NavTab(tab, tab == current, Modifier.fillMaxWidth().clickable { onSelect(tab) }.padding(vertical = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun NavTab(tab: MainTab, active: Boolean, modifier: Modifier) {
+    val c = if (active) Wrt.AccentInk else Wrt.TextDim
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        val label = stringResource(tab.label)
+        Icon(tabIcon(tab), label, Modifier.size(21.dp), tint = c)
+        Text(label, style = sans(9.5f, if (active) 600 else 500, c))
     }
 }
 

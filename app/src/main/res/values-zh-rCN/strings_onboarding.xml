@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">未分组</string>
     <string name="routers_cd_pin">置顶“%1$s”分组</string>
     <string name="routers_cd_unpin">取消置顶“%1$s”分组</string>
-    <string name="routers_empty">尚未保存任何路由器，请在下方添加。</string>
+    <string name="routers_empty">尚未保存任何路由器，请添加一台。</string>
     <string name="routers_no_match">没有与“%1$s”匹配的结果，请尝试名称、地址或型号。</string>
     <string name="routers_status_online">在线</string>
     <string name="routers_status_connecting">正在连接</string>

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -79,6 +81,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -92,6 +95,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -114,6 +118,7 @@ import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.BlinkingCaret
 import com.vivekkaushik.wrtpulse.ui.GhostButton
 import com.vivekkaushik.wrtpulse.ui.HorizontalHairline
+import com.vivekkaushik.wrtpulse.ui.MainTab
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.RevealAction
@@ -121,9 +126,12 @@ import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.SwipeToReveal
 import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.WrtNavRail
+import com.vivekkaushik.wrtpulse.ui.WrtNavRailWidth
 import com.vivekkaushik.wrtpulse.ui.dashedBorder
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPalette
 import kotlinx.coroutines.delay
@@ -319,6 +327,8 @@ private fun Pair<Dp, Dp>.at(squeeze: Float): Dp = lerp(second, first, squeeze)
 internal data class TermMetrics(
     val squeeze: Float,
     val showExtraKeys: Boolean,
+    /** How much bigger than a phone's the keys are drawn. */
+    val keyScale: Float,
 ) {
     val tabStrip = TAB_STRIP.at(squeeze)
     val extraKey = EXTRA_KEY.at(squeeze)
@@ -331,13 +341,13 @@ internal data class TermMetrics(
 }
 
 /** Height of everything but the output pane. Affine in [squeeze], which is what lets us solve it. */
-internal fun chromeHeight(squeeze: Float, extraKeys: Boolean): Dp {
+internal fun chromeHeight(squeeze: Float, extraKeys: Boolean, keyScale: Float = 1f): Dp {
     val strip = TAB_STRIP.at(squeeze) + 1.dp
     val extras =
         if (extraKeys) EXTRA_PAD.at(squeeze) * 2 + EXTRA_KEY.at(squeeze) + 2.dp else 0.dp
     val keyboard = KB_TOP.at(squeeze) + KB_BOTTOM.at(squeeze) +
         KEY.at(squeeze) * KEY_ROWS + KEY_GAP.at(squeeze) * (KEY_ROWS - 1)
-    return strip + extras + keyboard
+    return strip + (extras + keyboard) * keyScale
 }
 
 /** Content height the Terminal needs before anything has to shrink or hide. */
@@ -362,14 +372,14 @@ private fun monoAdvance(measurer: TextMeasurer): Float =
     measurer.measure(AnnotatedString("M".repeat(PROBE_CHARS)), TERM_TEXT).size.width / // i18n-keep: a glyph to measure the mono advance
         PROBE_CHARS.toFloat()
 
-internal fun termMetricsFor(available: Dp): TermMetrics {
+internal fun termMetricsFor(available: Dp, keyScale: Float = 1f): TermMetrics {
     // Ctrl/Esc/arrows matter more in a shell than tall letter keys, so they are the last thing
     // dropped — only when even the fully squeezed chrome cannot leave a readable output pane.
-    val extraKeys = chromeHeight(squeeze = 0f, extraKeys = true) + MIN_OUTPUT <= available
-    val floor = chromeHeight(0f, extraKeys)
-    val full = chromeHeight(1f, extraKeys)
+    val extraKeys = chromeHeight(squeeze = 0f, extraKeys = true, keyScale) + MIN_OUTPUT <= available
+    val floor = chromeHeight(0f, extraKeys, keyScale)
+    val full = chromeHeight(1f, extraKeys, keyScale)
     val squeeze = ((available - MIN_OUTPUT - floor) / (full - floor)).coerceIn(0f, 1f)
-    return TermMetrics(squeeze, extraKeys)
+    return TermMetrics(squeeze, extraKeys, keyScale)
 }
 
 /**
@@ -385,7 +395,7 @@ private fun rememberPtySize(width: Dp, height: Dp, metrics: TermMetrics): IntSiz
         val advance = monoAdvance(measurer)
         with(density) {
             val textWidth = (width - metrics.outputPad * 2 - CARET_RESERVE).toPx()
-            val textHeight = (height - chromeHeight(metrics.squeeze, metrics.showExtraKeys) -
+            val textHeight = (height - chromeHeight(metrics.squeeze, metrics.showExtraKeys, metrics.keyScale) -
                 metrics.outputPad * 2).toPx()
             IntSize(
                 (textWidth / advance).toInt().coerceAtLeast(TermEngine.MIN_COLS),
@@ -456,7 +466,13 @@ fun TerminalScreen(
     /** Stores a New or Edit dialog's snippet: true once it is saved, false when it wasn't. */
     onSaveSnippet: suspend (SnippetDraft) -> Boolean = { false },
     onDeleteSnippet: (SnippetEntity) -> Unit = {},
+    /** A tap on the rail, which a tablet draws in here so the keys can run under it. */
+    onTab: (MainTab) -> Unit = {},
+    /** Whether a tablet's keys are in two halves. Null until picked: the window's shape decides. */
+    splitKeys: Boolean? = null,
+    onSplitKeys: (Boolean) -> Unit = {},
 ) {
+    val tablet = LocalWindowLayout.current.tablet
     val scope = rememberCoroutineScope()
     val engine = sessions?.current
     var shift by remember { mutableStateOf(false) }
@@ -474,15 +490,18 @@ fun TerminalScreen(
 
     // A finger is down on the space bar and its space has not gone out yet: the bar types on
     // release, since until then the touch may turn into a drag. Not state — nothing draws it.
-    val spaceOwed = remember { booleanArrayOf(false) }
+    // Split keys have two bars.
+    val spaceOwed = remember { booleanArrayOf(false, false) }
 
     fun sendKey(text: String) {
         if (engine == null) return
         // Every other key types on touch. One struck while the space bar is still down, as
         // two thumbs do, would overtake the space, so the space goes out ahead of it.
-        if (spaceOwed[0]) {
-            spaceOwed[0] = false
-            sendKey(" ")
+        if (text != " ") spaceOwed.forEachIndexed { bar, owed ->
+            if (owed) {
+                spaceOwed[bar] = false
+                sendKey(" ")
+            }
         }
         val payload = keyPayload(text, ctrl, shift, alt)
         // Every modifier is one-shot: it applies to this key and lets go. In the symbol layer
@@ -496,13 +515,20 @@ fun TerminalScreen(
     // The height here is what is left after the system bars, the IME and the bottom nav, so
     // it is the honest budget the key rows have to fit inside.
     BoxWithConstraints(Modifier.fillMaxSize().background(Wrt.TermBg)) {
-        val metrics = termMetricsFor(maxHeight)
-        val pty = rememberPtySize(maxWidth, maxHeight, metrics)
+        val metrics = termMetricsFor(maxHeight, if (tablet) 1.2f else 1f)
+        val pty = rememberPtySize(if (tablet) maxWidth - WrtNavRailWidth else maxWidth, maxHeight, metrics)
+        val window = LocalWindowInfo.current.containerSize
+        val split = tablet && (splitKeys ?: (window.width > window.height))
+        // A half is 280 dp at the window's edge, where a thumb reaches; the rest stays empty.
+        val gap = if (split) 1f - 560.dp / maxWidth else 0f
         LaunchedEffect(sessions, pty) { sessions?.resize(pty.width, pty.height) }
-        // A terminal runs left to right whatever the system language: columns count from the
-        // left edge, and a mirrored layout would put the caret and the keys on the wrong side.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f)) {
+            if (tablet) WrtNavRail(MainTab.Terminal, onTab)
+            // A terminal runs left to right whatever the system language: columns count from the
+            // left edge, and a mirrored layout would put the caret and the keys on the wrong side.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(Modifier.weight(1f)) {
             // tab strip
             Row(
                 Modifier
@@ -580,6 +606,14 @@ fun TerminalScreen(
                     ) { Text("+", style = mono(11f, 400, Term.TextDim)) }
                 }
                 Spacer(Modifier.width(10.dp))
+                if (tablet) {
+                    Icon(
+                        WrtIcons.SplitKeyboard, stringResource(R.string.terminal_cd_split),
+                        Modifier.size(19.dp).toggleable(split, role = Role.Switch, onValueChange = onSplitKeys),
+                        tint = if (split) Term.Accent else Term.TextTertiary,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                }
                 if (engine != null) {
                     Icon(
                         WrtIcons.Paste, stringResource(R.string.common_cd_paste),
@@ -659,9 +693,17 @@ fun TerminalScreen(
             }
             }
             }
+            }
+            }
+            }
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+                LocalDensity provides Density(LocalDensity.current.density * metrics.keyScale),
+            ) {
             if (metrics.showExtraKeys) {
                 ExtraKeysRow(
                     metrics = metrics,
+                    gap = gap,
                     ctrl = ctrl,
                     alt = alt,
                     onCtrl = { ctrl = !ctrl },
@@ -671,6 +713,7 @@ fun TerminalScreen(
             }
             TerminalKeyboard(
                 metrics = metrics,
+                gap = gap,
                 shift = shift,
                 symbols = symbols,
                 onShift = { shift = !shift },
@@ -694,15 +737,15 @@ fun TerminalScreen(
                     sendKey(DEL)
                 },
                 onEnter = { sendKey("\r") },
-                onSpaceHeld = { held ->
+                onSpaceHeld = { bar, held ->
                     if (held) {
-                        spaceOwed[0] = true
-                    } else if (spaceOwed[0]) {
-                        spaceOwed[0] = false
+                        spaceOwed[bar] = true
+                    } else if (spaceOwed[bar]) {
+                        spaceOwed[bar] = false
                         sendKey(" ")
                     }
                 },
-                onSpaceDropped = { spaceOwed[0] = false },
+                onSpaceDropped = { bar -> spaceOwed[bar] = false },
                 // Straight to the shell: a drag is not a keystroke, so it neither takes an
                 // armed Ctrl, Alt or Shift nor uses it up before the key it was meant for.
                 onArrow = { direction ->
@@ -710,7 +753,7 @@ fun TerminalScreen(
                     if (engine != null) scope.launch { engine.send(arrow) }
                 },
             )
-        }
+            }
         }
         // snippets overlay — a black scrim in both themes, since what it dims is the terminal
         AnimatedVisibility(snippetsOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(140))) {
@@ -1404,9 +1447,17 @@ private fun SnippetField(
     )
 }
 
+/** [row] in two halves with a space between. The middle key of an odd row is in both, for either thumb. */
+internal fun splitRow(row: String): String {
+    val half = (row.length + 1) / 2
+    return row.take(half) + " " + row.takeLast(half)
+}
+
 @Composable
 private fun ExtraKeysRow(
     metrics: TermMetrics,
+    /** The part of the width left empty in the middle, 0 when the keys are not split. */
+    gap: Float,
     ctrl: Boolean,
     alt: Boolean,
     onCtrl: () -> Unit,
@@ -1425,6 +1476,7 @@ private fun ExtraKeysRow(
             ExtraKey("Ctrl", 1.4f, h, active = ctrl, onTap = onCtrl) // i18n-keep: key cap, as on a keyboard
             ExtraKey("Alt", 1.2f, h, active = alt, onTap = onAlt) // i18n-keep: key cap, as on a keyboard
             ExtraKey("|", 1f, h) { onKey("|") }
+            if (gap > 0f) Spacer(Modifier.fillMaxWidth(gap))
             ExtraKey("/", 1f, h) { onKey("/") }
             ExtraKey("-", 1f, h) { onKey("-") }
             ExtraKey("↑", 1f, h, repeat = true) { onKey(ESC + "[A") } // i18n-keep: arrow key escape sequence
@@ -1466,6 +1518,7 @@ private fun androidx.compose.foundation.layout.RowScope.ExtraKey(
 @Composable
 private fun TerminalKeyboard(
     metrics: TermMetrics,
+    gap: Float,
     shift: Boolean,
     symbols: Boolean,
     onShift: () -> Unit,
@@ -1474,9 +1527,9 @@ private fun TerminalKeyboard(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     /** True when a finger lands on the space bar; false when it lifts having typed a space. */
-    onSpaceHeld: (Boolean) -> Unit,
+    onSpaceHeld: (bar: Int, held: Boolean) -> Unit,
     /** The touch on the space bar became a drag, or was taken away: no space is owed for it. */
-    onSpaceDropped: () -> Unit,
+    onSpaceDropped: (bar: Int) -> Unit,
     /** One arrow key from a drag along the space bar: -1 for left, 1 for right. */
     onArrow: (Int) -> Unit,
 ) {
@@ -1498,23 +1551,34 @@ private fun TerminalKeyboard(
         }
         val row2 = if (symbols) "-/:;()$&@\"" else "asdfghjkl" // i18n-keep-all: keyboard layout
         val row3 = if (symbols) "#+='*<>!?~" else "zxcvbnm" // i18n-keep: keyboard layout
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            row1.forEach { c -> TermKey(shown(c, shift), 1f, h) { onKey(c.toString()) } }
+        val split = gap > 0f
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TermKeys(row1, gap, shift, h, onKey) }
+        Row(Modifier.padding(horizontal = if (symbols || split) 0.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TermKeys(row2, gap, shift, h, onKey)
         }
-        Row(Modifier.padding(horizontal = if (symbols) 0.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            row2.forEach { c -> TermKey(shown(c, shift), 1f, h) { onKey(c.toString()) } }
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TermKey(if (symbols) "=\\<" else "⇧", 1.4f, h, alt = true, small = symbols, activeAlt = shift, onTap = onShift)
-            row3.forEach { c -> TermKey(shown(c, shift), 1f, h) { onKey(c.toString()) } }
-            TermKey("⌫", 1.4f, h, alt = true, repeat = true, onTap = onBackspace)
+            TermKey(if (symbols) "=\\<" else "⇧", if (split) 1f else 1.4f, h, alt = true, small = symbols, activeAlt = shift, onTap = onShift)
+            TermKeys(row3, gap, shift, h, onKey)
+            TermKey("⌫", if (split) 1f else 1.4f, h, alt = true, repeat = true, onTap = onBackspace)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TermKey(if (symbols) "abc" else "?123", 1.6f, h, alt = true, small = true, onTap = onSymbols) // i18n-keep: keyboard layout
-            TermSpaceKey(5.5f, h, onSpaceHeld, onSpaceDropped, onArrow)
+            TermSpaceKey(if (split) 3.45f else 5.5f, h, { onSpaceHeld(0, it) }, { onSpaceDropped(0) }, onArrow)
+            if (split) {
+                Spacer(Modifier.fillMaxWidth(gap))
+                TermSpaceKey(2.35f, h, { onSpaceHeld(1, it) }, { onSpaceDropped(1) }, onArrow)
+            }
             TermKey(".", 1f, h) { onKey(".") }
             TermKeyEnter(1.6f, h, onEnter)
         }
+    }
+}
+
+/** A row's keys, in two halves when there is a [gap]. */
+@Composable
+private fun RowScope.TermKeys(row: String, gap: Float, shift: Boolean, height: Dp, onKey: (String) -> Unit) {
+    (if (gap > 0f) splitRow(row) else row).forEach { c ->
+        if (c == ' ') Spacer(Modifier.fillMaxWidth(gap)) else TermKey(shown(c, shift), 1f, height) { onKey(c.toString()) }
     }
 }
 

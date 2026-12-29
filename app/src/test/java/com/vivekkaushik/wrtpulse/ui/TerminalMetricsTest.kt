@@ -28,6 +28,15 @@ class TerminalMetricsTest {
     }
 
     @Test
+    fun `the smallest tablet in landscape has the room for bigger keys`() {
+        // 600 dp less the status bar and a navigation bar with buttons.
+        val m = termMetricsFor(528.dp, keyScale = 1.2f)
+        // The tab strip's 43 dp, and a phone's 221 dp of keys at 1.2.
+        val chrome = chromeHeight(m.squeeze, m.showExtraKeys, m.keyScale)
+        assertEquals(308.2f, chrome.value, 0.01f)
+    }
+
+    @Test
     fun `landscape squeezes the chrome instead of the output`() {
         // 3120x1440 at 640dpi, less the status bar and with the bottom nav dropped.
         val m = termMetricsFor(307.dp)

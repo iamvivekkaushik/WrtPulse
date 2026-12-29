@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -37,11 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.vivekkaushik.wrtpulse.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.data.LiveTicker
@@ -54,15 +59,26 @@ import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.dashedBorder
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 
 /**
  * Bottom-sheet host per the motion spec: scrim fades while the sheet springs up
- * (stiff spring, small overshoot).
+ * (stiff spring, small overshoot). A phone's sheet reaches both edges, a tablet's stops at 520 dp.
  */
 @Composable
 fun SheetHost(visible: Boolean, onDismiss: () -> Unit, sheet: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    val tablet = LocalWindowLayout.current.tablet
+    // A phone's page ends at the tab bar. A tablet's ends at the navigation bar, and the scrim and
+    // the sheet run on behind it.
+    val behind = if (tablet) WindowInsets.navigationBars.getBottom(density) else 0
+    Box(
+        Modifier.fillMaxSize().layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.offset(vertical = behind))
+            layout(placeable.width, placeable.height - behind) { placeable.place(0, 0) }
+        },
+    ) {
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(180))) {
             Box(
                 Modifier
@@ -84,11 +100,12 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, sheet: @Composable () -> 
             exit = slideOutVertically(tween(200)) { it },
         ) {
             Column(
-                Modifier
+                (if (tablet) Modifier.widthIn(max = 520.dp) else Modifier)
                     .fillMaxWidth()
                     .background(Wrt.BgSheet, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .border(1.dp, Wrt.BorderInput, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .navigationBarsPadding()
+                    .padding(bottom = with(density) { behind.toDp() })
             ) {
                 Box(
                     Modifier
@@ -102,7 +119,6 @@ fun SheetHost(visible: Boolean, onDismiss: () -> Unit, sheet: @Composable () -> 
                 // the density the sheet is laid out in: screenHeightDp is in the platform's dp,
                 // and the theme scales the density up to 1.35x, so on a Pixel Fold that figure
                 // was 16% taller than the window and the Apply button sat below the glass.
-                val density = LocalDensity.current
                 val windowHeight = LocalWindowInfo.current.containerSize.height
                 val maxHeight = (if (windowHeight > 0) (windowHeight / density.density).dp else 640.dp) * 0.86f
                 Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {

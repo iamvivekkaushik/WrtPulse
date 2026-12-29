@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,11 +47,14 @@ import com.vivekkaushik.wrtpulse.db.RouterEntity
 import com.vivekkaushik.wrtpulse.net.WrtRuntime
 import com.vivekkaushik.wrtpulse.ops.Alerts
 import com.vivekkaushik.wrtpulse.ui.GhostButton
+import com.vivekkaushik.wrtpulse.ui.LogoRow
 import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
+import com.vivekkaushik.wrtpulse.ui.SetupPanes
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.ThemePrefs
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
@@ -131,16 +136,28 @@ internal fun RouterPicker(
     var chosen by remember(routers) {
         mutableStateOf(routers?.firstOrNull { it.identity == current } ?: routers?.firstOrNull())
     }
-    Column(
-        Modifier.fillMaxSize().background(Wrt.BgScreen).safeDrawingPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    val twoPanes = LocalWindowLayout.current.twoPanes
+    val heading = @Composable {
         Text(title, style = sans(20f, 650))
         Text(
             intro,
             style = sans(13f, 400, Wrt.TextSecondary, lineHeight = 18.sp),
         )
+    }
+    val note = @Composable {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp)
+                .border(1.dp, Wrt.Amber.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                .background(Wrt.Amber.copy(alpha = 0.06f), RoundedCornerShape(13.dp))
+                .padding(horizontal = 13.dp, vertical = 12.dp),
+        ) {
+            Text(
+                cost,
+                style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
+            )
+        }
+    }
+    val choice = @Composable {
         when {
             routers == null -> Unit
             routers.isEmpty() -> {
@@ -172,21 +189,36 @@ internal fun RouterPicker(
                         }
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp)
-                        .border(1.dp, Wrt.Amber.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
-                        .background(Wrt.Amber.copy(alpha = 0.06f), RoundedCornerShape(13.dp))
-                        .padding(horizontal = 13.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        cost,
-                        style = sans(12f, 400, Wrt.AmberText, lineHeight = 17.sp),
-                    )
+                if (twoPanes) {
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(stringResource(R.string.common_cancel), Modifier.width(IntrinsicSize.Max).height(48.dp), onClick = onCancel)
+                        PrimaryButton(save, enabled = chosen != null) { chosen?.let(onPick) }
+                    }
+                } else {
+                    note()
+                    Spacer(Modifier.size(4.dp))
+                    PrimaryButton(save, enabled = chosen != null) { chosen?.let(onPick) }
+                    GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
                 }
-                Spacer(Modifier.size(4.dp))
-                PrimaryButton(save, enabled = chosen != null) { chosen?.let(onPick) }
-                GhostButton(stringResource(R.string.common_cancel), onClick = onCancel)
             }
         }
+    }
+    val spaced = Arrangement.spacedBy(10.dp)
+    if (twoPanes) SetupPanes(
+        top = { LogoRow() },
+        left = {
+            Column(verticalArrangement = spaced) {
+                heading()
+                if (!routers.isNullOrEmpty()) note()
+            }
+        },
+        right = { Column(verticalArrangement = spaced) { choice() } },
+    ) else Column(
+        Modifier.fillMaxSize().background(Wrt.BgScreen).safeDrawingPadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
+        verticalArrangement = spaced,
+    ) {
+        heading()
+        choice()
     }
 }

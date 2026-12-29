@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,10 +40,12 @@ import androidx.compose.ui.unit.sp
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.data.Demo
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
+import com.vivekkaushik.wrtpulse.ui.SetupPanes
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import kotlinx.coroutines.launch
 
@@ -57,12 +60,8 @@ fun HostKeyScreen(
     onDisconnect: () -> Unit,
     onTrust: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Wrt.DangerBg)
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp)
-    ) {
+    val twoPanes = LocalWindowLayout.current.twoPanes
+    val warning: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusDot(Wrt.Red, 7.dp)
             Text(stringResource(R.string.hostkey_blocked), style = mono(10f, 600, Wrt.Red, letterSpacing = 0.16.em))
@@ -78,6 +77,8 @@ fun HostKeyScreen(
             style = sans(13f, 400, Wrt.DangerBody, lineHeight = 21.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
+    }
+    val decision: @Composable ColumnScope.() -> Unit = {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -103,7 +104,7 @@ fun HostKeyScreen(
             style = sans(12.5f, 400, Wrt.DangerBody, lineHeight = 19.sp),
             modifier = Modifier.padding(top = 14.dp),
         )
-        Spacer(Modifier.weight(1f))
+        Spacer(if (twoPanes) Modifier.height(22.dp) else Modifier.weight(1f))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -121,6 +122,16 @@ fun HostKeyScreen(
             modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
             textAlign = TextAlign.Center,
         )
+    }
+    if (twoPanes) SetupPanes(Wrt.DangerBg, Wrt.DangerCodeBorder, left = warning, right = decision)
+    else Column(
+        Modifier
+            .fillMaxSize()
+            .background(Wrt.DangerBg)
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp)
+    ) {
+        warning()
+        decision()
     }
 }
 

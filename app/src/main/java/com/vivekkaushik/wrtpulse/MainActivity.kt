@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -102,6 +103,8 @@ import com.vivekkaushik.wrtpulse.tile.tileRouter
 import com.vivekkaushik.wrtpulse.ui.MainTab
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNav
 import com.vivekkaushik.wrtpulse.ui.WrtBottomNavHeight
+import com.vivekkaushik.wrtpulse.ui.WrtNavRail
+import com.vivekkaushik.wrtpulse.ui.WrtNavRailWidth
 import com.vivekkaushik.wrtpulse.ui.makeRoomForKeyboard
 import com.vivekkaushik.wrtpulse.ui.screens.BackupScreen
 import com.vivekkaushik.wrtpulse.ui.screens.ClientsScreen
@@ -139,6 +142,7 @@ import com.vivekkaushik.wrtpulse.ui.screens.TerminalRoomyHeight
 import com.vivekkaushik.wrtpulse.ui.screens.TerminalScreen
 import com.vivekkaushik.wrtpulse.ui.screens.WifiSection
 import com.vivekkaushik.wrtpulse.ui.screens.initialTerminalLines
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.ThemePrefs
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.ui.theme.WrtPulseTheme
@@ -285,6 +289,8 @@ private fun WrtPulseApp() {
     var biometricEnabled by remember { mutableStateOf(prefs.getBoolean("biometric_gate", true)) } // i18n-keep: a prefs key
     /** Groups kept at the top of the router list. A set of names; a group is not a row of its own. */
     var pinnedGroups by remember { mutableStateOf(prefs.getStringSet("pinned_groups", emptySet()).orEmpty().toSet()) } // i18n-keep: a prefs key
+    /** The Terminal's keyboard in two halves on a tablet. Null until picked: the window's shape decides. */
+    var splitKeys by remember { mutableStateOf(prefs.all["split_keyboard"] as Boolean?) } // i18n-keep: a prefs key
     /** The one-time Play rating ask, and what it has counted on this phone so far. */
     val rate = remember { RatePrompt.of(context, prefs) }
     val uriHandler = LocalUriHandler.current
@@ -606,7 +612,7 @@ private fun WrtPulseApp() {
     var showSwitcher by remember { mutableStateOf(false) }
     var showDiff by remember { mutableStateOf(false) }
     var snippetsOpen by remember { mutableStateOf(false) }
-    /** The Terminal took the bottom nav's row (landscape), so its keys run down to the nav bar. */
+    /** The Terminal took the bottom nav's row (landscape, or a tablet), so its keys run down to the nav bar. */
     var terminalNavHidden by remember { mutableStateOf(false) }
     var logsOpen by remember { mutableStateOf(false) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
@@ -813,7 +819,7 @@ private fun WrtPulseApp() {
     val backdropBottom = when {
         dest == Dest.HostKey -> Wrt.DangerBg
         onTerminal && terminalNavHidden -> Wrt.TermBarBg
-        dest == Dest.Main -> Wrt.BgBar
+        dest == Dest.Main && !LocalWindowLayout.current.tablet -> Wrt.BgBar
         else -> Wrt.BgScreen
     }
     // The bar icons follow what is behind them rather than the theme alone: dark icons on a
@@ -960,15 +966,32 @@ private fun WrtPulseApp() {
                     )
                 }
                 Dest.Main -> CompositionLocalProvider(LocalLiveTelemetry provides telemetry) { BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val tablet = LocalWindowLayout.current.tablet
                     // In landscape the Terminal's key rows plus the nav bar leave the output
                     // pane nothing, so the nav gives up its row first. Measured before the nav
-                    // is dropped, so the two cannot flip each other back and forth.
+                    // is dropped, so the two cannot flip each other back and forth. On a tablet
+                    // the Terminal draws the rail itself, above keys that take the whole width.
                     val terminalNeedsTheRow = tab == MainTab.Terminal &&
-                        maxHeight - WrtBottomNavHeight < TerminalRoomyHeight
+                        (tablet || maxHeight - WrtBottomNavHeight < TerminalRoomyHeight)
                     // The backdrop under the navigation bar is drawn outside this box.
                     SideEffect { terminalNavHidden = terminalNeedsTheRow }
                     val navShown = !(tab == MainTab.Network && networkFullScreen) && !terminalNeedsTheRow
-                    Column(Modifier.fillMaxSize()) {
+                    val pickTab = { picked: MainTab ->
+                        // Clients again while a schedule is open goes back to the list.
+                        if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
+                        if (picked != MainTab.Clients) clientsList.removeState("clients") // i18n-keep: a saved-state key
+                        if (picked != MainTab.System) {
+                            logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
+                            servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
+                            schedulesOpen = false; journalOpen = false; alertsOpen = false
+                            countryOpen = false; sshKeysOpen = false; backupOpen = false
+                            rootPwOpen = false
+                            aboutOpen = false
+                        }
+                        tab = picked
+                    }
+                    if (navShown && tablet) WrtNavRail(tab, pickTab)
+                    Column(Modifier.fillMaxSize().padding(start = if (navShown && tablet) WrtNavRailWidth else 0.dp)) {
                         // The page ends at the keyboard's top edge while the keyboard is open,
                         // so a field low on it can be scrolled clear (#83). Only the page is
                         // shortened: the nav stays where it is, behind the keyboard, and its
@@ -976,7 +999,7 @@ private fun WrtPulseApp() {
                         // height. Its snippet search raises the keyboard too, and a shorter
                         // pane would squeeze the key rows and resize the live shell's pty.
                         val keyboardRoom = if (tab == MainTab.Terminal) Modifier
-                            else Modifier.makeRoomForKeyboard(alreadyCovered = if (navShown) WrtBottomNavHeight else 0.dp)
+                            else Modifier.makeRoomForKeyboard(alreadyCovered = if (navShown && !tablet) WrtBottomNavHeight else 0.dp)
                         Box(Modifier.weight(1f).then(keyboardRoom)) {
                             when (tab) {
                                 MainTab.Dashboard -> DashboardScreen(
@@ -1332,6 +1355,12 @@ private fun WrtPulseApp() {
                                         // cancel it; the dialog waits for the answer.
                                         onSaveSnippet = { draft -> scope.async { snippetStore.save(draft) }.await() },
                                         onDeleteSnippet = { s -> scope.launch { runCatching { snippetStore.delete(s.id) } } },
+                                        onTab = pickTab,
+                                        splitKeys = splitKeys,
+                                        onSplitKeys = { split ->
+                                            splitKeys = split
+                                            prefs.edit().putBoolean("split_keyboard", split).apply() // i18n-keep: a prefs key
+                                        },
                                     )
                                 }
                                 MainTab.System -> if (aboutOpen) {
@@ -1566,22 +1595,7 @@ private fun WrtPulseApp() {
                                 }
                             }
                         }
-                        if (navShown) {
-                            WrtBottomNav(current = tab) { picked ->
-                                // Clients again while a schedule is open goes back to the list.
-                                if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
-                                if (picked != MainTab.Clients) clientsList.removeState("clients") // i18n-keep: a saved-state key
-                                if (picked != MainTab.System) {
-                                    logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
-                                    servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
-                                    schedulesOpen = false; journalOpen = false; alertsOpen = false
-                                    countryOpen = false; sshKeysOpen = false; backupOpen = false
-                                    rootPwOpen = false
-                                    aboutOpen = false
-                                }
-                                tab = picked
-                            }
-                        }
+                        if (navShown && !tablet) WrtBottomNav(tab, pickTab)
                     }
                 } }
             }

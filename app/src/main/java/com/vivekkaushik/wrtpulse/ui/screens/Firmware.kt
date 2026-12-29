@@ -58,6 +58,7 @@ import com.vivekkaushik.wrtpulse.ui.PrimaryButton
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
+import com.vivekkaushik.wrtpulse.ui.backgroundToEdge
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
@@ -796,7 +797,7 @@ private fun FlashConfirmPanel(store: FirmwareStore, onCancel: () -> Unit, onResu
     val scope = rememberCoroutineScope()
     val version = store.check?.versionTo?.substringBefore(" ")
     val router = store.board?.hostname?.ifBlank { null }
-    Column(Modifier.fillMaxSize().background(Wrt.DangerBg)) {
+    Column(Modifier.fillMaxSize().backgroundToEdge(Wrt.DangerBg)) {
         Row(
             Modifier.fillMaxWidth().height(52.dp).background(Wrt.DangerCode).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

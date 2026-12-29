@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,11 +32,13 @@ import androidx.annotation.StringRes
 import com.vivekkaushik.wrtpulse.BuildConfig
 import com.vivekkaushik.wrtpulse.R
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
+import com.vivekkaushik.wrtpulse.ui.LeftPane
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.SectionLabel
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 
 /** One third-party library the app ships with. Versions come from BuildConfig, see [AppLibraries]. */
@@ -135,7 +139,9 @@ object AppLinks {
 @Composable
 fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
     val uri = LocalUriHandler.current
-    Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+    val twoPanes = LocalWindowLayout.current.twoPanes
+    Row(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+    Column(if (twoPanes) LeftPane else Modifier.weight(1f)) {
         FormTopBar(stringResource(R.string.system_row_about), onBack)
         Column(
             Modifier
@@ -171,19 +177,36 @@ fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
                 LinkRow(stringResource(R.string.about_link_privacy), AppLinks.PRIVACY, last = true) { uri.openUri(AppLinks.PRIVACY) }
             }
 
-            SectionLabel(stringResource(R.string.about_section_libraries), tracking = 0.14)
-            Text(
-                stringResource(R.string.about_libraries_note),
-                style = sans(10.5f, 400, Wrt.TextDim),
-            )
-            AboutCard {
-                AppLibraries.all.forEachIndexed { i, lib ->
-                    LibraryRow(lib, last = i == AppLibraries.all.lastIndex) { uri.openUri(lib.url) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+            if (!twoPanes) Libraries()
         }
     }
+    if (twoPanes) {
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Wrt.BorderHair))
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { Libraries() }
+    }
+    }
+}
+
+@Composable
+private fun Libraries() {
+    val uri = LocalUriHandler.current
+    SectionLabel(stringResource(R.string.about_section_libraries), tracking = 0.14)
+    Text(
+        stringResource(R.string.about_libraries_note),
+        style = sans(10.5f, 400, Wrt.TextDim),
+    )
+    AboutCard {
+        AppLibraries.all.forEachIndexed { i, lib ->
+            LibraryRow(lib, last = i == AppLibraries.all.lastIndex) { uri.openUri(lib.url) }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
 }
 
 @Composable

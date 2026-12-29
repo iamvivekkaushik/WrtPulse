@@ -3,6 +3,7 @@ package com.vivekkaushik.wrtpulse.ui
 import com.vivekkaushik.wrtpulse.ui.screens.SpaceDrag
 import com.vivekkaushik.wrtpulse.ui.screens.keyPayload
 import com.vivekkaushik.wrtpulse.ui.screens.movedTo
+import com.vivekkaushik.wrtpulse.ui.screens.splitRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -103,5 +104,11 @@ class TerminalKeysTest {
         val (back, keys) = out.to(113f)
         assertEquals(-2, keys)
         assertEquals(114f, back.anchor)
+    }
+
+    @Test
+    fun `a split row has the middle key of an odd row in both halves`() {
+        assertEquals("qwert yuiop", splitRow("qwertyuiop"))
+        assertEquals("asdfg ghjkl", splitRow("asdfghjkl"))
     }
 }

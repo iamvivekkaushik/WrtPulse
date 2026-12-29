@@ -26,7 +26,7 @@
     <!-- %1$s: the group's name. -->
     <string name="routers_cd_pin">pin %1$s</string>
     <string name="routers_cd_unpin">unpin %1$s</string>
-    <string name="routers_empty">No routers saved yet — add one below.</string>
+    <string name="routers_empty">No routers saved yet — add one.</string>
     <!-- %1$s: what was typed. -->
     <string name="routers_no_match">Nothing matches “%1$s” — try a name, address or model.</string>
     <!-- A router's state, beside its dot. -->

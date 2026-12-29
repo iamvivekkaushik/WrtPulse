@@ -14,6 +14,7 @@
     <string name="snippets_cost_dnsmasq">DNS und DHCP pausieren, während dnsmasq neu startet: Namensauflösungen im Netzwerk schlagen kurz fehl.</string>
     <string name="snippets_cost_wireguard_key">Es zeigt einen privaten WireGuard-Schlüssel auf dem Bildschirm, wo ihn jeder lesen kann, der dieses Smartphone sieht.</string>
     <string name="terminal_cd_snippets">Snippets</string>
+    <string name="terminal_cd_split">geteilte Tastatur</string>
     <string name="terminal_reconnecting">Verbindet neu…</string>
     <string name="terminal_reconnect">Neu verbinden</string>
     <string name="terminal_shell_exited">Die Shell wurde beendet.</string>

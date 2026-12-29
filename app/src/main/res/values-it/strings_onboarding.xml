@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Senza gruppo</string>
     <string name="routers_cd_pin">fissa il gruppo %1$s</string>
     <string name="routers_cd_unpin">non fissare più il gruppo %1$s</string>
-    <string name="routers_empty">Ancora nessun router salvato — aggiungine uno qui sotto.</string>
+    <string name="routers_empty">Ancora nessun router salvato — aggiungine uno.</string>
     <string name="routers_no_match">Nessun risultato per «%1$s» — prova con un nome, un indirizzo o un modello.</string>
     <string name="routers_status_online">online</string>
     <string name="routers_status_connecting">in connessione</string>
