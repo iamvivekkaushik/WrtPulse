@@ -1620,6 +1620,8 @@ fun NetworkHomeScreen(
     wireguard: com.vivekkaushik.wrtpulse.data.WireGuardStore? = null,
     onOpenAdblock: () -> Unit = {},
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
+    onOpenDnsRecords: () -> Unit = {},
+    dnsRecords: com.vivekkaushik.wrtpulse.data.DnsRecordsStore? = null,
     onOpenLinkTest: () -> Unit = {},
     selected: Any? = null,
 ) {
@@ -1634,6 +1636,7 @@ fun NetworkHomeScreen(
     androidx.compose.runtime.LaunchedEffect(wireguard) { wireguard?.load() }
     // The same for the ad-blocking card: adblock's status, which is cheap. Its report isn't read here.
     androidx.compose.runtime.LaunchedEffect(adblock) { adblock?.load() }
+    androidx.compose.runtime.LaunchedEffect(dnsRecords) { dnsRecords?.load() }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         com.vivekkaushik.wrtpulse.ui.ConnectionTopBar(
             routerName = routerName,
@@ -1844,6 +1847,35 @@ fun NetworkHomeScreen(
                     )
                 }
                 if (firewall != null && firewall.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
+                Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, if (selected == WifiRoute.DnsRecords) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.DnsRecords) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
+                    .clickable(onClick = onOpenDnsRecords)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(WrtIcons.Tag, null, Modifier.size(19.dp), tint = Wrt.AccentInk)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.dnsrec_title), style = sans(14.5f, 650))
+                    Text(
+                        when {
+                            dnsRecords == null -> stringResource(R.string.network_hub_not_connected)
+                            !dnsRecords.loaded -> dnsRecords.error?.resolve() ?: stringResource(R.string.network_hub_reading)
+                            else -> com.vivekkaushik.wrtpulse.ops.DnsRecords.hubSummary(dnsRecords.state).resolve()
+                        },
+                        style = mono(10.5f, 500, Wrt.TextDim),
+                        modifier = Modifier.padding(top = 3.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (dnsRecords != null && dnsRecords.pendingCount > 0) StatusDot(Wrt.AccentInk, 6.dp)
                 Icon(WrtIcons.ChevronRight, null, Modifier.size(14.dp), tint = Wrt.TextDim)
             }
             Row(
@@ -2138,6 +2170,8 @@ private sealed interface WifiRoute {
     data object Lan : WifiRoute
     data object Wan : WifiRoute
     data object Firewall : WifiRoute
+    /** DNS records: a hub page, so the tab bar stays. */
+    data object DnsRecords : WifiRoute
     /** DNS ad-blocking: a hub page, so the tab bar stays. */
     data object Adblock : WifiRoute
     data object LinkTest : WifiRoute
@@ -2173,6 +2207,7 @@ fun WifiSection(
     sqm: com.vivekkaushik.wrtpulse.data.SqmStore? = null,
     ddns: com.vivekkaushik.wrtpulse.data.DdnsStore? = null,
     dns: com.vivekkaushik.wrtpulse.data.DnsStore? = null,
+    dnsRecords: com.vivekkaushik.wrtpulse.data.DnsRecordsStore? = null,
     live: com.vivekkaushik.wrtpulse.data.Telemetry?,
     liveLatencyMs: Int?,
     routerName: String,
@@ -2215,7 +2250,7 @@ fun WifiSection(
     val fullScreen = route !is WifiRoute.Home && route !is WifiRoute.Interfaces &&
         route !is WifiRoute.Lan && route !is WifiRoute.Wan && route !is WifiRoute.Firewall &&
         route !is WifiRoute.Routes && route !is WifiRoute.Mesh && route !is WifiRoute.WireGuard &&
-        route !is WifiRoute.Adblock && route !is WifiRoute.LinkTest
+        route !is WifiRoute.DnsRecords && route !is WifiRoute.Adblock && route !is WifiRoute.LinkTest
     // The join in progress, if any. Lives here so a recomposition of the route does not lose it.
     var join by remember { mutableStateOf<com.vivekkaushik.wrtpulse.data.MeshJoin?>(null) }
     // The cable setup a join through the primary came from, for its persist and its release.
@@ -2277,6 +2312,7 @@ fun WifiSection(
         WifiRoute.Wan -> WifiRoute.Wan
         WifiRoute.Interfaces, is WifiRoute.Radio, is WifiRoute.ClientScan, is WifiRoute.ClientJoin, is WifiRoute.ApForm -> WifiRoute.Interfaces
         WifiRoute.Firewall -> WifiRoute.Firewall
+        WifiRoute.DnsRecords -> WifiRoute.DnsRecords
         WifiRoute.Adblock -> WifiRoute.Adblock
         WifiRoute.LinkTest -> WifiRoute.LinkTest
         WifiRoute.WireGuard -> WifiRoute.WireGuard
@@ -2311,6 +2347,8 @@ fun WifiSection(
             wireguard = wireguard,
             onOpenAdblock = { openHub(WifiRoute.Adblock) },
             adblock = adblock,
+            onOpenDnsRecords = { openHub(WifiRoute.DnsRecords) },
+            dnsRecords = dnsRecords,
             onOpenLinkTest = { openHub(WifiRoute.LinkTest) },
             selected = selected,
         )
@@ -2321,6 +2359,11 @@ fun WifiSection(
             is WifiRoute.Home -> hub(null)
             is WifiRoute.LinkTest -> LinkTestScreen(
                 store = linkTest,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+            )
+            is WifiRoute.DnsRecords -> DnsRecordsScreen(
+                store = dnsRecords,
                 latencyMs = liveLatencyMs ?: ticker.latencyMs,
                 onBack = rootBack,
             )

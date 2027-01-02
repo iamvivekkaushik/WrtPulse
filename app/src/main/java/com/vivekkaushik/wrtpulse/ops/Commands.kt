@@ -3649,6 +3649,53 @@ object Commands {
     }
 
     // -----------------------------------------------------------------------
+    // DNS records (LuCI Network › DNS › DNS Records)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Reads DNS record sections (`domain`, `cname`, `mxhost`, `srvhost`, `dnsrr`), dnsmasq's
+     * local-domain options, DHCP reservations/leases (for device picking and known-host checks),
+     * the OpenWrt release (DNS-RR requires 24.10+), and uncommitted `dhcp` change count.
+     */
+    val DNS_RECORDS_STATE: String = sectioned(
+        listOf(
+            "dhcp" to "uci -q -X show dhcp 2>/dev/null | grep -E " +
+                "\"^dhcp\\.[^.=]+=(dnsmasq|domain|cname|mxhost|srvhost|dnsrr|host)\\\$" +
+                "|^dhcp\\.[^.=]+\\.(name|ip|mac|cname|target|domain|relay|pref|srv|port|class|weight|rrname|rrnumber|hexdata|expandhosts|local)=\" || true",
+            "leases" to "cat /tmp/dhcp.leases 2>/dev/null || true",
+            "board" to "$BOARD 2>/dev/null || echo '{}'",
+            "changes" to "uci -q changes dhcp 2>/dev/null | wc -l",
+        )
+    )
+
+    private const val REC_SEC = "(?:[A-Za-z0-9_]{1,64}|@(?:domain|cname|mxhost|srvhost|dnsrr)\\[\\d+])"
+    private const val REC_TYPE = "(?:domain|cname|mxhost|srvhost|dnsrr)"
+    private const val REC_OPT = "(?:name|ip|cname|target|domain|relay|pref|srv|port|class|weight|rrname|rrnumber|hexdata)"
+    private const val REC_DEL_OPT = "(?:pref|class|weight|hexdata)"
+
+    private val DNS_RECORD_OP = Regex(
+        "^(?:set dhcp\\.[A-Za-z0-9_]{1,64}=$REC_TYPE" +
+            "|set dhcp\\.$REC_SEC\\.$REC_OPT='[^'\\r\\n]{0,1024}'" +
+            "|delete dhcp\\.$REC_SEC" +
+            "|delete dhcp\\.$REC_SEC\\.$REC_DEL_OPT)$"
+    )
+
+    /** A DNS record batch line the whitelist takes. */
+    fun dnsRecordOpAllowed(op: String): Boolean = DNS_RECORD_OP.matches(op)
+
+    /**
+     * Applies staged DNS record ops from stdin, commits `dhcp`, and restarts dnsmasq only if
+     * the batch and commit succeeded.
+     */
+    fun dnsRecordsApply(ops: List<String>): String {
+        require(ops.all { dnsRecordOpAllowed(it) }) { "not a dns record line: $ops" }
+        return "uci batch && uci commit dhcp && /etc/init.d/dnsmasq restart </dev/null >/dev/null 2>&1"
+    }
+
+    /** The batch [dnsRecordsApply] reads on stdin. */
+    fun dnsRecordsBatch(ops: List<String>): ByteArray = (ops.joinToString("\n") + "\n").toByteArray()
+
+    // -----------------------------------------------------------------------
     // Usage history — Clients › Usage (#19)
     // -----------------------------------------------------------------------
 

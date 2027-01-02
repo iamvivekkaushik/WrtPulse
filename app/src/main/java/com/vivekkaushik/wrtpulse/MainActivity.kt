@@ -401,6 +401,8 @@ private fun WrtPulseApp() {
     // Upstream DNS and DNS over HTTPS: read once each time Internet & WAN's hub shows, for its
     // row, and when its page opens. Apply and the lookup run in the app's scope, like DDNS's.
     val dnsStore = remember(session) { session?.let { DnsStore(it, scope) } }
+    // Local DNS records (domain, cname, mxhost, srvhost, dnsrr).
+    val dnsRecordsStore = remember(session) { session?.let { com.vivekkaushik.wrtpulse.data.DnsRecordsStore(it, scope) } }
     // Backups live in app-private storage. The store lists them on creation so the System
     // row can say when the last one was taken without the screen being opened.
     val backupStore = remember(session) { session?.let { BackupStore(it, File(context.filesDir, "backups")) } } // i18n-keep: a directory name
@@ -432,6 +434,7 @@ private fun WrtPulseApp() {
         sqmStore?.beforeApply = hook
         ddnsStore?.beforeApply = hook
         dnsStore?.beforeApply = hook
+        dnsRecordsStore?.beforeApply = hook
         wgStore?.beforeApply = hook
     }
     // The app's own public key, so the keys screen can recognise the entry it is signed in
@@ -565,7 +568,7 @@ private fun WrtPulseApp() {
     LaunchedEffect(usageStore, inventory) {
         usageStore?.onRead = { s -> inventory?.usePeriodBase(com.vivekkaushik.wrtpulse.ops.Usage.periodBase(s), s.clock) }
     }
-    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, usageStore, sqmStore, ddnsStore, dnsStore) {
+    LaunchedEffect(wifiStore, lanStore, wanStore, routeStore, firewallStore, timeStore, upnpStore, usageStore, sqmStore, ddnsStore, dnsStore, dnsRecordsStore) {
         val hook: (Boolean) -> Unit = { kept -> rate.applied(kept) }
         wifiStore?.afterApply = hook
         lanStore?.afterApply = hook
@@ -578,6 +581,7 @@ private fun WrtPulseApp() {
         sqmStore?.afterApply = hook
         ddnsStore?.afterApply = hook
         dnsStore?.afterApply = hook
+        dnsRecordsStore?.afterApply = hook
     }
     LaunchedEffect(telemetry) { telemetry?.let { t -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { t.run() } } }
     LaunchedEffect(inventory) { inventory?.let { inv -> lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inv.run() } } }
@@ -1052,6 +1056,7 @@ private fun WrtPulseApp() {
                                     sqm = sqmStore,
                                     ddns = ddnsStore,
                                     dns = dnsStore,
+                                    dnsRecords = dnsRecordsStore,
                                     live = telemetry,
                                     liveLatencyMs = telemetry?.latencyMs,
                                     routerName = currentRouter,

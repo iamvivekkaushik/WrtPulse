@@ -302,6 +302,12 @@ object WrtIcons {
 
     /** DNS ad-blocking on the Network tab: a funnel, for what gets filtered out. */
     val Funnel = stroked("funnel", 1.7f, "M4 5.5h16l-6 7.2V18l-4 2v-7.3z")
+    /** DNS records on the Network tab: a name tag. */
+    val Tag = stroked(
+        "tag", 1.6f,
+        "M4 5.5A1.5 1.5 0 0 1 5.5 4h6.2a2 2 0 0 1 1.4.6l6.3 6.3a2 2 0 0 1 0 2.8l-5.7 5.7a2 2 0 0 1-2.8 0L4.6 13.1a2 2 0 0 1-.6-1.4Z",
+        "M8.6 7.4 A1.2 1.2 0 1 1 8.59 7.4 Z",
+    )
     /** System › Alerts (#17) and the notification permission row. */
     val Bell = stroked("bell", 1.6f, "M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14Z", "M10 20.5a2 2 0 0 0 4 0")
     /** A dial with its needle: the link test. */
