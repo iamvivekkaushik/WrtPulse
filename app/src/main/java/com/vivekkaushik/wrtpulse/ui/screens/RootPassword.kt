@@ -65,7 +65,7 @@ fun RootPasswordScreen(
     store: RootPasswordStore?,
     routerName: String,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpenSshKeys: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()

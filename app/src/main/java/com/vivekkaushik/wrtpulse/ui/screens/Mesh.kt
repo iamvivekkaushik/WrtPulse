@@ -143,7 +143,7 @@ fun MeshScreen(
     hooks: MeshHooks,
     latencyMs: Int?,
     routerName: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onJoin: (RouterEntity) -> Unit,
     onLeave: () -> Unit,
     onAddNode: () -> Unit = {},

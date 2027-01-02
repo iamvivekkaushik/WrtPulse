@@ -86,7 +86,7 @@ private const val TOP_SHOWN = 5
  * install it.
  */
 @Composable
-fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: () -> Unit) {
+fun AdblockScreen(store: AdblockStore?, latencyMs: Int, onBack: (() -> Unit)?) {
     var installOpen by remember { mutableStateOf(false) }
     // The allow field outlives a re-read, and a tap on a blocked name fills it.
     var field by remember { mutableStateOf("") }

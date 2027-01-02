@@ -91,7 +91,7 @@ const val WG_REFRESH_MS = 5_000L
  * no router the demo router's wg0 shows, and its Add peer runs the whole flow on the phone.
  */
 @Composable
-fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: () -> Unit) {
+fun WireGuardScreen(store: WireGuardStore?, latencyMs: Int, onBack: (() -> Unit)?) {
     val demo = remember { DemoWgPeers() }
     val host: WgPeerHost = store ?: demo
     val scope = rememberCoroutineScope()

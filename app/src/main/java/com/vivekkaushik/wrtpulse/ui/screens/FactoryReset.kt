@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
  * the last three seconds of that, not a substitute for it.
  */
 @Composable
-fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
+fun FactoryResetScreen(store: ResetStore?, onBack: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<Outcome?>(null) }
     var backup by remember { mutableStateOf<Outcome?>(null) }
@@ -79,11 +79,13 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                WrtIcons.ChevronLeft, stringResource(R.string.common_back),
-                Modifier.size(18.dp).clickable(onClick = onBack),
-                tint = Wrt.DangerText,
-            )
+            if (onBack != null) {
+                Icon(
+                    WrtIcons.ChevronLeft, stringResource(R.string.common_back),
+                    Modifier.size(18.dp).clickable(onClick = onBack),
+                    tint = Wrt.DangerText,
+                )
+            }
             Text(stringResource(R.string.reset_title), style = sans(15f, 650, Wrt.DangerText), modifier = Modifier.weight(1f))
             Text(
                 stringResource(R.string.reset_danger_zone),
@@ -160,11 +162,13 @@ fun FactoryResetScreen(store: ResetStore?, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Box(
-                Modifier.fillMaxWidth().height(38.dp).clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.DangerOutlineText))
+            if (onBack != null) {
+                Box(
+                    Modifier.fillMaxWidth().height(38.dp).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(R.string.common_cancel), style = sans(13f, 600, Wrt.DangerOutlineText))
+                }
             }
         }
     }

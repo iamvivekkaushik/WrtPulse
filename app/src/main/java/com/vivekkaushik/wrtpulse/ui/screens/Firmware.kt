@@ -74,7 +74,7 @@ import java.io.File
 fun FirmwareScreen(
     store: FirmwareStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current

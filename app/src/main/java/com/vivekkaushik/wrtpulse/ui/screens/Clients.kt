@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollState as rememberHScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,11 +81,13 @@ import com.vivekkaushik.wrtpulse.ops.Schedules
 import com.vivekkaushik.wrtpulse.ui.ConnectionTopBar
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
+import com.vivekkaushik.wrtpulse.ui.LeftPane
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.SignalBars
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 
 @Composable
@@ -113,6 +117,8 @@ fun ClientsScreen(
      */
     blockReviewMac: String? = null,
     onBlockReviewClosed: () -> Unit = {},
+    detail: (@Composable () -> Unit)? = null,
+    onClientSelected: () -> Unit = {},
 ) {
     // Saveable, so that a trip into a client's schedule and back finds the card, the filter and
     // the sort as they were (MainActivity holds them only for that trip).
@@ -169,7 +175,8 @@ fun ClientsScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val twoPanes = LocalWindowLayout.current.twoPanes
+    val listContent: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
             ConnectionTopBar(
                 routerName = routerName,
@@ -240,14 +247,23 @@ fun ClientsScreen(
                         // client if a row does move — a device joining or leaving above it.
                         key(client.mac) {
                             val expandable = live != null || (!client.blocked && !client.offline)
-                            if (client.mac == expandKey && expandable) {
+                            if (!twoPanes && client.mac == expandKey && expandable) {
                                 ExpandedClientCard(
                                     client, ticker, live, onRename,
                                     onPause = { c, report -> pauseFor = c to report; pauseOpenings++; pauseOpen = true },
                                     onSchedule = onSchedule,
                                 )
                             } else {
-                                ClientRow(client, onClick = { if (expandable) expandedMac = client.mac })
+                                ClientRow(
+                                    client,
+                                    selected = twoPanes && detail == null && client.mac == expandKey,
+                                    onClick = {
+                                        if (expandable) {
+                                            expandedMac = client.mac
+                                            onClientSelected()
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
@@ -262,6 +278,42 @@ fun ClientsScreen(
                     Spacer(Modifier.height(12.dp))
                 }
             }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (twoPanes) {
+            val selectedClient = shown.firstOrNull { it.mac == expandKey }
+                ?.takeIf { live != null || (!it.blocked && !it.offline) }
+            Row(Modifier.fillMaxSize()) {
+                Box(LeftPane) { listContent() }
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Wrt.BorderHair))
+                Box(Modifier.weight(1f).fillMaxHeight().background(Wrt.BgScreen)) {
+                    when {
+                        detail != null -> detail()
+                        selectedClient != null -> key(selectedClient.mac) {
+                            ExpandedClientCard(
+                                selectedClient, ticker, live, onRename,
+                                onPause = { c, report -> pauseFor = c to report; pauseOpenings++; pauseOpen = true },
+                                onSchedule = onSchedule,
+                                pane = true,
+                            )
+                        }
+                        else -> Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxWidth().height(52.dp).background(Wrt.BgBar))
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                if (live != null && shown.isEmpty()) {
+                                    Text(
+                                        stringResource(if (live.stale) R.string.clients_waiting else R.string.clients_nothing_here),
+                                        style = mono(11f, 500, Wrt.TextDim),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            listContent()
         }
         // The review an alert's Block opens. Kept while it slides away, like the pause sheet.
         var reviewing by remember { mutableStateOf<String?>(null) }
@@ -582,6 +634,7 @@ private fun ExpandedClientCard(
     onRename: (mac: String, name: String) -> Unit,
     onPause: (Client, report: (Outcome) -> Unit) -> Unit = { _, _ -> },
     onSchedule: (Client) -> Unit = {},
+    pane: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var actionMsg by remember(client.mac) { mutableStateOf<Outcome?>(null) }
@@ -640,37 +693,40 @@ private fun ExpandedClientCard(
             then = { runAction { live.wake(client.mac) } },
         )
     }
-    Column(
-        Modifier
-            .padding(horizontal = 10.dp)
-            .fillMaxWidth()
-            .border(1.dp, (if (pause != null || client.bedtime) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-            .background(Wrt.BgCard, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 13.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            ClientLinkIcon(client)
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(client.name, style = sans(14f, 650))
-                    if (client.editable) Icon(WrtIcons.Pencil, stringResource(R.string.clients_cd_rename), Modifier.size(11.dp), tint = Wrt.TextDim)
+    val body: @Composable () -> Unit = {
+        if (!pane) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                ClientLinkIcon(client)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(client.name, style = sans(14f, 650))
+                        if (client.editable) Icon(WrtIcons.Pencil, stringResource(R.string.clients_cd_rename), Modifier.size(11.dp), tint = Wrt.TextDim)
+                    }
+                    Text(
+                        "${client.ip} · ${client.mac}",
+                        style = mono(9f, 500, Wrt.TextDim),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
                 }
-                Text(
-                    "${client.ip} · ${client.mac}",
-                    style = mono(9f, 500, Wrt.TextDim),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
+                if (pause != null) {
+                    MonoTag(stringResource(R.string.clients_tag_paused), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                }
+                if (client.staticIp != null) {
+                    MonoTag(stringResource(R.string.clients_tag_static), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
+                }
+                if (client.network.isNotEmpty()) MonoTag(client.network, size = 9f)
             }
-            if (pause != null) {
-                MonoTag(stringResource(R.string.clients_tag_paused), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
-            }
-            if (client.staticIp != null) {
-                MonoTag(stringResource(R.string.clients_tag_static), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
-            }
-            if (client.network.isNotEmpty()) MonoTag(client.network, size = 9f)
+        } else {
+            Text(
+                "${client.ip} · ${client.mac}",
+                style = mono(10.5f, 500, Wrt.TextDim),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (client.staticIp != null && client.staticIp != client.ip) {
             // The reservation only takes effect on the client's next DHCP renewal.
@@ -845,6 +901,49 @@ private fun ExpandedClientCard(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+    if (pane) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .background(Wrt.BgBar)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(client.name, style = sans(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (client.editable) {
+                    Icon(
+                        WrtIcons.Pencil,
+                        stringResource(R.string.clients_cd_rename),
+                        Modifier.size(13.dp).let { if (live != null) it.clickable { renameOpen = true } else it },
+                        tint = Wrt.TextDim,
+                    )
+                }
+                FlexSpacer()
+                if (pause != null) {
+                    MonoTag(stringResource(R.string.clients_tag_paused), color = Wrt.Amber, border = Wrt.Amber.copy(alpha = 0.45f), size = 9f)
+                }
+                if (client.staticIp != null) {
+                    MonoTag(stringResource(R.string.clients_tag_static), color = Wrt.Blue, border = Wrt.Blue.copy(alpha = 0.45f), size = 9f)
+                }
+                if (client.network.isNotEmpty()) MonoTag(client.network, size = 9f)
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            ) { body() }
+        }
+    } else {
+        Column(
+            Modifier
+                .padding(horizontal = 10.dp)
+                .fillMaxWidth()
+                .border(1.dp, (if (pause != null || client.bedtime) Wrt.Amber else Wrt.AccentInk).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        ) { body() }
     }
 }
 
@@ -1068,11 +1167,18 @@ private fun ClientLinkIcon(client: Client) {
 }
 
 @Composable
-private fun ClientRow(client: Client, onClick: () -> Unit) {
+private fun ClientRow(client: Client, onClick: () -> Unit, selected: Boolean = false) {
     Column(Modifier.padding(horizontal = 10.dp).alpha(if (client.blocked || client.offline) 0.65f else 1f)) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .let {
+                    if (selected) it
+                        .border(1.dp, Wrt.AccentInk.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .background(Wrt.BgCard, RoundedCornerShape(12.dp))
+                        .background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                    else it
+                }
                 .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1151,7 +1257,7 @@ private fun ClientRow(client: Client, onClick: () -> Unit) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Wrt.BorderRow))
+        if (!selected) Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Wrt.BorderRow))
     }
 }
 

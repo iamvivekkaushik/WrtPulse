@@ -137,9 +137,13 @@ object AppLinks {
  * [onRate] opens the Play listing; null on a build not installed from Play, which hides the row.
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit, onRate: (() -> Unit)? = null) {
+fun AboutScreen(
+    onBack: (() -> Unit)?,
+    onRate: (() -> Unit)? = null,
+    split: Boolean = LocalWindowLayout.current.twoPanes,
+) {
     val uri = LocalUriHandler.current
-    val twoPanes = LocalWindowLayout.current.twoPanes
+    val twoPanes = split
     Row(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
     Column(if (twoPanes) LeftPane else Modifier.weight(1f)) {
         FormTopBar(stringResource(R.string.system_row_about), onBack)

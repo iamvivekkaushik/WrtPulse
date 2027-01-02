@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -591,7 +593,7 @@ private fun ScanPulse(band: String) {
 // ---------------------------------------------------------------------------
 
 @Composable
-fun FormTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun FormTopBar(title: String, onBack: (() -> Unit)?, trailing: @Composable () -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -601,12 +603,14 @@ fun FormTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Un
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(
-            WrtIcons.ChevronLeft,
-            stringResource(R.string.common_back),
-            Modifier.size(18.dp).clickable(onClick = onBack),
-            tint = Wrt.TextPrimary,
-        )
+        if (onBack != null) {
+            Icon(
+                WrtIcons.ChevronLeft,
+                stringResource(R.string.common_back),
+                Modifier.size(18.dp).clickable(onClick = onBack),
+                tint = Wrt.TextPrimary,
+            )
+        }
         Text(title, style = sans(15f, 650), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         trailing()
     }
@@ -1617,6 +1621,7 @@ fun NetworkHomeScreen(
     onOpenAdblock: () -> Unit = {},
     adblock: com.vivekkaushik.wrtpulse.data.AdblockStore? = null,
     onOpenLinkTest: () -> Unit = {},
+    selected: Any? = null,
 ) {
     // The LAN card's chips are read state, so the tab's landing page is what pays for the
     // round trip — by the time the LAN screen opens, its data is already there.
@@ -1641,11 +1646,21 @@ fun NetworkHomeScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val lanSel = selected == WifiRoute.Lan
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .border(
+                        1.dp,
+                        when {
+                            lanSel -> Wrt.AccentInk.copy(alpha = 0.55f)
+                            selected == null -> Wrt.AccentInk.copy(alpha = 0.4f)
+                            else -> Wrt.BorderCard
+                        },
+                        RoundedCornerShape(14.dp),
+                    )
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (lanSel) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenLan)
                     .padding(14.dp),
             ) {
@@ -1702,11 +1717,21 @@ fun NetworkHomeScreen(
             }
             val wanRows = wan?.wanRows().orEmpty()
             val upstream = wanRows.firstOrNull { it.up } ?: wanRows.firstOrNull()
+            val wanSel = selected == WifiRoute.Wan
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.AccentInk.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .border(
+                        1.dp,
+                        when {
+                            wanSel -> Wrt.AccentInk.copy(alpha = 0.55f)
+                            selected == null -> Wrt.AccentInk.copy(alpha = 0.4f)
+                            else -> Wrt.BorderCard
+                        },
+                        RoundedCornerShape(14.dp),
+                    )
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (wanSel) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenWan)
                     .padding(14.dp),
             ) {
@@ -1776,8 +1801,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.Interfaces) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.Interfaces) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenWireless)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1798,8 +1824,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.Firewall) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.Firewall) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenFirewall)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1822,8 +1849,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.Adblock) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.Adblock) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenAdblock)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1849,8 +1877,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.LinkTest) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.LinkTest) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenLinkTest)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1872,8 +1901,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.WireGuard) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.WireGuard) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenWireGuard)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1899,8 +1929,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.Routes) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.Routes) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenRoutes)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1923,8 +1954,9 @@ fun NetworkHomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.BorderCard, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (selected == WifiRoute.Mesh) Wrt.AccentInk.copy(alpha = 0.55f) else Wrt.BorderCard, RoundedCornerShape(14.dp))
                     .background(Wrt.BgCard, RoundedCornerShape(14.dp))
+                    .let { if (selected == WifiRoute.Mesh) it.background(Wrt.Accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp)) else it }
                     .clickable(onClick = onOpenMesh)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2156,9 +2188,14 @@ fun WifiSection(
     meshHooks: MeshHooks? = null,
 ) {
     // A real stack: back inside the Network tab has to step through the flow, not leave it.
+    val twoPanes = com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout.current.twoPanes
     val stack = remember { mutableStateListOf<WifiRoute>(WifiRoute.Home) }
     val route = stack.last()
+    val active = if (twoPanes && route is WifiRoute.Home) WifiRoute.Wan else route
     fun push(next: WifiRoute) { stack.add(next) }
+    fun openHub(next: WifiRoute) {
+        if (twoPanes) { stack.clear(); stack.add(WifiRoute.Home); stack.add(next) } else push(next)
+    }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun resetTo(next: WifiRoute) { stack.clear(); stack.add(next) }
     var addingOn by remember { mutableStateOf<String?>(null) }
@@ -2183,7 +2220,7 @@ fun WifiSection(
     var join by remember { mutableStateOf<com.vivekkaushik.wrtpulse.data.MeshJoin?>(null) }
     // The cable setup a join through the primary came from, for its persist and its release.
     var setup by remember { mutableStateOf<com.vivekkaushik.wrtpulse.data.NodeSetup?>(null) }
-    androidx.compose.runtime.LaunchedEffect(fullScreen) { onFullScreen(fullScreen) }
+    androidx.compose.runtime.LaunchedEffect(fullScreen, twoPanes) { onFullScreen(!twoPanes && fullScreen) }
 
     // A router swap resets the flow — the sections it referred to are gone.
     androidx.compose.runtime.LaunchedEffect(store) { resetTo(WifiRoute.Home); shareOpen = false }
@@ -2202,7 +2239,7 @@ fun WifiSection(
     }
 
     androidx.activity.compose.BackHandler(
-        enabled = shareOpen || uciSection != null || addingOn != null || stack.size > 1,
+        enabled = shareOpen || uciSection != null || addingOn != null || stack.size > if (twoPanes) 2 else 1,
     ) {
         when {
             shareOpen -> shareOpen = false
@@ -2235,8 +2272,20 @@ fun WifiSection(
         )
     }
 
-    when (val r = route) {
-        is WifiRoute.Home -> NetworkHomeScreen(
+    val selectedHub = when (active) {
+        WifiRoute.Lan -> WifiRoute.Lan
+        WifiRoute.Wan -> WifiRoute.Wan
+        WifiRoute.Interfaces, is WifiRoute.Radio, is WifiRoute.ClientScan, is WifiRoute.ClientJoin, is WifiRoute.ApForm -> WifiRoute.Interfaces
+        WifiRoute.Firewall -> WifiRoute.Firewall
+        WifiRoute.Adblock -> WifiRoute.Adblock
+        WifiRoute.LinkTest -> WifiRoute.LinkTest
+        WifiRoute.WireGuard -> WifiRoute.WireGuard
+        WifiRoute.Routes -> WifiRoute.Routes
+        WifiRoute.Mesh, is WifiRoute.MeshJoin, WifiRoute.MeshLeave, WifiRoute.MeshAddNode -> WifiRoute.Mesh
+        WifiRoute.Home -> null
+    }
+    val hub: @Composable (WifiRoute?) -> Unit = { selected ->
+        NetworkHomeScreen(
             ticker = ticker,
             store = store,
             lan = lan,
@@ -2246,176 +2295,192 @@ fun WifiSection(
             liveLatencyMs = liveLatencyMs,
             routerName = routerName,
             onRouterTap = onRouterTap,
-            onOpenLan = { push(WifiRoute.Lan) },
-            onOpenWan = { push(WifiRoute.Wan) },
-            onOpenWireless = { push(WifiRoute.Interfaces) },
-            onOpenFirewall = { push(WifiRoute.Firewall) },
-            onOpenRoutes = { push(WifiRoute.Routes) },
+            onOpenLan = { openHub(WifiRoute.Lan) },
+            onOpenWan = { openHub(WifiRoute.Wan) },
+            onOpenWireless = { openHub(WifiRoute.Interfaces) },
+            onOpenFirewall = { openHub(WifiRoute.Firewall) },
+            onOpenRoutes = { openHub(WifiRoute.Routes) },
             routes = routes,
-            onOpenMesh = { push(WifiRoute.Mesh) },
+            onOpenMesh = { openHub(WifiRoute.Mesh) },
             mesh = meshHooks?.store,
             meshRow = meshHooks?.current,
             meshNodeCount = meshHooks?.let { h ->
                 h.saved.count { it.meshPrimary == h.store?.identity } + (h.store?.strayPeers()?.size ?: 0)
             } ?: 0,
-            onOpenWireGuard = { push(WifiRoute.WireGuard) },
+            onOpenWireGuard = { openHub(WifiRoute.WireGuard) },
             wireguard = wireguard,
-            onOpenAdblock = { push(WifiRoute.Adblock) },
+            onOpenAdblock = { openHub(WifiRoute.Adblock) },
             adblock = adblock,
-            onOpenLinkTest = { push(WifiRoute.LinkTest) },
+            onOpenLinkTest = { openHub(WifiRoute.LinkTest) },
+            selected = selected,
         )
-        is WifiRoute.LinkTest -> LinkTestScreen(
-            store = linkTest,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-        )
-        is WifiRoute.Adblock -> AdblockScreen(
-            store = adblock,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-        )
-        is WifiRoute.WireGuard -> WireGuardScreen(
-            store = wireguard,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-        )
-        is WifiRoute.Mesh -> if (meshHooks != null) MeshScreen(
-            hooks = meshHooks,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            routerName = routerName,
-            onBack = { pop() },
-            onJoin = { primary ->
-                val j = meshHooks.newJoin(primary)
-                if (j != null) { join = j; push(WifiRoute.MeshJoin(primary.identity)) }
-            },
-            onLeave = { push(WifiRoute.MeshLeave) },
-            onAddNode = { push(WifiRoute.MeshAddNode) },
-        ) else pop()
-        is WifiRoute.MeshAddNode -> if (meshHooks != null) AddNodeScreen(
-            meshHooks,
-            onBack = { pop() },
-            onDone = { resetTo(WifiRoute.Home).also { push(WifiRoute.Mesh) } },
-        ) else pop()
-        is WifiRoute.MeshJoin -> {
-            val j = join
-            val s = setup
-            if (j == null || meshHooks == null) pop() else JoinMeshScreen(
-                join = j,
+    }
+    val rootBack: (() -> Unit)? = if (twoPanes) null else { { pop() } }
+    val detail: @Composable () -> Unit = {
+        when (val r = active) {
+            is WifiRoute.Home -> hub(null)
+            is WifiRoute.LinkTest -> LinkTestScreen(
+                store = linkTest,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+            )
+            is WifiRoute.Adblock -> AdblockScreen(
+                store = adblock,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+            )
+            is WifiRoute.WireGuard -> WireGuardScreen(
+                store = wireguard,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+            )
+            is WifiRoute.Mesh -> if (meshHooks != null) MeshScreen(
                 hooks = meshHooks,
-                persist = if (j.viaPrimary && s != null) ({ outcome -> meshHooks.persistVia(s, j, outcome) }) else meshHooks.persist,
-                onBack = { join = null; setup = null; pop() },
-                onFinished = {
-                    val row = meshHooks.current
-                    join = null
-                    setup = null
-                    if (j.viaPrimary) resetTo(WifiRoute.Home).also { push(WifiRoute.Mesh) }
-                    else if (j.done && row != null) meshHooks.onJoined(row) else resetTo(WifiRoute.Mesh)
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                routerName = routerName,
+                onBack = rootBack,
+                onJoin = { primary ->
+                    val j = meshHooks.newJoin(primary)
+                    if (j != null) { join = j; push(WifiRoute.MeshJoin(primary.identity)) }
                 },
-            )
-        }
-        is WifiRoute.MeshLeave -> {
-            val row = meshHooks?.current
-            if (row == null) pop() else LeaveMeshScreen(
-                backup = meshHooks.backup,
-                store = meshHooks.store,
-                entity = row,
+                onLeave = { push(WifiRoute.MeshLeave) },
+                onAddNode = { push(WifiRoute.MeshAddNode) },
+            ) else pop()
+            is WifiRoute.MeshAddNode -> if (meshHooks != null) AddNodeScreen(
+                meshHooks,
                 onBack = { pop() },
-                onLeft = { lan -> meshHooks.onLeft(lan) },
+                onDone = { resetTo(WifiRoute.Home).also { push(WifiRoute.Mesh) } },
+            ) else pop()
+            is WifiRoute.MeshJoin -> {
+                val j = join
+                val s = setup
+                if (j == null || meshHooks == null) pop() else JoinMeshScreen(
+                    join = j,
+                    hooks = meshHooks,
+                    persist = if (j.viaPrimary && s != null) ({ outcome -> meshHooks.persistVia(s, j, outcome) }) else meshHooks.persist,
+                    onBack = { join = null; setup = null; pop() },
+                    onFinished = {
+                        val row = meshHooks.current
+                        join = null
+                        setup = null
+                        if (j.viaPrimary) resetTo(WifiRoute.Home).also { push(WifiRoute.Mesh) }
+                        else if (j.done && row != null) meshHooks.onJoined(row) else resetTo(WifiRoute.Mesh)
+                    },
+                )
+            }
+            is WifiRoute.MeshLeave -> {
+                val row = meshHooks?.current
+                if (row == null) pop() else LeaveMeshScreen(
+                    backup = meshHooks.backup,
+                    store = meshHooks.store,
+                    entity = row,
+                    onBack = { pop() },
+                    onLeft = { lan -> meshHooks.onLeft(lan) },
+                )
+            }
+            is WifiRoute.Routes -> RoutesSection(
+                store = routes,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+                onFullScreen = { onFullScreen(!twoPanes && it) },
             )
-        }
-        is WifiRoute.Routes -> RoutesSection(
-            store = routes,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-            onFullScreen = onFullScreen,
-        )
-        is WifiRoute.Firewall -> FirewallSection(
-            store = firewall,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-            onFullScreen = onFullScreen,
-            upnp = upnp,
-        )
-        is WifiRoute.Wan -> WanSection(
-            store = wan,
-            live = live,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-            // The WAN editor pages take the whole screen; the hub does not.
-            onFullScreen = onFullScreen,
-            sqm = sqm,
-            ddns = ddns,
-            dns = dns,
-        )
-        is WifiRoute.Lan -> LanScreen(
-            store = lan,
-            latencyMs = liveLatencyMs ?: ticker.latencyMs,
-            onBack = { pop() },
-            onMoved = onLanMoved,
-        )
-        is WifiRoute.Radio -> if (store != null) {
-            val radio = store.radios.firstOrNull { it.section == r.section }
-            if (radio != null) RadioScreen(store, radio) { pop() } else pop()
-        }
-        is WifiRoute.Interfaces -> Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-            // On-air status and client counts go stale the same way the WAN chip did.
-            com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WIFI_REFRESH_MS)
-            FormTopBar(stringResource(R.string.wifi_title), { pop() }) { MonoTag(routerName, size = 10.5f) }
-            if (store != null) {
-                Box(Modifier.weight(1f)) {
-                    InterfacesScreen(
-                        store = store,
-                        onAdd = { addingOn = radios.firstOrNull()?.section },
-                        onEdit = { row -> openEdit(row.section, row.draftId, null) },
-                        onOpenRadio = { push(WifiRoute.Radio(it)) },
-                        onShowUci = { uciSection = it },
-                        onShare = { openShare(it) },
-                    )
-                }
-                if (store.pendingCount > 0) {
-                    FormActionBar(
-                        pendingCount = store.pendingCount,
-                        countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
-                        saveLabel = stringResource(R.string.common_review_apply),
-                        saveEnabled = true,
-                        onCancel = onRevert,
-                        onSave = onReviewApply,
-                    )
+            is WifiRoute.Firewall -> FirewallSection(
+                store = firewall,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+                onFullScreen = { onFullScreen(!twoPanes && it) },
+                upnp = upnp,
+            )
+            is WifiRoute.Wan -> WanSection(
+                store = wan,
+                live = live,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+                // The WAN editor pages take the whole screen; the hub does not.
+                onFullScreen = { onFullScreen(!twoPanes && it) },
+                sqm = sqm,
+                ddns = ddns,
+                dns = dns,
+            )
+            is WifiRoute.Lan -> LanScreen(
+                store = lan,
+                latencyMs = liveLatencyMs ?: ticker.latencyMs,
+                onBack = rootBack,
+                onMoved = onLanMoved,
+            )
+            is WifiRoute.Radio -> if (store != null) {
+                val radio = store.radios.firstOrNull { it.section == r.section }
+                if (radio != null) RadioScreen(store, radio) { pop() } else pop()
+            }
+            is WifiRoute.Interfaces -> Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
+                // On-air status and client counts go stale the same way the WAN chip did.
+                com.vivekkaushik.wrtpulse.ui.LiveRefresh(store, WIFI_REFRESH_MS)
+                FormTopBar(stringResource(R.string.wifi_title), rootBack) { MonoTag(routerName, size = 10.5f) }
+                if (store != null) {
+                    Box(Modifier.weight(1f)) {
+                        InterfacesScreen(
+                            store = store,
+                            onAdd = { addingOn = radios.firstOrNull()?.section },
+                            onEdit = { row -> openEdit(row.section, row.draftId, null) },
+                            onOpenRadio = { push(WifiRoute.Radio(it)) },
+                            onShowUci = { uciSection = it },
+                            onShare = { openShare(it) },
+                        )
+                    }
+                    if (store.pendingCount > 0) {
+                        FormActionBar(
+                            pendingCount = store.pendingCount,
+                            countLabel = pluralStringResource(R.plurals.wifi_pending_changes, store.pendingCount, store.pendingCount),
+                            saveLabel = stringResource(R.string.common_review_apply),
+                            saveEnabled = true,
+                            onCancel = onRevert,
+                            onSave = onReviewApply,
+                        )
+                    }
                 }
             }
+            is WifiRoute.ClientScan -> if (store != null) ClientScanScreen(
+                store = store,
+                radio = radioOf(r.radio),
+                onBack = { pop() },
+                onPick = { cell -> push(WifiRoute.ClientJoin(r.radio, cell, null, null)) },
+                onHidden = { push(WifiRoute.ClientJoin(r.radio, null, null, null)) },
+            )
+            is WifiRoute.ClientJoin -> if (store != null) ClientJoinScreen(
+                store = store,
+                radio = radioOf(r.radio),
+                picked = r.cell,
+                existing = r.section?.let { s -> store.networks.firstOrNull { it.section == s } },
+                draft = r.draftId?.let { id -> store.drafts.firstOrNull { it.id == id } },
+                onBack = { pop() },
+                // "Change" goes back to the survey it came from, or opens one when the form was
+                // reached another way (editing a draft, or joining a hidden network by hand).
+                onChangeNetwork = {
+                    if (stack.getOrNull(stack.lastIndex - 1) is WifiRoute.ClientScan) pop()
+                    else push(WifiRoute.ClientScan(r.radio))
+                },
+                onDone = { if (twoPanes) openHub(WifiRoute.Interfaces) else resetTo(WifiRoute.Interfaces) },
+            )
+            is WifiRoute.ApForm -> if (store != null) ApFormScreen(
+                store = store,
+                radios = radios,
+                existing = r.section?.let { s -> store.networks.firstOrNull { it.section == s } },
+                draft = r.draftId?.let { id -> store.drafts.firstOrNull { it.id == id } },
+                startRadio = r.radio,
+                onBack = { pop() },
+                onDone = { if (twoPanes) openHub(WifiRoute.Interfaces) else resetTo(WifiRoute.Interfaces) },
+                onShare = r.section?.let { section -> { openShare(section) } },
+            )
         }
-        is WifiRoute.ClientScan -> if (store != null) ClientScanScreen(
-            store = store,
-            radio = radioOf(r.radio),
-            onBack = { pop() },
-            onPick = { cell -> push(WifiRoute.ClientJoin(r.radio, cell, null, null)) },
-            onHidden = { push(WifiRoute.ClientJoin(r.radio, null, null, null)) },
-        )
-        is WifiRoute.ClientJoin -> if (store != null) ClientJoinScreen(
-            store = store,
-            radio = radioOf(r.radio),
-            picked = r.cell,
-            existing = r.section?.let { s -> store.networks.firstOrNull { it.section == s } },
-            draft = r.draftId?.let { id -> store.drafts.firstOrNull { it.id == id } },
-            onBack = { pop() },
-            // "Change" goes back to the survey it came from, or opens one when the form was
-            // reached another way (editing a draft, or joining a hidden network by hand).
-            onChangeNetwork = {
-                if (stack.getOrNull(stack.lastIndex - 1) is WifiRoute.ClientScan) pop()
-                else push(WifiRoute.ClientScan(r.radio))
-            },
-            onDone = { resetTo(WifiRoute.Interfaces) },
-        )
-        is WifiRoute.ApForm -> if (store != null) ApFormScreen(
-            store = store,
-            radios = radios,
-            existing = r.section?.let { s -> store.networks.firstOrNull { it.section == s } },
-            draft = r.draftId?.let { id -> store.drafts.firstOrNull { it.id == id } },
-            startRadio = r.radio,
-            onBack = { pop() },
-            onDone = { resetTo(WifiRoute.Interfaces) },
-            onShare = r.section?.let { section -> { openShare(section) } },
-        )
+    }
+    if (twoPanes) {
+        Row(Modifier.fillMaxSize()) {
+            Box(com.vivekkaushik.wrtpulse.ui.LeftPane) { hub(selectedHub) }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Wrt.BorderHair))
+            Box(Modifier.weight(1f).fillMaxHeight()) { detail() }
+        }
+    } else {
+        detail()
     }
 
     SheetHost(visible = addingOn != null, onDismiss = { addingOn = null }) {

@@ -79,7 +79,7 @@ import java.time.ZoneId
 fun BackupScreen(
     store: BackupStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     /** The "snapshot before every Apply" switch — persisted by the app, not the store. */
     onAutoBackup: (Boolean) -> Unit = {},
 ) {

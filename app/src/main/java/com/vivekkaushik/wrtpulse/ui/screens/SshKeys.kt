@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 fun SshKeysScreen(
     store: SshKeyStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     /** Use a key you already have (#3); null where there is no live router. */
     importStore: KeyImportStore? = null,
     routerName: String = "",

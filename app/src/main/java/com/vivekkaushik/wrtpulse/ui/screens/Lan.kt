@@ -84,7 +84,7 @@ private enum class LanTab(@param:StringRes val label: Int) {
 fun LanScreen(
     store: LanStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     /** The router now answers somewhere else — the saved entry has to follow it. */
     onMoved: (String) -> Unit,
 ) {

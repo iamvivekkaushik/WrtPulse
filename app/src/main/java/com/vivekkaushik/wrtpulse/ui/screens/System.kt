@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -114,6 +115,7 @@ fun SystemScreen(
     onRate: (() -> Unit)? = null,
     /** Renames the router itself; returns what went wrong, or null once it took. */
     onSetHostname: (suspend (String) -> UiText?)? = null,
+    selected: Int? = null,
 ) {
     var biometricDemo by remember { mutableStateOf(true) }
     var editingHostname by remember { mutableStateOf(false) }
@@ -147,12 +149,14 @@ fun SystemScreen(
                         else -> stringResource(R.string.system_backup_none)
                     },
                     onClick = if (isLive) onOpenBackup else null,
+                    selected = selected == R.string.backup_title,
                 )
                 if (isLive) {
                     SystemRow(
                         WrtIcons.Firmware, stringResource(R.string.system_row_firmware),
                         board?.summary?.ifBlank { null } ?: "—",
                         onClick = onOpenFirmware,
+                        selected = selected == R.string.system_row_firmware,
                     )
                 } else {
                     SystemRow(
@@ -188,6 +192,7 @@ fun SystemScreen(
                     },
                     subColor = if (stalled > 0) Wrt.Amber else Wrt.TextDim,
                     onClick = if (isLive) onOpenServices else null,
+                    selected = selected == R.string.services_title,
                     extra = if (stalled > 0) {
                         { Box(Modifier.size(6.dp).background(Wrt.Amber, CircleShape)) }
                     } else null,
@@ -218,11 +223,13 @@ fun SystemScreen(
                     },
                     subColor = if (isLive && watch?.installed == true && !watch.running) Wrt.Amber else Wrt.TextDim,
                     onClick = if (isLive) onOpenLeds else null,
+                    selected = selected == R.string.system_row_leds,
                 )
                 val updates = packages?.upgrades?.size ?: 0
                 SystemRow(
                     WrtIcons.Packages, stringResource(R.string.system_row_packages), null,
                     onClick = if (isLive) onOpenPackages else null,
+                    selected = selected == R.string.system_row_packages,
                     // The counts only appear once the package screen has been opened: reading
                     // the installed list is a full sweep of the package database, and the
                     // System screen shouldn't pay for it on the way past.
@@ -253,6 +260,7 @@ fun SystemScreen(
                 SystemRow(
                     WrtIcons.Diagnostics, stringResource(R.string.system_row_diagnostics), stringResource(R.string.system_diagnostics_sub),
                     onClick = if (isLive) onOpenDiagnostics else null,
+                    selected = selected == R.string.system_row_diagnostics,
                 )
                 // Root's crontab (#23): read when the screen opens, like Services. The demo opens
                 // its page too, with the demo router's jobs.
@@ -272,6 +280,7 @@ fun SystemScreen(
                         else -> stringResource(R.string.system_schedules_idle)
                     },
                     onClick = onOpenSchedules,
+                    selected = selected == R.string.system_row_schedules,
                 )
                 // Every change the app applied here (#25). On this phone, so the demo opens it too.
                 SystemRow(
@@ -282,6 +291,7 @@ fun SystemScreen(
                         else -> pluralStringResource(R.plurals.system_journal_count, journalCount, journalCount)
                     },
                     onClick = onOpenJournal,
+                    selected = selected == R.string.system_row_journal,
                 )
                 // Background alerts (#17). Settings on this phone, so the demo opens it too.
                 SystemRow(
@@ -292,11 +302,13 @@ fun SystemScreen(
                         else -> pluralStringResource(R.plurals.system_alerts_on, alertsOn, alertsOn)
                     },
                     onClick = onOpenAlerts,
+                    selected = selected == R.string.system_row_alerts,
                 )
                 SystemRow(
                     WrtIcons.LiveLogs, stringResource(R.string.system_row_logs),
                     stringResource(R.string.common_list_dot, "logread -f", stringResource(R.string.system_logs_streaming)), // i18n-keep: the command
                     onClick = onOpenLogs, last = true,
+                    selected = selected == R.string.system_row_logs,
                 )
             }
             SectionLabel(stringResource(R.string.system_section_router_app), tracking = 0.14)
@@ -313,7 +325,7 @@ fun SystemScreen(
                     } else "home.gw · IST", // i18n-keep: the demo router's hostname and zone
                     onClick = if (canRename) { { editingHostname = true } } else null,
                 )
-                TimeRow(time, isLive, onOpenTime)
+                TimeRow(time, isLive, onOpenTime, selected = selected == R.string.system_row_time)
                 ValueRow(
                     stringResource(R.string.system_row_country),
                     stringResource(R.string.system_country_sub),
@@ -321,11 +333,12 @@ fun SystemScreen(
                         ?.let { stringResource(R.string.common_list_dot, it, Regulatory.nameOf(it).resolve()) }
                         ?: stringResource(R.string.system_country_unset),
                     onClick = if (isLive) onOpenCountry else null,
+                    selected = selected == R.string.system_row_country,
                 )
                 ThemeRow(theme, onTheme)
                 Divider()
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -353,6 +366,7 @@ fun SystemScreen(
                         null -> pluralStringResource(R.plurals.system_ssh_keys_installed, 1, 1)
                     },
                     onClick = if (isLive) onOpenSshKeys else null,
+                    selected = selected == R.string.system_row_ssh_keys,
                 )
                 // Read from the router on connect, like the Dashboard's nudge: what root's entry
                 // says, not what the app happened to sign in with.
@@ -369,6 +383,7 @@ fun SystemScreen(
                     },
                     valueColor = if (rootPw == RootPasswordStatus.BLANK) Wrt.Amber else Wrt.TextTertiary,
                     onClick = if (isLive) onOpenRootPassword else null,
+                    selected = selected == R.string.system_row_root_password,
                 )
                 // For anyone who wants to rate on their own time, not just when the one-time
                 // card on the Dashboard comes round. Needs no router either.
@@ -386,6 +401,7 @@ fun SystemScreen(
                     stringResource(R.string.system_about_version, BuildConfig.VERSION_NAME),
                     last = true,
                     onClick = onOpenAbout,
+                    selected = selected == R.string.system_row_about,
                 )
             }
             if (editingHostname && onSetHostname != null) {
@@ -400,9 +416,10 @@ fun SystemScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Wrt.Red.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
                     .background(Wrt.Red.copy(alpha = 0.04f), RoundedCornerShape(13.dp))
-                    .padding(horizontal = 14.dp, vertical = 2.dp)
+                    .border(1.dp, Wrt.Red.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
+                    .padding(1.dp)
+                    .clip(RoundedCornerShape(12.dp))
             ) {
                 // Firmware has its own row under Maintenance above; a second door to the same
                 // wizard down here was a duplicate, and a red one at that.
@@ -411,6 +428,7 @@ fun SystemScreen(
                     stringResource(R.string.common_list_dot, stringResource(R.string.system_reset_sub), "firstboot -y && reboot"), // i18n-keep: the command
                     last = true,
                     onClick = if (isLive) onOpenReset else null,
+                    selected = selected == R.string.system_row_reset,
                 )
             }
         }
@@ -422,15 +440,16 @@ private fun SystemCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
-            .padding(horizontal = 14.dp, vertical = 2.dp)
+            .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
+            .padding(1.dp)
+            .clip(RoundedCornerShape(12.dp))
     ) { content() }
 }
 
 @Composable
 private fun Divider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Wrt.BorderHair))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(Wrt.BorderHair))
 }
 
 @Composable
@@ -443,16 +462,18 @@ private fun SystemRow(
     extra: (@Composable () -> Unit)? = null,
     last: Boolean = false,
     onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
+            .let { if (selected) it.background(Wrt.Accent.copy(alpha = 0.1f)) else it }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = Wrt.TextTertiary)
+        Icon(icon, null, Modifier.size(18.dp), tint = if (selected) Wrt.AccentInk else Wrt.TextTertiary)
         Column(Modifier.weight(1f)) {
             Text(title, style = sans(13f, 600))
             if (sub != null) sub()
@@ -469,7 +490,7 @@ private fun SystemRow(
  * phone's or the clock is off — the two things that move every schedule on the router.
  */
 @Composable
-private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
+private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit, selected: Boolean = false) {
     val t = store?.time
     val mismatch = store?.mismatch() ?: ZoneMismatch.NONE
     val off = t?.agreement as? ClockAgreement.Off
@@ -491,6 +512,7 @@ private fun TimeRow(store: TimeStore?, isLive: Boolean, onOpen: () -> Unit) {
         },
         valueColor = if (mismatch != ZoneMismatch.NONE || off != null) Wrt.Amber else Wrt.TextTertiary,
         onClick = if (isLive && store != null) onOpen else null,
+        selected = selected,
     )
 }
 
@@ -584,7 +606,7 @@ private fun HostnameDialog(
  */
 @Composable
 private fun ThemeRow(choice: ThemeChoice, onChoice: (ThemeChoice) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.system_theme), style = sans(13f, 600))
         Text(
             stringResource(
@@ -624,12 +646,14 @@ private fun ValueRow(
     valueColor: Color = Wrt.TextTertiary,
     last: Boolean = false,
     onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
+            .let { if (selected) it.background(Wrt.Accent.copy(alpha = 0.1f)) else it }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -650,12 +674,14 @@ private fun DangerRow(
     subtitle: String,
     last: Boolean = false,
     onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
+            .let { if (selected) it.background(Wrt.Red.copy(alpha = 0.1f)) else it }
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

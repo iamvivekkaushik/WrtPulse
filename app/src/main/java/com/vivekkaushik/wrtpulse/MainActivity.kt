@@ -15,10 +15,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -666,6 +669,12 @@ private fun WrtPulseApp() {
     var rootPwOpen by remember { mutableStateOf(false) }
     var backupOpen by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
+    val clearSystem = {
+        logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
+        servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
+        schedulesOpen = false; journalOpen = false; alertsOpen = false
+        countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
+    }
     // About opened from the router list, before any connection. Kept apart from aboutOpen so
     // closing one never touches what the System tab is showing.
     var aboutFromList by remember { mutableStateOf(false) }
@@ -765,10 +774,7 @@ private fun WrtPulseApp() {
                 AlertInbox.pending = null
                 showSwitcher = false
                 currentRouter = row.name
-                logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
-                servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
-                schedulesOpen = false; journalOpen = false; alertsOpen = false
-                countryOpen = false; sshKeysOpen = false; backupOpen = false; rootPwOpen = false; aboutOpen = false
+                clearSystem()
                 when (link.target) {
                     com.vivekkaushik.wrtpulse.ops.LinkTarget.Router -> tab = MainTab.Dashboard
                     com.vivekkaushik.wrtpulse.ops.LinkTarget.GuestWifi -> { tab = MainTab.Dashboard; openGuest = true }
@@ -980,14 +986,7 @@ private fun WrtPulseApp() {
                         // Clients again while a schedule is open goes back to the list.
                         if (picked == MainTab.Clients && tab == MainTab.Clients) { scheduleMac = null; if (usageStore?.applying != true) usageOpen = false }
                         if (picked != MainTab.Clients) clientsList.removeState("clients") // i18n-keep: a saved-state key
-                        if (picked != MainTab.System) {
-                            logsOpen = false; packagesOpen = false; diagnosticsOpen = false; timeOpen = false
-                            servicesOpen = false; ledsOpen = false; firmwareOpen = false; resetOpen = false
-                            schedulesOpen = false; journalOpen = false; alertsOpen = false
-                            countryOpen = false; sshKeysOpen = false; backupOpen = false
-                            rootPwOpen = false
-                            aboutOpen = false
-                        }
+                        if (picked != MainTab.System) clearSystem()
                         tab = picked
                     }
                     if (navShown && tablet) WrtNavRail(tab, pickTab)
@@ -1282,45 +1281,61 @@ private fun WrtPulseApp() {
                                         },
                                     ),
                                 )
-                                MainTab.Clients -> if (usageOpen) UsageScreen(
-                                    store = usageStore,
-                                    clients = inventory?.clients.orEmpty(),
-                                    latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                    onBack = { usageOpen = false },
-                                ) else scheduleMac?.let { mac ->
-                                    ScheduleScreen(
-                                        mac = mac,
-                                        client = inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) },
-                                        store = firewallStore,
-                                        time = timeStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { scheduleMac = null },
-                                        // The router's clock decides: its zone and NTP are set in System › Time.
-                                        onOpenTime = { tab = MainTab.System; timeOpen = true },
-                                        onApplied = { inventory?.tickOnce() },
-                                    )
-                                } ?: clientsList.SaveableStateProvider("clients") { ClientsScreen( // i18n-keep: a saved-state key
-                                    ticker = ticker,
-                                    live = inventory,
-                                    liveLatencyMs = telemetry?.latencyMs,
-                                    routerName = currentRouter,
-                                    onRouterTap = { showSwitcher = true },
-                                    onRename = { mac, name ->
-                                        scope.launch {
-                                            runCatching {
-                                                WrtRuntime.db.clientNames()
-                                                    .upsert(com.vivekkaushik.wrtpulse.db.ClientName(mac, name))
-                                            }
+                                MainTab.Clients -> {
+                                    val twoPanes = LocalWindowLayout.current.twoPanes
+                                    val sub: (@Composable () -> Unit)? = if (usageOpen) {
+                                        {
+                                            UsageScreen(
+                                                store = usageStore,
+                                                clients = inventory?.clients.orEmpty(),
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = { usageOpen = false },
+                                            )
                                         }
-                                    },
-                                    onSchedule = { scheduleMac = it.mac },
-                                    onUsage = { usageOpen = true },
-                                    loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
-                                    focusMac = clientFocusMac,
-                                    onFocusConsumed = { clientFocusMac = null },
-                                    blockReviewMac = blockReviewMac,
-                                    onBlockReviewClosed = { blockReviewMac = null },
-                                ) }
+                                    } else scheduleMac?.let { mac ->
+                                        {
+                                            ScheduleScreen(
+                                                mac = mac,
+                                                client = inventory?.clients?.firstOrNull { it.mac.equals(mac, ignoreCase = true) },
+                                                store = firewallStore,
+                                                time = timeStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = { scheduleMac = null },
+                                                // The router's clock decides: its zone and NTP are set in System › Time.
+                                                onOpenTime = { tab = MainTab.System; clearSystem(); timeOpen = true },
+                                                onApplied = { inventory?.tickOnce() },
+                                            )
+                                        }
+                                    }
+                                    if (!twoPanes && sub != null) {
+                                        sub()
+                                    } else {
+                                        clientsList.SaveableStateProvider("clients") { ClientsScreen( // i18n-keep: a saved-state key
+                                            ticker = ticker,
+                                            live = inventory,
+                                            liveLatencyMs = telemetry?.latencyMs,
+                                            routerName = currentRouter,
+                                            onRouterTap = { showSwitcher = true },
+                                            onRename = { mac, name ->
+                                                scope.launch {
+                                                    runCatching {
+                                                        WrtRuntime.db.clientNames()
+                                                            .upsert(com.vivekkaushik.wrtpulse.db.ClientName(mac, name))
+                                                    }
+                                                }
+                                            },
+                                            onSchedule = { usageOpen = false; scheduleMac = it.mac },
+                                            onUsage = { scheduleMac = null; usageOpen = true },
+                                            loadPeriodBase = { reread -> if (reread) usageStore?.load() else usageStore?.loadOnce() },
+                                            focusMac = clientFocusMac,
+                                            onFocusConsumed = { clientFocusMac = null },
+                                            blockReviewMac = blockReviewMac,
+                                            onBlockReviewClosed = { blockReviewMac = null },
+                                            detail = if (twoPanes) sub else null,
+                                            onClientSelected = { usageOpen = false; scheduleMac = null },
+                                        ) }
+                                    }
+                                }
                                 MainTab.Terminal -> {
                                     LaunchedEffect(termSessions) { termSessions?.openIfEmpty() }
                                     // Snippets kept "only for" a router key on the identity its pins use.
@@ -1363,235 +1378,278 @@ private fun WrtPulseApp() {
                                         },
                                     )
                                 }
-                                MainTab.System -> if (aboutOpen) {
-                                    AboutScreen(onBack = { aboutOpen = false }, onRate = rateOnPlay)
-                                } else if (sshKeysOpen) {
-                                    SshKeysScreen(
-                                        store = sshKeyStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { sshKeysOpen = false },
-                                        importStore = keyImportStore,
-                                        routerName = currentRouter,
-                                    )
-                                } else if (rootPwOpen) {
-                                    RootPasswordScreen(
-                                        store = rootPwStore,
-                                        routerName = currentRouter,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { rootPwOpen = false },
-                                        onOpenSshKeys = { sshKeysOpen = true },
-                                    )
-                                } else if (backupOpen) {
-                                    BackupScreen(
-                                        store = backupStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { backupOpen = false },
-                                        onAutoBackup = { on ->
-                                            backupStore?.autoBackup = on
-                                            prefs.edit().putBoolean("auto_backup", on).apply() // i18n-keep: a prefs key
-                                        },
-                                    )
-                                } else if (countryOpen) {
-                                    CountryScreen(
-                                        store = wifiStore,
-                                        onBack = { countryOpen = false },
-                                    )
-                                } else if (resetOpen) {
-                                    FactoryResetScreen(
-                                        store = resetStore,
-                                        onBack = { resetOpen = false },
-                                    )
-                                } else if (firmwareOpen) {
-                                    FirmwareScreen(
-                                        store = firmwareStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { firmwareOpen = false },
-                                    )
-                                } else if (servicesOpen) {
-                                    ServicesScreen(
-                                        store = serviceStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { servicesOpen = false },
-                                    )
-                                } else if (alertsOpen) {
-                                    val ident = session?.target?.identity
-                                    val demo = session == null
-                                    val stored = remember(alertTick, ident) { ident?.let { alertStore.settings(it) } }
-                                    val alertState = remember(alertTick, ident) { ident?.let { alertStore.state(it) } }
-                                    // owut decides whether the firmware alert is offered: asked once per visit.
-                                    var owut by remember(session) {
-                                        mutableStateOf(if (demo) true else ident?.let { alertStore.snapshot(it)?.owut })
+                                MainTab.System -> {
+                                    val twoPanes = LocalWindowLayout.current.twoPanes
+                                    val activeSystem = when {
+                                        aboutOpen -> R.string.system_row_about
+                                        sshKeysOpen -> R.string.system_row_ssh_keys
+                                        rootPwOpen -> R.string.system_row_root_password
+                                        backupOpen -> R.string.backup_title
+                                        countryOpen -> R.string.system_row_country
+                                        resetOpen -> R.string.system_row_reset
+                                        firmwareOpen -> R.string.system_row_firmware
+                                        servicesOpen -> R.string.services_title
+                                        alertsOpen -> R.string.system_row_alerts
+                                        journalOpen -> R.string.system_row_journal
+                                        schedulesOpen && !timeOpen -> R.string.system_row_schedules
+                                        ledsOpen -> R.string.system_row_leds
+                                        packagesOpen -> R.string.system_row_packages
+                                        timeOpen -> R.string.system_row_time
+                                        diagnosticsOpen -> R.string.system_row_diagnostics
+                                        logsOpen -> R.string.system_row_logs
+                                        !twoPanes -> null
+                                        telemetry != null -> R.string.backup_title
+                                        else -> R.string.system_row_about
                                     }
-                                    LaunchedEffect(session) {
-                                        val s = session ?: return@LaunchedEffect
-                                        runCatching { s.exec(com.vivekkaushik.wrtpulse.ops.Commands.DETECT_UPGRADE_TOOL) }.getOrNull()
-                                            ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" } // i18n-keep: the tool's name, as the router prints it
-                                    }
-                                    val net = remember(alertTick, session) {
-                                        session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context) }
-                                    }
-                                    com.vivekkaushik.wrtpulse.ui.screens.AlertsScreen(
-                                        routerName = currentRouter,
-                                        routerHost = session?.target?.host ?: "192.168.1.1",
-                                        settings = if (demo) demoAlerts else stored ?: com.vivekkaushik.wrtpulse.ops.AlertSettings(),
-                                        onSettings = { next ->
-                                            if (demo) demoAlerts = next
-                                            else if (ident != null) {
-                                                alertStore.setSettings(ident, next)
-                                                // Every alert off on every router cancels the job outright.
-                                                com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
+                                    val detail: @Composable () -> Unit = {
+                                        if (aboutOpen || (twoPanes && activeSystem == R.string.system_row_about)) {
+                                            AboutScreen(
+                                                onBack = if (twoPanes) null else { { aboutOpen = false } },
+                                                onRate = rateOnPlay,
+                                                split = !twoPanes && LocalWindowLayout.current.twoPanes,
+                                            )
+                                        } else if (sshKeysOpen) {
+                                            SshKeysScreen(
+                                                store = sshKeyStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes && !rootPwOpen) null else { { sshKeysOpen = false } },
+                                                importStore = keyImportStore,
+                                                routerName = currentRouter,
+                                            )
+                                        } else if (rootPwOpen) {
+                                            RootPasswordScreen(
+                                                store = rootPwStore,
+                                                routerName = currentRouter,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { rootPwOpen = false } },
+                                                onOpenSshKeys = { sshKeysOpen = true },
+                                            )
+                                        } else if (backupOpen || (twoPanes && activeSystem == R.string.backup_title)) {
+                                            BackupScreen(
+                                                store = backupStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { backupOpen = false } },
+                                                onAutoBackup = { on ->
+                                                    backupStore?.autoBackup = on
+                                                    prefs.edit().putBoolean("auto_backup", on).apply() // i18n-keep: a prefs key
+                                                },
+                                            )
+                                        } else if (countryOpen) {
+                                            CountryScreen(
+                                                store = wifiStore,
+                                                onBack = if (twoPanes) null else { { countryOpen = false } },
+                                            )
+                                        } else if (resetOpen) {
+                                            FactoryResetScreen(
+                                                store = resetStore,
+                                                onBack = if (twoPanes) null else { { resetOpen = false } },
+                                            )
+                                        } else if (firmwareOpen) {
+                                            FirmwareScreen(
+                                                store = firmwareStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { firmwareOpen = false } },
+                                            )
+                                        } else if (servicesOpen) {
+                                            ServicesScreen(
+                                                store = serviceStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { servicesOpen = false } },
+                                            )
+                                        } else if (alertsOpen) {
+                                            val ident = session?.target?.identity
+                                            val demo = session == null
+                                            val stored = remember(alertTick, ident) { ident?.let { alertStore.settings(it) } }
+                                            val alertState = remember(alertTick, ident) { ident?.let { alertStore.state(it) } }
+                                            // owut decides whether the firmware alert is offered: asked once per visit.
+                                            var owut by remember(session) {
+                                                mutableStateOf(if (demo) true else ident?.let { alertStore.snapshot(it)?.owut })
                                             }
-                                        },
-                                        owut = owut,
-                                        state = alertState,
-                                        net = net,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        demo = demo,
-                                        onBack = { alertsOpen = false },
-                                        onCheckNow = { com.vivekkaushik.wrtpulse.data.WorkAlertScheduler(context).checkNow() },
-                                    )
-                                } else if (journalOpen) {
-                                    com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
-                                        entries = if (session == null) remember(resources) { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) { it.resolve(resources) } } else journalEntries,
-                                        routerName = currentRouter,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        demo = session == null,
-                                        onBack = { journalOpen = false },
-                                    )
-                                } else if (schedulesOpen && !timeOpen) {
-                                    CronScreen(
-                                        store = cronStore,
-                                        time = timeStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { schedulesOpen = false },
-                                        onOpenTime = { timeOpen = true },
-                                    )
-                                } else if (ledsOpen) {
-                                    LedsScreen(
-                                        store = ledStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { ledsOpen = false },
-                                    )
-                                } else if (packagesOpen) {
-                                    PackagesScreen(
-                                        store = packageStore,
-                                        live = telemetry,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { packagesOpen = false },
-                                    )
-                                } else if (timeOpen) {
-                                    TimeScreen(
-                                        store = timeStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { timeOpen = false },
-                                    )
-                                } else if (diagnosticsOpen) {
-                                    DiagnosticsScreen(
-                                        store = diagStore,
-                                        latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
-                                        onBack = { diagnosticsOpen = false },
-                                    )
-                                } else if (logsOpen) {
-                                    LaunchedEffect(Unit) { logsStarted = true }
-                                    LogsScreen(
-                                        ticker = ticker,
-                                        live = liveLogs,
-                                        liveLatencyMs = telemetry?.latencyMs,
-                                        routerName = currentRouter,
-                                        onRouterTap = { showSwitcher = true },
-                                        kernel = kernelLog,
-                                        source = logSource,
-                                        onSource = { logSource = it },
-                                    )
-                                } else {
-                                    SystemScreen(
-                                        ticker = ticker,
-                                        live = telemetry,
-                                        board = flow.board,
-                                        country = wifiStore?.radios?.firstOrNull { it.country.isNotBlank() }?.country,
-                                        sshKeyInstalled = if (telemetry != null) {
-                                            savedRouters?.firstOrNull { it.identity == WrtRuntime.session?.target?.identity }
-                                                ?.privateKey != null
-                                        } else null,
-                                        biometricEnabled = if (telemetry != null) biometricEnabled else null,
-                                        onBiometricToggle = { on ->
-                                            biometricEnabled = on
-                                            prefs.edit().putBoolean("biometric_gate", on).apply() // i18n-keep: a prefs key
-                                        },
-                                        // Recomposes in place: nothing is recreated, the session stays.
-                                        theme = WrtTheme.choice,
-                                        onTheme = { choice ->
-                                            WrtTheme.choice = choice
-                                            ThemePrefs.save(prefs, choice)
-                                        },
-                                        packages = packageStore,
-                                        services = serviceStore,
-                                        leds = ledStore,
-                                        cron = cronStore,
-                                        backups = backupStore,
-                                        time = timeStore,
-                                        routerName = currentRouter,
-                                        onRouterTap = { showSwitcher = true },
-                                        onOpenLogs = { logsOpen = true },
-                                        onOpenDiagnostics = { diagnosticsOpen = true },
-                                        onOpenTime = { timeOpen = true },
-                                        onOpenPackages = { packagesOpen = true },
-                                        onOpenServices = { servicesOpen = true },
-                                        onOpenLeds = { ledsOpen = true },
-                                        onOpenSchedules = { schedulesOpen = true },
-                                        journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0) { it.resolve(resources) }.size else journalEntries?.size,
-                                        onOpenJournal = { journalOpen = true },
-                                        alertsOn = if (session == null) demoAlerts.enabled.size else remember(alertTick, session) {
-                                            session.target.identity?.let { alertStore.settings(it).enabled.size }
-                                        },
-                                        onOpenAlerts = { alertsOpen = true },
-                                        onOpenFirmware = { firmwareOpen = true },
-                                        onOpenReset = { resetOpen = true },
-                                        onOpenCountry = { countryOpen = true },
-                                        onOpenSshKeys = { sshKeysOpen = true },
-                                        rootPassword = rootPwStore?.status,
-                                        onOpenRootPassword = { rootPwOpen = true },
-                                        onOpenBackup = { backupOpen = true },
-                                        onOpenAbout = { aboutOpen = true },
-                                        onRate = rateOnPlay,
-                                        onSetHostname = { hostname ->
-                                            val session = WrtRuntime.session
-                                            if (session == null) com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_not_connected) else {
-                                                val command = com.vivekkaushik.wrtpulse.ops.Commands.setHostname(hostname)
-                                                val journal = session.journal?.begin(
-                                                    com.vivekkaushik.wrtpulse.data.JournalArea.System,
-                                                    com.vivekkaushik.wrtpulse.text.UiText.res(R.string.journal_area_system),
-                                                    com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_title, flow.board?.hostname ?: "?", hostname),
-                                                    commands = listOf(command),
-                                                ).closeOnCancel()
-                                                // A cancel is passed on, so the journal says the screen was left, not refused.
-                                                val out = runCatching {
-                                                    session.exec(command, timeoutMs = 20_000)
-                                                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-                                                if (out == null || !out.ok) {
-                                                    val stderr = out?.stderr?.trim()?.takeIf { it.isNotEmpty() }
-                                                    (stderr?.let { com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused_why, it) }
-                                                        ?: com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused))
-                                                        .also { journal?.failed(it, exitCode = out?.exitCode) }
-                                                } else {
-                                                    journal?.kept(
-                                                        readBack = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_took),
-                                                        rollback = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_rollback_none),
-                                                    )
-                                                    val old = flow.board?.hostname
-                                                    flow.hostnameChanged(hostname)
-                                                    // The list's name for it follows only while it still is the old
-                                                    // hostname — a name the user typed there is theirs and stays.
-                                                    val e = savedEntity
-                                                    if (e != null && !old.isNullOrBlank() && e.name == old) {
-                                                        runCatching { WrtRuntime.db.routers().rename(e.id, hostname) }
-                                                        if (currentRouter == old) currentRouter = hostname
+                                            LaunchedEffect(session) {
+                                                val s = session ?: return@LaunchedEffect
+                                                runCatching { s.exec(com.vivekkaushik.wrtpulse.ops.Commands.DETECT_UPGRADE_TOOL) }.getOrNull()
+                                                    ?.takeIf { it.ok }?.let { owut = it.stdout.trim() == "owut" } // i18n-keep: the tool's name, as the router prints it
+                                            }
+                                            val net = remember(alertTick, session) {
+                                                session?.let { com.vivekkaushik.wrtpulse.data.AlertNet.view(context) }
+                                            }
+                                            com.vivekkaushik.wrtpulse.ui.screens.AlertsScreen(
+                                                routerName = currentRouter,
+                                                routerHost = session?.target?.host ?: "192.168.1.1",
+                                                settings = if (demo) demoAlerts else stored ?: com.vivekkaushik.wrtpulse.ops.AlertSettings(),
+                                                onSettings = { next ->
+                                                    if (demo) demoAlerts = next
+                                                    else if (ident != null) {
+                                                        alertStore.setSettings(ident, next)
+                                                        // Every alert off on every router cancels the job outright.
+                                                        com.vivekkaushik.wrtpulse.data.WorkAlertScheduler.sync(context)
                                                     }
-                                                    null
+                                                },
+                                                owut = owut,
+                                                state = alertState,
+                                                net = net,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                demo = demo,
+                                                onBack = if (twoPanes) null else { { alertsOpen = false } },
+                                                onCheckNow = { com.vivekkaushik.wrtpulse.data.WorkAlertScheduler(context).checkNow() },
+                                            )
+                                        } else if (journalOpen) {
+                                            com.vivekkaushik.wrtpulse.ui.screens.JournalScreen(
+                                                entries = if (session == null) remember(resources) { com.vivekkaushik.wrtpulse.data.Demo.journal(java.lang.System.currentTimeMillis()) { it.resolve(resources) } } else journalEntries,
+                                                routerName = currentRouter,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                demo = session == null,
+                                                onBack = if (twoPanes) null else { { journalOpen = false } },
+                                            )
+                                        } else if (schedulesOpen && !timeOpen) {
+                                            CronScreen(
+                                                store = cronStore,
+                                                time = timeStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { schedulesOpen = false } },
+                                                onOpenTime = { timeOpen = true },
+                                            )
+                                        } else if (ledsOpen) {
+                                            LedsScreen(
+                                                store = ledStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { ledsOpen = false } },
+                                            )
+                                        } else if (packagesOpen) {
+                                            PackagesScreen(
+                                                store = packageStore,
+                                                live = telemetry,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { packagesOpen = false } },
+                                            )
+                                        } else if (timeOpen) {
+                                            TimeScreen(
+                                                store = timeStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes && !schedulesOpen) null else { { timeOpen = false } },
+                                            )
+                                        } else if (diagnosticsOpen) {
+                                            DiagnosticsScreen(
+                                                store = diagStore,
+                                                latencyMs = telemetry?.latencyMs ?: ticker.latencyMs,
+                                                onBack = if (twoPanes) null else { { diagnosticsOpen = false } },
+                                            )
+                                        } else if (logsOpen) {
+                                            LaunchedEffect(Unit) { logsStarted = true }
+                                            LogsScreen(
+                                                ticker = ticker,
+                                                live = liveLogs,
+                                                liveLatencyMs = telemetry?.latencyMs,
+                                                routerName = currentRouter,
+                                                onRouterTap = { showSwitcher = true },
+                                                kernel = kernelLog,
+                                                source = logSource,
+                                                onSource = { logSource = it },
+                                            )
+                                        }
+                                    }
+                                    val list: @Composable () -> Unit = {
+                                        SystemScreen(
+                                            ticker = ticker,
+                                            live = telemetry,
+                                            board = flow.board,
+                                            country = wifiStore?.radios?.firstOrNull { it.country.isNotBlank() }?.country,
+                                            sshKeyInstalled = if (telemetry != null) {
+                                                savedRouters?.firstOrNull { it.identity == WrtRuntime.session?.target?.identity }
+                                                    ?.privateKey != null
+                                            } else null,
+                                            biometricEnabled = if (telemetry != null) biometricEnabled else null,
+                                            onBiometricToggle = { on ->
+                                                biometricEnabled = on
+                                                prefs.edit().putBoolean("biometric_gate", on).apply() // i18n-keep: a prefs key
+                                            },
+                                            // Recomposes in place: nothing is recreated, the session stays.
+                                            theme = WrtTheme.choice,
+                                            onTheme = { choice ->
+                                                WrtTheme.choice = choice
+                                                ThemePrefs.save(prefs, choice)
+                                            },
+                                            packages = packageStore,
+                                            services = serviceStore,
+                                            leds = ledStore,
+                                            cron = cronStore,
+                                            backups = backupStore,
+                                            time = timeStore,
+                                            routerName = currentRouter,
+                                            onRouterTap = { showSwitcher = true },
+                                            onOpenLogs = { clearSystem(); logsOpen = true },
+                                            onOpenDiagnostics = { clearSystem(); diagnosticsOpen = true },
+                                            onOpenTime = { clearSystem(); timeOpen = true },
+                                            onOpenPackages = { clearSystem(); packagesOpen = true },
+                                            onOpenServices = { clearSystem(); servicesOpen = true },
+                                            onOpenLeds = { clearSystem(); ledsOpen = true },
+                                            onOpenSchedules = { clearSystem(); schedulesOpen = true },
+                                            journalCount = if (session == null) com.vivekkaushik.wrtpulse.data.Demo.journal(0) { it.resolve(resources) }.size else journalEntries?.size,
+                                            onOpenJournal = { clearSystem(); journalOpen = true },
+                                            alertsOn = if (session == null) demoAlerts.enabled.size else remember(alertTick, session) {
+                                                session.target.identity?.let { alertStore.settings(it).enabled.size }
+                                            },
+                                            onOpenAlerts = { clearSystem(); alertsOpen = true },
+                                            onOpenFirmware = { clearSystem(); firmwareOpen = true },
+                                            onOpenReset = { clearSystem(); resetOpen = true },
+                                            onOpenCountry = { clearSystem(); countryOpen = true },
+                                            onOpenSshKeys = { clearSystem(); sshKeysOpen = true },
+                                            rootPassword = rootPwStore?.status,
+                                            onOpenRootPassword = { clearSystem(); rootPwOpen = true },
+                                            onOpenBackup = { clearSystem(); backupOpen = true },
+                                            onOpenAbout = { clearSystem(); aboutOpen = true },
+                                            onRate = rateOnPlay,
+                                            selected = activeSystem,
+                                            onSetHostname = { hostname ->
+                                                val session = WrtRuntime.session
+                                                if (session == null) com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_not_connected) else {
+                                                    val command = com.vivekkaushik.wrtpulse.ops.Commands.setHostname(hostname)
+                                                    val journal = session.journal?.begin(
+                                                        com.vivekkaushik.wrtpulse.data.JournalArea.System,
+                                                        com.vivekkaushik.wrtpulse.text.UiText.res(R.string.journal_area_system),
+                                                        com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_title, flow.board?.hostname ?: "?", hostname),
+                                                        commands = listOf(command),
+                                                    ).closeOnCancel()
+                                                    // A cancel is passed on, so the journal says the screen was left, not refused.
+                                                    val out = runCatching {
+                                                        session.exec(command, timeoutMs = 20_000)
+                                                    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+                                                    if (out == null || !out.ok) {
+                                                        val stderr = out?.stderr?.trim()?.takeIf { it.isNotEmpty() }
+                                                        (stderr?.let { com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused_why, it) }
+                                                            ?: com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_refused))
+                                                            .also { journal?.failed(it, exitCode = out?.exitCode) }
+                                                    } else {
+                                                        journal?.kept(
+                                                            readBack = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.system_hostname_journal_took),
+                                                            rollback = com.vivekkaushik.wrtpulse.text.UiText.res(R.string.common_rollback_none),
+                                                        )
+                                                        val old = flow.board?.hostname
+                                                        flow.hostnameChanged(hostname)
+                                                        // The list's name for it follows only while it still is the old
+                                                        // hostname — a name the user typed there is theirs and stays.
+                                                        val e = savedEntity
+                                                        if (e != null && !old.isNullOrBlank() && e.name == old) {
+                                                            runCatching { WrtRuntime.db.routers().rename(e.id, hostname) }
+                                                            if (currentRouter == old) currentRouter = hostname
+                                                        }
+                                                        null
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    )
+                                            },
+                                        )
+                                    }
+                                    if (twoPanes) {
+                                        Row(Modifier.fillMaxSize()) {
+                                            Box(com.vivekkaushik.wrtpulse.ui.LeftPane) { list() }
+                                            Box(Modifier.width(1.dp).fillMaxHeight().background(Wrt.BorderHair))
+                                            Box(Modifier.weight(1f).fillMaxHeight()) { detail() }
+                                        }
+                                    } else if (activeSystem != null) {
+                                        detail()
+                                    } else {
+                                        list()
+                                    }
                                 }
                             }
                         }
@@ -1686,6 +1744,7 @@ private fun WrtPulseApp() {
 
     // Back leaves the app only from the router list, or from onboarding when there is no list
     // to return to. Everywhere else it steps one level up.
+    val twoPanes = LocalWindowLayout.current.twoPanes
     BackHandler(
         enabled = dest != Dest.Boot &&
             !(dest == Dest.RouterList && !canReturnToMain && !aboutFromList) &&
@@ -1704,22 +1763,22 @@ private fun WrtPulseApp() {
             dest == Dest.Main && showSwitcher -> showSwitcher = false
             dest == Dest.Main && snippetsOpen -> snippetsOpen = false
             dest == Dest.Main && tab == MainTab.Clients && blockReviewMac != null -> blockReviewMac = null
-            dest == Dest.Main && tab == MainTab.System && aboutOpen -> aboutOpen = false
-            dest == Dest.Main && tab == MainTab.System && sshKeysOpen -> sshKeysOpen = false
-            dest == Dest.Main && tab == MainTab.System && rootPwOpen -> rootPwOpen = false
-            dest == Dest.Main && tab == MainTab.System && backupOpen -> backupOpen = false
-            dest == Dest.Main && tab == MainTab.System && countryOpen -> countryOpen = false
-            dest == Dest.Main && tab == MainTab.System && resetOpen -> resetOpen = false
-            dest == Dest.Main && tab == MainTab.System && firmwareOpen -> firmwareOpen = false
-            dest == Dest.Main && tab == MainTab.System && servicesOpen -> servicesOpen = false
-            dest == Dest.Main && tab == MainTab.System && ledsOpen -> ledsOpen = false
-            dest == Dest.Main && tab == MainTab.System && packagesOpen -> packagesOpen = false
-            dest == Dest.Main && tab == MainTab.System && diagnosticsOpen -> diagnosticsOpen = false
-            dest == Dest.Main && tab == MainTab.System && timeOpen -> timeOpen = false
-            dest == Dest.Main && tab == MainTab.System && schedulesOpen -> schedulesOpen = false
-            dest == Dest.Main && tab == MainTab.System && journalOpen -> journalOpen = false
-            dest == Dest.Main && tab == MainTab.System && alertsOpen -> alertsOpen = false
-            dest == Dest.Main && tab == MainTab.System && logsOpen -> logsOpen = false
+            dest == Dest.Main && tab == MainTab.System && (!twoPanes || rootPwOpen) && sshKeysOpen -> sshKeysOpen = false
+            dest == Dest.Main && tab == MainTab.System && (!twoPanes || schedulesOpen) && timeOpen -> timeOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && aboutOpen -> aboutOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && rootPwOpen -> rootPwOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && backupOpen -> backupOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && countryOpen -> countryOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && resetOpen -> resetOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && firmwareOpen -> firmwareOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && servicesOpen -> servicesOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && ledsOpen -> ledsOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && packagesOpen -> packagesOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && diagnosticsOpen -> diagnosticsOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && schedulesOpen -> schedulesOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && journalOpen -> journalOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && alertsOpen -> alertsOpen = false
+            dest == Dest.Main && tab == MainTab.System && !twoPanes && logsOpen -> logsOpen = false
             dest == Dest.Main && tab != MainTab.Dashboard -> tab = MainTab.Dashboard
             dest == Dest.Main -> { returnToMain = false; dest = Dest.RouterList }
         }

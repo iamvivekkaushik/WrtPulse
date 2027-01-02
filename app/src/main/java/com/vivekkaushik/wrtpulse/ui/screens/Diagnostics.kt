@@ -93,7 +93,7 @@ import java.util.Locale
 fun DiagnosticsScreen(
     store: DiagnosticsStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar(stringResource(R.string.diag_title), onBack) {
