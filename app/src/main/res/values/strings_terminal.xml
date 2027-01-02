@@ -21,6 +21,7 @@
     <string name="snippets_cost_wireguard_key">It prints a WireGuard private key on screen, where anyone who can see this phone can read it.</string>
     <!-- Terminal: the tab strip. -->
     <string name="terminal_cd_snippets">snippets</string>
+    <string name="terminal_cd_split">split keyboard</string>
     <!-- Terminal: under a tab whose shell went, after why it went ("Connection lost"). -->
     <string name="terminal_reconnecting">Reconnecting…</string>
     <string name="terminal_reconnect">Reconnect</string>

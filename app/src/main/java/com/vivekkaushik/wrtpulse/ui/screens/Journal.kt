@@ -72,7 +72,7 @@ fun JournalScreen(
     routerName: String,
     latencyMs: Int,
     demo: Boolean,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     var filter by remember { mutableStateOf<JournalArea?>(null) }
     var open by remember { mutableStateOf<JournalEntry?>(null) }

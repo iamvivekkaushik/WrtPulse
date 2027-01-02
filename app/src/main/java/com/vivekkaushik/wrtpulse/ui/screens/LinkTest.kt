@@ -67,7 +67,7 @@ import kotlin.math.max
 fun LinkTestScreen(
     store: LinkTestStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar(stringResource(R.string.link_title), onBack) {

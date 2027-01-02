@@ -76,11 +76,11 @@ private sealed interface RtRoute {
  * screen's rollback underneath. The second tab is what the kernel actually holds, kept live.
  */
 @Composable
-fun RoutesSection(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, onFullScreen: (Boolean) -> Unit) {
+fun RoutesSection(store: RouteStore?, latencyMs: Int, onBack: (() -> Unit)?, onFullScreen: (Boolean) -> Unit) {
     val stack = remember { mutableStateListOf<RtRoute>(RtRoute.List) }
     val route = stack.last()
     fun push(r: RtRoute) = stack.add(r)
-    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onBack() }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onBack?.invoke() }
     androidx.activity.compose.BackHandler(enabled = stack.size > 1) { pop() }
     LaunchedEffect(route) { onFullScreen(route is RtRoute.Edit) }
     LiveRefresh(store, ROUTES_REFRESH_MS)
@@ -92,7 +92,7 @@ fun RoutesSection(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, onFull
 }
 
 @Composable
-private fun RoutesList(store: RouteStore?, latencyMs: Int, onBack: () -> Unit, onEdit: (RouteDraft) -> Unit) {
+private fun RoutesList(store: RouteStore?, latencyMs: Int, onBack: (() -> Unit)?, onEdit: (RouteDraft) -> Unit) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(RtTab.Configured) }
     var reviewOpen by remember { mutableStateOf(false) }

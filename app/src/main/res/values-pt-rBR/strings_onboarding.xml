@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Sem grupo</string>
     <string name="routers_cd_pin">fixar %1$s</string>
     <string name="routers_cd_unpin">desafixar %1$s</string>
-    <string name="routers_empty">Nenhum roteador salvo ainda — adicione um abaixo.</string>
+    <string name="routers_empty">Nenhum roteador salvo ainda — adicione um.</string>
     <string name="routers_no_match">Nada corresponde a “%1$s” — tente um nome, endereço ou modelo.</string>
     <string name="routers_status_online">on-line</string>
     <string name="routers_status_connecting">conectando</string>

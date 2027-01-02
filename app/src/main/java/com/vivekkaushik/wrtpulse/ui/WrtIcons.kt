@@ -95,6 +95,13 @@ object WrtIcons {
         "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z",
         "M5 15V6a2 2 0 0 1 2-2h9",
     )
+    /** The Terminal's keys in two halves, on a tablet. */
+    val SplitKeyboard = stroked(
+        "splitKeyboard", 1.6f,
+        "M4 7h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z",
+        "M15 7h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z",
+        "M5.7 13.8h1.6", "M16.7 13.8h1.6",
+    )
     val Paste = stroked(
         "paste", 1.7f,
         "M9 4h6v3H9Z",

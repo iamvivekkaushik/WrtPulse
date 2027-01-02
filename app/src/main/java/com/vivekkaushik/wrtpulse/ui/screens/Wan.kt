@@ -92,7 +92,7 @@ fun WanSection(
     store: WanStore?,
     live: Telemetry?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     /** Full-screen pages hide the tab bar, the way the design draws them. */
     onFullScreen: (Boolean) -> Unit,
     /** The smart queue: its own staging, its own Review & Apply. */
@@ -142,7 +142,7 @@ fun WanSection(
     }
 
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
-        FormTopBar(title, { if (page == WanPage.Hub) onBack() else page = WanPage.Hub }) {
+        FormTopBar(title, if (page == WanPage.Hub) onBack else { { page = WanPage.Hub } }) {
             Text(
                 stringResource(R.string.common_latency_ms, latencyMs),
                 style = mono(10.5f, 500, Wrt.TextTertiary),

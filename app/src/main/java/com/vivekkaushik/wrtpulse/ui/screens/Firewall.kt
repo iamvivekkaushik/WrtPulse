@@ -89,14 +89,14 @@ private sealed interface FwRoute {
 fun FirewallSection(
     store: FirewallStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onFullScreen: (Boolean) -> Unit,
     upnp: UpnpStore? = null,
 ) {
     val stack = remember { mutableStateListOf<FwRoute>(FwRoute.Hub) }
     val route = stack.last()
     fun push(r: FwRoute) = stack.add(r)
-    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onBack() }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onBack?.invoke() }
     // The system back has to walk this stack too, or a form drops the user at the Network
     // home with the hub and the tabs skipped. Wan.kt does the same for its pages.
     androidx.activity.compose.BackHandler(enabled = stack.size > 1) { pop() }
@@ -129,7 +129,7 @@ fun FirewallSection(
 private fun FirewallHub(
     store: FirewallStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     upnp: UpnpStore?,
     onUpnp: () -> Unit,
     onOpen: (FwTab) -> Unit,

@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
  * each with the modes its own triggers allow.
  */
 @Composable
-fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: () -> Unit) {
+fun LedsScreen(store: LedStore?, latencyMs: Int, onBack: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<String?>(null) }
 

@@ -8,12 +8,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -56,12 +61,14 @@ import com.vivekkaushik.wrtpulse.text.UiText
 import com.vivekkaushik.wrtpulse.text.resolve
 import com.vivekkaushik.wrtpulse.ui.FilterChip
 import com.vivekkaushik.wrtpulse.ui.FlexSpacer
+import com.vivekkaushik.wrtpulse.ui.HorizontalHairline
 import com.vivekkaushik.wrtpulse.ui.MonoTag
 import com.vivekkaushik.wrtpulse.ui.RouterTile
 import com.vivekkaushik.wrtpulse.ui.StatusDot
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import androidx.compose.ui.window.Dialog
 import com.vivekkaushik.wrtpulse.ui.SwipeToReveal
@@ -236,24 +243,50 @@ fun RouterListScreen(
         else -> Demo.routers(resources)
     }.filter { demoRouterMatches(it, query) }
     val count = shownSaved?.size ?: shownDemo.size
+    val tablet = LocalWindowLayout.current.tablet
+    val twoPanes = LocalWindowLayout.current.twoPanes
+    val focus = LocalFocusManager.current
+    val groupChips: @Composable () -> Unit = {
+        FilterChip(stringResource(R.string.routers_filter_all), selected = selectedGroup == null, onClick = { selectedGroup = null })
+        groups.forEach { g -> FilterChip(g, selected = g == selectedGroup, onClick = { selectedGroup = g }) }
+    }
+    // A tablet always shows the search, so there it is open once something is typed.
+    val searchOpen = if (tablet) query.isNotEmpty() else searching
     // Back closes the search before it does anything else on this screen.
-    BackHandler(enabled = searching) { searching = false; query = "" }
+    BackHandler(enabled = searchOpen) { searching = false; query = "" }
     Box(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         Column(Modifier.fillMaxSize()) {
-            if (searching) {
-                SearchBar(
-                    query = query,
-                    onQuery = { query = it },
-                    onClose = { searching = false; query = "" },
-                )
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
+            // On a phone the search opens in the title's place; a tablet has room for both.
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                if (tablet || !searching) {
                     Text(stringResource(R.string.routers_title), style = sans(17f, 650))
                     Text("$count", style = mono(11.5f, 500, Wrt.TextDim))
+                }
+                if (tablet) {
+                    Row(
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) { if (twoPanes && groups.isNotEmpty()) groupChips() }
+                }
+                if (tablet || searching) {
+                    SearchBar(
+                        query = query,
+                        onQuery = { query = it; if (tablet) searching = it.isNotEmpty() },
+                        onClose = { searching = false; query = ""; focus.clearFocus() },
+                        modifier = if (tablet) Modifier
+                            .width(240.dp)
+                            .height(38.dp)
+                            .border(1.dp, Wrt.BorderInput, RoundedCornerShape(10.dp))
+                            .background(Wrt.BgDeep, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp)
+                        else Modifier.weight(1f),
+                        open = searchOpen,
+                    )
+                } else {
                     FlexSpacer()
                     Icon(
                         WrtIcons.Search, stringResource(R.string.routers_cd_search),
@@ -261,14 +294,19 @@ fun RouterListScreen(
                         tint = Wrt.TextTertiary,
                     )
                     Spacer(Modifier.width(10.dp))
+                }
+                if (tablet || !searching) {
                     Icon(
                         WrtIcons.Info, stringResource(R.string.routers_cd_about),
-                        Modifier.size(19.dp).clickable(onClick = onAbout),
+                        Modifier.padding(horizontal = if (twoPanes) 9.dp else 0.dp).size(19.dp).clickable(onClick = onAbout),
                         tint = Wrt.TextTertiary,
                     )
                 }
+                if (tablet) PrimaryButton(stringResource(R.string.switcher_add), Modifier.width(IntrinsicSize.Max).height(38.dp), onClick = onAdd)
             }
-            if (saved == null) {
+            if (twoPanes) {
+                Spacer(Modifier.height(8.dp))
+            } else if (saved == null) {
                 Row(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -283,10 +321,7 @@ fun RouterListScreen(
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    FilterChip(stringResource(R.string.routers_filter_all), selected = selectedGroup == null, onClick = { selectedGroup = null })
-                    groups.forEach { g -> FilterChip(g, selected = g == selectedGroup, onClick = { selectedGroup = g }) }
-                }
+                ) { groupChips() }
             } else {
                 Spacer(Modifier.height(6.dp))
             }
@@ -312,27 +347,53 @@ fun RouterListScreen(
             ) {
                 if (saved != null && shownSaved != null) {
                     val sections = routerSections(shownSaved, saved, pinned)
-                    sections.forEachIndexed { i, section ->
+                    val header: @Composable (RouterSection, Boolean) -> Unit = { section, first ->
                         // Headers only once there is more than one place to be: a list with no
                         // groups is one unnamed section and gets none.
                         if (sections.size > 1 || section.group != null) {
                             val g = section.group
                             GroupHeader(
-                                g ?: stringResource(R.string.routers_ungrouped), section.routers.size, first = i == 0,
+                                g ?: stringResource(R.string.routers_ungrouped), section.routers.size, first,
                                 // Only a real group can be pinned; the remainder has no name to keep.
                                 pinned = g?.let { it in pinned },
                                 onTogglePin = g?.let { { onTogglePin(it) } },
                             )
                         }
+                    }
+                    val actions: @Composable (RouterEntity) -> List<RevealAction> = { e ->
+                        listOf(
+                            RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.AccentInk) { renaming = e },
+                            RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { confirmDelete = e },
+                        )
+                    }
+                    if (tablet) BoxWithConstraints {
+                        // As many cards across as fit without one under 320 dp, each a dp short of
+                        // its share so rounding cannot push the last one out. A section is as wide
+                        // as its cards, so small ones share a row.
+                        val columns = ((maxWidth + 12.dp) / 332.dp).toInt().coerceAtLeast(1)
+                        val cardWidth = (maxWidth + 12.dp) / columns - 13.dp
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.Bottom) {
+                            sections.forEach { section ->
+                                Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    header(section, true)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        section.routers.forEach { e ->
+                                            RouterCard(
+                                                e.asRouter(connectedIdentity, connectingIdentity, resources),
+                                                onClick = { onOpenSaved(e) },
+                                                modifier = Modifier.width(cardWidth),
+                                                release = e.summary.substringBefore(" · "),
+                                                actions = actions(e),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else sections.forEachIndexed { i, section ->
+                        header(section, i == 0)
                         section.routers.forEach { e ->
-                            SwipeToReveal(
-                                actions = listOf(
-                                    RevealAction(stringResource(R.string.common_action_edit), WrtIcons.Pencil, Wrt.AccentInk) { renaming = e },
-                                    RevealAction(stringResource(R.string.common_action_delete), WrtIcons.Trash, Wrt.Red) { confirmDelete = e },
-                                ),
-                                resetKey = e.id,
-                                corner = 14.dp,
-                            ) { swipe ->
+                            SwipeToReveal(actions(e), resetKey = e.id, corner = 14.dp) { swipe ->
                                 RouterCard(
                                     e.asRouter(connectedIdentity, connectingIdentity, resources),
                                     onClick = { onOpenSaved(e) },
@@ -389,7 +450,7 @@ fun RouterListScreen(
             )
         }
         // FAB
-        Box(
+        if (!tablet) Box(
             Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 18.dp, bottom = 22.dp)
@@ -404,17 +465,26 @@ fun RouterListScreen(
     }
 }
 
-/** Replaces the title row while a search is open. Focused on open, so typing starts at once. */
+/**
+ * Replaces the title row while a search is open. Focused on open, so typing starts at once.
+ * A tablet's title row always has it, [open] once something is typed.
+ */
 @Composable
-private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+private fun SearchBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    open: Boolean,
+) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (open) focus.requestFocus() }
     Row(
-        Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+        modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(WrtIcons.Search, null, Modifier.size(17.dp), tint = Wrt.AccentInk)
+        Icon(WrtIcons.Search, null, Modifier.size(17.dp), tint = if (open) Wrt.AccentInk else Wrt.TextDim)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(stringResource(R.string.routers_search_hint), style = sans(14f, 500, Wrt.TextFaint))
@@ -429,7 +499,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> U
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
-        Icon(
+        if (open) Icon(
             WrtIcons.Close, stringResource(R.string.routers_cd_close_search),
             Modifier.size(18.dp).clickable(onClick = onClose),
             tint = Wrt.TextTertiary,
@@ -530,8 +600,16 @@ internal fun forgetRouterNotes(
     )
 }
 
+/** With [actions] it is a tablet's card: taller, its address on a line with the [release], the actions under that. */
 @Composable
-private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RouterCard(
+    r: Router,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    release: String = "",
+    actions: List<RevealAction> = emptyList(),
+) {
+    val tall = actions.isNotEmpty()
     val offline = r.status == RouterStatus.Offline
     val borderColor = when {
         r.status == RouterStatus.Online -> Wrt.AccentInk.copy(alpha = 0.4f)
@@ -544,60 +622,79 @@ private fun RouterCard(r: Router, onClick: () -> Unit, modifier: Modifier = Modi
         RouterStatus.Offline -> Quad(Wrt.DotOff, R.string.routers_status_offline, false, 0)
         RouterStatus.Saved -> Quad(Wrt.TextTertiary, R.string.routers_status_saved, false, 0)
     }
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .border(1.dp, borderColor, RoundedCornerShape(14.dp))
             .background(if (offline) Wrt.BgCardDim else Wrt.BgCard, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(14.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = if (tall) 4.dp else 14.dp)
             .alpha(if (offline) 0.72f else 1f),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RouterTile(
-            ledColor = when (r.status) {
-                RouterStatus.Online -> Wrt.AccentInk
-                RouterStatus.Reconnecting -> Wrt.Amber
-                RouterStatus.Offline -> Wrt.TextDim
-                RouterStatus.Saved -> Wrt.TextTertiary
-            },
-            dim = offline,
-        )
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RouterTile(
+                ledColor = when (r.status) {
+                    RouterStatus.Online -> Wrt.AccentInk
+                    RouterStatus.Reconnecting -> Wrt.Amber
+                    RouterStatus.Offline -> Wrt.TextDim
+                    RouterStatus.Saved -> Wrt.TextTertiary
+                },
+                dim = offline,
+            )
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        r.name,
+                        style = sans(14.5f, 650, if (offline) Wrt.TextSecondary else Wrt.TextPrimary),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // An address never wraps: the column it sits in gives way to the name instead.
+                    if (!tall) MonoTag(r.tag, color = if (offline) Wrt.TextDim else Wrt.TextTertiary, border = if (offline) Wrt.BorderFaint else Wrt.BorderInput, size = 8.5f)
+                    if (r.meshNode) MonoTag(stringResource(R.string.routers_tag_node), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 8f)
+                }
                 Text(
-                    r.name,
-                    style = sans(14.5f, 650, if (offline) Wrt.TextSecondary else Wrt.TextPrimary),
+                    r.model,
+                    style = sans(11.5f, 400, Wrt.TextDim),
+                    modifier = Modifier.padding(top = 4.dp),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                // An address never wraps: the column it sits in gives way to the name instead.
-                MonoTag(r.tag, color = if (offline) Wrt.TextDim else Wrt.TextTertiary, border = if (offline) Wrt.BorderFaint else Wrt.BorderInput, size = 8.5f)
-                if (r.meshNode) MonoTag(stringResource(R.string.routers_tag_node), color = Wrt.AccentInk, border = Wrt.AccentInk.copy(alpha = 0.45f), size = 8f)
             }
-            Text(
-                r.model,
-                style = sans(11.5f, 400, Wrt.TextDim),
-                modifier = Modifier.padding(top = 4.dp),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusDot(dotColor, 7.dp, pulse = pulse, periodMs = periodMs)
+                    Text(
+                        stringResource(statusLabel),
+                        style = sans(11f, 600, when (r.status) {
+                            RouterStatus.Online -> Wrt.Green
+                            RouterStatus.Reconnecting -> Wrt.Amber
+                            else -> Wrt.TextDim
+                        }),
+                    )
+                }
+                if (r.wanIp != null) Text(r.wanIp, style = mono(11f, 500, Wrt.TextTertiary))
+                if (!tall) Text(r.detail, style = sans(11f, 400, Wrt.TextDim), maxLines = 1)
+            }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusDot(dotColor, 7.dp, pulse = pulse, periodMs = periodMs)
-                Text(
-                    stringResource(statusLabel),
-                    style = sans(11f, 600, when (r.status) {
-                        RouterStatus.Online -> Wrt.Green
-                        RouterStatus.Reconnecting -> Wrt.Amber
-                        else -> Wrt.TextDim
-                    }),
-                )
+        if (tall) {
+            Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(r.tag, style = mono(12f, 500, Wrt.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(release, style = mono(12f, 500, Wrt.TextSecondary), maxLines = 1)
             }
-            if (r.wanIp != null) Text(r.wanIp, style = mono(11f, 500, Wrt.TextTertiary))
-            Text(r.detail, style = sans(11f, 400, Wrt.TextDim), maxLines = 1)
+            HorizontalHairline()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.detail, style = sans(11f, 400, Wrt.TextDim), maxLines = 1, modifier = Modifier.weight(1f))
+                // Into the card's padding, so the last icon and not its touch area ends the row.
+                actions.forEach { a ->
+                    Icon(
+                        a.icon, a.label,
+                        Modifier.offset(x = 12.dp).clickable(onClick = a.onAction).padding(12.dp).size(16.dp),
+                        tint = Wrt.TextTertiary,
+                    )
+                }
+            }
         }
     }
 }

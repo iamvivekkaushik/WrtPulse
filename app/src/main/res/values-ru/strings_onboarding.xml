@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Без группы</string>
     <string name="routers_cd_pin">закрепить группу %1$s</string>
     <string name="routers_cd_unpin">открепить группу %1$s</string>
-    <string name="routers_empty">Сохранённых роутеров пока нет — добавьте первый ниже.</string>
+    <string name="routers_empty">Сохранённых роутеров пока нет — добавьте первый.</string>
     <string name="routers_no_match">По запросу «%1$s» ничего не найдено — попробуйте имя, адрес или модель.</string>
     <string name="routers_status_online">в сети</string>
     <string name="routers_status_connecting">подключение</string>

@@ -15,9 +15,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,6 +73,7 @@ import com.vivekkaushik.wrtpulse.ui.WToggle
 import com.vivekkaushik.wrtpulse.ui.WrtIcons
 import com.vivekkaushik.wrtpulse.ui.mono
 import com.vivekkaushik.wrtpulse.ui.sans
+import com.vivekkaushik.wrtpulse.ui.theme.LocalWindowLayout
 import com.vivekkaushik.wrtpulse.ui.theme.Wrt
 import com.vivekkaushik.wrtpulse.text.TextDates
 import com.vivekkaushik.wrtpulse.text.Outcome
@@ -294,16 +298,17 @@ fun DashboardScreen(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard(Modifier.weight(1f), stringResource(R.string.dashboard_stat_uptime), live?.uptimeLabel ?: "18d 04:12") // i18n-keep: the demo's uptime, as the router writes it
+            val twoPanes = LocalWindowLayout.current.twoPanes
+            val stats: @Composable RowScope.() -> Unit = {
+                StatCard(Modifier.weight(1.4f), stringResource(R.string.dashboard_stat_uptime), live?.uptimeLabel ?: "18d 04:12") // i18n-keep: the demo's uptime, as the router writes it
                 StatCard(
-                    Modifier.weight(1f),
+                    Modifier.weight(1.4f),
                     stringResource(R.string.dashboard_stat_load),
                     String.format("%.2f", live?.load1 ?: ticker.load), // i18n-keep: a number format
                     suffix = live?.let { String.format("%.2f %.2f", it.load5, it.load15) } ?: "0.38 0.31", // i18n-keep: a number format
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val gauges: @Composable RowScope.() -> Unit = {
                 GaugeCard(Modifier.weight(1f), stringResource(R.string.dashboard_gauge_cpu), "${live?.cpuPct ?: ticker.cpuPct}") {
                     Sparkline(
                         live?.cpuSpark ?: cpuSpark,
@@ -348,6 +353,13 @@ fun DashboardScreen(
                     }
                 }
             }
+            if (twoPanes) {
+                // The row is as tall as its tallest tile, and the others fill it.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) { stats(); gauges() }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = stats)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = gauges)
+            }
             // A blank root password outranks the rating ask in the one slot under the gauges.
             // Outside rateAsk's block: a build with no Play listing still needs to say this.
             val nudgeUp = rootNudge?.show == true
@@ -390,8 +402,8 @@ fun DashboardScreen(
                 }
             }
             WanCard(ticker, live)
-            SsidCard(if (inventory != null) inventory.ssids.toList() else null)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val ssids = if (inventory != null) inventory.ssids.toList() else null
+            val firstActions: @Composable RowScope.() -> Unit = {
                 QuickAction(
                     Modifier.weight(1f), WrtIcons.Reboot, stringResource(R.string.dashboard_reboot),
                     onClick = if (ops != null) ({ rebootOpen = true }) else null,
@@ -400,6 +412,8 @@ fun DashboardScreen(
                     Modifier.weight(1f), WrtIcons.GuestWifi, stringResource(R.string.guest_label),
                     onClick = if (guest != null) ({ guestOpen = true }) else null,
                 )
+            }
+            val lastActions: @Composable RowScope.() -> Unit = {
                 QuickAction(
                     Modifier.weight(1f), WrtIcons.IotWifi, stringResource(R.string.iot_label),
                     onClick = if (iot != null) ({ iotOpen = true }) else null,
@@ -408,6 +422,18 @@ fun DashboardScreen(
                     Modifier.weight(1f), WrtIcons.Speedtest, stringResource(R.string.dashboard_speedtest),
                     onClick = if (ops != null) ({ speedOpen = true }) else null,
                 )
+            }
+            if (twoPanes) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SsidCard(ssids, Modifier.weight(1f))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), content = firstActions)
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), content = lastActions)
+                    }
+                }
+            } else {
+                SsidCard(ssids)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { firstActions(); lastActions() }
             }
         }
     }
@@ -580,6 +606,7 @@ private fun RateDeclinedNote() {
 private fun StatCard(modifier: Modifier, label: String, value: String, suffix: String? = null) {
     Column(
         modifier
+            .fillMaxHeight()
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(12.dp))
             .background(Wrt.BgCard, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -603,6 +630,7 @@ private fun GaugeCard(
 ) {
     Column(
         modifier
+            .fillMaxHeight()
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(Wrt.BgCard)
@@ -660,7 +688,7 @@ private fun WanCard(ticker: LiveTicker, live: Telemetry?) {
         ThroughputChart(
             down = live?.down ?: ticker.down,
             up = live?.up ?: ticker.up,
-            modifier = Modifier.fillMaxWidth().height(88.dp).padding(top = 6.dp),
+            modifier = Modifier.fillMaxWidth().height(if (LocalWindowLayout.current.tablet) 240.dp else 88.dp).padding(top = 6.dp),
         )
         // What the upstream actually is, under the numbers it produces.
         up?.let { u ->
@@ -751,15 +779,15 @@ private fun OtherUpstreamRow(
 }
 
 @Composable
-private fun SsidCard(liveSsids: List<Ssid>?) {
+private fun SsidCard(liveSsids: List<Ssid>?, modifier: Modifier = Modifier) {
     val ssids = liveSsids ?: Demo.ssids
     // Local visual state only — real toggling ships with the uci staging flow.
     val enabled = remember(ssids.map { it.name to it.enabled }) {
         androidx.compose.runtime.mutableStateListOf(*ssids.map { it.enabled }.toTypedArray())
     }
     Column(
-        Modifier
-            .fillMaxWidth()
+        modifier
+            .fillMaxSize()
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(13.dp))
             .background(Wrt.BgCard, RoundedCornerShape(13.dp))
             .padding(horizontal = 13.dp, vertical = 4.dp)
@@ -1024,6 +1052,7 @@ fun HoldToConfirm(label: String, onConfirm: () -> Unit) {
 private fun QuickAction(modifier: Modifier, icon: ImageVector, label: String, onClick: (() -> Unit)? = null) {
     Column(
         modifier
+            .fillMaxHeight()
             .height(56.dp)
             .border(1.dp, Wrt.BorderCard, RoundedCornerShape(11.dp))
             .background(Wrt.BgCard, RoundedCornerShape(11.dp))

@@ -83,7 +83,7 @@ private data class CronConfirm(val job: CronJob, val delete: Boolean, val on: Bo
  * shows its exact command first, runs on the tap, and is followed by a re-read of the file.
  */
 @Composable
-fun CronScreen(store: CronStore?, time: TimeStore?, latencyMs: Int, onBack: () -> Unit, onOpenTime: () -> Unit) {
+fun CronScreen(store: CronStore?, time: TimeStore?, latencyMs: Int, onBack: (() -> Unit)?, onOpenTime: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     BackHandler(enabled = adding) { if (store?.applying != true) adding = false }
     var elapsed by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -101,7 +101,7 @@ fun CronScreen(store: CronStore?, time: TimeStore?, latencyMs: Int, onBack: () -
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
         FormTopBar(
             stringResource(if (adding) R.string.cron_add else R.string.system_row_schedules),
-            { if (adding) adding = false else onBack() },
+            if (adding) { { adding = false } } else onBack,
         ) {
             Text(
                 stringResource(R.string.common_latency_ms, latencyMs),

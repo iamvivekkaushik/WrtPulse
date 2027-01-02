@@ -78,7 +78,7 @@ fun AlertsScreen(
     net: NetView?,
     latencyMs: Int,
     demo: Boolean,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     /** Runs one check now, outside the 15-minute period. */
     onCheckNow: () -> Unit = {},
 ) {

@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Sin grupo</string>
     <string name="routers_cd_pin">fijar %1$s</string>
     <string name="routers_cd_unpin">dejar de fijar %1$s</string>
-    <string name="routers_empty">Aún no hay routers guardados — añade uno abajo.</string>
+    <string name="routers_empty">Aún no hay routers guardados — añade uno.</string>
     <string name="routers_no_match">Nada coincide con «%1$s» — prueba con un nombre, una dirección o un modelo.</string>
     <string name="routers_status_online">en línea</string>
     <string name="routers_status_connecting">conectando</string>

@@ -15,6 +15,7 @@
     <string name="snippets_cost_dnsmasq">DNS e DHCP si fermano mentre dnsmasq si riavvia: le query sulla rete falliscono per un momento.</string>
     <string name="snippets_cost_wireguard_key">Mostra sullo schermo una chiave privata WireGuard, leggibile da chiunque possa vedere questo telefono.</string>
     <string name="terminal_cd_snippets">snippet</string>
+    <string name="terminal_cd_split">tastiera divisa</string>
     <string name="terminal_reconnecting">Riconnessione in corso…</string>
     <string name="terminal_reconnect">Riconnetti</string>
     <string name="terminal_shell_exited">La shell è terminata.</string>

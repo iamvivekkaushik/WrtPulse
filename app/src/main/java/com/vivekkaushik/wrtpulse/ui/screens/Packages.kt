@@ -69,7 +69,7 @@ fun PackagesScreen(
     store: PackageStore?,
     live: Telemetry?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(PkgTab.Installed) }

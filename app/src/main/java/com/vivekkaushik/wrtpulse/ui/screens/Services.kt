@@ -69,7 +69,7 @@ private enum class SvcTab { Running, Stopped, All }
 fun ServicesScreen(
     store: ServiceStore?,
     latencyMs: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(SvcTab.Running) }

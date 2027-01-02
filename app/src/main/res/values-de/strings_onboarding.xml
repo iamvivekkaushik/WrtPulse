@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Ohne Gruppe</string>
     <string name="routers_cd_pin">%1$s anheften</string>
     <string name="routers_cd_unpin">%1$s lösen</string>
-    <string name="routers_empty">Noch keine Router gespeichert — füge unten einen hinzu.</string>
+    <string name="routers_empty">Noch keine Router gespeichert — füge einen hinzu.</string>
     <string name="routers_no_match">Nichts passt zu „%1$s“ — versuch es mit einem Namen, einer Adresse oder einem Modell.</string>
     <string name="routers_status_online">online</string>
     <string name="routers_status_connecting">verbindet</string>

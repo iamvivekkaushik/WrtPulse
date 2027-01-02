@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
  * shows exactly that.
  */
 @Composable
-fun CountryScreen(store: WifiStore?, onBack: () -> Unit) {
+fun CountryScreen(store: WifiStore?, onBack: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<String?>(null) }

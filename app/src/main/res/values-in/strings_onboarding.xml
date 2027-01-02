@@ -17,7 +17,7 @@
     <string name="routers_ungrouped">Tanpa grup</string>
     <string name="routers_cd_pin">sematkan %1$s</string>
     <string name="routers_cd_unpin">lepas sematan %1$s</string>
-    <string name="routers_empty">Belum ada router tersimpan — tambahkan di bawah.</string>
+    <string name="routers_empty">Belum ada router tersimpan — tambahkan satu.</string>
     <string name="routers_no_match">Tidak ada yang cocok dengan “%1$s” — coba nama, alamat, atau model.</string>
     <string name="routers_status_online">online</string>
     <string name="routers_status_connecting">menghubungkan</string>

@@ -16,6 +16,7 @@
     <string name="snippets_cost_dnsmasq">DNS и DHCP приостановятся на время перезапуска dnsmasq: DNS-запросы в сети на мгновение перестанут проходить.</string>
     <string name="snippets_cost_wireguard_key">Команда выведет на экран закрытый ключ WireGuard: его сможет прочитать любой, кто видит этот телефон.</string>
     <string name="terminal_cd_snippets">сниппеты</string>
+    <string name="terminal_cd_split">раздельная клавиатура</string>
     <string name="terminal_reconnecting">Переподключение…</string>
     <string name="terminal_reconnect">Переподключиться</string>
     <string name="terminal_shell_exited">Оболочка завершила работу.</string>

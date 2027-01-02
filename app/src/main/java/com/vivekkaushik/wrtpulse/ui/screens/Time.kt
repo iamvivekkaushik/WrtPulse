@@ -85,7 +85,7 @@ private val ZONE_ABBR: DateTimeFormatter = DateTimeFormatter.ofPattern("zzz", Lo
  * Sync now runs at once and is checked by reading the clock back.
  */
 @Composable
-fun TimeScreen(store: TimeStore?, latencyMs: Int, onBack: () -> Unit) {
+fun TimeScreen(store: TimeStore?, latencyMs: Int, onBack: (() -> Unit)?) {
     var picking by remember { mutableStateOf(false) }
     BackHandler(enabled = picking) { picking = false }
     if (picking && store != null) {
@@ -96,7 +96,7 @@ fun TimeScreen(store: TimeStore?, latencyMs: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: () -> Unit, onPick: () -> Unit) {
+private fun TimeMain(store: TimeStore?, latencyMs: Int, onBack: (() -> Unit)?, onPick: () -> Unit) {
     val scope = rememberCoroutineScope()
     var reviewOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Wrt.BgScreen)) {
